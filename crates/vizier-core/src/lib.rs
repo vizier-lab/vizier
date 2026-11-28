@@ -86,6 +86,9 @@ pub mod transport;
 // Adapter surface: used by the HTTP adapter and the binary, unstable.
 #[doc(hidden)]
 pub mod agents;
+/// Agent apps (`specs/071-agent-apps`): desktop only; what runs them is behind `subapp`.
+#[doc(hidden)]
+pub mod apps;
 #[doc(hidden)]
 pub mod artifacts;
 #[doc(hidden)]

@@ -422,3 +422,20 @@ fn the_parser_and_the_wakeable_set_agree() {
         assert!(!is_wakeable(&channel), "{channel:?} must not be wakeable");
     }
 }
+
+/// An app conversation is addressed like any other, split at the app id (spec 071). Whether the
+/// caller is its driver is checked against storage when the wake runs.
+#[test]
+fn an_app_conversation_is_a_wakeable_address() {
+    let ctx = context(VizierSession("a".into(), webui("ana"), None));
+    let resolved = resolve(&"a".to_string(), &args("app__ana__ap_Habits1", Some("t")), &ctx)
+        .expect("the address names an app conversation");
+    assert_eq!(resolved.1, VizierChannelId::App("ana".into(), "ap_Habits1".into()));
+    assert_eq!(resolved.2.as_deref(), Some("t"));
+    assert!(access::belongs_to_person(&resolved.1, "ana"));
+    assert!(!access::belongs_to_person(&resolved.1, "bob"));
+    let refusal = resolve(&"a".to_string(), &args("app__ana__ap_Habits1", None), &ctx).unwrap_err();
+    assert!(matches!(refusal, access::Refusal::BadRequest(_)), "{refusal:?}");
+    let refusal = resolve(&"a".to_string(), &args("app__ana__nope", Some("t")), &ctx).unwrap_err();
+    assert!(matches!(refusal, access::Refusal::UnknownChannel), "{refusal:?}");
+}

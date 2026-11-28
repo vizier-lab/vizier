@@ -31,10 +31,13 @@ pub enum UsageActivity {
     /// A media call made outside any conversation to keep an agent's memory or skills indexed
     /// (`specs/065-media-usage-accounting` FR-003).
     Indexing,
+    /// A turn in an agent app's conversation, or the app's background work
+    /// (`specs/071-agent-apps` FR-035).
+    App,
 }
 
 impl UsageActivity {
-    pub const ALL: [UsageActivity; 11] = [
+    pub const ALL: [UsageActivity; 12] = [
         Self::Chat,
         Self::Project,
         Self::Workspace,
@@ -46,6 +49,7 @@ impl UsageActivity {
         Self::Other,
         Self::Consultation,
         Self::Indexing,
+        Self::App,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -61,6 +65,7 @@ impl UsageActivity {
             Self::Other => "other",
             Self::Consultation => "consultation",
             Self::Indexing => "indexing",
+            Self::App => "app",
         }
     }
 
@@ -77,6 +82,7 @@ impl UsageActivity {
             Self::Other => "Other",
             Self::Consultation => "Consultations",
             Self::Indexing => "Indexing",
+            Self::App => "Apps",
         }
     }
 

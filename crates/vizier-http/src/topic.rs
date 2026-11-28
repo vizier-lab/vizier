@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc};
 use vizier_core::{
     agents::client::ClientConnection,
+    apps::events::AppEvent,
     auth::Principal,
     access::require,
     schema::{
@@ -23,8 +24,8 @@ use vizier_core::{
 
 use crate::{
     api::v1::agents::channel::{
-        ClientLimits, WebSocketReactionMessage, answer_turn, bind_client_tools, check_client_context, check_client_event,
-        client_call_state, client_error, client_tool_result, question_error, spawn_delivery, ui_page_state, webui_reaction,
+        ClientLimits, WebSocketReactionMessage, answer_turn, app_page_state, bind_client_tools, check_client_context,
+        check_client_event, client_call_state, client_error, client_tool_result, question_error, spawn_delivery, ui_page_state, webui_reaction,
     },
     state::HTTPState,
 };
@@ -354,6 +355,7 @@ mod tests {
             events: Some(deps.transport.subscribe_session_events()),
             out,
             verifier: None,
+            app: None,
         };
         let events = conn.events.take().expect("a socket listens to its session");
         let inbox = deps.transport.register_agent("helper".into()).await;
@@ -753,8 +755,16 @@ pub struct TopicConnection {
     events: Option<broadcast::Receiver<SessionEvent>>,
     out: flume::Sender<serde_json::Value>,
     /// This socket's answer to the conversation's page checks (spec 063, contracts/
-    /// verify-protocol.md): subscribed while the socket is open, on WebUI and project chats.
+    /// verify-protocol.md): subscribed while the socket is open, on WebUI, project and app chats.
     verifier: Option<vizier_core::ui_pages::verify::VerifyResponder>,
+    /// On an app conversation (spec 071): the app service, and this tab counted as watching.
+    app: Option<AppSocket>,
+}
+
+struct AppSocket {
+    apps: vizier_core::apps::Apps,
+    app_id: String,
+    _view: vizier_core::apps::ViewGuard,
 }
 
 /// The engine-to-client half of a [`TopicConnection`]; `run` ends when `out` is dropped.
@@ -767,6 +777,49 @@ pub struct TopicOutbound {
     client_rx: mpsc::Receiver<serde_json::Value>,
     events: broadcast::Receiver<SessionEvent>,
     out: flume::Sender<serde_json::Value>,
+    /// What happens to the app of an app conversation, relayed to this tab.
+    app_events: Option<(String, broadcast::Receiver<AppEvent>)>,
+}
+
+/// The next event of this socket's app; never resolves for a socket without one.
+async fn next_app_event(
+    events: &mut Option<(String, broadcast::Receiver<AppEvent>)>,
+) -> Option<serde_json::Value> {
+    let Some((app_id, receiver)) = events else {
+        return std::future::pending().await;
+    };
+    loop {
+        match receiver.recv().await {
+            Ok(event) if event.app_id() == app_id.as_str() => return Some(app_frame(event)),
+            Ok(_) => {}
+            // The tab reloads its data on any change, so a missed one is made up by the next.
+            Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                tracing::warn!(app_id = %app_id, "an app socket lagged, {skipped} event(s) dropped");
+            }
+            Err(broadcast::error::RecvError::Closed) => return None,
+        }
+    }
+}
+
+/// An app event as the socket writes it (`specs/071-agent-apps/contracts/http.md`).
+fn app_frame(event: AppEvent) -> serde_json::Value {
+    match event {
+        AppEvent::DataChanged { app_id, tables } => {
+            serde_json::json!({ "app_data_changed": { "app_id": app_id, "tables": tables } })
+        }
+        AppEvent::VersionSaved { app_id, version } => {
+            serde_json::json!({ "app_version_saved": { "app_id": app_id, "version": version } })
+        }
+        AppEvent::DriverChanged { app_id, driver } => {
+            serde_json::json!({ "app_driver_changed": { "app_id": app_id, "driver": driver } })
+        }
+        AppEvent::BadgeChanged { app_id, badge } => {
+            serde_json::json!({ "app_badge": { "app_id": app_id, "badge": badge } })
+        }
+        AppEvent::LockChanged { app_id, locked } => {
+            serde_json::json!({ "app_lock": { "app_id": app_id, "locked": locked } })
+        }
+    }
 }
 
 /// At most ten relative, non-empty mention paths of at most 1,024 bytes each.
@@ -844,6 +897,15 @@ impl TopicConnection {
         // this one included. A turn's frames are published only there, so nothing arrives twice.
         let events = state.transport.subscribe_session_events();
 
+        let app = match (session.1.app_id(), &state.deps.apps) {
+            (Some(app_id), Some(apps)) => Some(AppSocket {
+                apps: apps.clone(),
+                app_id: app_id.to_string(),
+                _view: apps.view(&session),
+            }),
+            _ => None,
+        };
+
         // A check is sent to this socket only (the bus request reached it), never published.
         let verifier = {
             let out = out.clone();
@@ -867,6 +929,7 @@ impl TopicConnection {
             events: Some(events),
             out,
             verifier,
+            app,
         })
     }
 
@@ -881,6 +944,9 @@ impl TopicConnection {
             client_rx: self.client_rx.take()?,
             events: self.events.take()?,
             out: self.out.clone(),
+            app_events: self.app.as_ref().map(|app| {
+                (app.app_id.clone(), self.transport.subscribe_app_events())
+            }),
         })
     }
 
@@ -1386,7 +1452,14 @@ impl TopicConnection {
                                 verifier.report(payload);
                             }
                         } else if let Some(payload) = client_frame("ui_page_state") {
-                            if let Err(error) = ui_page_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await {
+                            // An app's own page saves its state in the app (spec 071).
+                            let saved = match &self.app {
+                                Some(app) if payload.get("page_id").and_then(|id| id.as_str()) == Some(app.app_id.as_str()) => {
+                                    app_page_state(&app.apps, &self.transport, &self.session, &self.limits, payload).await
+                                }
+                                _ => ui_page_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await,
+                            };
+                            if let Err(error) = saved {
                                 send_frame(error).await;
                             }
                         } else if let Some(payload) = client_frame("client_tool_result") {
@@ -1489,7 +1562,8 @@ impl TopicConnection {
 
                             // A project socket re-checks the caller's permission on every turn
                             // (FR-018), so a revocation between two frames refuses the next one.
-                            if self.session.1.project_id().is_some() {
+                            // An app's socket re-checks the app is still the caller's.
+                            if self.session.1.project_id().is_some() || self.session.1.app_id().is_some() {
                                 let current_principal = if request.model_override.is_some() {
                                     match self.services.resolve(&self.principal.user_id, self.principal.method.clone()).await {
                                         Ok(principal) => principal,
@@ -1519,10 +1593,10 @@ impl TopicConnection {
                                 }
                                 .await;
                                 if let Err(e) = check {
-                                    let code = if e.status() == 404 {
-                                        "project_not_found"
-                                    } else {
-                                        "forbidden"
+                                    let code = match (e.status(), self.session.1.app_id()) {
+                                        (404, Some(_)) => "app_not_found",
+                                        (404, None) => "project_not_found",
+                                        _ => "forbidden",
                                     };
                                     send_frame(client_error(code, None, e.message().to_string()))
                                         .await;
@@ -1651,6 +1725,7 @@ impl TopicConnection {
 impl TopicOutbound {
     pub async fn run(mut self) {
         let mut events_open = true;
+        let mut app_open = true;
         // Audio frames this socket dropped in the current stall episode (T021, T042).
         let mut dropped: u64 = 0;
         loop {
@@ -1683,6 +1758,14 @@ impl TopicOutbound {
                         return;
                     }
                 }
+            frame = next_app_event(&mut self.app_events), if app_open => {
+                match frame {
+                    Some(frame) => {
+                        if self.out.send_async(frame).await.is_err() { return; }
+                    }
+                    None => app_open = false,
+                }
+            }
             event = self.events.recv(), if events_open => {
                 match event {
                     Ok(ev) if ev.session == self.session => {

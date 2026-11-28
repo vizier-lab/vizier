@@ -42,6 +42,7 @@ async fn start(
         config: VizierConfig::with_workspace(dir.path().to_path_buf()),
         roles,
         gate,
+        apps: false,
     })
     .await
     .unwrap()

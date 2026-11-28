@@ -7,8 +7,8 @@ use crate::{
 };
 
 /// One conversation a person could open (spec 024, conversation picker). A Discord or Telegram
-/// channel is one conversation; a WebUI channel holds several, one per topic the person made, and
-/// each topic is its own row.
+/// channel is one conversation; a WebUI or app channel holds several, one per topic the person
+/// made, and each topic is its own row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConversationRow {
     /// The channel slug: `discord__123`, `telegram__-9`, `http__ana__vizier-webui`.
@@ -27,7 +27,8 @@ impl ConversationRow {
     /// Orders rows that moved at the same instant, and names a row in a cursor: a WebUI
     /// conversation is a topic, anywhere else it is the channel.
     pub fn key(&self) -> String {
-        if self.channel.starts_with("http__") || self.channel.starts_with(crate::projects::channel::PREFIX) {
+        let per_topic = ["http__", "app__", crate::projects::channel::PREFIX];
+        if per_topic.iter().any(|prefix| self.channel.starts_with(prefix)) {
             format!("{}#{}", self.channel, self.latest_topic)
         } else {
             self.channel.clone()

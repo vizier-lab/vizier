@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { uiFrameTicket } from '../../../api/endpoints/chat'
+import { onAppData } from '../../../lib/apps/events'
 import { transport } from '../../../api/transport'
 import { SendGate, StateCoalescer, UNRESPONSIVE_MS, parseFrameMessage, themeTokens, toFrame, type Problem } from '../../../lib/uiPage/host'
 import { BEATS_TO_CLEAR, clearMounting, markMounting } from '../../../lib/uiPage/mounting'
@@ -18,6 +19,15 @@ import { topicKey } from '../../../stores/connection'
 const INITIAL_HEIGHT = 120
 /** The shortest a page's frame gets in a reply, so a page that reports no height stays visible. */
 const MIN_HEIGHT = 48
+
+/** What an app's frame has that a page in a reply does not (spec 071 contracts/frame-protocol.md). */
+export type AppHost = {
+    appId: string
+    /** The ticket of a version of the app; it replaces the conversation's page ticket. */
+    ticket: (version: number) => Promise<{ path: string }>
+    /** One query of the app's database, under the server's page limits. */
+    query: (sql: string, params: unknown[], mode: 'read' | 'write') => Promise<unknown>
+}
 
 export type SandboxedPageProps = {
     agentId: string
@@ -43,12 +53,17 @@ export type SandboxedPageProps = {
     resolveFile?: (name: string) => Promise<string>
     /** The frame's runtime said it is running. */
     onReady?: () => void
+    /** Set for an app's frame. */
+    app?: AppHost
     className?: string
     style?: CSSProperties
 }
 
 export function SandboxedPage(props: SandboxedPageProps) {
-    const { agentId, topicId, channel, pageId, version, title, mode = 'chat', fill = false } = props
+    const { agentId, topicId, channel, pageId, version, title, mode = 'chat', fill = false, app } = props
+    // An app's frame belongs to the app, not to a conversation: opening another one beside it
+    // tells the page, and does not reload it.
+    const holder = app ? `app:${app.appId}` : `${agentId}/${channel ?? ''}/${topicId}`
     const frameRef = useRef<HTMLIFrameElement>(null)
     const [src, setSrc] = useState<string | null>(null)
     const [failed, setFailed] = useState<string | null>(null)
@@ -75,7 +90,8 @@ export function SandboxedPage(props: SandboxedPageProps) {
         setFailed(null)
         ready.current = false
         reportedHang.current = false
-        uiFrameTicket(agentId, topicId, pageId, version, channel)
+        const { app: host } = latest.current
+        ;(host ? host.ticket(version) : uiFrameTicket(agentId, topicId, pageId, version, channel))
             .then((ticket) => {
                 if (cancelled) return
                 // Marked before the frame loads, so a version that freezes the tab is paused
@@ -94,7 +110,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
             cancelled = true
             clearMounting(pageId, version)
         }
-    }, [agentId, topicId, channel, pageId, version])
+    }, [holder, pageId, version]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const post = (type: string, body: Record<string, unknown> = {}) =>
         frameRef.current?.contentWindow?.postMessage(toFrame(type, body), '*')
@@ -137,6 +153,8 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     lastBeat.current = Date.now()
                     frameHas.current = JSON.stringify(latest.current.state ?? null)
                     postThemeRef.current()
+                    // The ticket was cut before the person moved on, if they did.
+                    if (latest.current.app) post('conversation', { id: latest.current.topicId })
                     latest.current.onReady?.()
                     return
                 case 'heartbeat':
@@ -160,6 +178,29 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     }
                     latest.current.onSend(message.text, message.data)
                     post('reply', { id: message.id, ok: true })
+                    return
+                }
+                case 'db': {
+                    const host = latest.current.app
+                    if (!host) {
+                        post('reply', { id: message.id, ok: false, error: 'not_available' })
+                        return
+                    }
+                    // A version being checked must not change the person's data.
+                    if (latest.current.mode === 'verify' && message.mode === 'write') {
+                        post('reply', { id: message.id, ok: true, value: { columns: [], rows: [], changes: 0 } })
+                        return
+                    }
+                    host.query(message.sql, message.params, message.mode).then(
+                        (value) => post('reply', { id: message.id, ok: true, value }),
+                        (e: unknown) =>
+                            post('reply', {
+                                id: message.id,
+                                ok: false,
+                                error: e instanceof Error ? e.message : String(e),
+                                status: (e as { code?: string })?.code,
+                            })
+                    )
                     return
                 }
                 case 'files.url': {
@@ -210,9 +251,21 @@ export function SandboxedPage(props: SandboxedPageProps) {
         return () => observer.disconnect()
     }, [src])
 
+    useEffect(() => {
+        if (ready.current && app) post('conversation', { id: topicId })
+    }, [topicId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Writes by the page, the driver or a function: the page reads again what it shows.
+    const appId = app?.appId
+    useEffect(() => {
+        if (!appId) return
+        return onAppData(appId, (tables) => post('db.changed', { tables }))
+    }, [appId]) // eslint-disable-line react-hooks/exhaustive-deps
+
     // State saved elsewhere is posted in; the echo of this frame's own save is not.
     useEffect(() => {
-        if (!ready.current) return
+        // `undefined` is "nothing heard", not a state: the frame booted with the saved one.
+        if (!ready.current || props.state === undefined) return
         const serialised = JSON.stringify(props.state ?? null)
         if (serialised === frameHas.current) return
         frameHas.current = serialised

@@ -73,6 +73,9 @@ pub struct VizierDependencies {
     pub custom_tools: crate::custom_tools::CustomTools,
     /// Interactive pages (spec 063): versions' HTML in `blobs`, metadata in storage.
     pub ui_pages: crate::ui_pages::UiPages,
+    /// Agent apps (spec 071), only when the host turned them on (the desktop app).
+    #[cfg(feature = "subapp")]
+    pub apps: Option<crate::apps::Apps>,
     /// Every background delivery source (detached scripts, subagent workers), claimed together
     /// at the three delivery sites (spec 059 research D9).
     pub deliveries: crate::agents::delivery::Deliveries,
@@ -355,6 +358,8 @@ impl VizierDependencies {
         let deps = Self {
             custom_tools,
             ui_pages,
+            #[cfg(feature = "subapp")]
+            apps: None,
             config: Arc::new(config.clone()),
             storage,
             sql,
@@ -403,6 +408,23 @@ impl VizierDependencies {
             .set_listener(crate::projects::lsp::announce::listener(deps.transport.clone()));
         deps.seed_tool_addons().await;
         Ok(deps)
+    }
+
+    /// Turn agent apps on (`specs/071-agent-apps` research D1): build the service and finish
+    /// what the last process left. Called once at startup, only by an apps-enabled host.
+    #[cfg(feature = "subapp")]
+    pub async fn enable_apps(&mut self) -> Result<()> {
+        let apps = crate::apps::Apps::new(
+            self.storage.clone(),
+            self.blobs.clone(),
+            self.transport.clone(),
+            std::path::PathBuf::from(&self.config.workspace),
+        );
+        if let Err(e) = apps.recover().await {
+            tracing::warn!("could not tidy up apps from the last run: {e:#}");
+        }
+        self.apps = Some(apps);
+        Ok(())
     }
 
     /// the addons redesign: shell, fetch and http_client were per-agent switches; they are addons now. Give

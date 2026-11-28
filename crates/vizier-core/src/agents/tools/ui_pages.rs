@@ -247,8 +247,15 @@ pub fn offered(ctx: &ToolContext) -> bool {
     offered_in(&ctx.session.1, ctx.detached)
 }
 
+/// Where the kit's element and example guides are offered: wherever a page is drawn, and in an
+/// app's conversation, whose page is built from the same kit (`specs/071-agent-apps` D2).
+pub fn kit_offered(ctx: &ToolContext) -> bool {
+    offered(ctx) || ctx.app.is_some()
+}
+
 /// The rule of [`offered`] (FR-002): a WebUI or project chat, whether or not a tab is open, and
-/// never from a detached script (nobody's reply to put the page in).
+/// never from a detached script (nobody's reply to put the page in). Not in an app's chat: a page
+/// drawn in a reply there would be taken for the app's own page.
 pub fn offered_in(channel: &VizierChannelId, detached: bool) -> bool {
     matches!(channel, VizierChannelId::HTTP(..) | VizierChannelId::Project(..)) && !detached
 }

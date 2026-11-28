@@ -619,6 +619,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_app_reply_links_to_the_app_on_that_conversation() {
+        let (n, conn, _d) = setup();
+        agent(&conn, "a");
+        user(&conn, "u-ana", "ana");
+        let session = VizierSession(
+            "a".into(),
+            VizierChannelId::App("ana".into(), "ap_7Habits".into()),
+            Some("sched-review".into()),
+        );
+        n.chat_replied(&session, "h-app", crate::time::now()).await;
+        let mine = n
+            .storage
+            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
+            .await
+            .unwrap();
+        assert_eq!(mine[0].href, "/apps/ap_7Habits/sched-review");
+        assert_eq!(mine[0].category, NotificationCategory::ChatReply);
+        assert_eq!(mine[0].agent_id, "a");
+    }
+
+    #[tokio::test]
     async fn a_webui_reply_is_addressed_to_its_person_and_a_platform_reply_is_not() {
         let (n, conn, _d) = setup();
         agent(&conn, "a");
@@ -758,6 +779,13 @@ mod tests {
 
 /// The WebUI route of one conversation: a project chat opens its project route.
 fn conversation_href(session: &VizierSession) -> String {
+    // An app conversation opens in the app, on that conversation (spec 071 FR-036).
+    if let Some(app_id) = session.1.app_id() {
+        return match &session.2 {
+            Some(topic) => format!("/apps/{app_id}/{topic}"),
+            None => format!("/apps/{app_id}"),
+        };
+    }
     match (&session.2, session.1.project_id()) {
         (Some(topic), Some(project_id)) => {
             format!("/{}/projects/{}/chat/{}", session.0, project_id, topic)

@@ -142,6 +142,8 @@ export * from "./components/SettingsNav";
 export * from "./components/SetupStepCard";
 export * from "./components/ShareList";
 export * from "./components/Shell";
+export * from "./components/AppHeader";
+export * from "./components/SplitInsets";
 export * from "./components/ConversationRow";
 export * from "./components/ImageCropper";
 export * from "./components/SigilPicker";

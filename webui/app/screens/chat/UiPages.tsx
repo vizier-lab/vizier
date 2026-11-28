@@ -11,6 +11,7 @@ import { findFile } from '../../lib/generativeUi/media'
 import type { Problem } from '../../lib/uiPage/host'
 import { topicKey } from '../../stores/connection'
 import { useTurns } from '../../stores/turns'
+import { AddToRail } from '../apps/AddToRail'
 import { PausedPage, usePaused } from './client/PausedPage'
 import { SandboxedPage } from './client/SandboxedPage'
 import { useChatAreaFullscreen } from './client/useChatAreaFullscreen'
@@ -56,7 +57,7 @@ const MAX_PAGE_FILE_BYTES = 8 * 1024 * 1024
 
 /** A conversation file by name as a `data:` URL: the frame has an opaque origin, so it can use
  * neither the WebUI's own file URLs nor its `blob:` URLs. */
-async function fileAsDataUrl(agentId: string, topicId: string, name: string): Promise<string> {
+export async function fileAsDataUrl(agentId: string, topicId: string, name: string): Promise<string> {
     const files = useTurns.getState().topics[topicKey(agentId, topicId)]?.files ?? []
     const file = findFile(files, name)
     if (!file) throw new Error(`no file called ${name} in this conversation`)
@@ -115,6 +116,14 @@ function PageReply({ page, ctx }: { page: Entry; ctx: PagesContext }) {
                 actions={
                     <>
                         {problems.length > 0 && <ProblemsButton problems={problems} />}
+                        <AddToRail
+                            agentId={ctx.agentId}
+                            topicId={ctx.topicId}
+                            channel={channel}
+                            pageId={page.page_id}
+                            version={page.version}
+                            title={page.title}
+                        />
                         <IconButton variant="ghost" size="sm" icon="download" aria-label="Download the page source" onClick={download} />
                     </>
                 }

@@ -9,6 +9,8 @@ import { useNav } from '../stores/nav'
 import { useAgents } from '../stores/agents'
 import { useConnection } from '../stores/connection'
 import { useConnectivity } from '../stores/connectivity'
+import { useApps } from '../stores/apps'
+import { useCapabilities } from '../stores/capabilities'
 import { useNotifications } from '../stores/notifications'
 import { NotificationsPopup } from '../screens/notifications/NotificationsPopup'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
@@ -80,6 +82,14 @@ export default function AppShell() {
     }, [])
 
     useEffect(() => start(), [start])
+    // Apps (spec 071) are shown only where the instance has them.
+    const appsOn = useCapabilities((s) => s.apps)
+    useEffect(() => void useCapabilities.getState().load(), [])
+    useEffect(() => {
+        if (appsOn) return useApps.getState().start()
+    }, [appsOn])
+    // An unused draft that is left is discarded.
+    useEffect(() => useApps.getState().visit(pathname), [pathname])
     // Whether the app can reach the engine: what the browser says, or a topic that lost its
     // connection. The banner says what is unavailable rather than pretending the app is fine.
     const offline = useConnectivity((s) => s.offline)
@@ -206,7 +216,7 @@ export default function AppShell() {
                     : { onBack: () => navigate(detailsPath(routeAgent)), backLabel: `Back to ${agentName}`, title: agentName }
                 : {
                       onMenu: () => setNavOpen(true),
-                      title: view === 'settings' ? 'Settings' : 'Vizier',
+                      title: view === 'settings' ? 'Settings' : view === 'app' ? 'Apps' : 'Vizier',
                   }
         return (
             <div className="flex h-dvh min-w-0 flex-col bg-panel pb-safe text-fg" style={installed ? { height: '100lvh' } : undefined} onClick={onClick}>
@@ -247,6 +257,8 @@ export default function AppShell() {
                 sidebar={sidebar}
                 sidebarKey={sidebarKey}
                 collapsed={view === 'agent' && sidebarCollapsed}
+                // An app draws its own two panels.
+                bare={view === 'app'}
             >
                 {notices}
                 {page}

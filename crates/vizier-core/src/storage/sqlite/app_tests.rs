@@ -1,0 +1,303 @@
+use serde_json::json;
+
+use super::*;
+use crate::storage::sql::SqlStore;
+
+fn storage() -> SqlStorage {
+    let store = SqlStore::sqlite_in_memory().unwrap();
+    {
+        let conn = store.lock().unwrap();
+        conn.with_rusqlite(|c| {
+            c.execute_batch("PRAGMA foreign_keys=ON;").unwrap();
+            init_app_schema(c).unwrap();
+            crate::storage::sqlite::init_history_schema(c).unwrap();
+            crate::storage::sqlite::init_turn_schema(c).unwrap();
+        })
+        .unwrap();
+    }
+    SqlStorage::new(store)
+}
+
+fn app(id: &str, owner: &str) -> AppRecord {
+    AppRecord {
+        id: id.into(),
+        owner_user_id: owner.into(),
+        name: "Untitled app".into(),
+        icon: None,
+        description: String::new(),
+        current_version: 0,
+        latest_version: 0,
+        driver_agent_id: Some("archivist".into()),
+        last_topic: "topic00001".into(),
+        badge: None,
+        locked: false,
+        locked_at: None,
+        db_bytes: 0,
+        files_bytes: 0,
+        created_at: 10,
+        updated_at: 10,
+    }
+}
+
+fn version(base: Option<u32>) -> NewAppVersion {
+    NewAppVersion {
+        page_sha256: "abc".into(),
+        page_size: 3,
+        manifest: json!({"manifest_version": 1}).to_string(),
+        base_version: base,
+        origin: "driver:archivist".into(),
+    }
+}
+
+fn named(name: &str) -> AppDetails {
+    AppDetails {
+        name: Some(name.into()),
+        icon: Some("square-check".into()),
+        description: None,
+    }
+}
+
+#[tokio::test]
+async fn an_app_is_created_and_read_back_for_its_owner_only() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    storage.create_app(&app("ap_two", "u2")).await.unwrap();
+
+    let mine = storage.list_apps_for_owner("u1").await.unwrap();
+    assert_eq!(mine.len(), 1);
+    assert_eq!(mine[0], app("ap_one", "u1"));
+    assert!(storage.get_app("ap_none").await.unwrap().is_none());
+    assert_eq!(storage.list_apps_for_driver("archivist").await.unwrap().len(), 2);
+    assert_eq!(storage.list_draft_apps_before(11).await.unwrap().len(), 2);
+    assert!(storage.list_draft_apps_before(10).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn versions_append_only_on_top_of_the_running_one() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+
+    let first = storage
+        .add_app_version("ap_one", 0, &version(None), &named("Habits"), true)
+        .await
+        .unwrap();
+    assert_eq!(first, AppVersionOutcome::Added(1));
+    let stored = storage.get_app("ap_one").await.unwrap().unwrap();
+    assert_eq!((stored.current_version, stored.latest_version), (1, 1));
+    assert_eq!(stored.name, "Habits");
+    assert_eq!(stored.icon.as_deref(), Some("square-check"));
+
+    let stale = storage
+        .add_app_version("ap_one", 0, &version(Some(0)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(stale, AppVersionOutcome::Stale { current: 1, latest: 1 });
+
+    let second = storage
+        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(second, AppVersionOutcome::Added(2));
+    assert_eq!(storage.get_app("ap_one").await.unwrap().unwrap().name, "Habits");
+
+    // Rolling back moves the running version only, and the next one builds on it.
+    assert!(storage.set_app_current_version("ap_one", 1).await.unwrap());
+    assert!(!storage.set_app_current_version("ap_one", 9).await.unwrap());
+    let third = storage
+        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(third, AppVersionOutcome::Added(3));
+
+    let listed: Vec<u32> = storage
+        .list_app_versions("ap_one", Some(3), 10)
+        .await
+        .unwrap()
+        .iter()
+        .map(|v| v.version)
+        .collect();
+    assert_eq!(listed, vec![2, 1]);
+
+    storage
+        .set_app_verification("ap_one", 3, &json!({"state": "clean"}))
+        .await
+        .unwrap();
+    storage.set_app_history_uid("ap_one", 3, "h1").await.unwrap();
+    let read = storage.get_app_version("ap_one", 3).await.unwrap().unwrap();
+    assert_eq!(read.verification, json!({"state": "clean"}));
+    assert_eq!(read.history_uid.as_deref(), Some("h1"));
+}
+
+#[tokio::test]
+async fn a_draft_cannot_be_locked_and_a_locked_app_refuses_a_save() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    assert_eq!(storage.set_app_lock("ap_one", true).await.unwrap(), AppLockOutcome::Draft);
+    assert_eq!(storage.set_app_lock("ap_none", true).await.unwrap(), AppLockOutcome::NotFound);
+
+    storage
+        .add_app_version("ap_one", 0, &version(None), &named("Habits"), true)
+        .await
+        .unwrap();
+    assert_eq!(storage.set_app_lock("ap_one", true).await.unwrap(), AppLockOutcome::Done);
+    let locked = storage.get_app("ap_one").await.unwrap().unwrap();
+    assert!(locked.locked && locked.locked_at.is_some());
+
+    let refused = storage
+        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(refused, AppVersionOutcome::Locked);
+
+    // The owner's own saves ignore the lock.
+    let owner = storage
+        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), false)
+        .await
+        .unwrap();
+    assert_eq!(owner, AppVersionOutcome::Added(2));
+
+    storage.set_app_lock("ap_one", false).await.unwrap();
+    let unlocked = storage.get_app("ap_one").await.unwrap().unwrap();
+    assert!(!unlocked.locked && unlocked.locked_at.is_none());
+}
+
+#[tokio::test]
+async fn deleting_an_app_removes_everything_recorded_about_it() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    storage
+        .add_app_version("ap_one", 0, &version(None), &named("Habits"), true)
+        .await
+        .unwrap();
+    storage
+        .put_app_approval(&AppApproval {
+            app_id: "ap_one".into(),
+            driver_agent_id: "archivist".into(),
+            function: "stamp".into(),
+            sensitive: false,
+            granted_at: 1,
+        })
+        .await
+        .unwrap();
+    storage
+        .set_rail_order(
+            "u1",
+            &[RailEntry::Agent("archivist".into()), RailEntry::App("ap_one".into())],
+        )
+        .await
+        .unwrap();
+
+    assert!(storage.delete_app("ap_one").await.unwrap());
+    assert!(!storage.delete_app("ap_one").await.unwrap());
+    assert!(storage.get_app("ap_one").await.unwrap().is_none());
+    assert!(storage.get_app_version("ap_one", 1).await.unwrap().is_none());
+    assert!(storage.list_app_approvals("ap_one", "archivist").await.unwrap().is_empty());
+    assert_eq!(
+        storage.get_rail_order("u1").await.unwrap().unwrap(),
+        vec![RailEntry::Agent("archivist".into())]
+    );
+}
+
+#[tokio::test]
+async fn a_schedule_keeps_its_state_and_runs_one_at_a_time() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    let schedule = AppScheduleRecord {
+        app_id: "ap_one".into(),
+        name: "tick".into(),
+        cron: "* * * * *".into(),
+        kind: AppScheduleKind::Run,
+        target: "stamp".into(),
+        topic: None,
+        episode: None,
+        last_run_at: None,
+        created_at: 1,
+    };
+    storage.replace_app_schedules("ap_one", std::slice::from_ref(&schedule)).await.unwrap();
+    storage
+        .set_app_schedule_state("ap_one", "tick", Some("e1"), 5)
+        .await
+        .unwrap();
+    storage.replace_app_schedules("ap_one", std::slice::from_ref(&schedule)).await.unwrap();
+    let kept = storage.list_app_schedules("ap_one").await.unwrap();
+    assert_eq!(kept[0].episode.as_deref(), Some("e1"));
+    assert_eq!(kept[0].last_run_at, Some(5));
+
+    let run = |id: &str| AppScheduleRun {
+        id: id.into(),
+        app_id: "ap_one".into(),
+        schedule: "tick".into(),
+        driver_agent_id: None,
+        started_at: 1,
+        finished_at: None,
+        state: AppRunState::Running,
+        reason: None,
+    };
+    assert!(storage.start_app_run(&run("r1")).await.unwrap());
+    assert!(!storage.start_app_run(&run("r2")).await.unwrap());
+    assert_eq!(storage.interrupt_app_runs(9).await.unwrap(), 1);
+    assert!(storage.start_app_run(&run("r3")).await.unwrap());
+    storage.finish_app_run("r3", AppRunState::Ok, None, 10).await.unwrap();
+    let runs = storage.list_app_runs("ap_one", "tick", 10).await.unwrap();
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().any(|r| r.reason.as_deref() == Some("interrupted")));
+}
+
+#[tokio::test]
+async fn the_agents_a_person_chatted_with_come_most_recent_first() {
+    let storage = storage();
+    {
+        let conn = storage.conn.lock().unwrap();
+        for (uid, agent, channel, at) in [
+            ("a", "old", "http__ada__vizier-webui", 1),
+            ("b", "new", "app__ada__ap_one", 3),
+            ("c", "other", "http__adam__vizier-webui", 9),
+            ("d", "mid", "http__ada__x", 2),
+            ("e", "platform", "discord__1", 10),
+        ] {
+            conn.execute(
+                "INSERT INTO session_history (uid, agent_id, channel, timestamp, content_type, data) \
+                 VALUES (?1, ?2, ?3, ?4, 'Request', '{}')",
+                params![uid, agent, channel, at],
+            )
+            .unwrap();
+        }
+    }
+    assert_eq!(
+        storage.agents_by_last_chat("ada").await.unwrap(),
+        vec!["new", "mid", "old"]
+    );
+}
+
+#[tokio::test]
+async fn an_app_has_requests_once_one_of_its_conversations_holds_one() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    assert!(!storage.app_has_requests("ap_one").await.unwrap());
+    {
+        let conn = storage.conn.lock().unwrap();
+        for (uid, channel, kind) in [
+            ("a", "app__ada__ap_onex", "Request"),
+            ("b", "app__ada__ap_one", "Response"),
+            ("c", "http__ada__ap_one", "Request"),
+        ] {
+            conn.execute(
+                "INSERT INTO session_history (uid, agent_id, channel, timestamp, content_type, data) \
+                 VALUES (?1, 'archivist', ?2, 1, ?3, '{}')",
+                params![uid, channel, kind],
+            )
+            .unwrap();
+        }
+    }
+    assert!(!storage.app_has_requests("ap_one").await.unwrap());
+    {
+        let conn = storage.conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO session_history (uid, agent_id, channel, timestamp, content_type, data) \
+             VALUES ('d', 'archivist', 'app__ada__ap_one', 2, 'Request', '{}')",
+            (),
+        )
+        .unwrap();
+    }
+    assert!(storage.app_has_requests("ap_one").await.unwrap());
+}

@@ -124,6 +124,12 @@ impl Subject {
         Self::with_id("session", id, Some("events"))
     }
 
+    /// `app.{id}.events`: what happened to an agent app, for every view of it
+    /// (`specs/071-agent-apps` research D10).
+    pub fn app_events(id: &str) -> Self {
+        Self::with_id("app", id, Some("events"))
+    }
+
     /// `ui.{session}.verify`: a page version checked by a tab open on that conversation
     /// (`specs/063-html-generative-ui` research R6). A request; `NoResponders` means no tab.
     pub fn ui_verify(session: &str) -> Self {
@@ -300,6 +306,14 @@ mod tests {
         assert_eq!(subject.as_str(), "inbox.events");
         assert_eq!(Subject::parse("inbox.events").unwrap(), subject);
         assert!(p("inbox.events").matches(&subject));
+        assert!(!p("session.>").matches(&subject));
+    }
+
+    #[test]
+    fn an_app_event_subject_is_apart_from_sessions() {
+        let subject = Subject::app_events("ap_1");
+        assert_eq!(subject.as_str(), "app.ap_1.events");
+        assert!(p("app.>").matches(&subject));
         assert!(!p("session.>").matches(&subject));
     }
 

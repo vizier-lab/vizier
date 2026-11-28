@@ -197,10 +197,15 @@ impl Engine {
                 return;
             }
         }
+        // Apps are a desktop feature (specs/071-agent-apps): this host turns them on for the
+        // window, and so for the web access server that serves the same runtime.
         let runtime = match VizierRuntime::start(RuntimeOptions {
-        config,
-        ..Default::default()
-    }).await {
+            config,
+            apps: true,
+            ..Default::default()
+        })
+        .await
+        {
             Ok(rt) => rt,
             Err(e) => {
                 let message = e.0;

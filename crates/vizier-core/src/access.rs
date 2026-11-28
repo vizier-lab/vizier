@@ -19,11 +19,7 @@ use crate::service::error::ServiceError;
 
 /// May `user` see this agent: system, `all_agents:view`, the owner, or shared to them.
 pub fn can_view_agent(user: &Principal, config: &AgentConfig) -> bool {
-    if user.role.is_system || user.permissions.iter().any(|p| p == "all_agents:view") {
-        return true;
-    }
-    config.owner_id.as_deref() == Some(user.user_id.as_str())
-        || config.shared_to.contains(&user.user_id)
+    Caller::from(user).views(config)
 }
 
 /// May `user` edit this agent: system, `all_agents:edit`, or the owner.
@@ -79,6 +75,14 @@ impl<'a> From<&'a crate::auth::Principal> for Caller<'a> {
 impl Caller<'_> {
     pub fn has(&self, permission: &str) -> bool {
         self.permissions.iter().any(|p| p == permission)
+    }
+
+    /// May see (and chat with) `agent`: system, `all_agents:view`, the owner, or shared.
+    pub fn views(&self, agent: &AgentConfig) -> bool {
+        self.is_system
+            || self.has("all_agents:view")
+            || self.owns(agent)
+            || agent.shared_to.iter().any(|id| id == self.user_id)
     }
 
     /// Whether this person owns the agent.

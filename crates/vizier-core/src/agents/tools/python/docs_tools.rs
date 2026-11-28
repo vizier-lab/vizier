@@ -41,6 +41,10 @@ pub(super) async fn entry_doc(router: &ToolRouter, ctx: &ToolContext, entry: &Ca
         if let Some(source) = crate::agents::tools::turn_source::source(source) {
             if let Some(extra) = source.describe_extra(ctx, &entry.name).await {
                 doc.custom = extra.get("custom").cloned();
+                // A turn tool with a reference of its own (spec 071's `app_edit`).
+                if let Some(guide) = extra.get("guide").and_then(|g| g.as_str()) {
+                    doc.guide = Some(guide.to_string());
+                }
             }
         }
     }

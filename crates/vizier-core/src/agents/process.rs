@@ -750,6 +750,7 @@ async fn refresh_session_detail(
         deadline: None,
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+        app: None,
         project: None,
         detached: false,
         parent_detached_id: None,
@@ -1244,6 +1245,7 @@ async fn run_checkpoint(
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         // The handover is a summary, not a project turn; the rebuilt prompt gets the section.
+        app: None,
         project: None,
         detached: false,
         parent_detached_id: None,

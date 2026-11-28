@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { motion } from "motion/react";
 import { Presence } from "../../lib/Motion";
 import { motionDurations, motionEases } from "../../tokens/tokens";
+import { cx } from "../../lib/cx";
 
 export type ShellFrameProps = {
   rail: ReactNode;
@@ -16,6 +17,8 @@ export type ShellFrameProps = {
   collapsed?: boolean;
   /** A docked column on the right (notifications): it opens by pushing the page left, not over it. */
   aside?: ReactNode;
+  /** The page draws its own insets (an app and its chat, spec 071), so it gets no panel. */
+  bare?: boolean;
   children: ReactNode;
 };
 
@@ -29,7 +32,7 @@ export const SHELL_SIDEBAR_ID = "shell-sidebar";
  * from the shell's edge. An `aside` docks on the right and pushes the page left. The column slides open and shut when you move between a page that has one
  * and a page that does not, and crossfades when it changes what it shows.
  */
-export function ShellFrame({ rail, sidebar, sidebarKey = "sidebar", collapsed = false, aside, children }: ShellFrameProps) {
+export function ShellFrame({ rail, sidebar, sidebarKey = "sidebar", collapsed = false, aside, bare = false, children }: ShellFrameProps) {
   return (
     <div className="flex h-dvh bg-shell text-fg">
       {rail}
@@ -59,7 +62,14 @@ export function ShellFrame({ rail, sidebar, sidebarKey = "sidebar", collapsed = 
           </motion.div>
         )}
       </Presence>
-      <main className="my-12 mr-12 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-panel">{children}</main>
+      <main
+        className={cx(
+          "my-12 mr-12 flex min-w-0 flex-1 flex-col",
+          !bare && "overflow-hidden rounded-2xl border border-border bg-panel",
+        )}
+      >
+        {children}
+      </main>
       <Presence>
         {aside && (
           <motion.div

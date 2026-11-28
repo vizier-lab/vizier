@@ -3,16 +3,19 @@ import { createPortal } from "react-dom";
 import { motion, Reorder } from "motion/react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
-import type { IconName } from "../../icons/map";
+import { iconNames, type IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import type { AgentState } from "../Status/Status";
 import { Presence } from "../../lib/Motion";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
+import { RailCreateMenu } from "./RailCreateMenu";
 import { SHELL_SIDEBAR_ID } from "./ShellFrame";
 import { StatusDot } from "./StatusDot";
 
 export type RailAgent = {
+  /** Left out for an agent, which is what a tile is unless it says otherwise. */
+  kind?: "agent";
   agentId: string;
   name: string;
   state: AgentState;
@@ -29,21 +32,57 @@ export type RailAgent = {
   disabledPages?: readonly RailAgentPage[];
 };
 
+/** An agent app's tile (spec 071). */
+export type RailApp = {
+  kind: "app";
+  appId: string;
+  name: string;
+  /** An icon of the set, by name; an unknown or missing one shows the name's first letter. */
+  icon?: string | null;
+  href: string;
+  /** The count the app set, plus unread replies in its chats. */
+  count?: number;
+  /** No version yet: a dashed tile. */
+  draft?: boolean;
+  /** It has no driver: an amber dot. */
+  noDriver?: boolean;
+};
+
+/** One tile of the rail's single list. */
+export type RailItem = RailAgent | RailApp;
+
+/** A tile's key in the list and in a reorder: `agent:<id>` or `app:<id>`. */
+export function railKey(item: RailItem): string {
+  return item.kind === "app" ? `app:${item.appId}` : `agent:${item.agentId}`;
+}
+
+/** One choice of the "+" menu. */
+export type RailCreateChoice = {
+  id: string;
+  label: string;
+  /** What choosing it does, in a line under the label. */
+  hint: string;
+  icon: IconName;
+  onSelect: () => void;
+};
+
 export type RailProps = {
   homeHref: string;
   homeActive?: boolean;
-  /** One tile per agent, in the order given. */
-  agents: RailAgent[];
+  /** Agents and apps in one list, in the order given. */
+  items: RailItem[];
   /** The agent whose pages are open; its tile carries the marker. */
   activeAgentId?: string;
-  /** Called with the agents' ids in their new order when a tile is dropped. Tiles can be dragged when it is set. */
-  onReorder?: (agentIds: string[]) => void;
+  /** The app open; its tile carries the marker. */
+  activeAppId?: string;
+  /** Called with every tile's `railKey` in its new order when a tile is dropped. Tiles can be dragged when it is set. */
+  onReorder?: (keys: string[]) => void;
   /** The dashed "+" after the agents; omit it for people who may not create one. */
   addHref?: string;
   addActive?: boolean;
-  /** The same "+" as a button, when the host decides what it opens. Used in place of `addHref` when set. */
-  onCreate?: () => void;
-  /** The label of that "+", e.g. "New agent". */
+  /** The same "+" as a button opening a menu of these choices. Used in place of `addHref` when set. */
+  createChoices?: RailCreateChoice[];
+  /** The label of that "+". */
   createLabel?: string;
   settingsHref: string;
   settingsActive?: boolean;
@@ -195,12 +234,13 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
 export function Rail({
   homeHref,
   homeActive,
-  agents,
+  items,
   activeAgentId,
+  activeAppId,
   onReorder,
   addHref,
   addActive,
-  onCreate,
+  createChoices,
   createLabel = "Create",
   settingsHref,
   settingsActive,
@@ -213,18 +253,51 @@ export function Rail({
 }: RailProps) {
   const marker = useId();
   // The order shown while a tile is dragged; it follows the agents given whenever they change.
-  const ids = agents.map((a) => a.agentId);
+  const ids = items.map(railKey);
   const [order, setOrder] = useState(ids);
   const key = ids.join("\u0000");
   useEffect(() => setOrder(ids), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   // A drop is not a click: the link under the pointer must not open.
   const dragged = useRef(false);
-  const byId = new Map(agents.map((a) => [a.agentId, a]));
+  const byKey = new Map(items.map((item) => [railKey(item), item]));
+  const agents = items.filter((item): item is RailAgent => item.kind !== "app");
   // Whose right-click menu is open, and the tile it hangs from.
   const [menuFor, setMenuFor] = useState<string>();
   const menuAnchor = useRef<HTMLElement | null>(null);
-  const menuAgent = menuFor ? byId.get(menuFor) : undefined;
-  const tile = (a: RailAgent) =>
+  const menuAgent = menuFor ? agents.find((a) => a.agentId === menuFor) : undefined;
+  const [creating, setCreating] = useState(false);
+  const createAnchor = useRef<HTMLButtonElement | null>(null);
+  const appTile = (app: RailApp) => {
+    const known = iconNames.includes(app.icon as IconName);
+    const label = [app.name, app.draft ? "draft" : undefined, app.noDriver ? "no driver" : undefined, app.count ? `${app.count} new` : undefined]
+      .filter(Boolean)
+      .join(", ");
+    return (
+      <RailLink
+        label={label}
+        href={app.href}
+        active={app.appId === activeAppId}
+        marker={marker}
+        className={cx(
+          "text-fg",
+          app.draft ? "border border-dashed border-border-strong text-muted" : "bg-surface hover:bg-raised",
+        )}
+        onClick={(e) => dragged.current && e.preventDefault()}
+      >
+        {known && !app.draft ? (
+          <Icon name={app.icon as IconName} size={18} />
+        ) : (
+          <span aria-hidden className="type-ui-medium uppercase">
+            {Array.from(app.name.trim())[0] ?? "?"}
+          </span>
+        )}
+        {app.count ? <UnreadBadge count={app.count} /> : null}
+        {app.noDriver && <span aria-hidden className="absolute right-1 bottom-1 size-8 rounded-pill bg-retrying ring-2 ring-shell" />}
+      </RailLink>
+    );
+  };
+  const tile = (item: RailItem) => (item.kind === "app" ? appTile(item) : agentTile(item));
+  const agentTile = (a: RailAgent) =>
     a.pending ? (
       // Not a link yet: there is nowhere to go until the agent exists. The scrim keeps its sigil
       // visible (it is already drawn from the id) while the spinner says the work is still running.
@@ -276,13 +349,13 @@ export function Rail({
         {onReorder ? (
           <Reorder.Group axis="y" values={order} onReorder={setOrder} className="m-0 flex list-none flex-col items-center gap-10 p-0">
             {order.map((id) => {
-              const a = byId.get(id);
-              if (!a) return null;
+              const item = byKey.get(id);
+              if (!item) return null;
               // A tile that is still being created is not dragged: it has no place in the order yet.
-              if (a.pending) {
+              if (item.kind !== "app" && item.pending) {
                 return (
                   <li key={id} className="relative">
-                    {tile(a)}
+                    {tile(item)}
                   </li>
                 );
               }
@@ -298,27 +371,34 @@ export function Rail({
                     setTimeout(() => (dragged.current = false), 0);
                   }}
                 >
-                  {tile(a)}
+                  {tile(item)}
                 </Reorder.Item>
               );
             })}
           </Reorder.Group>
         ) : (
           <ul className="m-0 flex list-none flex-col items-center gap-10 p-0">
-            {agents.map((a) => (
-              <li key={a.agentId} className="relative">
-                {tile(a)}
+            {items.map((item) => (
+              <li key={railKey(item)} className="relative">
+                {tile(item)}
               </li>
             ))}
           </ul>
         )}
-        {onCreate ? (
-          <RailTip label={createLabel}>
+        {createChoices ? (
+          <RailTip label={createLabel} muted={creating}>
             <button
+              ref={createAnchor}
               type="button"
               aria-label={createLabel}
-              onClick={onCreate}
-              className={cx(TILE, "border border-dashed border-border-strong text-muted hover:border-border-hover hover:text-fg")}
+              aria-haspopup="menu"
+              aria-expanded={creating}
+              onClick={() => setCreating((open) => !open)}
+              className={cx(
+                TILE,
+                "border text-muted hover:text-fg",
+                creating ? "border-border-hover bg-surface text-fg" : "border-border-strong hover:border-border-hover",
+              )}
             >
               <Icon name="plus" size={16} />
             </button>
@@ -355,6 +435,15 @@ export function Rail({
       <span aria-hidden className="h-px w-22 bg-border" />
       {user}
       <Presence>
+        {createChoices && creating && (
+          <RailCreateMenu
+            key="create"
+            anchor={createAnchor}
+            label={createLabel}
+            choices={createChoices}
+            onClose={() => setCreating(false)}
+          />
+        )}
         {agentMenu && menuAgent && (
           <RailAgentMenu
             key={menuAgent.agentId}

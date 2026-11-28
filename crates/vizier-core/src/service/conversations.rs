@@ -11,6 +11,7 @@ use crate::{
     auth::Principal,
     storage::{
         agent::AgentStorage,
+        app::AppStorage,
         session::{ConversationRow, SessionStorage},
     },
     usage::{NameBook, slug_place},
@@ -29,6 +30,14 @@ pub enum ConversationKind {
     /// Consultations another agent sent this one (spec 064 US7): read-only, listed to people
     /// who may edit this agent. One item per consulting agent; each consultation is a topic.
     Consultation,
+    /// Conversations of the caller's apps with this agent (spec 071), only the caller's. One
+    /// item per conversation, like the WebUI's.
+    App,
+}
+
+/// The app of one of `username`'s app channel slugs.
+fn app_id<'a>(channel: &'a str, username: &str) -> Option<&'a str> {
+    channel.strip_prefix(&format!("app__{username}__"))
 }
 
 /// Which kind of conversation a channel slug is, and whether the person may open it: a WebUI
@@ -50,6 +59,8 @@ fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
         Some(ConversationKind::Telegram)
     } else if !username.is_empty() && channel.starts_with(&format!("http__{username}__")) {
         Some(ConversationKind::Webui)
+    } else if !username.is_empty() && channel.starts_with(&format!("app__{username}__")) {
+        Some(ConversationKind::App)
     } else {
         None
     }
@@ -58,7 +69,8 @@ fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ConversationItem {
-    /// The channel slug. A WebUI conversation is the one topic `latest_topic` of its channel.
+    /// The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its
+    /// channel.
     pub channel: String,
     pub kind: ConversationKind,
     pub title: String,
@@ -79,6 +91,8 @@ pub struct ConversationCounts {
     pub telegram: usize,
     #[serde(default)]
     pub consultation: usize,
+    #[serde(default)]
+    pub app: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -163,6 +177,7 @@ pub async fn list(
             ConversationKind::Discord => show_discord,
             ConversationKind::Telegram => show_telegram,
             ConversationKind::Consultation => show_consultations,
+            ConversationKind::App => true,
         })
         .collect();
 
@@ -173,6 +188,7 @@ pub async fn list(
             ConversationKind::Discord => counts.discord += 1,
             ConversationKind::Telegram => counts.telegram += 1,
             ConversationKind::Consultation => counts.consultation += 1,
+            ConversationKind::App => counts.app += 1,
         }
     }
     let wanted: Vec<ConversationRow> = rows
@@ -203,6 +219,17 @@ pub async fn list(
                 _ => from.to_string(),
             };
             consulting.insert(from.to_string(), name);
+        }
+    }
+
+    // The apps' names, for "App: <name>".
+    let mut apps: std::collections::HashMap<String, String> = Default::default();
+    for r in &page {
+        if let Some(id) = app_id(&r.channel, &who.username)
+            && !apps.contains_key(id)
+            && let Ok(Some(app)) = storage.get_app(id).await
+        {
+            apps.insert(id.to_string(), app.name);
         }
     }
 
@@ -239,6 +266,16 @@ pub async fn list(
                         format!("{} consultations", r.topics)
                     };
                     (format!("Asked by {name}"), place)
+                }
+                ConversationKind::App => {
+                    let name = app_id(&r.channel, &who.username).and_then(|id| apps.get(id));
+                    (
+                        r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
+                        match name {
+                            Some(name) => format!("App: {name}"),
+                            None => "App (removed)".into(),
+                        },
+                    )
                 }
             };
             Some(ConversationItem {
@@ -283,6 +320,9 @@ mod tests {
         assert_eq!(kind_of("task__x__1", "ana"), None);
         assert_eq!(kind_of("consultation__support", "ana"), Some(ConversationKind::Consultation));
         assert_eq!(kind_of("workspace__w1", "ana"), None);
+        assert_eq!(kind_of("app__ana__ap_1", "ana"), Some(ConversationKind::App));
+        assert_eq!(kind_of("app__rio__ap_1", "ana"), None);
+        assert_eq!(app_id("app__ana__ap_1", "ana"), Some("ap_1"));
     }
 
     #[test]

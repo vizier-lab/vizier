@@ -11,6 +11,7 @@ export type Activity =
     | 'other'
     | 'consultation'
     | 'indexing'
+    | 'app'
 
 /** What kind of model call (spec 065): every completion is `text`. */
 export type UsageKind = 'text' | 'image' | 'speech' | 'transcription' | 'embedding'

@@ -61,6 +61,8 @@ type Props = {
     agent: { id: string; name: string; live?: boolean }
     /** What an empty topic opens with. */
     greeting?: string
+    /** The line under it; "Nothing sent yet" by default. */
+    greetingMeta?: string
     /** Older history can still be loaded above. */
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
@@ -129,7 +131,7 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, hasOlder, bottomInset = 0, insetRight = 0, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
@@ -660,7 +662,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running ? (
                         <div className="my-auto flex flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} greeting={greeting} meta="Nothing sent yet" />
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                             {emptyAction}
                         </div>
                     ) : (

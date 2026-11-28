@@ -89,8 +89,8 @@ pub use revision::{
 pub use secret::{AgentSecretEvent, SecretAction};
 pub use sso::{SsoSession, SsoSessionSecret, SsoSessionState};
 pub use session::{
-    AgentId, DreamStage, DreamStatus, TOPIC_ID_LEN, TopicId, VizierChannelId, VizierSession,
-    VizierSessionDetail,
+    APP_CHANNEL_PREFIX, APP_ID_PREFIX, AgentId, DreamStage, DreamStatus, TOPIC_ID_LEN, TopicId,
+    VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
 };
 pub use session_file::SessionFileRecord;
 pub use storage::{

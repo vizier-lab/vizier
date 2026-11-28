@@ -4,6 +4,7 @@
 // plus the `Recall` entry, the `session_file` frame, and the live voice frames of
 // specs/055-live-voice.
 
+import { parseAppFrame, type AppEvent } from '../lib/apps/events'
 import { decodeServerFrame, type ServerFrame } from '../lib/liveVoice/frames'
 
 
@@ -666,6 +667,7 @@ export type Frame =
     | { kind: 'ui_page_verified'; pageId: string; version: number; verification: unknown }
     | { kind: 'ui_page_state'; pageId: string; state: unknown; stateSeq: number }
     | { kind: 'ui_verify'; requestId: string; pageId: string; version: number; observeMs: number }
+    | { kind: 'app'; event: AppEvent }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
@@ -681,6 +683,8 @@ const CLIENT_KEYS = [
 /** Tells a parsed socket message apart by its top-level key; anything else is a response. */
 export function classifyFrame(raw: unknown): Frame | null {
     if (!isObj(raw)) return null
+    const app = parseAppFrame(raw)
+    if (app) return { kind: 'app', event: app }
     if ('detached_script' in raw) return { kind: 'detached_script', script: raw.detached_script as DetachedScriptSnapshot }
     if ('subagent' in raw && isObj(raw.subagent)) return { kind: 'subagent', worker: raw.subagent as unknown as SubagentSnapshot }
     if ('history_entry' in raw) return { kind: 'history_entry', entry: raw.history_entry as ChatMessage }

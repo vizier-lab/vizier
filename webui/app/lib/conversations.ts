@@ -25,11 +25,17 @@ export function rowTime(at: string, now: Date = new Date()): string {
 }
 
 /**
- * Where a conversation opens: a WebUI topic in the chat; a Discord or Telegram one read-only; a
- * consultation (spec 064) read-only too, at its newest consultation.
+ * Where a conversation opens: a WebUI topic in the chat; an app's beside the app (spec 071); a
+ * Discord or Telegram one read-only; a consultation (spec 064) read-only too, at its newest
+ * consultation.
  */
 export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'webui') return `/${agentId}/chat/${encodeURIComponent(c.latest_topic)}`
+    // `app__<user>__<app id>`
+    if (c.kind === 'app') {
+        const appId = c.channel.slice(c.channel.lastIndexOf('__') + 2)
+        return `/apps/${encodeURIComponent(appId)}/${encodeURIComponent(c.latest_topic)}`
+    }
     const read = `/${agentId}/chat/read?channel=${encodeURIComponent(c.channel)}`
     return c.kind === 'consultation' ? `${read}&topic=${encodeURIComponent(c.latest_topic)}` : read
 }

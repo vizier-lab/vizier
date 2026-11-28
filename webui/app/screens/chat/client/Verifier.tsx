@@ -12,6 +12,7 @@ import { topicKey, useConnection } from '../../../stores/connection'
 import { useTurns } from '../../../stores/turns'
 import { useUiVerify } from '../../../stores/uiVerify'
 import { SandboxedPage } from './SandboxedPage'
+import { appHost } from './appHost'
 
 export function Verifier() {
     const checks = useUiVerify((s) => s.checks)
@@ -49,6 +50,7 @@ function Check({ check }: { check: VerifyCheck }) {
             agentId={check.agentId}
             topicId={check.topicId}
             channel={check.channel}
+            app={check.pageId.startsWith('ap_') ? appHost(check.pageId) : undefined}
             pageId={check.pageId}
             version={check.version}
             title={`Checking page ${check.pageId} v${check.version}`}

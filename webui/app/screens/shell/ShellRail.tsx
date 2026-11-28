@@ -1,4 +1,4 @@
-import { Rail, UserMenu, type RailAgentPage } from '@vizier/design'
+import { Rail, UserMenu, type RailAgentPage, type RailCreateChoice, type RailItem } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -10,7 +10,12 @@ import { hasBothVariants, useAppearance } from '../../stores/appearance'
 import { useSession } from '../../stores/session'
 import { canManageSecrets, canViewArtifacts } from '../../lib/access'
 import { assetSrc } from '../../lib/fileUrls'
-import { unreadByAgent } from '../../lib/notifications'
+import { appIdOf } from '../../lib/apps/draft'
+import { arrange, type RailEntry } from '../../lib/apps/rail'
+import { unreadByAgent, unreadByApp } from '../../lib/notifications'
+import { useApps } from '../../stores/apps'
+import { useCapabilities } from '../../stores/capabilities'
+import { toast } from '../../stores/toasts'
 import { pendingAgents } from '../../lib/pendingAgents'
 import { read, write } from '../../lib/remember'
 import { useMobile } from '../../lib/useMobile'
@@ -20,13 +25,7 @@ import { PAGE_PATH, pageOf, type ShellView } from './pages'
 
 const ORDER_KEY = 'vizier.rail.order'
 
-/** The agents in the order this browser last arranged them; ones it hasn't seen yet follow, in their own order. */
-function arranged<T extends { agentId: string }>(agents: T[], order: string[]): T[] {
-    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
-    return [...agents].sort((a, b) => rank(a.agentId) - rank(b.agentId))
-}
-
-/** The narrow strip: Home, a tile for each agent, and at the foot the theme, settings and the person. */
+/** The narrow strip: Home, a tile for each agent and app, and at the foot the theme, settings and the person. */
 export function ShellRail({ pathname, view, routeAgent }: { pathname: string; view: ShellView; routeAgent?: string }) {
     const navigate = useNavigate()
     const { search } = useLocation()
@@ -36,31 +35,79 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const toggleMode = useAppearance((s) => s.toggleMode)
     const { agents, health, creating, setups } = useAgents()
     const resetNotifications = useNotifications((s) => s.reset)
-    const unread = unreadByAgent(useNotifications((s) => s.chats))
+    const chats = useNotifications((s) => s.chats)
+    const unread = unreadByAgent(chats)
+    const appUnread = unreadByApp(chats)
+    const appsOn = useCapabilities((s) => s.apps)
+    const apps = useApps((s) => s.apps)
+    const createApp = useApps((s) => s.create)
+    const proposed = useApps((s) => s.proposed)
     const mobile = useMobile()
     const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
     const toggleSidebar = useNav((s) => s.toggleSidebar)
     const [order, setOrder] = useState<string[]>(() => read(ORDER_KEY, []))
     const mayAgent = can('all_agents:create')
-    // A tile for each agent the server has, then one busy tile for each still being created.
-    const tiles = arranged(
-        agents.map((a) => ({
-            agentId: a.agent_id,
-            imageSrc: assetSrc(a.avatar_url),
-            name: a.name,
-            state: agentState(health[a.agent_id]),
-            href: `/${a.agent_id}/chat`,
-            unread: unread[a.agent_id],
-            // The same rules as the agent's own column and card.
-            hiddenPages: [
-                ...(canViewArtifacts(a) ? [] : (['artifacts'] as const)),
-                ...(canManageSecrets(a) ? [] : (['secrets'] as const)),
-            ],
-            disabledPages: canEditAgent(a) ? [] : (['config'] as const),
+    // A tile for each agent the server has and each of the person's apps, in the order this
+    // browser last arranged them, then one busy tile for each agent still being created.
+    const tiles: (RailEntry & { item: RailItem })[] = [
+        ...agents.map((a) => ({
+            kind: 'agent' as const,
+            id: a.agent_id,
+            item: {
+                agentId: a.agent_id,
+                imageSrc: assetSrc(a.avatar_url),
+                name: a.name,
+                state: agentState(health[a.agent_id]),
+                href: `/${a.agent_id}/chat`,
+                unread: unread[a.agent_id],
+                // The same rules as the agent's own column and card.
+                hiddenPages: [
+                    ...(canViewArtifacts(a) ? [] : (['artifacts'] as const)),
+                    ...(canManageSecrets(a) ? [] : (['secrets'] as const)),
+                ],
+                disabledPages: canEditAgent(a) ? [] : (['config'] as const),
+            },
         })),
-        order
-    )
+        ...(appsOn ? apps : []).map((a) => ({
+            kind: 'app' as const,
+            id: a.id,
+            item: {
+                kind: 'app' as const,
+                appId: a.id,
+                name: a.name,
+                icon: a.icon,
+                href: `/apps/${a.id}`,
+                draft: a.draft,
+                noDriver: !a.driver,
+                // What the app counts, and the replies not read in its conversations.
+                count: (a.badge ?? 0) + (appUnread[a.id] ?? 0) || undefined,
+            },
+        })),
+    ]
     const page = pageOf(pathname)
+    const createChoices: RailCreateChoice[] = [
+        ...(mayAgent
+            ? [
+                  {
+                      id: 'agent',
+                      label: 'New agent',
+                      hint: 'Its own memory, tools and chats',
+                      icon: 'agent' as const,
+                      onSelect: () => navigate(withNewAgent(`${pathname}${search}`)),
+                  },
+              ]
+            : []),
+        {
+            id: 'app',
+            label: 'New app',
+            hint: 'Describe it, an agent builds it',
+            icon: 'layout' as const,
+            onSelect: () =>
+                void createApp()
+                    .then((app) => navigate(`/apps/${app.id}/${app.conversations.last_topic}`))
+                    .catch((e: unknown) => toast.error("Couldn't start a new app", e instanceof Error ? e.message : undefined)),
+        },
+    ]
     const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
         .map((c) => ({
             agentId: c.agentId,
@@ -74,14 +121,23 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
         <Rail
             homeHref="/"
             homeActive={pathname === '/'}
-            onReorder={(ids) => {
-                setOrder(ids)
-                write(ORDER_KEY, ids)
+            onReorder={(keys) => {
+                setOrder(keys)
+                write(ORDER_KEY, keys)
             }}
-            agents={[...tiles, ...pending]}
+            items={[
+                ...arrange(order, tiles).map((t) => t.item),
+                ...pending,
+                // Where a page being added would land (spec 071 frame B).
+                ...(proposed
+                    ? [{ kind: 'app' as const, appId: 'proposed', name: proposed.name, href: pathname, draft: true }]
+                    : []),
+            ]}
             activeAgentId={view === 'agent' ? routeAgent : undefined}
-            // The "+" opens New agent, for people who may create one (spec 064: no Workspace choice).
-            {...(mayAgent ? { addHref: withNewAgent(`${pathname}${search}`) } : {})}
+            activeAppId={view === 'app' ? (appIdOf(pathname) ?? undefined) : undefined}
+            // With apps, the "+" offers what there is to make; without, it opens New agent, for
+            // people who may create one (spec 064: no Workspace choice).
+            {...(appsOn ? { createChoices } : mayAgent ? { addHref: withNewAgent(`${pathname}${search}`) } : {})}
             addActive={newAgentOpen(new URLSearchParams(search))}
             settingsHref="/settings/profile"
             settingsActive={view === 'settings'}

@@ -25,6 +25,34 @@ describe('parseFrameMessage', () => {
     })
 })
 
+// An app's frame (spec 071 contracts/frame-protocol.md).
+describe('parseFrameMessage for an app', () => {
+    it('reads a query, and an exec as a write', () => {
+        expect(parseFrameMessage({ vz: 1, type: 'db.query', id: 1, sql: 'SELECT ?', params: [2] })).toEqual({
+            type: 'db',
+            id: 1,
+            sql: 'SELECT ?',
+            params: [2],
+            mode: 'read',
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'db.exec', id: 2, sql: 'DELETE FROM habit' })).toEqual({
+            type: 'db',
+            id: 2,
+            sql: 'DELETE FROM habit',
+            params: [],
+            mode: 'write',
+        })
+    })
+    it('refuses a query without a statement or an id', () => {
+        expect(parseFrameMessage({ vz: 1, type: 'db.query', id: 1, sql: ['SELECT 1'] })).toBeNull()
+        expect(parseFrameMessage({ vz: 1, type: 'db.exec', sql: 'SELECT 1' })).toBeNull()
+    })
+    it('takes nothing about the conversation from the frame: the host tells it', () => {
+        expect(parseFrameMessage({ vz: 1, type: 'conversation', id: 'other' })).toBeNull()
+        expect(parseFrameMessage({ vz: 1, type: 'db.changed', tables: ['habit'] })).toBeNull()
+    })
+})
+
 describe('SendGate', () => {
     it('needs a recent interaction and allows one send a second', () => {
         const gate = new SendGate()

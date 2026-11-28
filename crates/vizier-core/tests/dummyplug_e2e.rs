@@ -2911,3 +2911,315 @@ async fn memory_moves_into_the_database_and_works_through_the_agent() {
     assert!(document(&runtime, "notes", "cats").await.is_none());
     runtime.shutdown().await.unwrap();
 }
+
+// --- Agent apps (spec 071) ---------------------------------------------------------------------
+
+#[cfg(feature = "subapp")]
+mod apps {
+    use super::*;
+    use vizier_core::{
+        apps::Apps,
+        storage::app::{AppRecord, AppStorage},
+    };
+
+    /// An apps-enabled runtime with the person `ana` and two dummyplug agents of theirs, `plug`
+    /// (with a shell) and `scout`.
+    async fn harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempDir, String)> {
+        let dummyplug = Dummyplug::start()?;
+        dummyplug.ready().await;
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = VizierRuntime::start(RuntimeOptions {
+            config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+            apps: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        runtime
+            .deps()
+            .storage
+            .upsert_provider(&ProviderEntry {
+                id: ProviderId::DUMMYPLUG,
+                credentials: ProviderCredentials {
+                    base_url: Some(dummyplug.base_url()),
+                    ..Default::default()
+                },
+            })
+            .await
+            .unwrap();
+        let storage = runtime.deps().storage.clone();
+        let role = storage.create_role("system", vec![], true).await.unwrap();
+        let ana = storage.create_user("ana", "", &role.role_id).await.unwrap();
+        create_agent(&runtime, "plug", Some(&ana.user_id)).await;
+        create_agent(&runtime, "scout", Some(&ana.user_id)).await;
+        let shell = dir.path().join("shell");
+        std::fs::create_dir_all(&shell).unwrap();
+        vizier_core::integrations::service::seed_with_settings(
+            runtime.deps(),
+            "plug",
+            None,
+            vizier_core::integrations::kinds::shell::ID,
+            vizier_core::integrations::kinds::shell::DEFAULT_NAME,
+            serde_json::json!({ "path": shell.to_string_lossy() }),
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        Some((dummyplug, runtime, dir, ana.user_id))
+    }
+
+    fn apps_of(runtime: &VizierRuntime) -> Apps {
+        runtime.deps().apps.clone().expect("apps are on")
+    }
+
+    async fn draft(runtime: &VizierRuntime, owner: &str) -> AppRecord {
+        apps_of(runtime).create_draft(owner, Some("plug")).await.unwrap()
+    }
+
+    fn app_session(agent: &str, app: &str, topic: &str) -> VizierSession {
+        VizierSession(
+            agent.into(),
+            VizierChannelId::App("ana".into(), app.into()),
+            Some(topic.into()),
+        )
+    }
+
+    fn task_session(agent: &str) -> VizierSession {
+        VizierSession(
+            agent.into(),
+            VizierChannelId::Task("daily".into(), vizier_core::time::now()),
+            None,
+        )
+    }
+
+    /// Run `code` in a script of the conversation and return the echoed report.
+    async fn script_in(runtime: &VizierRuntime, session: &VizierSession, code: &str) -> String {
+        chat(runtime.transport(), session, &run_python(code, false, None)).await
+    }
+
+    async fn list_category(runtime: &VizierRuntime, session: &VizierSession, category: &str) -> String {
+        let request = serde_json::json!({
+            "tool": "list_tool_functions", "arguments": { "category": category }
+        });
+        chat(runtime.transport(), session, &request.to_string()).await
+    }
+
+    const PAGE: &str = "<h1 id=t>Habits</h1><button id=b>Add</button>";
+    const HABIT: &str = "CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)";
+
+    fn first_version() -> String {
+        format!(
+            "print(app_edit(base_version=0, page={PAGE:?}, name='Habits', icon='square-check', \
+             manifest={{'migrations': {{'append': [{HABIT:?}]}}}}))"
+        )
+    }
+
+    const ADD_ROW: &str =
+        "app_query(sql=\"insert into habit(name) values ('Read')\", mode='write')";
+
+    /// quickstart §1: a draft's conversation offers the app tools and says it is a draft; the
+    /// first version names it; an ordinary chat gets none of it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_create() {
+        let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+
+        let context = chat(runtime.transport(), &session, "context").await;
+        assert!(context.contains("## App state"), "{context}");
+        assert!(context.contains("draft: no version yet"), "{context}");
+        let listed = list_category(&runtime, &session, "apps").await;
+        for name in ["app_edit", "app_read", "app_query", "app_functions"] {
+            assert!(listed.contains(name), "{name} in {listed}");
+        }
+
+        // A first version without a name or icon is refused, all problems at once.
+        let bare = format!("print(app_edit(base_version=0, page={PAGE:?}))");
+        let refused = script_in(&runtime, &session, &bare).await;
+        assert!(
+            refused.contains("invalid") && refused.contains("name_required") && refused.contains("icon_required"),
+            "{refused}"
+        );
+
+        let saved = script_in(&runtime, &session, &first_version()).await;
+        assert!(saved.contains("saved") && saved.contains("migrations_applied"), "{saved}");
+        let stored = runtime.deps().storage.get_app(&app.id).await.unwrap().unwrap();
+        assert_eq!((stored.current_version, stored.name.as_str()), (1, "Habits"), "{saved}");
+        assert_eq!(stored.icon.as_deref(), Some("square-check"));
+        assert_eq!(apps_of(&runtime).page(&app.id, 1).await.unwrap().as_deref(), Some(PAGE));
+
+        let ordinary = script_in(&runtime, &web_session("ordinary"), "app_query(sql='select 1')").await;
+        assert!(ordinary.contains("NameError"), "{ordinary}");
+
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// quickstart §3 and §3a: edits, stale bases, migrations that fail or append, rolling back
+    /// without touching data, reading and the guide, and no app tools anywhere else.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_change() {
+        let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        script_in(&runtime, &session, &first_version()).await;
+        script_in(&runtime, &session, ADD_ROW).await;
+        let version = |runtime: &VizierRuntime| {
+            let storage = runtime.deps().storage.clone();
+            let id = app.id.clone();
+            async move {
+                let app = storage.get_app(&id).await.unwrap().unwrap();
+                (app.current_version, app.latest_version)
+            }
+        };
+
+        let edit = "print(app_edit(base_version=1, edits=[{'find': 'Habits</h1>', 'replace': 'My habits</h1>'}]))";
+        let saved = script_in(&runtime, &session, edit).await;
+        assert!(saved.contains("unverified"), "no tab checked it: {saved}");
+        assert_eq!(version(&runtime).await, (2, 2), "{saved}");
+        let stale = script_in(&runtime, &session, edit).await;
+        assert!(stale.contains("stale_base"), "{stale}");
+
+        let append = "print(app_edit(base_version=2, manifest={'migrations': {'append': ['ALTER TABLE habit ADD COLUMN optional_sunday INTEGER NOT NULL DEFAULT 0']}}))";
+        let appended = script_in(&runtime, &session, append).await;
+        assert_eq!(version(&runtime).await, (3, 3), "{appended}");
+        let failing = "print(app_edit(base_version=3, manifest={'migrations': {'append': ['CREATE TABLE habit (x)']}}))";
+        let failed = script_in(&runtime, &session, failing).await;
+        assert!(failed.contains("migration_failed"), "{failed}");
+        assert_eq!(version(&runtime).await, (3, 3));
+
+        // Rolling back keeps the data and the column.
+        assert!(apps_of(&runtime).run_version(&app.id, 1).await.unwrap());
+        let count = script_in(
+            &runtime,
+            &session,
+            "print('rows', app_query(sql='select count(*), count(optional_sunday) from habit')['rows'])",
+        )
+        .await;
+        assert!(count.contains("rows [[1, 1]]"), "{count}");
+        // A change made after the roll back builds on the running version and keeps the tables.
+        let after = script_in(
+            &runtime,
+            &session,
+            "print(app_edit(base_version=1, edits=[{'find': 'Add', 'replace': 'New'}]))",
+        )
+        .await;
+        assert_eq!(version(&runtime).await, (4, 4), "{after}");
+        let page = apps_of(&runtime).page(&app.id, 4).await.unwrap().unwrap();
+        assert!(page.contains("Habits</h1>") && page.contains(">New</button>"), "{page}");
+
+        let read = script_in(&runtime, &session, "print(app_read(version=3, diff_from=1)['diff'])").await;
+        assert!(read.contains("My habits") && read.contains("optional_sunday"), "{read}");
+        let guide = chat(
+            runtime.transport(),
+            &session,
+            r#"{"tool":"describe_tool_function","arguments":{"name":"app_edit"}}"#,
+        )
+        .await;
+        assert!(guide.contains("# app_edit guide"), "{guide}");
+
+        // The kit's element guides are offered; drawing a page in the reply is not.
+        let ui = list_category(&runtime, &session, "ui").await;
+        assert!(ui.contains("ui_describe_elements") && ui.contains("ui_examples"), "{ui}");
+        let drawn = script_in(&runtime, &session, "ui_render(title='x', html='<p>x</p>')").await;
+        assert!(drawn.contains("NameError"), "{drawn}");
+
+        // Nowhere else: not in a dream of this agent, not in a scheduled run.
+        let dreamt = dream(runtime.transport(), &session, &run_python("print(app_read())", false, None)).await;
+        assert!(dreamt.contains("NameError"), "{dreamt}");
+        let scheduled = script_in(&runtime, &task_session("plug"), "print(app_read())").await;
+        assert!(scheduled.contains("NameError"), "{scheduled}");
+        // Another agent in the app's own channel gets no app tools either.
+        let other = app_session("scout", &app.id, &app.last_topic);
+        let foreign = script_in(&runtime, &other, "print(app_read())").await;
+        assert!(foreign.contains("NameError"), "{foreign}");
+
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// quickstart §3b and §3c: two conversations share the data, the driver's own background
+    /// work wakes one and has the app there, another agent may not, and a reply notifies the
+    /// owner with a link to the conversation.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_conversations_and_wake() {
+        use vizier_core::{auth::AuthMethod, service::Services};
+        let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let first = app_session("plug", &app.id, &app.last_topic);
+        script_in(&runtime, &first, &first_version()).await;
+        script_in(&runtime, &first, ADD_ROW).await;
+        let second = app_session("plug", &app.id, "second0001");
+        let count = script_in(
+            &runtime,
+            &second,
+            "print('rows', app_query(sql='select count(*) from habit')['rows'])",
+        )
+        .await;
+        assert!(count.contains("rows [[1]]"), "{count}");
+
+        let wake = format!(
+            "print(wake_session(target='app__ana__{}', topic_id='second0001', instruction='context', wait=True))",
+            app.id
+        );
+        let woke = script_in(&runtime, &task_session("plug"), &wake).await;
+        assert!(woke.contains("## App state"), "{woke}");
+
+        let refused = script_in(&runtime, &task_session("scout"), &wake).await;
+        assert!(refused.contains("not_wakeable"), "{refused}");
+
+        let services = Services::new(runtime.deps().clone());
+        let principal = services.principal_for(&ana, AuthMethod::Jwt).await.unwrap();
+        let expected = format!("/apps/{}/second0001", app.id);
+        eventually(10, || async {
+            let page = vizier_core::service::notifications::list(&services, &principal, None, None, None)
+                .await
+                .unwrap();
+            page.items.iter().any(|item| {
+                item.href == expected
+                    && item.title.as_deref().is_some_and(|t| t.starts_with("Habits · "))
+            })
+        })
+        .await;
+
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// quickstart §3d: a locked app offers no `app_edit`, keeps everything else, and refuses a
+    /// save from a turn that began before the lock.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_lock() {
+        let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        script_in(&runtime, &session, &first_version()).await;
+
+        // Locked while a turn that started unlocked is still working.
+        let late = "shell_exec(commands='sleep 3')\nprint(app_edit(base_version=1, edits=[{'find': 'Add', 'replace': 'New'}]))";
+        let running = {
+            let transport = runtime.transport().clone();
+            let session = session.clone();
+            tokio::spawn(async move { chat(&transport, &session, &run_python(late, false, None)).await })
+        };
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        apps_of(&runtime).set_lock(&app.id, true).await.unwrap();
+        let late = running.await.unwrap();
+        assert!(late.contains("'status': 'locked'"), "{late}");
+        let stored = runtime.deps().storage.get_app(&app.id).await.unwrap().unwrap();
+        assert_eq!(stored.latest_version, 1);
+
+        let listed = list_category(&runtime, &session, "apps").await;
+        assert!(!listed.contains("app_edit") && listed.contains("app_read"), "{listed}");
+        let context = chat(runtime.transport(), &session, "context").await;
+        assert!(context.contains("## App state") && context.contains("locked:"), "{context}");
+        let absent = script_in(&runtime, &session, "app_edit(base_version=1, name='x')").await;
+        assert!(absent.contains("NameError"), "{absent}");
+        let works = script_in(
+            &runtime,
+            &session,
+            "print('read', app_read(part='page')['status'], app_query(sql='select 1')['rows'], app_functions())",
+        )
+        .await;
+        assert!(works.contains("read ok [[1]]"), "{works}");
+
+        runtime.shutdown().await.unwrap();
+    }
+}

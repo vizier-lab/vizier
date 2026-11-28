@@ -68,6 +68,10 @@ pub struct RuntimeOptions {
     /// Asked by the scheduler and the channel readers before they work. `None` is
     /// [`AlwaysYes`]; anything else comes from the host (`vizier-fleet`).
     pub gate: Option<Arc<dyn Gate>>,
+    /// Whether this host offers agent apps (`specs/071-agent-apps`). Only the desktop app sets
+    /// it; the server never does. It is ignored without the `subapp` feature, and with it the
+    /// storage backend must be SQLite.
+    pub apps: bool,
 }
 
 impl Default for RuntimeOptions {
@@ -76,6 +80,7 @@ impl Default for RuntimeOptions {
             config: VizierConfig::default(),
             roles: ServerRoleSet::all(),
             gate: None,
+            apps: false,
         }
     }
 }
@@ -89,6 +94,7 @@ impl std::fmt::Debug for RuntimeOptions {
                 "gate",
                 &self.gate.as_ref().map_or("always-yes", |_| "from the host"),
             )
+            .field("apps", &self.apps)
             .finish()
     }
 }
@@ -167,14 +173,32 @@ impl VizierRuntime {
     /// transport are opened either way — every role needs them — so a role this process does not
     /// run simply has no subsystems in [`VizierRuntime::health`].
     pub async fn start(options: RuntimeOptions) -> crate::Result<Self> {
-        let RuntimeOptions { config, roles, gate } = options;
+        let RuntimeOptions {
+            config,
+            roles,
+            gate,
+            apps,
+        } = options;
         if config.workspace.trim().is_empty() {
             return Err(VizierError(
                 "the runtime needs an explicit workspace (config.workspace is empty)".into(),
             ));
         }
+        #[cfg(feature = "subapp")]
+        if apps && matches!(config.storage, crate::config::storage::StorageConfig::Postgres(_)) {
+            return Err(VizierError("apps need the SQLite backend".into()));
+        }
+        #[cfg(not(feature = "subapp"))]
+        let _ = apps;
         let lock = WorkspaceLock::acquire(Path::new(&config.workspace))?;
-        let deps = VizierDependencies::new(config).await.map_err(err)?;
+        #[allow(unused_mut)]
+        let mut deps = VizierDependencies::new(config).await.map_err(err)?;
+        // The apps service exists only when the host asked for it, and everything that offers an
+        // app surface looks for it (`specs/071-agent-apps` research D1).
+        #[cfg(feature = "subapp")]
+        if apps {
+            deps.enable_apps().await.map_err(err)?;
+        }
         let gate: Arc<dyn Gate> = gate.unwrap_or_else(|| Arc::new(AlwaysYes));
 
         let (events, _) = broadcast::channel(64);

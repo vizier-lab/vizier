@@ -13,6 +13,7 @@
 //! With `VIZIER_DEV_DUMMYPLUG=<url>` (the dummyplug server, e.g. `http://127.0.0.1:9998/v1`) it also points the `dummyplug` provider
 //! there and, once the first person has signed up, gives them an agent `plug` on it with no memory
 //! embedding, so no model is downloaded. `VIZIER_DEV_LIVE_VOICE=1` also switches live voice on for it.
+//! `VIZIER_DEV_APPS=1` turns agent apps on, as the desktop app does (spec 071).
 
 use vizier_core::{
     config::VizierConfig,
@@ -32,7 +33,8 @@ async fn serve_until_stopped() {
         http.jwt_secret = "dev-serve-secret".into();
     }
     let http = http.clone();
-    let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() }).await.unwrap();
+    let apps = std::env::var("VIZIER_DEV_APPS").is_ok_and(|v| v == "1");
+    let runtime = VizierRuntime::start(RuntimeOptions { config, apps, ..Default::default() }).await.unwrap();
     if let Ok(url) = std::env::var("VIZIER_DEV_DUMMYPLUG") {
         seed_dummyplug(&runtime, url).await;
     }

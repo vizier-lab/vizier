@@ -22,6 +22,7 @@ use crate::{
                 context::{context_md, context_md_with, with_context},
                 identity::identity_md,
                 init_workspace,
+                app::{app_md, app_state_md},
                 project::{project_md, project_state_md},
                 reactions::reaction_digest,
                 sandbox::sandbox_md,
@@ -484,6 +485,7 @@ impl VizierAgent {
         categories: &[CategorySummary],
         session: &VizierSession,
         project: Option<&crate::projects::context::ProjectTurnContext>,
+        app: Option<&crate::apps::AppTurnContext>,
     ) -> Vec<Message> {
         init_workspace(self.workspace.clone());
 
@@ -499,6 +501,7 @@ impl VizierAgent {
             owner: self.owner_block().await,
             identity: self.identity_block().await,
             project: project.map(project_md),
+            app: app.map(app_md),
             documents: self.config.documents.clone(),
             consulting: self.consulting_agent(session).await,
         };
@@ -582,6 +585,8 @@ impl VizierAgent {
             vizier.channel.id = tracing::field::Empty,
             vizier.topic = session.2.as_deref(),
             vizier.http.user = tracing::field::Empty,
+            vizier.app.id = tracing::field::Empty,
+            vizier.app.version = tracing::field::Empty,
             vizier.task.slug = tracing::field::Empty,
             vizier.inter_agent.participants = tracing::field::Empty,
             vizier.dream.stage = tracing::field::Empty,
@@ -779,6 +784,12 @@ impl VizierAgent {
         // The project belongs to this turn only: resolved once, shared by the prompt prefix and
         // the workspace shell. Every non-project session resolves to `None`.
         let project = crate::projects::context::for_turn(&self.deps, &session, &req).await;
+        // The app of an app conversation this agent drives (spec 071), resolved once too.
+        let app = crate::apps::turn_context(&self.deps, &session).await;
+        if let Some(app) = &app {
+            let span = tracing::Span::current();
+            span.record("vizier.app.version", app.app.current_version);
+        }
         // Whether anybody can answer this turn, decided from the request kind and the
         // conversation before anything is offered (`specs/042-agent-asking-question` R2). It is
         // built before the client tools because naming them reads the turn's catalogue, and the
@@ -798,6 +809,7 @@ impl VizierAgent {
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             project: project.clone(),
+            app: app.clone(),
             detached: false,
             // A sub-agent turn a detached script started: a script it detaches records that
             // script as its parent (spec 058).
@@ -860,6 +872,7 @@ impl VizierAgent {
                 &turn_categories(&tools.categories, &tools.router, &ctx),
                 &session,
                 project.as_deref(),
+                app.as_deref(),
             )
             .await;
 
@@ -961,10 +974,12 @@ impl VizierAgent {
             session.clone(),
             crate::agents::steps::entries_for(&progress).len(),
         );
+        // Volatile facts of a project or an app (never both) ride next to the request.
         let project_state = project
             .as_deref()
             .map(project_state_md)
-            .map(|state| state.to_string());
+            .map(|state| state.to_string())
+            .or_else(|| ctx.app.as_deref().map(app_state_md));
         let mentions = if project.is_some() {
             crate::projects::mentions::section(&ctx, &req.mentions)
         } else {
@@ -1907,6 +1922,7 @@ impl VizierAgent {
                 &turn_categories(&tools.categories, &tools.router, ctx),
                 &ctx.session,
                 ctx.project.as_deref(),
+                ctx.app.as_deref(),
             )
             .await,
         );
@@ -2105,6 +2121,7 @@ impl VizierAgent {
             dream_sources,
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             project: None,
+            app: None,
             detached: false,
             parent_detached_id: None,
             custom: crate::custom_tools::CustomTurn {
@@ -2119,6 +2136,7 @@ impl VizierAgent {
             .prepare_system_prompts(
                 &turn_categories(&snapshot.categories, &snapshot.router, &ctx),
                 &ctx.session,
+                None,
                 None,
             )
             .await;
@@ -2860,6 +2878,12 @@ fn record_channel(span: &tracing::Span, channel: &crate::schema::VizierChannelId
             span.record("vizier.channel.id", from.as_str());
             "consultation"
         }
+        VizierChannelId::App(user, id) => {
+            span.record("vizier.http.user", user.as_str());
+            span.record("vizier.app.id", id.as_str());
+            span.record("vizier.channel.id", id.as_str());
+            "app"
+        }
         VizierChannelId::Task(slug, _) => {
             span.record("vizier.task.slug", slug.as_str());
             "task"
@@ -3198,6 +3222,8 @@ struct PromptParts {
     owner: Option<String>,
     identity: String,
     project: Option<String>,
+    /// An app conversation's section (spec 071); `None` otherwise.
+    app: Option<String>,
     documents: Vec<String>,
     /// A consultation's consulting agent, `(name, id)` (spec 064); `None` otherwise.
     consulting: Option<(String, String)>,
@@ -3218,6 +3244,7 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
         owner,
         identity,
         project,
+        app,
         documents,
         consulting,
     } = parts;
@@ -3246,6 +3273,7 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
     // After the identity block and before configured documents (FR-015/FR-016): project
     // identity is stable across a project session's turns, and no other session kind gets it.
     res.extend(project);
+    res.extend(app);
     res.extend(documents);
     // Appended last, after the identity block and documents, so the cacheable boot/identity
     // prefix stays byte-identical to an interactive turn's.
@@ -3276,6 +3304,7 @@ mod system_prompt_layout_tests {
             owner: Some("OWNER".into()),
             identity: "IDENTITY".into(),
             project: Some("PROJECT".into()),
+            app: None,
             documents: vec!["DOC".into()],
             consulting: None,
         }

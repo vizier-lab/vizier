@@ -21,7 +21,18 @@ type Problem = {
     detail?: string
 }
 
-type Boot = { pageId: string; version: number; state: unknown }
+type Boot = {
+    pageId: string
+    version: number
+    state: unknown
+    /** Present only in an app's frame (spec 071 contracts/frame-protocol.md). */
+    app?: { id: string; abilities: string[]; conversation: string }
+}
+
+/** What every page may use. */
+export const PAGE_ABILITIES = ['state', 'send', 'files', 'worker'] as const
+/** What an app's frame may use besides, when the server offers it. */
+export const APP_ABILITIES = ['db', 'conversation'] as const
 
 declare global {
     interface Window {
@@ -115,6 +126,11 @@ function install() {
     const listeners = new Set<(value: unknown) => void>()
     const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
     let nextId = 1
+    const app = boot.app
+    const offered = new Set(app?.abilities ?? [])
+    let conversation = app?.conversation ?? ''
+    const dataListeners = new Set<(tables: string[]) => void>()
+    const conversationListeners = new Set<(id: string) => void>()
 
     const ask = (type: string, body: Record<string, unknown>) =>
         new Promise((resolve, reject) => {
@@ -140,17 +156,51 @@ function install() {
                 if (!waiting) break
                 pending.delete(data.id as number)
                 if (data.ok) waiting.resolve(data.value)
-                else waiting.reject(new Error(String(data.error ?? 'refused')))
+                else {
+                    const error = new Error(String(data.error ?? 'refused'))
+                    // Why it was refused, when the host says: `refused`, `too_large`, `timeout`…
+                    if (typeof data.status === 'string') Object.assign(error, { status: data.status })
+                    waiting.reject(error)
+                }
                 break
             }
+            case 'db.changed':
+                for (const fn of dataListeners) fn(Array.isArray(data.tables) ? (data.tables as string[]) : [])
+                break
+            case 'conversation':
+                if (typeof data.id !== 'string' || data.id === conversation) break
+                conversation = data.id
+                for (const fn of conversationListeners) fn(conversation)
+                break
         }
     })
 
-    const abilities = ['state', 'send', 'files', 'worker'] as const
+    const abilities: readonly string[] = [...PAGE_ABILITIES, ...APP_ABILITIES.filter((a) => offered.has(a))]
+    const db = offered.has('db')
+        ? Object.freeze({
+              query: (sql: string, params?: unknown[]) => ask('db.query', { sql: String(sql), params: params ?? [] }),
+              exec: (sql: string, params?: unknown[]) => ask('db.exec', { sql: String(sql), params: params ?? [] }),
+              onChange(fn: (tables: string[]) => void) {
+                  dataListeners.add(fn)
+                  return () => dataListeners.delete(fn)
+              },
+          })
+        : undefined
+    const openConversation = offered.has('conversation')
+        ? Object.freeze({
+              get id() {
+                  return conversation
+              },
+              onChange(fn: (id: string) => void) {
+                  conversationListeners.add(fn)
+                  return () => conversationListeners.delete(fn)
+              },
+          })
+        : undefined
     const bridge = Object.freeze({
         version: 1,
         abilities,
-        has: (ability: string) => (abilities as readonly string[]).includes(ability),
+        has: (ability: string) => abilities.includes(ability),
         page: Object.freeze({ id: boot.pageId, version: boot.version }),
         state: Object.freeze({
             get: () => state,
@@ -166,6 +216,9 @@ function install() {
         send: (text: string, data?: unknown) => ask('send', { text: String(text), data }).then(() => undefined),
         files: Object.freeze({ url: (name: string) => ask('files.url', { name: String(name) }) as Promise<string> }),
         worker: makeWorker,
+        // Left out of a page in a reply, which sees exactly what it always did.
+        ...(db ? { db } : {}),
+        ...(openConversation ? { conversation: openConversation } : {}),
     })
     Object.defineProperty(window, 'vizier', { value: bridge, configurable: false, writable: false })
 

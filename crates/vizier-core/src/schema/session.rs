@@ -10,6 +10,20 @@ pub type TopicId = String;
 /// A WebUI topic id is a nanoid of this length, the same shape as a project id.
 pub const TOPIC_ID_LEN: usize = 10;
 
+/// The wire prefix of an app conversation's channel id (`app__<app id>`,
+/// `specs/071-agent-apps` research D2).
+pub const APP_CHANNEL_PREFIX: &str = "app__";
+
+/// The prefix of every app id.
+pub const APP_ID_PREFIX: &str = "ap_";
+
+/// The app id in a web wire channel id, `None` when it names no app.
+pub fn app_channel_app_id(channel_id: &str) -> Option<&str> {
+    channel_id
+        .strip_prefix(APP_CHANNEL_PREFIX)
+        .filter(|id| id.starts_with(APP_ID_PREFIX) && !id.contains("__"))
+}
+
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct VizierSession(pub AgentId, pub VizierChannelId, pub Option<TopicId>);
@@ -45,6 +59,8 @@ impl VizierSession {
             VizierChannelId::Consultation(from) => {
                 format!("consultation:{from}:{}", self.2.as_deref().unwrap_or(""))
             }
+            // Every conversation of one app together.
+            VizierChannelId::App(_, app_id) => format!("app:{app_id}"),
             VizierChannelId::Task(slug, _) => format!("task:{slug}"),
             VizierChannelId::Subagent | VizierChannelId::InterAgent(_) => "background".into(),
             VizierChannelId::Dream(..) => "dreams".into(),
@@ -85,6 +101,10 @@ pub enum VizierChannelId {
     System,
     Subagent,
     Dream(Box<VizierSession>, DreamStage),
+    /// A conversation of an agent app (`specs/071-agent-apps` research D2): the owner's
+    /// username, then the app id. The session's agent is the app's driver. Always part of the
+    /// type; only an apps-enabled host ever runs one.
+    App(String, String),
 }
 
 impl VizierChannelId {
@@ -92,25 +112,30 @@ impl VizierChannelId {
     /// (`specs/041-project-coding-workspace` contracts/channel-and-migration.md §2). One
     /// constructor, so no call site has to remember the project carve-out.
     pub fn from_web(username: &str, channel_id: &str) -> Self {
+        if let Some(app_id) = app_channel_app_id(channel_id) {
+            return Self::App(username.to_string(), app_id.to_string());
+        }
         match crate::projects::channel::project_id(channel_id) {
             Some(project_id) => Self::Project(username.to_string(), project_id.to_string()),
             None => Self::HTTP(username.to_string(), channel_id.to_string()),
         }
     }
 
-    /// The person whose WebUI or project chat this is.
+    /// The person whose WebUI, project or app chat this is.
     pub fn web_user(&self) -> Option<&str> {
         match self {
-            Self::HTTP(user, _) | Self::Project(user, _) => Some(user),
+            Self::HTTP(user, _) | Self::Project(user, _) | Self::App(user, _) => Some(user),
             _ => None,
         }
     }
 
-    /// The wire `channel_id` of a web channel: `HTTP` → its id, `Project` → `project__<id>`.
+    /// The wire `channel_id` of a web channel: `HTTP` → its id, `Project` → `project__<id>`,
+    /// `App` → `app__<id>`.
     pub fn web_channel_id(&self) -> Option<String> {
         match self {
             Self::HTTP(_, id) => Some(id.clone()),
             Self::Project(_, id) => Some(crate::projects::channel::channel_id(id)),
+            Self::App(_, id) => Some(format!("{APP_CHANNEL_PREFIX}{id}")),
             _ => None,
         }
     }
@@ -119,6 +144,14 @@ impl VizierChannelId {
     pub fn project_id(&self) -> Option<&str> {
         match self {
             Self::Project(_, id) => Some(id),
+            _ => None,
+        }
+    }
+
+    /// The app id of an `App` channel.
+    pub fn app_id(&self) -> Option<&str> {
+        match self {
+            Self::App(_, id) => Some(id),
             _ => None,
         }
     }
@@ -139,6 +172,7 @@ impl VizierChannelId {
         match self {
             Self::DiscordChanel(_) | Self::TelegramChannel(_) | Self::HTTP(..) => UsageActivity::Chat,
             Self::Project(..) => UsageActivity::Project,
+            Self::App(..) => UsageActivity::App,
             Self::Workspace(_) => UsageActivity::Workspace,
             Self::Consultation(_) => UsageActivity::Consultation,
             Self::Task(..) => UsageActivity::Scheduled,
@@ -177,6 +211,7 @@ impl VizierChannelId {
                 format!("DREAM__{}__{}", session.to_slug(), stage_str)
             }
             Self::Subagent => "SUBAGENT".into(),
+            Self::App(user, id) => format!("{APP_CHANNEL_PREFIX}{user}__{id}"),
         }
     }
 }

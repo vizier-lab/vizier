@@ -18,6 +18,7 @@ include = [
   "/assets/catalogue/**/*",
   "/assets/media-prices.json",
   "/assets/ui-kit/**/*",
+  "/assets/app-kit/**/*",
   "/templates/**/*",
   "/examples/**/*",
 ]
@@ -36,7 +37,9 @@ addon-docker = ["dep:bollard", "dep:indicatif"]
 addon-documents = ["dep:pdf-extract", "dep:docx-rs", "dep:calamine", "dep:rust_xlsxwriter", "dep:ironcalc", "dep:pdf-agent"]
 utoipa = ["dep:utoipa"]
 telemetry = ["dep:opentelemetry", "dep:tracing-opentelemetry"]
-full = ["channel-discord", "channel-telegram", "provider-media", "addon-docker", "addon-documents", "utoipa", "telemetry"]
+# Agent apps (specs/071-agent-apps). They run only when the host also sets `RuntimeOptions.apps`.
+subapp = ["rusqlite/hooks", "rusqlite/limits"]
+full = ["channel-discord", "channel-telegram", "provider-media", "addon-docker", "addon-documents", "utoipa", "telemetry", "subapp"]
 
 [dependencies]
 vizier-derive.workspace = true

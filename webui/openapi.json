@@ -6767,6 +6767,420 @@
         }
       }
     },
+    "/apps": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "list_apps",
+        "responses": {
+          "200": {
+            "description": "The caller's apps, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_AppSummary"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "create_app",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "A new draft app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/from-page": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "create_app_from_page",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppFromPageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "An app whose first version is the page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not the caller's conversation, or no such page or version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "get_app",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID, e.g. ap_3f9K…",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found, or another person's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "delete_app",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "if_draft_unused",
+            "in": "query",
+            "description": "1: only an unused draft",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`draft_in_use`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "update_app",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The app as changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`draft_cannot_lock`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/current": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "set_app_version",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The app running that version; its data is untouched",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/db/query": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "query_app",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The rows, and for a write the rows changed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppQueryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`refused`, `error`, `too_large` or `timeout`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/frame-ticket": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "app_frame_ticket",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "description": "The running version by default",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Where to load a frame of the app from",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_UiFrameTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/versions": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "list_app_versions",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "Only versions below this one",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Versions, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_AppVersionSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/api-keys": {
       "get": {
         "tags": [
@@ -9477,6 +9891,26 @@
         }
       }
     },
+    "/utils/capabilities": {
+      "get": {
+        "tags": [
+          "api::v1::utils"
+        ],
+        "operationId": "capabilities",
+        "responses": {
+          "200": {
+            "description": "What this host offers; the WebUI shows app surfaces only when `apps` is true",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Capabilities"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/utils/setup-state": {
       "get": {
         "tags": [
@@ -10065,6 +10499,131 @@
           }
         }
       },
+      "APIResponse_AppDetail": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AppSummary"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "description",
+                  "current_version",
+                  "latest_version",
+                  "conversations",
+                  "abilities",
+                  "manifest",
+                  "report"
+                ],
+                "properties": {
+                  "abilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "What the page may use through `window.vizier`."
+                  },
+                  "conversations": {
+                    "$ref": "#/components/schemas/AppConversationsRef"
+                  },
+                  "current_version": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "latest_version": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  },
+                  "locked_at": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64"
+                  },
+                  "manifest": {
+                    "description": "The running version's manifest."
+                  },
+                  "report": {
+                    "$ref": "#/components/schemas/Report"
+                  }
+                }
+              }
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_AppQueryResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "columns",
+              "rows"
+            ],
+            "properties": {
+              "changes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "minimum": 0
+              },
+              "columns": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "rows": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {}
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Artifact": {
         "type": "object",
         "required": [
@@ -10401,6 +10960,38 @@
                     "type": "null"
                   }
                 ]
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Capabilities": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What this host offers beyond the usual (spec 071 contracts/http.md).",
+            "required": [
+              "apps"
+            ],
+            "properties": {
+              "apps": {
+                "type": "boolean",
+                "description": "Agent apps: the desktop app and its web access only."
               }
             }
           },
@@ -14299,6 +14890,157 @@
           }
         }
       },
+      "APIResponse_Vec_AppSummary": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An app on the rail.",
+              "required": [
+                "id",
+                "name",
+                "draft",
+                "locked",
+                "status",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "badge": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "created_at": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Epoch milliseconds."
+                },
+                "draft": {
+                  "type": "boolean"
+                },
+                "driver": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AppDriver",
+                      "description": "The agent driving it, when it has one the owner may use."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/AppStatus"
+                },
+                "updated_at": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_AppVersionSummary": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "version",
+                "origin",
+                "size",
+                "verification",
+                "created_at",
+                "current"
+              ],
+              "properties": {
+                "base_version": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "created_at": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "current": {
+                  "type": "boolean",
+                  "description": "The version the app runs."
+                },
+                "origin": {
+                  "type": "string",
+                  "description": "`driver:{agent}` or `page:{page}`."
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "verification": {},
+                "version": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_BundleSummary": {
         "type": "object",
         "required": [
@@ -17095,6 +17837,291 @@
           }
         }
       },
+      "AppConversationsRef": {
+        "type": "object",
+        "description": "Where the app's conversations are: listed and opened through the topic routes of the\ndriver, with this channel id.",
+        "required": [
+          "channel_id",
+          "last_topic"
+        ],
+        "properties": {
+          "channel_id": {
+            "type": "string"
+          },
+          "last_topic": {
+            "type": "string"
+          }
+        }
+      },
+      "AppDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AppSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "description",
+              "current_version",
+              "latest_version",
+              "conversations",
+              "abilities",
+              "manifest",
+              "report"
+            ],
+            "properties": {
+              "abilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "What the page may use through `window.vizier`."
+              },
+              "conversations": {
+                "$ref": "#/components/schemas/AppConversationsRef"
+              },
+              "current_version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "description": {
+                "type": "string"
+              },
+              "latest_version": {
+                "type": "integer",
+                "format": "int32",
+                "minimum": 0
+              },
+              "locked_at": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64"
+              },
+              "manifest": {
+                "description": "The running version's manifest."
+              },
+              "report": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          }
+        ]
+      },
+      "AppDriver": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "name"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AppFromPageRequest": {
+        "type": "object",
+        "description": "A page drawn in a conversation, to put on the rail.",
+        "required": [
+          "agent_id",
+          "channel_id",
+          "topic_id",
+          "page_id",
+          "version"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "channel_id": {
+            "type": "string"
+          },
+          "page_id": {
+            "type": "string"
+          },
+          "topic_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AppQueryRequest": {
+        "type": "object",
+        "required": [
+          "sql"
+        ],
+        "properties": {
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`read` (the default) or `write`."
+          },
+          "params": {
+            "type": "array",
+            "items": {}
+          },
+          "sql": {
+            "type": "string"
+          }
+        }
+      },
+      "AppQueryResponse": {
+        "type": "object",
+        "required": [
+          "columns",
+          "rows"
+        ],
+        "properties": {
+          "changes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {}
+            }
+          }
+        }
+      },
+      "AppStatus": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "no_driver",
+          "missing"
+        ]
+      },
+      "AppSummary": {
+        "type": "object",
+        "description": "An app on the rail.",
+        "required": [
+          "id",
+          "name",
+          "draft",
+          "locked",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "badge": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Epoch milliseconds."
+          },
+          "draft": {
+            "type": "boolean"
+          },
+          "driver": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppDriver",
+                "description": "The agent driving it, when it has one the owner may use."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AppStatus"
+          },
+          "updated_at": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AppVersionSummary": {
+        "type": "object",
+        "required": [
+          "version",
+          "origin",
+          "size",
+          "verification",
+          "created_at",
+          "current"
+        ],
+        "properties": {
+          "base_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "created_at": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "The version the app runs."
+          },
+          "origin": {
+            "type": "string",
+            "description": "`driver:{agent}` or `page:{page}`."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "verification": {},
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "Artifact": {
         "type": "object",
         "description": "A permanent, agent-owned file.",
@@ -17742,6 +18769,19 @@
           }
         }
       },
+      "Capabilities": {
+        "type": "object",
+        "description": "What this host offers beyond the usual (spec 071 contracts/http.md).",
+        "required": [
+          "apps"
+        ],
+        "properties": {
+          "apps": {
+            "type": "boolean",
+            "description": "Agent apps: the desktop app and its web access only."
+          }
+        }
+      },
       "CatalogueStatus": {
         "type": "object",
         "required": [
@@ -18370,6 +19410,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "app": {
+            "type": "integer",
+            "minimum": 0
+          },
           "consultation": {
             "type": "integer",
             "minimum": 0
@@ -18402,7 +19446,7 @@
         "properties": {
           "channel": {
             "type": "string",
-            "description": "The channel slug. A WebUI conversation is the one topic `latest_topic` of its channel."
+            "description": "The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its\nchannel."
           },
           "kind": {
             "$ref": "#/components/schemas/ConversationKind"
@@ -18435,7 +19479,8 @@
           "webui",
           "discord",
           "telegram",
-          "consultation"
+          "consultation",
+          "app"
         ]
       },
       "ConversationPage": {
@@ -19069,6 +20114,18 @@
           }
         }
       },
+      "CreateAppRequest": {
+        "type": "object",
+        "properties": {
+          "driver": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent to drive it; the person's most recently used one by default."
+          }
+        }
+      },
       "CreateIntegration": {
         "type": "object",
         "required": [
@@ -19553,7 +20610,8 @@
                 "vision",
                 "other",
                 "consultation",
-                "indexing"
+                "indexing",
+                "app"
               ]
             }
           },
@@ -20417,6 +21475,51 @@
           },
           "path": {
             "type": "string"
+          }
+        }
+      },
+      "Fix": {
+        "type": "object",
+        "required": [
+          "kind",
+          "agent_id"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/FixKind"
+          }
+        }
+      },
+      "FixKind": {
+        "type": "string",
+        "description": "Where a missing requirement is set up.",
+        "enum": [
+          "integrations",
+          "secrets",
+          "model"
+        ]
+      },
+      "Gap": {
+        "type": "object",
+        "description": "Something the app needs that its driver lacks.",
+        "required": [
+          "requirement",
+          "reason",
+          "fix"
+        ],
+        "properties": {
+          "fix": {
+            "$ref": "#/components/schemas/Fix"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string",
+            "description": "`secret:CAL_TOKEN`, `tool:google_calendar_list_events`, `model:vision`, …"
           }
         }
       },
@@ -23860,6 +24963,25 @@
           }
         }
       },
+      "Report": {
+        "type": "object",
+        "description": "Whether an agent can drive all of an app.",
+        "required": [
+          "ready",
+          "gaps"
+        ],
+        "properties": {
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Gap"
+            }
+          },
+          "ready": {
+            "type": "boolean"
+          }
+        }
+      },
       "Requester": {
         "oneOf": [
           {
@@ -24970,6 +26092,19 @@
             }
           }
         ]
+      },
+      "SetAppVersionRequest": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
       },
       "SetCustomToolEnabledRequest": {
         "type": "object",
@@ -26344,6 +27479,42 @@
           }
         }
       },
+      "UpdateAppRequest": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_topic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The conversation the app reopens on."
+          },
+          "locked": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "UpdateCoreRequest": {
         "type": "object",
         "required": [
@@ -26661,7 +27832,8 @@
           "vision",
           "other",
           "consultation",
-          "indexing"
+          "indexing",
+          "app"
         ]
       },
       "UsageKind": {

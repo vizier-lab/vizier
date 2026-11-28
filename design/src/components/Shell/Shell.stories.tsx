@@ -4,7 +4,7 @@ import { UserMenu } from "../UserMenu/UserMenu";
 import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
 import { ContextSidebar } from "./ContextSidebar";
-import { Rail } from "./Rail";
+import { Rail, railKey, type RailItem } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
 import { SidebarAgent } from "./SidebarAgent";
@@ -27,6 +27,46 @@ const AGENTS = [
   // Still being created: a busy tile, not yet a link.
   { agentId: "newcomer", name: "Newcomer", state: "starting", href: "#newcomer", pending: true },
 ] as const;
+
+// Agents and apps in the person's one list (spec 071 frame F): an app, one with a count, one with
+// no driver and a draft.
+const WITH_APPS: RailItem[] = [
+  AGENTS[0],
+  { kind: "app", appId: "habits", name: "Habits", icon: "square-check", href: "#habits" },
+  AGENTS[1],
+  { kind: "app", appId: "pr-board", name: "PR board", icon: "git-pull-request", href: "#pr", count: 3 },
+  AGENTS[2],
+  { kind: "app", appId: "budget", name: "Budget", icon: "wallet", href: "#budget", noDriver: true },
+  { kind: "app", appId: "new", name: "Untitled app", href: "#new-app", draft: true },
+];
+
+const CREATE = [
+  { id: "agent", label: "New agent", hint: "Its own memory, tools and chats", icon: "agent" as const, onSelect: () => {} },
+  { id: "app", label: "New app", hint: "Describe it, an agent builds it", icon: "layout" as const, onSelect: () => {} },
+];
+
+function AppsDemo() {
+  const [keys, setKeys] = useState(WITH_APPS.map(railKey));
+  const items = keys.map((key) => WITH_APPS.find((item) => railKey(item) === key)!);
+  return (
+    <ShellFrame
+      bare
+      rail={
+        <Rail
+          homeHref="#home"
+          items={items}
+          activeAppId="habits"
+          onReorder={setKeys}
+          createChoices={CREATE}
+          settingsHref="#settings"
+          user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
+        />
+      }
+    >
+      <div className="grid flex-1 place-items-center rounded-2xl border border-border bg-panel text-faint type-mono-xs">app</div>
+    </ShellFrame>
+  );
+}
 
 const SESSIONS: SessionGroup[] = [
   {
@@ -97,7 +137,7 @@ function Demo({ view, projects = false, startCollapsed = false }: { view: "home"
     <Rail
       homeHref="#home"
       homeActive={view === "home"}
-      agents={[...AGENTS]}
+      items={[...AGENTS]}
       activeAgentId={view === "agent" ? "archivist" : undefined}
       addHref="#new"
       settingsHref="#settings"
@@ -139,6 +179,7 @@ export const Home: Story = { args: { rail: null, children: null }, render: () =>
 export const AgentPage: Story = { args: { rail: null, children: null }, render: () => <Demo view="agent" /> };
 export const AgentPageCollapsed: Story = { args: { rail: null, children: null }, render: () => <Demo view="agent" startCollapsed /> };
 export const Settings: Story = { args: { rail: null, children: null }, render: () => <Demo view="settings" /> };
+export const AppsOnTheRail: Story = { args: { rail: null, children: null }, render: () => <AppsDemo /> };
 export const ProjectsAboveSessionsStory: Story = {
   args: { rail: null, children: null },
   render: () => <Demo view="agent" projects />,

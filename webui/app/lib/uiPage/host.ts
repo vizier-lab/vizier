@@ -32,6 +32,7 @@ export type FrameMessage =
     | { type: 'state.set'; value: unknown }
     | { type: 'send'; id: number; text: string; data: unknown }
     | { type: 'files.url'; id: number; name: string }
+    | { type: 'db'; id: number; sql: string; params: unknown[]; mode: 'read' | 'write' }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const KINDS = new Set<Problem['kind']>(['error', 'rejection', 'console', 'blocked', 'kit', 'unresponsive'])
@@ -68,6 +69,17 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
             return typeof data.id === 'number' ? { type: 'send', id: data.id, text: clip(data.text, 4000).trim(), data: data.data } : null
         case 'files.url':
             return typeof data.id === 'number' ? { type: 'files.url', id: data.id, name: clip(data.name, 255) } : null
+        // An app page's own database (spec 071). The server holds the limits and the rules.
+        case 'db.query':
+        case 'db.exec':
+            if (typeof data.id !== 'number' || typeof data.sql !== 'string') return null
+            return {
+                type: 'db',
+                id: data.id,
+                sql: data.sql,
+                params: Array.isArray(data.params) ? data.params : [],
+                mode: data.type === 'db.exec' ? 'write' : 'read',
+            }
         default:
             return null
     }

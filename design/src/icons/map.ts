@@ -53,6 +53,7 @@ import {
   MessageSquare,
   MessagesSquare,
   MessageSquarePlus,
+  GitPullRequest,
   Mic,
   Moon,
   PanelLeftClose,
@@ -97,6 +98,7 @@ import {
   Database,
   FileText,
   MapPin,
+  Pin,
   CreditCard,
   ShoppingCart,
   Video,
@@ -110,6 +112,8 @@ import {
   Plane,
   Lightbulb,
   AppWindow,
+  SquareCheck,
+  Wallet,
   AudioLines,
   type LucideIcon,
 } from "lucide-react";
@@ -224,6 +228,7 @@ export const icons = {
   "database": Database,
   "file-text": FileText,
   "map-pin": MapPin,
+  "pin": Pin,
   "credit-card": CreditCard,
   "shopping-cart": ShoppingCart,
   "video": Video,
@@ -237,6 +242,11 @@ export const icons = {
   "plane": Plane,
   "lightbulb": Lightbulb,
   "app-window": AppWindow,
+  // Glyphs an app's tile may use (spec 071): the driver picks one by name
+  "square-check": SquareCheck,
+  "book": Book,
+  "git-pull-request": GitPullRequest,
+  "wallet": Wallet,
   // Live voice (spec 055): the composer's Talk button and the call pill
   "audio-lines": AudioLines,
 } satisfies Record<string, LucideIcon>;
@@ -344,6 +354,7 @@ export const lucideNames: Record<IconName, string> = {
   "database": "database",
   "file-text": "file-text",
   "map-pin": "map-pin",
+  "pin": "pin",
   "credit-card": "credit-card",
   "shopping-cart": "shopping-cart",
   "video": "video",
@@ -357,6 +368,10 @@ export const lucideNames: Record<IconName, string> = {
   "plane": "plane",
   "lightbulb": "lightbulb",
   "app-window": "app-window",
+  "square-check": "square-check",
+  "book": "book",
+  "git-pull-request": "git-pull-request",
+  "wallet": "wallet",
   "audio-lines": "audio-lines",
 };
 

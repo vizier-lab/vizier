@@ -12,6 +12,7 @@ use crate::{
     auth::Principal,
     schema::TopicId,
     storage::ui_page::{UiPageRecord, UiPageStorage, UiPageVersionRecord, VersionOrigin},
+    ui_pages::frame_source::{Frame, FrameSource},
 };
 
 /// One version, as the page route lists it.
@@ -60,7 +61,7 @@ fn not_found() -> ServiceError {
 }
 
 /// The page, when it was made in the caller's own topic.
-async fn own_page(
+pub(crate) async fn own_page(
     s: &Services,
     who: &Principal,
     agent_id: &str,
@@ -147,27 +148,26 @@ pub async fn frame_ticket(
     Ok(UiFrameTicket { path: format!("/ui-frames/{ticket}"), expires_at })
 }
 
-/// What a frame ticket opens: the version's HTML and what the page starts with.
-#[derive(Debug, Clone, PartialEq)]
-pub struct UiFrame {
-    pub page_id: String,
-    pub version: u32,
-    /// The page's saved state, so `vizier.state.get()` has it before any script asks.
-    pub state: Option<serde_json::Value>,
-    pub html: String,
+/// The frame a ticket opens: a page in a reply, or an app's page. Needs no person: the ticket is
+/// the proof. Every miss (forged, expired, gone) is the same 404.
+pub async fn frame(s: &Services, ticket: &str) -> Result<Frame, ServiceError> {
+    for source in frame_sources(s) {
+        match source.open_frame(ticket).await {
+            Ok(Some(frame)) => return Ok(frame),
+            Ok(None) => {}
+            Err(e) => return Err(ServiceError::Internal(e.to_string())),
+        }
+    }
+    Err(ServiceError::NotFound("frame not found".into()))
 }
 
-/// The frame a ticket opens. Needs no person: the ticket is the proof. Every miss (forged,
-/// expired, gone) is the same 404.
-pub async fn frame_html(s: &Services, ticket: &str) -> Result<UiFrame, ServiceError> {
-    match s.deps().ui_pages.open_ticket(ticket).await {
-        Ok(Some((page, version, html))) => Ok(UiFrame {
-            page_id: page.id,
-            version,
-            state: page.state,
-            html,
-        }),
-        Ok(None) => Err(ServiceError::NotFound("frame not found".into())),
-        Err(e) => Err(ServiceError::Internal(e.to_string())),
+/// Every keeper of pages in this runtime.
+fn frame_sources(s: &Services) -> Vec<&dyn FrameSource> {
+    #[allow(unused_mut)]
+    let mut sources: Vec<&dyn FrameSource> = vec![&s.deps().ui_pages];
+    #[cfg(feature = "subapp")]
+    if let Some(apps) = &s.deps().apps {
+        sources.push(apps);
     }
+    sources
 }

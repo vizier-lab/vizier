@@ -8,6 +8,7 @@ import {
     topicDetachedScripts,
     topicSubagents,
 } from '../api/endpoints/chat'
+import { appChannel } from '../api/endpoints/apps'
 import { forwardLiveVoiceFrame } from '../lib/liveVoice/control'
 import { classifyFrame, type ChatMessage, type ModelOverride, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
 import { emptyTopic, reduce, type Action, type TopicState } from '../lib/frames'
@@ -16,11 +17,13 @@ import { handleClientCall } from '../lib/clientTools'
 import { playNotify } from '../lib/sound'
 import { topicKey, useConnection } from './connection'
 import { useUiVerify } from './uiVerify'
+import { useApps } from './apps'
 import { useSession } from './session'
 import { useAgents } from './agents'
 import type { PromptMark } from '../lib/prompts'
 
 const PAGE = 50
+const APP_PREFIX = appChannel('')
 
 interface Meta {
     /** No older entries to load above the oldest held. */
@@ -83,6 +86,18 @@ const channels = new Map<string, string>()
 
 const channelOf = (agentId: string, topicId: string) =>
     channels.get(topicKey(agentId, topicId)) ?? CHANNEL
+
+/** The app a conversation belongs to, when it is an app's (spec 071). */
+const appOf = (agentId: string, topicId: string) => {
+    const channel = channelOf(agentId, topicId)
+    return channel.startsWith(APP_PREFIX) ? channel.slice(APP_PREFIX.length) : null
+}
+
+/** A message went to an app's conversation: an unused draft is discarded, this one is not. */
+const noteSent = (agentId: string, topicId: string) => {
+    const app = appOf(agentId, topicId)
+    if (app) useApps.getState().noteSent(app)
+}
 
 function request(
     content: VizierRequestContent,
@@ -184,6 +199,10 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         open: async (agentId, topicId, channel = CHANNEL) => {
             const key = topicKey(agentId, topicId)
+            // Two channels can hold the same topic id (two apps' schedule conversations with
+            // one driver): what is held for the other one is not this conversation.
+            const held = channels.get(key)
+            if (held !== undefined && held !== channel) get().close(agentId, topicId)
             if (get().meta[key]?.loaded) return
             channels.set(key, channel)
             update(key, (s) => (s.session.agent_id ? s : emptyTopic({ agent_id: agentId, channel, topic: topicId })))
@@ -251,6 +270,15 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         useUiVerify.getState().add({ ...frame, agentId, topicId, channel: channelOf(agentId, topicId) })
                         return
                     }
+                    // About the app itself, not this conversation (spec 071).
+                    if (frame.kind === 'app') {
+                        useApps.getState().onEvent(frame.event)
+                        return
+                    }
+                    // An app's page has one state however many conversations it has.
+                    if (frame.kind === 'ui_page_state' && frame.pageId === appOf(agentId, topicId)) {
+                        useApps.getState().onPageState(frame.pageId, frame.state, frame.stateSeq)
+                    }
                     dispatch(agentId, topicId, { type: 'frame', frame, now: new Date().toISOString() })
                 },
                 // After a drop, what happened meanwhile is read back, not replayed.
@@ -289,6 +317,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // until the server stores it (`sent`, or the next history read).
             const frame = { ...request({ chat: text }, attachments, spoken, mentions, modelOverride), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
+            if (sent) noteSent(agentId, topicId)
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now, queue })
         },
 
@@ -297,6 +326,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const now = new Date().toISOString()
             const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, undefined, modelOverride), expect_audio_reply: true }
             if (useConnection.getState().send(agentId, topicId, frame)) {
+                noteSent(agentId, topicId)
                 dispatch(agentId, topicId, {
                     type: 'send',
                     id: String(nextId++),
@@ -317,6 +347,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // A click inside a page the agent drew is a request like any other: queued at the
             // agent if it is busy, not dropped here.
             if (useConnection.getState().send(agentId, topicId, request(content))) {
+                noteSent(agentId, topicId)
                 dispatch(agentId, topicId, { type: 'send', id: String(nextId++), text, now })
             }
         },

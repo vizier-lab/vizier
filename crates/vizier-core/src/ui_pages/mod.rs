@@ -6,6 +6,7 @@
 //! (in `verify`) checks a new version in an open tab when there is one.
 
 pub mod edits;
+pub mod frame_source;
 pub mod limits;
 pub mod ticket;
 pub mod verify;
