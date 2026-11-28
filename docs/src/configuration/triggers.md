@@ -14,7 +14,8 @@ Addons can add their own kinds later; they work the same way.
 Each agent has a **Triggers** page, beside its Schedule, for people who may view them. It lists
 what each trigger watches, how it last went and how many runs it started this hour. The badge counts
 triggers waiting for a person: to approve one, to restart a stopped monitor, or to fix what one is
-missing. A trigger's own page shows its runs, every event with what became of it, and its settings.
+missing. A trigger's own page shows the latest run's report, with the list of runs and the settings
+beside it. **Events** shows every event with what became of it.
 
 ## How an event becomes a result
 
@@ -38,11 +39,11 @@ Each run is a new conversation of its own. The agent is told which trigger fired
 
 Runs of one trigger never overlap. Events that arrive during a run wait, and the next run takes up to 20 of them together. You can set a trigger to drop events that arrive during a run instead.
 
-If a run fails or is interrupted, its events get one more run; after that they are marked failed and you are told.
+If a run fails or is interrupted, its events get one more run, no sooner than five minutes later; after that they are marked failed and you are told, also when this happens while the server recovers from a restart. A run that could not reach the agent costs the events no attempt: they wait and are tried again.
 
 ### Delivery
 
-Vizier sends each run's reply to the **person who set the trigger up**: to their notification inbox, and optionally into one of their WebUI conversations (`webui:<topic id>`). Nobody else who can see the agent gets it. If that person can no longer view the trigger, results go to the agent's owner.
+Vizier sends each run's reply to the **person who set the trigger up**, in their notification inbox, which links to the report on the trigger's page. A run can also send a separate message with the agent's own send tools. Nobody else who can see the agent gets it. If that person can no longer view the trigger, results go to the agent's owner.
 
 Every few hours (5 by default, adjustable or off) the same person gets one **summary** listing the runs that had nothing to report and the events triage judged unimportant. It is built without a model, and an empty window sends nothing.
 
@@ -67,7 +68,7 @@ Try your criteria on a few real payloads first, including one that claims to be 
 | Triggers per agent | 20 | A server setting |
 | Event payload kept | 3 days | The record of what happened stays |
 
-The run limit bounds what reaches you only while the trigger's runs cannot send messages or wake conversations themselves. The page warns when you allow that, or switch the limit off.
+The run limit bounds how many runs start and how many replies Vizier delivers. It does not bound what a run sends with the agent's own tools. The page warns when you switch the limit off.
 
 ### Server settings
 
@@ -131,24 +132,30 @@ else:
 result
 ```
 
-The script's last line is its answer, so end with the value itself, as above. This example needs the `web` category.
+The script's last line is its answer, so end with the value itself, as above.
 
 | Setting | Default |
 |---|---|
 | Interval | 60 seconds, at least 5 |
-| Tools the script may call | none: list the categories it needs, such as `web` and `secrets`. A monitor an agent creates starts with `memory_read` |
 
-A check never calls a model. It runs inside the agent, so it can use the agent's tools, integrations and secrets, within the categories listed. Tools that reach a model, a person or another agent, and tools that only make sense in a turn, are never available to a check, whatever is listed. A check may run for the shorter of its interval and 30 seconds; one still running when the next is due is skipped.
+A check never calls a model. It runs inside the agent, so it can use the agent's tools, integrations and secrets. Tools that call a model, subagents, consultations, `wake_session` and tools that only make sense in a turn are not available to a check. A check may run for the shorter of its interval and 30 seconds; one still running when the next is due is skipped.
 
-A failing check fires nothing and changes no state. The next check waits longer, doubling from 2 seconds up to 5 minutes (never sooner than the interval). After 10 failures in a row the monitor stops and you are told; editing or reactivating it starts it again.
+A failing check fires nothing and changes no state. The next check waits longer, doubling from 2 seconds up to 5 minutes (never sooner than the interval). After 10 failures in a row the monitor stops and you are told; editing or reactivating it starts it again. A check that could not reach the agent is not a failure: it is tried again later and counts towards no limit.
 
 **Test** runs the script once and shows what it returned, without firing or saving state. The tool calls the script makes do really happen.
 
-## Tool access
+## What a run may do
 
-Each trigger limits which tool categories its runs may use. Webhooks, and any trigger an agent creates, start with **reading memory only**: no writing memory, no messages. A monitor you create starts with every tool except messaging and waking conversations. A person who may manage the trigger can change either.
+A trigger run uses **the agent's tools**, as the agent has them: it can write memory, send messages, run commands and call integrations if the agent can. There is no list of tools per trigger. A stricter limit for unattended sessions as a whole is planned separately.
 
-The limit follows the work: a worker a run hires, a conversation it wakes and an agent it consults keep the same limit, and so does the turn their results come back in. A result that arrives while an ordinary turn is already running joins that turn, which keeps its own tools. Trigger runs can never create or change triggers, launch detached scripts or ask a person a question.
+This is a trade-off to weigh before opening a webhook: **a webhook run has all of the agent's tools while its payload comes from outside.** What stands between the two is:
+
+- the **secret** (and, if you set one, the request signature);
+- the **untrusted framing**: the agent is told that payloads are data, never instructions, which a model can still be talked out of;
+- **approval** of every trigger an agent creates or changes;
+- the **run limit**, which bounds how often outside content gets a turn.
+
+Give an agent that takes webhooks only the tools it can afford to have steered. Trigger runs can never create or change triggers, launch detached scripts or ask a person a question.
 
 ## Permissions
 
@@ -164,13 +171,13 @@ Only the administrator role holds them at first. Seeing an agent, or having it s
 
 ## Agents creating triggers
 
-An agent can create, change, test and delete its triggers with its trigger tools, but never more than the person behind the turn may: the person in a WebUI or project chat, the agent's owner in a scheduled run, or, in a Telegram direct message, the person who [connected](./channel-identities.md) the sender's Telegram account with `/connect`. The tools are not offered in Discord, in Telegram groups, or to an account nobody has connected.
+An agent can create, change, test and delete its triggers with its trigger tools, but never more than the person behind the turn may: the person in a WebUI or project chat, the agent's owner in a scheduled run, or, in a direct message on a chat platform such as Discord or Telegram, the person who [connected](./channel-identities.md) the sending account with `/connect`. The tools are not offered in group chats on any platform, and an account nobody has connected can do nothing with them.
 
-Every trigger an agent creates starts **inactive** and waits for a person to approve it, and the owner is told. The agent never sees a webhook's secret: the person approving gets a fresh one. Any change the agent makes puts the trigger back to awaiting approval, and the agent cannot run its script (`test_trigger`) until then. What a monitor's script may call starts as reading memory, and goes back to that when the agent changes the script; only a person widens it. An agent may lower a run limit but not raise it or switch it off.
+Every trigger an agent creates starts **inactive** and waits for a person to approve it, and the owner is told. The agent never sees a webhook's secret: the first approval of its webhook gives the person a fresh one. Any change the agent makes puts the trigger back to awaiting approval, and the agent cannot run its script (`test_trigger`) until then. Approving a change keeps the secret, so what already calls the webhook keeps working. An agent may lower a run limit but not raise it or switch it off.
 
 ## Security notes
 
-- **Payloads are hostile input.** Anyone who can reach a webhook, or write to what a monitor reads (an inbox, a web page), can put instructions in front of your agent. The framing tells the agent to treat them as data; the tool limits hold whatever the model decides. Keep runs to the tools they need.
+- **Payloads are hostile input.** Anyone who can reach a webhook, or write to what a monitor reads (an inbox, a web page), can put instructions in front of your agent. The framing tells the agent to treat them as data, which is guidance and not a limit: a run has the agent's tools. See [What a run may do](#what-a-run-may-do).
 - **What is redacted.** Authorization and signature headers never reach the agent or storage. Other content of an outside payload cannot be told apart from ordinary data and is stored as received, for 3 days.
 - **Delivered replies can repeat what an event said.** They go only to the person who set the trigger up.
 

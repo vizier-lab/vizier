@@ -13,11 +13,10 @@
 | `awaiting_approval` | set for every agent-made trigger (FR-036) |
 | `delivers_to` | user id resolved from the requester (FR-046) |
 | `needs_attention` | reason, e.g. triage model removed |
-| `tool_scope` | JSON list, null = all |
+| `secret_held` | a person has been shown the current secret; approval then keeps it |
 | `overlap` | `coalesce` (default) or `drop` |
 | `hourly_limit` (20, null = off), `cooldown_secs` (0) | runs; per trigger, either kind |
 | `triage` | null = off; criteria, provider, model, calls per hour (200) |
-| `destination` | null = inbox only; a conversation reference |
 | `summary_hours` (5) | null = off; `last_summary_at` |
 | `created_at`, `last_fired_at` | |
 
@@ -54,7 +53,8 @@ event -> ignored | dropped
 event -> triage_pending -> unimportant
 event -> [triage_pending ->] waiting -> handled (by a run)
 run: running -> answered | no_response | interrupted
-failed or interrupted run: its events -> waiting (attempts 1) -> failed (attempts 2)
+failed or interrupted run: its events -> waiting (attempts 1) -> failed (attempts 2); next run after 5 min
+agent unavailable: its events -> waiting, no attempt counted
 ```
 
 ## trigger_triage_call
@@ -62,12 +62,6 @@ failed or interrupted run: its events -> waiting (attempts 1) -> failed (attempt
 
 ## trigger_delivery
 `(trigger_id, delivery_id)` unique, `event_id`, `expires_at` (24 h or more).
-
-## trigger_work_scope
-
-`work_id` (primary key: a worker, consultation or detached script id), `agent_id`, `scope` (a JSON
-list). Written only for work a scoped turn starts, and read when its outcome is delivered, so the
-delivery turn keeps the scope (FR-030). Deleted with the agent.
 
 ## trigger_monitor
 `trigger_id`, `state` (<= 64 KiB), `last_check_at`, `next_check_at`, `last_error`,
@@ -78,7 +72,7 @@ them all.
 
 ## Schema changes elsewhere
 - `VizierChannelId::Trigger(slug, fired_at)`, slug `trigger__...`, time serialised in full UTC.
-- `VizierRequest.tool_scope`, `trigger` (slug), both `serde(default)`.
+- `VizierRequest.trigger` (slug), `serde(default)`.
 - `UsageActivity::Trigger` and `TriggerTriage`; notification category `trigger_run`.
 - `ToolCategory::Triggers`, appended.
 
@@ -86,4 +80,4 @@ them all.
 - webhook: secret, optional signature (header, algorithm, secret), optional timestamp check (header,
   tolerance 5 min), filter, delivery id (header or
   JSON field), forwarded headers.
-- monitor: script, interval (default 60 s, minimum 5 s), tools the script may call.
+- monitor: script, interval (default 60 s, minimum 5 s).

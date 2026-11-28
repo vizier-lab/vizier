@@ -23,7 +23,7 @@
 | `POST`, `PUT`, `DELETE .../triggers[/{slug}]` | manage_triggers |
 | `POST .../{slug}/secret` (replace) | manage_triggers + public_webhooks |
 | `POST .../{slug}/test` | manage_triggers |
-| `POST .../{slug}/approve` (sets the triage model; returns a webhook's fresh secret once) | manage_triggers; + public_webhooks for a webhook; + model choice for a triage model |
+| `POST .../{slug}/approve` (sets the triage model; the first approval of an agent's webhook returns its fresh secret once) | manage_triggers; + public_webhooks for a webhook; + model choice for a triage model |
 | `GET .../{slug}/events` (cursor, verdicts) | view_triggers |
 | `GET .../{slug}/runs` (cursor), `.../runs/{run_id}` (the run, its events and conversation) | view_triggers |
 

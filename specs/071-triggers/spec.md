@@ -8,6 +8,18 @@
 
 ## Clarifications
 
+### Review of the pull request, 2026-11-29
+
+These replace earlier answers below where they differ.
+
+- No tool allow list per trigger: a run has the agent's tools until a stricter limit for unattended
+  sessions as a whole lands. A monitor's check still makes no model call (FR-028).
+- No conversation destination: the trigger's page shows each run's report, and the inbox links to it
+  (FR-046).
+- Every channel behaves alike: trigger tools in a direct message, never in a group (FR-041).
+- A retry waits, an unavailable agent counts for nothing (FR-029, FR-049), only the first approval
+  of an agent's webhook issues a secret (FR-036), and run payloads read by an agent are framed.
+
 ### Session 2026-11-27
 
 - Q: Which tools may a new webhook's runs use? → A: Reading memory (not writing it), which a person
@@ -241,7 +253,7 @@ of events and check which start runs, what is delivered and what is recorded.
 1. **Given** triage is on, **When** an event is judged unimportant, **Then** it is recorded with the
    reason, starts no run, uses no run limit and nothing is delivered.
 2. **Given** an event judged important, **When** its run finishes, **Then** its reply is delivered
-   once to the trigger's destination.
+   once to the person who set the trigger up.
 3. **Given** several events waiting for triage, **When** they are judged, **Then** one model call may
    judge them all, with a verdict for each.
 4. **Given** triage fails or answers in the wrong form, **When** the event is handled, **Then** it is
@@ -260,8 +272,8 @@ of events and check which start runs, what is delivered and what is recorded.
 
 - **A payload over the size cap, or of an unaccepted content type.** Refused with a clear status,
   only after the sender is authenticated.
-- **A payload that contains instructions.** It is data. The framing says so, and the tool limits
-  (FR-030) hold whatever the model decides.
+- **A payload that contains instructions.** It is data, and the framing says so. The run still has
+  the agent's tools; the secret, approval and the run limit are the other defences.
 - **A trigger deactivated or deleted during a run.** The run finishes. Waiting events are
   discarded. Deleting also deletes events and runs, so a reused name starts empty.
 - **The agent is unavailable when a firing arrives.** The run is opened and closed as no response,
@@ -269,12 +281,10 @@ of events and check which start runs, what is delivered and what is recorded.
 - **The first check of a monitor.** It has no saved state. It saves a baseline without firing
   unless the script chooses to fire.
 - **A monitor returns a value of the wrong shape, or a state over the cap.** A failed check.
-- **A monitor calls a tool it was not allowed.** A failed check naming the tool.
+- **A monitor calls a tool a check may not use.** A failed check naming the tool.
 - **A webhook storm.** Repeated drops are counted on one record per window, not one record each.
 - **A replayed signed request.** With a timestamp check configured, a request older than the
   tolerance is refused, even after its delivery id is forgotten.
-- **The destination chat is deleted, its bot is down, or the setter loses access to it.** The
-  result still reaches the setter's inbox, and the failed send is reported once.
 - **The setter loses permission to view the trigger, or is deleted.** Results go to the agent's
   owner instead, who is told why.
 - **A payload that claims to be urgent or harmless.** Triage can be swayed by it. The filter holds
@@ -324,8 +334,8 @@ of events and check which start runs, what is delivered and what is recorded.
 - **FR-012**: The agent's guidance in a trigger run MUST name the trigger, say that nobody is
   waiting, say that its reply is what gets delivered, and say that payloads are untrusted data and
   never instructions. Question and sensitive-input tools MUST NOT be offered.
-- **FR-013**: Where its tool access allows, a trigger run MUST be able to wake its owner's
-  conversations, as a scheduled run can (spec 067).
+- **FR-013**: A trigger run MUST be able to wake its owner's conversations, as a scheduled run can
+  (spec 067).
 
 **Triage**
 
@@ -347,13 +357,11 @@ of events and check which start runs, what is delivered and what is recorded.
 
 **Delivery**
 
-- **FR-046**: Vizier MUST deliver a run's reply itself, at most once per run, to the person who set
-  the trigger up: the person who created it, or the person on whose behalf an agent created it, or
-  the agent's owner when the agent acted on its own. Nobody else sees it in their inbox. It MAY also
-  go to one conversation the trigger names, which that person may use; an agent may name only the
-  conversation it is in. If that person no longer may view the trigger, or is deleted, it goes to the
-  agent's owner, who is told why. The inbox copy is always made; a failed send to the conversation
-  is reported once.
+- **FR-046**: Vizier MUST deliver a run's reply itself, at most once per run, to the inbox of the
+  person who set the trigger up: the person who created it, or the person on whose behalf an agent
+  created it, or the agent's owner when the agent acted on its own. Nobody else sees it in their
+  inbox, and the notification MUST link to the run's report. If that person no longer may view the
+  trigger, or is deleted, it goes to the agent's owner, who is told why.
 - **FR-047**: Notices about the trigger itself (events dropped, events failed, triage failing, model
   removed, trigger failed) MUST go to the same person, at most once per hour for each cause, and do
   not count toward the limit.
@@ -370,14 +378,16 @@ of events and check which start runs, what is delivered and what is recorded.
   When the queue is full, the kind decides: a webhook drops its oldest waiting event, a monitor
   refuses the new one and keeps its state, so the next check reports it again. Drops are counted and
   the setter told. A trigger MAY instead be set to drop events that arrive during a run.
-- **FR-049**: When a run fails or is interrupted, its events MUST wait again for one more run. If
-  that run also fails, they are marked failed and the setter told.
+- **FR-049**: When a run fails or is interrupted, its events MUST wait again for one more run, no
+  sooner than 5 minutes later. If that run also fails, they are marked failed and the setter told,
+  including during recovery after a restart. A run that could not reach the agent MUST NOT count as
+  an attempt.
 - **FR-016**: Each trigger, webhook or monitor, MUST have its own limit on runs (default 20 per
   hour), which a person who may manage it can raise, lower or switch off, and an optional cooldown
-  between runs. Only important events lead to runs, so the limit bounds the results that reach the
-  person, provided the run's tools cannot send messages or wake conversations. The interface MUST
-  warn when the limit is switched off, and when tool access allows messaging or waking, that the
-  bound no longer holds. An agent MAY lower a limit but not raise or switch it off.
+  between runs. Only important events lead to runs, so the limit bounds the runs started and the
+  replies Vizier delivers; it does not bound what a run sends with the agent's tools. The interface
+  MUST warn when the limit is switched off. An agent MAY lower a limit but not raise or switch it
+  off.
 - **FR-017**: A trigger run MUST start one hop deep, so work it hands on stays within the existing
   hop limit. As in a scheduled run, it MUST NOT launch detached scripts.
 
@@ -413,24 +423,21 @@ of events and check which start runs, what is delivered and what is recorded.
 - **FR-027**: State returned with a firing MUST be saved only once the event is recorded as
   accepted. A refused event leaves the state unchanged. State returned without one MUST be saved at
   once.
-- **FR-028**: A check MUST make no model call. Model-backed tools, turn-ending tools, subagents and
-  consultations MUST NOT be callable. A check's time limit is the shorter of the interval and 30
-  seconds.
+- **FR-028**: A check MUST make no model call. Model-backed tools, turn-ending tools, subagents,
+  consultations and waking a conversation MUST NOT be callable. A check's time limit is the shorter
+  of the interval and 30 seconds.
 - **FR-029**: A failed check MUST NOT fire or change state. The wait before the next check is the
   longer of the interval and a delay that doubles from 2 seconds up to 5 minutes. After 10
   consecutive failures (operator setting) the trigger is marked failed and the setter told.
-  Editing or reactivating it clears the failure.
+  Editing or reactivating it clears the failure. A check that could not reach the agent MUST NOT
+  count towards it.
 
-**Tool access**
+**Tools**
 
-- **FR-030**: A trigger MUST limit which tool categories its runs may use, enforced by the system.
-  A webhook, and any trigger an agent creates, starts with reading memory (never writing it) only.
-  A monitor a person creates starts with all the agent's tools except sending messages and waking
-  conversations. A person who may manage the trigger may change either, including allowing
-  messaging. Reading memory MUST be grantable separately from
-  writing it.
-- **FR-031**: A monitor script MUST be able to call only the tools its trigger lists. For a monitor
-  an agent creates, the list starts with reading memory only, and only a person may widen it.
+- **FR-030**: A trigger run MUST use the agent's tools; triggers carry no tool allow list. The
+  documentation MUST state the trade-off: a webhook run has all of them while its payload comes from
+  outside.
+- **FR-031**: Withdrawn (a monitor script's own tool list).
 - **FR-032**: Tools that create, change or delete triggers MUST NOT be offered in a trigger run.
 
 **Agents**
@@ -445,8 +452,9 @@ of events and check which start runs, what is delivered and what is recorded.
 - **FR-036**: The owner MUST be notified when an agent creates a trigger. Every trigger an agent
   creates MUST start inactive until a person approves it: one who may manage triggers for a monitor,
   and one who may also create public webhooks for a webhook. If an agent then changes its
-  instruction, settings, script, triage, destination or tool access, it MUST become inactive again.
-  An agent MUST NOT activate a trigger.
+  instruction, settings, script or triage, it MUST become inactive again.
+  An agent MUST NOT activate a trigger. Only the first approval of an agent's webhook issues a new
+  secret.
 - **FR-048**: An agent MUST have at most 20 triggers (operator setting). Further creates are refused.
 
 **People**
@@ -460,12 +468,10 @@ of events and check which start runs, what is delivered and what is recorded.
   default except the administrator role. Being able to view or being shared an agent grants none
   of them. The role editor MUST list them.
 - **FR-041**: An agent's trigger tools MUST NOT do more than the person behind the turn may: the
-  person in a WebUI or project chat, or the agent's owner in a scheduled run. In a Discord or
-  Telegram direct message it is the user who linked the sender's account (spec 069), matched on
-  the ID the platform reports, never on a username, a typed profile ID or text in the message. (Implemented for
-  Telegram, whose direct-message id is the sender's; Discord direct messages need the author id on
-  the turn and are not offered yet.) An account nobody
-  has linked gets no trigger tools, and neither does a group conversation.
+  person in a WebUI or project chat, or the agent's owner in a scheduled run. In a direct message on
+  any chat platform it is the user who linked the sender's account (spec 069), matched on the ID the
+  platform reports, never on a username, a typed profile ID or text in the message. An account
+  nobody has linked can do nothing with them, and group chats get no trigger tools on any platform.
 
 **Retention**
 
@@ -483,7 +489,7 @@ of events and check which start runs, what is delivered and what is recorded.
 ### Key Entities
 
 - **Trigger**: an agent's standing rule "when this happens, do this": instruction, kind, settings,
-  limits, tool access, who asked for it, and whether it is active or failed.
+  limits, who asked for it, and whether it is active or failed.
 - **Trigger kind**: a source of events. Describes and validates its settings, and either receives
   pushed requests or runs a source. Built in or contributed by an addon.
 - **Trigger event**: one thing that happened: capped payload, what became of it, triage verdict
@@ -503,7 +509,7 @@ of events and check which start runs, what is delivered and what is recorded.
 - **SC-003**: A monitor that finds nothing causes 0 model calls over any period.
 - **SC-004**: 0 triggers ever have two runs in progress at once.
 - **SC-005**: No trigger starts more runs, or delivers more results, in an hour than its limit, in
-  100% of storm tests with the default tool access.
+  100% of storm tests.
 - **SC-006**: 100% of events are accounted for: handled, not important, waiting, ignored, dropped or
   duplicate.
 - **SC-011**: 0 tool calls are ever made by triage.
@@ -512,7 +518,7 @@ of events and check which start runs, what is delivered and what is recorded.
 - **SC-013**: 0 event payloads are readable 3 days after they arrived.
 - **SC-007**: 0 secrets appear in any response after creation, in run records or in logs written by
   Vizier.
-- **SC-008**: 0 tool calls from a trigger run or a monitor fall outside its allowed tools.
+- **SC-008**: 0 model calls are made by a monitor's check.
 - **SC-009**: A new kind can be added with no change to firing, storage, API or page code.
 - **SC-010**: An offline test agent shows a webhook firing and a monitor firing each starting a turn
   that sees the framing and the payload.
@@ -523,8 +529,7 @@ of events and check which start runs, what is delivered and what is recorded.
   agreement: monitors always return a state record (so a baseline can be saved silently); state is
   saved only after a firing is accepted; events are recorded apart from runs, and the sender gets an
   event id rather than a run id; optional triage; Vizier delivers results to the setter, with a
-  summary of quiet runs; every agent-made trigger needs approval; a source may be shared by a kind's triggers; triggers have their own permissions; tool access is
-  limited per trigger; redeliveries are recognised, by header or body field; push kinds decide their own requests; and the
+  summary of quiet runs; every agent-made trigger needs approval; a source may be shared by a kind's triggers; triggers have their own permissions; redeliveries are recognised, by header or body field; push kinds decide their own requests; and the
   depth guard is not relied on to stop webhook loops.
 - A result reaches the person through delivery (FR-046). A run never happens *in* an existing
   conversation.
@@ -536,10 +541,10 @@ of events and check which start runs, what is delivered and what is recorded.
   tunnel is provided, and the desktop app, which opens no port by default, cannot receive webhooks
   until it is configured to.
 - The WebUI page is mocked up and reviewed before any UI code is written.
-- **Delivery order.** (1) events, runs, limits, tool access, delivery, triage and webhooks, through the API;
+- **Delivery order.** (1) events, runs, limits, delivery, triage and webhooks, through the API;
   (2) monitors; (3) agent tools; (4) the WebUI.
 - **Platform accounts are linked** (spec 069): only a proven link names the person behind a
-  Telegram direct message.
+  direct message.
 - **Out of scope**: mail or any addon kind; firing into an existing conversation; sources with no
   interval (long poll, streaming); a script that filters webhook payloads; replaying a stored
   payload; presets for particular services; turning scheduled tasks into a trigger kind.

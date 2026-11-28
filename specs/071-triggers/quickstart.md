@@ -16,18 +16,18 @@ answers with verdicts. `create_trigger` takes `settings` even for a webhook (`{}
 | 5 | Repeat 2 with the same delivery id | `duplicate`, same event id |
 | 6 | Send while a run is busy (dummyplug `delay_ms`) | events wait; one next run takes them |
 | 7 | Send past the hourly limit | events wait, then one run when allowed |
-| 8 | In the run, send `tools` | only the scoped categories |
-| 9 | Spawn a worker from a scoped run with `subagents` allowed | worker has the same scope |
+| 8 | In the run, send `tools` | the agent's tools; none that manage triggers |
+| 9 | Have a monitor script call `spawn_subagents` or `wake_session` | the check fails, nothing fires |
 | 10 | Create a monitor returning `{"state": 1}` | state saved, no run |
 | 11 | Change the watched value so the script returns `fire` | exactly one run |
 | 12 | Make the script raise | error shown, no run, longer wait |
 | 13 | Ask the agent (chat) to `create_trigger` a webhook | inactive, owner notified |
 | 14 | Restart during a run | resumed or `interrupted`; waiting events are handled |
-| 15 | (needs a real bot) Telegram direct message from a linked account (`/connect`), create a trigger | that user's permissions apply |
+| 15 | (needs a real bot) Discord or Telegram direct message from a linked account (`/connect`), create a trigger | that user's permissions apply |
 | 16 | (needs a real bot) The same from a group, or an account nobody linked | trigger tools not offered |
 | 17 | Triage on (scripted verdicts): send a mix | only important events run; reasons recorded |
 | 18 | Make triage answer in the wrong form | event runs, marked not triaged, owner told |
-| 19 | Set a destination and storm the webhook | at most the limit delivered in the hour |
+| 19 | Storm the webhook | at most the limit delivered in the hour |
 | 20 | Run ends with `nothing_to_report` | nothing delivered; note in the next summary |
 | 21 | Shorten the summary window and wait | one summary to the setter only |
 | 22 | Fill a monitor's queue | new event refused, state unchanged, reported again later |
