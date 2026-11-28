@@ -157,6 +157,21 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
     };
     let outcome = deps.agents.run_check(&trigger.agent_id, check).await;
     let now = crate::time::now();
+    // An agent that is down says nothing about the script: the check is tried again later and
+    // counts towards no limit (FR-029).
+    if outcome.unavailable {
+        let wait = interval.max(60) as i64;
+        let saved = MonitorRecord {
+            last_check_at: Some(now),
+            next_check_at: Some(now + chrono::Duration::seconds(wait)),
+            last_error: outcome.error.clone(),
+            ..record
+        };
+        if let Err(e) = deps.storage.save_monitor_record(&trigger.id, &saved).await {
+            tracing::warn!(trigger = %trigger.slug, "could not record a missed check: {e}");
+        }
+        return outcome;
+    }
     let finding = match &outcome.error {
         Some(error) => Err(error.clone()),
         None => read_finding(outcome.value.clone()),

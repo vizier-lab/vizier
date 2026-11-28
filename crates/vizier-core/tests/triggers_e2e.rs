@@ -542,6 +542,25 @@ async fn events_failing_during_recovery_are_reported() {
     runtime.shutdown().await.unwrap();
 }
 
+/// An agent that is down is no failure of a monitor's script: it counts towards no limit.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_check_on_an_unavailable_agent_is_not_counted() {
+    use vizier_core::triggers::monitor;
+    let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
+    let deps = runtime.deps();
+    let mut trigger = webhook(&owner, "unused");
+    trigger.kind = "monitor".into();
+    trigger.agent_id = "nobody-runs-this".into();
+    trigger.settings = serde_json::json!({ "script": "{\"state\": 1}" });
+    deps.storage.create_trigger(&trigger).await.unwrap();
+    let outcome = monitor::check_once(deps, &trigger).await;
+    assert!(outcome.unavailable, "{outcome:?}");
+    let record = deps.storage.monitor_record(&trigger.id).await.unwrap();
+    assert_eq!((record.failures, record.failed_at), (0, None));
+    assert!(record.last_error.is_some() && record.next_check_at.is_some());
+    runtime.shutdown().await.unwrap();
+}
+
 /// A chat message as a platform's reader stamps it: whether it is direct, the sender's account id,
 /// and whether they proved it theirs.
 async fn platform_chat(runtime: &VizierRuntime, session: &VizierSession, text: &str, direct: bool, verified: bool) -> String {

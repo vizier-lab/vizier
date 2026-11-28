@@ -422,9 +422,9 @@ impl AgentsClient for LocalAgentsClient {
             )
             .await
         {
-            return CheckOutcome::failed(format!("could not reach the agent: {}", self.failure(agent_id, e)));
+            return CheckOutcome::unavailable(format!("could not reach the agent: {}", self.failure(agent_id, e)));
         }
-        rx.await.unwrap_or_else(|_| CheckOutcome::failed("the agent stopped before the check ended"))
+        rx.await.unwrap_or_else(|_| CheckOutcome::unavailable("the agent stopped before the check ended"))
     }
 
     async fn refresh_integrations(&self, agent_id: &str) -> Result<()> {

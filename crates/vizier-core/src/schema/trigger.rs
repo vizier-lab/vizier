@@ -27,6 +27,8 @@ pub const DEFAULT_TRIAGE_CALLS_PER_HOUR: u32 = 200;
 pub const DEFAULT_SUMMARY_HOURS: u32 = 5;
 /// How long an event's payload is kept (FR-051).
 pub const PAYLOAD_RETENTION_DAYS: i64 = 3;
+/// How long a trigger waits after a run that did not finish, so its retry is not spent at once.
+pub const RETRY_WAIT_SECS: i64 = 300;
 /// The cap on one stored payload, after redaction (FR-009).
 pub const MAX_STORED_PAYLOAD_BYTES: usize = 256 * 1024;
 
@@ -301,6 +303,10 @@ pub struct MonitorCheck {
 pub struct CheckOutcome {
     pub value: Option<serde_json::Value>,
     pub error: Option<String>,
+    /// The check never ran because the agent could not be reached, which is no failure of the
+    /// script's.
+    #[serde(default)]
+    pub unavailable: bool,
     /// The tools the script called, by name, for the test result.
     #[serde(default)]
     pub calls: Vec<String>,
@@ -308,6 +314,11 @@ pub struct CheckOutcome {
 
 impl CheckOutcome {
     pub fn failed(error: impl Into<String>) -> Self {
-        Self { value: None, error: Some(error.into()), calls: vec![] }
+        Self { value: None, error: Some(error.into()), unavailable: false, calls: vec![] }
+    }
+
+    /// A check the agent could not be reached for.
+    pub fn unavailable(error: impl Into<String>) -> Self {
+        Self { unavailable: true, ..Self::failed(error) }
     }
 }

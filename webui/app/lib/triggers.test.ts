@@ -18,6 +18,7 @@ describe('the list', () => {
         expect(latest(trigger({ monitor: { failures: 10, failed_at: 'x' } }), now)).toMatchObject({ state: 'failed', detail: '10 failed checks' })
         expect(latest(trigger({ needs_attention: 'its triage model is not available' }), now).state).toBe('retrying')
         expect(latest(trigger({ monitor: { ...health, failures: 1, last_error: 'boom' }, latest_run: run }), now).label).toBe('Check failing')
+        expect(latest(trigger({ monitor: { ...health, last_error: 'not running' } }), now).label).toBe('Check waiting')
         expect(latest(trigger({ latest_run: run }), now).label).toBe('Answered')
         expect(latest(trigger({ latest_run: { ...run, quiet_note: 'all green' } }), now).label).toBe('Nothing to report')
         expect(latest(trigger({ monitor: health }), now).label).toBe('Quiet')

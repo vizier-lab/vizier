@@ -124,6 +124,13 @@ pub trait TriggerStorage {
         session_key: String,
     ) -> Result<Option<StartedRun>>;
     /// Guarded on `running`: a late close changes nothing and returns `None`.
+    /// Close a run whose agent could not be reached: no response, and its events wait again with
+    /// no attempt counted against them.
+    async fn close_unavailable_trigger_run(
+        &self,
+        run_id: i64,
+        finished_at: Timestamp,
+    ) -> Result<Option<ClosedRun>>;
     async fn close_trigger_run(
         &self,
         run_id: i64,
@@ -252,6 +259,13 @@ impl TriggerStorage for VizierStorage {
         quiet_note: Option<String>,
     ) -> Result<Option<ClosedRun>> {
         self.0.close_trigger_run(run_id, state, finished_at, quiet_note).await
+    }
+    async fn close_unavailable_trigger_run(
+        &self,
+        run_id: i64,
+        finished_at: Timestamp,
+    ) -> Result<Option<ClosedRun>> {
+        self.0.close_unavailable_trigger_run(run_id, finished_at).await
     }
     async fn claim_delivery(&self, run_id: i64, at: Timestamp) -> Result<bool> {
         self.0.claim_delivery(run_id, at).await

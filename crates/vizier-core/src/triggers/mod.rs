@@ -28,6 +28,7 @@ use crate::{
     dependencies::VizierDependencies,
     runtime::Gate,
     schema::{
+        ErrorKind,
         Admission, EventStatus, NotificationTone, OverlapPolicy, Trigger, TriggerEvent, TriggerRun,
         TriggerRunState, VizierChannelId, VizierRequest, VizierRequestContent, VizierResponseContent,
         VizierSession,
@@ -349,24 +350,27 @@ async fn dispatch(deps: &VizierDependencies, trigger: &Trigger, run: TriggerRun,
     if let Err(e) = deps.transport.send_request(session, request, Some(tx)).await {
         // The agent is not reachable: the run opens and closes at once, visibly (edge case).
         tracing::error!(trigger = %trigger.slug, "could not start a trigger run: {e}");
-        finish(deps.clone(), run, TriggerRunState::NoResponse, None).await;
+        close(deps.clone(), run, Ended::Unavailable).await;
         return;
     }
     let deps = deps.clone();
     tokio::spawn(async move {
-        let mut reply = None;
-        let mut answered = false;
+        let mut ended = Ended::With(TriggerRunState::NoResponse, None);
         while let Ok(response) = rx.recv_async().await {
             if response.ends_turn() {
-                if let VizierResponseContent::Message { content, .. } = &response.content {
-                    answered = true;
-                    reply = Some(content.clone());
+                match response.content {
+                    VizierResponseContent::Message { content, .. } => {
+                        ended = Ended::With(TriggerRunState::Answered, Some(content));
+                    }
+                    VizierResponseContent::Error { kind: ErrorKind::AgentUnavailable, .. } => {
+                        ended = Ended::Unavailable;
+                    }
+                    _ => {}
                 }
                 break;
             }
         }
-        let state = if answered { TriggerRunState::Answered } else { TriggerRunState::NoResponse };
-        finish(deps, run, state, reply).await;
+        close(deps, run, ended).await;
     });
 }
 
@@ -376,14 +380,38 @@ async fn note_fired(deps: &VizierDependencies, trigger_id: &str, at: Timestamp) 
     }
 }
 
-/// Close a run, deliver its reply once, tell the setter about failures, and look for more work.
+/// How a run ended.
+enum Ended {
+    With(TriggerRunState, Option<String>),
+    /// The agent could not be reached, which costs its events no attempt.
+    Unavailable,
+}
+
+/// Close a run in `state` with its `reply`; see [`close`].
 pub(crate) async fn finish(
     deps: VizierDependencies,
     run: TriggerRun,
     state: TriggerRunState,
     reply: Option<String>,
 ) {
-    let closed = match deps.storage.close_trigger_run(run.id, state, crate::time::now(), None).await {
+    close(deps, run, Ended::With(state, reply)).await;
+}
+
+/// Close a run, deliver its reply once, tell the setter about failures, and look for more work.
+async fn close(deps: VizierDependencies, run: TriggerRun, ended: Ended) {
+    let now = crate::time::now();
+    let unavailable = matches!(ended, Ended::Unavailable);
+    let (state, reply, closed) = match ended {
+        Ended::With(state, reply) => {
+            (state, reply, deps.storage.close_trigger_run(run.id, state, now, None).await)
+        }
+        Ended::Unavailable => (
+            TriggerRunState::NoResponse,
+            None,
+            deps.storage.close_unavailable_trigger_run(run.id, now).await,
+        ),
+    };
+    let closed = match closed {
         Ok(Some(closed)) => closed,
         Ok(None) => return,
         Err(e) => {
@@ -409,6 +437,7 @@ pub(crate) async fn finish(
                 crate::notifications::text::trigger_run_failed(&trigger.title),
                 Some(match closed.retried_events {
                     0 => "It will not be tried again.".to_string(),
+                    n if unavailable => format!("The agent is unavailable. Its {n} event(s) wait and are tried again."),
                     n => format!("Its {n} event(s) will be given one more run."),
                 }),
                 NotificationTone::Failed,

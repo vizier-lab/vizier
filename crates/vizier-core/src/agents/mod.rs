@@ -491,7 +491,7 @@ impl AgentHost {
                     });
                 }
                 None => {
-                    let _ = resp.send(crate::schema::trigger::CheckOutcome::failed("the agent is not running"));
+                    let _ = resp.send(crate::schema::trigger::CheckOutcome::unavailable("the agent is not running"));
                 }
             },
             AgentCommand::IntegrationStatus { agent_id, resp } => match self.current(&agent_id) {

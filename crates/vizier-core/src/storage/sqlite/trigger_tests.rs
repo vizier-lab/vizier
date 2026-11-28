@@ -193,7 +193,9 @@ async fn a_failed_run_retries_its_events_once_then_fails_them() {
         .unwrap();
     assert_eq!((closed.retried_events, closed.failed_events), (1, 0));
 
-    let run = start(&storage, &t).await.unwrap();
+    // The retry waits, so both attempts are not spent at once.
+    assert!(start(&storage, &t).await.is_none());
+    let run = storage.start_trigger_run(&t, after_the_wait(), "second".into()).await.unwrap().unwrap();
     assert_eq!(run.events[0].attempts, 2);
     let closed = storage
         .close_trigger_run(run.run.id, TriggerRunState::Interrupted, crate::time::now(), None)
@@ -202,6 +204,30 @@ async fn a_failed_run_retries_its_events_once_then_fails_them() {
         .unwrap();
     assert_eq!((closed.retried_events, closed.failed_events), (0, 1));
     assert!(start(&storage, &t).await.is_none());
+}
+
+#[tokio::test]
+async fn an_unavailable_agent_costs_an_event_no_attempt() {
+    let storage = setup();
+    let t = trigger("ci");
+    storage.create_trigger(&t).await.unwrap();
+    storage.admit_event(event(&t, EventStatus::Waiting)).await.unwrap();
+
+    for n in 1..=3 {
+        let at = crate::time::now() + chrono::Duration::hours(n);
+        let run = storage.start_trigger_run(&t, at, format!("run-{n}")).await.unwrap().expect("it waits still");
+        assert_eq!(run.events[0].attempts, 1);
+        let closed = storage.close_unavailable_trigger_run(run.run.id, at).await.unwrap().unwrap();
+        assert_eq!(closed.run.state, TriggerRunState::NoResponse);
+        assert_eq!((closed.retried_events, closed.failed_events), (1, 0));
+        assert!(storage.close_unavailable_trigger_run(run.run.id, at).await.unwrap().is_none());
+        assert!(storage.start_trigger_run(&t, at, "too-soon".into()).await.unwrap().is_none());
+    }
+}
+
+/// A time past the wait that follows a run that did not finish.
+fn after_the_wait() -> crate::time::Timestamp {
+    crate::time::now() + chrono::Duration::seconds(crate::schema::trigger::RETRY_WAIT_SECS + 1)
 }
 
 #[tokio::test]

@@ -352,8 +352,8 @@ impl VizierAgent {
             Ok((report, _)) => {
                 let calls = report.tool_calls.iter().map(|call| call.name.clone()).collect();
                 match report.error {
-                    Some(error) => CheckOutcome { value: None, error: Some(error.message), calls },
-                    None => CheckOutcome { value: Some(report.result), error: None, calls },
+                    Some(error) => CheckOutcome { calls, ..CheckOutcome::failed(error.message) },
+                    None => CheckOutcome { value: Some(report.result), error: None, unavailable: false, calls },
                 }
             }
         }

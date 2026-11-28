@@ -12,7 +12,7 @@ use crate::{
         AdmitOutcome, Admission, EventStatus, Trigger, TriggerEvent, TriggerRun, TriggerRunState,
         WhenFull,
         trigger::{
-            MAX_EVENT_ATTEMPTS, MAX_EVENTS_PER_RUN, MAX_PENDING_TRIAGE, MAX_WAITING_EVENTS,
+            MAX_EVENT_ATTEMPTS, RETRY_WAIT_SECS, MAX_EVENTS_PER_RUN, MAX_PENDING_TRIAGE, MAX_WAITING_EVENTS,
         },
     },
     storage::{
@@ -617,6 +617,25 @@ impl TriggerStorage for SqlStorage {
                 return Ok(None);
             }
         }
+        // After a run that did not finish, the next one waits (FR-049).
+        let unfinished = tx
+            .query_all(
+                "SELECT state, finished_at FROM trigger_run WHERE trigger_id = ?1 \
+                 ORDER BY started_at DESC, id DESC LIMIT 1",
+                params![trigger.id],
+            )?
+            .first()
+            .map(|row| Ok::<_, anyhow::Error>((row.get::<_, String>(0)?, row.get::<_, Option<i64>>(1)?)))
+            .transpose()?
+            .filter(|(state, _)| {
+                [TriggerRunState::NoResponse, TriggerRunState::Interrupted]
+                    .iter()
+                    .any(|unfinished| unfinished.as_str() == state)
+            })
+            .and_then(|(_, finished_at)| finished_at);
+        if unfinished.is_some_and(|at| now - at < RETRY_WAIT_SECS * 1000) {
+            return Ok(None);
+        }
         let waiting = select_events(
             &tx,
             &format!(
@@ -658,6 +677,25 @@ impl TriggerStorage for SqlStorage {
         let events = select_events(&tx, "WHERE run_id = ?1 ORDER BY received_at, id", &[&run_id])?;
         tx.commit()?;
         Ok(Some(StartedRun { run, events }))
+    }
+
+    async fn close_unavailable_trigger_run(
+        &self,
+        run_id: i64,
+        finished_at: Timestamp,
+    ) -> Result<Option<ClosedRun>> {
+        let conn = self.conn.lock()?;
+        let tx = conn.unchecked_transaction()?;
+        check_fence(&tx, &self.fences, &Scope::Control)?;
+        // Give the attempt back first, so closing finds the events with one to spare.
+        tx.execute(
+            "UPDATE trigger_event SET attempts = attempts - 1 WHERE run_id = ?1 AND attempts > 0 \
+             AND EXISTS (SELECT 1 FROM trigger_run WHERE id = ?1 AND state = ?2)",
+            params![run_id, TriggerRunState::Running.as_str()],
+        )?;
+        let closed = close_in(&tx, run_id, TriggerRunState::NoResponse, finished_at, None, None)?;
+        tx.commit()?;
+        Ok(closed)
     }
 
     async fn close_trigger_run(

@@ -58,7 +58,11 @@ export function latest(t: Trigger, now: number = Date.now()): { state: StatusSta
     const run = t.latest_run
     if (run?.state === 'running') return { state: 'running', label: 'Running' }
     // A failing check is newer news than the last run.
-    if (t.monitor?.last_error) return { state: 'retrying', label: 'Check failing', detail: failedChecks(t.monitor.failures) }
+    if (t.monitor?.last_error) {
+        // No failure is counted while the agent can't be reached.
+        const n = t.monitor.failures
+        return n ? { state: 'retrying', label: 'Check failing', detail: failedChecks(n) } : { state: 'retrying', label: 'Check waiting', detail: 'agent unavailable' }
+    }
     if (run) return { state: RUN_STATES[run.state], label: runLabel(run), detail: relativeTime(run.started_at, now) }
     if (t.monitor?.last_check_at) return { state: 'idle', label: 'Quiet', detail: `checked ${relativeTime(t.monitor.last_check_at, now)}` }
     return { state: 'not-run', label: t.is_active ? 'Not run yet' : 'Paused' }
