@@ -5,7 +5,7 @@
 //! and delivers the reply once. A kind never starts a turn itself (FR-006).
 
 pub mod access;
-mod delivery;
+pub(crate) mod delivery;
 pub mod kind;
 pub mod monitor;
 mod triage;
@@ -416,15 +416,7 @@ pub(crate) async fn finish(
             .await;
         }
         if closed.failed_events > 0 {
-            delivery::notice(
-                &deps,
-                trigger,
-                "events_failed",
-                format!("Trigger \u{201c}{}\u{201d}: some events could not be handled", trigger.title),
-                Some(format!("{} event(s) failed after two runs.", closed.failed_events)),
-                NotificationTone::Failed,
-            )
-            .await;
+            delivery::events_failed(&deps, trigger, closed.failed_events).await;
         }
     }
     kick(&deps, &run.trigger_id);

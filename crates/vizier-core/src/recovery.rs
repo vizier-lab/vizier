@@ -169,11 +169,24 @@ async fn recover_trigger_runs(deps: &VizierDependencies, below: u64, scope: &str
         .map(|run| run.id)
         .collect();
     match deps.storage.interrupt_expired_trigger_runs_except(below, &keep).await {
-        Ok(closed) if !closed.is_empty() => tracing::info!(
-            "marked {} trigger run(s) left open by a previous owner as interrupted",
-            closed.len()
-        ),
-        Ok(_) => {}
+        Ok(closed) => {
+            if !closed.is_empty() {
+                tracing::info!(
+                    "marked {} trigger run(s) left open by a previous owner as interrupted",
+                    closed.len()
+                );
+            }
+            // Events given up on here are reported as any other failed ones are (FR-049).
+            for run in closed.iter().filter(|run| run.failed_events > 0) {
+                match deps.storage.get_trigger_by_id(&run.run.trigger_id).await {
+                    Ok(Some(trigger)) => {
+                        crate::triggers::delivery::events_failed(deps, &trigger, run.failed_events).await;
+                    }
+                    Ok(None) => {}
+                    Err(e) => failed("trigger notices", scope, &e, recovered),
+                }
+            }
+        }
         Err(e) => failed("trigger runs", scope, &e, recovered),
     }
 }

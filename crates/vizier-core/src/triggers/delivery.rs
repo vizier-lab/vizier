@@ -83,6 +83,19 @@ pub(super) async fn notice(
         .await;
 }
 
+/// Tell the setter that events are given up on after their last run (FR-049).
+pub(crate) async fn events_failed(deps: &VizierDependencies, trigger: &Trigger, count: usize) {
+    notice(
+        deps,
+        trigger,
+        "events_failed",
+        format!("Trigger \u{201c}{}\u{201d}: some events could not be handled", trigger.title),
+        Some(format!("{count} event(s) failed after two runs.")),
+        NotificationTone::Failed,
+    )
+    .await;
+}
+
 /// Send each trigger's summary when its window has passed (FR-050). Built without a model.
 pub(super) async fn send_due_summaries(deps: &VizierDependencies) {
     let triggers = match deps.storage.list_triggers(None).await {

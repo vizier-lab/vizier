@@ -517,6 +517,31 @@ async fn approving_an_agents_change_keeps_the_webhooks_secret() {
     runtime.shutdown().await.unwrap();
 }
 
+/// FR-049: events given up on while recovering after a restart are reported like any others.
+#[tokio::test(flavor = "multi_thread")]
+async fn events_failing_during_recovery_are_reported() {
+    use vizier_core::storage::fence::{FenceStorage, Scope};
+    let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
+    let deps = runtime.deps();
+    let trigger = webhook(&owner, "tok");
+    deps.storage.create_trigger(&trigger).await.unwrap();
+    send_waiting_event(deps, &trigger).await;
+    // Its first run does not finish; its second is left open by the owner that stops. Dated well
+    // apart, past the wait after a failed run.
+    let hours_ago = |n| triggers::now_ms() - chrono::Duration::hours(n);
+    let first = deps.storage.start_trigger_run(&trigger, hours_ago(2), "first".into()).await.unwrap().unwrap();
+    deps.storage.close_trigger_run(first.run.id, TriggerRunState::NoResponse, hours_ago(2), None).await.unwrap();
+    deps.storage.start_trigger_run(&trigger, hours_ago(1), "second".into()).await.unwrap().unwrap();
+
+    let fence = deps.storage.claim(&Scope::Control, "next", None).await.unwrap();
+    assert!(vizier_core::recovery::recover_control(deps, &fence).await.complete);
+
+    let agents = vec!["plug".to_string()];
+    let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 20).await.unwrap();
+    assert!(notes.iter().any(|n| format!("{n:?}").contains("some events could not be handled")), "{notes:?}");
+    runtime.shutdown().await.unwrap();
+}
+
 /// A chat message as a platform's reader stamps it: whether it is direct, the sender's account id,
 /// and whether they proved it theirs.
 async fn platform_chat(runtime: &VizierRuntime, session: &VizierSession, text: &str, direct: bool, verified: bool) -> String {
