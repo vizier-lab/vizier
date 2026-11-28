@@ -8,7 +8,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    agents::tools::{ToolCategory, ToolContext, VizierTool, scope},
+    agents::tools::{ToolCategory, ToolContext, VizierTool},
     error::VizierError,
     storage::{VizierStorage, trigger::TriggerStorage},
 };
@@ -261,7 +261,7 @@ pub struct CreateTriggerArgs {
     pub title: String,
     #[schemars(description = "What to do when it fires, in the person's words")]
     pub instruction: String,
-    #[schemars(description = "The kind's settings. A monitor: {\"script\": \"...\", \"interval_secs\": 60, \"tools\": [\"web\", \"secrets\"]}. Its script reads input[\"state\"] and ends with None or {\"state\": ..., \"fire\": ...}. A webhook: {\"filter\": [\"body.ref=refs/heads/master\"], \"delivery_id\": \"header.x-github-delivery\"}")]
+    #[schemars(description = "The kind's settings. A monitor: {\"script\": \"...\", \"interval_secs\": 60}. Its script reads input[\"state\"] and ends with None or {\"state\": ..., \"fire\": ...}. A webhook: {\"filter\": [\"body.ref=refs/heads/master\"], \"delivery_id\": \"header.x-github-delivery\"}")]
     pub settings: Value,
     #[schemars(description = "Set true when you are setting this up on your own initiative, with nobody having asked")]
     pub on_own_initiative: bool,
@@ -272,7 +272,7 @@ pub struct CreateTriggerArgs {
 }
 
 trigger_tool!(CreateTrigger, "create_trigger", CreateTriggerArgs,
-    "Create a trigger that starts a run when something happens. It starts inactive: a person must approve it before it does anything, and the agent's owner is told. Its runs can read memory but not write it or send messages; Vizier delivers each run's final message to the person.", may_manage_here);
+    "Create a trigger that starts a run when something happens. It starts inactive: a person must approve it before it does anything, and the agent's owner is told. Its runs use your tools; Vizier delivers each run's final message to the person.", may_manage_here);
 impl CreateTrigger {
     async fn run(&self, args: CreateTriggerArgs, ctx: &ToolContext) -> Result<Value, Value> {
         let (person, config) = authorise(&self.deps, ctx, true).await?;
@@ -293,8 +293,6 @@ impl CreateTrigger {
         if !settings.is_object() {
             settings = json!({});
         }
-        let turn_scope = ctx.tool_scope.as_ref().map(|s| s.as_slice());
-        kind.restrict_agent_settings(&mut settings, None, turn_scope);
         // The secret is never shown to the agent: the person gets it when approving.
         let _ = kind.prepare(&mut settings);
         let limit = args.hourly_limit.unwrap_or(crate::schema::trigger::DEFAULT_HOURLY_LIMIT);
@@ -315,7 +313,6 @@ impl CreateTrigger {
             is_active: false,
             awaiting_approval: true,
             needs_attention: None,
-            tool_scope: scope::intersect(Some(&scope::narrow_default()), turn_scope),
             overlap: OverlapPolicy::Wait,
             // An agent may lower the limit, never raise or switch it off (FR-016).
             hourly_limit: Some(limit.clamp(1, crate::schema::trigger::DEFAULT_HOURLY_LIMIT)),
@@ -378,10 +375,7 @@ impl UpdateTrigger {
             trigger.instruction = instruction;
         }
         if let Some(settings) = args.settings {
-            let mut merged = kind.merge_secrets(&trigger.settings, settings);
-            let turn_scope = ctx.tool_scope.as_ref().map(|s| s.as_slice());
-            kind.restrict_agent_settings(&mut merged, Some(&trigger.settings), turn_scope);
-            trigger.settings = merged;
+            trigger.settings = kind.merge_secrets(&trigger.settings, settings);
         }
         if let Some(criteria) = args.triage_criteria {
             match trigger.triage.as_mut() {
@@ -443,12 +437,6 @@ impl TestTrigger {
                 "awaiting_approval",
                 "a person must approve this trigger before its script is run",
             ));
-        }
-        if let Some(outer) = &ctx.tool_scope {
-            let listed = crate::triggers::monitor::script_tools(&trigger.settings);
-            if scope::within(listed.clone(), Some(outer)) != listed {
-                return Err(refusal("forbidden", "its script may call tools this turn may not"));
-            }
         }
         match crate::service::triggers::test_trigger(&self.deps, &trigger).await {
             Ok(outcome) => Ok(json!({ "status": "ok", "result": outcome })),

@@ -2,7 +2,7 @@
 // without the server telling it. The names are the dispatch keys the server reserves before any
 // MCP server or function can take them, so a match here is exact.
 //
-// BUILTIN_TOOLS mirrors the `EVERY_TOOL` table of the category tests in
+// BUILTIN_TOOLS mirrors the `EXPECTED` table of `every_tool_is_in_its_category` in
 // crates/vizier-core/src/agents/tools/mod.rs; `scripts/trail-tool-categories.test.mjs` in vizier
 // fails when the two disagree. PROJECT_TOOLS are the coding tools of a project chat
 // (crates/vizier-core/src/projects/tools/), and ADDON_TOOLS the addon ids, whose tools are

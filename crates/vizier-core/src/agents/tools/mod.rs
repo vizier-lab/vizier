@@ -79,7 +79,6 @@ pub(crate) mod python;
 mod read_image;
 mod scheduler;
 mod scratchpad;
-pub mod scope;
 pub mod triggers;
 pub mod secrets;
 pub mod sessions;
@@ -394,13 +393,15 @@ pub struct ToolContext {
     /// The agent's custom tools for this turn (`specs/061-agent-custom-tools`): the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
-    /// The tool categories this turn may use (`specs/071-triggers` FR-030), copied from the
-    /// request; `None` is every tool. Applied in [`turn_catalogue`] and [`turn_categories`], and
-    /// carried onto every request the turn causes.
-    pub tool_scope: Option<Arc<Vec<String>>>,
 }
 
 impl ToolContext {
+    /// Whether this runs a monitor's check (`specs/071-triggers` FR-028): a detached script on a
+    /// trigger's conversation. A trigger run itself cannot detach, so nothing else matches.
+    pub fn is_monitor_check(&self) -> bool {
+        self.detached && self.session.is_trigger_run()
+    }
+
     /// Whether this is a dream cycle's turn: its scripts reach only
     /// [`VizierTools::DREAM_TOOL_NAMES`] and the journal reader.
     pub fn in_dream(&self) -> bool {
@@ -966,12 +967,10 @@ pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<Catal
             }
         }
     }
-    // A trigger run reaches only the categories its trigger allows (spec 071 FR-030).
-    if let Some(allowed) = &ctx.tool_scope {
-        // How a trigger run ends is not a capability the scope can take away.
-        entries.retain(|entry| {
-            entry.name == triggers::NOTHING_TO_REPORT || scope::admits(allowed, &entry.category, &entry.name)
-        });
+    // A monitor's check makes no model call (spec 071 FR-028).
+    if ctx.is_monitor_check() {
+        let model_backed = router.model_backed_names();
+        entries.retain(|entry| check_may_call(entry, &model_backed));
     }
     // A detached script has no turn to end (spec 058 contracts/detached-flag.md §2).
     if ctx.detached {
@@ -983,6 +982,16 @@ pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<Catal
         entries.retain(|entry| VizierTools::dream_may_call(&entry.name));
     }
     entries
+}
+
+/// Whether a monitor's check may call `entry` (`specs/071-triggers` FR-028): nothing that makes
+/// a model call, hands work to a model, or wakes a conversation. Turn-ending tools go with every
+/// detached script's.
+fn check_may_call(entry: &CatalogueEntry, model_backed: &[String]) -> bool {
+    let reaches_a_model = [ToolCategory::Subagents, ToolCategory::Consultations]
+        .iter()
+        .any(|category| entry.category == category.name());
+    !reaches_a_model && entry.name != "wake_session" && !model_backed.contains(&entry.name)
 }
 
 /// The category lines of this turn: the agent's, then each turn source's — the client's in
@@ -1025,12 +1034,6 @@ pub fn turn_categories(
                 categories.push(line);
             }
         }
-    }
-    // A scoped turn lists only the areas it may use (spec 071 FR-030).
-    if let Some(allowed) = &ctx.tool_scope {
-        categories.retain(|category| {
-            category.name == ToolCategory::Triggers.name() || scope::admits_category(allowed, &category.name)
-        });
     }
     categories
 }
@@ -1779,7 +1782,6 @@ pub(crate) mod tests_support {
     /// A plain turn's context on `session`: depth 0, nothing attached, no client.
     pub(crate) fn context(session: VizierSession) -> ToolContext {
         ToolContext {
-            tool_scope: None,
             session,
             pending_attachments: Default::default(),
             hooks: None,
@@ -2098,10 +2100,10 @@ mod tests {
     }
 
     #[cfg(all(feature = "channel-discord", feature = "channel-telegram", feature = "addon-documents"))]
-    /// Every built-in tool and its category, shared by the category tests.
-    const EVERY_TOOL: &[(&str, ToolCategory)] = {
+    #[test]
+    fn every_tool_is_in_its_category() {
         use ToolCategory::*;
-        &[
+        const EXPECTED: &[(&str, ToolCategory)] = &[
             ("memory_search", Memory),
             ("memory_read", Memory),
             ("memory_write", Memory),
@@ -2225,31 +2227,7 @@ mod tests {
             ("ui_render", Ui),
             ("ui_describe_elements", Ui),
             ("ui_examples", Ui),
-        ]
-    };
-
-    #[cfg(all(feature = "channel-discord", feature = "channel-telegram", feature = "addon-documents"))]
-    #[test]
-    fn every_memory_tool_is_classified_for_the_read_only_scope() {
-        // `scope::MEMORY_READ` admits a fixed list; a new memory tool must say which it is.
-        let memory: Vec<&str> = EVERY_TOOL
-            .iter()
-            .filter(|(_, category)| *category == ToolCategory::Memory)
-            .map(|(name, _)| *name)
-            .collect();
-        for name in memory {
-            assert!(
-                scope::READ_ONLY_MEMORY_TOOLS.contains(&name) || scope::WRITING_MEMORY_TOOLS.contains(&name),
-                "{name} is a memory tool in neither list of agents/tools/scope.rs"
-            );
-        }
-    }
-
-    #[cfg(all(feature = "channel-discord", feature = "channel-telegram", feature = "addon-documents"))]
-    #[test]
-    fn every_tool_is_in_its_category() {
-        use ToolCategory::*;
-        const EXPECTED: &[(&str, ToolCategory)] = EVERY_TOOL;
+        ];
         // Listed under their addon's id rather than a built-in category (research R12).
         const ADDON: &[(&str, &str)] = &[
             ("brave_search_web", "brave_search"),
@@ -2729,7 +2707,6 @@ mod tests {
 
     fn ctx(client: Option<Arc<crate::agents::client::ClientTools>>) -> ToolContext {
         ToolContext {
-            tool_scope: None,
             session: VizierSession("a".into(), crate::schema::VizierChannelId::System, None),
             pending_attachments: Default::default(),
             hooks: None,

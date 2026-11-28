@@ -47,8 +47,6 @@ pub enum FieldType {
     Number,
     /// A script, edited as code.
     Code,
-    /// A list of tool category names.
-    ToolCategories,
 }
 
 #[derive(Debug, Clone, Serialize)]

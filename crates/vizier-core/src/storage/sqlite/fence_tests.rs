@@ -785,7 +785,6 @@ async fn stale_trigger_write_refused() {
         is_active: true,
         awaiting_approval: false,
         needs_attention: None,
-        tool_scope: None,
         overlap: OverlapPolicy::Wait,
         hourly_limit: None,
         cooldown_secs: 0,

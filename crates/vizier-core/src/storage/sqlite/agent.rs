@@ -54,7 +54,7 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
             params![agent_id],
         )?;
     }
-    for table in ["trigger_event", "trigger_run", "trigger_work_scope", "agent_trigger"] {
+    for table in ["trigger_event", "trigger_run", "agent_trigger"] {
         conn.execute(&format!("DELETE FROM {table} WHERE agent_id = ?1"), params![agent_id])?;
     }
     conn.execute(

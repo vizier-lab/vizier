@@ -50,12 +50,6 @@ CREATE INDEX IF NOT EXISTS idx_trigger_run_list ON trigger_run(trigger_id, start
 CREATE INDEX IF NOT EXISTS idx_trigger_run_state ON trigger_run(state);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_trigger_run_running ON trigger_run(trigger_id) WHERE state = 'running';
 
-CREATE TABLE IF NOT EXISTS trigger_work_scope (
-    work_id   TEXT COLLATE "C" PRIMARY KEY,
-    agent_id  TEXT COLLATE "C" NOT NULL,
-    scope     TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS trigger_delivery (
     trigger_id   TEXT COLLATE "C" NOT NULL,
     delivery_id  TEXT COLLATE "C" NOT NULL,

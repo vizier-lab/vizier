@@ -121,9 +121,6 @@ pub struct Trigger {
     /// Why the trigger needs a person's attention, such as a removed triage model.
     #[serde(default)]
     pub needs_attention: Option<String>,
-    /// The tool categories its runs may use; `None` is every tool (FR-030).
-    #[serde(default)]
-    pub tool_scope: Option<Vec<String>>,
     #[serde(default)]
     pub overlap: OverlapPolicy,
     /// Runs per hour; `None` is no limit (FR-016).
@@ -294,8 +291,6 @@ pub struct MonitorCheck {
     pub script: String,
     /// The state the script returned last time, bound as `input["state"]`.
     pub state: Option<serde_json::Value>,
-    /// The scope the script's calls run under, already narrowed by the monitor (FR-028, FR-031).
-    pub scope: Vec<String>,
     /// The wall-clock limit (FR-028).
     pub timeout_secs: u64,
 }

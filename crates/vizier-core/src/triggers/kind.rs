@@ -83,17 +83,6 @@ pub trait TriggerKind: Send + Sync {
         merge_secret_fields(&self.listing(), old, new)
     }
 
-    /// Narrows what an agent wrote in the settings before they are saved, so the agent never
-    /// grants itself tool access (FR-031). `previous` is what was saved before a change, and
-    /// `turn_scope` is the calling turn's own scope, which nothing granted here may exceed.
-    fn restrict_agent_settings(
-        &self,
-        _settings: &mut Value,
-        _previous: Option<&Value>,
-        _turn_scope: Option<&[String]>,
-    ) {
-    }
-
     /// A pushed request. Pull kinds reject everything.
     fn receive(&self, _trigger: &Trigger, _request: &PushRequest) -> Result<Intake, PushRefusal> {
         Ok(Intake::Reject)
@@ -113,12 +102,6 @@ pub trait TriggerKind: Send + Sync {
     /// What a full queue does with a new event (FR-015).
     fn when_full(&self) -> WhenFull {
         WhenFull::DropOldest
-    }
-
-    /// The tool scope a trigger of this kind starts with when a person creates it. `None` is
-    /// every tool. Triggers an agent creates always start with the narrow default (FR-030).
-    fn default_scope(&self) -> Option<Vec<String>> {
-        Some(crate::agents::tools::scope::narrow_default())
     }
 }
 

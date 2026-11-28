@@ -15,7 +15,6 @@ use serde_json::{Value, json};
 
 use super::kind::{Intake, TriggerKind};
 use crate::{
-    agents::tools::scope,
     config::TriggersConfig,
     dependencies::VizierDependencies,
     integrations::kind::{FieldType, KindField, KindListing},
@@ -47,15 +46,6 @@ pub fn interval_secs(settings: &Value, limits: &TriggersConfig) -> u64 {
         .max(limits.monitor_min_interval_secs.max(1))
 }
 
-/// The tools a monitor's script may call (FR-031).
-pub fn script_tools(settings: &Value) -> Vec<String> {
-    settings
-        .get("tools")
-        .and_then(Value::as_array)
-        .map(|items| items.iter().filter_map(Value::as_str).map(str::to_string).collect())
-        .unwrap_or_default()
-}
-
 pub fn script(settings: &Value) -> Option<&str> {
     settings.get("script").and_then(Value::as_str).filter(|s| !s.trim().is_empty())
 }
@@ -74,7 +64,6 @@ impl TriggerKind for MonitorKind {
                 KindField::new("script", "Script (Python)", FieldType::Code).required(),
                 KindField::new("interval_secs", "Seconds between checks", FieldType::Number)
                     .default(json!(self.limits.monitor_interval_secs)),
-                KindField::new("tools", "Tool categories the script may call", FieldType::ToolCategories),
             ],
         }
     }
@@ -93,55 +82,12 @@ impl TriggerKind for MonitorKind {
                 _ => return Err(format!("the interval must be at least {min} seconds")),
             }
         }
-        crate::agents::tools::scope::validate(&script_tools(settings))
-    }
-
-    /// What a script may call is a person's to widen (FR-031): a new or changed script starts
-    /// with reading memory, and an unchanged one keeps what was saved.
-    fn restrict_agent_settings(
-        &self,
-        settings: &mut Value,
-        previous: Option<&Value>,
-        turn_scope: Option<&[String]>,
-    ) {
-        let tools = match previous.filter(|old| script(old) == script(settings)) {
-            Some(old) => script_tools(old),
-            None => scope::within(scope::narrow_default(), turn_scope),
-        };
-        if let Some(map) = settings.as_object_mut() {
-            map.insert("tools".into(), json!(tools));
-        }
+        Ok(())
     }
 
     fn when_full(&self) -> WhenFull {
         WhenFull::RefuseNew
     }
-
-    fn default_scope(&self) -> Option<Vec<String>> {
-        Some(crate::agents::tools::scope::all_but_messaging())
-    }
-}
-
-/// Categories a check may never call, whatever the monitor lists (FR-028): they reach a model, a
-/// person, another agent, or something only a turn has. Model-backed tools elsewhere are kept out
-/// by name in the agent (`VizierAgent::run_check`).
-const NEVER_IN_A_CHECK: &[&str] = &[
-    "subagents", "consultations", "media", "audio", "questions", "ui", "triggers", "sessions",
-    "discord", "telegram", "webui", "custom_tools", "integrations", "scheduling",
-];
-
-/// What a check's script may call: the categories the monitor lists, minus the ones a check may
-/// never use. An empty list allows nothing.
-pub fn check_scope(settings: &Value) -> Vec<String> {
-    let mut allowed: Vec<String> = script_tools(settings)
-        .into_iter()
-        .filter(|entry| !entry.starts_with('!') && !NEVER_IN_A_CHECK.contains(&entry.as_str()))
-        .collect();
-    if allowed.is_empty() {
-        // A positive entry nothing is named: the check's own exclusions never widen it.
-        allowed.push("__nothing__".into());
-    }
-    allowed
 }
 
 /// The check limit: the shorter of the interval and 30 seconds (FR-028).
@@ -207,7 +153,6 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
         trigger_slug: trigger.slug.clone(),
         script: script.to_string(),
         state: record.state.clone(),
-        scope: check_scope(&trigger.settings),
         timeout_secs: check_timeout_secs(&trigger.settings, limits),
     };
     let outcome = deps.agents.run_check(&trigger.agent_id, check).await;
@@ -393,34 +338,10 @@ mod tests {
     }
 
     #[test]
-    fn a_check_never_reaches_a_model_a_person_or_nothing_listed() {
-        let scope = check_scope(&json!({"tools": ["web", "secrets", "subagents", "telegram", "!memory"]}));
-        assert_eq!(scope, vec!["web".to_string(), "secrets".to_string()]);
-        let none = check_scope(&json!({}));
-        assert!(!crate::agents::tools::scope::admits(&none, "web", "fetch"));
+    fn a_check_is_limited_to_its_interval_or_thirty_seconds() {
         let limits = TriggersConfig::default();
         assert_eq!(check_timeout_secs(&json!({"interval_secs": 600}), &limits), MAX_CHECK_SECS);
         assert_eq!(check_timeout_secs(&json!({"interval_secs": 10}), &limits), 10);
-    }
-
-    #[test]
-    fn an_agent_never_widens_what_a_script_may_call() {
-        let mut new = json!({"script": "None", "tools": ["shell", "secrets", "memory"]});
-        kind().restrict_agent_settings(&mut new, None, None);
-        assert_eq!(script_tools(&new), vec!["memory_read".to_string()]);
-
-        let saved = json!({"script": "None", "tools": ["web"]});
-        let mut same = json!({"script": "None", "tools": ["web", "shell"], "interval_secs": 90});
-        kind().restrict_agent_settings(&mut same, Some(&saved), None);
-        assert_eq!(script_tools(&same), vec!["web".to_string()], "a person's grant stays, nothing is added");
-
-        let mut rewritten = json!({"script": "1", "tools": ["web"]});
-        kind().restrict_agent_settings(&mut rewritten, Some(&saved), None);
-        assert_eq!(script_tools(&rewritten), vec!["memory_read".to_string()], "a new script starts narrow");
-
-        let mut scoped = json!({"script": "None"});
-        kind().restrict_agent_settings(&mut scoped, None, Some(&["triggers".to_string()]));
-        assert!(script_tools(&scoped).is_empty(), "never more than the calling turn has");
     }
 
     #[test]

@@ -338,8 +338,6 @@ impl VizierTool for WakeSession {
             content: VizierRequestContent::Woken(args.instruction.clone()),
             metadata: serde_json::json!({}),
             background_depth: ctx.background_depth.saturating_add(1),
-            // A woken turn keeps the waking turn's scope (spec 071 FR-030).
-            tool_scope: ctx.tool_scope.as_deref().cloned(),
             ..Default::default()
         };
 

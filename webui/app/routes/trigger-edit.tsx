@@ -11,7 +11,7 @@ import { useMobile } from '../lib/useMobile'
 import { ModelSelect } from '../screens/agents/ModelSelect'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { KindFields } from '../screens/triggers/KindFields'
-import { LimitWarnings, ScopeEditor } from '../screens/triggers/ToolAccess'
+import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
 import { useDestinations, useTriggerKinds } from '../screens/triggers/useTrigger'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
@@ -69,7 +69,6 @@ type Draft = {
     limit: string
     cooldown: string
     overlap: 'wait' | 'drop'
-    scope: string[] | null
 }
 
 function startingDraft(kinds: TriggerKind[], t: Trigger | null, asked: string | null, publishes: boolean): Draft {
@@ -92,7 +91,6 @@ function startingDraft(kinds: TriggerKind[], t: Trigger | null, asked: string | 
         limit: String(t?.hourly_limit ?? 20),
         cooldown: String(t?.cooldown_secs ?? 0),
         overlap: t?.overlap ?? 'wait',
-        scope: t ? t.tool_scope : (kind?.default_scope ?? null),
     }
 }
 
@@ -110,7 +108,6 @@ function inputOf(d: Draft, kind: TriggerKind | undefined, saved: Record<string, 
         hourly_limit: d.limited ? (wholeNumber(d.limit) ?? 0) : null,
         cooldown_secs: wholeNumber(d.cooldown) ?? 0,
         overlap: d.overlap,
-        tool_scope: d.scope,
     }
 }
 
@@ -154,7 +151,7 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
 
     const chooseKind = (id: string) => {
         const next = kindOf(kinds, id)
-        set({ kind: id, values: fieldValues(next?.listing.fields ?? []), scope: next?.default_scope ?? null })
+        set({ kind: id, values: fieldValues(next?.listing.fields ?? []) })
     }
 
     const submit = async () => {
@@ -287,10 +284,7 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
                             onChange={(overlap) => set({ overlap })}
                         />
                     </div>
-
-                    {heading('Tool access')}
-                    <ScopeEditor scope={d.scope} onChange={(scope) => set({ scope })} />
-                    <LimitWarnings scope={d.scope} limit={d.limited ? 1 : null} isPublic={kind?.public} />
+                    <NoLimitWarning limit={d.limited ? 1 : null} />
                 </div>
             </form>
         </PageFrame>

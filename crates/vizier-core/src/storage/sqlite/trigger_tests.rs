@@ -31,7 +31,6 @@ fn trigger(slug: &str) -> Trigger {
         is_active: true,
         awaiting_approval: false,
         needs_attention: None,
-        tool_scope: Some(vec!["memory_read".into()]),
         overlap: OverlapPolicy::Wait,
         hourly_limit: Some(20),
         cooldown_secs: 0,
@@ -70,7 +69,6 @@ async fn a_trigger_round_trips_and_its_slug_is_unique() {
     storage.create_trigger(&t).await.unwrap();
     let back = storage.get_trigger("dp", "ci").await.unwrap().unwrap();
     assert_eq!(back.settings, json!({"secret": "s3cret"}));
-    assert_eq!(back.tool_scope, t.tool_scope);
     assert_eq!(storage.get_trigger_by_id("t-ci").await.unwrap().unwrap().slug, "ci");
 
     let mut again = trigger("ci");

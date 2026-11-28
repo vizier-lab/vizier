@@ -10,7 +10,7 @@ import { canManageTriggers, canPublishWebhooks } from '../lib/access'
 import { absoluteTime, relativeTime } from '../lib/format'
 import { highlightCode } from '../lib/highlight'
 import { useCarry, useReturnTo } from '../lib/returnTo'
-import { fieldValues, intervalText, kindOf, settingsFrom, stopped, takeSecret } from '../lib/triggers'
+import { intervalText, kindOf, stopped, takeSecret } from '../lib/triggers'
 import { ModelSelect } from '../screens/agents/ModelSelect'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { Markdown } from '../screens/shared/Markdown'
@@ -19,7 +19,7 @@ import { Panes } from '../screens/shared/Panes'
 import { FadeRule } from '../screens/shared/SideCard'
 import { Events, Runs } from '../screens/triggers/Activity'
 import { SecretDialog, webhookAddress } from '../screens/triggers/SecretDialog'
-import { CategoryChips, LimitWarnings, ScopeTags } from '../screens/triggers/ToolAccess'
+import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
 import { useDestinations, useTriggerKinds } from '../screens/triggers/useTrigger'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
@@ -151,7 +151,7 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
             <Panes paneWidth={360} paneLabel="Settings" pane={<Settings trigger={t} kind={kind} manages={manages} publishes={publishes} onReplaceSecret={() => setConfirm('secret')} />}>
                 {waiting && (
                     <Notice tone="retrying" icon="alert" title="This trigger does nothing until a person approves it">
-                        {'agent' in t.requester ? 'The agent set it up on its own.' : 'The agent set it up.'} It was created {relativeTime(t.created_at)}. Read what it does and what it may use before you approve.
+                        {'agent' in t.requester ? 'The agent set it up on its own.' : 'The agent set it up.'} It was created {relativeTime(t.created_at)}. Read what it does before you approve: its runs use the agent’s tools.
                         {locked && manages && ' Approving a webhook needs the public webhooks permission.'}
                     </Notice>
                 )}
@@ -185,7 +185,7 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                         <Markdown size="document">{t.instruction}</Markdown>
                     </section>
                 )}
-                <Script trigger={t} kind={kind} editable={waiting && manages} busy={busy} onTest={() => void test()} act={act} first={waiting} />
+                <Script trigger={t} kind={kind} editable={waiting && manages} busy={busy} onTest={() => void test()} first={waiting} />
 
                 {!waiting && (
                     <>
@@ -268,45 +268,19 @@ function ApproveButton({ trigger, locked, needsModel, busy, act, onSecret }: { t
     )
 }
 
-/** The code a trigger runs, and for one awaiting approval what that code may call. */
-function Script({ trigger, kind, editable, busy, onTest, act, first }: { trigger: Trigger; kind?: TriggerKind; editable: boolean; busy: string | null; onTest: () => void; act: Act; first: boolean }) {
-    const fields = kind?.listing.fields ?? []
-    const code = fields.filter((f) => f.type === 'code' && typeof trigger.settings[f.key] === 'string')
-    const lists = fields.filter((f) => f.type === 'tool_categories')
-    const [picked, setPicked] = useState<Record<string, string[]> | null>(null)
+/** The code a trigger runs, which one awaiting approval can be tested with. */
+function Script({ trigger, kind, editable, busy, onTest, first }: { trigger: Trigger; kind?: TriggerKind; editable: boolean; busy: string | null; onTest: () => void; first: boolean }) {
+    const code = (kind?.listing.fields ?? []).filter((f) => f.type === 'code' && typeof trigger.settings[f.key] === 'string')
     if (code.length === 0) return null
-    const saved = Object.fromEntries(lists.map((f) => [f.key, (trigger.settings[f.key] as string[] | undefined) ?? []]))
     return (
         <section className={`flex flex-col gap-12 ${first ? '' : 'order-last'}`}>
             {code.map((f) => {
                 const text = String(trigger.settings[f.key])
                 return <CodeBlock key={f.key} filename={f.label} lineNumbers code={text} tokens={highlightCode(text, 'python')} />
             })}
-            {editable &&
-                lists.map((f) => (
-                    <div key={f.key} className="flex flex-col gap-8">
-                        <PanelHeader title={f.label} level={3} />
-                        <p className="type-small-para text-muted">An agent’s script starts with reading memory only. Add what it needs, then test it.</p>
-                        <CategoryChips forScript selected={picked?.[f.key] ?? saved[f.key]} onChange={(next) => setPicked({ ...saved, ...picked, [f.key]: next })} />
-                    </div>
-                ))}
             {editable && (
                 <div className="flex flex-wrap items-center gap-12">
-                    {picked && (
-                        <Button
-                            loading={busy === 'tools'}
-                            onClick={() =>
-                                void act('tools', "Couldn't change what it may call", async () => {
-                                    const settings = settingsFrom(fields, { ...fieldValues(fields, trigger.settings), ...picked }, trigger.settings)
-                                    await updateTrigger(trigger.agent_id, trigger.slug, { settings })
-                                    setPicked(null)
-                                })
-                            }
-                        >
-                            Save tools
-                        </Button>
-                    )}
-                    <Button icon="play" loading={busy === 'test'} disabled={!!picked} onClick={onTest}>
+                    <Button icon="play" loading={busy === 'test'} onClick={onTest}>
                         Test script
                     </Button>
                     <span className="type-small text-faint">Runs it once without firing. Its tool calls really happen.</span>
@@ -348,15 +322,14 @@ function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { t
     const me = useSession((s) => s.user?.user_id)
     const destinations = useDestinations(t.agent_id)
     const fields = kind?.listing.fields ?? []
-    // The kind's own settings that say something: code and tool lists are shown elsewhere.
+    // The kind's own settings that say something: code is shown elsewhere.
     const rows = fields.flatMap((f) => {
         const v = t.settings[f.key]
-        if (f.generated || f.type === 'code' || f.type === 'tool_categories' || v === undefined || v === '') return []
+        if (f.generated || f.type === 'code' || v === undefined || v === '') return []
         const text = Array.isArray(v) ? v.join(', ') : String(v)
         return text ? [{ label: f.label.replace(/\s*\(.*\)$/, ''), value: <span className="type-mono-sm" title={text}>{text}</span> }] : []
     })
     const generatedSecret = fields.find((f) => f.generated && f.type === 'secret')
-    const tools = fields.find((f) => f.type === 'tool_categories')
     const m = t.monitor
     return (
         <>
@@ -397,6 +370,7 @@ function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { t
                     ]}
                 />
                 {t.hourly_limit !== null && <ProgressBar compact label={`${t.runs_last_hour} of ${t.hourly_limit} runs this hour`} value={(t.runs_last_hour / t.hourly_limit) * 100} />}
+                <NoLimitWarning limit={t.hourly_limit} />
             </Section>
             {t.triage && (
                 <Section title="Triage">
@@ -417,16 +391,6 @@ function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { t
                         { label: 'Quiet summary', value: t.summary_hours ? `every ${t.summary_hours} h` : 'off' },
                     ]}
                 />
-            </Section>
-            <Section title="Runs may use">
-                <ScopeTags scope={t.tool_scope} />
-                <LimitWarnings scope={t.tool_scope} limit={t.hourly_limit} isPublic={!!t.address_path} />
-                {tools && !t.awaiting_approval && (
-                    <>
-                        <p className="type-small text-muted">{tools.label}</p>
-                        <ScopeTags scope={(t.settings[tools.key] as string[] | undefined) ?? []} />
-                    </>
-                )}
             </Section>
         </>
     )

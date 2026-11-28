@@ -355,10 +355,6 @@ pub struct VizierRequest {
     /// trigger service and by nothing else; cleared from client input on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
-    /// The tool categories this turn, and everything it causes, may use (`specs/071-triggers`
-    /// FR-030); `None` is every tool. Never taken from a client.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tool_scope: Option<Vec<String>>,
     /// How many background hops led to this turn: 0 for anything a person or the scheduler
     /// started, `job.depth + 1` for a background piece or a background report. Carried on the
     /// request rather than the session, because a woken turn runs in the same session as the

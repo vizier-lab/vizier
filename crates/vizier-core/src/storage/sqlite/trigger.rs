@@ -880,29 +880,6 @@ impl TriggerStorage for SqlStorage {
         )?)
     }
 
-    async fn set_work_scope(&self, work_id: &str, agent_id: &str, scope: &[String]) -> Result<()> {
-        let conn = self.conn.lock()?;
-        conn.execute(
-            "INSERT INTO trigger_work_scope (work_id, agent_id, scope) VALUES (?1, ?2, ?3) \
-             ON CONFLICT (work_id) DO UPDATE SET scope = excluded.scope",
-            params![work_id, agent_id, serde_json::to_string(scope)?],
-        )?;
-        Ok(())
-    }
-
-    async fn work_scope(&self, work_id: &str) -> Result<Option<Vec<String>>> {
-        let conn = self.conn.lock()?;
-        let rows = conn.query_all(
-            "SELECT scope FROM trigger_work_scope WHERE work_id = ?1",
-            params![work_id],
-        )?;
-        let Some(row) = rows.first() else {
-            return Ok(None);
-        };
-        let scope: String = row.get(0)?;
-        Ok(Some(serde_json::from_str(&scope)?))
-    }
-
     async fn purge_deliveries(&self, now: Timestamp) -> Result<usize> {
         let conn = self.conn.lock()?;
         Ok(conn.execute(

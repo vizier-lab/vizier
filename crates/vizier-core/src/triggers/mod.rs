@@ -322,7 +322,6 @@ async fn dispatch(deps: &VizierDependencies, trigger: &Trigger, run: TriggerRun,
         content: VizierRequestContent::Unattended(run_request_text(trigger, &events)),
         metadata: serde_json::json!({}),
         trigger: Some(trigger.slug.clone()),
-        tool_scope: trigger.tool_scope.clone(),
         // One hop deep, so work it hands on stays inside the existing limit (FR-017).
         background_depth: 1,
         ..Default::default()
@@ -496,7 +495,6 @@ mod tests {
             is_active: true,
             awaiting_approval: false,
             needs_attention: None,
-            tool_scope: None,
             overlap: OverlapPolicy::Wait,
             hourly_limit: None,
             cooldown_secs: 0,

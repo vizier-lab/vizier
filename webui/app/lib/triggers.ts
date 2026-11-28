@@ -101,48 +101,10 @@ export function intervalText(seconds: number): string {
     return `every ${seconds} s`
 }
 
-// --- tool access -------------------------------------------------------------------------------
-
-export const MEMORY_READ = 'memory_read'
-/** The categories that reach a person on their own, which the run limit cannot bound. */
-export const MESSAGING = ['discord', 'telegram', 'webui', 'sessions']
-
-/** The three forms a saved scope takes: every tool, only some, or all but some. */
-export type ScopeMode = 'every' | 'only' | 'except'
-
-export function scopeMode(scope: string[] | null | undefined): ScopeMode {
-    if (scope === null || scope === undefined) return 'every'
-    return scope.length > 0 && scope.every((e) => e.startsWith('!')) ? 'except' : 'only'
-}
-
-/** The categories a scope names, without the exclusion mark. */
-export const scopeNames = (scope: string[] | null) => (scope ?? []).map((e) => e.replace(/^!/, ''))
-
-/** Where a person starts after choosing another mode; nothing is converted from the old one. */
-export function scopeFor(mode: ScopeMode): string[] | null {
-    if (mode === 'every') return null
-    return mode === 'only' ? [MEMORY_READ] : MESSAGING.map((c) => `!${c}`)
-}
-
-export function toggleScope(scope: string[], name: string, on: boolean, mode: ScopeMode): string[] {
-    const entry = mode === 'except' ? `!${name}` : name
-    const rest = scope.filter((e) => e !== entry)
-    return on ? [...rest, entry] : rest
-}
-
-/** The same rule as the server's: whether runs under `scope` may message or wake. */
-export function allowsMessaging(scope: string[] | null): boolean {
-    if (scope === null) return true
-    if (scope.length === 0) return false
-    const excluded = (c: string) => scope.includes(`!${c}`)
-    const listed = scope.some((e) => !e.startsWith('!'))
-    return MESSAGING.some((c) => !excluded(c) && (!listed || scope.includes(c)))
-}
-
 // --- the settings form -------------------------------------------------------------------------
 
 /** What a field shows: lists are edited one per line, everything else as itself. */
-export type FieldValues = Record<string, string | boolean | string[]>
+export type FieldValues = Record<string, string | boolean>
 
 /** The form's starting values. Secrets stay out: a blank one keeps what is saved. */
 export function fieldValues(fields: KindField[], settings: Record<string, unknown> = {}): FieldValues {
@@ -152,7 +114,6 @@ export function fieldValues(fields: KindField[], settings: Record<string, unknow
         const saved = f.type === 'secret' ? undefined : settings[f.key]
         const v = saved ?? (f.default as unknown)
         if (f.type === 'bool') values[f.key] = Boolean(v)
-        else if (f.type === 'tool_categories') values[f.key] = Array.isArray(v) ? v.map(String) : []
         else if (f.type === 'string_list') values[f.key] = Array.isArray(v) ? v.join('\n') : String(v ?? '')
         else values[f.key] = v === undefined || v === null ? '' : String(v)
     }
@@ -170,7 +131,6 @@ export function settingsFrom(fields: KindField[], values: FieldValues, saved: Re
         if (f.generated) continue
         const v = values[f.key]
         if (f.type === 'bool') out[f.key] = Boolean(v)
-        else if (f.type === 'tool_categories') out[f.key] = v as string[]
         else if (f.type === 'string_list') {
             const lines = String(v ?? '').split('\n').map((s) => s.trim()).filter(Boolean)
             if (lines.length) out[f.key] = lines

@@ -21112,8 +21112,7 @@
           "secret_map",
           "select",
           "number",
-          "code",
-          "tool_categories"
+          "code"
         ]
       },
       "FileSuggestion": {
@@ -22011,16 +22010,6 @@
           "public"
         ],
         "properties": {
-          "default_scope": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "What the runs of a trigger a person creates may use unless they choose; `null` is every\ntool."
-          },
           "id": {
             "type": "string"
           },
@@ -27102,16 +27091,6 @@
           "title": {
             "type": "string"
           },
-          "tool_scope": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "The tool categories its runs may use; `None` is every tool (FR-030)."
-          },
           "triage": {
             "oneOf": [
               {
@@ -27272,16 +27251,6 @@
               "null"
             ]
           },
-          "tool_scope": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "`null` is every tool."
-          },
           "triage": {
             "oneOf": [
               {
@@ -27302,7 +27271,6 @@
           {
             "type": "object",
             "required": [
-              "allows_messaging",
               "runs_last_hour",
               "needs_person"
             ],
@@ -27313,10 +27281,6 @@
                   "null"
                 ],
                 "description": "The address a webhook receives requests at, relative to the server."
-              },
-              "allows_messaging": {
-                "type": "boolean",
-                "description": "Whether its runs may send messages or wake conversations, which the run limit cannot bound\n(FR-016)."
               },
               "latest_run": {
                 "oneOf": [
@@ -28502,16 +28466,6 @@
           "timestamp": {
             "type": "string",
             "format": "date-time"
-          },
-          "tool_scope": {
-            "type": [
-              "array",
-              "null"
-            ],
-            "items": {
-              "type": "string"
-            },
-            "description": "The tool categories this turn, and everything it causes, may use (`specs/071-triggers`\nFR-030); `None` is every tool. Never taken from a client."
           },
           "trigger": {
             "type": [

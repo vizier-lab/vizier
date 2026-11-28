@@ -24,8 +24,7 @@ work.
 - **Nothing worth sending?** Call `nothing_to_report` with a one-line note instead of
   writing a message. The note goes into their periodic summary.
 - **No questions.** Nobody can answer. Where something is ambiguous, take the most
-  reasonable reading and say which assumption you made.
-- **Your tools are limited** to what this trigger allows."#;
+  reasonable reading and say which assumption you made."#;
 
 #[cfg(test)]
 mod tests {

@@ -1245,12 +1245,6 @@ pub fn init_trigger_schema(conn: &Connection) -> Result<()> {
         -- the overlap lock: at most one running run per trigger (FR-014)
         CREATE UNIQUE INDEX IF NOT EXISTS idx_trigger_run_running ON trigger_run(trigger_id) WHERE state = 'running';
 
-        CREATE TABLE IF NOT EXISTS trigger_work_scope (
-            work_id   TEXT PRIMARY KEY,
-            agent_id  TEXT NOT NULL,
-            scope     TEXT NOT NULL
-        );
-
         CREATE TABLE IF NOT EXISTS trigger_delivery (
             trigger_id   TEXT NOT NULL,
             delivery_id  TEXT NOT NULL,

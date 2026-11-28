@@ -178,7 +178,6 @@ fn webhook(owner: &str, token: &str) -> Trigger {
         is_active: true,
         awaiting_approval: false,
         needs_attention: None,
-        tool_scope: Some(vec!["memory_read".into()]),
         overlap: OverlapPolicy::Wait,
         hourly_limit: Some(20),
         cooldown_secs: 0,
@@ -296,10 +295,9 @@ async fn a_webhook_event_starts_one_run_and_the_reply_reaches_only_its_setter() 
     runtime.shutdown().await.unwrap();
 }
 
-/// FR-030: any turn on a trigger's own conversation runs with the trigger's scope, whatever started
-/// it, so work delivered back into it cannot reach tools the trigger does not allow.
+/// FR-032: a trigger run uses the agent's tools.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_turn_on_a_trigger_conversation_sees_only_the_triggers_tools() {
+async fn a_trigger_run_has_the_agents_tools_but_none_that_manage_triggers() {
     let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
     let deps = runtime.deps();
     deps.storage.create_trigger(&webhook(&owner, "tok")).await.unwrap();
@@ -329,63 +327,13 @@ async fn a_turn_on_a_trigger_conversation_sees_only_the_triggers_tools() {
     .await
     .unwrap();
     assert!(reply.contains("execute_python"), "{reply}");
-    // What a script may call: the same agent, scoped on the trigger's conversation and not on an
-    // ordinary one. This test agent has no embedding model, so it has no memory tools at all.
-    let scoped = describe(&runtime).await;
-    let open = describe_in(
-        &runtime,
-        VizierSession("plug".into(), VizierChannelId::HTTP("owner".into(), "x".into()), Some("t".into())),
-    )
-    .await;
-    assert!(open.contains("schedule_cron_task") && open.contains("set_secret"), "{open}");
-    assert!(scoped.contains("nothing_to_report"), "{scoped}");
-    for outside in ["schedule_cron_task", "set_secret", "spawn_subagents", "wake_session", "webui_send_message"] {
-        assert!(!scoped.contains(outside), "{outside} is outside the trigger's scope: {scoped}");
+    // What a script may call on the trigger's conversation: what an ordinary one may, less the
+    // tools that manage triggers (FR-032).
+    let run = describe(&runtime).await;
+    for tool in ["nothing_to_report", "schedule_cron_task", "set_secret"] {
+        assert!(run.contains(tool), "{tool} is missing from a trigger run: {run}");
     }
-    runtime.shutdown().await.unwrap();
-}
-
-/// FR-030, T010: a conversation a scoped turn wakes keeps its scope.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_conversation_woken_by_a_trigger_run_keeps_the_triggers_scope() {
-    let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
-    let deps = runtime.deps();
-    let mut trigger = webhook(&owner, "tok");
-    trigger.tool_scope = Some(vec!["memory_read".into(), "sessions".into()]);
-    deps.storage.create_trigger(&trigger).await.unwrap();
-
-    let listing = serde_json::json!({ "tool": "list_tool_functions", "arguments": {} }).to_string();
-    let wake = format!(
-        "wake_session(target=\"http__owner__x\", topic_id=\"t\", instruction={}, wait=True)",
-        serde_json::to_string(&listing).unwrap()
-    );
-    let call = serde_json::json!({ "tool": "execute_python", "arguments": { "intent": "wake", "code": wake } });
-    let session = VizierSession("plug".into(), VizierChannelId::Trigger("ci".into(), triggers::now_ms()), None);
-    chat(&runtime, &session, &call.to_string()).await;
-
-    let woken = VizierSession("plug".into(), VizierChannelId::HTTP("owner".into(), "x".into()), Some("t".into()));
-    let reply = {
-        let mut found = None;
-        for _ in 0..150 {
-            let history = deps.storage.list_session_history(woken.clone(), None, None, None).await.unwrap();
-            found = history.iter().find_map(|h| match &h.content {
-                SessionHistoryContent::Response(r) => match &r.content {
-                    VizierResponseContent::Message { content, .. } => Some(content.clone()),
-                    _ => None,
-                },
-                _ => None,
-            });
-            if found.is_some() {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-        found.expect("the woken turn replied")
-    };
-    assert!(reply.contains("wake_session"), "{reply}");
-    for outside in ["schedule_cron_task", "set_secret", "spawn_subagents"] {
-        assert!(!reply.contains(outside), "{outside} is outside the scope the wake carried: {reply}");
-    }
+    assert!(!run.contains("create_trigger"), "{run}");
     runtime.shutdown().await.unwrap();
 }
 
@@ -520,22 +468,12 @@ async fn an_agent_creates_a_trigger_only_as_far_as_its_person_may_and_it_waits_f
     assert!(created.contains("\"status\": \"ok\"") || created.contains("\"status\":\"ok\""), "{created}");
     let trigger = deps.storage.get_trigger("plug", "watch").await.unwrap().expect("the trigger");
     assert!(trigger.awaiting_approval && !trigger.is_active);
-    assert_eq!(trigger.tool_scope, Some(vec!["memory_read".to_string()]));
     assert_eq!(trigger.delivers_to.as_deref(), Some(owner.as_str()));
-    assert_eq!(trigger.settings["tools"], serde_json::json!(["memory_read"]), "the agent grants itself nothing");
 
-    // Nor can it widen them later, and its unapproved script is not run (FR-031).
+    // Its unapproved script is not run on the agent's own say (FR-036).
     let run = |code: &str| {
         serde_json::json!({ "tool": "execute_python", "arguments": { "intent": "x", "code": code } }).to_string()
     };
-    chat(
-        &runtime,
-        &session,
-        &run("update_trigger(slug=\"watch\", settings={\"script\": \"None\", \"tools\": [\"shell\"]})"),
-    )
-    .await;
-    let after = deps.storage.get_trigger("plug", "watch").await.unwrap().unwrap();
-    assert_eq!(after.settings["tools"], serde_json::json!(["memory_read"]));
     let tested = chat(&runtime, &session, &run("test_trigger(slug=\"watch\")")).await;
     assert!(tested.contains("awaiting_approval"), "{tested}");
 
@@ -956,26 +894,25 @@ async fn send_waiting_event(deps: &vizier_core::dependencies::VizierDependencies
         .unwrap();
 }
 
-/// FR-031 and SC-008: a monitor's script calls the tools its trigger lists, through the agent,
-/// and no others.
+/// FR-028 and SC-008: a monitor's script calls the agent's tools, but none that reaches a model
+/// or wakes a conversation.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_monitor_script_calls_only_the_tools_it_lists() {
+async fn a_monitor_check_calls_the_agents_tools_but_never_a_model() {
     use vizier_core::triggers::monitor;
     let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
     let deps = runtime.deps();
     let mut trigger = webhook(&owner, "unused");
     trigger.kind = "monitor".into();
-    trigger.settings = serde_json::json!({ "script": "t = current_time()\n{\"state\": 1}", "tools": ["time"] });
+    trigger.settings = serde_json::json!({ "script": "t = current_time()\n{\"state\": 1}" });
     deps.storage.create_trigger(&trigger).await.unwrap();
     let allowed = monitor::check_once(deps, &trigger).await;
     assert_eq!(allowed.error, None, "{allowed:?}");
 
-    for (script, tools) in [
-        ("current_time()\n{\"state\": 2}", serde_json::json!([])),
-        ("set_secret(name=\"a\", value=\"b\")\n{\"state\": 2}", serde_json::json!(["time"])),
-        ("spawn_subagents(tasks=[\"x\"])\n{\"state\": 2}", serde_json::json!(["subagents"])),
+    for script in [
+        "spawn_subagents(tasks=[\"x\"])\n{\"state\": 2}",
+        "wake_session(target=\"http__owner__x\", topic_id=\"t\", instruction=\"x\")\n{\"state\": 2}",
     ] {
-        trigger.settings = serde_json::json!({ "script": script, "tools": tools });
+        trigger.settings = serde_json::json!({ "script": script });
         let refused = monitor::check_once(deps, &trigger).await;
         assert!(refused.error.is_some(), "{script}: {refused:?}");
     }

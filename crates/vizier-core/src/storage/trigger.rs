@@ -183,11 +183,6 @@ pub trait TriggerStorage {
     /// Delivery ids no longer remembered at `now` are deleted.
     async fn purge_deliveries(&self, now: Timestamp) -> Result<usize>;
 
-    /// The tool scope of work a scoped turn started (a worker, a consultation, a detached
-    /// script), so the turn its outcome is delivered into keeps it (FR-030).
-    async fn set_work_scope(&self, work_id: &str, agent_id: &str, scope: &[String]) -> Result<()>;
-    async fn work_scope(&self, work_id: &str) -> Result<Option<Vec<String>>>;
-
     async fn monitor_record(&self, trigger_id: &str) -> Result<MonitorRecord>;
     async fn save_monitor_record(&self, trigger_id: &str, record: &MonitorRecord) -> Result<()>;
 }
@@ -319,12 +314,6 @@ impl TriggerStorage for VizierStorage {
     }
     async fn purge_event_payloads(&self, before: Timestamp) -> Result<usize> {
         self.0.purge_event_payloads(before).await
-    }
-    async fn set_work_scope(&self, work_id: &str, agent_id: &str, scope: &[String]) -> Result<()> {
-        self.0.set_work_scope(work_id, agent_id, scope).await
-    }
-    async fn work_scope(&self, work_id: &str) -> Result<Option<Vec<String>>> {
-        self.0.work_scope(work_id).await
     }
     async fn purge_deliveries(&self, now: Timestamp) -> Result<usize> {
         self.0.purge_deliveries(now).await

@@ -41,8 +41,6 @@ export type Trigger = {
     is_active: boolean
     awaiting_approval?: boolean
     needs_attention?: string | null
-    /** `null` is every tool. */
-    tool_scope: string[] | null
     overlap: OverlapPolicy
     hourly_limit: number | null
     cooldown_secs: number
@@ -52,7 +50,6 @@ export type Trigger = {
     created_at: string
     last_fired_at?: string | null
     address_path?: string | null
-    allows_messaging: boolean
     monitor?: MonitorHealth | null
     latest_run?: TriggerRun | null
     runs_last_hour: number
@@ -63,7 +60,7 @@ export type Trigger = {
 export type TriggerInput = Partial<
     Pick<
         Trigger,
-        'slug' | 'kind' | 'title' | 'instruction' | 'settings' | 'is_active' | 'tool_scope' | 'overlap' | 'hourly_limit' | 'cooldown_secs' | 'triage' | 'destination' | 'summary_hours'
+        'slug' | 'kind' | 'title' | 'instruction' | 'settings' | 'is_active' | 'overlap' | 'hourly_limit' | 'cooldown_secs' | 'triage' | 'destination' | 'summary_hours'
     >
 >
 
@@ -82,7 +79,6 @@ export type TriggerEvent = {
 export type TriggerKind = {
     id: string
     public: boolean
-    default_scope: string[] | null
     listing: { name: string; description: string; icon: string; fields: KindField[] }
 }
 

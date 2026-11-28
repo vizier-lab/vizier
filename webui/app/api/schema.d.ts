@@ -5269,7 +5269,7 @@ export interface components {
             turns: number;
         };
         /** @enum {string} */
-        FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code" | "tool_categories";
+        FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code";
         FileSuggestion: {
             /** @description `file` or `dir`. */
             kind: string;
@@ -5516,11 +5516,6 @@ export interface components {
         };
         /** @description A kind as the create form reads it. */
         KindResponse: {
-            /**
-             * @description What the runs of a trigger a person creates may use unless they choose; `null` is every
-             *     tool.
-             */
-            default_scope?: string[] | null;
             id: string;
             listing: components["schemas"]["KindListing"];
             public: boolean;
@@ -7127,8 +7122,6 @@ export interface components {
              */
             summary_hours?: number | null;
             title: string;
-            /** @description The tool categories its runs may use; `None` is every tool (FR-030). */
-            tool_scope?: string[] | null;
             triage?: components["schemas"]["TriageConfig"] | null;
         };
         TriggerEvent: {
@@ -7177,19 +7170,12 @@ export interface components {
             /** Format: int32 */
             summary_hours?: number | null;
             title?: string | null;
-            /** @description `null` is every tool. */
-            tool_scope?: string[] | null;
             triage?: components["schemas"]["TriageConfig"] | null;
         };
         /** @description A trigger as people read it: secrets masked, with what the page needs to warn. */
         TriggerResponse: components["schemas"]["Trigger"] & {
             /** @description The address a webhook receives requests at, relative to the server. */
             address_path?: string | null;
-            /**
-             * @description Whether its runs may send messages or wake conversations, which the run limit cannot bound
-             *     (FR-016).
-             */
-            allows_messaging: boolean;
             latest_run?: components["schemas"]["TriggerRun"] | null;
             monitor?: components["schemas"]["MonitorHealth"] | null;
             /**
@@ -7613,11 +7599,6 @@ export interface components {
             subagent_depth?: number;
             /** Format: date-time */
             timestamp: string;
-            /**
-             * @description The tool categories this turn, and everything it causes, may use (`specs/071-triggers`
-             *     FR-030); `None` is every tool. Never taken from a client.
-             */
-            tool_scope?: string[] | null;
             /**
              * @description The slug of the trigger this request is a run of (`specs/071-triggers`). Set by the
              *     trigger service and by nothing else; cleared from client input on receipt.

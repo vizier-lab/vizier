@@ -107,8 +107,6 @@ async fn a_webhook_is_created_by_a_permitted_person_and_its_secret_is_shown_once
     let (status, created) = call(&env.router, "POST", "/agents/agent-a/triggers", Some(&alice), Some(webhook_body())).await;
     assert_eq!(status, 201, "{created}");
     let secret = created["data"]["secret"].as_str().expect("the secret, once").to_string();
-    assert_eq!(created["data"]["trigger"]["tool_scope"], json!(["memory_read"]));
-    assert_eq!(created["data"]["trigger"]["allows_messaging"], json!(false));
     let address = created["data"]["trigger"]["address_path"].as_str().unwrap().to_string();
 
     let (status, read) = call(&env.router, "GET", "/agents/agent-a/triggers/ci", Some(&alice), None).await;

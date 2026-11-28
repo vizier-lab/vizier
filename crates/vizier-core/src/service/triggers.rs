@@ -8,7 +8,6 @@ use serde_json::Value;
 use super::{ServiceError, Services};
 use crate::{
     access::{Caller, can_view_agent},
-    agents::tools::scope,
     auth::Principal,
     dependencies::VizierDependencies,
     schema::{
@@ -36,9 +35,6 @@ pub struct TriggerResponse {
     pub trigger: Trigger,
     /// The address a webhook receives requests at, relative to the server.
     pub address_path: Option<String>,
-    /// Whether its runs may send messages or wake conversations, which the run limit cannot bound
-    /// (FR-016).
-    pub allows_messaging: bool,
     /// A monitor's last check, last error and next check, so a quiet monitor is told apart from a
     /// broken one (US5).
     pub monitor: Option<MonitorHealth>,
@@ -90,9 +86,6 @@ pub struct TriggerInput {
     #[cfg_attr(feature = "utoipa", schema(value_type = Option<Object>))]
     pub settings: Option<Value>,
     pub is_active: Option<bool>,
-    /// `null` is every tool.
-    #[serde(default, deserialize_with = "double_option")]
-    pub tool_scope: Option<Option<Vec<String>>>,
     pub overlap: Option<OverlapPolicy>,
     /// `null` switches the limit off.
     #[serde(default, deserialize_with = "double_option")]
@@ -122,9 +115,6 @@ pub struct KindResponse {
     pub id: String,
     pub listing: crate::integrations::kind::KindListing,
     pub public: bool,
-    /// What the runs of a trigger a person creates may use unless they choose; `null` is every
-    /// tool.
-    pub default_scope: Option<Vec<String>>,
 }
 
 pub fn kinds(deps: &VizierDependencies) -> Vec<KindResponse> {
@@ -136,7 +126,6 @@ pub fn kinds(deps: &VizierDependencies) -> Vec<KindResponse> {
             id: kind.id().into(),
             listing: kind.listing(),
             public: kind.is_public(),
-            default_scope: kind.default_scope(),
         })
         .collect()
 }
@@ -151,7 +140,6 @@ pub(crate) fn respond(deps: &VizierDependencies, trigger: Trigger) -> TriggerRes
     }
     TriggerResponse {
         address_path: kind.filter(|k| k.is_public()).map(|_| format!("/api/v1/hooks/{}", trigger.id)),
-        allows_messaging: scope::allows_messaging(trigger.tool_scope.as_deref()),
         monitor: None,
         latest_run: None,
         runs_last_hour: 0,
@@ -288,9 +276,6 @@ pub(crate) fn check(kind: &dyn TriggerKind, trigger: &Trigger) -> Result<(), Ser
         return Err(ServiceError::invalid("a trigger needs an instruction"));
     }
     kind.validate(&trigger.settings).map_err(ServiceError::invalid)?;
-    if let Some(entries) = &trigger.tool_scope {
-        scope::validate(entries).map_err(ServiceError::invalid)?;
-    }
     if trigger.hourly_limit == Some(0) {
         return Err(ServiceError::invalid("the run limit must be at least 1 an hour, or switched off"));
     }
@@ -400,7 +385,6 @@ pub async fn create(
         is_active: input.is_active.unwrap_or(true),
         awaiting_approval: false,
         needs_attention: None,
-        tool_scope: input.tool_scope.clone().unwrap_or_else(|| kind.default_scope()),
         overlap: input.overlap.unwrap_or_default(),
         hourly_limit: input.hourly_limit.unwrap_or(Some(DEFAULT_HOURLY_LIMIT)),
         cooldown_secs: input.cooldown_secs.unwrap_or(0),
@@ -470,9 +454,6 @@ pub async fn update(
     if let Some(active) = input.is_active {
         trigger.is_active = active;
     }
-    if let Some(entries) = input.tool_scope.clone() {
-        trigger.tool_scope = entries;
-    }
     if let Some(overlap) = input.overlap {
         trigger.overlap = overlap;
     }
@@ -540,7 +521,6 @@ pub(crate) async fn test_trigger(
         trigger_slug: trigger.slug.clone(),
         script: script.to_string(),
         state: record.state,
-        scope: monitor::check_scope(&trigger.settings),
         timeout_secs: monitor::check_timeout_secs(&trigger.settings, &deps.triggers.limits),
     };
     let mut outcome = deps.agents.run_check(&trigger.agent_id, check).await;
