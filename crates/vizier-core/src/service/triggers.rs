@@ -361,6 +361,7 @@ pub async fn create(
         is_active: input.is_active.unwrap_or(true),
         awaiting_approval: false,
         needs_attention: None,
+        secret_held: true,
         overlap: input.overlap.unwrap_or_default(),
         hourly_limit: input.hourly_limit.unwrap_or(Some(DEFAULT_HOURLY_LIMIT)),
         cooldown_secs: input.cooldown_secs.unwrap_or(0),
@@ -502,8 +503,9 @@ pub(crate) async fn test_trigger(
 }
 
 /// Approve a trigger an agent made (FR-036), choosing its triage model when it has triage. The
-/// agent never saw a webhook's secret, so approving one sets a fresh secret and shows it to the
-/// person approving, this once.
+/// agent never saw a webhook's secret, so the first approval of one it created sets a fresh secret
+/// and shows it to the person approving, this once. Approving a later change keeps the secret, so a
+/// webhook already wired up keeps working.
 pub async fn approve(
     s: &Services,
     who: &Principal,
@@ -536,10 +538,11 @@ pub async fn approve(
     if trigger.triage.as_ref().is_some_and(|t| t.model().is_none()) {
         return Err(ServiceError::invalid("choose a model for this trigger's triage to approve it"));
     }
-    let secret = match trigger.awaiting_approval {
+    let secret = match trigger.awaiting_approval && !trigger.secret_held {
         true => kind.replace_secret(&mut trigger.settings),
         false => None,
     };
+    trigger.secret_held |= secret.is_some();
     trigger.awaiting_approval = false;
     trigger.is_active = true;
     deps.storage.save_trigger(&trigger).await.map_err(internal)?;
@@ -568,6 +571,7 @@ pub async fn replace_secret(
     let Some(secret) = kind.replace_secret(&mut trigger.settings) else {
         return Err(ServiceError::invalid("this kind of trigger has no secret"));
     };
+    trigger.secret_held = true;
     deps.storage.save_trigger(&trigger).await.map_err(internal)?;
     Ok(CreatedTrigger { trigger: respond_full(deps, trigger).await, secret: Some(secret) })
 }

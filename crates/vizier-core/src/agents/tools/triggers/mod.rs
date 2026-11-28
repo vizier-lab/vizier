@@ -312,6 +312,7 @@ impl CreateTrigger {
             is_active: false,
             awaiting_approval: true,
             needs_attention: None,
+            secret_held: false,
             overlap: OverlapPolicy::Wait,
             // An agent may lower the limit, never raise or switch it off (FR-016).
             hourly_limit: Some(limit.clamp(1, crate::schema::trigger::DEFAULT_HOURLY_LIMIT)),

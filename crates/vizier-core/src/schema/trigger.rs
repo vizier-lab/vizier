@@ -121,6 +121,10 @@ pub struct Trigger {
     /// Why the trigger needs a person's attention, such as a removed triage model.
     #[serde(default)]
     pub needs_attention: Option<String>,
+    /// A person has been shown the current secret: they created the trigger, approved it or
+    /// replaced the secret. Approving it again then leaves the secret as it is.
+    #[serde(default)]
+    pub secret_held: bool,
     #[serde(default)]
     pub overlap: OverlapPolicy,
     /// Runs per hour; `None` is no limit (FR-016).

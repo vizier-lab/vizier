@@ -178,6 +178,7 @@ fn webhook(owner: &str, token: &str) -> Trigger {
         is_active: true,
         awaiting_approval: false,
         needs_attention: None,
+        secret_held: false,
         overlap: OverlapPolicy::Wait,
         hourly_limit: Some(20),
         cooldown_secs: 0,
@@ -479,6 +480,40 @@ async fn an_agent_creates_a_trigger_only_as_far_as_its_person_may_and_it_waits_f
     let agents = vec!["plug".to_string()];
     let notes = deps.storage.list_notifications(&owner, &agents, NotificationFilter::All, None, 20).await.unwrap();
     assert!(notes.iter().any(|n| n.category == NotificationCategory::TriggerNotice), "the owner is told");
+    runtime.shutdown().await.unwrap();
+}
+
+/// Only the first approval of an agent's webhook sets a new secret: approving a later change leaves
+/// a wired-up caller working.
+#[tokio::test(flavor = "multi_thread")]
+async fn approving_an_agents_change_keeps_the_webhooks_secret() {
+    use vizier_core::service::Services;
+    let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
+    let deps = runtime.deps();
+    let user = deps.storage.get_user("owner").await.unwrap().unwrap();
+    let role = deps.storage.get_role(&user.role_id).await.unwrap().unwrap();
+    let mut permissions = role.permissions.clone();
+    permissions.extend(["owned_agents:manage_triggers".into(), "owned_agents:public_webhooks".into()]);
+    deps.storage.update_role(&role.role_id, &role.name, permissions).await.unwrap();
+    let services = Services::new(deps.clone());
+    let who = services.principal_for(&owner, vizier_core::auth::AuthMethod::Jwt).await.unwrap();
+    let mut trigger = webhook(&owner, "made-for-the-agent");
+    trigger.awaiting_approval = true;
+    trigger.is_active = false;
+    deps.storage.create_trigger(&trigger).await.unwrap();
+
+    let first = vizier_core::service::triggers::approve(&services, &who, "plug", "ci", None).await.unwrap();
+    let secret = first.secret.expect("the first approval shows a fresh secret");
+    assert_ne!(secret, "made-for-the-agent");
+
+    let mut changed = deps.storage.get_trigger("plug", "ci").await.unwrap().unwrap();
+    changed.awaiting_approval = true;
+    changed.is_active = false;
+    deps.storage.save_trigger(&changed).await.unwrap();
+    let again = vizier_core::service::triggers::approve(&services, &who, "plug", "ci", None).await.unwrap();
+    assert!(again.secret.is_none());
+    let saved = deps.storage.get_trigger("plug", "ci").await.unwrap().unwrap();
+    assert_eq!(saved.settings["token"].as_str(), Some(secret.as_str()));
     runtime.shutdown().await.unwrap();
 }
 

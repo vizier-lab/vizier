@@ -495,6 +495,7 @@ mod tests {
             is_active: true,
             awaiting_approval: false,
             needs_attention: None,
+            secret_held: false,
             overlap: OverlapPolicy::Wait,
             hourly_limit: None,
             cooldown_secs: 0,

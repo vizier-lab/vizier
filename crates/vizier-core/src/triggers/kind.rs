@@ -196,6 +196,14 @@ pub(crate) fn merge_secret_fields(listing: &KindListing, old: &Value, new: Value
         if field.field_type != FieldType::Secret {
             continue;
         }
+        // The server's own secret: nothing a save sends changes it.
+        if field.generated {
+            map.remove(field.key);
+            if let Some(value) = old.get(field.key) {
+                map.insert(field.key.into(), value.clone());
+            }
+            continue;
+        }
         match map.get(field.key) {
             None => {
                 if let Some(value) = old.get(field.key) {
@@ -239,6 +247,15 @@ mod tests {
         }
         fn validate(&self, _settings: &Value) -> Result<(), String> {
             Ok(())
+        }
+    }
+
+    #[test]
+    fn a_save_never_changes_the_generated_secret() {
+        let kind = &TriggerKinds::builtin().get("webhook").unwrap();
+        let old = serde_json::json!({ "token": "the-server-made-this" });
+        for sent in [serde_json::json!({ "token": "chosen-by-the-caller" }), serde_json::json!({ "token": null }), serde_json::json!({})] {
+            assert_eq!(kind.merge_secrets(&old, sent)["token"], old["token"]);
         }
     }
 

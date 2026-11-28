@@ -7110,6 +7110,11 @@ export interface components {
             needs_attention?: string | null;
             overlap?: components["schemas"]["OverlapPolicy"];
             requester: components["schemas"]["Requester"];
+            /**
+             * @description A person has been shown the current secret: they created the trigger, approved it or
+             *     replaced the secret. Approving it again then leaves the secret as it is.
+             */
+            secret_held?: boolean;
             /** @description The kind's settings. Secrets are encrypted at rest and masked in every response. */
             settings: Record<string, never>;
             /** @description Unique on the agent. */

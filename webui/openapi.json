@@ -27064,6 +27064,10 @@
           "requester": {
             "$ref": "#/components/schemas/Requester"
           },
+          "secret_held": {
+            "type": "boolean",
+            "description": "A person has been shown the current secret: they created the trigger, approved it or\nreplaced the secret. Approving it again then leaves the secret as it is."
+          },
           "settings": {
             "type": "object",
             "description": "The kind's settings. Secrets are encrypted at rest and masked in every response."
