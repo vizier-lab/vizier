@@ -51,7 +51,7 @@ Built, and changed after the first review of the pull request. The branch sits o
 | Gap | Requirement |
 |---|---|
 | A webhook run has all of the agent's tools while its payload is outside data. Accepted until a stricter limit for unattended sessions lands | FR-030 |
-| A turn started by finished background work or a wake in a direct message carries no sender, so it is offered no trigger tools (a Telegram DM was named by its chat id before) | FR-041 |
+| A turn started by finished background work or a wake (not a message or a pressed answer) carries no sender, so it is offered no trigger tools (a Telegram DM was named by its chat id before) | FR-041 |
 | A triage model the provider itself rejects fails open but is not marked `needs_attention` | FR-042 |
 | No generic long-running source: only the built-in monitor has one | FR-004 |
 
@@ -66,10 +66,10 @@ Built, and changed after the first review of the pull request. The branch sits o
 
 | Suite | Result |
 |---|---|
-| `cargo test --workspace` | 2677 passed; 3 `lsp_host` tests fail on this Mac (they passed in CI before the changes) |
+| `cargo test --workspace` | 2676 passed; 3 `lsp_host` tests fail on this Mac (they passed in CI before the changes), and the intermittent one below failed |
 | Clippy, workspace and each role alone (CI lints) | clean |
 | Each role's tests alone | passed |
-| `vizier-core` with no features, and with `channel-discord`, `channel-telegram` | only the `lsp_host` three and the flaky `dummyplug_e2e::scripts_ending_as_a_turn_closes_are_delivered_once`, which also failed once before the changes |
+| `vizier-core` with no features, and with `channel-discord`, `channel-telegram` | only the `lsp_host` three and the intermittent `dummyplug_e2e::scripts_ending_as_a_turn_closes_are_delivered_once`, which also failed 1 of 8 runs on untouched `8b00ba7e` |
 | `vizier-core` unit on PostgreSQL | 2237 passed |
 | `webui` typecheck, vitest; `node --test scripts/*.test.mjs` | clean; 1784 passed, 1 skipped; passed |
 | Quickstart, on the `vizier` binary | 22 of 24 on SQLite with stand-in models; 15 and 16 not run |

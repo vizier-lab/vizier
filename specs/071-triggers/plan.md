@@ -1,5 +1,8 @@
 # Implementation Plan: Triggers
 
+> Superseded in part by the pull request review of 2026-11-29: there is no per-trigger tool allow
+> list and no conversation destination. See `spec.md`.
+
 **Branch**: `071-triggers` | **Date**: 2026-11-27 | **Spec**: [spec.md](spec.md)
 
 ## Summary

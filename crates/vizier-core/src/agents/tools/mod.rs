@@ -402,6 +402,14 @@ pub struct DirectMessage {
 }
 
 impl DirectMessage {
+    /// Say in `metadata` whether a request answers a direct message, for a turn a reader starts
+    /// from something other than a message, such as a pressed answer.
+    pub fn mark(request: &mut crate::schema::VizierRequest, direct: bool) {
+        if let Some(metadata) = request.metadata.as_object_mut() {
+            metadata.insert("is_dm".into(), direct.into());
+        }
+    }
+
     /// Read off a request. `verified` and the metadata are the reader's own words: a client's
     /// are cleared on receipt, and only a platform conversation is asked.
     pub fn of(request: &crate::schema::VizierRequest) -> Option<Self> {

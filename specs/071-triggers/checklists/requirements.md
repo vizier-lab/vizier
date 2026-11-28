@@ -1,5 +1,8 @@
 # Specification Quality Checklist: Triggers
 
+> Superseded in part by the pull request review of 2026-11-29: there is no per-trigger tool allow
+> list and no conversation destination. See `spec.md`.
+
 **Purpose**: Validate specification completeness and quality before proceeding to planning
 **Created**: 2026-11-27
 **Feature**: [spec.md](../spec.md)

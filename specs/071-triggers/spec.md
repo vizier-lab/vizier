@@ -379,7 +379,7 @@ of events and check which start runs, what is delivered and what is recorded.
   refuses the new one and keeps its state, so the next check reports it again. Drops are counted and
   the setter told. A trigger MAY instead be set to drop events that arrive during a run.
 - **FR-049**: When a run fails or is interrupted, its events MUST wait again for one more run, no
-  sooner than 5 minutes later. If that run also fails, they are marked failed and the setter told,
+  sooner than 5 minutes later, and the trigger starts no run in between. If that run also fails, they are marked failed and the setter told,
   including during recovery after a restart. A run that could not reach the agent MUST NOT count as
   an attempt.
 - **FR-016**: Each trigger, webhook or monitor, MUST have its own limit on runs (default 20 per

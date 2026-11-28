@@ -1,5 +1,8 @@
 # Tasks: Triggers
 
+> Superseded in part by the pull request review of 2026-11-29: there is no per-trigger tool allow
+> list and no conversation destination. See `spec.md`.
+
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md),
 [data-model.md](data-model.md), [contracts/](contracts/)
 

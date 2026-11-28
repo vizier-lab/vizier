@@ -370,6 +370,12 @@ async fn dispatch(deps: &VizierDependencies, trigger: &Trigger, run: TriggerRun,
                 break;
             }
         }
+        // The same error ends a turn cut short by a stopping agent. Only a turn that never
+        // started, so recorded nothing, costs its events no attempt; any other could be retried
+        // for ever.
+        if matches!(ended, Ended::Unavailable) && started(&deps, &run).await {
+            ended = Ended::With(TriggerRunState::NoResponse, None);
+        }
         close(deps, run, ended).await;
     });
 }
@@ -378,6 +384,15 @@ async fn note_fired(deps: &VizierDependencies, trigger_id: &str, at: Timestamp) 
     if let Err(e) = deps.storage.note_trigger_fired(trigger_id, at).await {
         tracing::debug!(trigger = %trigger_id, "could not record when it fired: {e}");
     }
+}
+
+/// Whether a run's turn began: its conversation holds something.
+async fn started(deps: &VizierDependencies, run: &TriggerRun) -> bool {
+    use crate::storage::history::HistoryStorage;
+    deps.storage
+        .list_session_history(run_session(run), None, None, None)
+        .await
+        .map_or(true, |history| !history.is_empty())
 }
 
 /// How a run ended.

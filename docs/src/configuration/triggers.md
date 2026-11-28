@@ -39,7 +39,7 @@ Each run is a new conversation of its own. The agent is told which trigger fired
 
 Runs of one trigger never overlap. Events that arrive during a run wait, and the next run takes up to 20 of them together. You can set a trigger to drop events that arrive during a run instead.
 
-If a run fails or is interrupted, its events get one more run, no sooner than five minutes later; after that they are marked failed and you are told, also when this happens while the server recovers from a restart. A run that could not reach the agent costs the events no attempt: they wait and are tried again.
+If a run fails or is interrupted, its events get one more run, no sooner than five minutes later (until then the trigger starts no run at all, so newer events wait with them); after that they are marked failed and you are told, also when this happens while the server recovers from a restart. A run that could not reach the agent costs the events no attempt: they wait and are tried again.
 
 ### Delivery
 

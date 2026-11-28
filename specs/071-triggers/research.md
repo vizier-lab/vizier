@@ -1,5 +1,8 @@
 # Research: Triggers
 
+> Superseded in part by the pull request review of 2026-11-29: there is no per-trigger tool allow
+> list and no conversation destination. See `spec.md`.
+
 ## R1 Where a monitor script runs
 
 **Decision**: the `control` scope schedules checks; the agent's host executes them, through a new

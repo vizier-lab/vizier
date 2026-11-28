@@ -422,9 +422,16 @@ impl AgentsClient for LocalAgentsClient {
             )
             .await
         {
-            return CheckOutcome::unavailable(format!("could not reach the agent: {}", self.failure(agent_id, e)));
+            // Only an agent nobody holds was certainly never reached. A timeout may be the
+            // check's own doing, so it counts as a failed check.
+            let failure = self.failure(agent_id, e);
+            let message = format!("could not reach the agent: {failure}");
+            return match AgentUnavailable::parse(&failure.0).map(|f| f.reason) {
+                Some(AgentUnavailableReason::NoOwner) => CheckOutcome::unavailable(message),
+                _ => CheckOutcome::failed(message),
+            };
         }
-        rx.await.unwrap_or_else(|_| CheckOutcome::unavailable("the agent stopped before the check ended"))
+        rx.await.unwrap_or_else(|_| CheckOutcome::failed("the agent stopped before the check ended"))
     }
 
     async fn refresh_integrations(&self, agent_id: &str) -> Result<()> {
