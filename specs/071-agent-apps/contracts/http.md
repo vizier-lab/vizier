@@ -20,7 +20,7 @@ Errors use the existing envelope (`vizier-http/src/error.rs`). An app the caller
 | `DELETE /apps/{id}` | `?if_draft_unused=1` optional | `204` | With the flag: refused `409 draft_in_use` once any of its conversations has a request (research D14) |
 | `GET /apps/{id}/versions` | `?before&limit` | `[VersionSummary]` | |
 | `POST /apps/{id}/current` | `{"version": n}` | `AppDetail` | Rollback / forward. Data untouched (FR-017) |
-| `GET /apps/{id}/frame-ticket` | `?version` | `{"ticket", "expires_at_ms"}` | For `/ui-frames/{ticket}` |
+| `GET /apps/{id}/frame-ticket` | `?version` | `{"path", "expires_at"}` | `path` is `/ui-frames/{ticket}`, as for a page in a reply |
 | `GET /apps/{id}/drivers` | | `[DriverOption]` | Every agent the caller may chat with, each with its `Report` (research D8) |
 | `PUT /apps/{id}/driver` | `{"agent_id": string\|null}` | `AppDetail` | Opens a new conversation with the new driver. Approvals: non-sensitive ones are carried over (data-model) |
 | `GET /apps/{id}/approvals` / `PUT /apps/{id}/approvals` | `{"function", "granted": bool}` | `[Approval]` | Owner consent per function for the current driver |

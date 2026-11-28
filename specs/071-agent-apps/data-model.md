@@ -84,10 +84,11 @@ Read rule (pure, `lib/apps/rail.ts` and `apps::rail::arrange`): known items keep
 | blob `apps/{app_id}/pages/{sha256}.html` | Page HTML, content-addressed |
 | blob `apps/{app_id}/files/{af_id}` | App files; the name and type live in the app database's `_vizier_files` table |
 
-Inside each app database, Vizier keeps two tables that page and driver SQL cannot write (the authorizer refuses writes to `_vizier_*`):
+Inside each app database, Vizier keeps three tables that page and driver SQL cannot write (the authorizer refuses writes to `_vizier_*`):
 
 - `_vizier_migrations(seq INTEGER PK, version INTEGER, sha256 TEXT, applied_at INTEGER)`
 - `_vizier_files(id TEXT PK, name TEXT, media_type TEXT, size INTEGER, origin TEXT, created_at INTEGER)`
+- `_vizier_state(id INTEGER PK = 1, value TEXT, seq INTEGER)`: the page's `vizier.state`, one value for the app whichever conversation is open
 
 ## Entities in the engine
 

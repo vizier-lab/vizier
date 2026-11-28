@@ -32,6 +32,9 @@ The design was drawn first (constitution: design before code), in `Vizier shell.
 - **Frame J**: the top of the chat inset: the open conversation's title (switches conversations), the driving agent under it (switches driver), and + for a new conversation. It supersedes the driver-only header drawn in F, D, E and I.
 - **Frame K**: the conversation list open.
 - **Frame L**: a locked app: the lock button on, "locked" in the header, and a note above the composer with Unlock.
+- **Frame M**: the version history, opened from the header: each version with who saved it, when and its check, and Run.
+- **Frame N**: the app's data, opened from the app menu: its tables, their row counts and Download database.
+- **Frame O**: a message the page sent: the person's bubble with its attachment and a quiet "from <app>" mark.
 
 The alternatives that were not chosen (apps in their own rail section, apps listed under their agent, the chat inset on the left) were removed from the file.
 
