@@ -44,3 +44,7 @@ database. Steps 15 and 16 need a real bot and were **not run**. The driver scrip
 
 Run again on 2026-11-28 after the rebase onto `8b00ba7e`, with the same substitutions: steps 1 to 14
 and 17 to 24 passed.
+
+Run again on 2026-11-29 after the review changes, against the `vizier` binary: steps 1 to 14 and 17 to
+24 passed. Step 23 backdated the first failed run six minutes instead of waiting, after seeing that
+no second run started in 75 seconds.

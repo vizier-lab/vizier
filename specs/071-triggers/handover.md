@@ -1,23 +1,24 @@
 # Handover: Triggers (071)
 
-**Date**: 2026-11-28 · **Branch**: `071-triggers` · **Issue**:
-[vizier-lab/vizier#220](https://github.com/vizier-lab/vizier/issues/220)
+**Date**: 2026-11-29 · **Branch**: `071-triggers` · **Issue**:
+[vizier-lab/vizier#220](https://github.com/vizier-lab/vizier/issues/220) · **PR**:
+[vizier-lab/vizier#227](https://github.com/vizier-lab/vizier/pull/227)
 
 ## Status
 
-Phases 1 to 5 are built: the backend, and the Triggers page in `design/` and `webui/`. The branch
-was rebased on 2026-11-28 onto upstream master `8b00ba7e` and pushed to the fork. Upstream had taken spec number 068 and migration 17, so this spec is now **071** and its
-PostgreSQL migration **0020**. Spec 069 replaced typed platform ids with proven links, which the
-trigger tools now use; offering them on Discord is not looked at again yet.
+Built, and changed after the first review of the pull request. The branch sits on upstream master
+`8b00ba7e`; spec number **071**, PostgreSQL migration **0020**.
 
-| Phase | State |
+| Review point | State |
 |---|---|
-| 1 Firing core | Done |
-| 2 Webhook | Done |
-| 3 Monitor | Done (skipping a check that overruns its interval has no test) |
-| 4 Agent tools, addon hook | Done; not offered on Discord |
-| 5 WebUI | Done; checked by hand in a browser after the rebase |
-| 6 Finish | `CLAUDE.md` updated; quickstart run again after the rebase, except steps 15 and 16 |
+| Drop the per-trigger tool allow list | Done: a run has the agent's tools; a monitor's check is filtered by `check_may_call` |
+| Replace the conversation destination with a report view | Done: latest report as the main content, run list beside it |
+| Treat all channels the same | Done: `ToolContext.direct_message`, from what the channel reader stamps |
+| Unavailable agent | Done: retry waits 5 minutes; an unreachable agent counts towards nothing |
+| Approving an edit rotated the secret | Done: `Trigger.secret_held`; a save cannot set the generated secret |
+| Run detail payloads unframed | Done |
+| No notice for events failing in recovery | Done |
+| `approve` not tied to a version (optional) | Left as is |
 
 ## Read first
 
@@ -49,36 +50,30 @@ trigger tools now use; offering them on Discord is not looked at again yet.
 
 | Gap | Requirement |
 |---|---|
-| Agent tools not offered on Discord (the spec records this). Since spec 069 a request carries the sender's platform id, so a linked Discord sender could now be named: not done | FR-041 |
-| A result delivered *into a turn already running* keeps that turn's scope, not the work's. A decision to confirm | FR-030 |
-| A triage model the provider itself rejects (name retired, provider still set up) fails open but is not marked `needs_attention` | FR-042 |
-| No generic long-running source: only the built-in monitor has one, so an addon kind can receive pushes but not pull (the trigger-kind contract says so) | FR-004 |
+| A webhook run has all of the agent's tools while its payload is outside data. Accepted until a stricter limit for unattended sessions lands | FR-030 |
+| A turn started by finished background work or a wake in a direct message carries no sender, so it is offered no trigger tools (a Telegram DM was named by its chat id before) | FR-041 |
+| A triage model the provider itself rejects fails open but is not marked `needs_attention` | FR-042 |
+| No generic long-running source: only the built-in monitor has one | FR-004 |
 
 ## Not verified
 
-- **Real services**: no real webhook sender, Telegram bot or paid model.
-- Quickstart steps 15 and 16 (need a real bot). It ran on SQLite only, with stand-in models: see
-  [quickstart.md](quickstart.md). The docs site was not built.
-- `just check` as one command: the `vizier` binary needs `cmake`.
-- S3 storage tests (no MinIO).
-- Speech feature (`provider-media`) left out: `cmake` is not installed.
+- **Real services**: no real webhook sender, chat bot or paid model.
+- Quickstart steps 15 and 16 (need a real bot). It ran on SQLite only, with stand-in models.
+- S3 storage tests (no MinIO); the desktop app; the docs site build.
+- In the browser after the review changes: the approval page, a view-only person, the light theme.
 
-## Test results (2026-11-28, after the rebase)
+## Test results (2026-11-29, after the review changes)
 
 | Suite | Result |
 |---|---|
-| `vizier-core` unit | 2374 passed, 8 ignored, on SQLite and again with PostgreSQL |
-| `dummyplug_e2e` | 36 tests; `a_restart_mid_turn_reads_the_message_exactly_once` failed once, then passed 9 times |
-| `triggers_e2e` | 11 passed |
-| `lsp_host` | 25 passed, 3 failed; the same 3 failed on untouched upstream `0b708d63`, not rechecked on `8b00ba7e` |
-| `agent_host`, `lsp_real`, `roles` | passed |
-| `vizier-http`, `vizier-schema`, `vizier-fleet` | 198 passed |
-| `webui` typecheck, vitest, build | clean; 1786 passed, 1 skipped; builds |
-| `design` typecheck, Storybook build | clean; builds |
-| `design` vitest | 26 failed in 10 files, the same count as on `0b708d63`; CI does not block on it |
-| `node --test scripts/*.test.mjs` | 11 passed |
-| Clippy (CI lints) | clean |
-| Quickstart | 22 of 24 steps on SQLite with stand-in models; 15 and 16 not run |
+| `cargo test --workspace` | 2677 passed; 3 `lsp_host` tests fail on this Mac (they passed in CI before the changes) |
+| Clippy, workspace and each role alone (CI lints) | clean |
+| Each role's tests alone | passed |
+| `vizier-core` with no features, and with `channel-discord`, `channel-telegram` | only the `lsp_host` three and the flaky `dummyplug_e2e::scripts_ending_as_a_turn_closes_are_delivered_once`, which also failed once before the changes |
+| `vizier-core` unit on PostgreSQL | 2237 passed |
+| `webui` typecheck, vitest; `node --test scripts/*.test.mjs` | clean; 1784 passed, 1 skipped; passed |
+| Quickstart, on the `vizier` binary | 22 of 24 on SQLite with stand-in models; 15 and 16 not run |
+| Browser | report page, older run, Events tab, inbox link, monitor page and form, phone width |
 
 ## Run it
 
@@ -110,8 +105,7 @@ Under `crates/vizier-core/src/`:
 | `triggers/{kind,webhook,monitor}.rs` | the kind trait, webhook checks, monitor source |
 | `triggers/{triage,delivery,access}.rs` | verdicts, results and summaries, permissions |
 | `storage/{trigger.rs,sqlite/trigger.rs}` | `admit_event`, `start_trigger_run`, `close_trigger_run` |
-| `agents/tools/scope.rs` | tool scope rules, `intersect`, `memory_read` |
-| `agents/delivery.rs` | delivery sections carry their work's scope |
+| `agents/tools/mod.rs` | `check_may_call`, `DirectMessage` |
 | `agents/tools/triggers/` | the nine agent tools |
 | `service/triggers.rs` | people's operations and authorization |
 
@@ -120,21 +114,19 @@ HTTP: `crates/vizier-http/src/api/v1/hooks.rs` (public address) and `agents/trig
 ## Decisions to keep
 
 - Results go only to the person who set the trigger up; the agent's owner is the fallback.
-- Every trigger an agent creates waits for approval. The agent never sees a webhook secret;
-  approval issues a fresh one.
-- Default scope: webhooks and agent-made triggers read memory only; a person's monitor gets all
-  tools except messaging and waking.
-- A script an agent writes or rewrites starts narrow, even on a monitor a person had widened.
+- Every trigger an agent creates waits for approval. The agent never sees a webhook secret; only the
+  first approval issues a fresh one.
+- No per-trigger tool allow list, and no conversation destination (review, 2026-11-29).
 - 20 runs an hour per trigger, counting only important events; adjustable or off.
 - Triage is optional, any configured model, and fails open.
-- A Telegram sender is identified by the account link of spec 069, never by a typed profile id.
+- A chat sender is identified by the account link of spec 069, never by a typed profile id; trigger
+  tools are for direct messages only, on every channel.
 - Each kind picks its full-queue policy: a webhook drops the oldest, a monitor refuses the new one.
 
 ## Remaining work, in order
 
-1. Finish T043: `just check` where `cmake` is installed (or in CI), and the quickstart on
-   PostgreSQL.
-2. Discuss the differences from the issue with its author.
+1. Push, answer the review and update the pull request description.
+2. Redraw the mockup if it should keep following the build.
 
 ## The page
 
@@ -145,8 +137,7 @@ and `ContextSidebar`, and a compact `ProgressBar`.
 The drawing follows the build (decided 2026-11-28): the mockup frames were redrawn from the page's
 code and screenshots. What that settled, all from using existing components:
 
-- The kind is chosen with radios, tool access with switch chips, and a list shows "Latest" without a
-  run's duration.
+- The kind is chosen with radios, and a list shows "Latest" without a run's duration.
 - A run shows its reply and events in place: the chat reader cannot open a trigger conversation, so
   there is no "Open conversation".
 - The approval page chooses the triage model in a dialog from its Approve button.
@@ -156,22 +147,13 @@ code and screenshots. What that settled, all from using existing components:
 A saved signing secret cannot be removed from the form: a blank secret keeps it. Sending `null`
 removes it through the API.
 
-Checked by hand in a browser on 2026-11-28, after the rebase, against a local server with a
-stand-in model:
-
-- List: empty state, search, filters, the row switch, "Needs you" and the sidebar count.
-- Webhook: create, secret shown once, accepted, duplicate, filtered and refused requests, events and
-  runs, edit with triage, a destination, limits and tool access, pause, replace secret, signed
-  requests with a timestamp, delete.
-- Monitor: create from the form, one firing, test, failing script, stopped notice, restart, delete.
-- Approval: an agent-made webhook (choosing its triage model) and monitor (script tools, test).
-- A view-only person, phone width (list and detail) and the light theme.
-
-Not checked: sort order, "Load older", cooldown and "events are dropped" timing, the desktop app.
 Open pages read again on an inbox notice or the person's own action, so an ignored event shows on
 the next of those or on reload.
 
 ## The mockup (2026-11-28)
+
+**Outdated since the review**: it still draws tool access, the destination and the Runs and Events
+tabs instead of the report view.
 
 Page `Triggers · mockup` of `Vizier shell.figcraft` (outside the repo): list, empty, new
 webhook, webhook detail, stopped monitor, approval, secret shown once, triage model dialog and notes.
