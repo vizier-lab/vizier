@@ -57,6 +57,10 @@ export type ChatChrome = {
     /** What an empty conversation opens with, and the line under it. */
     greeting?: string
     greetingMeta?: string
+    /** The header's second line, in place of "webui · topic 1 of 2". */
+    meta?: string
+    /** No sharing: a snapshot reads the agent's own channel, and this one is on another. */
+    unshareable?: boolean
 }
 
 /** What a custom header knows about the conversation on screen. */
@@ -368,16 +372,17 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                     agentId={agentId}
                     title={title}
                     meta={
-                        project
+                        chrome?.meta ??
+                        (project
                             ? `${project.name} · ${project.folder}`
                             : topicIndex >= 0
                               ? `webui · topic ${topicIndex + 1} of ${topics.length}`
-                              : 'webui · new topic'
+                              : 'webui · new topic')
                     }
-                    current={{ topic: topicId }}
+                    current={{ topic: topicId, channel: channelProp }}
                     agentName={agentName}
                     share={
-                        topicId
+                        topicId && !chrome?.unshareable
                             ? { topicId, agent, agentName, empty: state.entries.length === 0 && state.phase === 'idle' }
                             : undefined
                     }

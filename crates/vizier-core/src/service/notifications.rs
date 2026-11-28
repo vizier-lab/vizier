@@ -72,10 +72,7 @@ pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &m
             let name = match apps.get(app_id) {
                 Some(name) => name.clone(),
                 None => {
-                    let name = match services.deps().storage.get_app(app_id).await {
-                        Ok(Some(app)) => app.name,
-                        _ => "Removed app".to_string(),
-                    };
+                    let name = crate::storage::app::app_label(&services.deps().storage, app_id).await;
                     apps.insert(app_id.to_string(), name.clone());
                     name
                 }

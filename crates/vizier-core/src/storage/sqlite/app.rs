@@ -4,15 +4,18 @@
 use anyhow::Result;
 use serde_json::Value;
 
-use crate::storage::{
-    app::{
-        AppApproval, AppDetails, AppLockOutcome, AppRecord, AppRunState, AppScheduleKind,
-        AppScheduleRecord, AppScheduleRun, AppStorage, AppVersionOutcome, AppVersionRecord,
-        NewAppVersion,
+use crate::{
+    schema::APP_CHANNEL_PREFIX,
+    storage::{
+        app::{
+            AppApproval, AppDetails, AppLockOutcome, AppRecord, AppRunState, AppScheduleKind,
+            AppScheduleRecord, AppScheduleRun, AppStorage, AppVersionOutcome, AppVersionRecord,
+            NewAppVersion, RemovedApp,
+        },
+        rail::{RailEntry, RailOrderStorage},
+        sql::{self, Connection, Row, params},
+        sqlite::SqlStorage,
     },
-    rail::{RailEntry, RailOrderStorage},
-    sql::{self, Connection, Row, params},
-    sqlite::SqlStorage,
 };
 
 /// The app tables. New tables only, so no migration is needed.
@@ -88,6 +91,14 @@ pub fn init_app_schema(conn: &rusqlite::Connection) -> Result<()> {
         );
         CREATE INDEX IF NOT EXISTS idx_app_run
             ON app_schedule_run(app_id, schedule, started_at);
+
+        -- What is left of a removed app: the name its conversations are listed under.
+        CREATE TABLE IF NOT EXISTS app_removed (
+            app_id        TEXT    PRIMARY KEY,
+            owner_user_id TEXT    NOT NULL,
+            name          TEXT    NOT NULL,
+            removed_at    INTEGER NOT NULL
+        );
 
         CREATE TABLE IF NOT EXISTS rail_order (
             user_id    TEXT    PRIMARY KEY,
@@ -341,6 +352,26 @@ impl AppStorage for SqlStorage {
             tx.execute(&format!("DELETE FROM {table} WHERE app_id = ?1"), params![app_id])?;
         }
         tx.execute("DELETE FROM app WHERE id = ?1", params![app_id])?;
+        tx.execute(
+            "INSERT INTO app_removed (app_id, owner_user_id, name, removed_at) \
+             VALUES (?1, ?2, ?3, ?4) ON CONFLICT(app_id) DO UPDATE SET \
+             name = excluded.name, removed_at = excluded.removed_at",
+            params![app_id, app.owner_user_id, app.name, now_ms()],
+        )?;
+        // A link into one of its conversations (`/apps/{id}/{topic}`) now opens that
+        // conversation in its agent's chat; a link to the app itself leads nowhere.
+        let inside = format!("/apps/{app_id}/");
+        let length = inside.len() as i64;
+        let channel = format!("?channel={APP_CHANNEL_PREFIX}{app_id}");
+        tx.execute(
+            "UPDATE notification SET href = '/' || agent_id || '/chat/' || substr(href, ?1) || ?2 \
+             WHERE substr(href, 1, ?3) = ?4",
+            params![length + 1, channel, length, inside],
+        )?;
+        tx.execute(
+            "DELETE FROM notification WHERE href = ?1",
+            params![format!("/apps/{app_id}")],
+        )?;
         if let Some(mut items) = read_rail(&tx, &app.owner_user_id)? {
             let before = items.len();
             items.retain(|item| !matches!(item, RailEntry::App(id) if id == app_id));
@@ -352,10 +383,27 @@ impl AppStorage for SqlStorage {
         Ok(true)
     }
 
+    async fn removed_app(&self, app_id: &str) -> Result<Option<RemovedApp>> {
+        let conn = self.conn.lock()?;
+        let rows = conn.query_all(
+            "SELECT owner_user_id, name FROM app_removed WHERE app_id = ?1",
+            params![app_id],
+        )?;
+        rows.first()
+            .map(|row| {
+                Ok(RemovedApp {
+                    owner_user_id: row.get(0)?,
+                    name: row.get(1)?,
+                })
+            })
+            .transpose()
+    }
+
     async fn update_app_details(&self, app_id: &str, details: &AppDetails) -> Result<bool> {
         let conn = self.conn.lock()?;
         let changed = conn.execute(
-            "UPDATE app SET name = COALESCE(?1, name), icon = COALESCE(?2, icon), \
+            "UPDATE app SET name = COALESCE(?1, name), \
+             icon = CASE WHEN ?2 IS NULL THEN icon ELSE NULLIF(?2, '') END, \
              description = COALESCE(?3, description), updated_at = ?4 WHERE id = ?5",
             params![details.name, details.icon, details.description, now_ms(), app_id],
         )?;

@@ -1321,6 +1321,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/apps/{app_id}/removed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_removed_app"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/apps/{app_id}/versions": {
         parameters: {
             query?: never;
@@ -3148,6 +3164,15 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_RemovedAppSummary: {
+            /** @description A removed app, as its conversations name it. */
+            data?: {
+                name: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_RoleList: {
             /** @description The role list, with the same fallback rule as [`AccountList`]. */
             data?: {
@@ -4812,6 +4837,8 @@ export interface components {
             latest_topic: string;
             /** @description Under the title: "topic 3 of 5", or the server a Discord channel is in. */
             place: string;
+            /** @description An app conversation whose app was removed: it opens as an ordinary chat with its agent. */
+            removed?: boolean;
             title: string;
             /** Format: int64 */
             topics: number;
@@ -6439,6 +6466,10 @@ export interface components {
             last_error?: string | null;
             ttl: string;
         };
+        /** @description A removed app, as its conversations name it. */
+        RemovedAppSummary: {
+            name: string;
+        };
         RenameTopicRequest: {
             title: string;
         };
@@ -7240,6 +7271,7 @@ export interface components {
         };
         UpdateAppRequest: {
             description?: string | null;
+            /** @description A line-icon name; empty takes the icon away, so the app shows its name's first letter. */
             icon?: string | null;
             /** @description The conversation the app reopens on. */
             last_topic?: string | null;
@@ -12466,6 +12498,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIResponse_UiFrameTicket"];
+                };
+            };
+        };
+    };
+    get_removed_app: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description App ID */
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the removed app was called */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_RemovedAppSummary"];
+                };
+            };
+            /** @description Not a removed app of the caller's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
                 };
             };
         };

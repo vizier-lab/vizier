@@ -20,10 +20,10 @@ use crate::{
     schema::{
         EventAction, InsertedNotification, IntegrationFamily,
         NotificationCategory, NotificationDraft, NotificationTone, Requester, TaskRunState,
-        SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession,
+        SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession, APP_CHANNEL_PREFIX,
     },
     storage::{
-        VizierStorage, agent::AgentStorage, history::HistoryStorage,
+        VizierStorage, agent::AgentStorage, app::AppStorage, history::HistoryStorage,
         notification::NotificationStorage, task_run::TaskRunStorage, user::UserStorage,
     },
     transport::{InboxEvent, VizierTransport},
@@ -189,7 +189,7 @@ impl Notifications {
             NotificationCategory::BackgroundWork,
             tone,
             summary,
-            conversation_href(origin),
+            self.href_of(origin).await,
             script.finished_at.unwrap_or_else(crate::time::now),
         );
         draft.source_session = Some(origin.clone());
@@ -261,6 +261,20 @@ impl Notifications {
         .await;
     }
 
+    /// Where a row about a conversation leads. One whose app was removed opens as an ordinary
+    /// chat with its agent (spec 071 FR-034).
+    async fn href_of(&self, session: &VizierSession) -> String {
+        if let (Some(app_id), Some(topic)) = (session.1.app_id(), &session.2)
+            && matches!(self.storage.get_app(app_id).await, Ok(None))
+        {
+            return format!(
+                "/{}/chat/{topic}?channel={APP_CHANNEL_PREFIX}{app_id}",
+                session.0
+            );
+        }
+        conversation_href(session)
+    }
+
     /// A WebUI conversation's reply, addressed to the person whose conversation it is: the
     /// session's channel carries their username, which resolves to the id read state uses.
     /// Discord and Telegram conversations never notify: only a WebUI conversation has a
@@ -284,7 +298,7 @@ impl Notifications {
         let Some(audience) = audience else {
             return;
         };
-        let href = conversation_href(session);
+        let href = self.href_of(session).await;
         let mut draft = draft(
             format!("chat:{history_uid}"),
             &session.0,

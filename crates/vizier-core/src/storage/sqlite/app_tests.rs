@@ -1,7 +1,10 @@
 use serde_json::json;
 
 use super::*;
-use crate::storage::sql::SqlStore;
+use crate::{
+    schema::{NotificationCategory, NotificationDraft, NotificationFilter, NotificationTone},
+    storage::{notification::NotificationStorage, sql::SqlStore},
+};
 
 fn storage() -> SqlStorage {
     let store = SqlStore::sqlite_in_memory().unwrap();
@@ -12,6 +15,7 @@ fn storage() -> SqlStorage {
             init_app_schema(c).unwrap();
             crate::storage::sqlite::init_history_schema(c).unwrap();
             crate::storage::sqlite::init_turn_schema(c).unwrap();
+            crate::storage::sqlite::init_notification_schema(c).unwrap();
         })
         .unwrap();
     }
@@ -55,6 +59,80 @@ fn named(name: &str) -> AppDetails {
         icon: Some("square-check".into()),
         description: None,
     }
+}
+
+fn linked(key: &str, href: &str) -> NotificationDraft {
+    NotificationDraft {
+        event_key: key.into(),
+        agent_id: "archivist".into(),
+        audience_user_id: None,
+        category: NotificationCategory::ChatReply,
+        tone: NotificationTone::Default,
+        summary: "Replied".into(),
+        href: href.into(),
+        created_at: crate::time::now(),
+        source_session: None,
+        source_title: None,
+        excerpt: None,
+        workspace_id: None,
+        author: None,
+    }
+}
+
+#[tokio::test]
+async fn a_removed_app_keeps_its_name_and_its_links_lead_to_the_conversations() {
+    let storage = storage();
+    // A notification is only kept for an agent that exists.
+    storage
+        .conn
+        .lock()
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY);              INSERT INTO agent_config VALUES ('archivist');",
+        )
+        .unwrap();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    storage.update_app_details("ap_one", &named("Habits")).await.unwrap();
+    storage
+        .insert_notifications(&[
+            linked("reply", "/apps/ap_one/t1"),
+            linked("the app itself", "/apps/ap_one"),
+            // An id that only starts the same way is another app's.
+            linked("neighbour", "/apps/ap_onex/t1"),
+        ])
+        .await
+        .unwrap();
+    assert!(storage.removed_app("ap_one").await.unwrap().is_none());
+
+    assert!(storage.delete_app("ap_one").await.unwrap());
+
+    let removed = storage.removed_app("ap_one").await.unwrap().unwrap();
+    assert_eq!((removed.owner_user_id.as_str(), removed.name.as_str()), ("u1", "Habits"));
+    let mut links: Vec<String> = storage
+        .list_notifications("u1", &["archivist".into()], NotificationFilter::All, None, 10)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|row| row.href)
+        .collect();
+    links.sort();
+    assert_eq!(links, ["/apps/ap_onex/t1", "/archivist/chat/t1?channel=app__ap_one"]);
+}
+
+#[tokio::test]
+async fn an_empty_icon_takes_the_icon_away() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    storage.update_app_details("ap_one", &named("Habits")).await.unwrap();
+    let icon = |value: Option<&str>| AppDetails {
+        icon: value.map(str::to_string),
+        ..Default::default()
+    };
+
+    storage.update_app_details("ap_one", &icon(None)).await.unwrap();
+    assert_eq!(storage.get_app("ap_one").await.unwrap().unwrap().icon.as_deref(), Some("square-check"));
+    storage.update_app_details("ap_one", &icon(Some(""))).await.unwrap();
+    assert_eq!(storage.get_app("ap_one").await.unwrap().unwrap().icon, None);
 }
 
 #[tokio::test]

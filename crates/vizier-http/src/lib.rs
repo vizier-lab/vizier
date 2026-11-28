@@ -222,6 +222,7 @@ where
         api::v1::apps::set_app_version,
         api::v1::apps::app_frame_ticket,
         api::v1::apps::query_app,
+        api::v1::apps::get_removed_app,
         api::v1::utils::capabilities,
         api::v1::agents::subagents::list_subagents,
         api::v1::agents::subagents::get_subagent,

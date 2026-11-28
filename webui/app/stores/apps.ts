@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import {
     createApp,
     createAppFromPage,
+    deleteApp,
     deleteUnusedDraft,
     getApp,
     listApps,
@@ -37,6 +38,8 @@ type AppsStore = {
     addFromPage: (page: AppFromPage) => Promise<AppDetail>
     update: (appId: string, patch: AppUpdate) => Promise<AppDetail>
     runVersion: (appId: string, version: number) => Promise<AppDetail>
+    /** Delete the app for good. The caller leaves its page. */
+    remove: (appId: string) => Promise<void>
     /** Something the server pushed about an app. */
     onEvent: (event: AppEvent) => void
     /** This tab sent a message to the app, so leaving it must not discard it. */
@@ -47,8 +50,9 @@ type AppsStore = {
     start: () => () => void
 }
 
-/** The apps this tab sent something to, and the one on screen. */
+/** The apps this tab sent something to, the ones it is removing, and the one on screen. */
 const sentTo = new Set<string>()
+const removing = new Set<string>()
 let visiting: string | null = null
 
 const summaryOf = (detail: AppDetail): AppSummary => ({
@@ -87,7 +91,8 @@ export const useApps = create<AppsStore>()((set, get) => {
     const forget = (appId: string) =>
         set((cur) => {
             const { [appId]: _gone, ...details } = cur.details
-            return { apps: cur.apps.filter((a) => a.id !== appId), details }
+            const { [appId]: _state, ...pageStates } = cur.pageStates
+            return { apps: cur.apps.filter((a) => a.id !== appId), details, pageStates }
         })
 
     return {
@@ -129,6 +134,15 @@ export const useApps = create<AppsStore>()((set, get) => {
         addFromPage: async (page) => hold(await createAppFromPage(page)),
         update: async (appId, change) => hold(await updateApp(appId, change)),
         runVersion: async (appId, version) => hold(await setAppVersion(appId, version)),
+        remove: async (appId) => {
+            removing.add(appId)
+            try {
+                await deleteApp(appId)
+                forget(appId)
+            } finally {
+                removing.delete(appId)
+            }
+        },
 
         onEvent: (event) => {
             switch (event.type) {
@@ -144,7 +158,14 @@ export const useApps = create<AppsStore>()((set, get) => {
                 // A new version can rename the app, and a new driver changes what it can do.
                 case 'version':
                 case 'driver':
+                case 'changed':
                     void get().load(event.appId)
+                    return
+                case 'removed':
+                    // This tab's own removal is handled where it was asked for.
+                    if (removing.has(event.appId)) return
+                    forget(event.appId)
+                    set((cur) => ({ missing: { ...cur.missing, [event.appId]: 'removed' } }))
                     return
             }
         },

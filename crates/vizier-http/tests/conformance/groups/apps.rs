@@ -21,6 +21,7 @@ pub fn vectors() -> Vec<Vector> {
         v("GET", "/apps/ap_missing", None),
         v("PATCH", "/apps/ap_missing", Some(json!({ "name": "x" }))),
         v("DELETE", "/apps/ap_missing", None),
+        v("GET", "/apps/ap_missing/removed", None),
         v("GET", "/apps/ap_missing/versions", None),
         v("POST", "/apps/ap_missing/current", Some(json!({ "version": 1 }))),
         v("GET", "/apps/ap_missing/frame-ticket", None),

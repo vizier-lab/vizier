@@ -29,6 +29,10 @@ export const updateApp = (appId: string, patch: AppUpdate) => api.patch<AppDetai
 
 export const deleteApp = (appId: string) => api.delete<string>(base(appId))
 
+/** What a removed app was called; a `404` for an app that is still there, or never was. */
+export const removedApp = (appId: string) =>
+    api.get<components['schemas']['RemovedAppSummary']>(`${base(appId)}/removed`)
+
 /** Removes a draft nobody sent anything to; any other app is refused. */
 export const deleteUnusedDraft = (appId: string) => api.delete<string>(`${base(appId)}?if_draft_unused=1`)
 

@@ -13,6 +13,9 @@ pub enum AppEvent {
     DriverChanged { app_id: String, driver: Option<String> },
     BadgeChanged { app_id: String, badge: Option<i64> },
     LockChanged { app_id: String, locked: bool },
+    /// The owner changed its name, icon or description.
+    DetailsChanged { app_id: String },
+    Removed { app_id: String },
 }
 
 impl AppEvent {
@@ -22,7 +25,9 @@ impl AppEvent {
             | Self::VersionSaved { app_id, .. }
             | Self::DriverChanged { app_id, .. }
             | Self::BadgeChanged { app_id, .. }
-            | Self::LockChanged { app_id, .. } => app_id,
+            | Self::LockChanged { app_id, .. }
+            | Self::DetailsChanged { app_id }
+            | Self::Removed { app_id } => app_id,
         }
     }
 }

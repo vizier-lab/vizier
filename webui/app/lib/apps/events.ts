@@ -1,6 +1,6 @@
 // What the server says about an app while one of its conversations is open (spec 071,
-// contracts/frame-protocol.md): its data changed, a version was saved, its driver or its lock
-// changed, or the count on its tile.
+// contracts/http.md): its data changed, a version was saved, its driver, lock, name or icon
+// changed, the count on its tile, or that it was removed.
 
 export type AppEvent =
     | { type: 'data'; appId: string; tables: string[] }
@@ -8,6 +8,8 @@ export type AppEvent =
     | { type: 'driver'; appId: string; driver: string | null }
     | { type: 'badge'; appId: string; badge: number | null }
     | { type: 'lock'; appId: string; locked: boolean }
+    | { type: 'changed'; appId: string }
+    | { type: 'removed'; appId: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
@@ -31,6 +33,10 @@ export function parseAppFrame(raw: unknown): AppEvent | null {
     if (v) return { type: 'badge', appId: v.app_id as string, badge: typeof v.badge === 'number' ? v.badge : null }
     v = body('app_lock')
     if (v) return { type: 'lock', appId: v.app_id as string, locked: v.locked === true }
+    v = body('app_changed')
+    if (v) return { type: 'changed', appId: v.app_id as string }
+    v = body('app_removed')
+    if (v) return { type: 'removed', appId: v.app_id as string }
     return null
 }
 

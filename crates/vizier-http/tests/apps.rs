@@ -248,6 +248,93 @@ async fn save_request(w: &World, session: &VizierSession) {
         .unwrap();
 }
 
+/// FR-034: a removed app's conversations stay with their agent, named after it, and every open
+/// view of the app is told.
+#[tokio::test]
+async fn a_removed_apps_conversations_stay_with_their_agent() {
+    let w = world(true).await;
+    let id = w.habits().await;
+    let session = VizierSession(
+        "archivist".into(),
+        VizierChannelId::App("ana".into(), id.clone()),
+        Some("t1".into()),
+    );
+    save_request(&w, &session).await;
+    // An app that is still here was not removed.
+    assert_eq!(w.ana("GET", &format!("/apps/{id}/removed"), None).await.0, 404);
+    let listed = "/agents/archivist/conversations?channel=app";
+    let (_, body) = w.ana("GET", listed, None).await;
+    let row = &body["data"]["items"][0];
+    assert_eq!((row["place"].as_str(), row["removed"].as_bool()), (Some("App: Habits"), None), "{body}");
+
+    let dispatcher = Dispatcher::new(&w.runtime, w.ana.id.clone());
+    let (tx, rx) = flume::unbounded();
+    let mut topic = dispatcher
+        .open_topic("archivist", &format!("app__{id}"), "t1", tx)
+        .await
+        .expect("the owner opens the app conversation");
+    tokio::spawn(topic.outbound().expect("outbound half").run());
+
+    let (status, body) = w
+        .ana("PATCH", &format!("/apps/{id}"), Some(json!({ "name": "Routines", "icon": "" })))
+        .await;
+    assert_eq!((status, &body["data"]["icon"]), (200, &Value::Null), "{body}");
+    assert_eq!(next_app_frame(&rx, "app_changed").await["app_id"], json!(id));
+
+    let (status, body) = w.ana("DELETE", &format!("/apps/{id}"), None).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(next_app_frame(&rx, "app_removed").await["app_id"], json!(id));
+
+    let (_, body) = w.ana("GET", listed, None).await;
+    let row = &body["data"]["items"][0];
+    assert_eq!(
+        (row["place"].as_str(), row["removed"].as_bool()),
+        (Some("App: Routines (removed)"), Some(true)),
+        "{body}"
+    );
+    // Its owner may ask what it was called; nobody else learns of it.
+    let was = format!("/apps/{id}/removed");
+    let (status, body) = w.ana("GET", &was, None).await;
+    assert_eq!((status, body["data"]["name"].as_str()), (200, Some("Routines")), "{body}");
+    assert_eq!(w.network(&w.rio.jwt, "GET", &was, None).await.0, 404);
+    let (status, body) = w
+        .ana("GET", &format!("/agents/archivist/channel/app__{id}/topic/t1/history"), None)
+        .await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["data"].as_array().unwrap().len(), 1, "the conversation is still there");
+
+    // A reply that arrives there now leads to the agent's chat.
+    w.runtime
+        .deps()
+        .notifications
+        .chat_replied(&session, "h-reply", vizier_core::time::now())
+        .await;
+    let (_, body) = w.ana("GET", "/notifications", None).await;
+    let row = &body["data"]["items"][0];
+    assert_eq!(
+        row["href"],
+        json!(format!("/archivist/chat/t1?channel=app__{id}")),
+        "{body}"
+    );
+    assert!(
+        row["title"].as_str().unwrap().starts_with("Routines (removed) · "),
+        "{body}"
+    );
+}
+
+/// The next frame of `kind` on an app's socket, past the others.
+async fn next_app_frame(rx: &flume::Receiver<Value>, kind: &str) -> Value {
+    loop {
+        let frame = tokio::time::timeout(Duration::from_secs(5), rx.recv_async())
+            .await
+            .unwrap_or_else(|_| panic!("no {kind} frame in time"))
+            .expect("the socket is open");
+        if let Some(body) = frame.get(kind) {
+            return body.clone();
+        }
+    }
+}
+
 #[tokio::test]
 async fn an_app_is_its_owners_alone() {
     let w = world(true).await;

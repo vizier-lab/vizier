@@ -1172,18 +1172,6 @@ async fn task_title(storage: &VizierStorage, agent_id: &str, slug: &str) -> Stri
         .unwrap_or_else(|| slug.to_string())
 }
 
-/// An app's name, or what a removed app reads as.
-async fn app_name(storage: &VizierStorage, app_id: &str) -> String {
-    use crate::storage::app::AppStorage;
-    storage
-        .get_app(app_id)
-        .await
-        .ok()
-        .flatten()
-        .map(|app| app.name)
-        .unwrap_or_else(|| "Removed app".into())
-}
-
 /// Names come from storage only — no platform lookups on a person's read (R9).
 /// What a Workspace's usage reads as: Workspaces were removed by spec 064, with their names, and
 /// usage recorded in one stays (#82).
@@ -1234,7 +1222,7 @@ async fn place_label(
                 None => (title, Some("Project".into())),
             }
         }
-        "app" => (app_name(storage, rest).await, Some("App".into())),
+        "app" => (crate::storage::app::app_label(storage, rest).await, Some("App".into())),
         "discord" => (
             names.label(place, || format!("Discord channel {rest}")),
             Some("Discord".into()),
@@ -1289,7 +1277,7 @@ async fn conversation_label(
             (format!("Consultation from {from}"), Some("Consultation".into()))
         }
         SlugKind::App(id) => (
-            with_topic(app_name(storage, id).await, title, topic),
+            with_topic(crate::storage::app::app_label(storage, id).await, title, topic),
             Some("App".into()),
         ),
         // `Vizier HQ / #general / <topic>`: the live names, then the topic's title once it has one.

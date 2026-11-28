@@ -7129,6 +7129,47 @@
         }
       }
     },
+    "/apps/{app_id}/removed": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "get_removed_app",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the removed app was called",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RemovedAppSummary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a removed app of the caller's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/apps/{app_id}/versions": {
       "get": {
         "tags": [
@@ -13589,6 +13630,37 @@
           }
         }
       },
+      "APIResponse_RemovedAppSummary": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A removed app, as its conversations name it.",
+            "required": [
+              "name"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_RoleList": {
         "type": "object",
         "required": [
@@ -19463,6 +19535,10 @@
             "type": "string",
             "description": "Under the title: \"topic 3 of 5\", or the server a Discord channel is in."
           },
+          "removed": {
+            "type": "boolean",
+            "description": "An app conversation whose app was removed: it opens as an ordinary chat with its agent."
+          },
           "title": {
             "type": "string"
           },
@@ -24952,6 +25028,18 @@
           }
         }
       },
+      "RemovedAppSummary": {
+        "type": "object",
+        "description": "A removed app, as its conversations name it.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "RenameTopicRequest": {
         "type": "object",
         "required": [
@@ -27492,7 +27580,8 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A line-icon name; empty takes the icon away, so the app shows its name's first letter."
           },
           "last_topic": {
             "type": [

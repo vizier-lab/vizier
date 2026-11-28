@@ -34,7 +34,7 @@ use crate::{
         },
         blob::{BlobKey, BlobStore},
     },
-    transport::VizierTransport,
+    transport::{InboxEvent, VizierTransport},
     ui_pages::{limits::MAX_VERSION_BYTES, ticket::TicketKey},
 };
 
@@ -455,11 +455,33 @@ impl Apps {
     /// Delete the app with its versions, data, files, approvals and schedules. Its conversations
     /// stay with their agents (FR-034).
     pub async fn remove(&self, app_id: &str) -> Result<bool> {
+        let Some(app) = self.storage.get_app(app_id).await? else {
+            return Ok(false);
+        };
         let removed = self.storage.delete_app(app_id).await?;
         if removed {
             self.remove_files(app_id).await;
+            self.publish(AppEvent::Removed {
+                app_id: app_id.to_string(),
+            });
+            // Its notification links changed under the owner's open inbox.
+            self.transport.publish_inbox_event(InboxEvent::Stale {
+                user: Some(app.owner_user_id),
+                agent_id: None,
+            });
         }
         Ok(removed)
+    }
+
+    /// Change the name, icon or description; `false` when there is no such app.
+    pub async fn set_details(&self, app_id: &str, details: &AppDetails) -> Result<bool> {
+        let changed = self.storage.update_app_details(app_id, details).await?;
+        if changed {
+            self.publish(AppEvent::DetailsChanged {
+                app_id: app_id.to_string(),
+            });
+        }
+        Ok(changed)
     }
 
     async fn remove_files(&self, app_id: &str) {

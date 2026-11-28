@@ -819,6 +819,12 @@ fn app_frame(event: AppEvent) -> serde_json::Value {
         AppEvent::LockChanged { app_id, locked } => {
             serde_json::json!({ "app_lock": { "app_id": app_id, "locked": locked } })
         }
+        AppEvent::DetailsChanged { app_id } => {
+            serde_json::json!({ "app_changed": { "app_id": app_id } })
+        }
+        AppEvent::Removed { app_id } => {
+            serde_json::json!({ "app_removed": { "app_id": app_id } })
+        }
     }
 }
 

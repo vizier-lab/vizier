@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationItem } from '../api/endpoints/conversations'
-import { conversationHref, dayGroup, rowTime, sections, sidebarTime } from './conversations'
+import { conversationHref, dayGroup, isCurrentConversation, removedApp, rowTime, sections, sidebarTime } from './conversations'
 
 const now = new Date(2026, 9, 23, 12, 0)
 const item = (channel: string, kind: ConversationItem['kind'], at: Date, topic = ''): ConversationItem => ({
@@ -47,5 +47,30 @@ describe('conversationHref', () => {
     it('opens a WebUI topic in the chat and anything else read-only', () => {
         expect(conversationHref('scribe', item('http__ana__vizier-webui', 'webui', now, 't 1'))).toBe('/scribe/chat/t%201')
         expect(conversationHref('scribe', item('discord__42', 'discord', now))).toBe('/scribe/chat/read?channel=discord__42')
+    })
+})
+
+describe('an app’s conversations', () => {
+    const at = new Date(2026, 9, 23, 9, 0)
+    const live = item('app__ada__ap_1', 'app', at, 't 1')
+    const gone: ConversationItem = { ...live, removed: true }
+
+    it('open beside the app, or in the agent’s chat once it is removed', () => {
+        expect(conversationHref('arc', live)).toBe('/apps/ap_1/t%201')
+        expect(conversationHref('arc', gone)).toBe('/arc/chat/t%201?channel=app__ap_1')
+    })
+    it('are recognised from the address of a removed one', () => {
+        expect(removedApp(new URLSearchParams('channel=app__ap_1'))).toBe('ap_1')
+        for (const search of ['', 'channel=app__', 'channel=discord__1', 'channel=project__p']) expect(removedApp(new URLSearchParams(search))).toBeNull()
+    })
+    it('are the one on screen only under their own channel', () => {
+        expect(isCurrentConversation(gone, { topic: 't 1', channel: 'app__ap_1' })).toBe(true)
+        expect(isCurrentConversation(gone, { topic: 't 1', channel: 'app__ap_2' })).toBe(false)
+        expect(isCurrentConversation(gone, { topic: 't 1' })).toBe(false)
+        expect(isCurrentConversation(item('http__ada__vizier-webui', 'webui', at, 't 1'), { topic: 't 1', channel: 'app__ap_1' })).toBe(false)
+    })
+    it('leave the others as they were', () => {
+        expect(isCurrentConversation(item('http__ada__vizier-webui', 'webui', at, 'a'), { topic: 'a' })).toBe(true)
+        expect(isCurrentConversation(item('discord__1', 'discord', at), { channel: 'discord__1' })).toBe(true)
     })
 })

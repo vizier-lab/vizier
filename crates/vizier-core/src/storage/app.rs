@@ -205,6 +205,24 @@ pub struct AppScheduleRun {
     pub reason: Option<String>,
 }
 
+/// What outlives a removed app, for the conversations that stay with their agents.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemovedApp {
+    pub owner_user_id: String,
+    pub name: String,
+}
+
+/// What an app is called where only its id is at hand: its name, a removed one marked so.
+pub async fn app_label(storage: &crate::storage::VizierStorage, app_id: &str) -> String {
+    match storage.get_app(app_id).await {
+        Ok(Some(app)) => app.name,
+        _ => match storage.removed_app(app_id).await {
+            Ok(Some(app)) => format!("{} (removed)", app.name),
+            _ => "Removed app".into(),
+        },
+    }
+}
+
 #[async_trait::async_trait]
 pub trait AppStorage {
     async fn create_app(&self, app: &AppRecord) -> Result<()>;
@@ -219,8 +237,12 @@ pub trait AppStorage {
     async fn app_has_requests(&self, app_id: &str) -> Result<bool>;
     /// The agents `username` has chatted with on the WebUI or in an app, most recent first.
     async fn agents_by_last_chat(&self, username: &str) -> Result<Vec<String>>;
-    /// Delete the app and everything recorded about it; `false` when there was none.
+    /// Delete the app and everything recorded about it; `false` when there was none. Its name
+    /// is kept for the conversations that outlive it, and notification links into those lead to
+    /// them in their agent's chat.
     async fn delete_app(&self, app_id: &str) -> Result<bool>;
+    /// What is kept of a removed app.
+    async fn removed_app(&self, app_id: &str) -> Result<Option<RemovedApp>>;
 
     /// Change the owner-visible details; `false` when there is no such app.
     async fn update_app_details(&self, app_id: &str, details: &AppDetails) -> Result<bool>;
@@ -317,6 +339,10 @@ impl AppStorage for VizierStorage {
 
     async fn delete_app(&self, app_id: &str) -> Result<bool> {
         self.0.delete_app(app_id).await
+    }
+
+    async fn removed_app(&self, app_id: &str) -> Result<Option<RemovedApp>> {
+        self.0.removed_app(app_id).await
     }
 
     async fn update_app_details(&self, app_id: &str, details: &AppDetails) -> Result<bool> {

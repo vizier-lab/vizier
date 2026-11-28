@@ -80,6 +80,9 @@ pub struct ConversationItem {
     pub last_activity: DateTime<Local>,
     /// The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics.
     pub latest_topic: String,
+    /// An app conversation whose app was removed: it opens as an ordinary chat with its agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub removed: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -222,21 +225,30 @@ pub async fn list(
         }
     }
 
-    // The apps' names, for "App: <name>".
-    let mut apps: std::collections::HashMap<String, String> = Default::default();
+    // The apps' names, for "App: <name>", and whether each is still there.
+    let mut apps: std::collections::HashMap<String, (Option<String>, bool)> = Default::default();
     for r in &page {
-        if let Some(id) = app_id(&r.channel, &who.username)
-            && !apps.contains_key(id)
-            && let Ok(Some(app)) = storage.get_app(id).await
-        {
-            apps.insert(id.to_string(), app.name);
+        let Some(id) = app_id(&r.channel, &who.username) else {
+            continue;
+        };
+        if apps.contains_key(id) {
+            continue;
         }
+        let found = match storage.get_app(id).await {
+            Ok(Some(app)) => (Some(app.name), false),
+            Ok(None) => (storage.removed_app(id).await.ok().flatten().map(|app| app.name), true),
+            // A read that failed says nothing about the app.
+            Err(_) => (None, false),
+        };
+        apps.insert(id.to_string(), found);
     }
 
     let items = page
         .iter()
         .filter_map(|r| {
             let kind = kind_of(&r.channel, &who.username)?;
+            let app = app_id(&r.channel, &who.username).and_then(|id| apps.get(id));
+            let removed = app.is_some_and(|(_, removed)| *removed);
             let (title, place) = match kind {
                 ConversationKind::Webui => (
                     r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
@@ -268,12 +280,14 @@ pub async fn list(
                     (format!("Asked by {name}"), place)
                 }
                 ConversationKind::App => {
-                    let name = app_id(&r.channel, &who.username).and_then(|id| apps.get(id));
+                    let name = app.and_then(|(name, _)| name.as_deref());
                     (
                         r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
-                        match name {
-                            Some(name) => format!("App: {name}"),
-                            None => "App (removed)".into(),
+                        match (name, removed) {
+                            (Some(name), false) => format!("App: {name}"),
+                            (Some(name), true) => format!("App: {name} (removed)"),
+                            (None, true) => "App (removed)".into(),
+                            (None, false) => "App".into(),
                         },
                     )
                 }
@@ -286,6 +300,7 @@ pub async fn list(
                 topics: r.topics,
                 last_activity: r.last_activity,
                 latest_topic: r.latest_topic.clone(),
+                removed,
             })
         })
         .collect();

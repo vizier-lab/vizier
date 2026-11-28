@@ -131,6 +131,7 @@ pub struct AppFromPageRequest {
 pub struct UpdateAppRequest {
     #[serde(default)]
     pub name: Option<String>,
+    /// A line-icon name; empty takes the icon away, so the app shows its name's first letter.
     #[serde(default)]
     pub icon: Option<String>,
     #[serde(default)]
@@ -140,6 +141,13 @@ pub struct UpdateAppRequest {
     /// The conversation the app reopens on.
     #[serde(default)]
     pub last_topic: Option<String>,
+}
+
+/// A removed app, as its conversations name it.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RemovedAppSummary {
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
@@ -424,7 +432,7 @@ pub async fn update(
     let (apps, _) = own(s, who, app_id).await?;
     let details = AppDetails {
         name: checked(request.name, "the name", MAX_NAME_CHARS, true)?,
-        icon: checked(request.icon, "the icon", MAX_ICON_BYTES, true)?,
+        icon: checked(request.icon, "the icon", MAX_ICON_BYTES, false)?,
         description: checked(request.description, "the description", MAX_DESCRIPTION_CHARS, false)?,
     };
     // The lock first: if it is refused, nothing else changes.
@@ -442,10 +450,7 @@ pub async fn update(
         }
     }
     if details != AppDetails::default() {
-        apps.storage()
-            .update_app_details(app_id, &details)
-            .await
-            .map_err(internal)?;
+        apps.set_details(app_id, &details).await.map_err(internal)?;
     }
     if let Some(topic) = request.last_topic {
         if topic.is_empty() || topic.len() > 128 {
@@ -482,6 +487,19 @@ pub async fn delete(
         Ok(())
     } else {
         Err(not_found())
+    }
+}
+
+/// What the caller's removed app was called, for the conversations it left behind.
+pub async fn removed(
+    s: &Services,
+    who: &Principal,
+    app_id: &str,
+) -> Result<RemovedAppSummary, ServiceError> {
+    apps(s)?;
+    match s.deps().storage.removed_app(app_id).await.map_err(internal)? {
+        Some(app) if app.owner_user_id == who.user_id => Ok(RemovedAppSummary { name: app.name }),
+        _ => Err(not_found()),
     }
 }
 

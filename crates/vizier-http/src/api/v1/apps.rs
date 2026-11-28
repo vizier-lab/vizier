@@ -21,7 +21,7 @@ use vizier_core::service::{
     ServiceError, Services,
     apps::{
         self, AppDetail, AppFromPageRequest, AppQueryRequest, AppQueryResponse, AppSummary,
-        AppVersionSummary, CreateAppRequest, UpdateAppRequest,
+        AppVersionSummary, CreateAppRequest, RemovedAppSummary, UpdateAppRequest,
     },
     ui_pages::UiFrameTicket,
 };
@@ -45,6 +45,7 @@ pub fn apps_routes(state: HTTPState) -> Router<HTTPState> {
             "/apps/{app_id}",
             get(get_app).patch(update_app).delete(delete_app),
         )
+        .route("/apps/{app_id}/removed", get(get_removed_app))
         .route("/apps/{app_id}/versions", get(list_app_versions))
         .route("/apps/{app_id}/current", post(set_app_version))
         .route("/apps/{app_id}/frame-ticket", get(app_frame_ticket))
@@ -127,6 +128,23 @@ pub async fn get_app(
     Extension(user): Extension<Principal>,
 ) -> Answer<AppDetail> {
     ok(apps::get(&services(&state), &user, &app_id).await?)
+}
+
+#[utoipa::path(
+    get,
+    path = "/apps/{app_id}/removed",
+    params(("app_id" = String, Path, description = "App ID")),
+    responses(
+        (status = 200, description = "What the removed app was called", body = APIResponse<RemovedAppSummary>),
+        (status = 404, description = "Not a removed app of the caller's", body = APIResponse<String>)
+    )
+)]
+pub async fn get_removed_app(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<RemovedAppSummary> {
+    ok(apps::removed(&services(&state), &user, &app_id).await?)
 }
 
 #[utoipa::path(

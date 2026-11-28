@@ -14,8 +14,11 @@ import { useTurns } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
 import { NotificationsBell } from '../shared/NotificationsBell'
 import { AppChatHeader } from './AppChatHeader'
+import { AppMenu } from './AppMenu'
 import { AppPage } from './AppPage'
 import { DraftEmpty } from './DraftEmpty'
+import { RemoveApp } from './RemoveApp'
+import { RenameApp } from './RenameApp'
 import { VersionHistory } from './VersionHistory'
 
 const DEFAULT_WIDTH = 380
@@ -52,8 +55,12 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const [history, setHistory] = useState(false)
     const historyButton = useRef<HTMLSpanElement>(null)
     const [sheet, setSheet] = useState(false)
+    // Which of the app menu's dialogs is open.
+    const [dialog, setDialog] = useState<'rename' | 'remove' | null>(null)
+    const closeDialog = () => setDialog(null)
     useEffect(() => {
         setHistory(false)
+        setDialog(null)
         // A draft starts in its chat.
         setSheet(app.draft)
     }, [app.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,6 +92,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 lock={app.draft ? undefined : { locked: app.locked, onToggle: () => setLocked(!app.locked) }}
                 history={app.draft ? undefined : { open: history, onToggle: () => setHistory((o) => !o) }}
                 historyRef={historyButton}
+                menu={<AppMenu draft={app.draft} onRename={() => setDialog('rename')} onRemove={() => setDialog('remove')} />}
                 actions={
                     mobile ? (
                         <IconButton icon="chat" aria-label={driver ? `Chat with ${driver.name}` : 'Chat'} onClick={() => setSheet(true)} />
@@ -98,6 +106,8 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 open={history}
                 onClose={() => setHistory(false)}
             />
+            <RenameApp app={app} open={dialog === 'rename'} onClose={closeDialog} />
+            <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
             {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} />}
         </>
     )
