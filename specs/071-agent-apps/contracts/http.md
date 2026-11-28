@@ -16,8 +16,9 @@ Errors use the existing envelope (`vizier-http/src/error.rs`). An app the caller
 | `POST /apps` | `{"driver": agent_id?}` | `201 AppDetail` | Creates a **draft**. `driver` defaults to the caller's most recently used agent the caller may chat with |
 | `POST /apps/from-page` | `{"agent_id", "channel_id", "topic_id", "page_id", "version"}` | `201 AppDetail` | Add to rail: copies that ui_page version as v1, with the page's agent as driver. The caller must own the conversation |
 | `GET /apps/{id}` | | `AppDetail` | |
-| `PATCH /apps/{id}` | `{"name"?, "icon"?, "description"?, "locked"?: bool}` | `AppDetail` | Rename etc. by the owner. `locked: true` on a draft is `422 draft_cannot_lock`. Locking publishes `AppEvent::LockChanged` so open tabs and the driver's next turn see it |
-| `DELETE /apps/{id}` | `?if_draft_unused=1` optional | `204` | With the flag: refused `409 draft_in_use` once any of its conversations has a request (research D14) |
+| `PATCH /apps/{id}` | `{"name"?, "icon"?, "description"?, "locked"?: bool}` | `AppDetail` | Rename etc. by the owner. `locked: true` on a draft is `422 draft_cannot_lock`. Locking publishes `AppEvent::LockChanged` so open tabs and the driver's next turn see it; a name, icon or description change publishes `AppEvent::DetailsChanged`. `"icon": ""` takes the icon away |
+| `DELETE /apps/{id}` | `?if_draft_unused=1` optional | `200` | With the flag: refused `409 draft_in_use` once any of its conversations has a request (research D14). Publishes `AppEvent::Removed`; the name is kept and notification links into its conversations are rewritten (see Notifications) |
+| `GET /apps/{id}/removed` | | `{"name"}` | What a removed app of the caller's was called, for its conversations. `404` for a live app, another person's, or an unknown id |
 | `GET /apps/{id}/versions` | `?before&limit` | `[VersionSummary]` | |
 | `POST /apps/{id}/current` | `{"version": n}` | `AppDetail` | Rollback / forward. Data untouched (FR-017) |
 | `GET /apps/{id}/frame-ticket` | `?version` | `{"path", "expires_at"}` | `path` is `/ui-frames/{ticket}`, as for a page in a reply |
@@ -74,9 +75,14 @@ These are server-to-client and added to the existing set:
 - `app_version_saved {"app_id", "version"}` makes the open app reload its frame.
 - `app_driver_changed {"app_id", "driver"}`
 - `app_badge {"app_id", "badge"}`
+- `app_lock {"app_id", "locked"}`
+- `app_changed {"app_id"}` relays `AppEvent::DetailsChanged`: the tab reads the app again.
+- `app_removed {"app_id"}` relays `AppEvent::Removed`: the app's page says it is gone.
 
 The inbox stream also carries `app_badge` and `app_driver_changed` for rail tiles.
 
 ## Notifications
 
 No new route. A reply in an app conversation is an ordinary `chat_reply` row: `href` `/apps/{app_id}/{topic}`, title `<app name> · <conversation title>` (filled on read), audience the owner. `GET /notifications/chats` lists app conversations like any other, and `POST /notifications/chats/read` with that href marks them read when opened.
+
+Once the app is removed, its conversations are ordinary conversations of their agents: rows (old and new) link to `/{agent_id}/chat/{topic}?channel=app__{app_id}`, rows linking to the app itself are deleted, the title reads `<app name> (removed) · …`, and `GET /agents/{id}/conversations` lists them with `place: "App: <name> (removed)"` and `removed: true`. The WebUI opens such a link in the agent's ordinary chat on that channel, naming the app through `GET /apps/{id}/removed`.

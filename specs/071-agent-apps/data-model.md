@@ -66,6 +66,10 @@ running ──► ok
 
 A `running` row is the overlap lock. Startup marks leftover `running` rows `failed` with the reason `interrupted`.
 
+### `app_removed`
+
+`app_removed(app_id PK, owner_user_id, name, removed_at)`: written by `delete_app` in its transaction, so a removed app's conversations can still be named, to its owner alone. Nothing deletes these rows.
+
 ### `rail_order`
 
 | Column | Type | Notes |
@@ -113,7 +117,8 @@ Inside each app database, Vizier keeps three tables that page and driver SQL can
 
   App:  driver set ◄──► no driver   (agent deleted, access lost, or the owner clears it)
         current_version: any saved version (rollback / forward); latest_version only grows
-        removed ──► rows, blobs and database file deleted; conversations stay with their agents
+        removed ──► rows, blobs and database file deleted; the name kept in app_removed;
+                    conversations stay with their agents
 ```
 
 ## Validation rules (from the spec)

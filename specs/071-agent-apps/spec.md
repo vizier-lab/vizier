@@ -35,6 +35,10 @@ The design was drawn first (constitution: design before code), in `Vizier shell.
 - **Frame M**: the version history, opened from the header: each version with who saved it, when and its check, and Run.
 - **Frame N**: the app's data, opened from the app menu: its tables, their row counts and Download database.
 - **Frame O**: a message the page sent: the person's bubble with its attachment and a quiet "from <app>" mark.
+- **Frame P**: the app menu at the end of the header: Rename, Data (frame N), and Remove app apart. A draft's offers Remove app only.
+- **Frame Q**: renaming: the app's name and its icon, or none, which shows the first letter.
+- **Frame R**: the removal confirmation, naming what is lost.
+- **Frame S**: a removed app's conversation, opened from the conversation list into the agent's ordinary chat, with a note above the composer.
 
 The alternatives that were not chosen (apps in their own rail section, apps listed under their agent, the chat inset on the left) were removed from the file.
 

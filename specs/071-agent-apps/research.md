@@ -268,7 +268,7 @@ The server re-validates the declarations against the current version's manifest 
   - the `app`, `app_version`, `app_approval`, `app_schedule` and `app_schedule_run` rows;
   - the rail entry.
 
-  It then deletes the blobs and the database file. Its conversations stay as conversations of their agents (FR-034), shown as "App: <name> (removed)".
+  It then deletes the blobs and the database file. Its conversations stay as conversations of their agents (FR-034), shown as "App: <name> (removed)". The same transaction keeps the name (`app_removed`) and points notification links into those conversations at the agent's chat.
 - **Deleting an agent** sets `driver_agent_id = NULL` on its apps in the same transaction as the agent delete (FR-027), and records `app_driver_lost`. The agent's own conversations, the app conversations included, go with the agent as today.
 
 ## D17. Tests and the offline check
