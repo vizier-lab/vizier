@@ -35,7 +35,6 @@ fn trigger(slug: &str) -> Trigger {
         hourly_limit: Some(20),
         cooldown_secs: 0,
         triage: None,
-        destination: None,
         summary_hours: Some(5),
         last_summary_at: None,
         created_at: crate::time::now(),

@@ -12,7 +12,7 @@ import { ModelSelect } from '../screens/agents/ModelSelect'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { KindFields } from '../screens/triggers/KindFields'
 import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
-import { useDestinations, useTriggerKinds } from '../screens/triggers/useTrigger'
+import { useTriggerKinds } from '../screens/triggers/useTrigger'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
@@ -63,7 +63,6 @@ type Draft = {
     provider: string
     model: string
     calls: string
-    destination: string
     summary: string
     limited: boolean
     limit: string
@@ -85,7 +84,6 @@ function startingDraft(kinds: TriggerKind[], t: Trigger | null, asked: string | 
         provider: t?.triage?.provider ?? '',
         model: t?.triage?.model ?? '',
         calls: String(t?.triage?.calls_per_hour ?? 200),
-        destination: t?.destination ?? '',
         summary: String(t ? (t.summary_hours ?? 0) : 5),
         limited: t ? t.hourly_limit !== null : true,
         limit: String(t?.hourly_limit ?? 20),
@@ -103,7 +101,6 @@ function inputOf(d: Draft, kind: TriggerKind | undefined, saved: Record<string, 
         triage: d.triage
             ? { criteria: d.criteria.trim(), provider: d.provider || null, model: d.model || null, calls_per_hour: wholeNumber(d.calls) ?? 0 }
             : null,
-        destination: d.destination || null,
         summary_hours: Number(d.summary) || null,
         hourly_limit: d.limited ? (wholeNumber(d.limit) ?? 0) : null,
         cooldown_secs: wholeNumber(d.cooldown) ?? 0,
@@ -118,7 +115,6 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
     const fromList = useReturnTo(`/${agentId}/triggers`)
     const [params] = useSearchParams()
     const choosesModel = useSession((s) => s.user?.permissions.includes('model_override') ?? false)
-    const destinations = useDestinations(agentId)
     const creating = !trigger
     const [start] = useState(() => startingDraft(kinds, trigger, params.get('kind'), publishes))
     const [d, setDraft] = useState(start)
@@ -182,11 +178,6 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
     }
 
     const heading = (title: string) => <h2 className="border-t border-border pt-20 type-heading text-fg">{title}</h2>
-    const destinationOptions = [
-        { value: '', label: 'Only the inbox' },
-        ...destinations,
-        ...(d.destination && !destinations.some((o) => o.value === d.destination) ? [{ value: d.destination, label: 'The conversation it posts to now' }] : []),
-    ]
     const summaries = ['0', '1', '5', '12', '24', ...(['0', '1', '5', '12', '24'].includes(start.summary) ? [] : [start.summary])]
 
     return (
@@ -259,15 +250,13 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
                     )}
 
                     {heading('Results')}
-                    <div className="grid grid-cols-1 gap-16 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                        <Select label="Also post to one of your conversations" value={d.destination} options={destinationOptions} onChange={(destination) => set({ destination })} />
-                        <Select
-                            label="Quiet summary"
-                            value={d.summary}
-                            options={summaries.map((h) => ({ value: h, label: h === '0' ? 'Off' : h === '1' ? 'Every hour' : `Every ${h} hours` }))}
-                            onChange={(summary) => set({ summary })}
-                        />
-                    </div>
+                    <Select
+                        label="Quiet summary"
+                        className="max-w-364"
+                        value={d.summary}
+                        options={summaries.map((h) => ({ value: h, label: h === '0' ? 'Off' : h === '1' ? 'Every hour' : `Every ${h} hours` }))}
+                        onChange={(summary) => set({ summary })}
+                    />
 
                     {heading('Limits')}
                     <SwitchRow label="Limit runs per hour" checked={d.limited} onCheckedChange={(limited) => set({ limited })} />

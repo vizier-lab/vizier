@@ -45,7 +45,6 @@ export type Trigger = {
     hourly_limit: number | null
     cooldown_secs: number
     triage: TriageConfig | null
-    destination: string | null
     summary_hours: number | null
     created_at: string
     last_fired_at?: string | null
@@ -60,7 +59,7 @@ export type Trigger = {
 export type TriggerInput = Partial<
     Pick<
         Trigger,
-        'slug' | 'kind' | 'title' | 'instruction' | 'settings' | 'is_active' | 'overlap' | 'hourly_limit' | 'cooldown_secs' | 'triage' | 'destination' | 'summary_hours'
+        'slug' | 'kind' | 'title' | 'instruction' | 'settings' | 'is_active' | 'overlap' | 'hourly_limit' | 'cooldown_secs' | 'triage' | 'summary_hours'
     >
 >
 

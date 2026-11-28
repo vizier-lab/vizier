@@ -1,5 +1,5 @@
 import { Button, CodeBlock, Dialog, EmptyState, FilterTabs, KeyValueList, Notice, PanelHeader, ProgressBar, Skeleton, Switch } from '@vizier/design'
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import {
@@ -17,10 +17,10 @@ import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
 import { FadeRule } from '../screens/shared/SideCard'
-import { Events, Runs } from '../screens/triggers/Activity'
+import { Events, RunList, RunReport, useRuns } from '../screens/triggers/Activity'
 import { SecretDialog, webhookAddress } from '../screens/triggers/SecretDialog'
 import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
-import { useDestinations, useTriggerKinds } from '../screens/triggers/useTrigger'
+import { useTriggerKinds } from '../screens/triggers/useTrigger'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
@@ -33,7 +33,7 @@ export default function TriggerRoute() {
 
 const reason = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : undefined)
 
-/** One trigger: what happened to its events, and what it is set to do. */
+/** One trigger: what its runs reported, with those runs and what it is set to do beside. */
 function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     const navigate = useNavigate()
     const carry = useCarry()
@@ -44,6 +44,8 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     const publishes = !!agent && canPublishWebhooks(agent)
     const version = useTriggers((s) => s.version[agentId] ?? 0)
     const kinds = useTriggerKinds()
+    const runs = useRuns(agentId, slug, version)
+    const reportRef = useRef<HTMLDivElement>(null)
 
     const [trigger, setTrigger] = useState<Trigger | null>(null)
     const [missing, setMissing] = useState(false)
@@ -107,9 +109,16 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     const locked = !!kind?.public && !publishes
     const needsModel = waiting && !!t.triage && !(t.triage.provider && t.triage.model)
     const run = Number(params.get('run')) || null
-    // A webhook is read by its events, which say why each did or didn't run.
-    const tab = params.get('tab') ?? (run ? 'runs' : t.address_path ? 'events' : 'runs')
+    const tab = params.get('tab') === 'events' ? 'events' : 'report'
+    // The report being read: the run asked for, else the latest.
+    const latestRun = runs.items?.[0]?.id ?? null
+    const open = run ?? latestRun
     const show = (next: Record<string, string>) => setParams(next, { replace: true })
+    const read = (id: number) => {
+        show({ run: String(id) })
+        // On a phone the runs are below the report.
+        reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
 
     const test = () => act('test', "Couldn't test it", async () => setOutcome(await testTrigger(agentId, slug)))
     const toggle = (on: boolean) => act('active', "Couldn't change the trigger", async () => void (await updateTrigger(agentId, slug, { is_active: on })))
@@ -148,7 +157,21 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                 )
             }
         >
-            <Panes paneWidth={360} paneLabel="Settings" pane={<Settings trigger={t} kind={kind} manages={manages} publishes={publishes} onReplaceSecret={() => setConfirm('secret')} />}>
+            <Panes
+                paneWidth={360}
+                paneLabel="Runs and settings"
+                pane={
+                    <>
+                        {!waiting && (
+                            <>
+                                <RunList runs={runs} selected={tab === 'report' ? open : null} onSelect={read} />
+                                <FadeRule />
+                            </>
+                        )}
+                        <Settings trigger={t} kind={kind} manages={manages} publishes={publishes} onReplaceSecret={() => setConfirm('secret')} />
+                    </>
+                }
+            >
                 {waiting && (
                     <Notice tone="retrying" icon="alert" title="This trigger does nothing until a person approves it">
                         {'agent' in t.requester ? 'The agent set it up on its own.' : 'The agent set it up.'} It was created {relativeTime(t.created_at)}. Read what it does before you approve: its runs use the agent’s tools.
@@ -188,23 +211,27 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                 <Script trigger={t} kind={kind} editable={waiting && manages} busy={busy} onTest={() => void test()} first={waiting} />
 
                 {!waiting && (
-                    <>
+                    <div ref={reportRef} className="flex scroll-mt-24 flex-col gap-16">
                         <FilterTabs
                             aria-label="What happened"
                             className="self-start"
                             value={tab}
-                            onChange={(v) => show({ tab: v })}
+                            onChange={(v) => show(v === 'events' ? { tab: v } : {})}
                             options={[
-                                { value: 'runs', label: 'Runs' },
+                                { value: 'report', label: 'Report' },
                                 { value: 'events', label: 'Events' },
                             ]}
                         />
                         {tab === 'events' ? (
-                            <Events agentId={agentId} slug={slug} version={version} onRun={(id) => show({ run: String(id) })} />
+                            <Events agentId={agentId} slug={slug} version={version} onRun={read} />
+                        ) : open !== null ? (
+                            <RunReport agentId={agentId} slug={slug} id={open} latest={open === latestRun} version={version} />
+                        ) : !runs.items ? (
+                            <Skeleton lines={6} />
                         ) : (
-                            <Runs agentId={agentId} slug={slug} version={version} selected={run} onSelect={(id) => show({ run: String(id) })} />
+                            <EmptyState kind="empty" icon="zap" title="Hasn’t run yet" message="What the agent reports will be here." />
                         )}
-                    </>
+                    </div>
                 )}
             </Panes>
 
@@ -320,7 +347,6 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
 
 function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { trigger: Trigger; kind?: TriggerKind; manages: boolean; publishes: boolean; onReplaceSecret: () => void }) {
     const me = useSession((s) => s.user?.user_id)
-    const destinations = useDestinations(t.agent_id)
     const fields = kind?.listing.fields ?? []
     // The kind's own settings that say something: code is shown elsewhere.
     const rows = fields.flatMap((f) => {
@@ -387,7 +413,6 @@ function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { t
                 <KeyValueList
                     items={[
                         { label: 'Inbox', value: !t.delivers_to ? 'the agent’s owner' : t.delivers_to === me ? 'you' : 'whoever set it up' },
-                        ...(t.destination ? [{ label: 'Also', value: destinations.find((d) => d.value === t.destination)?.label ?? 'a conversation of theirs' }] : []),
                         { label: 'Quiet summary', value: t.summary_hours ? `every ${t.summary_hours} h` : 'off' },
                     ]}
                 />

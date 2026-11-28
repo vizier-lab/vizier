@@ -196,14 +196,9 @@ async fn an_oversized_body_is_refused_as_too_large_only_after_the_secret() {
     }
 }
 
-/// FR-042 and FR-046: triage is saved only with a model, a destination only when it is the
-/// person's own conversation, and the events are readable by those who may view.
+/// FR-042: triage is saved only with a model, and the events are readable by those who may view.
 #[tokio::test]
-async fn triage_needs_a_model_and_a_destination_must_be_the_persons_own() {
-    use vizier_core::{
-        schema::{VizierChannelId, VizierSessionDetail},
-        storage::session::SessionStorage,
-    };
+async fn triage_needs_a_model_and_events_are_for_those_who_may_view() {
     let env = env().await;
     let alice = format!("Bearer {}", env.alice);
     let bob = format!("Bearer {}", env.bob);
@@ -212,25 +207,7 @@ async fn triage_needs_a_model_and_a_destination_must_be_the_persons_own() {
     let (status, out) = call(&env.router, "POST", "/agents/agent-a/triggers", Some(&alice), Some(body)).await;
     assert_eq!(status, 400, "{out}");
 
-    let storage = env.runtime.deps().storage.clone();
-    for (user, topic) in [("alice", "mine"), ("bob", "theirs")] {
-        storage
-            .save_session_detail(VizierSessionDetail {
-                agent_id: "agent-a".into(),
-                channel: VizierChannelId::HTTP(user.into(), vizier_core::agents::tools::webui_channel().into()),
-                topic: Some(topic.into()),
-                title: "T".into(),
-                is_thinking: false,
-            })
-            .await
-            .unwrap();
-    }
-    let mut body = webhook_body();
-    body["destination"] = json!("webui:theirs");
-    let (status, out) = call(&env.router, "POST", "/agents/agent-a/triggers", Some(&alice), Some(body.clone())).await;
-    assert_eq!(status, 400, "{out}");
-    body["destination"] = json!("webui:mine");
-    let (status, created) = call(&env.router, "POST", "/agents/agent-a/triggers", Some(&alice), Some(body)).await;
+    let (status, created) = call(&env.router, "POST", "/agents/agent-a/triggers", Some(&alice), Some(webhook_body())).await;
     assert_eq!(status, 201, "{created}");
 
     let update = json!({ "triage": { "criteria": "only master", "calls_per_hour": 10 } });

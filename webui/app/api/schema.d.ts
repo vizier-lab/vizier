@@ -7091,8 +7091,6 @@ export interface components {
              *     created. `None` means the agent's owner.
              */
             delivers_to?: string | null;
-            /** @description A conversation reference the reply also goes to (FR-046). */
-            destination?: string | null;
             /**
              * Format: int32
              * @description Runs per hour; `None` is no limit (FR-016).
@@ -7155,7 +7153,6 @@ export interface components {
         TriggerInput: {
             /** Format: int32 */
             cooldown_secs?: number | null;
-            destination?: string | null;
             /**
              * Format: int32
              * @description `null` switches the limit off.

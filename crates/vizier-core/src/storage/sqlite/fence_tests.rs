@@ -789,7 +789,6 @@ async fn stale_trigger_write_refused() {
         hourly_limit: None,
         cooldown_secs: 0,
         triage: None,
-        destination: None,
         summary_hours: None,
         last_summary_at: None,
         created_at: now,

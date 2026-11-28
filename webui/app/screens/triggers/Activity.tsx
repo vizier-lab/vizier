@@ -74,71 +74,78 @@ export function Events({ agentId, slug, version, onRun }: { agentId: string; slu
     )
 }
 
-export function Runs({ agentId, slug, version, selected, onSelect }: { agentId: string; slug: string; version: number; selected: number | null; onSelect: (id: number) => void }) {
+/** A trigger's runs, newest first. */
+export function useRuns(agentId: string, slug: string, version: number) {
     const load = useCallback((before?: TriggerRun) => triggerRuns(agentId, slug, before), [agentId, slug])
-    const { items, more, loading, next } = usePages(load, version)
-    const open = selected ?? items?.[0]?.id ?? null
+    return usePages(load, version)
+}
+
+/** The runs beside the report: each one opens what it reported. */
+export function RunList({ runs, selected, onSelect }: { runs: ReturnType<typeof useRuns>; selected: number | null; onSelect: (id: number) => void }) {
+    const { items, more, loading, next } = runs
+    return (
+        <section className="flex flex-col gap-8">
+            <PanelHeader title="Runs" meta={items?.length ? `${items.length}${more ? '+' : ''}` : undefined} level={3} />
+            {!items && <Skeleton lines={4} />}
+            {items?.length === 0 && <p className="type-small text-faint">It hasn’t run yet. Each run is listed here with what the agent reported.</p>}
+            <div className="flex flex-col gap-2">
+                {items?.map((r) => (
+                    <RunRow key={r.id} time={absoluteTime(r.started_at)} state={RUN_STATES[r.state]} duration={ran(r)} selected={selected === r.id} onSelect={() => onSelect(r.id)} />
+                ))}
+            </div>
+            {more && <LoadMore label="Load older" loading={loading} onLoad={next} />}
+        </section>
+    )
+}
+
+/** What one run reported, and the events it was given. */
+export function RunReport({ agentId, slug, id, latest, version }: { agentId: string; slug: string; id: number; latest: boolean; version: number }) {
     const [detail, setDetail] = useState<TriggerRunDetail | null | undefined>(undefined)
+    useEffect(() => setDetail(undefined), [id])
+    // A newer version reads the run again without blanking what is shown.
     useEffect(() => {
-        if (open === null) return
         let live = true
-        setDetail(undefined)
-        triggerRun(agentId, slug, open)
+        triggerRun(agentId, slug, id)
             .then((d) => live && setDetail(d))
             .catch(() => live && setDetail(null))
         return () => {
             live = false
         }
-    }, [agentId, slug, open, version])
+    }, [agentId, slug, id, version])
 
-    if (!items) return <Skeleton lines={5} />
-    if (items.length === 0 && open === null) return <EmptyState kind="empty" icon="zap" title="Hasn’t run yet" message="Each run is listed here with what the agent answered." />
-    const reply = detail ? [...detail.history].reverse().find((h) => h.content.Response && replyText(h.content.Response.content)) : undefined
+    if (detail === undefined) return <Skeleton lines={6} />
+    if (detail === null) return <EmptyState kind="error" title="This run isn’t there" message="It may belong to a trigger that was deleted." />
+    const { run, events, history } = detail
+    const reply = [...history].reverse().find((h) => h.content.Response && replyText(h.content.Response.content))
     const answer = reply ? replyText(reply.content.Response!.content) : null
     return (
-        <div className="flex flex-col gap-16 xl:flex-row xl:items-start">
-            <div className="flex shrink-0 flex-col gap-2 xl:w-320">
-                {items.map((r) => (
-                    <RunRow key={r.id} time={absoluteTime(r.started_at)} state={RUN_STATES[r.state]} duration={ran(r)} selected={open === r.id} onSelect={() => onSelect(r.id)} />
-                ))}
-                {more && <LoadMore label="Load older" loading={loading} onLoad={next} />}
+        <section aria-label="Report" className="flex max-w-[72ch] flex-col gap-12">
+            <div className="flex flex-wrap items-center gap-12">
+                <PanelHeader title={latest ? 'Latest report' : `Report of run #${run.id}`} level={2} className="flex-1" />
+                <Status state={RUN_STATES[run.state]} label={runLabel(run)} font="sans" detail={`${absoluteTime(run.started_at)} · ${ran(run)}`} />
             </div>
-            <section aria-label="Run" className="flex min-w-0 flex-1 flex-col gap-12">
-                {detail === undefined ? (
-                    <Skeleton lines={4} />
-                ) : detail === null ? (
-                    <EmptyState kind="error" title="This run isn’t there" message="It may belong to a trigger that was deleted." />
-                ) : (
-                    <>
-                        <div className="flex flex-wrap items-center gap-12">
-                            <PanelHeader title={`Run #${detail.run.id}`} level={2} className="flex-1" />
-                            <Status state={RUN_STATES[detail.run.state]} label={runLabel(detail.run)} font="sans" detail={`${absoluteTime(detail.run.started_at)} · ${ran(detail.run)}`} />
-                        </div>
-                        {detail.run.quiet_note ? (
-                            <p className="type-ui-para text-muted">{detail.run.quiet_note}</p>
-                        ) : answer ? (
-                            <Markdown size="document" entities={agentId}>{answer}</Markdown>
-                        ) : (
-                            <p className="type-small text-muted">{detail.run.state === 'running' ? 'It is working.' : 'This run answered nothing.'}</p>
-                        )}
-                        {detail.run.delivered_at && <p className="type-small text-faint">Delivered {absoluteTime(detail.run.delivered_at)}</p>}
-                        <PanelHeader title="Events it was given" level={3} meta={`${detail.events.length}`} />
-                        <ul className="flex flex-col gap-8">
-                            {detail.events.map((e) => (
-                                <li key={e.id} className="flex min-w-0 flex-col gap-2">
-                                    <span className="type-small text-soft">
-                                        {absoluteTime(e.received_at)}
-                                        {(e.untriaged || e.reason) && ` · ${eventReason(e)}`}
-                                    </span>
-                                    <span className="type-mono-xs break-words text-faint">{payloadLine(e.payload)}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </>
-                )}
-            </section>
-        </div>
+            {run.quiet_note ? (
+                <p className="type-ui-para text-muted">{run.quiet_note}</p>
+            ) : answer ? (
+                <Markdown size="document" entities={agentId}>{answer}</Markdown>
+            ) : (
+                <p className="type-small text-muted">{run.state === 'running' ? 'It is working.' : 'This run reported nothing.'}</p>
+            )}
+            {run.delivered_at && <p className="type-small text-faint">Delivered {absoluteTime(run.delivered_at)}</p>}
+            <div className="flex flex-col gap-8 border-t border-border pt-16">
+                <PanelHeader title="Events it was given" level={3} meta={`${events.length}`} />
+                <ul className="flex flex-col gap-8">
+                    {events.map((e) => (
+                        <li key={e.id} className="flex min-w-0 flex-col gap-2">
+                            <span className="type-small text-soft">
+                                {absoluteTime(e.received_at)}
+                                {(e.untriaged || e.reason) && ` · ${eventReason(e)}`}
+                            </span>
+                            <span className="type-mono-xs break-words text-faint">{payloadLine(e.payload)}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </section>
     )
 }
-
-

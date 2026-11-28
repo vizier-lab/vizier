@@ -323,7 +323,6 @@ impl CreateTrigger {
                 model: None,
                 calls_per_hour: crate::schema::trigger::DEFAULT_TRIAGE_CALLS_PER_HOUR,
             }),
-            destination: None,
             summary_hours: Some(crate::schema::trigger::DEFAULT_SUMMARY_HOURS),
             last_summary_at: None,
             created_at: crate::time::now(),

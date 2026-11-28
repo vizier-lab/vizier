@@ -6,7 +6,7 @@ const now = Date.parse('2026-01-02T12:00:00Z')
 const trigger = (patch: Partial<Trigger> = {}): Trigger => ({
     id: 'trg', agent_id: 'a', slug: 'ci', kind: 'webhook', title: 'CI failures', instruction: 'Tell me',
     settings: {}, requester: { user: 'admin' }, is_active: true, overlap: 'wait',
-    hourly_limit: 20, cooldown_secs: 0, triage: null, destination: null, summary_hours: 5,
+    hourly_limit: 20, cooldown_secs: 0, triage: null, summary_hours: 5,
     created_at: '2026-01-01T00:00:00Z', runs_last_hour: 0, needs_person: false, ...patch,
 })
 const health = { failures: 0, last_check_at: '2026-01-02T11:59:00Z' }

@@ -9,29 +9,6 @@ use crate::{
 
 use super::{access, run_session};
 
-/// A destination's conversation: one of the recipient's own WebUI conversations, by topic id
-/// (FR-046). `None` when the recipient or the conversation is gone, or the reference is not one.
-async fn destination_session(
-    deps: &VizierDependencies,
-    trigger: &Trigger,
-    recipient: &str,
-) -> Option<crate::schema::VizierSession> {
-    use crate::storage::session::SessionStorage;
-    let topic = trigger.destination.as_deref()?.strip_prefix("webui:")?.to_string();
-    let user = deps.storage.get_user_by_id(recipient).await.ok().flatten()?;
-    let session = crate::schema::VizierSession(
-        trigger.agent_id.clone(),
-        crate::schema::VizierChannelId::HTTP(user.username, crate::agents::tools::webui_channel().to_string()),
-        Some(topic),
-    );
-    deps.storage
-        .get_session_detail_by_topic(trigger.agent_id.clone(), session.1.clone(), session.2.clone())
-        .await
-        .ok()
-        .flatten()?;
-    Some(session)
-}
-
 /// The person results go to: the one who set the trigger up while they may still view it, else
 /// the agent's owner. `None` when there is nobody, in which case nothing is delivered, since a row
 /// without an audience would show to everyone who can see the agent.
@@ -63,42 +40,6 @@ pub(super) async fn deliver(deps: &VizierDependencies, trigger: &Trigger, run: &
         tracing::warn!(trigger = %trigger.slug, "a trigger result has nobody to go to; it stays in its run");
         return;
     };
-    // The conversation copy, when the trigger names one; a failed send is reported once, and the
-    // inbox copy below is made either way.
-    if trigger.destination.is_some() {
-        let posted = match destination_session(deps, trigger, &audience).await {
-            Some(session) => {
-                let response = crate::schema::VizierResponse {
-                    timestamp: crate::time::now(),
-                    content: crate::schema::VizierResponseContent::Message {
-                        content: format!("**Trigger \u{201c}{}\u{201d}**\n\n{reply}", trigger.title),
-                        stats: None,
-                    },
-                    ..Default::default()
-                };
-                crate::agents::steps::record_step(
-                    &deps.storage,
-                    &deps.transport,
-                    &session,
-                    crate::schema::SessionHistoryContent::Response(response),
-                )
-                .await
-                .is_some()
-            }
-            None => false,
-        };
-        if !posted {
-            notice(
-                deps,
-                trigger,
-                "destination_failed",
-                format!("Trigger \u{201c}{}\u{201d}: its conversation could not be reached", trigger.title),
-                Some("The result is in your inbox and in the run.".into()),
-                NotificationTone::Failed,
-            )
-            .await;
-        }
-    }
     deps.notifications
         .trigger_result(
             &trigger.agent_id,

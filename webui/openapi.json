@@ -27014,13 +27014,6 @@
             ],
             "description": "The person results and notices go to (FR-046): a user id, resolved when the trigger is\ncreated. `None` means the agent's owner."
           },
-          "destination": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "A conversation reference the reply also goes to (FR-046)."
-          },
           "hourly_limit": {
             "type": [
               "integer",
@@ -27181,12 +27174,6 @@
             ],
             "format": "int32",
             "minimum": 0
-          },
-          "destination": {
-            "type": [
-              "string",
-              "null"
-            ]
           },
           "hourly_limit": {
             "type": [

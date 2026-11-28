@@ -94,8 +94,6 @@ pub struct TriggerInput {
     #[serde(default, deserialize_with = "double_option")]
     pub triage: Option<Option<TriageConfig>>,
     #[serde(default, deserialize_with = "double_option")]
-    pub destination: Option<Option<String>>,
-    #[serde(default, deserialize_with = "double_option")]
     pub summary_hours: Option<Option<u32>>,
 }
 
@@ -213,28 +211,6 @@ async fn find(s: &Services, agent_id: &str, slug: &str) -> Result<Trigger, Servi
         .await
         .map_err(internal)?
         .ok_or_else(|| ServiceError::NotFound(format!("trigger {slug} not found")))
-}
-
-/// A destination must be one of the setting person's own WebUI conversations, named
-/// `webui:<topic id>` (FR-046).
-async fn check_destination(deps: &VizierDependencies, trigger: &Trigger, username: &str) -> Result<(), ServiceError> {
-    use crate::storage::session::SessionStorage;
-    let Some(destination) = &trigger.destination else {
-        return Ok(());
-    };
-    let Some(topic) = destination.strip_prefix("webui:") else {
-        return Err(ServiceError::invalid("a destination is one of your WebUI conversations: webui:<topic id>"));
-    };
-    let channel = crate::schema::VizierChannelId::HTTP(username.to_string(), crate::agents::tools::webui_channel().to_string());
-    let known = deps
-        .storage
-        .get_session_detail_by_topic(trigger.agent_id.clone(), channel, Some(topic.to_string()))
-        .await
-        .map_err(internal)?;
-    match known {
-        Some(_) => Ok(()),
-        None => Err(ServiceError::invalid("that conversation is not one of yours")),
-    }
 }
 
 /// A kind an addon contributed is usable only while the addon is on the agent (FR-005).
@@ -389,7 +365,6 @@ pub async fn create(
         hourly_limit: input.hourly_limit.unwrap_or(Some(DEFAULT_HOURLY_LIMIT)),
         cooldown_secs: input.cooldown_secs.unwrap_or(0),
         triage,
-        destination: input.destination.clone().flatten(),
         summary_hours: input.summary_hours.unwrap_or(Some(DEFAULT_SUMMARY_HOURS)),
         last_summary_at: None,
         created_at: crate::time::now(),
@@ -397,7 +372,6 @@ pub async fn create(
     };
     check(kind.as_ref(), &trigger)?;
     require_triage_model(&trigger)?;
-    check_destination(deps, &trigger, &who.username).await?;
     if existing.iter().any(|t| t.slug == trigger.slug) {
         return Err(ServiceError::Conflict {
             message: format!("a trigger named '{}' already exists on this agent", trigger.slug),
@@ -468,18 +442,12 @@ pub async fn update(
         trigger.triage = triage;
         trigger.needs_attention = None;
     }
-    if let Some(destination) = input.destination.clone() {
-        trigger.destination = destination;
-    }
     if let Some(hours) = input.summary_hours {
         trigger.summary_hours = hours;
     }
     check(kind.as_ref(), &trigger)?;
     if triage_changed {
         require_triage_model(&trigger)?;
-    }
-    if input.destination.is_some() {
-        check_destination(deps, &trigger, &who.username).await?;
     }
     if trigger.slug != slug && deps.storage.get_trigger(agent_id, &trigger.slug).await.map_err(internal)?.is_some() {
         return Err(ServiceError::Conflict {

@@ -182,7 +182,6 @@ fn webhook(owner: &str, token: &str) -> Trigger {
         hourly_limit: Some(20),
         cooldown_secs: 0,
         triage: None,
-        destination: None,
         summary_hours: None,
         last_summary_at: None,
         created_at: vizier_core::time::now(),
@@ -530,43 +529,6 @@ async fn a_telegram_message_acts_for_the_linked_person_never_for_a_typed_id() {
     chat(&runtime, &session, &create).await;
     let trigger = deps.storage.get_trigger("plug", "watch").await.unwrap().expect("the trigger");
     assert_eq!(trigger.delivers_to.as_deref(), Some(owner.as_str()));
-    runtime.shutdown().await.unwrap();
-}
-
-/// FR-046: with a destination, the reply also lands in the setter's own WebUI conversation.
-#[tokio::test(flavor = "multi_thread")]
-async fn a_result_also_lands_in_the_conversation_the_trigger_names() {
-    use vizier_core::{schema::VizierSessionDetail, storage::session::SessionStorage};
-    let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
-    let deps = runtime.deps();
-    let channel = VizierChannelId::HTTP("owner".into(), vizier_core::agents::tools::webui_channel().into());
-    deps.storage
-        .save_session_detail(VizierSessionDetail {
-            agent_id: "plug".into(),
-            channel: channel.clone(),
-            topic: Some("inbox1".into()),
-            title: "Alerts".into(),
-            is_thinking: false,
-        })
-        .await
-        .unwrap();
-    let mut trigger = webhook(&owner, "tok");
-    trigger.destination = Some("webui:inbox1".into());
-    deps.storage.create_trigger(&trigger).await.unwrap();
-    let intake = WebhookKind.receive(&trigger, &push("tok", r#"{"ref":"refs/heads/master"}"#)).unwrap();
-    triggers::accept(deps, &trigger, intake, None).await.unwrap();
-
-    let conversation = VizierSession("plug".into(), channel, Some("inbox1".into()));
-    eventually(30, || async {
-        deps.storage
-            .list_session_history(conversation.clone(), None, None, None)
-            .await
-            .unwrap()
-            .iter()
-            .any(|h| matches!(&h.content, SessionHistoryContent::Response(r)
-                if matches!(&r.content, VizierResponseContent::Message { content, .. } if content.contains("Trigger \u{201c}CI\u{201d}"))))
-    })
-    .await;
     runtime.shutdown().await.unwrap();
 }
 

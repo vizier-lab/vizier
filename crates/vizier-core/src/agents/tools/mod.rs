@@ -100,11 +100,6 @@ pub mod turn_source;
 mod vector_memory;
 mod webui;
 
-/// The channel id WebUI conversations are on (`webui_send_message`'s), for code outside the tools.
-pub fn webui_channel() -> &'static str {
-    webui::WEBUI_CHANNEL
-}
-
 pub type VizierToolDef = Arc<Box<dyn VizierToolDyn + Send + Sync + 'static>>;
 
 /// What a script-callable tool is for, so an agent can list one area at a time

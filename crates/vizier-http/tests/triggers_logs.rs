@@ -71,7 +71,6 @@ async fn a_webhook_secret_never_reaches_logs_or_spans() {
             hourly_limit: Some(20),
             cooldown_secs: 0,
             triage: None,
-            destination: None,
             summary_hours: None,
             last_summary_at: None,
             created_at: vizier_core::time::now(),

@@ -130,9 +130,6 @@ pub struct Trigger {
     pub cooldown_secs: u32,
     #[serde(default)]
     pub triage: Option<TriageConfig>,
-    /// A conversation reference the reply also goes to (FR-046).
-    #[serde(default)]
-    pub destination: Option<String>,
     /// Hours per summary; `None` is off (FR-050).
     #[serde(default)]
     pub summary_hours: Option<u32>,
