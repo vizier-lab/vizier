@@ -313,6 +313,7 @@ impl VizierAgent {
         );
         let timeout = std::time::Duration::from_secs(check.timeout_secs.max(1));
         let ctx = ToolContext {
+            direct_message: None,
             loaded_images: Default::default(),
             session,
             pending_attachments: Arc::new(Mutex::new(vec![])),
@@ -845,6 +846,7 @@ impl VizierAgent {
         // built before the client tools because naming them reads the turn's catalogue, and the
         // catalogue is what the availability rule filters (R1).
         let mut ctx = ToolContext {
+            direct_message: crate::agents::tools::DirectMessage::of(&req),
             loaded_images: Default::default(),
             session: session.clone(),
             pending_attachments: Arc::new(Mutex::new(vec![])),
@@ -2152,6 +2154,7 @@ impl VizierAgent {
         );
 
         let ctx = ToolContext {
+            direct_message: None,
             loaded_images: Default::default(),
             client: None,
             questions: crate::questions::QuestionsHandle::new(deps.questions.clone()),

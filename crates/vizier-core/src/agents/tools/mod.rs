@@ -385,9 +385,34 @@ pub struct ToolContext {
     /// onto its requests (`VizierRequest.parent_detached_id`), so a script launched by a
     /// sub-agent records its parent and a cancel cascades to it.
     pub parent_detached_id: Option<String>,
+    /// Set when this turn answers a direct message on a chat platform
+    /// (`specs/071-triggers` FR-041); `None` in a group and on every other turn.
+    pub direct_message: Option<DirectMessage>,
     /// The agent's custom tools for this turn (`specs/061-agent-custom-tools`): the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
+}
+
+/// A chat platform's direct message, as its channel reader stamped it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DirectMessage {
+    /// The sender's platform id, only when they proved the account is theirs
+    /// (`specs/069-platform-account-linking`).
+    pub verified_sender: Option<String>,
+}
+
+impl DirectMessage {
+    /// Read off a request. `verified` and the metadata are the reader's own words: a client's
+    /// are cleared on receipt, and only a platform conversation is asked.
+    pub fn of(request: &crate::schema::VizierRequest) -> Option<Self> {
+        if request.metadata.get("is_dm")?.as_bool() != Some(true) {
+            return None;
+        }
+        let verified_sender = (request.verified == Some(true))
+            .then(|| request.metadata.get("platform_user_id")?.as_str().map(str::to_string))
+            .flatten();
+        Some(Self { verified_sender })
+    }
 }
 
 impl ToolContext {
@@ -1777,6 +1802,7 @@ pub(crate) mod tests_support {
     /// A plain turn's context on `session`: depth 0, nothing attached, no client.
     pub(crate) fn context(session: VizierSession) -> ToolContext {
         ToolContext {
+            direct_message: None,
             session,
             pending_attachments: Default::default(),
             hooks: None,
@@ -2702,6 +2728,7 @@ mod tests {
 
     fn ctx(client: Option<Arc<crate::agents::client::ClientTools>>) -> ToolContext {
         ToolContext {
+            direct_message: None,
             session: VizierSession("a".into(), crate::schema::VizierChannelId::System, None),
             pending_attachments: Default::default(),
             hooks: None,
@@ -2814,6 +2841,7 @@ mod tests {
 
         let source = chat.session.clone();
         let dream = ToolContext {
+            direct_message: None,
             session: VizierSession(
                 "a".into(),
                 crate::schema::VizierChannelId::Dream(

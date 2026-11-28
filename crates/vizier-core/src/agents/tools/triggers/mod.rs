@@ -80,7 +80,7 @@ use serde_json::{Value, json};
 use crate::{
     access::Caller,
     dependencies::VizierDependencies,
-    schema::{AgentConfig, ChannelPlatform, OverlapPolicy, Requester, TriageConfig, Trigger, VizierChannelId},
+    schema::{AgentConfig, OverlapPolicy, Requester, TriageConfig, Trigger, VizierChannelId},
     storage::{agent::AgentStorage, platform_link::PlatformLinkStorage, user::UserStorage},
     triggers::access as perms,
 };
@@ -100,7 +100,8 @@ impl Person {
 }
 
 /// Whether the trigger tools are offered here: never in a trigger run, a worker, a consultation
-/// or a Discord or Telegram group; in a dream only the run readers (FR-032, FR-034, FR-041).
+/// or anywhere on a chat platform but a direct message, whichever the platform; in a dream only
+/// the run readers (FR-032, FR-034, FR-041).
 fn may_manage_here(ctx: &ToolContext) -> bool {
     ctx.subagent_depth == 0
         && !ctx.session.is_trigger_run()
@@ -110,30 +111,28 @@ fn may_manage_here(ctx: &ToolContext) -> bool {
                 | VizierChannelId::Subagent
                 | VizierChannelId::Consultation(_)
                 | VizierChannelId::Workspace(_)
-                | VizierChannelId::DiscordChanel(_)
         )
-        // A Telegram group's id is negative; a direct message's is the person's own id.
-        && !matches!(ctx.session.1, VizierChannelId::TelegramChannel(id) if id < 0)
+        && (ctx.session.1.platform().is_none() || ctx.direct_message.is_some())
 }
 
 /// The person behind this turn: the one in a WebUI or project chat, the one who linked the account
-/// a Telegram direct message comes from (`/connect`, spec 069), or the agent's owner in a scheduled
-/// run. `None` when nobody can be named.
+/// a direct message comes from (`/connect`, spec 069), or the agent's owner in a scheduled run.
+/// `None` when nobody can be named.
 pub async fn person(deps: &VizierDependencies, ctx: &ToolContext) -> Option<Person> {
     let user = match &ctx.session.1 {
         VizierChannelId::HTTP(..) | VizierChannelId::Project(..) => {
             deps.storage.get_user(ctx.session.1.web_user()?).await.ok().flatten()?
         }
-        // A direct message's channel id is the sender's own account id.
-        VizierChannelId::TelegramChannel(id) if *id > 0 => {
-            let link = deps.storage.find_link(ChannelPlatform::Telegram, &id.to_string()).await.ok().flatten()?;
-            deps.storage.get_user_by_id(&link.user_id).await.ok().flatten()?
-        }
         VizierChannelId::Task(..) => {
             let owner = deps.storage.get_agent(&ctx.session.0).await.ok().flatten()?.owner_id?;
             deps.storage.get_user_by_id(&owner).await.ok().flatten()?
         }
-        _ => return None,
+        channel => {
+            let platform = channel.platform()?;
+            let sender = ctx.direct_message.as_ref()?.verified_sender.as_deref()?;
+            let link = deps.storage.find_link(platform, sender).await.ok().flatten()?;
+            deps.storage.get_user_by_id(&link.user_id).await.ok().flatten()?
+        }
     };
     let role = deps.storage.get_role(&user.role_id).await.ok().flatten()?;
     Some(Person {

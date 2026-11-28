@@ -734,6 +734,7 @@ async fn refresh_session_detail(
         request_prompt
     );
     let ctx = ToolContext {
+        direct_message: None,
         loaded_images: Default::default(),
         client: None,
         questions: crate::questions::QuestionsHandle::new(
@@ -1227,6 +1228,7 @@ async fn run_checkpoint(
     let messages = history_entries_to_messages(&history);
     let reactions = crate::agents::agent::system_prompt::reactions::reaction_digest(&history, 0);
     let ctx = ToolContext {
+        direct_message: None,
         loaded_images: Default::default(),
         client: None,
         questions: crate::questions::QuestionsHandle::new(

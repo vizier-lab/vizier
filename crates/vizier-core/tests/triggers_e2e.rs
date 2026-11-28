@@ -482,10 +482,35 @@ async fn an_agent_creates_a_trigger_only_as_far_as_its_person_may_and_it_waits_f
     runtime.shutdown().await.unwrap();
 }
 
-/// FR-041 and spec 069: in a Telegram direct message the person is the one who linked that account.
-/// An id typed into a profile names nobody.
+/// A chat message as a platform's reader stamps it: whether it is direct, the sender's account id,
+/// and whether they proved it theirs.
+async fn platform_chat(runtime: &VizierRuntime, session: &VizierSession, text: &str, direct: bool, verified: bool) -> String {
+    let (tx, rx) = runtime.transport().reply_channel().await.unwrap();
+    let request = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "owner".into(),
+        content: VizierRequestContent::Chat(text.into()),
+        metadata: serde_json::json!({ "is_dm": direct, "platform_user_id": "4242" }),
+        verified: Some(verified),
+        ..Default::default()
+    };
+    runtime.transport().send_request(session.clone(), request, Some(tx)).await.unwrap();
+    tokio::time::timeout(TIMEOUT, async {
+        while let Ok(response) = rx.recv_async().await {
+            if let VizierResponseContent::Message { content, .. } = response.content {
+                return content;
+            }
+        }
+        panic!("no reply");
+    })
+    .await
+    .unwrap()
+}
+
+/// FR-041 and spec 069: on every chat platform alike, a direct message acts for whoever linked the
+/// sending account. A group reaches no trigger tool, and an id typed into a profile names nobody.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_telegram_message_acts_for_the_linked_person_never_for_a_typed_id() {
+async fn a_direct_message_on_any_platform_acts_for_the_linked_person_and_a_group_never_does() {
     use vizier_core::{
         platform_links::PlatformPerson, schema::ChannelPlatform,
         storage::platform_link::PlatformLinkStorage,
@@ -499,7 +524,7 @@ async fn a_telegram_message_acts_for_the_linked_person_never_for_a_typed_id() {
     deps.storage.update_role(&role.role_id, &role.name, permissions).await.unwrap();
     let profile = vizier_core::storage::user::UserProfile {
         user_id: owner.clone(),
-        discord_id: None,
+        discord_id: Some("4242".into()),
         discord_username: None,
         telegram_id: Some("4242".into()),
         telegram_username: None,
@@ -507,28 +532,35 @@ async fn a_telegram_message_acts_for_the_linked_person_never_for_a_typed_id() {
     };
     deps.storage.upsert_user_profile(&owner, &profile).await.unwrap();
 
-    let session = VizierSession("plug".into(), VizierChannelId::TelegramChannel(4242), None);
-    let create = serde_json::json!({ "tool": "execute_python", "arguments": {
-        "intent": "create a monitor",
-        "code": "create_trigger(slug=\"watch\", kind=\"monitor\", title=\"Watch\", instruction=\"Tell me\", settings={\"script\": \"None\"}, on_own_initiative=False)",
-    }})
-    .to_string();
-    let refused = chat(&runtime, &session, &create).await;
-    assert!(refused.contains("no_person"), "{refused}");
-    assert!(deps.storage.get_trigger("plug", "watch").await.unwrap().is_none());
+    for (platform, slug, direct, group) in [
+        (ChannelPlatform::Telegram, "from-telegram", VizierChannelId::TelegramChannel(4242), VizierChannelId::TelegramChannel(-100)),
+        (ChannelPlatform::Discord, "from-discord", VizierChannelId::DiscordChanel(11), VizierChannelId::DiscordChanel(12)),
+    ] {
+        let direct = VizierSession("plug".into(), direct, None);
+        let group = VizierSession("plug".into(), group, None);
+        let create = serde_json::json!({ "tool": "execute_python", "arguments": {
+            "intent": "create a monitor",
+            "code": format!("create_trigger(slug=\"{slug}\", kind=\"monitor\", title=\"Watch\", instruction=\"Tell me\", settings={{\"script\": \"None\"}}, on_own_initiative=False)"),
+        }})
+        .to_string();
+        let exists = || async { deps.storage.get_trigger("plug", slug).await.unwrap() };
 
-    let account = PlatformPerson {
-        platform: ChannelPlatform::Telegram,
-        id: "4242".into(),
-        username: None,
-        display_name: None,
-    };
-    let now = vizier_core::time::now().timestamp_millis();
-    deps.storage.issue_connect_code(&account, "hash", now, now + 60_000).await.unwrap();
-    deps.storage.redeem_connect_code("hash", &owner, now).await.unwrap();
-    chat(&runtime, &session, &create).await;
-    let trigger = deps.storage.get_trigger("plug", "watch").await.unwrap().expect("the trigger");
-    assert_eq!(trigger.delivers_to.as_deref(), Some(owner.as_str()));
+        let refused = platform_chat(&runtime, &direct, &create, true, false).await;
+        assert!(refused.contains("no_person"), "{platform}: {refused}");
+        assert!(exists().await.is_none());
+
+        let account = PlatformPerson { platform, id: "4242".into(), username: None, display_name: None };
+        let now = vizier_core::time::now().timestamp_millis();
+        let code = format!("hash-{platform}");
+        deps.storage.issue_connect_code(&account, &code, now, now + 60_000).await.unwrap();
+        deps.storage.redeem_connect_code(&code, &owner, now).await.unwrap();
+
+        platform_chat(&runtime, &group, &create, false, true).await;
+        assert!(exists().await.is_none(), "{platform}: a group reaches no trigger tool");
+        platform_chat(&runtime, &direct, &create, true, true).await;
+        let trigger = exists().await.unwrap_or_else(|| panic!("{platform}: the trigger"));
+        assert_eq!(trigger.delivers_to.as_deref(), Some(owner.as_str()));
+    }
     runtime.shutdown().await.unwrap();
 }
 
