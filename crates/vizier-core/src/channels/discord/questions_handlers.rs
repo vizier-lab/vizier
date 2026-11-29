@@ -191,7 +191,7 @@ impl Handler {
                     answerer: Some(who.clone()),
                     declined: true,
                 };
-                if let Err(error) = self.submit_answer(&record, declined, sender.as_ref()).await {
+                if let Err(error) = self.submit_answer(&record, declined, sender.as_ref(), interaction.guild_id.is_none()).await {
                     self.notice(interaction, error.message()).await;
                 }
             }
@@ -203,7 +203,7 @@ impl Handler {
                     answerer: Some(who.clone()),
                     declined: false,
                 };
-                if let Err(error) = self.submit_answer(&record, answer, sender.as_ref()).await {
+                if let Err(error) = self.submit_answer(&record, answer, sender.as_ref(), interaction.guild_id.is_none()).await {
                     self.notice(interaction, error.message()).await;
                 }
             }
@@ -267,6 +267,7 @@ impl Handler {
         record: &QuestionSetRecord,
         answer: QuestionAnswer,
         sender: Option<&PlatformSender>,
+        direct: bool,
     ) -> Result<(), SubmitError> {
         let who = sender.map_or(UNREGISTERED_USER, |s| s.label.as_str());
         let mut request = submit::submit(
@@ -279,6 +280,7 @@ impl Handler {
         )
         .await?;
         stamp_or_unregistered(&mut request, sender);
+        crate::agents::tools::DirectMessage::mark(&mut request, direct);
         // The reply streams through the session-event broadcast, which this reader's woken-turn
         // watcher renders into the channel.
         let responses = self
@@ -332,7 +334,7 @@ impl Handler {
                     answerer: Some(who.clone()),
                     declined: false,
                 };
-                match self.submit_answer(&record, answer, sender.as_ref()).await {
+                match self.submit_answer(&record, answer, sender.as_ref(), msg.guild_id.is_none()).await {
                     Ok(()) => return true,
                     Err(error) => error.message(),
                 }

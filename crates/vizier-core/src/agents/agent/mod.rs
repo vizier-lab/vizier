@@ -27,6 +27,7 @@ use crate::{
                 reactions::reaction_digest,
                 sandbox::sandbox_md,
                 scheduled_run::scheduled_run_md,
+                trigger_run::trigger_run_md,
                 consultation::consultation_md,
                 user::owner_md,
                 worker::{employer_identity_md, served_owner_md, worker_md},
@@ -309,6 +310,7 @@ impl VizierAgent {
             project: None,
             detached: false,
             parent_detached_id: None,
+            direct_message: None,
             custom: crate::custom_tools::CustomTurn {
                 tools: Some(self.deps.custom_tools.clone()),
                 categories: Arc::new(categories),
@@ -371,6 +373,67 @@ impl VizierAgent {
         // Every start and every change of what the agent can call passes through here.
         drop(_guard);
         self.publish_tool_names().await;
+    }
+
+    /// Run one monitor check (`specs/071-triggers` research R1): the script with its saved state
+    /// bound as `input`, through this instance's tools, with no model call. The catalogue keeps
+    /// model-backed and turn-ending tools out of a check (FR-028); the wall clock is the check's
+    /// own limit, since the sandbox's counts CPU time only.
+    pub async fn run_check(&self, check: crate::schema::trigger::MonitorCheck) -> crate::schema::trigger::CheckOutcome {
+        use crate::schema::trigger::CheckOutcome;
+        let tools = self.tools.load_full();
+        let session = VizierSession(
+            self.agent_id.clone(),
+            crate::schema::VizierChannelId::Trigger(check.trigger_slug.clone(), crate::triggers::now_ms()),
+            None,
+        );
+        let timeout = std::time::Duration::from_secs(check.timeout_secs.max(1));
+        let ctx = ToolContext {
+            direct_message: None,
+            loaded_images: Default::default(),
+            session,
+            pending_attachments: Arc::new(Mutex::new(vec![])),
+            hooks: None,
+            background_depth: 1,
+            subagent_depth: 0,
+            consultation_chain: vec![],
+            deadline: Some(tokio::time::Instant::now() + timeout),
+            client: None,
+            questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
+            interactive: false,
+            dream_sources: vec![],
+            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            project: None,
+            // Marks the check, and drops every turn-ending tool: a check has no turn to end.
+            detached: true,
+            parent_detached_id: None,
+            custom: crate::custom_tools::CustomTurn {
+                tools: Some(self.deps.custom_tools.clone()),
+                ..Default::default()
+            },
+            app: None,
+        };
+        let limits = crate::sandbox::SandboxLimits { timeout, tools_enabled: true };
+        let input = serde_json::json!({ "state": check.state });
+        let run = crate::agents::tools::python::run_script(
+            &tools.router,
+            &check.script,
+            limits,
+            timeout,
+            &ctx,
+            None,
+            Some(input),
+        );
+        match tokio::time::timeout(timeout, run).await {
+            Err(_) => CheckOutcome::failed(format!("the check ran past its {}s limit", timeout.as_secs())),
+            Ok((report, _)) => {
+                let calls = report.tool_calls.iter().map(|call| call.name.clone()).collect();
+                match report.error {
+                    Some(error) => CheckOutcome { calls, ..CheckOutcome::failed(error.message) },
+                    None => CheckOutcome { value: Some(report.result), error: None, unavailable: false, calls },
+                }
+            }
+        }
     }
 
     /// This agent's view of each integration attached to it (research R9).
@@ -662,6 +725,7 @@ impl VizierAgent {
             vizier.app.id = tracing::field::Empty,
             vizier.app.version = tracing::field::Empty,
             vizier.task.slug = tracing::field::Empty,
+            vizier.trigger.slug = tracing::field::Empty,
             vizier.inter_agent.participants = tracing::field::Empty,
             vizier.dream.stage = tracing::field::Empty,
             vizier.dream.source = tracing::field::Empty,
@@ -869,6 +933,7 @@ impl VizierAgent {
         // built before the client tools because naming them reads the turn's catalogue, and the
         // catalogue is what the availability rule filters (R1).
         let mut ctx = ToolContext {
+            direct_message: crate::agents::tools::DirectMessage::of(&req),
             loaded_images: Default::default(),
             session: session.clone(),
             pending_attachments: Arc::new(Mutex::new(vec![])),
@@ -2192,6 +2257,7 @@ impl VizierAgent {
         );
 
         let ctx = ToolContext {
+            direct_message: None,
             loaded_images: Default::default(),
             client: None,
             questions: crate::questions::QuestionsHandle::new(deps.questions.clone()),
@@ -2973,6 +3039,10 @@ fn record_channel(span: &tracing::Span, channel: &crate::schema::VizierChannelId
             span.record("vizier.task.slug", slug.as_str());
             "task"
         }
+        VizierChannelId::Trigger(slug, _) => {
+            span.record("vizier.trigger.slug", slug.as_str());
+            "trigger"
+        }
         VizierChannelId::InterAgent(participants) => {
             span.record("vizier.inter_agent.participants", participants.join(","));
             "inter_agent"
@@ -3364,6 +3434,9 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
     // prefix stays byte-identical to an interactive turn's.
     if session.is_scheduled_task() {
         res.push(scheduled_run_md());
+    }
+    if session.is_trigger_run() {
+        res.push(trigger_run_md());
     }
     // A consultation (spec 064 D6): the consulted agent keeps its own layout, told last who is
     // asking, so its cacheable prefix matches its other turns.

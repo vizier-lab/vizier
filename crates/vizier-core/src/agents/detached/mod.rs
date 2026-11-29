@@ -85,10 +85,13 @@ pub fn check_depth(ctx: &ToolContext) -> crate::Result<()> {
 
 /// Why a launch is refused before any row is written (contracts/detached-flag.md §2).
 pub fn check_launch(ctx: &ToolContext) -> crate::Result<()> {
-    if ctx.session.is_scheduled_task() || matches!(ctx.session.1, VizierChannelId::Dream(..)) {
+    if ctx.session.is_scheduled_task()
+        || ctx.session.is_trigger_run()
+        || matches!(ctx.session.1, VizierChannelId::Dream(..))
+    {
         return Err(VizierError(
-            "cannot detach here: nobody is waiting to be told. A scheduled run or a dream \
-             cycle ends with its turn, so run the script inline."
+            "cannot detach here: nobody is waiting to be told. A scheduled run, a trigger run or \
+             a dream cycle ends with its turn, so run the script inline."
                 .into(),
         ));
     }

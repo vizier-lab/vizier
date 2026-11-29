@@ -141,6 +141,9 @@ impl TelegramChannelReader {
         )
         .await?;
         crate::platform_links::sender::stamp(&mut request, sender);
+        // A direct message's chat id is positive; a group's is negative.
+        let direct = matches!(record.session.1, crate::schema::VizierChannelId::TelegramChannel(id) if id > 0);
+        crate::agents::tools::DirectMessage::mark(&mut request, direct);
         // The reply streams through the session-event broadcast, which this reader's woken-turn
         // watcher renders into the chat.
         let responses = self

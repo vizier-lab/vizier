@@ -79,6 +79,7 @@ pub(crate) mod python;
 mod read_image;
 mod scheduler;
 mod scratchpad;
+pub mod triggers;
 pub mod secrets;
 pub mod sessions;
 pub mod self_integrations;
@@ -155,13 +156,16 @@ pub enum ToolCategory {
     /// wake one, so work happens in a conversation the person is in rather than in a throwaway
     /// one. The conversation woken is always one of the calling agent's own.
     Sessions,
+    /// Triggers (`specs/071-triggers`): `nothing_to_report` in a trigger run; the tools that read
+    /// and manage triggers elsewhere.
+    Triggers,
     /// Building and operating an agent app (`specs/072-agent-apps`). Per-turn only, in the
     /// app's own conversations and background work.
     Apps,
 }
 
 impl ToolCategory {
-    pub const ALL: [ToolCategory; 26] = [
+    pub const ALL: [ToolCategory; 27] = [
         Self::Memory,
         Self::Scheduling,
         Self::Agents,
@@ -187,6 +191,7 @@ impl ToolCategory {
         Self::Ui,
         Self::Consultations,
         Self::Sessions,
+        Self::Triggers,
         Self::Apps,
     ];
 
@@ -217,6 +222,7 @@ impl ToolCategory {
             Self::Ui => "ui",
             Self::Consultations => "consultations",
             Self::Sessions => "sessions",
+            Self::Triggers => "triggers",
             Self::Apps => "apps",
         }
     }
@@ -272,6 +278,7 @@ impl ToolCategory {
             Self::Sessions => {
                 "List your own conversations and start work in one of them, so the answer lands where the person is"
             }
+            Self::Triggers => "Triggers that start a run when something happens, and how a trigger run ends",
             Self::Apps => {
                 "Build and operate the app this conversation belongs to: its page, data, functions and schedules"
             }
@@ -386,6 +393,9 @@ pub struct ToolContext {
     /// onto its requests (`VizierRequest.parent_detached_id`), so a script launched by a
     /// sub-agent records its parent and a cancel cascades to it.
     pub parent_detached_id: Option<String>,
+    /// Set when this turn answers a direct message on a chat platform
+    /// (`specs/071-triggers` FR-041); `None` in a group and on every other turn.
+    pub direct_message: Option<DirectMessage>,
     /// The agent's custom tools for this turn (`specs/061-agent-custom-tools`): the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
@@ -394,7 +404,43 @@ pub struct ToolContext {
     pub app: Option<Arc<crate::apps::AppTurnContext>>,
 }
 
+/// A chat platform's direct message, as its channel reader stamped it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DirectMessage {
+    /// The sender's platform id, only when they proved the account is theirs
+    /// (`specs/069-platform-account-linking`).
+    pub verified_sender: Option<String>,
+}
+
+impl DirectMessage {
+    /// Say in `metadata` whether a request answers a direct message, for a turn a reader starts
+    /// from something other than a message, such as a pressed answer.
+    pub fn mark(request: &mut crate::schema::VizierRequest, direct: bool) {
+        if let Some(metadata) = request.metadata.as_object_mut() {
+            metadata.insert("is_dm".into(), direct.into());
+        }
+    }
+
+    /// Read off a request. `verified` and the metadata are the reader's own words: a client's
+    /// are cleared on receipt, and only a platform conversation is asked.
+    pub fn of(request: &crate::schema::VizierRequest) -> Option<Self> {
+        if request.metadata.get("is_dm")?.as_bool() != Some(true) {
+            return None;
+        }
+        let verified_sender = (request.verified == Some(true))
+            .then(|| request.metadata.get("platform_user_id")?.as_str().map(str::to_string))
+            .flatten();
+        Some(Self { verified_sender })
+    }
+}
+
 impl ToolContext {
+    /// Whether this runs a monitor's check (`specs/071-triggers` FR-028): a detached script on a
+    /// trigger's conversation. A trigger run itself cannot detach, so nothing else matches.
+    pub fn is_monitor_check(&self) -> bool {
+        self.detached && self.session.is_trigger_run()
+    }
+
     /// Whether this is a dream cycle's turn: its scripts reach only
     /// [`VizierTools::DREAM_TOOL_NAMES`] and the journal reader.
     pub fn in_dream(&self) -> bool {
@@ -960,6 +1006,11 @@ pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<Catal
             }
         }
     }
+    // A monitor's check makes no model call (spec 071 FR-028).
+    if ctx.is_monitor_check() {
+        let model_backed = router.model_backed_names();
+        entries.retain(|entry| check_may_call(entry, &model_backed));
+    }
     // A detached script has no turn to end (spec 058 contracts/detached-flag.md §2).
     if ctx.detached {
         entries.retain(|entry| !entry.ends_turn);
@@ -970,6 +1021,16 @@ pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<Catal
         entries.retain(|entry| VizierTools::dream_may_call(&entry.name));
     }
     entries
+}
+
+/// Whether a monitor's check may call `entry` (`specs/071-triggers` FR-028): nothing that makes
+/// a model call, hands work to a model, or wakes a conversation. Turn-ending tools go with every
+/// detached script's.
+fn check_may_call(entry: &CatalogueEntry, model_backed: &[String]) -> bool {
+    let reaches_a_model = [ToolCategory::Subagents, ToolCategory::Consultations]
+        .iter()
+        .any(|category| entry.category == category.name());
+    !reaches_a_model && entry.name != "wake_session" && !model_backed.contains(&entry.name)
 }
 
 /// The category lines of this turn: the agent's, then each turn source's — the client's in
@@ -1354,6 +1415,10 @@ impl VizierTools {
         // have" to "how have they been going".
         "list_task_runs",
         "get_task_run_detail",
+        // Trigger runs (spec 071): like task runs, the only route by which a trigger's outcome
+        // reaches memory, since `trigger__` conversations are not reflected on.
+        "list_trigger_runs",
+        "get_trigger_run_detail",
         // Skills (5)
         "create_skill",
         "update_skill",
@@ -1554,6 +1619,15 @@ impl BaseTools {
                 storage: deps.storage.clone(),
                 file_manager: deps.file_manager.clone(),
             })
+            .tool(triggers::NothingToReport { storage: deps.storage.clone() })
+            .tool(triggers::ListTriggerKinds { deps: deps.clone() })
+            .tool(triggers::ListTriggers { deps: deps.clone() })
+            .tool(triggers::CreateTrigger { deps: deps.clone() })
+            .tool(triggers::UpdateTrigger { deps: deps.clone() })
+            .tool(triggers::DeleteTrigger { deps: deps.clone() })
+            .tool(triggers::TestTrigger { deps: deps.clone() })
+            .tool(triggers::ListTriggerRuns { deps: deps.clone() })
+            .tool(triggers::GetTriggerRunDetail { deps: deps.clone() })
             .tool(CurrentTime)
             .tool(ConvertTime)
             .tool(ShiftTime)
@@ -1758,6 +1832,7 @@ pub(crate) mod tests_support {
     /// A plain turn's context on `session`: depth 0, nothing attached, no client.
     pub(crate) fn context(session: VizierSession) -> ToolContext {
         ToolContext {
+            direct_message: None,
             session,
             pending_attachments: Default::default(),
             hooks: None,
@@ -1979,6 +2054,15 @@ mod tests {
             entry::<ListArtifacts>(),
             entry::<DeleteArtifact>(),
             entry::<LoadArtifactAsSessionFile>(),
+            entry::<triggers::NothingToReport>(),
+            entry::<triggers::ListTriggerKinds>(),
+            entry::<triggers::ListTriggers>(),
+            entry::<triggers::CreateTrigger>(),
+            entry::<triggers::UpdateTrigger>(),
+            entry::<triggers::DeleteTrigger>(),
+            entry::<triggers::TestTrigger>(),
+            entry::<triggers::ListTriggerRuns>(),
+            entry::<triggers::GetTriggerRunDetail>(),
             entry::<CurrentTime>(),
             entry::<ConvertTime>(),
             entry::<ShiftTime>(),
@@ -2126,6 +2210,15 @@ mod tests {
             ("list_artifacts", Files),
             ("delete_artifact", Files),
             ("load_artifact_as_session_file", Files),
+            ("nothing_to_report", Triggers),
+            ("list_trigger_kinds", Triggers),
+            ("list_triggers", Triggers),
+            ("create_trigger", Triggers),
+            ("update_trigger", Triggers),
+            ("delete_trigger", Triggers),
+            ("test_trigger", Triggers),
+            ("list_trigger_runs", Triggers),
+            ("get_trigger_run_detail", Triggers),
             ("current_time", Time),
             ("convert_time", Time),
             ("shift_time", Time),
@@ -2413,13 +2506,14 @@ mod tests {
             .iter()
             .map(|category| category.name())
             .collect();
-        // `apps` (spec 072) is the last; `sessions` (spec 067) is the one before it.
+        // `apps` (spec 072) is the last, after `triggers` (spec 071) and `sessions` (spec 067).
         assert_eq!(names.last(), Some(&"apps"));
-        assert_eq!(names[names.len() - 2], "sessions");
-        assert_eq!(names[names.len() - 3], "consultations");
-        assert_eq!(names[names.len() - 4], "ui");
-        assert_eq!(names[names.len() - 5], "custom_tools");
-        assert_eq!(names.len(), 26);
+        assert_eq!(names[names.len() - 2], "triggers");
+        assert_eq!(names[names.len() - 3], "sessions");
+        assert_eq!(names[names.len() - 4], "consultations");
+        assert_eq!(names[names.len() - 5], "ui");
+        assert_eq!(names[names.len() - 6], "custom_tools");
+        assert_eq!(names.len(), 27);
         // `coding` sits before `integrations`, but no agent-wide tool uses it (its tools are
         // per-turn project contributions).
         assert_eq!(names[13], "coding");
@@ -2671,6 +2765,7 @@ mod tests {
 
     fn ctx(client: Option<Arc<crate::agents::client::ClientTools>>) -> ToolContext {
         ToolContext {
+            direct_message: None,
             session: VizierSession("a".into(), crate::schema::VizierChannelId::System, None),
             pending_attachments: Default::default(),
             hooks: None,
@@ -2784,6 +2879,7 @@ mod tests {
 
         let source = chat.session.clone();
         let dream = ToolContext {
+            direct_message: None,
             session: VizierSession(
                 "a".into(),
                 crate::schema::VizierChannelId::Dream(

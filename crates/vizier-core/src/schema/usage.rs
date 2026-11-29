@@ -31,13 +31,17 @@ pub enum UsageActivity {
     /// A media call made outside any conversation to keep an agent's memory or skills indexed
     /// (`specs/065-media-usage-accounting` FR-003).
     Indexing,
+    /// A trigger run (`specs/071-triggers`).
+    Trigger,
+    /// A trigger's triage call (`specs/071-triggers` FR-010).
+    TriggerTriage,
     /// A turn in an agent app's conversation, or the app's background work
     /// (`specs/072-agent-apps` FR-035).
     App,
 }
 
 impl UsageActivity {
-    pub const ALL: [UsageActivity; 12] = [
+    pub const ALL: [UsageActivity; 14] = [
         Self::Chat,
         Self::Project,
         Self::Workspace,
@@ -49,6 +53,8 @@ impl UsageActivity {
         Self::Other,
         Self::Consultation,
         Self::Indexing,
+        Self::Trigger,
+        Self::TriggerTriage,
         Self::App,
     ];
 
@@ -65,6 +71,8 @@ impl UsageActivity {
             Self::Other => "other",
             Self::Consultation => "consultation",
             Self::Indexing => "indexing",
+            Self::Trigger => "trigger",
+            Self::TriggerTriage => "trigger_triage",
             Self::App => "app",
         }
     }
@@ -82,6 +90,8 @@ impl UsageActivity {
             Self::Other => "Other",
             Self::Consultation => "Consultations",
             Self::Indexing => "Indexing",
+            Self::Trigger => "Triggers",
+            Self::TriggerTriage => "Trigger triage",
             Self::App => "Apps",
         }
     }
