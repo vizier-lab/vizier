@@ -34,6 +34,7 @@ export type BuiltinCategory =
     | 'ui'
     | 'consultations'
     | 'sessions'
+    | 'triggers'
     // Not a `ToolCategory`: the sandbox's own lookups and the dream journal.
     | 'lookup'
     | 'dreams'
@@ -130,6 +131,15 @@ export const BUILTIN_TOOLS: Record<string, BuiltinCategory> = {
     webui_list_topics: 'webui',
     list_sessions: 'sessions',
     wake_session: 'sessions',
+    nothing_to_report: 'triggers',
+    list_trigger_kinds: 'triggers',
+    list_triggers: 'triggers',
+    create_trigger: 'triggers',
+    update_trigger: 'triggers',
+    delete_trigger: 'triggers',
+    test_trigger: 'triggers',
+    list_trigger_runs: 'triggers',
+    get_trigger_run_detail: 'triggers',
     shell_exec: 'shell',
     list_integration_kinds: 'integrations',
     list_integrations: 'integrations',
