@@ -1,5 +1,12 @@
 # Research: Agent Apps
 
+> **2026-11-29**: per-function page approval (consent, re-asking on a driver change) was removed as too
+> much for now. Where a decision below still mentions it, `page_callable` alone decides.
+>
+> Also changed at the owner's request: the rail order stays in the browser (no `rail_order`
+> table or route); a new app is named by the person and drafts are never removed by themselves (D14 no
+> longer applies); changes build on the latest version.
+
 Decisions taken while planning [spec.md](spec.md). Each one resolves a question the Technical Context in [plan.md](plan.md) left open. Code references are from the 071 branch point (`1e55d27c`).
 
 ## D1. How apps are limited to the desktop edition
@@ -55,7 +62,7 @@ The **session** is `(driver agent, App(owner, app), topic)`. Each topic is one *
 ## D3. Where app state lives
 
 **Decision**:
-- **Rows in the main database** (SQLite only, the desktop's fixed backend): `app`, `app_version`, `app_approval`, `app_schedule`, `app_schedule_run` and `rail_order`. Schema in `storage/sqlite/app.rs::init_app_schema`. Schema in [data-model.md](data-model.md).
+- **Rows in the main database** (SQLite only, the desktop's fixed backend): `app`, `app_version`, `app_schedule`, `app_schedule_run` and `rail_order`. Schema in `storage/sqlite/app.rs::init_app_schema`. Schema in [data-model.md](data-model.md).
 - **Page HTML** in the blob store, content-addressed: `apps/{app_id}/pages/{sha256}.html`.
 - **App files** under `apps/{app_id}/files/{file_id}`.
 - **The app database** as its own SQLite file at `{workspace}/apps/{app_id}/app.sqlite`, opened with `rusqlite` (already a bundled dependency).
@@ -160,7 +167,7 @@ The **stable** facts (app name, description, how app chat works) go in a system 
 - the app model: owner, driver, conversations, versions, and what persists across them;
 - the page abilities (`vizier.db`, `fn`, `chat`, `files`, `conversation`, `tools`) and their rules;
 - migrations and the append-only rule;
-- functions, `page_callable` and approvals;
+- functions and `page_callable`;
 - schedules (`run` / `ask`) and page tools;
 - the limits;
 - one complete worked example (a small tracker: migration, page, a function and a schedule).
@@ -169,7 +176,7 @@ The kit details stay in `ui_describe_elements` and `ui_examples`. `scripts/ui-ki
 
 The App state block also carries schedule health: one line per schedule with an open failure episode, so a failing schedule is noticed without asking.
 
-**Locking** (FR-017a): `app.locked` is read into `AppTurnContext`. `AppSource::entries` leaves `app_edit` out when it is set. The save path in `apps::Apps::save_version` re-checks the lock inside the version-saving transaction and refuses with `locked`, so a turn that started unlocked cannot save after the owner locks. Owner routes (rollback, `PATCH`, approvals) ignore the lock. `## App state` starts with a `locked` line. The WebUI shows the header lock button, `locked` in the subline, and a note above the composer with Unlock (frame L).
+**Locking** (FR-017a): `app.locked` is read into `AppTurnContext`. `AppSource::entries` leaves `app_edit` out when it is set. The save path in `apps::Apps::save_version` re-checks the lock inside the version-saving transaction and refuses with `locked`, so a turn that started unlocked cannot save after the owner locks. Owner routes (rollback, `PATCH`) ignore the lock. `## App state` starts with a `locked` line. The WebUI shows the header lock button, `locked` in the subline, and a note above the composer with Unlock (frame L).
 
 App tools are absent from `DREAM_TOOL_NAMES`. `offered_in` limits them to `App` sessions, never Discord or Telegram (FR-014).
 
@@ -211,7 +218,7 @@ With no driver, or with missing requirements, the run is recorded as `skipped` w
 | Ability | Page API | Host route | Rules |
 |---|---|---|---|
 | `db` | `vizier.db.query(sql, params)`, `vizier.db.exec(sql, params)`, `vizier.db.onChange(fn)` | `POST /apps/{id}/db/query` | Parameters bound, never interpolated. Time and row limits. DDL refused (migrations only, FR-018a). |
-| `fn` | `vizier.fn.call(name, input)` | `POST /apps/{id}/functions/{name}/call` | Only functions approved for this driver (FR-029). Rate limit per app. |
+| `fn` | `vizier.fn.call(name, input)` | `POST /apps/{id}/functions/{name}/call` | Only functions in `page_callable` (FR-029). Rate limit per app. |
 | `chat` | `vizier.chat.send(text, {files})` | `POST /apps/{id}/chat` | Only within `SendGate`'s interaction window (the 10 s after a press or key), the gesture rule of FR-021a. Rate limit per app. |
 | `files` | `vizier.files.pick()`, `vizier.files.list()`, `vizier.files.keep(id)`, `vizier.files.share(id)` | `/apps/{id}/files` | The picked file's bytes cross `postMessage` as a `Blob`; the host uploads it (the frame has no network). |
 | `tools` | `vizier.tools.handle(name, fn)` | (host-local) | Answers manifest tools (D11). |
@@ -265,7 +272,7 @@ The server re-validates the declarations against the current version's manifest 
 
 **Decisions**:
 - **`DELETE /apps/{id}`** removes these in one storage transaction:
-  - the `app`, `app_version`, `app_approval`, `app_schedule` and `app_schedule_run` rows;
+  - the `app`, `app_version`, `app_schedule` and `app_schedule_run` rows;
   - the rail entry.
 
   It then deletes the blobs and the database file. Its conversations stay as conversations of their agents (FR-034), shown as "App: <name> (removed)". The same transaction keeps the name (`app_removed`) and points notification links into those conversations at the agent's chat.
@@ -277,7 +284,7 @@ The server re-validates the declarations against the current version's manifest 
 - **Unit tests**:
   - requirement check (a matrix, SC-005);
   - migration append-only rule;
-  - approval matrix (SC-006);
+  - page-callable refusals (SC-006);
   - gesture/rate rules (`host.ts` vitest);
   - draft rules;
   - rail-order merge;

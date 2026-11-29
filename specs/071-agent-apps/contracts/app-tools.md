@@ -8,10 +8,10 @@ Every refusal is a `status` result, never an `Err`.
 
 | Tool | Input | Result | Notes |
 |---|---|---|---|
-| `app_read` | `{"version"?, "part"?: "page"\|"manifest"\|"functions"\|"migrations"\|"all", "function"?, "diff_from"?}` | `{"status":"ok","version","page"?,"manifest"?,"functions"?,"migrations"?,"diff"?}` \| `{"status":"not_found"}` | Read-only. `version` defaults to the current one. `diff_from` returns a unified diff of the page and the manifest between two versions. Large pages come back whole (the page limit is 1 MiB), so the driver can quote exact find strings |
-| `app_edit` | `{"base_version", "edits"?: [{"find","replace"}], "page"?: string, "manifest"?: ManifestPatch, "name"?, "icon"?, "description"?}` | `{"status":"saved","version","verification":{…},"migrations_applied":[seq]}` \| `{"status": "stale_base"\|"invalid"\|"migration_failed"\|"too_large", "problems":[…], "latest"?}` | One call makes one version. `base_version` is the version the app **runs** (so after a rollback the next change builds on what the person sees); the new version's number follows the latest. `page` (whole HTML) only for v1 or with an explicit `rewrite: true`. `edits` reuse the 063 rules. Verifies in the open tab, as `ui_render` does. **Not** turn-ending: the driver usually replies after |
+| `app_read` | `{"version"?, "part"?: "page"\|"manifest"\|"functions"\|"migrations"\|"all", "function"?, "diff_from"?}` | `{"status":"ok","version","running","page"?,"manifest"?,"functions"?,"migrations"?,"diff"?}` \| `{"status":"not_found"}` | Read-only. `version` defaults to the **latest** one, which `app_edit` builds on; the answer names the `running` one. `diff_from` returns a unified diff of the page and the manifest between two versions. Large pages come back whole (the page limit is 1 MiB), so the driver can quote exact find strings |
+| `app_edit` | `{"base_version", "edits"?: [{"find","replace"}], "page"?: string, "manifest"?: ManifestPatch, "name"?, "icon"?, "description"?}` | `{"status":"saved","version","verification":{…},"migrations_applied":[seq]}` \| `{"status": "stale_base"\|"invalid"\|"migration_failed"\|"too_large", "problems":[…], "latest"?}` | One call makes one version. `base_version` is the **latest** version (FR-015), also while the person runs an earlier one; the new version becomes the running one. `page` (whole HTML) only for v1 or with an explicit `rewrite: true`. `edits` reuse the 063 rules. Verifies in the open tab, as `ui_render` does. **Not** turn-ending: the driver usually replies after |
 | `app_query` | `{"sql", "params"?: [..], "mode": "read"\|"write"}` | `{"status":"ok","columns","rows","changes"?}` \| `{"status": "refused"\|"error"\|"too_large", "reason"}` | Same engine and rules as the page's `db` ability, but with the driver's larger limit (10 s and 20,000 rows). DDL still refused: use a migration |
-| `app_functions` | `{"name"?}` | `{"functions":[{"name","description","available","reason"?,"approved_for_page"}]}` | Describes the app's functions under the current driver |
+| `app_functions` | `{"name"?}` | `{"functions":[{"name","description","available","reason"?,"page_callable"}]}` | Describes the app's functions under the current driver |
 | `app_files` | `{"action": "list"\|"keep"\|"share"\|"delete", "id"?}` | list or `{"status":…}` | `keep` copies an upload of the open conversation into the app; `share` copies an app file into it |
 | `app_schedules` | `{"name"?, "runs"?: int}` | `{"schedules":[{"name","cron","kind","next_due_at","episode"?:{"since","failures","last_reason"},"runs":[{"started_at","state","reason"?}]}]}` | Read-only. `runs` defaults to 5, at most 50 |
 | `app_set_badge` | `{"count": int\|null}` | `{"status":"ok"}` | The rail tile count (FR-032) |
@@ -25,7 +25,7 @@ Every refusal is a `status` result, never an `Err`.
 - the app model (owner, driver, conversations, versions);
 - the page abilities and their rules;
 - migrations;
-- functions and approvals;
+- functions;
 - schedules and page tools;
 - limits;
 - one worked example.
@@ -59,7 +59,6 @@ Every refusal is a `status` result, never an `Err`.
 - tables with row counts;
 - functions with their availability;
 - requirement gaps for this driver;
-- page-callable functions without an approval;
 - schedules with an open failure episode (name, since when, last reason).
 
 ## Frontmatter

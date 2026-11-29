@@ -35,7 +35,7 @@ The design was drawn first (constitution: design before code), in `Vizier shell.
 - **Frame M**: the version history, opened from the header: each version with who saved it, when and its check, and Run.
 - **Frame N**: the app's data, opened from the app menu: its tables, their row counts and Download database.
 - **Frame O**: a message the page sent: the person's bubble with its attachment and a quiet "from <app>" mark.
-- **Frame P**: the app menu at the end of the header: Rename, Data (frame N), and Remove app apart. A draft's offers Remove app only.
+- **Frame P**: the app menu at the end of the header: Rename, Data (frame N), and Remove app apart. A draft's offers Rename and Remove app.
 - **Frame Q**: renaming: the app's name and its icon, or none, which shows the first letter.
 - **Frame R**: the removal confirmation, naming what is lost.
 - **Frame S**: a removed app's conversation, opened from the conversation list into the agent's ordinary chat, with a note above the composer.
@@ -48,20 +48,20 @@ The alternatives that were not chosen (apps in their own rail section, apps list
 
 There are two ways in.
 
-**From scratch.** The person presses + on the rail and picks **New app** (the other choice is New agent). A draft app opens at once: a dashed tile at the end of the rail, the name "Untitled app", one quiet line in the app panel ("Tell Archivist what to build"), and the chat inset beside it with its composer focused. The driver defaults to the last agent the person used and can be changed from the agent's name at the top of the chat. The person describes what they want; the driver builds the first version, names the app and picks its icon, and the tile becomes an ordinary one. A draft the person leaves without sending anything is discarded.
+**From scratch.** The person presses + on the rail and picks **New app** (the other choice is New agent). A small dialog asks for the app's name and icon. Creating it opens a draft: a dashed tile at the end of the rail, one quiet line in the app panel ("Tell Archivist what to build"), and the chat inset beside it with its composer focused. The driver defaults to the last agent the person used and can be changed from the agent's name at the top of the chat. The person describes what they want; the driver builds the first version and the tile becomes an ordinary one. Vizier never removes a draft by itself: a person who changes their mind removes it.
 
-**From a conversation.** A person asks their agent for something they will use again: "make me a habit tracker". The agent draws it as a page in the chat (spec 063) and says it can become an app. The page's header offers **Add to rail**. The person presses it, confirms in a small popover that says the app will keep its own data and its own conversation with that agent, and the app's tile appears on the rail. The agent can also offer to make an app itself; the person's confirmation is still what puts it on the rail.
+**From a conversation.** A person asks their agent for something they will use again: "make me a habit tracker". The agent draws it as a page in the chat (spec 063) and says it can become an app. The page's header offers **Add to rail**. The person presses it, gives the app a name (the page's title is filled in) and an icon in the same dialog, and the app's tile appears on the rail. The agent can also offer to make an app itself; the person's confirmation is still what puts it on the rail.
 
 **Why this priority**: Without a way to create an app there is nothing else to test, and the explicit action (New app, or the confirmation) is what keeps agents from filling the rail.
 
-**Independent Test**: Press + → New app, type "a habit tracker" and send. The draft's tile becomes a named app with the driver's first version. Separately, in a desktop conversation, ask for a habit tracker, press Add to rail and confirm: a new tile appears, opening it shows the same page outside the conversation, and deleting the original conversation leaves the app intact.
+**Independent Test**: Press + → New app, name it, type "a habit tracker" and send. The draft's tile becomes an ordinary app with the driver's first version. Separately, in a desktop conversation, ask for a habit tracker, press Add to rail and confirm: a new tile appears, opening it shows the same page outside the conversation, and deleting the original conversation leaves the app intact.
 
 **Acceptance Scenarios**:
 
 1. **Given** the rail, **When** the person presses +, **Then** a small menu offers New agent and New app, and closes on Escape, an outside press or a choice.
-2. **Given** the person chooses New app, **When** the draft opens, **Then** it shows a dashed tile at the end of the rail, the name "Untitled app", one line inviting the person to tell the driver what to build, and the chat inset with its composer focused and the last-used agent as driver.
-3. **Given** a draft app, **When** the person sends a first message, **Then** the driver builds the first version, gives the app a name and icon, and the tile becomes an ordinary app tile.
-4. **Given** a draft app, **When** the person leaves it without sending any message, **Then** the draft is discarded and its tile disappears.
+2. **Given** the person chooses New app, **When** they give it a name and an icon and create it, **Then** a dashed tile with that name appears at the end of the rail, with one line inviting the person to tell the driver what to build, and the chat inset with its composer focused and the last-used agent as driver.
+3. **Given** a draft app, **When** the person sends a first message, **Then** the driver builds the first version and the tile becomes an ordinary app tile.
+4. **Given** a draft app, **When** the person leaves it, closes the window or restarts, **Then** it stays on the rail until they remove it.
 5. **Given** a draft app, **When** the person changes the driver before the first message, **Then** the chosen agent builds the first version.
 
 6. **Given** a page drawn in a desktop conversation, **When** the person presses Add to rail and confirms, **Then** an app exists, owned by that person, driven by the agent that drew the page, with that page as its first version, and its tile is on the rail.
@@ -130,8 +130,7 @@ The top of the app's chat shows the open conversation's title and, under it, the
 1. **Given** an app, **When** the person opens the driver picker from the agent's name at the top of the chat inset, **Then** it lists the app's requirements and every agent the person may chat with, each marked ready or with the exact missing items.
 2. **Given** an agent missing some requirements, **When** the person makes it the driver, **Then** the switch succeeds; the functions and background work that need the missing items are turned off and say why, and everything else works.
 3. **Given** a switch to a new driver, **When** it completes, **Then** a new conversation with the new driver opens beside the app, the previous driver's conversations are kept and readable by people allowed to read that agent's conversations, and the app's data and versions are unchanged.
-4. **Given** a switch to a new driver, **When** the app has approved functions that use secrets or have outside effects, **Then** those approvals are asked again before they run under the new driver.
-5. **Given** a new driver's first turn, **When** it starts, **Then** the driver is given the app's description, requirements, current version and its database's tables, so it can work on the app without having built it.
+4. **Given** a new driver's first turn, **When** it starts, **Then** the driver is given the app's description, requirements, current version and its database's tables, so it can work on the app without having built it.
 
 ---
 
@@ -147,7 +146,7 @@ Archivist is deleted. The Habits tile gets an amber mark. Opening the app shows 
 
 1. **Given** an app whose driver is deleted, **When** the person opens it, **Then** the page works, its stored data is intact, the chat inset is disabled with a reason, and the banner offers Choose a driver.
 2. **Given** an app with no driver, **When** its scheduled background work comes due, **Then** it does not run and is shown as paused, not failed.
-3. **Given** an app with no driver, **When** the person chooses a new one, **Then** paused background work resumes under the new driver (subject to approvals, Story 4).
+3. **Given** an app with no driver, **When** the person chooses a new one, **Then** paused background work resumes under the new driver.
 
 ---
 
@@ -155,29 +154,28 @@ Archivist is deleted. The Habits tile gets an amber mark. Opening the app shows 
 
 A "PR board" app shows open pull requests. Its functions, saved with the app, fetch them through the driver's tools. A button in the app calls such a function directly, with no model call. A schedule runs the same function every morning, updates the app's data, and puts a count on the app's tile.
 
-Because a button press can now cause effects with no model judging it, the person approves which functions the app's page may call, and approves again when that list grows.
+The app lists which of its functions the page may call. There is no per-person approval of them for now (decided 2026-11-29): the page calls a listed function without asking.
 
 **Why this priority**: This is what makes an app feel like an app rather than a chat with storage. It is P2 because Stories 1–3 are useful without it and it carries the most security weight.
 
-**Independent Test**: Make an app with a function that reads the current time and saves it. Approve it, press the button: the data updates with no model call. Add a schedule: it runs on time without the app open, and the tile shows the count it sets.
+**Independent Test**: Make an app with a function that reads the current time and saves it, listed for the page. Press the button: the data updates with no model call. Add a schedule: it runs on time without the app open, and the tile shows the count it sets.
 
 **Acceptance Scenarios**:
 
-1. **Given** an app function the person has approved for the page, **When** the page calls it, **Then** it runs with the driver's tools and secrets, within limits on time and frequency, and returns a result without a model call.
-2. **Given** a function the person has not approved for the page, **When** the page calls it, **Then** the call is refused with a reason and nothing runs.
-3. **Given** an app whose list of page-callable functions grows in a new version, **When** the new version first runs, **Then** the new functions stay refused until the person approves them; previously approved ones keep working.
-4. **Given** an app schedule, **When** it comes due, **Then** it runs without any open app or conversation, records whether it succeeded, and may set the tile's count.
-5. **Given** a function result or app data read back by the driver, **When** it reaches the model, **Then** it is marked as data, never as instructions.
+1. **Given** a function the app lists for its page, **When** the page calls it, **Then** it runs with the driver's tools and secrets, within limits on time and frequency, and returns a result without a model call.
+2. **Given** a function the app does not list for its page, **When** the page calls it, **Then** the call is refused with a reason and nothing runs.
+3. **Given** an app schedule, **When** it comes due, **Then** it runs without any open app or conversation, records whether it succeeded, and may set the tile's count.
+4. **Given** a function result or app data read back by the driver, **When** it reaches the model, **Then** it is marked as data, never as instructions.
 
 ---
 
 ### User Story 7 - Arrange the rail (Priority: P3)
 
-Agents and apps share one list on the rail. The person drags a tile to a new place; the others move apart to show where it will land. The order is kept for that person.
+Agents and apps share one list on the rail. The person drags a tile to a new place; the others move apart to show where it will land. The order is kept in that browser, as the agents' order already is.
 
 **Why this priority**: Ordering matters once a person has several apps, but a fixed order is usable at first.
 
-**Independent Test**: Drag an app between two agents, reload, and the order is kept. Another person signed in to the same desktop app sees their own order.
+**Independent Test**: Drag an app between two agents, reload, and the order is kept.
 
 **Acceptance Scenarios**:
 
@@ -237,8 +235,8 @@ While the app is open, its chat's driver can use tools the app provides on scree
 - **A migration fails** (bad SQL, or it would break existing rows): it is not applied, the version that carried it is not saved, and the driver is told why in the same turn.
 - **App data grows past its limit**: the write is refused with a clear reason that the page and the driver both receive. Nothing is silently truncated.
 - **A schedule's function fails or exceeds its time limit**: the run is recorded as failed with the reason and the next run still happens. No notification storm: a repeating failure notifies once per episode.
-- **The person removes an app**: it is deleted with its versions, data, files, approvals and schedules after a confirmation that names what is lost; its conversations remain readable as ordinary conversations of their agents.
-- **A draft is left after a message was sent but before any version was saved** (the driver failed or was stopped): the draft is kept, so the conversation is not lost; it stays a dashed tile until a version exists or the person removes it.
+- **The person removes an app**: it is deleted with its versions, data, files and schedules after a confirmation that names what is lost; its conversations remain readable as ordinary conversations of their agents.
+- **A draft is left before any version was saved** (nothing was sent, or the driver failed or was stopped): it stays a dashed tile until a version exists or the person removes it.
 - **The person deletes one of the app's conversations**: the app is unaffected; the most recent remaining conversation opens, or a new one when none is left.
 - **Phone-width window** (the desktop's web access opened on a phone): the two-inset layout does not fit; the app takes the screen and the chat opens as a sheet over it.
 - **Web access is turned on**: the person can open their apps from a browser exactly as in the desktop window, under the same sign-in.
@@ -252,14 +250,14 @@ While the app is open, its chat's driver can use tools the app provides on scree
 - **FR-001**: Apps MUST be available only in the desktop edition, including when that edition's web access is on. The server edition MUST offer no app surfaces, routes or agent tools.
 - **FR-002**: Every app MUST belong to exactly one person. Only that person MUST be able to see, open, use, change, drive-switch or remove it.
 - **FR-003**: An app MUST be created only by an explicit action of its owner: choosing New app from the rail's +, or confirming Add to rail for a page in a conversation or an agent's proposal. An agent MUST NOT be able to place an app on the rail by itself.
-- **FR-003a**: The rail's + MUST offer New agent and New app (in the desktop edition; the server edition keeps opening New agent directly). New app MUST open a draft at once, with the person's most recently used agent as driver, a minimal empty state inviting the person to tell the driver what to build, and the chat composer focused.
-- **FR-003b**: A draft MUST become an ordinary app when its driver saves the first version, at which point the driver gives it a name and icon (both changeable by the owner later). A draft with no message sent MUST be discarded when the person leaves it.
+- **FR-003a**: The rail's + MUST offer New agent and New app (in the desktop edition; the server edition keeps opening New agent directly). New app MUST ask for the app's name (required) and icon, then open it as a draft with the person's most recently used agent as driver, a minimal empty state inviting the person to tell the driver what to build, and the chat composer focused.
+- **FR-003b**: A draft MUST become an ordinary app when its driver saves the first version. The system MUST NOT remove a draft by itself; only its owner removes it. The owner MUST be asked for a name and icon for an app added from a page too, and can change both later.
 - **FR-004**: An app MUST be self-contained. Its pages, functions, data, files, manifest and version history MUST be stored with the app, and nothing in it MUST depend on any one agent's memory, custom tools, artifacts or conversations.
 - **FR-005**: An app MUST carry no memory of its own. What a driver needs to work on it MUST come from the app's description, manifest, current version and its database's tables.
 
 **Rail and layout**
 
-- **FR-006**: An app's tile MUST appear in the rail's single list together with the agents, in an order the person sets by dragging (or keyboard), kept per person.
+- **FR-006**: An app's tile MUST appear in the rail's single list together with the agents, in an order the person sets by dragging (or keyboard), kept in the browser (not on the server).
 - **FR-007**: An app's icon MUST be chosen from the WebUI's own line-icon set by name. When there is no icon or the name is unknown, the tile MUST show the app name's first letter. Icons MUST be monochrome like the rest of the WebUI.
 - **FR-008**: Opening an app MUST show it in the main panel with a header holding its icon, name, version and a menu (version history, rename, remove), and its chat as a separate inset on the right that is always open. The top of the chat inset MUST show the driving agent and be the way to open the driver picker.
 - **FR-009**: The chat inset MUST be resizable from the gap between the insets within set limits (chat at least 320 px, app at least 560 px). The width MUST be remembered per app for that viewer, and a double-click MUST restore the default. The handle MUST be usable from the keyboard.
@@ -283,7 +281,7 @@ While the app is open, its chat's driver can use tools the app provides on scree
 
 **Data and files**
 
-- **FR-017a**: The owner MUST be able to lock and unlock an app (not a draft) from the app header. While it is locked, the driver MUST NOT be offered any way to change the app's definition (page, functions, page-callable functions, schedules, page tools, migrations, name, icon, description), in any conversation, wake or schedule run; everything else (reading the app, its data, its files, running its functions and schedules, answering page tools) MUST keep working. The driver MUST be told at the start of each turn that the app is locked. The owner's own actions (rollback, rename, approvals) MUST still work while locked. The app header and the chat MUST show that the app is locked, with a way to unlock.
+- **FR-017a**: The owner MUST be able to lock and unlock an app (not a draft) from the app header. While it is locked, the driver MUST NOT be offered any way to change the app's definition (page, functions, page-callable functions, schedules, page tools, migrations, name, icon, description), in any conversation, wake or schedule run; everything else (reading the app, its data, its files, running its functions and schedules, answering page tools) MUST keep working. The driver MUST be told at the start of each turn that the app is locked. The owner's own actions (rollback, rename) MUST still work while locked. The app header and the chat MUST show that the app is locked, with a way to unlock.
 - **FR-018**: Every app MUST have its own SQLite database, separate from Vizier's own storage and from every other app's. Its page, its functions and its driver MUST be able to query and change it (the page and functions only their own app's database), with changes saved immediately and no model call for page reads and writes. Page and function queries MUST be bounded in time and result size.
 - **FR-018a**: Changes to the database's tables MUST be made by the driver as migrations saved with the app version that introduced them. Rolling back to an earlier version MUST NOT undo a migration or change data; an earlier version that no longer fits the current tables shows its errors like any broken version, and the driver can add a migration to fix it.
 - **FR-018b**: The owner MUST be able to see the app's tables and their row counts, and to download the database as a file.
@@ -301,10 +299,10 @@ While the app is open, its chat's driver can use tools the app provides on scree
 - **FR-026**: When an app has no driver (deleted, or no longer allowed), its page and data MUST keep working, its chat and driver-dependent work MUST be paused with a stated reason, and the app MUST offer to choose a driver.
 - **FR-027**: Deleting an agent MUST NOT delete any app it drives, or that app's data, versions or files.
 
-**Functions, approvals and background work**
+**Functions and background work**
 
 - **FR-028**: An app's functions MUST run with the current driver's tools and secrets, within time and frequency limits, and MUST be usable by the driver from the app's chat and background work. Functions are how an app reaches the outside: depending on the driver's addons, connected servers and tools, they MAY use the network and external data sources, so an app can show live outside data even though its page script cannot reach the network itself. The app MUST NOT describe itself to the person as having no network access.
-- **FR-029**: The page MUST be able to call only functions the owner has approved for it. Approval MUST be asked again for functions added to that list and, on a driver switch, for functions that use secrets or have outside effects.
+- **FR-029**: The page MUST be able to call only functions the app's running version lists for it. The owner is not asked per function (decided 2026-11-29; per-function approval may return later).
 - **FR-030**: Function results and app data MUST reach any model as data, never as instructions.
 - **FR-031**: An app MUST be able to have schedules that run its functions or ask its driver to act, without any open app or conversation. A schedule that asks its driver MUST post into a conversation of its own, named after the schedule and reused on every run, so it never interrupts the conversation the person is in. Each run's outcome MUST be recorded. A repeating failure MUST notify the owner once per episode.
 - **FR-031a**: The driver MUST be able to see each of its app's schedules with the next due time, recent runs and any open failure episode, and an open failure episode MUST be shown to it at the start of every turn in the app's conversations.
@@ -316,7 +314,7 @@ While the app is open, its chat's driver can use tools the app provides on scree
 
 **Removal and limits**
 
-- **FR-034**: The owner MUST be able to remove an app after a confirmation that names what will be lost. Removal MUST delete its versions, data, files, approvals and schedules, and MUST leave its conversations as ordinary conversations of their agents.
+- **FR-034**: The owner MUST be able to remove an app after a confirmation that names what will be lost. Removal MUST delete its versions, data, files and schedules, and MUST leave its conversations as ordinary conversations of their agents.
 - **FR-036**: A reply in an app conversation MUST notify the app's owner as a chat reply, whatever started the turn (the person, the page, a wake or an `ask` schedule). Its title MUST name the app and the conversation, and selecting it MUST open the app on that conversation and mark it read. While the person is viewing that conversation, no toast or unread count MUST be added. Unread replies MUST be counted on the app's rail tile and on each conversation in the app's conversation list, as for agent conversations.
 - **FR-035**: Every app activity that costs model or media usage MUST be counted in usage reports and attributed to the app and its driver.
 
@@ -330,9 +328,8 @@ While the app is open, its chat's driver can use tools the app provides on scree
 - **App database**: the app's own SQLite database, with size limits, shared by its page, its functions and its driver; its tables change only through migrations kept with app versions.
 - **App file**: a file kept with the app, as opposed to an upload in one of its conversations.
 - **App function**: a saved script belonging to the app that runs with the driver's tools.
-- **Page approval**: the owner's consent for the page to call a given function, kept per app and per driver.
 - **App schedule**: a recurring run of a function or a request to the driver, with a recorded outcome per run.
-- **Rail order**: one person's ordering of their agents and apps.
+- **Rail order**: the ordering of agents and apps, kept in the browser.
 
 ## Success Criteria *(mandatory)*
 
@@ -343,7 +340,7 @@ While the app is open, its chat's driver can use tools the app provides on scree
 - **SC-003**: 100% of app data and versions survive restarting the desktop app, deleting the conversation the app came from, switching driver and deleting the driving agent.
 - **SC-004**: Switching an app's driver takes at most 3 actions (open picker, choose, confirm), and afterwards the new driver completes a requested change to the app on its first attempt in at least 9 of 10 trials with the offline test provider.
 - **SC-005**: For every agent in the driver picker, the reported missing items match exactly what that agent lacks (no false ready, no false missing), across a test set of at least 10 requirement combinations.
-- **SC-006**: No page-initiated function call runs without an approval on record; a test that attempts unapproved, newly added and post-switch calls finds 0 executions.
+- **SC-006**: No page-initiated call runs a function the running version does not list for the page; a test that attempts unlisted calls finds 0 executions.
 - **SC-007**: A chat feature added after this one ships (verified with at least one real later addition) works in an app's chat with 0 lines of app-specific code.
 - **SC-008**: An app schedule runs within 1 minute of its due time while the desktop app is running, with no app window open.
 - **SC-009**: In the server edition, an inventory of routes, tools and WebUI surfaces finds 0 app entries.

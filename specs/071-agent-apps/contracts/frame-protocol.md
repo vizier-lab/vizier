@@ -34,8 +34,8 @@ vizier.tools.handle(name, async (input) => output) // answer a manifest tool
 | frame → host | `db.query` / `db.exec` | `sql, params` | `POST /apps/{id}/db/query` |
 | frame → host | `fn.call` | `name, input` | `POST /apps/{id}/functions/{name}/call` |
 | frame → host | `chat.send` | `text, files` | `SendGate.check(now, focused)` (the 10 s interaction window and 1 s spacing, already in `host.ts`), then `POST /apps/{id}/chat`. A refusal replies `ok:false, error:{status:"no_gesture"\|"rate_limited"\|"no_driver"}` |
-| frame → host | `files.pick` | `accept` | The host can't open a picker for the frame. **The frame's own `<input type=file>` stays the picker**: the page calls `vizier.files.upload(blob, name)`, the runtime sends `files.upload{name, type, bytes: ArrayBuffer}` (transferred) and the host posts it |
-| frame → host | `files.list` / `files.keep` / `files.share` | `id?` | The matching route |
+| frame → host | `files.upload` | `name, bytes` | The host can't open a picker for the frame. **The frame's own `<input type=file>` stays the picker**: `vizier.files.pick()` or `vizier.files.upload(blob, name)` transfers the bytes and the host posts them to the open conversation |
+| frame → host | `files.list` / `files.keep` / `files.share` | `file?` | The matching route |
 | frame → host | `tools.ready` | `names: [..]` | Records which manifest tools have handlers |
 | host → frame | `db.changed` | `tables` | Relayed from the socket frame `app_data_changed`. A failed request is `reply {ok: false, error, status}`; the page's rejection carries `error.status` |
 | host → frame | `conversation` | `id` | The person opened another of the app's conversations; also in the boot data as `app.conversation` |
@@ -48,7 +48,7 @@ vizier.tools.handle(name, async (input) => output) // answer a manifest tool
 
 - `db.*` reject DDL with `status: "refused"`. A query over its limits rejects with `too_large` or `timeout`.
 - While a version is being checked off-screen, the host answers `db.exec` with no changes and does not run it, so a check never changes the person's data.
-- `fn.call` for a function that is not `page_callable`, not approved or unavailable rejects with that status and no run (SC-006).
+- `fn.call` for a function that is not `page_callable` or unavailable rejects with that status and no run (SC-006).
 - `chat.send` outside the gesture window never reaches the server.
 - A `tool.call` for a name with no handler is answered by the host at once with `{status: "unavailable"}` (Story 9, scenario 2).
 - Every new message type is added to `parseFrameMessage`; unknown types are dropped, as today.

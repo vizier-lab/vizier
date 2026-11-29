@@ -10,7 +10,7 @@ All tables live in the main SQLite database. They are created by `storage/sqlite
 |---|---|---|
 | `id` | TEXT PK | `ap_` + 22 base62 |
 | `owner_user_id` | TEXT NOT NULL | The only person who may see or use the app (FR-002) |
-| `name` | TEXT NOT NULL | `Untitled app` while a draft |
+| `name` | TEXT NOT NULL | The name the person gave it |
 | `icon` | TEXT NULL | An `IconName`; NULL → monogram |
 | `description` | TEXT NOT NULL DEFAULT '' | |
 | `current_version` | INTEGER NOT NULL DEFAULT 0 | 0 = **draft** (no version yet) |
@@ -40,18 +40,6 @@ Index: `(owner_user_id)`, `(driver_agent_id)`.
 | `history_uid` | TEXT NULL | The step entry in the conversation that made it |
 | `created_at` | INTEGER | |
 
-### `app_approval`
-
-The owner's consent for the page to call a function under one driver (FR-029).
-
-| Column | Type | Notes |
-|---|---|---|
-| `app_id`, `driver_agent_id`, `function` | TEXT | PK of all three |
-| `sensitive` | INTEGER NOT NULL | 1 when the function's derived calls use secrets or tools with outside effects; such approvals are not carried to a new driver |
-| `granted_at` | INTEGER | |
-
-Rule: a page call to `f` is allowed only when `f` is in the current manifest's `page_callable` **and** a row `(app, current driver, f)` exists. When the driver changes, rows with `sensitive = 0` are copied to the new driver and rows with `sensitive = 1` are not.
-
 ### `app_schedule` / `app_schedule_run`
 
 `app_schedule` is rebuilt from the current version's manifest whenever `current_version` changes, keyed `(app_id, name)`, with `cron`, `kind` (`run` | `ask`), `target`, `topic` (for `ask`: `sched-<name>`, the schedule's own conversation), `episode` (NULL or an open failure episode id) and `last_run_at`.
@@ -69,16 +57,6 @@ A `running` row is the overlap lock. Startup marks leftover `running` rows `fail
 ### `app_removed`
 
 `app_removed(app_id PK, owner_user_id, name, removed_at)`: written by `delete_app` in its transaction, so a removed app's conversations can still be named, to its owner alone. Nothing deletes these rows.
-
-### `rail_order`
-
-| Column | Type | Notes |
-|---|---|---|
-| `user_id` | TEXT PK | |
-| `items` | TEXT NOT NULL | JSON array of `{"kind":"agent","id":…}` / `{"kind":"app","id":…}` |
-| `updated_at` | INTEGER | |
-
-Read rule (pure, `lib/apps/rail.ts` and `apps::rail::arrange`): known items keep the stored order. Items the person can see but that are not stored are appended (agents first, then apps, each in creation order). Stored items that are gone are dropped.
 
 ## Files on disk
 

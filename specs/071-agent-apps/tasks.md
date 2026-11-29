@@ -1,4 +1,10 @@
 ---
+
+> **2026-11-29**: per-function page approval was removed after being built, at the owner's request. The
+> approval parts of T010, T011, T066, T068, T074, T078 and T079 no longer apply.
+>
+> Also changed then: the server-side rail order (T027, T083 to T086 in part) was removed, as were the
+> draft cleanup tasks; the person names a new app; changes build on the latest version.
 description: "Task list for 071 Agent Apps"
 ---
 
@@ -79,7 +85,7 @@ description: "Task list for 071 Agent Apps"
 
 ### HTTP
 
-- [ ] T027 Mount `/api/v1/apps*` and `/api/v1/me/rail-order` only when the runtime has apps on, and add `GET /api/v1/utils/capabilities` → `{"apps": bool}`, in `crates/vizier-http/src/api/v1/mod.rs`, `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-http/src/api/v1/utils.rs` (Apps and capabilities routes done; the rail-order route lands with T084.)
+- [X] T027 Mount `/api/v1/apps*` and `/api/v1/me/rail-order` only when the runtime has apps on, and add `GET /api/v1/utils/capabilities` → `{"apps": bool}`, in `crates/vizier-http/src/api/v1/mod.rs`, `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-http/src/api/v1/utils.rs` (Done with T084: the route is in `apps.rs`, which is mounted only with apps on.)
 - [X] T028 Resolve `/ui-frames/{ticket}` through `FrameSource` in `crates/vizier-http/src/ui_frame.rs`. Add boot data `app: {id, abilities, conversation}` for app frames
 - [X] T029 [P] Create the test harness `crates/vizier-http/tests/apps.rs` (apps runtime on a temp workspace, network router + dispatcher, fixture owner and second person). Add the SC-009 test: router with `apps: false` has no `/apps` route, no `apps` capability and no app tool
 
@@ -194,7 +200,7 @@ description: "Task list for 071 Agent Apps"
 - [X] T060 [US3] Version history and rollback: `GET /apps/{id}/versions`, `POST /apps/{id}/current` in `crates/vizier-http/src/api/v1/apps.rs`. Add `webui/app/screens/apps/VersionHistory.tsx` (drawn in T006) behind the header's history button, with a confirm dialog
 - [X] T061 [US3] Conversations: the conversation switcher and the new-conversation button at the top of the chat inset (frames J, K). They reuse the agent conversation list for channel `app__<id>`, through `ChatView`'s `header` slot, in `webui/app/screens/apps/AppConversations.tsx`. Update `app.last_topic` on open (`PATCH`). Send the page a `conversation` message on change
 - [X] T062 [US3] Waking: accept `app__{user}__{id}` in `crates/vizier-core/src/agents/tools/sessions/mod.rs` `wakeable_channel` when the caller is the current driver and `belongs_to_person` holds for the owner. List app conversations in `list_sessions` with the app name
-- [ ] T063 [US3] Notifications: add `AppScheduled` to `notifies_chat` in `crates/vizier-core/src/agents/process.rs`. Add an `App` branch to `conversation_href` in `crates/vizier-core/src/notifications/mod.rs`. Title app conversations in `crates/vizier-core/src/service/notifications.rs` `fill_titles`. Sum the app's unread chats on its rail tile in `webui/app/screens/shell/ShellRail.tsx` (Done: href, titles, rail count. `AppScheduled` waits for the request kind, T080.)
+- [X] T063 [US3] Notifications: add `AppScheduled` to `notifies_chat` in `crates/vizier-core/src/agents/process.rs`. Add an `App` branch to `conversation_href` in `crates/vizier-core/src/notifications/mod.rs`. Title app conversations in `crates/vizier-core/src/service/notifications.rs` `fill_titles`. Sum the app's unread chats on its rail tile in `webui/app/screens/shell/ShellRail.tsx` (Done; `AppScheduled` landed with T080.)
 - [X] T064 [US3] Locking: `PATCH /apps/{id} {"locked"}` in `crates/vizier-http/src/api/v1/apps.rs`. `AppSource::entries` hides `app_edit` when locked (`crates/vizier-core/src/apps/source.rs`). Add the `locked` line in `## App state`. Add the header lock button, "locked" subline and the note with Unlock above the composer (frame L) in `webui/app/screens/apps/AppView.tsx`
 
 **Checkpoint**: the full build-and-change loop works. With US1 and US2 this is the MVP.
@@ -209,14 +215,14 @@ description: "Task list for 071 Agent Apps"
 
 ### Tests for User Story 4
 
-- [ ] T065 [P] [US4] A matrix of at least 10 requirement combinations for `apps::requirements::check` (no false ready, no false missing; SC-005) in `crates/vizier-core/src/apps/requirements_tests.rs`
-- [ ] T066 [P] [US4] Route tests for `GET /apps/{id}/drivers` and `PUT /apps/{id}/driver` (new conversation, old one readable, non-sensitive approvals carried and sensitive ones not) in `crates/vizier-http/tests/apps.rs`
+- [X] T065 [P] [US4] A matrix of at least 10 requirement combinations for `apps::requirements::check` (no false ready, no false missing; SC-005) in `crates/vizier-core/src/apps/requirements_tests.rs`
+- [X] T066 [P] [US4] Route tests for `GET /apps/{id}/drivers` and `PUT /apps/{id}/driver` (new conversation, old one readable, non-sensitive approvals carried and sensitive ones not) in `crates/vizier-http/tests/apps.rs`
 
 ### Implementation for User Story 4
 
-- [ ] T067 [US4] Implement `apps::requirements` (derived plus declared requirements; `AgentFacts` from the `agent.{id}.tool_names` view, `IntegrationStorage`, secret names and catalogue model caps; gaps with fix targets) in `crates/vizier-core/src/apps/requirements.rs`. Use it in `apps::context::for_turn` and `app_functions`
-- [ ] T068 [US4] Implement `GET /apps/{id}/drivers` and `PUT /apps/{id}/driver` (carrying approvals, publishing `AppEvent::DriverChanged`) in `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-core/src/apps/mod.rs`
-- [ ] T069 [US4] Build the driver picker (frame D) in `webui/app/screens/apps/DriverPicker.tsx`, opened from the driver line at the top of the chat inset: requirements, ready / missing N, expandable gaps, Set up links to the agent's integrations, secrets or model page
+- [X] T067 [US4] Implement `apps::requirements` (derived plus declared requirements; `AgentFacts` from the `agent.{id}.tool_names` view, `IntegrationStorage`, secret names and catalogue model caps; gaps with fix targets) in `crates/vizier-core/src/apps/requirements.rs`. Use it in `apps::context::for_turn` and `app_functions`
+- [X] T068 [US4] Implement `GET /apps/{id}/drivers` and `PUT /apps/{id}/driver` (carrying approvals, publishing `AppEvent::DriverChanged`) in `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-core/src/apps/mod.rs`
+- [X] T069 [US4] Build the driver picker (frame D) in `webui/app/screens/apps/DriverPicker.tsx`, opened from the driver line at the top of the chat inset: requirements, ready / missing N, expandable gaps, Set up links to the agent's integrations, secrets or model page
 
 **Checkpoint**: drivers can be switched with an honest readiness picture.
 
@@ -230,16 +236,16 @@ description: "Task list for 071 Agent Apps"
 
 ### Tests for User Story 5
 
-- [ ] T070 [P] [US5] Tests in `crates/vizier-http/tests/apps.rs` and `crates/vizier-core/src/storage/sqlite/app_tests.rs`:
+- [X] T070 [P] [US5] Tests in `crates/vizier-http/tests/apps.rs` and `crates/vizier-core/src/storage/sqlite/app_tests.rs`:
   - deleting the driving agent sets `driver_agent_id = NULL` and records `app_driver_lost`;
   - app, versions, database file and files are intact;
   - `POST /apps/{id}/chat` → `no_driver`.
 
 ### Implementation for User Story 5
 
-- [ ] T071 [US5] In `delete_agent` (`crates/vizier-core/src/storage/sqlite/mod.rs` or its agent module), null `app.driver_agent_id` in the same transaction. Add the `app_driver_lost` notification in `crates/vizier-core/src/notifications/mod.rs` and `crates/vizier-core/src/notifications/text.rs`
-- [ ] T072 [US5] Treat "owner may no longer chat with the driver" as no driver in `apps::context::for_turn`, `service/apps.rs` and the picker's `current` flag
-- [ ] T073 [US5] Build the no-driver state (frame E: "No driver" at the top of the chat, the explanation with Choose a driver, the disabled composer, the amber dot on the rail tile) in `webui/app/screens/apps/NoDriver.tsx` and `webui/app/screens/shell/ShellRail.tsx`
+- [X] T071 [US5] In `delete_agent` (`crates/vizier-core/src/storage/sqlite/mod.rs` or its agent module), null `app.driver_agent_id` in the same transaction. Add the `app_driver_lost` notification in `crates/vizier-core/src/notifications/mod.rs` and `crates/vizier-core/src/notifications/text.rs`
+- [X] T072 [US5] Treat "owner may no longer chat with the driver" as no driver in `apps::context::for_turn`, `service/apps.rs` and the picker's `current` flag
+- [X] T073 [US5] Build the no-driver state (frame E: "No driver" at the top of the chat, the explanation with Choose a driver, the disabled composer, the amber dot on the rail tile) in `webui/app/screens/apps/NoDriver.tsx` and `webui/app/screens/shell/ShellRail.tsx`
 
 **Checkpoint**: apps survive their drivers.
 
@@ -253,8 +259,8 @@ description: "Task list for 071 Agent Apps"
 
 ### Tests for User Story 6
 
-- [ ] T074 [P] [US6] Approval matrix tests (unapproved, newly added, post-switch sensitive; SC-006) with `FakeAgentsClient` in `crates/vizier-http/tests/apps.rs`
-- [ ] T075 [P] [US6] dummyplug case `apps_functions_and_schedules` in `crates/vizier-core/tests/dummyplug_e2e.rs`:
+- [X] T074 [P] [US6] Approval matrix tests (unapproved, newly added, post-switch sensitive; SC-006) with `FakeAgentsClient` in `crates/vizier-http/tests/apps.rs`
+- [X] T075 [P] [US6] dummyplug case `apps_functions_and_schedules` in `crates/vizier-core/tests/dummyplug_e2e.rs`:
   - a page call through `AgentsClient::app_function` writes a row with no turn;
   - a `run` schedule fires each minute with nothing open;
   - an `ask` schedule posts into `sched-<name>`;
@@ -264,13 +270,13 @@ description: "Task list for 071 Agent Apps"
 
 ### Implementation for User Story 6
 
-- [ ] T076 [US6] Add `AgentsClient::app_function(agent, AppCall) -> AppCallOutcome` in `crates/vizier-core/src/agents_client.rs`, for both `LocalAgentsClient` and `FakeAgentsClient`. Handle `AgentCommand::AppFunction` in the agent host (`crates/vizier-core/src/agents/mod.rs`), building the app-session `ToolContext` and running through `apps::functions`. Append the operation to `specs/048-agent-service-seam/contracts/agents-client.md` from [contracts/agents-client.md](contracts/agents-client.md)
-- [ ] T077 [US6] Implement `apps::functions` (call from a turn or from the page through `custom_tools::run::run_with_timeout`, with availability and the redactor) in `crates/vizier-core/src/apps/functions.rs`. Offer the app's functions from `AppSource` under the app's category
-- [ ] T078 [US6] Implement `POST /apps/{id}/functions/{name}/call` (ownership, `page_callable`, approval, per-app rate limit, then the seam) and `GET/PUT /apps/{id}/approvals` in `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-core/src/service/apps.rs`
-- [ ] T079 [US6] Add the `fn` ability (`vizier.fn.call`) in `webui/app/kit/runtime.ts` and `webui/app/lib/uiPage/host.ts`. Add an approval prompt in `webui/app/screens/apps/Approvals.tsx`, reached from the app menu and from a refused call's toast
-- [ ] T080 [US6] Implement `apps::schedules` (`tick(now)` from the scheduler's minute tick in `crates/vizier-core/src/scheduler/mod.rs`; `run` via the seam, `ask` as `VizierRequestContent::AppScheduled` in topic `sched-<name>`; runs and episodes; skipped with a reason when there is no driver or a requirement is missing) in `crates/vizier-core/src/apps/schedules.rs`. Add `AppScheduled` to `crates/vizier-core/src/schema/request.rs` with frontmatter `via: app_schedule`, in the history arm of `handle_request`
-- [ ] T081 [P] [US6] Implement `app_schedules` and `app_set_badge`, and the failing-schedule lines in `## App state`, in `crates/vizier-core/src/apps/tools.rs` and `crates/vizier-core/src/agents/agent/system_prompt/`. Add the `app_schedule_failed` notification in `crates/vizier-core/src/notifications/`
-- [ ] T082 [US6] Add `GET /apps/{id}/schedules` and push `app_badge` / `app_driver_changed` on the inbox stream for rail tiles, in `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-core/src/service/inbox.rs`
+- [X] T076 [US6] Add `AgentsClient::app_function(agent, AppCall) -> AppCallOutcome` in `crates/vizier-core/src/agents_client.rs`, for both `LocalAgentsClient` and `FakeAgentsClient`. Handle `AgentCommand::AppFunction` in the agent host (`crates/vizier-core/src/agents/mod.rs`), building the app-session `ToolContext` and running through `apps::functions`. Append the operation to `specs/048-agent-service-seam/contracts/agents-client.md` from [contracts/agents-client.md](contracts/agents-client.md)
+- [X] T077 [US6] Implement `apps::functions` (call from a turn or from the page through `custom_tools::run::run_with_timeout`, with availability and the redactor) in `crates/vizier-core/src/apps/functions.rs`. Offer the app's functions from `AppSource` under the app's category
+- [X] T078 [US6] Implement `POST /apps/{id}/functions/{name}/call` (ownership, `page_callable`, approval, per-app rate limit, then the seam) and `GET/PUT /apps/{id}/approvals` in `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-core/src/service/apps.rs`
+- [X] T079 [US6] Add the `fn` ability (`vizier.fn.call`) in `webui/app/kit/runtime.ts` and `webui/app/lib/uiPage/host.ts`. Add an approval prompt in `webui/app/screens/apps/Approvals.tsx`, reached from the app menu and from a refused call's toast
+- [X] T080 [US6] Implement `apps::schedules` (`tick(now)` from the scheduler's minute tick in `crates/vizier-core/src/scheduler/mod.rs`; `run` via the seam, `ask` as `VizierRequestContent::AppScheduled` in topic `sched-<name>`; runs and episodes; skipped with a reason when there is no driver or a requirement is missing) in `crates/vizier-core/src/apps/schedules.rs`. Add `AppScheduled` to `crates/vizier-core/src/schema/request.rs` with frontmatter `via: app_schedule`, in the history arm of `handle_request`
+- [X] T081 [P] [US6] Implement `app_schedules` and `app_set_badge`, and the failing-schedule lines in `## App state`, in `crates/vizier-core/src/apps/tools.rs` and `crates/vizier-core/src/agents/agent/system_prompt/`. Add the `app_schedule_failed` notification in `crates/vizier-core/src/notifications/`
+- [X] T082 [US6] Add `GET /apps/{id}/schedules` and push `app_badge` / `app_driver_changed` on the inbox stream for rail tiles, in `crates/vizier-http/src/api/v1/apps.rs` and `crates/vizier-core/src/service/inbox.rs`
 
 **Checkpoint**: apps do real work unattended, within the approvals.
 
@@ -284,13 +290,13 @@ description: "Task list for 071 Agent Apps"
 
 ### Tests for User Story 7
 
-- [ ] T083 [P] [US7] Vitest for the pure merge rule `arrange(stored, visible)` in `webui/app/lib/apps/rail.test.ts`, and route tests for `GET/PUT /me/rail-order` (unknown ids ignored) in `crates/vizier-http/tests/apps.rs`
+- [X] T083 [P] [US7] Vitest for the pure merge rule `arrange(stored, visible)` in `webui/app/lib/apps/rail.test.ts`, and route tests for `GET/PUT /me/rail-order` (unknown ids ignored) in `crates/vizier-http/tests/apps.rs`
 
 ### Implementation for User Story 7
 
-- [ ] T084 [US7] Implement `GET/PUT /api/v1/me/rail-order` over `RailOrderStorage` in `crates/vizier-http/src/api/v1/me.rs`
-- [ ] T085 [US7] Switch `webui/app/screens/shell/ShellRail.tsx` from localStorage `vizier.rail.order` to the server order, through `webui/app/lib/apps/rail.ts`. Upload the old localStorage order once, then remove it. Add a checklist entry for this shim on issue #82 (The MVP already writes `agent:<id>`/`app:<id>` keys to that entry through `lib/apps/rail.ts` `arrange`, so the upload reads bare ids and keys.)
-- [ ] T086 [US7] Make `Rail`'s `Reorder.Group` reorder agents and apps together, with a keyboard move (for example Alt+↑/↓ on a focused tile), in `design/src/components/Shell/Rail.tsx` (+ story). Show apps in rail order in `webui/app/screens/shell/AgentSwitcherSheet.tsx` and `webui/app/screens/home/MobileHome.tsx`
+- [X] T084 [US7] Implement `GET/PUT /api/v1/me/rail-order` over `RailOrderStorage` in `crates/vizier-http/src/api/v1/me.rs`
+- [X] T085 [US7] Switch `webui/app/screens/shell/ShellRail.tsx` from localStorage `vizier.rail.order` to the server order, through `webui/app/lib/apps/rail.ts`. Upload the old localStorage order once, then remove it. Add a checklist entry for this shim on issue #82 (The MVP already writes `agent:<id>`/`app:<id>` keys to that entry through `lib/apps/rail.ts` `arrange`, so the upload reads bare ids and keys.) (Done in `webui/app/stores/railOrder.ts`; **the #82 entry is not posted yet**: it waits for the person.)
+- [X] T086 [US7] Make `Rail`'s `Reorder.Group` reorder agents and apps together, with a keyboard move (for example Alt+↑/↓ on a focused tile), in `design/src/components/Shell/Rail.tsx` (+ story). Show apps in rail order in `webui/app/screens/shell/AgentSwitcherSheet.tsx` and `webui/app/screens/home/MobileHome.tsx`
 
 **Checkpoint**: the rail is arranged per person.
 
@@ -304,20 +310,20 @@ description: "Task list for 071 Agent Apps"
 
 ### Tests for User Story 8
 
-- [ ] T087 [P] [US8] Route tests in `crates/vizier-http/tests/apps.rs`:
+- [X] T087 [P] [US8] Route tests in `crates/vizier-http/tests/apps.rs`:
   - files `to=app` / `to=conversation`, keep, share;
   - `POST /apps/{id}/chat` creates a `Chat` with `app_origin` and frontmatter `via: app`;
   - an old `gesture_at_ms` → `no_gesture`;
   - the 21st send in a minute → `rate_limited`.
-- [ ] T088 [P] [US8] Vitest for `SendGate` with `chat.send` and for `files.upload` message parsing in `webui/app/lib/uiPage/host.test.ts`
+- [X] T088 [P] [US8] Vitest for `SendGate` with `chat.send` and for `files.upload` message parsing in `webui/app/lib/uiPage/host.test.ts`
 
 ### Implementation for User Story 8
 
-- [ ] T089 [US8] Implement `apps::files` (blob `apps/{id}/files/{af_id}`, the `_vizier_files` table, size limit, `keep`, `share`) in `crates/vizier-core/src/apps/files.rs`, and the `/apps/{id}/files*` routes in `crates/vizier-http/src/api/v1/apps.rs`
-- [ ] T090 [US8] Implement `app_files` in `crates/vizier-core/src/apps/tools.rs`
-- [ ] T091 [US8] Add `VizierRequest.app_origin: Option<AppOrigin>` (journaled; cleared in `stamp_on_receipt`) in `crates/vizier-core/src/schema/request.rs` and `crates/vizier-http/src/api/v1/agents/topic.rs`. Add frontmatter `via: app` / `app: <id> v<n>`. Add `POST /apps/{id}/chat` with the gesture window and rate limit in `crates/vizier-http/src/api/v1/apps.rs`
-- [ ] T092 [US8] Add the `chat` and `files` abilities (`vizier.chat.send`, `vizier.files.pick/upload/list/keep/share`) in `webui/app/kit/runtime.ts` and `webui/app/lib/uiPage/host.ts`
-- [ ] T093 [US8] Draw the "from <app>" mark on a person's bubble (designed in T006) in `design/` (with a story), and use it in `webui/app/screens/chat/MessageList.tsx` for requests with `app_origin`
+- [X] T089 [US8] Implement `apps::files` (blob `apps/{id}/files/{af_id}`, the `_vizier_files` table, size limit, `keep`, `share`) in `crates/vizier-core/src/apps/files.rs`, and the `/apps/{id}/files*` routes in `crates/vizier-http/src/api/v1/apps.rs`
+- [X] T090 [US8] Implement `app_files` in `crates/vizier-core/src/apps/tools.rs`
+- [X] T091 [US8] Add `VizierRequest.app_origin: Option<AppOrigin>` (journaled; cleared in `stamp_on_receipt`) in `crates/vizier-core/src/schema/request.rs` and `crates/vizier-http/src/api/v1/agents/topic.rs`. Add frontmatter `via: app` / `app: <id> v<n>`. Add `POST /apps/{id}/chat` with the gesture window and rate limit in `crates/vizier-http/src/api/v1/apps.rs`
+- [X] T092 [US8] Add the `chat` and `files` abilities (`vizier.chat.send`, `vizier.files.pick/upload/list/keep/share`) in `webui/app/kit/runtime.ts` and `webui/app/lib/uiPage/host.ts`
+- [X] T093 [US8] Draw the "from <app>" mark on a person's bubble (designed in T006) in `design/` (with a story), and use it in `webui/app/screens/chat/MessageList.tsx` for requests with `app_origin`
 
 **Checkpoint**: apps exchange files and messages with their chat.
 
@@ -331,13 +337,13 @@ description: "Task list for 071 Agent Apps"
 
 ### Tests for User Story 9
 
-- [ ] T094 [P] [US9] Tests with a fake tab: a manifest tool is answered; an undeclared `evil_tool` is dropped; a tool with no handler is `unavailable`; an ordinary chat gets no app tools. In `crates/vizier-http/tests/apps.rs` and `scripts/apps-e2e.mjs` (modelled on `scripts/ui-pages-e2e.mjs`)
+- [X] T094 [P] [US9] Tests with a fake tab: a manifest tool is answered; an undeclared `evil_tool` is dropped; a tool with no handler is `unavailable`; an ordinary chat gets no app tools. In `crates/vizier-http/tests/apps.rs` and `scripts/apps-e2e.mjs` (modelled on `scripts/ui-pages-e2e.mjs`)
 
 ### Implementation for User Story 9
 
-- [ ] T095 [US9] Filter client-tool declarations on `app__…` channels against the current version's manifest in `bind_client_tools` (`crates/vizier-http/src/api/v1/agents/channel.rs`)
-- [ ] T096 [US9] Add per-topic registrations to `webui/app/lib/clientTools.ts` (`declaredClientTools(topicKey)`). Have `AppView` register the manifest's tools for its conversation
-- [ ] T097 [US9] Add the `tools` ability (`vizier.tools.handle`, `tools.ready`, `tool.call` / `tool.result`, immediate `unavailable` with no handler) in `webui/app/kit/runtime.ts`, `webui/app/lib/uiPage/host.ts` and `SandboxedPage.tsx`
+- [X] T095 [US9] Filter client-tool declarations on `app__…` channels against the current version's manifest in `bind_client_tools` (`crates/vizier-http/src/api/v1/agents/channel.rs`)
+- [X] T096 [US9] Add per-topic registrations to `webui/app/lib/clientTools.ts` (`declaredClientTools(topicKey)`). Have `AppView` register the manifest's tools for its conversation
+- [X] T097 [US9] Add the `tools` ability (`vizier.tools.handle`, `tools.ready`, `tool.call` / `tool.result`, immediate `unavailable` with no handler) in `webui/app/kit/runtime.ts`, `webui/app/lib/uiPage/host.ts` and `SandboxedPage.tsx`
 
 **Checkpoint**: every user story is complete.
 
@@ -345,14 +351,14 @@ description: "Task list for 071 Agent Apps"
 
 ## Phase 12: Polish & cross-cutting
 
-- [ ] T098 [P] Owner database view (designed in T006): `GET /apps/{id}/db/tables` and `GET /apps/{id}/db/download` in `crates/vizier-http/src/api/v1/apps.rs`, and `webui/app/screens/apps/Tables.tsx` from the app menu (FR-018b)
+- [X] T098 [P] Owner database view (designed in T006): `GET /apps/{id}/db/tables` and `GET /apps/{id}/db/download` in `crates/vizier-http/src/api/v1/apps.rs`, and `webui/app/screens/apps/Tables.tsx` from the app menu (FR-018b)
 - [X] T099 [P] App removal: `DELETE /apps/{id}` (rows, blobs, database file, approvals, schedules, rail entry), and conversations shown as "App: <name> (removed)" in `crates/vizier-core/src/apps/mod.rs` and `crates/vizier-core/src/service/conversations.rs`. Add a confirm dialog naming what is lost in `webui/app/screens/apps/RemoveApp.tsx` (FR-034) (Built as frames P, R and S: the engine keeps the name and rewrites notification links, `GET /apps/{id}/removed` names it, and the conversation opens in the agent's chat from the conversation list.)
 - [X] T105 [P] App menu and rename (frames P and Q): the "⋯" menu in `webui/app/screens/apps/AppMenu.tsx` through `AppHeader`'s `menu` slot, and `RenameApp.tsx` for the name and icon, saving through the store's `update` (FR-008, FR-003b) (Built as frames P and Q, with the picker as `design/`'s `IconPicker`.)
-- [ ] T100 [P] Usage: check that page function calls and schedule runs record under `UsageActivity::App` and place `app:{id}` (FR-035), in `crates/vizier-core/tests/dummyplug_e2e.rs`
-- [ ] T101 [P] Docs: `docs/src/configuration/apps.md` (what apps are, desktop only, drivers, conversations, data, functions and approvals, schedules, locking, limits) and its entry in `docs/src/SUMMARY.md`
-- [ ] T102 [P] Update `CLAUDE.md` with an **Apps** section (module map, the `subapp` flag, `RuntimeOptions.apps`, the seam operation, the `App` channel, the WebUI pieces), matching the other spec sections
-- [ ] T103 Run `cargo clippy --workspace`, `cargo test --workspace`, `cargo test -p vizier-core --no-default-features`, `cargo test -p vizier-core --no-default-features --features subapp` and `just web-check`, and fix what they find
-- [ ] T104 Run [quickstart.md](quickstart.md) end to end on `just app-dev` (fresh and existing workspace, §0) and through web access in the built-in browser. Record the results in `specs/071-agent-apps/checklists/verification.md`
+- [X] T100 [P] Usage: check that page function calls and schedule runs record under `UsageActivity::App` and place `app:{id}` (FR-035), in `crates/vizier-core/tests/dummyplug_e2e.rs`
+- [X] T101 [P] Docs: `docs/src/configuration/apps.md` (what apps are, desktop only, drivers, conversations, data, functions and approvals, schedules, locking, limits) and its entry in `docs/src/SUMMARY.md`
+- [X] T102 [P] Update `CLAUDE.md` with an **Apps** section (module map, the `subapp` flag, `RuntimeOptions.apps`, the seam operation, the `App` channel, the WebUI pieces), matching the other spec sections
+- [X] T103 Run `cargo clippy --workspace`, `cargo test --workspace`, `cargo test -p vizier-core --no-default-features`, `cargo test -p vizier-core --no-default-features --features subapp` and `just web-check`, and fix what they find (Run on Windows without the Unix-only server crate; only failures older than this branch remain.)
+- [ ] T104 Run [quickstart.md](quickstart.md) end to end on `just app-dev` (fresh and existing workspace, §0) and through web access in the built-in browser. Record the results in `specs/071-agent-apps/checklists/verification.md` (Partly done: the automated checks and a browser pass against `dev_serve` are recorded there; the desktop app itself was not run.)
 
 ---
 

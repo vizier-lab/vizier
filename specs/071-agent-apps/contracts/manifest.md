@@ -29,7 +29,7 @@ The manifest is stored as JSON in `app_version.manifest`. The driver writes it t
 
   "schedules": [
     {"name": "morning", "cron": "0 8 * * *", "run": "sync_calendar"},
-    {"name": "weekly-review", "cron": "0 18 * * 0", "ask": "Summarise this week's habits in the chat."}
+    {"name": "weekly_review", "cron": "0 18 * * 0", "ask": "Summarise this week's habits in the chat."}
   ],
 
   "tools": [                            // manifest tools answered by the open page (FR-033)
@@ -49,7 +49,7 @@ The manifest is stored as JSON in `app_version.manifest`. The driver writes it t
 
 ## Rules
 
-1. **Names.** Function and tool names match `^[a-z][a-z0-9_]{0,47}$` and are unique within the manifest. A function may not share a name with a manifest tool, an `app_*` tool or a Python builtin. The custom-tool reserved-name rules apply (`custom_tools::naming::reserved`).
+1. **Names.** Function, tool and schedule names match `^[a-z][a-z0-9_]{0,47}$`. Function and tool names are unique within the manifest, and schedule names among the schedules. A function may not share a name with a manifest tool, an `app_*` tool or a Python builtin. The custom-tool reserved-name rules apply (`custom_tools::naming::reserved`).
 2. **Functions.** Each function is validated with `custom_tools::validate::validate_definition`: name, schema subset, Python syntax, calls, unknown names and cycles. `calls` is recomputed on save, and a value supplied by the driver is ignored. A function may call another function of the same app; cycles are refused.
 3. **Derived requirements.** The tool needs of the app are the union of every function's `calls` that are not functions of the app, not `app_*` tools and not Python builtins. Each call maps to a tool category through the driver's catalogue when the check runs. A name no agent could have is a validation error with `did_you_mean`.
 4. **Declared requirements** cover only what cannot be derived:
@@ -62,8 +62,8 @@ The manifest is stored as JSON in `app_version.manifest`. The driver writes it t
    - Only new entries may be added, at the end.
    - Each new entry runs once, in order, in one transaction, when its version is saved. A failure refuses the save.
    - Migration SQL may use DDL. Page and function SQL may not.
-6. **`page_callable`** must name functions of the manifest. Adding a name needs a new owner approval before the page can call it (FR-029).
+6. **`page_callable`** must name functions of the manifest. The page may call those and no others (FR-029).
 7. **Schedules.** A schedule has exactly one of `run` (a function name) or `ask` (an instruction of at most 2,000 characters). `cron` is evaluated in local time, as for tasks (spec 052). At most 16 schedules.
 8. **Tools.** At most 32. Fields and limits follow `ClientToolDeclaration` (spec 019), except `deferrable`, which is always false: a call needs the open app.
 9. **Limits.** 64 functions, 64 KiB per script, 256 KiB total manifest JSON.
-10. **First version.** `name` must not be `Untitled app` and `icon` must be set (research D14).
+10. **Name and icon.** The person gives them when the app is made. A version needs a name; the icon may be empty.

@@ -20,7 +20,7 @@ The feature compiles under a new `subapp` flag (ungrouped, like `telemetry`: app
 
 The engine gains:
 - an `apps` module: service, storage, requirement check, per-turn context, `AppSource` tools, schedules;
-- a new `AgentsClient::app_function` seam operation, so the page can run approved functions in the driver's host without a turn;
+- a new `AgentsClient::app_function` seam operation, so the page can run listed functions in the driver's host without a turn;
 - a generalised frame lookup (`FrameSource`) so app pages use the 063 frame route.
 
 The WebUI gains:
@@ -40,7 +40,7 @@ The WebUI gains:
 
 **No new crate or npm package.**
 
-**Storage**: Main SQLite database, new tables `app`, `app_version`, `app_approval`, `app_schedule`, `app_schedule_run` and `rail_order` ([data-model.md](data-model.md)). Page HTML and app files go in the local blob store under `apps/{app_id}/`. Each app's own database is at `{workspace}/apps/{app_id}/app.sqlite`. There is no PostgreSQL migration, because apps never run on the server (research D3).
+**Storage**: Main SQLite database, new tables `app`, `app_version`, `app_schedule`, `app_schedule_run` ([data-model.md](data-model.md)). Page HTML and app files go in the local blob store under `apps/{app_id}/`. Each app's own database is at `{workspace}/apps/{app_id}/app.sqlite`. There is no PostgreSQL migration, because apps never run on the server (research D3).
 
 **Testing**:
 - `cargo test -p vizier-core --features subapp`.
@@ -62,7 +62,7 @@ The WebUI gains:
 **Constraints**:
 - The page script keeps spec 063's CSP: no network, no `connect-src`.
 - App SQL never touches `vizier.db`.
-- Page function calls run only when approved (SC-006).
+- Page function calls run only for functions in `page_callable` (SC-006).
 - Page chat sends happen only within the gesture window.
 - Apps are invisible in the server edition (SC-009).
 - Migrations are append-only and rollback never touches data.
@@ -90,8 +90,8 @@ The WebUI gains:
 | Roles and components stay independent | ✅ | The gateway reaches the driver only through `AgentsClient` (D6). `FakeAgentsClient` answers `app_function` for gateway-side tests. |
 | Design before UI code | ✅ | Drawn and reviewed in `Vizier shell.figcraft` › `Shell · chosen`: frames B, D, E, F, H, I, J, K, L and the rail drag strip (J's header supersedes the driver-only header of D, E, F and I). Still to draw before coding: the "from <app>" bubble mark (FR-021a), the version history list, and the table and row-count view (FR-018b). They are listed as the first UI tasks. |
 | E2E through dummyplug | ✅ | [quickstart.md](quickstart.md) scripts each story as dummyplug steps. |
-| Manual verification (startup / storage) | ✅ | New schema init plus the startup draft sweep, verified with `just app-dev` on a fresh and an existing workspace (quickstart §0). |
-| Migration and compat code tracked on #82 | ✅ | One shim: the one-time upload of the localStorage `vizier.rail.order` into `rail_order`. It gets a #82 checklist entry. |
+| Manual verification (startup / storage) | ✅ | New schema init, verified with `just app-dev` on a fresh and an existing workspace (quickstart §0). |
+| Migration and compat code tracked on #82 | ✅ | None: the rail order stays in the browser, in the format it had. |
 
 No violations; Complexity Tracking is empty.
 
@@ -107,7 +107,7 @@ specs/071-agent-apps/
 ├── data-model.md        # tables, files, manifest, state machines
 ├── quickstart.md        # dummyplug + desktop checks per story
 ├── contracts/
-│   ├── http.md          # /api/v1/apps*, /me/rail-order, /utils/capabilities
+│   ├── http.md          # /api/v1/apps*, /utils/capabilities
 │   ├── manifest.md      # the app manifest and migration rules
 │   ├── app-tools.md     # tools offered in an app's chat (AppSource)
 │   ├── frame-protocol.md# new kit abilities and host↔frame messages
@@ -161,7 +161,6 @@ crates/vizier-core/assets/app-kit/GUIDE.md   # app_edit's guide (research D7)
 
 crates/vizier-http/src/
 ├── api/v1/apps.rs                  # routes (contracts/http.md)
-├── api/v1/me.rs                    # rail-order
 ├── api/v1/utils.rs                 # capabilities.apps
 ├── ui_frame.rs                     # resolve tickets through FrameSource
 └── api/v1/agents/channel.rs        # bind_client_tools: App manifest filter; app_data_changed relay

@@ -15,19 +15,17 @@
 |---|---|---|
 | (T) server router (`apps: false`) | `GET /api/v1/utils/capabilities` | `{"apps": false}`; `GET /api/v1/apps` → `404`; `context` in any chat lists no `apps` category |
 | (T) apps runtime on PostgreSQL | start | refused at startup with "apps need the SQLite backend" |
-| (UI) `just app-dev` on a fresh workspace, then again on an existing one | open the rail | starts cleanly; `{workspace}/.runtime/vizier.db` has the `app*` and `rail_order` tables; `+` opens the New agent / New app menu (frame H) |
+| (UI) `just app-dev` on a fresh workspace, then again on an existing one | open the rail | starts cleanly; `{workspace}/.runtime/vizier.db` has the `app*` tables; `+` opens the New agent / New app menu (frame H) |
 | (UI) the same workspace in `just run` | open the WebUI | no + menu, no app tiles, `+` goes straight to New agent (spec 064) |
 
 ## 1. Create an app (Story 1)
 
 | Step | Send / do | Expect |
 |---|---|---|
-| (T) | `POST /apps {"driver":"archivist"}` | `201`, `current_version: 0`, `name: "Untitled app"`, a `conversation` (topic id) |
-| (T) | `DELETE /apps/{id}?if_draft_unused=1` with no message sent | `204`; the app is gone |
-| (T) | new draft, then in its conversation `context` | `## App state` shows `draft`, no tables; `SANDBOX.md` lists category `apps` |
-| (T) | `S(app_edit(base_version=0, page=H, name="Habits", icon="square-check", manifest={"migrations":{"append":["CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"]}}))` | `{"status":"saved","version":1,"migrations_applied":[1]}`; `GET /apps/{id}` → `draft: false`, `name: "Habits"` |
-| (T) | `DELETE /apps/{id}?if_draft_unused=1` now | `409 draft_in_use` (not a draft) |
-| (T) | `S(app_edit(base_version=0, page=H))` on a fresh draft | `{"status":"invalid","problems":[…name…,…icon…]}` (research D14) |
+| (T) | `POST /apps {"driver":"archivist","name":"Habits"}` | `201`, `current_version: 0`, `name: "Habits"`, a `conversation` (topic id). Without a name: refused |
+| (T) | in the draft's conversation `context` | `## App state` shows its name and `draft`, no tables; `SANDBOX.md` lists category `apps` |
+| (T) | `S(app_edit(base_version=0, page=H, manifest={"migrations":{"append":["CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"]}}))` | `{"status":"saved","version":1,"migrations_applied":[1]}`; `GET /apps/{id}` → `draft: false` |
+| (T) | `S(app_edit(base_version=0))` on a fresh draft | `{"status":"invalid","problems":[…page_required…]}` |
 | (T) | in an ordinary WebUI chat: `S(ui_render(title="T", html=H))`, then `POST /apps/from-page {…page…}` | `201`, v1 equals that page; driver is that chat's agent; deleting the chat leaves the app |
 | (T) | in an ordinary chat: `S(app_query(sql="select 1"))` | `NameError` (not offered outside an app conversation) |
 
@@ -115,14 +113,12 @@
 | (T) | a due schedule | an `app_schedule_run` row `skipped`, reason `no_driver`; no notification |
 | (UI) | open the app | it matches frame E: the page works, the chat is disabled, Choose a driver works |
 
-## 6. Functions, approvals, schedules (Story 6)
+## 6. Functions and schedules (Story 6)
 
 | Step | Do | Expect |
 |---|---|---|
-| (T) | function `stamp` = `app_query(sql="insert into habit(name) values (?)", params=[current_time()["iso"]], mode="write")`, `page_callable: ["stamp"]`, **no approval** | `POST /apps/{id}/functions/stamp/call` → `not_approved`, no row (SC-006) |
-| (T) | `PUT /apps/{id}/approvals {"function":"stamp","granted":true}`, call again | `ok`; one row; `FakeAgentsClient` (gateway test) or the host (e2e) saw one `app_function` |
-| (T) | a new version adds `stamp2` to `page_callable` | `stamp2` → `not_approved`, `stamp` still `ok` |
-| (T) | switch the driver, call `stamp` | still `ok` (it only reads time and writes the app database, so not sensitive); a function calling `get_secret` → `not_approved` after the switch |
+| (T) | function `stamp` = `app_query(sql="insert into habit(name) values (?)", params=[current_time()["iso"]], mode="write")`, not in `page_callable` | `POST /apps/{id}/functions/stamp/call` → `not_callable`, no row (SC-006) |
+| (T) | a new version lists `stamp` in `page_callable`, call again | `ok`; one row; `FakeAgentsClient` (gateway test) or the host (e2e) saw one `app_function` |
 | (T) | schedule `{"name":"tick","cron":"* * * * *","run":"stamp"}`, advance the scheduler clock | one `ok` run per minute with no app or socket open (SC-008); `app_set_badge` from a function updates the tile through `app_badge` |
 | (T) | make `stamp` fail three runs in a row | **one** `app_schedule_failed` notification; the next success closes the episode |
 
@@ -130,9 +126,7 @@
 
 | Step | Do | Expect |
 |---|---|---|
-| (T) | `PUT /me/rail-order` with an app between two agents, then `GET` | that order; an unknown id in the body is ignored |
-| (UI) | drag Budget between Habits and Scout, reload | order kept; another signed-in person sees their own order; the keyboard can move a tile |
-| (UI) | the first start after upgrading, with an old `vizier.rail.order` in localStorage | it is uploaded once and then removed (#82 shim) |
+| (UI) | drag Budget between Habits and Scout, reload | order kept; the keyboard can move a tile |
 
 ## 8. Files and messages from the page (Story 8)
 
