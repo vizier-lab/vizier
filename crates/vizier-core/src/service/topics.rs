@@ -161,7 +161,7 @@ pub async fn authorize_project_channel(
     Ok(())
 }
 
-/// An app conversation (spec 071) is its app owner's alone, and exists only where apps are on.
+/// An app conversation (spec 072) is its app owner's alone, and exists only where apps are on.
 /// The conversations of a removed app stay readable as the caller's own (FR-034).
 async fn authorize_app_channel(
     s: &Services,

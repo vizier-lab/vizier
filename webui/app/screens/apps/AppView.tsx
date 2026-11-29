@@ -1,4 +1,4 @@
-// An app on screen (spec 071 frame F): the page in its own panel, and beside it the ordinary
+// An app on screen (spec 072 frame F): the page in its own panel, and beside it the ordinary
 // chat with the agent driving it, resizable. On a phone the app takes the screen and the chat
 // comes up as a sheet.
 

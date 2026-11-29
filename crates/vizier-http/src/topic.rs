@@ -47,7 +47,7 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest) {
     request.spoken = false;
     // Only a platform reader says whether a sender is proven (spec 069).
     request.verified = None;
-    // Only an app's chat route says a message came from its page (spec 071).
+    // Only an app's chat route says a message came from its page (spec 072).
     request.app_origin = None;
 }
 
@@ -759,7 +759,7 @@ pub struct TopicConnection {
     /// This socket's answer to the conversation's page checks (spec 063, contracts/
     /// verify-protocol.md): subscribed while the socket is open, on WebUI, project and app chats.
     verifier: Option<vizier_core::ui_pages::verify::VerifyResponder>,
-    /// On an app conversation (spec 071): the app service, and this tab counted as watching.
+    /// On an app conversation (spec 072): the app service, and this tab counted as watching.
     app: Option<AppSocket>,
 }
 
@@ -819,7 +819,7 @@ async fn next_app_event(
     }
 }
 
-/// An app event as the socket writes it (`specs/071-agent-apps/contracts/http.md`).
+/// An app event as the socket writes it (`specs/072-agent-apps/contracts/http.md`).
 fn app_frame(event: AppEvent) -> serde_json::Value {
     match event {
         AppEvent::DataChanged { app_id, tables } => {
@@ -1476,7 +1476,7 @@ impl TopicConnection {
                                 verifier.report(payload);
                             }
                         } else if let Some(payload) = client_frame("ui_page_state") {
-                            // An app's own page saves its state in the app (spec 071).
+                            // An app's own page saves its state in the app (spec 072).
                             let saved = match &self.app {
                                 Some(app) if payload.get("page_id").and_then(|id| id.as_str()) == Some(app.app_id.as_str()) => {
                                     app_page_state(&app.apps, &self.transport, &self.session, &self.limits, payload).await
@@ -1526,7 +1526,7 @@ impl TopicConnection {
                                 return;
                             };
                             if request.model_override.is_some() {
-                                // An app's chat is the ordinary chat, picker included (spec 071).
+                                // An app's chat is the ordinary chat, picker included (spec 072).
                                 let supported_channel = self.session.1.app_id().is_some()
                                     || self
                                         .session
@@ -1644,7 +1644,7 @@ impl TopicConnection {
                                 return;
                             }
 
-                            // An app's conversation takes only its manifest's tools (spec 071).
+                            // An app's conversation takes only its manifest's tools (spec 072).
                             if self.session.1.app_id().is_some() {
                                 let tools = match &self.app {
                                     Some(app) => app.page_tools(&self.session.0).await,

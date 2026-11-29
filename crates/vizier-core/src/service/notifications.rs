@@ -67,7 +67,7 @@ pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &m
             (None, Some(_)) => item.title = Some("New conversation".to_string()),
             (None, None) => {}
         }
-        // An app conversation is named by its app first (spec 071 FR-036).
+        // An app conversation is named by its app first (spec 072 FR-036).
         if let Some(app_id) = item.source_session.as_ref().and_then(|s| s.1.app_id()) {
             let name = match apps.get(app_id) {
                 Some(name) => name.clone(),

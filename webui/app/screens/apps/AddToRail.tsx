@@ -1,4 +1,4 @@
-// "Add to rail" on a page drawn in a conversation (spec 071 frame B): only the person puts an app
+// "Add to rail" on a page drawn in a conversation (spec 072 frame B): only the person puts an app
 // on their rail, and names it first. Shown only where the instance has apps.
 
 import { Button } from '@vizier/design'

@@ -1,4 +1,4 @@
-// The app's page in its panel: the running version, with the app abilities (spec 071 FR-010).
+// The app's page in its panel: the running version, with the app abilities (spec 072 FR-010).
 // Its host is the one agent pages use; only the ticket and the database are the app's.
 
 import { useMemo } from 'react'

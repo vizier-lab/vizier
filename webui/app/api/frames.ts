@@ -134,7 +134,7 @@ export type VizierRequestContent =
   // A turn the agent started in this conversation itself (spec 067): the work it was given,
   // and the agent's own doing — not a message from a person.
   | { woken: string }
-  // An app's schedule asking its driver (spec 071), in the schedule's own conversation.
+  // An app's schedule asking its driver (spec 072), in the schedule's own conversation.
   | { app_scheduled: { schedule: string; instruction: string } }
 
 export interface ClientEventContent {
@@ -311,7 +311,7 @@ export interface VizierRequestMessage {
   mid_turn?: boolean
   // Set by the server only: said in a live voice call (spec 055).
   spoken?: boolean
-  // Set by the server only: an app's page sent it for the person (spec 071).
+  // Set by the server only: an app's page sent it for the person (spec 072).
   app_origin?: { app_id: string; version: number }
   // Set by the server only, for a Discord or Telegram sender: whether their account is connected
   // to the Vizier user named in `user` (spec 069). Absent for every other request.

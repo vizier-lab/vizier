@@ -83,7 +83,7 @@ export default function AppShell() {
     }, [])
 
     useEffect(() => start(), [start])
-    // Apps (spec 071) are shown only where the instance has them.
+    // Apps (spec 072) are shown only where the instance has them.
     const appsOn = useCapabilities((s) => s.apps)
     useEffect(() => void useCapabilities.getState().load(), [])
     useEffect(() => {

@@ -1,4 +1,4 @@
-// Removing an app asks first and names what is lost (spec 071 frame R, FR-034).
+// Removing an app asks first and names what is lost (spec 072 frame R, FR-034).
 
 import { Dialog } from '@vizier/design'
 import { useState } from 'react'

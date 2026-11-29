@@ -964,7 +964,7 @@ enum SlugKind<'a> {
     Workspace,
     /// A consultation, by the consulting agent (spec 064).
     Consultation(&'a str),
-    /// An agent app's conversation (spec 071); the id is the app.
+    /// An agent app's conversation (spec 072); the id is the app.
     App(&'a str),
     Discord(&'a str),
     Telegram(&'a str),

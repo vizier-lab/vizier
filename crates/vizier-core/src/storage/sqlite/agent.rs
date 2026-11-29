@@ -255,7 +255,7 @@ impl AgentStorage for SqlStorage {
         super::delete_agent_custom_tools(&conn, agent_id)?;
         // Its notifications go with it; their read rows cascade (spec 029).
         super::notification::delete_agent_notifications(&conn, agent_id)?;
-        // The apps it drives stay, with no driver (spec 071 FR-027).
+        // The apps it drives stay, with no driver (spec 072 FR-027).
         #[cfg(feature = "subapp")]
         if conn.backend() == crate::storage::sql::Backend::Sqlite {
             super::app::release_driver(&conn, agent_id)?;

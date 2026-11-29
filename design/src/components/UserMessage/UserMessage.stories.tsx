@@ -31,7 +31,7 @@ export const WithAttachments: Story = {
   },
 };
 
-/** Sent by an app's page on the person's press (spec 071 frame O). */
+/** Sent by an app's page on the person's press (spec 072 frame O). */
 export const FromAnApp: Story = {
   args: {
     children: "Import these ticks from my old tracker.",

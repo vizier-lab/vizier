@@ -704,7 +704,7 @@ pub(crate) async fn ui_page_state(
     Ok(())
 }
 
-/// The state of an app's own page (spec 071): one value per app, kept in the app database, with
+/// The state of an app's own page (spec 072): one value per app, kept in the app database, with
 /// the checks and the rate of a page's state. The socket was opened by the app's owner.
 pub(crate) async fn app_page_state(
     apps: &vizier_core::apps::Apps,
@@ -791,7 +791,7 @@ pub(crate) async fn check_client_event(
     // has that version; a page and a source call never come together.
     if let Some(page) = &event.page {
         use vizier_core::storage::{app::AppStorage, ui_page::UiPageStorage};
-        // An app conversation's page is the app itself (spec 071).
+        // An app conversation's page is the app itself (spec 072).
         let here = if session.1.app_id() == Some(page.page_id.as_str()) {
             matches!(
                 storage.get_app(&page.page_id).await,
@@ -877,7 +877,7 @@ pub(crate) fn bind_client_tools(
 }
 
 /// On an app's conversation, keep only the tools its running version's manifest declares, as
-/// the manifest declares them, so nothing else a client names reaches the driver (spec 071
+/// the manifest declares them, so nothing else a client names reaches the driver (spec 072
 /// FR-033). `manifest` is empty when the agent no longer drives the app.
 pub(crate) fn keep_app_tools(
     request: &mut VizierRequest,

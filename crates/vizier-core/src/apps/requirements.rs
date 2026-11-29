@@ -1,4 +1,4 @@
-//! Whether an agent can drive all of an app (`specs/071-agent-apps` research D8, FR-023, FR-024):
+//! Whether an agent can drive all of an app (`specs/072-agent-apps` research D8, FR-023, FR-024):
 //! what the manifest's functions call plus what it declares, held against what the agent has.
 //! [`check`] is pure; [`facts`] gathers what it reads.
 

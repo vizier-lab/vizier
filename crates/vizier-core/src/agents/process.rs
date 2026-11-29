@@ -1611,7 +1611,7 @@ pub async fn handle_request(
         // A turn the agent started in this conversation itself (spec 067): a chat turn of its
         // own conversation, with that conversation's history in view.
         | VizierRequestContent::Woken(_)
-        // An app's schedule asking its driver (spec 071), the same way.
+        // An app's schedule asking its driver (spec 072), the same way.
         | VizierRequestContent::AppScheduled(_) => {
             // `/skills`, `/<skill> …` and `/skill <name> …` (spec 021): every channel delivers
             // them as `Chat`, so this is the one place they are told apart.

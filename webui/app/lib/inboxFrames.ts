@@ -8,7 +8,7 @@ import type { ViewFilter } from './notifications'
 import { applyAllRead, applyRead, isViewing, mergePage } from './notifications'
 import { SAMPLES, setupProgress, type SetupSample } from './setupProgress'
 
-/** What the inbox says of one of the person's apps (spec 071). */
+/** What the inbox says of one of the person's apps (spec 072). */
 export type InboxAppEvent =
     | { event: 'driver_changed'; app_id: string; driver: string | null }
     | { event: 'badge_changed'; app_id: string; badge: number | null }

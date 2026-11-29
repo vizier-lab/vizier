@@ -25,7 +25,7 @@ type Boot = {
     pageId: string
     version: number
     state: unknown
-    /** Present only in an app's frame (spec 071 contracts/frame-protocol.md). */
+    /** Present only in an app's frame (spec 072 contracts/frame-protocol.md). */
     app?: { id: string; abilities: string[]; conversation: string }
 }
 

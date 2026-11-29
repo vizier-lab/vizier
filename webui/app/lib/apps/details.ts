@@ -1,4 +1,4 @@
-// What an app's owner changes or loses from its menu (spec 071 frames Q and R).
+// What an app's owner changes or loses from its menu (spec 072 frames Q and R).
 
 import { iconNames, type IconName } from '@vizier/design'
 import type { AppDetail, AppUpdate } from '../../api/endpoints/apps'

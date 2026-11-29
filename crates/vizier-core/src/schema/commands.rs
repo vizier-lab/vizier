@@ -140,7 +140,7 @@ impl std::fmt::Display for CommandResponse {
 }
 
 pub enum AgentCommand {
-    /// Run one function of an app in its driver's host, with no turn (spec 071 research D6).
+    /// Run one function of an app in its driver's host, with no turn (spec 072 research D6).
     AppFunction {
         agent_id: String,
         call: AppCall,

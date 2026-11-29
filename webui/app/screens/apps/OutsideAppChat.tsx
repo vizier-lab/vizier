@@ -1,5 +1,5 @@
 // A conversation that was an app's and is the agent's ordinary chat now, on the channel it
-// always had, saying where it came from (spec 071 frame S): the app was removed (FR-034), or
+// always had, saying where it came from (spec 072 frame S): the app was removed (FR-034), or
 // another agent drives it since (FR-012).
 
 import { EmptyState, Icon, type IconName } from '@vizier/design'

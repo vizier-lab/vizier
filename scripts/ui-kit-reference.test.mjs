@@ -71,7 +71,7 @@ test('REFERENCE.md and ELEMENTS.md document exactly the kit', async (t) => {
     assert.deepEqual(documented(guide).libraries, [...manifest.libraries].sort(), 'the libraries in REFERENCE.md and the kit differ')
 })
 
-// The driver's guide to apps (spec 071) must name exactly the abilities a page's runtime offers.
+// The driver's guide to apps (spec 072) must name exactly the abilities a page's runtime offers.
 test('the app guide lists exactly the abilities of an app frame', () => {
     const runtime = readFileSync(join(root, 'webui/app/kit/runtime.ts'), 'utf8')
     const list = (name) => {

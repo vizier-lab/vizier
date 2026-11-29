@@ -1,4 +1,4 @@
-// The app's name and icon, which its owner gave it and may change (spec 071 frame Q).
+// The app's name and icon, which its owner gave it and may change (spec 072 frame Q).
 
 import { Dialog, IconPicker, TextField, type IconName } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'

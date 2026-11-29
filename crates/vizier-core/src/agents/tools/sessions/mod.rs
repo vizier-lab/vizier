@@ -35,7 +35,7 @@ use crate::transport::VizierTransport;
 const CURRENT: &str = "current";
 
 /// Whether a conversation on this channel may be woken (FR-014, FR-015): a WebUI conversation,
-/// a project chat, a Discord channel or a Telegram chat, or an app's conversation (spec 071,
+/// a project chat, a Discord channel or a Telegram chat, or an app's conversation (spec 072,
 /// only by the app's driver: [`app_refusal`]).
 ///
 /// Everything the system's own machinery owns — a scheduled run's, a subagent worker's, a
@@ -143,7 +143,7 @@ fn topic_for(channel: &VizierChannelId, topic_id: Option<String>) -> Option<Stri
 }
 
 /// Why `agent` may not wake this app conversation: only the app's current driver may, and only
-/// in a conversation of the app's owner (spec 071 FR-012b).
+/// in a conversation of the app's owner (spec 072 FR-012b).
 async fn app_refusal(
     storage: &VizierStorage,
     apps: bool,
@@ -181,7 +181,7 @@ async fn app_refusal(
 pub struct ListSessions {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
-    /// Whether this host offers apps (spec 071); without them none of their conversations show.
+    /// Whether this host offers apps (spec 072); without them none of their conversations show.
     pub apps: bool,
 }
 
@@ -309,7 +309,7 @@ pub struct WakeSession {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
     pub transport: VizierTransport,
-    /// Whether this host offers apps (spec 071); without them none of their conversations wake.
+    /// Whether this host offers apps (spec 072); without them none of their conversations wake.
     pub apps: bool,
 }
 

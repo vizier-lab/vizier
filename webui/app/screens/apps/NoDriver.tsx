@@ -1,4 +1,4 @@
-// An app nobody drives (spec 071 frame E): its page and data still work beside this, which says
+// An app nobody drives (spec 072 frame E): its page and data still work beside this, which says
 // what is paused and why, and offers the driver picker.
 
 import { Button, Composer, Icon } from '@vizier/design'

@@ -1,4 +1,4 @@
-// The conversation list at the top of an app's chat (spec 071 frame K): this app's conversations
+// The conversation list at the top of an app's chat (spec 072 frame K): this app's conversations
 // with its current driver, the ones its schedules post into, and a new one.
 
 import { Floating, Menu, MenuDivider, MenuItem, useDismiss } from '@vizier/design'

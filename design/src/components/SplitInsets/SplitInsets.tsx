@@ -33,7 +33,7 @@ export function clampSide(width: number, total: number, minSide: number, minMain
 
 /**
  * A page and a panel beside it, each its own inset, with a handle between them to resize the
- * panel: drag, or ← → Home End with the keyboard, and a double press for the default (spec 071,
+ * panel: drag, or ← → Home End with the keyboard, and a double press for the default (spec 072,
  * frame F).
  */
 export function SplitInsets({

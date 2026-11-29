@@ -13,7 +13,7 @@
 //! With `VIZIER_DEV_DUMMYPLUG=<url>` (the dummyplug server, e.g. `http://127.0.0.1:9998/v1`) it also points the `dummyplug` provider
 //! there and, once the first person has signed up, gives them an agent `plug` on it with no memory
 //! embedding, so no model is downloaded. `VIZIER_DEV_LIVE_VOICE=1` also switches live voice on for it.
-//! `VIZIER_DEV_APPS=1` turns agent apps on, as the desktop app does (spec 071), and adds a
+//! `VIZIER_DEV_APPS=1` turns agent apps on, as the desktop app does (spec 072), and adds a
 //! second dummyplug agent `scout`, so an app has a driver to switch to.
 
 use vizier_core::{

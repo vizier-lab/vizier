@@ -145,7 +145,7 @@ async fn a_channels_only_runtime_runs_the_readers_and_asks_the_gate() {
 }
 
 /// Apps need the SQLite backend: a host that turns them on for PostgreSQL is refused at startup
-/// (spec 071 research D3), before anything is opened.
+/// (spec 072 research D3), before anything is opened.
 #[cfg(feature = "subapp")]
 #[tokio::test]
 async fn apps_refuse_postgresql() {

@@ -230,7 +230,7 @@ pub trait AgentsClient: Send + Sync {
     async fn refresh_integrations(&self, agent_id: &str) -> Result<()>;
 
     /// Run one function of an app the agent drives, with no turn
-    /// (`specs/071-agent-apps` contracts/agents-client.md). The gateway has already checked
+    /// (`specs/072-agent-apps` contracts/agents-client.md). The gateway has already checked
     /// who may ask.
     async fn app_function(&self, agent_id: &str, call: AppCall) -> Result<AppCallOutcome>;
 }

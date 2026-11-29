@@ -1,4 +1,4 @@
-// The top of an app's chat (spec 071 frames I and J): the conversation's name, which opens the
+// The top of an app's chat (spec 072 frames I and J): the conversation's name, which opens the
 // app's list, over the agent driving the app, which opens the driver picker; then a new
 // conversation and the bell. A draft has nothing to list yet, so it shows only its driver.
 

@@ -1,4 +1,4 @@
-//! An app's functions (`specs/071-agent-apps` research D6): saved scripts of the app that run
+//! An app's functions (`specs/072-agent-apps` research D6): saved scripts of the app that run
 //! with its driver's tools. A script in the app's chat calls them like any tool; the page and
 //! the app's schedules call them in the driver's host with no turn ([`call_in_host`]).
 

@@ -1,5 +1,5 @@
 //! `AppStorage` over the shared SQL connection
-//! (`specs/071-agent-apps/data-model.md`). Apps run only on SQLite (research D3).
+//! (`specs/072-agent-apps/data-model.md`). Apps run only on SQLite (research D3).
 
 use anyhow::Result;
 use serde_json::Value;

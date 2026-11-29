@@ -2717,7 +2717,7 @@ export interface components {
             status: number;
         };
         APIResponse_Capabilities: {
-            /** @description What this host offers beyond the usual (spec 071 contracts/http.md). */
+            /** @description What this host offers beyond the usual (spec 072 contracts/http.md). */
             data?: {
                 /** @description Agent apps: the desktop app and its web access only. */
                 apps: boolean;
@@ -5023,7 +5023,7 @@ export interface components {
             units?: components["schemas"]["Units"] | null;
             variant?: string | null;
         };
-        /** @description What this host offers beyond the usual (spec 071 contracts/http.md). */
+        /** @description What this host offers beyond the usual (spec 072 contracts/http.md). */
         Capabilities: {
             /** @description Agent apps: the desktop app and its web access only. */
             apps: boolean;
@@ -8126,7 +8126,7 @@ export interface components {
             woken: string;
         } | {
             /**
-             * @description A schedule of an app asking its driver to act (spec 071), in the schedule's own
+             * @description A schedule of an app asking its driver to act (spec 072), in the schedule's own
              *     conversation. It starts a turn like `Woken`.
              */
             app_scheduled: components["schemas"]["AppScheduledAsk"];

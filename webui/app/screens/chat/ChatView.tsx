@@ -49,7 +49,7 @@ const EMPTY = emptyTopic()
 /** Below this width a chat takes its compact spacing, such as beside an app's page. */
 const NARROW_CHAT = 560
 
-/** What a host adds around the ordinary chat (an app's panel, spec 071). */
+/** What a host adds around the ordinary chat (an app's panel, spec 072). */
 export type ChatChrome = {
     /** The composer's placeholder, in place of "Message <agent> …". */
     placeholder?: string
@@ -93,7 +93,7 @@ export type ChatViewProps = {
 
 /**
  * The ordinary conversation: header, messages, composer and everything that rides on them. Every
- * chat surface mounts this one screen, so whatever chat gains, they all gain (spec 071 FR-011).
+ * chat surface mounts this one screen, so whatever chat gains, they all gain (spec 072 FR-011).
  */
 export function ChatView({ agentId, channel: channelProp, topicId, projectId, header, onNavigate, chrome, held = false }: ChatViewProps) {
     const navigate = useNavigate()

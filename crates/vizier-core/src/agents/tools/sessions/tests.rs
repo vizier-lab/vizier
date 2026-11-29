@@ -424,7 +424,7 @@ fn the_parser_and_the_wakeable_set_agree() {
     }
 }
 
-/// An app conversation is addressed like any other, split at the app id (spec 071). Whether the
+/// An app conversation is addressed like any other, split at the app id (spec 072). Whether the
 /// caller is its driver is checked against storage when the wake runs.
 #[test]
 fn an_app_conversation_is_a_wakeable_address() {

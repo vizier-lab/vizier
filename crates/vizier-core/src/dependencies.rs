@@ -73,7 +73,7 @@ pub struct VizierDependencies {
     pub custom_tools: crate::custom_tools::CustomTools,
     /// Interactive pages (spec 063): versions' HTML in `blobs`, metadata in storage.
     pub ui_pages: crate::ui_pages::UiPages,
-    /// Agent apps (spec 071), only when the host turned them on (the desktop app).
+    /// Agent apps (spec 072), only when the host turned them on (the desktop app).
     #[cfg(feature = "subapp")]
     pub apps: Option<crate::apps::Apps>,
     /// Every background delivery source (detached scripts, subagent workers), claimed together
@@ -410,7 +410,7 @@ impl VizierDependencies {
         Ok(deps)
     }
 
-    /// Turn agent apps on (`specs/071-agent-apps` research D1): build the service and finish
+    /// Turn agent apps on (`specs/072-agent-apps` research D1): build the service and finish
     /// what the last process left. Called once at startup, only by an apps-enabled host.
     #[cfg(feature = "subapp")]
     pub async fn enable_apps(&mut self) -> Result<()> {

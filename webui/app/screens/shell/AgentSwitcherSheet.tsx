@@ -9,7 +9,7 @@ import { appDetail, useRailList } from './useRailList'
 
 /**
  * The phone's agent switcher (spec 056), a bottom sheet from the agent's name in the top bar:
- * the agents and, in the rail's order among them, the person's apps (spec 071). Each agent row
+ * the agents and, in the rail's order among them, the person's apps (spec 072). Each agent row
  * has its own details button, which opens that agent's details without switching the chat
  * first. Creating an agent is Home's job, not this.
  */

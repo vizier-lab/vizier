@@ -4,7 +4,7 @@
 pub mod error;
 pub mod topics;
 pub mod agents;
-/// Agent apps (spec 071), only in a build that carries them.
+/// Agent apps (spec 072), only in a build that carries them.
 #[cfg(feature = "subapp")]
 pub mod apps;
 pub mod core;

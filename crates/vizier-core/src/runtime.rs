@@ -68,7 +68,7 @@ pub struct RuntimeOptions {
     /// Asked by the scheduler and the channel readers before they work. `None` is
     /// [`AlwaysYes`]; anything else comes from the host (`vizier-fleet`).
     pub gate: Option<Arc<dyn Gate>>,
-    /// Whether this host offers agent apps (`specs/071-agent-apps`). Only the desktop app sets
+    /// Whether this host offers agent apps (`specs/072-agent-apps`). Only the desktop app sets
     /// it; the server never does. It is ignored without the `subapp` feature, and with it the
     /// storage backend must be SQLite.
     pub apps: bool,
@@ -194,7 +194,7 @@ impl VizierRuntime {
         #[allow(unused_mut)]
         let mut deps = VizierDependencies::new(config).await.map_err(err)?;
         // The apps service exists only when the host asked for it, and everything that offers an
-        // app surface looks for it (`specs/071-agent-apps` research D1).
+        // app surface looks for it (`specs/072-agent-apps` research D1).
         #[cfg(feature = "subapp")]
         if apps {
             deps.enable_apps().await.map_err(err)?;

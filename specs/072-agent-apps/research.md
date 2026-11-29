@@ -7,7 +7,7 @@
 > table or route); a new app is named by the person and drafts are never removed by themselves (D14 no
 > longer applies); changes build on the latest version.
 
-Decisions taken while planning [spec.md](spec.md). Each one resolves a question the Technical Context in [plan.md](plan.md) left open. Code references are from the 071 branch point (`1e55d27c`).
+Decisions taken while planning [spec.md](spec.md). Each one resolves a question the Technical Context in [plan.md](plan.md) left open. Code references are from the 072 branch point (`1e55d27c`).
 
 ## D1. How apps are limited to the desktop edition
 

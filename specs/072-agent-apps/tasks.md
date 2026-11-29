@@ -5,12 +5,12 @@
 >
 > Also changed then: the server-side rail order (T027, T083 to T086 in part) was removed, as were the
 > draft cleanup tasks; the person names a new app; changes build on the latest version.
-description: "Task list for 071 Agent Apps"
+description: "Task list for 072 Agent Apps"
 ---
 
 # Tasks: Agent Apps
 
-**Input**: Design documents from `specs/071-agent-apps/`: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md) (D1–D17), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
+**Input**: Design documents from `specs/072-agent-apps/`: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md) (D1–D17), [data-model.md](data-model.md), [contracts/](contracts/), [quickstart.md](quickstart.md)
 
 **Tests**: These are included. The plan (research D17) and the constitution's end-to-end gate require them: unit tests for the pure rules, `vizier-http/tests/apps.rs` for the routes, dummyplug cases in `crates/vizier-core/tests/dummyplug_e2e.rs`, and vitest in `webui/` and `design/`. Every check in quickstart.md marked **(T)** maps to a test task below.
 
@@ -27,12 +27,12 @@ description: "Task list for 071 Agent Apps"
 
 **Purpose**: The flag, the runtime switch, and the designs still to draw.
 
-- [X] T001 Run `just checkout 071-agent-apps` so `landing` and `dummyplug` get the matching branch (constitution: matching submodule branches)
+- [X] T001 Run `just checkout 072-agent-apps` so `landing` and `dummyplug` get the matching branch (constitution: matching submodule branches)
 - [X] T002 Add the Cargo feature `subapp` (ungrouped, no dependency) to `crates/vizier-core/Cargo.toml` and list it in `full`. Add the matching `subapp` path entry and flag-list entry to the `changes` job and the per-flag matrix in `.github/workflows/ci.yml`. Add a `subapp` row to the table in `docs/src/configuration/build-flavours.md`
 - [X] T003 [P] Create `crates/vizier-core/src/apps/mod.rs` with `#[cfg(feature = "subapp")]` empty submodules `manifest`, `database`, `requirements`, `context`, `source`, `tools`, `functions`, `schedules`, `files`, `frame`, `events`, `access`, `limits`. Register them in `crates/vizier-core/src/lib.rs`
 - [X] T004 Add `RuntimeOptions.apps: bool` (default `false`) in `crates/vizier-core/src/runtime.rs`. Without the feature it is ignored. With the feature and `true`, `VizierRuntime::start` refuses a non-SQLite backend with "apps need the SQLite backend" (research D1, D3)
 - [X] T005 Set `RuntimeOptions { apps: true, .. }` in `app/src-tauri/src/engine.rs` for both the window runtime and the web-access server. Confirm `vizier-core/full` reaches `subapp` through `app/src-tauri/Cargo.toml`
-- [ ] T006 [P] FigCraft pass (constitution, design first) in `Vizier shell.figcraft` › `Shell · chosen`: draw the "from <app>" mark on a person's chat bubble (FR-021a), the version history list (FR-017), and the tables + row counts + download view (FR-018b). Save, and add the frame names to `specs/071-agent-apps/spec.md` › Context (Drawn as frames M, N and O and named in spec.md; the FigCraft file is not saved yet.)
+- [ ] T006 [P] FigCraft pass (constitution, design first) in `Vizier shell.figcraft` › `Shell · chosen`: draw the "from <app>" mark on a person's chat bubble (FR-021a), the version history list (FR-017), and the tables + row counts + download view (FR-018b). Save, and add the frame names to `specs/072-agent-apps/spec.md` › Context (Drawn as frames M, N and O and named in spec.md; the FigCraft file is not saved yet.)
 
 ---
 
@@ -358,7 +358,7 @@ description: "Task list for 071 Agent Apps"
 - [X] T101 [P] Docs: `docs/src/configuration/apps.md` (what apps are, desktop only, drivers, conversations, data, functions and approvals, schedules, locking, limits) and its entry in `docs/src/SUMMARY.md`
 - [X] T102 [P] Update `CLAUDE.md` with an **Apps** section (module map, the `subapp` flag, `RuntimeOptions.apps`, the seam operation, the `App` channel, the WebUI pieces), matching the other spec sections
 - [X] T103 Run `cargo clippy --workspace`, `cargo test --workspace`, `cargo test -p vizier-core --no-default-features`, `cargo test -p vizier-core --no-default-features --features subapp` and `just web-check`, and fix what they find (Run on Windows without the Unix-only server crate; only failures older than this branch remain.)
-- [ ] T104 Run [quickstart.md](quickstart.md) end to end on `just app-dev` (fresh and existing workspace, §0) and through web access in the built-in browser. Record the results in `specs/071-agent-apps/checklists/verification.md` (Partly done: the automated checks and a browser pass against `dev_serve` are recorded there; the desktop app itself was not run.)
+- [ ] T104 Run [quickstart.md](quickstart.md) end to end on `just app-dev` (fresh and existing workspace, §0) and through web access in the built-in browser. Record the results in `specs/072-agent-apps/checklists/verification.md` (Partly done: the automated checks and a browser pass against `dev_serve` are recorded there; the desktop app itself was not run.)
 
 ---
 

@@ -23,7 +23,7 @@ export function samePath(a: string, b: string): boolean {
 /** Unread replies per agent, for the rail. */
 export function unreadByAgent(chats: ChatUnread[]): Record<string, number> {
     const counts: Record<string, number> = {}
-    // An app's conversations count on the app's tile, where they are read (spec 071).
+    // An app's conversations count on the app's tile, where they are read (spec 072).
     for (const chat of chats) {
         if (appIdOf(chat.href)) continue
         counts[chat.agent_id] = (counts[chat.agent_id] ?? 0) + chat.unread

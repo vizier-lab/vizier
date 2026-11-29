@@ -137,7 +137,7 @@ function inParts(turn: Turn) {
 export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
-    // The apps' names, for the mark on a message an app's page sent (spec 071).
+    // The apps' names, for the mark on a message an app's page sent (spec 072).
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
     const prices = usePrices()
@@ -411,7 +411,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
             const content = c.Request.content
             if ('woken' in content || 'app_scheduled' in content) {
                 // The agent started this turn in this conversation itself (spec 067), or an
-                // app's schedule did (spec 071). It is not the person's message, so it is drawn
+                // app's schedule did (spec 072). It is not the person's message, so it is drawn
                 // as the agent's own card — the work it was given, above the trail of what it
                 // did.
                 arrive(

@@ -21,7 +21,7 @@ export type UserMessageProps = {
   avatarSrc?: string;
   /** The skill it invoked: shown as a chip above the text. */
   skill?: string;
-  /** An app's page sent it for the person (spec 071): "from <app>" under the bubble. */
+  /** An app's page sent it for the person (spec 072): "from <app>" under the bubble. */
   from?: { name: string; icon?: string | null };
   /** Attachment chips above the text. */
   attachments?: ReactNode;

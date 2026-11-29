@@ -16,7 +16,7 @@ export type RailCreateMenuProps = {
   onClose: () => void;
 };
 
-/** What the rail's "+" offers when there is more than one thing to make (spec 071, frame H). */
+/** What the rail's "+" offers when there is more than one thing to make (spec 072, frame H). */
 export function RailCreateMenu({ anchor, label, choices, onClose }: RailCreateMenuProps) {
   const panel = useRef<HTMLDivElement>(null);
   // A press on the "+" itself toggles the menu, so it does not count as outside.

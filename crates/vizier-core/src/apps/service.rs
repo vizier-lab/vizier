@@ -1,4 +1,4 @@
-//! The app service (`specs/071-agent-apps`): the one write path for apps. Rows go through
+//! The app service (`specs/072-agent-apps`): the one write path for apps. Rows go through
 //! [`AppStorage`], page HTML to the blob store (`apps/{id}/pages/{sha256}.html`), and data to the
 //! app's own database. Authorization is the caller's: `service::apps` checks the person owns the
 //! app, and the app tools check the turn is the driver's.

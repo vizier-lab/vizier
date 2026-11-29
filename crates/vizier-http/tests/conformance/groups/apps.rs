@@ -1,4 +1,4 @@
-//! Agent apps (`specs/071-agent-apps/contracts/http.md`). The harness runs a server runtime,
+//! Agent apps (`specs/072-agent-apps/contracts/http.md`). The harness runs a server runtime,
 //! where apps are off, so every one of them is the same `404` for everyone on both transports
 //! (SC-009). The routes with apps on are covered by `tests/apps.rs`.
 

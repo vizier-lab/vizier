@@ -1,4 +1,4 @@
-//! Agent apps (`specs/071-agent-apps`): person-owned apps on the rail, driven by an agent the
+//! Agent apps (`specs/072-agent-apps`): person-owned apps on the rail, driven by an agent the
 //! person chooses, each with its own page, data, functions, schedules and conversations.
 //!
 //! The data shapes ([`manifest`], [`turn`], [`events`], [`limits`]) are in every build, so no
@@ -109,7 +109,7 @@ pub async fn driven_by(deps: &VizierDependencies, agent_id: &str) -> Vec<crate::
 }
 
 /// The agent that drove `apps` was deleted: their open views and their owners are told
-/// (spec 071 Story 5).
+/// (spec 072 Story 5).
 pub async fn driver_lost(
     deps: &VizierDependencies,
     apps: Vec<crate::storage::app::AppRecord>,

@@ -82,7 +82,7 @@ pub enum VizierRequestContent {
     /// `Chat`: same history, same queue, same attribution — but the agent is the one that asked,
     /// and nobody is waiting on the answer.
     Woken(String),
-    /// A schedule of an app asking its driver to act (spec 071), in the schedule's own
+    /// A schedule of an app asking its driver to act (spec 072), in the schedule's own
     /// conversation. It starts a turn like `Woken`.
     AppScheduled(AppScheduledAsk),
 }
@@ -429,7 +429,7 @@ pub struct VizierRequest {
     /// a resumed turn rebuilds the same block.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub client_context: Vec<String>,
-    /// The app whose page sent this message on the person's behalf (spec 071 FR-021a). Set
+    /// The app whose page sent this message on the person's behalf (spec 072 FR-021a). Set
     /// only by the app's chat route, journaled, and cleared from client input on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_origin: Option<AppOrigin>,
@@ -659,7 +659,7 @@ impl VizierRequest {
             return Ok(serde_yaml::to_string(&frontmatter)?);
         }
 
-        // An app's schedule (spec 071): nobody typed it and nobody is waiting.
+        // An app's schedule (spec 072): nobody typed it and nobody is waiting.
         if let VizierRequestContent::AppScheduled(ask) = &self.content {
             let mut frontmatter = serde_json::Map::new();
             frontmatter.insert("sender".into(), json!("scheduler"));

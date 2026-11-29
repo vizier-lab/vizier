@@ -1,4 +1,4 @@
-//! The driver's app tools (`specs/071-agent-apps/contracts/app-tools.md`). Every refusal is a
+//! The driver's app tools (`specs/072-agent-apps/contracts/app-tools.md`). Every refusal is a
 //! `status` result, never an error, so a script can read it and fix what it is told.
 
 use std::collections::HashSet;

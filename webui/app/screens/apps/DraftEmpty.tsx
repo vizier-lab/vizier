@@ -1,4 +1,4 @@
-/** An app with no version yet (spec 071 frame I): the chat beside it is where it starts. */
+/** An app with no version yet (spec 072 frame I): the chat beside it is where it starts. */
 export function DraftEmpty({ driverName }: { driverName?: string }) {
     return (
         <div className="grid min-h-0 flex-1 place-items-center px-24 py-32 text-center">

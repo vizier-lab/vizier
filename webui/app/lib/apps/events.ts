@@ -1,4 +1,4 @@
-// What the server says about an app while one of its conversations is open (spec 071,
+// What the server says about an app while one of its conversations is open (spec 072,
 // contracts/http.md): its data changed, a version was saved, its driver, lock, name or icon
 // changed, the count on its tile, or that it was removed.
 

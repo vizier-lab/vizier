@@ -1,4 +1,4 @@
-# Verification record: 071 Agent Apps
+# Verification record: 072 Agent Apps
 
 **Date**: 2026-11-29, Windows 11. Run on the working tree before it was committed.
 

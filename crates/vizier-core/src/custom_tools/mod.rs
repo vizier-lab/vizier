@@ -77,7 +77,7 @@ pub struct ToolNames {
     pub names: Vec<String>,
     pub model_backed: Vec<String>,
     /// The category each name is listed under, which an app's requirement check reads
-    /// (spec 071).
+    /// (spec 072).
     #[serde(default)]
     pub categories: std::collections::BTreeMap<String, String>,
 }

@@ -48,7 +48,7 @@ pub enum InboxFrame {
     SetupCleared { agent_id: String },
     /// What the client holds may be out of date: reload the first page and the counts.
     Resync,
-    /// One of the person's apps changed its driver or its tile's count (spec 071).
+    /// One of the person's apps changed its driver or its tile's count (spec 072).
     App { event: crate::apps::events::AppEvent },
     /// One project's language servers changed (`specs/054-project-lsp`).
     Lsp {
@@ -90,7 +90,7 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
     let mine = |user: &str| user == principal.user_id;
     match event {
         InboxEvent::Created { item, audience, source_session, author } => {
-            // An app's lost driver outlives its agent, for the app's owner (spec 071).
+            // An app's lost driver outlives its agent, for the app's owner (spec 072).
             let outlives = item.category == crate::schema::NotificationCategory::AppDriverLost
                 && audience.is_some();
             let visible = (can_view(&item.agent_id) || outlives)

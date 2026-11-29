@@ -1,4 +1,4 @@
-// How the version history describes one version of an app (spec 071 FR-017, frame M).
+// How the version history describes one version of an app (spec 072 FR-017, frame M).
 
 import type { AppVersionSummary } from '../../api/endpoints/apps'
 import { relativeTime } from '../format'

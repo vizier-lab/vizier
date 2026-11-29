@@ -20,7 +20,7 @@ include = [
 ]
 
 [dependencies]
-# `subapp` pulls no dependency; apps run only when the host turns them on (spec 071).
+# `subapp` pulls no dependency; apps run only when the host turns them on (spec 072).
 vizier-core = { workspace = true, features = ["utoipa", "subapp"] }
 anyhow.workspace = true
 axum.workspace = true

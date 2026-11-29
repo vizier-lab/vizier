@@ -138,7 +138,7 @@ pub enum SessionFrame {
 /// here.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum InboxEvent {
-    /// Something about one of a person's apps that their rail shows (spec 071).
+    /// Something about one of a person's apps that their rail shows (spec 072).
     App {
         user_id: String,
         event: crate::apps::events::AppEvent,
@@ -308,7 +308,7 @@ impl VizierTransport {
     }
 
     #[doc(hidden)]
-    /// Publish an app event on `app.{id}.events` (`specs/071-agent-apps`).
+    /// Publish an app event on `app.{id}.events` (`specs/072-agent-apps`).
     pub fn publish_app_event(&self, ev: crate::apps::events::AppEvent) {
         match self.pump() {
             Some(outbox) => {

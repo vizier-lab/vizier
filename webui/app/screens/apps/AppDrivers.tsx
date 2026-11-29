@@ -1,4 +1,4 @@
-// The driver picker, from the agent's name at the top of an app's chat (spec 071 frames D and T):
+// The driver picker, from the agent's name at the top of an app's chat (spec 072 frames D and T):
 // every agent the person may use, held against what the app needs.
 
 import { DriverPicker, Floating, Sigil, Skeleton, useDismiss } from '@vizier/design'

@@ -197,7 +197,7 @@ impl Engine {
                 return;
             }
         }
-        // Apps are a desktop feature (specs/071-agent-apps): this host turns them on for the
+        // Apps are a desktop feature (specs/072-agent-apps): this host turns them on for the
         // window, and so for the web access server that serves the same runtime.
         let runtime = match VizierRuntime::start(RuntimeOptions {
             config,

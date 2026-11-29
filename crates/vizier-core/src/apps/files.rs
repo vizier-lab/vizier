@@ -1,4 +1,4 @@
-//! An app's files (`specs/071-agent-apps` FR-021): bytes in the blob store under
+//! An app's files (`specs/072-agent-apps` FR-021): bytes in the blob store under
 //! `apps/{app_id}/files/{file id}`, listed in the app database. A file moves between the app and
 //! a conversation by being copied, so each survives without the other.
 

@@ -125,7 +125,7 @@ impl Subject {
     }
 
     /// `app.{id}.events`: what happened to an agent app, for every view of it
-    /// (`specs/071-agent-apps` research D10).
+    /// (`specs/072-agent-apps` research D10).
     pub fn app_events(id: &str) -> Self {
         Self::with_id("app", id, Some("events"))
     }

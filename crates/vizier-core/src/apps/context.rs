@@ -1,4 +1,4 @@
-//! The per-turn app context (`specs/071-agent-apps` research D7): resolved once when a turn of
+//! The per-turn app context (`specs/072-agent-apps` research D7): resolved once when a turn of
 //! an app conversation starts, then used by the system prompt and the app tools.
 
 use std::sync::Arc;

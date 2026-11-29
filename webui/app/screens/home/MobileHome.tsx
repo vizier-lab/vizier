@@ -20,7 +20,7 @@ function detailOf(h?: AgentHealth): string | undefined {
 }
 
 /**
- * Home on a phone (spec 056): the agents and the person's apps in the rail's order (spec 071),
+ * Home on a phone (spec 056): the agents and the person's apps in the rail's order (spec 072),
  * with + for a new agent on the side. No greeting and no activity panel, and no borders: the
  * agent the person was last on is marked.
  */

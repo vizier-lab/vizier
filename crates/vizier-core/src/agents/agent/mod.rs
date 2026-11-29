@@ -256,7 +256,7 @@ impl VizierAgent {
         layer
     }
 
-    /// What an app's function, called with no turn, needs from its driver (spec 071).
+    /// What an app's function, called with no turn, needs from its driver (spec 072).
     #[cfg(feature = "subapp")]
     pub(crate) fn dependencies(&self) -> &VizierDependencies {
         &self.deps
@@ -319,7 +319,7 @@ impl VizierAgent {
     }
 
     /// Publish what the agent can call, for the gateway to check a person's edits and an app's
-    /// requirements against without asking a turn (specs 061 and 071).
+    /// requirements against without asking a turn (specs 061 and 072).
     pub async fn publish_tool_names(&self) {
         let router = self.tools.load().router.clone();
         let names = crate::custom_tools::ToolNames::of_router(&router).await;
@@ -858,7 +858,7 @@ impl VizierAgent {
         // The project belongs to this turn only: resolved once, shared by the prompt prefix and
         // the workspace shell. Every non-project session resolves to `None`.
         let project = crate::projects::context::for_turn(&self.deps, &session, &req).await;
-        // The app of an app conversation this agent drives (spec 071), resolved once too.
+        // The app of an app conversation this agent drives (spec 072), resolved once too.
         let app = crate::apps::turn_context(&self.deps, &session).await;
         if let Some(app) = &app {
             let span = tracing::Span::current();
@@ -2016,7 +2016,7 @@ impl VizierAgent {
         attachment: &VizierAttachment,
     ) -> Result<String> {
         // A file the conversation already holds (one an app's page added and then sent, spec
-        // 071) is that file: it is not stored a second time.
+        // 072) is that file: it is not stored a second time.
         if let VizierAttachmentContent::Local(url) = &attachment.content
             && let Some(id) = url.strip_prefix("/api/v1/files/")
             && let Some(held) = self
@@ -3307,7 +3307,7 @@ struct PromptParts {
     owner: Option<String>,
     identity: String,
     project: Option<String>,
-    /// An app conversation's section (spec 071); `None` otherwise.
+    /// An app conversation's section (spec 072); `None` otherwise.
     app: Option<String>,
     documents: Vec<String>,
     /// A consultation's consulting agent, `(name, id)` (spec 064); `None` otherwise.

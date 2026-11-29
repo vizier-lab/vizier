@@ -23,10 +23,10 @@ pub enum NotificationCategory {
     /// A WebUI conversation's reply. Addressed to the person whose conversation it is
     /// (`audience_user_id`), not to everyone who can see the agent.
     ChatReply,
-    /// The agent driving one of the person's apps was deleted (spec 071). Addressed to the
+    /// The agent driving one of the person's apps was deleted (spec 072). Addressed to the
     /// app's owner, and shown to them although its agent is gone.
     AppDriverLost,
-    /// A schedule of one of the person's apps started failing: once per episode (spec 071).
+    /// A schedule of one of the person's apps started failing: once per episode (spec 072).
     AppScheduleFailed,
 }
 

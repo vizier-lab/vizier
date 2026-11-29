@@ -21,7 +21,7 @@ const INITIAL_HEIGHT = 120
 /** The shortest a page's frame gets in a reply, so a page that reports no height stays visible. */
 const MIN_HEIGHT = 48
 
-/** What an app's frame has that a page in a reply does not (spec 071 contracts/frame-protocol.md). */
+/** What an app's frame has that a page in a reply does not (spec 072 contracts/frame-protocol.md). */
 export type AppHost = {
     appId: string
     /** The ticket of a version of the app; it replaces the conversation's page ticket. */

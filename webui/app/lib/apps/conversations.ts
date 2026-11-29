@@ -1,4 +1,4 @@
-// The conversations of one app with its driver (spec 071 frame K): the person's own, newest
+// The conversations of one app with its driver (spec 072 frame K): the person's own, newest
 // first, then those its schedules post into.
 
 import type { ConversationItem } from '../../api/endpoints/conversations'

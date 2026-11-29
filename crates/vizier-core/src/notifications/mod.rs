@@ -267,7 +267,7 @@ impl Notifications {
     }
 
     /// Where a row about a conversation leads. One whose app was removed opens as an ordinary
-    /// chat with its agent (spec 071 FR-034).
+    /// chat with its agent (spec 072 FR-034).
     async fn href_of(&self, session: &VizierSession) -> String {
         // A conversation of a removed app, or of an agent that drives the app no longer, opens
         // in that agent's chat.
@@ -850,7 +850,7 @@ mod tests {
 
 /// The WebUI route of one conversation: a project chat opens its project route.
 fn conversation_href(session: &VizierSession) -> String {
-    // An app conversation opens in the app, on that conversation (spec 071 FR-036).
+    // An app conversation opens in the app, on that conversation (spec 072 FR-036).
     if let Some(app_id) = session.1.app_id() {
         return match &session.2 {
             Some(topic) => format!("/apps/{app_id}/{topic}"),

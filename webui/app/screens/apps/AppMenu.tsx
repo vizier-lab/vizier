@@ -1,4 +1,4 @@
-// The "⋯" at the end of an app's header (spec 071 frame P): what its owner may do with the app
+// The "⋯" at the end of an app's header (spec 072 frame P): what its owner may do with the app
 // itself. A draft has no data to show yet.
 
 import { Floating, IconButton, Menu, MenuDivider, MenuItem, useDismiss } from '@vizier/design'

@@ -18,7 +18,7 @@ async function call(appId: string, name: string, input: unknown): Promise<unknow
     throw Object.assign(new Error(result.reason), { code: result.status })
 }
 
-/** What the host does for an app's frame: its tickets, database and functions (spec 071). */
+/** What the host does for an app's frame: its tickets, database and functions (spec 072). */
 export const appHost = (appId: string): AppHost => ({
     appId,
     ticket: (version) => appFrameTicket(appId, version),

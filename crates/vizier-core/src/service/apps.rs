@@ -1,4 +1,4 @@
-//! Agent apps for people (`specs/071-agent-apps/contracts/http.md`). Every operation is the
+//! Agent apps for people (`specs/072-agent-apps/contracts/http.md`). Every operation is the
 //! owner's: another person's app is the same `404` as no app (FR-002), and with apps off every
 //! one is a `404`.
 

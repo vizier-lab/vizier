@@ -159,7 +159,7 @@ runs with **no agent host running** (FR-016).
   notification inbox, the rate limiters). They are not per-agent state; the audit records why
   ([contracts/agent-state-audit.md](agent-state-audit.md)).
 
-## `app_function` (spec 071)
+## `app_function` (spec 072)
 
 A tenth operation, added with agent apps. It runs one function of an app the agent drives, with no turn.
 

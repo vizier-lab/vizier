@@ -622,7 +622,7 @@ mod tests {
             })
             .collect();
         // A WebUI topic is a row of its own (topic 2 moved last, then Discord, then topic 1 at
-        // 200), and so is each of an app's conversations (spec 071).
+        // 200), and so is each of an app's conversations (spec 072).
         assert_eq!(
             shown,
             vec![

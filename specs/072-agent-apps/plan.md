@@ -1,8 +1,8 @@
 # Implementation Plan: Agent Apps
 
-**Branch**: `071-agent-apps` | **Date**: 2026-11-28 | **Spec**: [spec.md](spec.md)
+**Branch**: `072-agent-apps` | **Date**: 2026-11-28 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/071-agent-apps/spec.md`
+**Input**: Feature specification from `specs/072-agent-apps/spec.md`
 
 ## Summary
 
@@ -100,7 +100,7 @@ No violations; Complexity Tracking is empty.
 ### Documentation (this feature)
 
 ```text
-specs/071-agent-apps/
+specs/072-agent-apps/
 ├── spec.md
 ├── plan.md              # this file
 ├── research.md          # decisions D1–D17

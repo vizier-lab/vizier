@@ -120,7 +120,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
             items={[
                 ...arrange(order, tiles).map((t) => t.item),
                 ...pending,
-                // Where a page being added would land (spec 071 frame B).
+                // Where a page being added would land (spec 072 frame B).
                 ...(proposed !== null
                     ? [{ kind: 'app' as const, appId: 'proposed', name: proposed, href: pathname, draft: true }]
                     : []),

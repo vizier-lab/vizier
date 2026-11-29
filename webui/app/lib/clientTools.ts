@@ -46,7 +46,7 @@ export interface ClientToolRegistration {
 const DEFAULT_CATEGORY = 'client'
 
 const tools = new Map<string, ClientToolRegistration>()
-/** Tools offered on one conversation only, by its key: an app page's tools (spec 071). */
+/** Tools offered on one conversation only, by its key: an app page's tools (spec 072). */
 const topicTools = new Map<string, Map<string, ClientToolRegistration>>()
 const categories = new Map<string, ClientCategoryDeclaration>()
 

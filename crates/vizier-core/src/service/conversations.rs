@@ -30,7 +30,7 @@ pub enum ConversationKind {
     /// Consultations another agent sent this one (spec 064 US7): read-only, listed to people
     /// who may edit this agent. One item per consulting agent; each consultation is a topic.
     Consultation,
-    /// Conversations of the caller's apps with this agent (spec 071), only the caller's. One
+    /// Conversations of the caller's apps with this agent (spec 072), only the caller's. One
     /// item per conversation, like the WebUI's.
     App,
 }

@@ -11792,7 +11792,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "What this host offers beyond the usual (spec 071 contracts/http.md).",
+            "description": "What this host offers beyond the usual (spec 072 contracts/http.md).",
             "required": [
               "apps"
             ],
@@ -20131,7 +20131,7 @@
       },
       "Capabilities": {
         "type": "object",
-        "description": "What this host offers beyond the usual (spec 071 contracts/http.md).",
+        "description": "What this host offers beyond the usual (spec 072 contracts/http.md).",
         "required": [
           "apps"
         ],
@@ -29806,7 +29806,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/AppOrigin",
-                "description": "The app whose page sent this message on the person's behalf (spec 071 FR-021a). Set\nonly by the app's chat route, journaled, and cleared from client input on receipt."
+                "description": "The app whose page sent this message on the person's behalf (spec 072 FR-021a). Set\nonly by the app's chat route, journaled, and cleared from client input on receipt."
               },
               {
                 "type": "null"
@@ -30125,14 +30125,14 @@
           },
           {
             "type": "object",
-            "description": "A schedule of an app asking its driver to act (spec 071), in the schedule's own\nconversation. It starts a turn like `Woken`.",
+            "description": "A schedule of an app asking its driver to act (spec 072), in the schedule's own\nconversation. It starts a turn like `Woken`.",
             "required": [
               "app_scheduled"
             ],
             "properties": {
               "app_scheduled": {
                 "$ref": "#/components/schemas/AppScheduledAsk",
-                "description": "A schedule of an app asking its driver to act (spec 071), in the schedule's own\nconversation. It starts a turn like `Woken`."
+                "description": "A schedule of an app asking its driver to act (spec 072), in the schedule's own\nconversation. It starts a turn like `Woken`."
               }
             }
           }

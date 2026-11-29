@@ -1,4 +1,4 @@
-//! The app manifest (`specs/071-agent-apps/contracts/manifest.md`): what a version of an app
+//! The app manifest (`specs/072-agent-apps/contracts/manifest.md`): what a version of an app
 //! is besides its page. The driver changes it only through keyed operations
 //! ([`ManifestPatch`]), never as one blob, so a stale driver cannot drop a migration.
 

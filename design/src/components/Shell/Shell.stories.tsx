@@ -29,7 +29,7 @@ const AGENTS = [
   { agentId: "newcomer", name: "Newcomer", state: "starting", href: "#newcomer", pending: true },
 ] as const;
 
-// Agents and apps in the person's one list (spec 071 frame F): an app, one with a count, one with
+// Agents and apps in the person's one list (spec 072 frame F): an app, one with a count, one with
 // no driver and a draft.
 const WITH_APPS: RailItem[] = [
   AGENTS[0],

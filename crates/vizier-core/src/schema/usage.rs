@@ -32,7 +32,7 @@ pub enum UsageActivity {
     /// (`specs/065-media-usage-accounting` FR-003).
     Indexing,
     /// A turn in an agent app's conversation, or the app's background work
-    /// (`specs/071-agent-apps` FR-035).
+    /// (`specs/072-agent-apps` FR-035).
     App,
 }
 

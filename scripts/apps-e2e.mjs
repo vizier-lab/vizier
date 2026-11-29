@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // End-to-end check of an agent app's page tools through the real topic socket
-// (specs/071-agent-apps quickstart §9) against a running vizier with apps on and an agent on the
+// (specs/072-agent-apps quickstart §9) against a running vizier with apps on and an agent on the
 // offline `dummyplug` provider. The script's own socket is a fake tab: it declares the app's
 // tools as the open page would and answers the driver's calls.
 //

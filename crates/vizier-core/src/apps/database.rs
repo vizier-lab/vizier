@@ -1,4 +1,4 @@
-//! An app's own SQLite database (`specs/071-agent-apps` research D3, data-model "Files on
+//! An app's own SQLite database (`specs/072-agent-apps` research D3, data-model "Files on
 //! disk"): `{workspace}/apps/{app_id}/app.sqlite`, opened for each use.
 //!
 //! The page, the app's functions and its driver run SQL here, so every statement is checked by an

@@ -46,7 +46,7 @@ export function isCurrentConversation(c: ConversationItem, here: { topic?: strin
 }
 
 /**
- * Where a conversation opens: a WebUI topic in the chat; an app's beside the app (spec 071); a
+ * Where a conversation opens: a WebUI topic in the chat; an app's beside the app (spec 072); a
  * Discord or Telegram one read-only; a consultation (spec 064) read-only too, at its newest
  * consultation.
  */

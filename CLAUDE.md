@@ -236,7 +236,7 @@ Two tools let an agent work in one of **its own** conversations: `list_sessions`
 - **People.** The woken request is drawn in the WebUI as the agent's own card ("Worked on this"), not as the person's bubble (`MessageList.tsx`).
 - **Checks.** `tests/dummyplug_e2e.rs` (a wake starts a turn in another conversation and the answer lands there; a refusal is data), `sessions/tests.rs` (the parser, the availability rule, the refusals, and that neither tool takes an agent id).
 
-### Apps (`specs/071-agent-apps/`, `crates/vizier-core/src/apps/`, `service/apps.rs`, `docs/src/configuration/apps.md`)
+### Apps (`specs/072-agent-apps/`, `crates/vizier-core/src/apps/`, `service/apps.rs`, `docs/src/configuration/apps.md`)
 
 An **app** is a person-owned thing on the rail: a sandboxed page, its own SQLite database, files, versions, functions and schedules, built and changed by one **driver** agent the owner chooses (and can switch). It carries no memory and depends on nothing of any one agent (FR-004).
 
@@ -478,5 +478,5 @@ The website is the submodule `vizier-lab/landing`, an Astro 7 + Starlight site s
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/071-agent-apps/plan.md`.
+`specs/072-agent-apps/plan.md`.
 <!-- SPECKIT END -->

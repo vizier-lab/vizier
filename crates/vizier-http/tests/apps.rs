@@ -1,4 +1,4 @@
-//! Agent apps end to end through the real routers (`specs/071-agent-apps`, quickstart §0-§3d):
+//! Agent apps end to end through the real routers (`specs/072-agent-apps`, quickstart §0-§3d):
 //! a runtime with apps on, driven by its owner through the desktop dispatcher and by others over
 //! the network router. The agent side is covered by `vizier-core/tests/dummyplug_e2e.rs`.
 

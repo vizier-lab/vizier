@@ -11,7 +11,7 @@ pub type TopicId = String;
 pub const TOPIC_ID_LEN: usize = 10;
 
 /// The wire prefix of an app conversation's channel id (`app__<app id>`,
-/// `specs/071-agent-apps` research D2).
+/// `specs/072-agent-apps` research D2).
 pub const APP_CHANNEL_PREFIX: &str = "app__";
 
 /// The prefix of every app id.
@@ -101,7 +101,7 @@ pub enum VizierChannelId {
     System,
     Subagent,
     Dream(Box<VizierSession>, DreamStage),
-    /// A conversation of an agent app (`specs/071-agent-apps` research D2): the owner's
+    /// A conversation of an agent app (`specs/072-agent-apps` research D2): the owner's
     /// username, then the app id. The session's agent is the app's driver. Always part of the
     /// type; only an apps-enabled host ever runs one.
     App(String, String),

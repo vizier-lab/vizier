@@ -1,4 +1,4 @@
-//! What the driver of an app is told (`specs/071-agent-apps/contracts/app-tools.md`, "What the
+//! What the driver of an app is told (`specs/072-agent-apps/contracts/app-tools.md`, "What the
 //! driver sees each turn"): a section of the system prompt that stays the same for the
 //! conversation, and a `## App state` block with the facts that change, next to the request so a
 //! change never invalidates the provider's prompt cache.

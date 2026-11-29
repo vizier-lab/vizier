@@ -1,4 +1,4 @@
-//! The limits of apps (`specs/071-agent-apps/plan.md`, Constraints).
+//! The limits of apps (`specs/072-agent-apps/plan.md`, Constraints).
 
 use std::time::Duration;
 

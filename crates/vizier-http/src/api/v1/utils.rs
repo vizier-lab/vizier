@@ -18,7 +18,7 @@ pub fn utils() -> Router<HTTPState> {
         .route("/capabilities", get(capabilities))
 }
 
-/// What this host offers beyond the usual (spec 071 contracts/http.md).
+/// What this host offers beyond the usual (spec 072 contracts/http.md).
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct Capabilities {
     /// Agent apps: the desktop app and its web access only.

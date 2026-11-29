@@ -25,7 +25,7 @@ describe('parseFrameMessage', () => {
     })
 })
 
-// An app's frame (spec 071 contracts/frame-protocol.md).
+// An app's frame (spec 072 contracts/frame-protocol.md).
 describe('parseFrameMessage for an app', () => {
     it('reads a query, and an exec as a write', () => {
         expect(parseFrameMessage({ vz: 1, type: 'db.query', id: 1, sql: 'SELECT ?', params: [2] })).toEqual({

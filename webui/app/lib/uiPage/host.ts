@@ -110,7 +110,7 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
             return typeof data.id === 'number' && typeof data.name === 'string' && data.name
                 ? { type: 'fn', id: data.id, name: clip(data.name, 64), input: data.input ?? {} }
                 : null
-        // An app page's own database (spec 071). The server holds the limits and the rules.
+        // An app page's own database (spec 072). The server holds the limits and the rules.
         case 'db.query':
         case 'db.exec':
             if (typeof data.id !== 'number' || typeof data.sql !== 'string') return null

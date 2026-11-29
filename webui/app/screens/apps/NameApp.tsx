@@ -1,4 +1,4 @@
-// A new app is named before it is made (spec 071 FR-003a): its person gives it a name and an
+// A new app is named before it is made (spec 072 FR-003a): its person gives it a name and an
 // icon, whether from the rail's + or from a page drawn in a chat.
 
 import { Dialog, IconPicker, TextField, type IconName } from '@vizier/design'

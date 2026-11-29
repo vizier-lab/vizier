@@ -242,7 +242,7 @@ export const icons = {
   "plane": Plane,
   "lightbulb": Lightbulb,
   "app-window": AppWindow,
-  // Glyphs an app's tile may use (spec 071): the driver picks one by name
+  // Glyphs an app's tile may use (spec 072): the driver picks one by name
   "square-check": SquareCheck,
   "book": Book,
   "git-pull-request": GitPullRequest,

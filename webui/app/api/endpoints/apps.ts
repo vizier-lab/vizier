@@ -1,7 +1,7 @@
 import type { components } from '../schema'
 import { api, queryString } from '../client'
 
-/** An agent app (spec 071), as the rail lists it. */
+/** An agent app (spec 072), as the rail lists it. */
 export type AppSummary = components['schemas']['AppSummary']
 export type AppDetail = components['schemas']['AppDetail']
 export type AppDriver = components['schemas']['AppDriver']

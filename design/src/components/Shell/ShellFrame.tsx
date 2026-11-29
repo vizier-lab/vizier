@@ -17,7 +17,7 @@ export type ShellFrameProps = {
   collapsed?: boolean;
   /** A docked column on the right (notifications): it opens by pushing the page left, not over it. */
   aside?: ReactNode;
-  /** The page draws its own insets (an app and its chat, spec 071), so it gets no panel. */
+  /** The page draws its own insets (an app and its chat, spec 072), so it gets no panel. */
   bare?: boolean;
   children: ReactNode;
 };

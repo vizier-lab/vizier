@@ -1,4 +1,4 @@
-//! Agent apps (`specs/071-agent-apps/data-model.md`): the app rows, their versions and
+//! Agent apps (`specs/072-agent-apps/data-model.md`): the app rows, their versions and
 //! schedules. The page HTML and app files are in the blob store, and each app's own
 //! data is a separate SQLite file (`crate::apps::database`); neither is reached from here.
 //!

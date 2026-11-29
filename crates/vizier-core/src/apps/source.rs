@@ -1,4 +1,4 @@
-//! The app tools as a per-turn source (`specs/071-agent-apps/contracts/app-tools.md`): offered
+//! The app tools as a per-turn source (`specs/072-agent-apps/contracts/app-tools.md`): offered
 //! only while the turn works on an app ([`ToolContext::app`]), so never in another conversation,
 //! a scheduled task, a dream, Discord or Telegram (FR-014).
 

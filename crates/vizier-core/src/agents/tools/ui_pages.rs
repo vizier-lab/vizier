@@ -248,7 +248,7 @@ pub fn offered(ctx: &ToolContext) -> bool {
 }
 
 /// Where the kit's element and example guides are offered: wherever a page is drawn, and in an
-/// app's conversation, whose page is built from the same kit (`specs/071-agent-apps` D2).
+/// app's conversation, whose page is built from the same kit (`specs/072-agent-apps` D2).
 pub fn kit_offered(ctx: &ToolContext) -> bool {
     offered(ctx) || ctx.app.is_some()
 }

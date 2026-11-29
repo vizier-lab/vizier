@@ -32,7 +32,7 @@ export type RailAgent = {
   disabledPages?: readonly RailAgentPage[];
 };
 
-/** An agent app's tile (spec 071). */
+/** An agent app's tile (spec 072). */
 export type RailApp = {
   kind: "app";
   appId: string;

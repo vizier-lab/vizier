@@ -99,7 +99,7 @@ const left = new Map<string, { queued: QueuedMessage[]; held: Set<string> }>()
 
 const leftKey = (key: string, channel: string) => `${channel}/${key}`
 
-/** The app a conversation belongs to, when it is an app's (spec 071). */
+/** The app a conversation belongs to, when it is an app's (spec 072). */
 const appOf = (agentId: string, topicId: string) => {
     const channel = channelOf(agentId, topicId)
     return channel.startsWith(APP_PREFIX) ? channel.slice(APP_PREFIX.length) : null
@@ -284,7 +284,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                         useUiVerify.getState().add({ ...frame, agentId, topicId, channel: channelOf(agentId, topicId) })
                         return
                     }
-                    // About the app itself, not this conversation (spec 071).
+                    // About the app itself, not this conversation (spec 072).
                     if (frame.kind === 'app') {
                         useApps.getState().onEvent(frame.event)
                         return

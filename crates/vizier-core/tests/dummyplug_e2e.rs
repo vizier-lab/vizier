@@ -2912,7 +2912,7 @@ async fn memory_moves_into_the_database_and_works_through_the_agent() {
     runtime.shutdown().await.unwrap();
 }
 
-// --- Agent apps (spec 071) ---------------------------------------------------------------------
+// --- Agent apps (spec 072) ---------------------------------------------------------------------
 
 #[cfg(feature = "subapp")]
 mod apps {
@@ -3268,7 +3268,7 @@ mod apps {
     }
 }
 
-/// Spec 071 Story 6: an app's function runs from the page with no turn, its schedules run with
+/// Spec 072 Story 6: an app's function runs from the page with no turn, its schedules run with
 /// nothing open, a failing one tells the owner once per episode, and the driver sees both.
 #[cfg(feature = "subapp")]
 #[tokio::test(flavor = "multi_thread")]

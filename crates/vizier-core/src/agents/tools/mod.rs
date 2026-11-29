@@ -155,7 +155,7 @@ pub enum ToolCategory {
     /// wake one, so work happens in a conversation the person is in rather than in a throwaway
     /// one. The conversation woken is always one of the calling agent's own.
     Sessions,
-    /// Building and operating an agent app (`specs/071-agent-apps`). Per-turn only, in the
+    /// Building and operating an agent app (`specs/072-agent-apps`). Per-turn only, in the
     /// app's own conversations and background work.
     Apps,
 }
@@ -389,7 +389,7 @@ pub struct ToolContext {
     /// The agent's custom tools for this turn (`specs/061-agent-custom-tools`): the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
-    /// The app this turn works on (`specs/071-agent-apps`): set only in a conversation of an
+    /// The app this turn works on (`specs/072-agent-apps`): set only in a conversation of an
     /// app whose driver is this agent, resolved once and shared by the prompt and the app tools.
     pub app: Option<Arc<crate::apps::AppTurnContext>>,
 }
@@ -2413,7 +2413,7 @@ mod tests {
             .iter()
             .map(|category| category.name())
             .collect();
-        // `apps` (spec 071) is the last; `sessions` (spec 067) is the one before it.
+        // `apps` (spec 072) is the last; `sessions` (spec 067) is the one before it.
         assert_eq!(names.last(), Some(&"apps"));
         assert_eq!(names[names.len() - 2], "sessions");
         assert_eq!(names[names.len() - 3], "consultations");

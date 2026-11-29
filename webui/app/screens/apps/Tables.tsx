@@ -1,4 +1,4 @@
-// The app's data as its owner sees it (spec 071 frame N, FR-018b): its tables and how many rows
+// The app's data as its owner sees it (spec 072 frame N, FR-018b): its tables and how many rows
 // each holds, and the whole database as a file. Read-only: changing data is the page's and the
 // driver's job.
 

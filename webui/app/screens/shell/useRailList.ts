@@ -1,4 +1,4 @@
-// The rail's one list for a phone, which has no rail (spec 071 Story 7): the person's agents and
+// The rail's one list for a phone, which has no rail (spec 072 Story 7): the person's agents and
 // apps in the order they arranged them. Without an order, agents come by name, then the apps.
 
 import type { Agent } from '../../api/endpoints/agents'

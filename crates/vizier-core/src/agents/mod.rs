@@ -56,7 +56,7 @@ const RECOVERY_RETRY_MAX: Duration = Duration::from_secs(300);
 const VIEW_REFRESH: Duration = Duration::from_secs(5);
 
 /// How often the host republishes what its agents can call, inside the hour that view is good
-/// for, so an idle agent is still checked against an app's requirements (spec 071).
+/// for, so an idle agent is still checked against an app's requirements (spec 072).
 const NAMES_REFRESH: Duration = Duration::from_millis(
     crate::agents::views::TOOL_NAMES_TTL_MS as u64 / 2,
 );
@@ -831,7 +831,7 @@ impl AgentHost {
             }
         }
 
-        // The apps it drives outlive it (spec 071): read them, and its name, while they are
+        // The apps it drives outlive it (spec 072): read them, and its name, while they are
         // still its.
         let driven = crate::apps::driven_by(&self.deps, agent_id).await;
         let name = match self.deps.storage.get_agent(agent_id).await {
