@@ -2,7 +2,7 @@
 // chat with the agent driving it, resizable. On a phone the app takes the screen and the chat
 // comes up as a sheet.
 
-import { AppHeader, Icon, IconButton, SlideOver, SplitInsets } from '@vizier/design'
+import { AppHeader, IconButton, SlideOver, SplitInsets } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
 import { pageTools, toolDefinitions } from '../../lib/apps/pageTools'
@@ -145,15 +145,6 @@ export function AppView({ app, topicId, onNavigate }: Props) {
               : `Ask ${driver?.name} to change this app…`,
         greeting: app.draft ? `New app with ${driver?.name}` : undefined,
         greetingMeta: app.draft ? 'Nothing built yet' : undefined,
-        note: app.locked ? (
-            <div className="flex items-center gap-8 rounded-md border border-border bg-panel px-10 py-6">
-                <Icon name="lock" size={13} tone="muted" />
-                <span className="min-w-0 flex-1 truncate type-small text-muted">Locked · {driver?.name} can use it, not change it</span>
-                <button type="button" onClick={() => setLocked(false)} className="shrink-0 rounded-sm type-small-medium text-fg underline underline-offset-2">
-                    Unlock
-                </button>
-            </div>
-        ) : undefined,
     }
 
     const chat = driver ? (

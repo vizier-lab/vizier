@@ -31,7 +31,7 @@ The design was drawn first (constitution: design before code), in `Vizier shell.
 - **Frame I**: a new app as a draft, before anything is built.
 - **Frame J**: the top of the chat inset: the open conversation's title (switches conversations), the driving agent under it (switches driver), and + for a new conversation. It supersedes the driver-only header drawn in F, D, E and I.
 - **Frame K**: the conversation list open.
-- **Frame L**: a locked app: the lock button on, "locked" in the header, and a note above the composer with Unlock.
+- **Frame L**: a locked app: the lock button on and "locked" in the header. The frame also draws a note above the composer with Unlock, which was removed on 2026-11-29.
 - **Frame M**: the version history, opened from the header: each version with who saved it, when and its check, and Run.
 - **Frame N**: the app's data, opened from the app menu: its tables, their row counts and Download database.
 - **Frame O**: a message the page sent: the person's bubble with its attachment and a quiet "from <app>" mark.
@@ -281,7 +281,7 @@ While the app is open, its chat's driver can use tools the app provides on scree
 
 **Data and files**
 
-- **FR-017a**: The owner MUST be able to lock and unlock an app (not a draft) from the app header. While it is locked, the driver MUST NOT be offered any way to change the app's definition (page, functions, page-callable functions, schedules, page tools, migrations, name, icon, description), in any conversation, wake or schedule run; everything else (reading the app, its data, its files, running its functions and schedules, answering page tools) MUST keep working. The driver MUST be told at the start of each turn that the app is locked. The owner's own actions (rollback, rename) MUST still work while locked. The app header and the chat MUST show that the app is locked, with a way to unlock.
+- **FR-017a**: The owner MUST be able to lock and unlock an app (not a draft) from the app header. While it is locked, the driver MUST NOT be offered any way to change the app's definition (page, functions, page-callable functions, schedules, page tools, migrations, name, icon, description), in any conversation, wake or schedule run; everything else (reading the app, its data, its files, running its functions and schedules, answering page tools) MUST keep working. The driver MUST be told at the start of each turn that the app is locked. The owner's own actions (rollback, rename) MUST still work while locked. The app header MUST show that the app is locked, with a way to unlock it; the chat carries no note of its own (decided 2026-11-29).
 - **FR-018**: Every app MUST have its own SQLite database, separate from Vizier's own storage and from every other app's. Its page, its functions and its driver MUST be able to query and change it (the page and functions only their own app's database), with changes saved immediately and no model call for page reads and writes. Page and function queries MUST be bounded in time and result size.
 - **FR-018a**: Changes to the database's tables MUST be made by the driver as migrations saved with the app version that introduced them. Rolling back to an earlier version MUST NOT undo a migration or change data; an earlier version that no longer fits the current tables shows its errors like any broken version, and the driver can add a migration to fix it.
 - **FR-018b**: The owner MUST be able to see the app's tables and their row counts, and to download the database as a file.

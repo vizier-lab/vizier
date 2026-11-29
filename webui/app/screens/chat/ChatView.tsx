@@ -53,7 +53,7 @@ const NARROW_CHAT = 560
 export type ChatChrome = {
     /** The composer's placeholder, in place of "Message <agent> …". */
     placeholder?: string
-    /** A note above the composer, e.g. that the app is locked. */
+    /** A note above the composer, e.g. that the conversation's app was removed. */
     note?: ReactNode
     /** Why nothing can be sent here, e.g. the app has no driver. */
     disabledReason?: string

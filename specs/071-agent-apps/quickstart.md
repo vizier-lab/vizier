@@ -73,7 +73,7 @@
 | (T) | an `app_edit` that started before the lock saves after it | `{"status":"locked"}`; no new version |
 | (T) | `POST /apps/{id}/current {"version":1}` while locked | works (owner actions ignore the lock) |
 | (T) | `PATCH` a draft with `locked: true` | `422 draft_cannot_lock` |
-| (UI) | press the lock button, then Unlock in the note | matches frame L; the next turn offers `app_edit` again |
+| (UI) | press the header's lock button, then press it again | the header reads `locked` in between and no note sits above the composer; the next turn offers `app_edit` again |
 
 ## 3b. Conversations and waking (Story 3, FR-012 to FR-012b)
 
