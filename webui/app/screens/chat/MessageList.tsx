@@ -70,6 +70,8 @@ type Props = {
     bottomInset?: number
     /** Room kept free at the right edge for a panel floating over the list. */
     insetRight?: number
+    /** The chat is narrow on a wide screen: tighter sides and no prompt ruler (Alt+↑/↓ still steps). */
+    compact?: boolean
     /** Told the width of the list's scroll bar, so what floats over the list can centre on the same column. */
     onScrollbarWidth?: (px: number) => void
     loadingOlder: boolean
@@ -132,7 +134,7 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent (spec 071).
@@ -655,7 +657,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto pt-24 [--list-pad:24px] ${showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto pt-24 [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
                 style={{ paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
@@ -684,7 +686,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     leaves a flex scroll container's end padding out of what can be scrolled to. */}
                 <div aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
-            {showRuler && (
+            {showRuler && !compact && (
                 <div className="pointer-events-none absolute top-0 left-8 hidden items-center md:flex" style={{ bottom: bottomInset }}>
                     <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>

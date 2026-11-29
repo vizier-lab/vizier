@@ -46,6 +46,9 @@ import { conversationTitle } from '../../lib/conversations'
 
 const EMPTY = emptyTopic()
 
+/** Below this width a chat takes its compact spacing, such as beside an app's page. */
+const NARROW_CHAT = 560
+
 /** What a host adds around the ordinary chat (an app's panel, spec 071). */
 export type ChatChrome = {
     /** The composer's placeholder, in place of "Message <agent> …". */
@@ -199,10 +202,15 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
     // The message list's scroll bar narrows its column; the composer below it does not scroll.
     const [scrollbarWidth, setScrollbarWidth] = useState(0)
     const [composerHeight, setComposerHeight] = useState(120)
+    // The composer spans the chat, so its width says when the chat is a narrow panel.
+    const [narrow, setNarrow] = useState(false)
     useEffect(() => {
         const el = composerBox.current
         if (!el) return
-        const ro = new ResizeObserver(() => setComposerHeight(el.offsetHeight))
+        const ro = new ResizeObserver(() => {
+            setComposerHeight(el.offsetHeight)
+            setNarrow(el.offsetWidth > 0 && el.offsetWidth < NARROW_CHAT)
+        })
         ro.observe(el)
         return () => ro.disconnect()
     }, [])
@@ -457,6 +465,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                     liveSpeaking={call.speaking}
                     topicId={topicId}
                     bottomInset={composerHeight}
+                    compact={narrow}
                     onScrollbarWidth={setScrollbarWidth}
                     state={state}
                     agent={{ id: agentId, name: agentName, live: ['live', 'running'].includes(agentState(health)) }}
@@ -531,7 +540,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                     <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-panel via-panel/80 to-transparent" />
                     {/* Padded like the message list, scroll bar included, so the composer lines up with the messages' column. */}
                     <div
-                        className="pointer-events-auto relative pt-24 pb-16 pl-24 pr-[calc(24px+var(--scrollbar))] max-lg:pt-16 max-lg:pb-12 max-lg:pl-12 max-lg:pr-[calc(12px+var(--scrollbar))]"
+                        className={`pointer-events-auto relative pt-24 pb-16 max-lg:pt-16 max-lg:pb-12 ${narrow ? 'pl-12 pr-[calc(12px+var(--scrollbar))]' : 'pl-24 pr-[calc(24px+var(--scrollbar))] max-lg:pl-12 max-lg:pr-[calc(12px+var(--scrollbar))]'}`}
                         style={{ '--scrollbar': `${scrollbarWidth}px` } as CSSProperties}
                     >
                     {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside the deck. */}
