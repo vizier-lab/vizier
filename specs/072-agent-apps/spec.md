@@ -171,17 +171,17 @@ The app lists which of its functions the page may call. There is no per-person a
 
 ### User Story 7 - Arrange the rail (Priority: P3)
 
-Agents and apps share one list on the rail. The person drags a tile to a new place; the others move apart to show where it will land. The order is kept in that browser, as the agents' order already is.
+Agents and apps have two sections on the rail, the agents above and the apps below, separated by a rule. The person drags a tile to a new place within its own section; the others move apart to show where it will land. The order is kept in that browser, as the agents' order already is.
 
 **Why this priority**: Ordering matters once a person has several apps, but a fixed order is usable at first.
 
-**Independent Test**: Drag an app between two agents, reload, and the order is kept.
+**Independent Test**: Drag an app below another app, reload, and the order is kept.
 
 **Acceptance Scenarios**:
 
-1. **Given** the rail, **When** the person drags a tile and drops it, **Then** the list keeps the new order across reloads and restarts.
-2. **Given** a new app, **When** it is added, **Then** its tile goes to the end of the list (before the + tile) and can be moved.
-3. **Given** a keyboard user, **When** they move a tile with the keyboard, **Then** they can reorder the list without a pointer.
+1. **Given** the rail, **When** the person drags a tile and drops it, **Then** its own section keeps the new order across reloads and restarts.
+2. **Given** a new app, **When** it is added, **Then** its tile goes to the end of the apps section (before the + tile) and can be moved.
+3. **Given** a keyboard user, **When** they move a tile with the keyboard, **Then** they can reorder their own section without a pointer.
 
 ---
 
@@ -250,14 +250,14 @@ While the app is open, its chat's driver can use tools the app provides on scree
 - **FR-001**: Apps MUST be available only in the desktop edition, including when that edition's web access is on. The server edition MUST offer no app surfaces, routes or agent tools.
 - **FR-002**: Every app MUST belong to exactly one person. Only that person MUST be able to see, open, use, change, drive-switch or remove it.
 - **FR-003**: An app MUST be created only by an explicit action of its owner: choosing New app from the rail's +, or confirming Add to rail for a page in a conversation or an agent's proposal. An agent MUST NOT be able to place an app on the rail by itself.
-- **FR-003a**: The rail's + MUST offer New agent and New app (in the desktop edition; the server edition keeps opening New agent directly). New app MUST ask for the app's name (required) and icon, then open it as a draft with the person's most recently used agent as driver, a minimal empty state inviting the person to tell the driver what to build, and the chat composer focused.
+- **FR-003a**: The rail's + MUST offer New agent and New app in a dialog (in the desktop edition; the server edition keeps opening New agent directly). New app MUST ask for the app's name (required) and icon, then open it as a draft with the person's most recently used agent as driver, a minimal empty state inviting the person to tell the driver what to build, and the chat composer focused.
 - **FR-003b**: A draft MUST become an ordinary app when its driver saves the first version. The system MUST NOT remove a draft by itself; only its owner removes it. The owner MUST be asked for a name and icon for an app added from a page too, and can change both later.
 - **FR-004**: An app MUST be self-contained. Its pages, functions, data, files, manifest and version history MUST be stored with the app, and nothing in it MUST depend on any one agent's memory, custom tools, artifacts or conversations.
 - **FR-005**: An app MUST carry no memory of its own. What a driver needs to work on it MUST come from the app's description, manifest, current version and its database's tables.
 
 **Rail and layout**
 
-- **FR-006**: An app's tile MUST appear in the rail's single list together with the agents, in an order the person sets by dragging (or keyboard), kept in the browser (not on the server).
+- **FR-006**: An app's tile MUST appear in the rail's apps section, below the agents' section, in an order the person sets by dragging (or keyboard) within that section, kept in the browser (not on the server). The rail's + MUST sit below both sections and be shared by them.
 - **FR-007**: An app's icon MUST be chosen from the WebUI's own line-icon set by name. When there is no icon or the name is unknown, the tile MUST show the app name's first letter. Icons MUST be monochrome like the rest of the WebUI.
 - **FR-008**: Opening an app MUST show it in the main panel with a header holding its icon, name, version and a menu (version history, rename, remove), and its chat as a separate inset on the right that is always open. The top of the chat inset MUST show the driving agent and be the way to open the driver picker.
 - **FR-009**: The chat inset MUST be resizable from the gap between the insets within set limits (chat at least 320 px, app at least 560 px). The width MUST be remembered per app for that viewer, and a double-click MUST restore the default. The handle MUST be usable from the keyboard.

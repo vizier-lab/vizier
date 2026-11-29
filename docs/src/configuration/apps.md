@@ -2,7 +2,7 @@
 
 An **app** is something your agent builds for you and that you then use on its own: a page, its own
 database and a chat beside it. A habit tracker, a pull request board or a receipts list can each be an
-app. It sits on the rail next to your agents.
+app. It sits on the rail below your agents, in its own section.
 
 Apps are part of the **desktop app**, including when its [web access](../app/web-access.md) is on.
 The server edition has no apps: no routes, no agent tools and nothing in the WebUI.
@@ -11,7 +11,8 @@ The server edition has no apps: no routes, no agent tools and nothing in the Web
 
 There are two ways, and both are your action. An agent cannot put an app on your rail by itself.
 
-- Press **+** on the rail and choose **New app**. Give it a name and an icon. It opens as a draft with
+- Press **+** on the rail and choose **New app**. The **+** opens a small dialog with **New agent**
+  and **New app** in it. Give the app a name and an icon. It opens as a draft with
   the agent you used last as its **driver**. Tell it what to build.
 - On a page an agent drew in a conversation, press **Add to rail** and name it. The page becomes the
   app's first version, and that agent becomes its driver.
@@ -107,8 +108,9 @@ whether you type them or the page sends them, and only the tools the app's curre
 
 ## Arrange the rail
 
-Drag a tile to move it, or focus it and press **Alt** with the up or down arrow. The order is kept in
-the browser you arranged it in.
+The rail has two sections: your agents above, your apps below. Drag a tile to move it within its own
+section, or focus it and press **Alt** with the up or down arrow. The order is kept in the browser you
+arranged it in.
 
 ## Remove an app
 
