@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.17.0-rc.2] - 2026-11-29
+
+### 🚀 Features
+
+- *(triggers)* Start agent runs when something happens (#227)
+- *(apps)* Agent-built apps on the rail (desktop) (#229)
+
+### 🐛 Bug Fixes
+
+- *(core)* Pack assets/media-prices.json into the published crate
+- *(agents)* Live setup progress, catalogue media pickers and file tools (#225)
 ## [0.17.0-rc.1] - 2026-11-28
 
 ### 🚀 Features
@@ -52,6 +63,7 @@ All notable changes to this project will be documented in this file.
 
 - Cache the MinIO binary and retry its build
 - *(webui)* Let an underscore mean a name the code means to discard
+- Bump version to 0.17.0-rc.1
 ## [0.16.0] - 2026-11-21
 
 ### 🚀 Features

@@ -1,12 +1,11 @@
 {
-  "etag": "\"75b9982d4ccb24d79f6e77889eabd7b4\"",
-  "fetched_at": "2026-11-28T00:54:51Z",
-  "models": 10076,
+  "etag": "\"785fe939544ad2679f02fa8a86268112\"",
+  "fetched_at": "2026-11-29T16:00:59Z",
+  "models": 10130,
   "no_logo": [
     "aion-labs",
     "aisingapore",
     "aleph-alpha",
-    "alibaba-token-plan-cn",
     "allenai",
     "amazon",
     "anthracite-org",
@@ -65,6 +64,7 @@
     "synthetic",
     "tencent",
     "thedrummer",
+    "tngtech",
     "trendyol",
     "undi95",
     "upstage",
