@@ -6,12 +6,12 @@ describe('iconChoices', () => {
         const { icons, value } = iconChoices('wallet')
         expect(value).toBe('wallet')
         expect(icons).toContain('wallet')
-        // The "no icon" cell makes two rows of nine.
-        expect(icons).toHaveLength(17)
+        // The "no icon" cell makes six rows.
+        expect(icons).toHaveLength(40)
     })
     it('puts an icon from outside the set first', () => {
-        const { icons, value } = iconChoices('mail')
-        expect([icons[0], value, icons.length]).toEqual(['mail', 'mail', 17])
+        const { icons, value } = iconChoices('globe')
+        expect([icons[0], value, icons.length]).toEqual(['globe', 'globe', 40])
     })
     it('reads no icon, or a name nothing draws, as none', () => {
         for (const icon of [null, undefined, '', 'heart']) expect(iconChoices(icon).value).toBeNull()

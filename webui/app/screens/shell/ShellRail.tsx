@@ -1,4 +1,4 @@
-import { Rail, UserMenu, type RailAgentPage, type RailCreateChoice, type RailItem } from '@vizier/design'
+import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailSection } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
@@ -10,7 +10,7 @@ import { useSession } from '../../stores/session'
 import { canManageSecrets, canViewArtifacts, canViewTriggers } from '../../lib/access'
 import { assetSrc } from '../../lib/fileUrls'
 import { appIdOf } from '../../lib/apps/draft'
-import { arrange, type RailEntry } from '../../lib/apps/rail'
+import { arrange, splitStored, storedKeys, type RailEntry } from '../../lib/apps/rail'
 import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
@@ -21,7 +21,8 @@ import { useRailOrder } from '../../stores/railOrder'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgentDialog'
 import { PAGE_PATH, pageOf, type ShellView } from './pages'
 
-/** The narrow strip: Home, a tile for each agent and app, and at the foot the theme, settings and the person. */
+/** The narrow strip: Home, a section of agent tiles, a section of app tiles, and at the foot the
+ * theme, settings and the person. */
 export function ShellRail({ pathname, view, routeAgent }: { pathname: string; view: ShellView; routeAgent?: string }) {
     const navigate = useNavigate()
     const { search } = useLocation()
@@ -45,9 +46,11 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const order = useRailOrder((s) => s.order)
     const saveOrder = useRailOrder((s) => s.save)
     const mayAgent = can('all_agents:create')
-    // A tile for each agent the server has and each of the person's apps, in the order the
-    // person arranged them, then one busy tile for each agent still being created.
-    const tiles: (RailEntry & { item: RailItem })[] = [
+    const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
+
+    // The rail's two sections: the agents the server has, then one busy tile for each agent still
+    // being created; the person's apps, then the tile for a page being added.
+    const agentEntries: (RailEntry & { item: RailAgent })[] = [
         ...agents.map((a) => ({
             kind: 'agent' as const,
             id: a.agent_id,
@@ -67,6 +70,19 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 disabledPages: canEditAgent(a) ? [] : (['config'] as const),
             },
         })),
+        ...pending.map((c) => ({
+            kind: 'agent' as const,
+            id: c.agentId,
+            item: {
+                agentId: c.agentId,
+                name: c.name,
+                state: 'starting' as const,
+                href: `/${c.agentId}/chat`,
+                pending: true,
+            },
+        })),
+    ]
+    const appEntries: (RailEntry & { item: RailApp })[] = [
         ...(appsOn ? apps : []).map((a) => ({
             kind: 'app' as const,
             id: a.id,
@@ -82,7 +98,24 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 count: (a.badge ?? 0) + (appUnread[a.id] ?? 0) || undefined,
             },
         })),
+        // Where a page being added would land (spec 072 frame B).
+        ...(proposed !== null
+            ? [
+                  {
+                      kind: 'app' as const,
+                      id: 'proposed',
+                      item: {
+                          kind: 'app' as const,
+                          appId: 'proposed',
+                          name: proposed,
+                          href: pathname,
+                          draft: true,
+                      },
+                  },
+              ]
+            : []),
     ]
+
     const page = pageOf(pathname)
     const createChoices: RailCreateChoice[] = [
         ...(mayAgent
@@ -104,28 +137,23 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
             onSelect: () => nameApp({ title: '' }),
         },
     ]
-    const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
-        .map((c) => ({
-            agentId: c.agentId,
-            name: c.name,
-            state: 'starting' as const,
-            href: `/${c.agentId}/chat`,
-            pending: true,
-        }))
+
+    // A tile moved in one section leaves the other where it was.
+    const onReorder = (section: RailSection, keys: string[]) => {
+        const current = splitStored(order)
+        saveOrder({
+            agents: section === 'agents' ? storedKeys(keys) : current.agents,
+            apps: section === 'apps' ? storedKeys(keys) : current.apps,
+        })
+    }
 
     return (
         <Rail
             homeHref="/"
             homeActive={pathname === '/'}
-            onReorder={saveOrder}
-            items={[
-                ...arrange(order, tiles).map((t) => t.item),
-                ...pending,
-                // Where a page being added would land (spec 072 frame B).
-                ...(proposed !== null
-                    ? [{ kind: 'app' as const, appId: 'proposed', name: proposed, href: pathname, draft: true }]
-                    : []),
-            ]}
+            onReorder={onReorder}
+            agents={arrange(order, agentEntries).map((e) => e.item)}
+            apps={arrange(order, appEntries).map((e) => e.item)}
             activeAgentId={view === 'agent' ? routeAgent : undefined}
             activeAppId={view === 'app' ? (appIdOf(pathname) ?? undefined) : undefined}
             // With apps, the "+" offers what there is to make; without, it opens New agent, for

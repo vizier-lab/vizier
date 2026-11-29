@@ -4,8 +4,11 @@ import type { IconName } from "../../icons/map";
 import { IconPicker } from "./IconPicker";
 
 const ICONS: IconName[] = [
-  "square-check", "list-checks", "list", "calendar", "book", "file", "folder", "wallet", "clock",
-  "activity", "newspaper", "plane", "lightbulb", "shopping-cart", "music", "calculator", "chart-column",
+  "square-check", "list-checks", "list", "table", "calendar", "clock", "activity", "chart-column",
+  "chart-line", "pie-chart", "gauge", "calculator", "percent", "coins", "piggy-bank", "wallet",
+  "receipt", "ticket", "credit-card", "shopping-cart", "package", "truck", "gift", "briefcase",
+  "dumbbell", "heart-pulse", "utensils", "sprout", "book", "graduation-cap", "notebook-pen", "file",
+  "folder", "lightbulb", "music", "languages", "image", "newspaper", "plane", "database",
 ];
 
 const meta = {

@@ -76,13 +76,15 @@ export function NameApp() {
             </div>
             <div className="flex flex-col gap-8">
                 <span className="type-small-medium text-muted">Icon</span>
-                <IconPicker
-                    aria-label="Icon"
-                    icons={icons}
-                    value={icon}
-                    onChange={setIcon}
-                    letter={Array.from(name.trim())[0] ?? '?'}
-                />
+                <div className="max-h-300 overflow-y-auto">
+                    <IconPicker
+                        aria-label="Icon"
+                        icons={icons}
+                        value={icon}
+                        onChange={setIcon}
+                        letter={Array.from(name.trim())[0] ?? '?'}
+                    />
+                </div>
             </div>
         </Dialog>
     )

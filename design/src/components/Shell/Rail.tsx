@@ -9,7 +9,7 @@ import { motionDurations, motionEases } from "../../tokens/tokens";
 import type { AgentState } from "../Status/Status";
 import { Presence } from "../../lib/Motion";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
-import { RailCreateMenu } from "./RailCreateMenu";
+import { RailCreateDialog } from "./RailCreateDialog";
 import { SHELL_SIDEBAR_ID } from "./ShellFrame";
 import { StatusDot } from "./StatusDot";
 
@@ -48,15 +48,18 @@ export type RailApp = {
   noDriver?: boolean;
 };
 
-/** One tile of the rail's single list. */
+/** One tile of the rail. */
 export type RailItem = RailAgent | RailApp;
 
-/** A tile's key in the list and in a reorder: `agent:<id>` or `app:<id>`. */
+/** A tile's key in its list and in a reorder: `agent:<id>` or `app:<id>`. */
 export function railKey(item: RailItem): string {
   return item.kind === "app" ? `app:${item.appId}` : `agent:${item.agentId}`;
 }
 
-/** One choice of the "+" menu. */
+/** One of the rail's two sections: the agents, or the apps. */
+export type RailSection = "agents" | "apps";
+
+/** One choice of the "+" dialog. */
 export type RailCreateChoice = {
   id: string;
   label: string;
@@ -69,21 +72,23 @@ export type RailCreateChoice = {
 export type RailProps = {
   homeHref: string;
   homeActive?: boolean;
-  /** Agents and apps in one list, in the order given. */
-  items: RailItem[];
+  /** The agents' tiles, in the order they are shown. */
+  agents: RailAgent[];
+  /** The apps' tiles, in the order they are shown. */
+  apps: RailApp[];
   /** The agent whose pages are open; its tile carries the marker. */
   activeAgentId?: string;
   /** The app open; its tile carries the marker. */
   activeAppId?: string;
   /**
-   * Called with every tile's `railKey` in its new order when a tile is dropped, or moved with
-   * Alt+↑ or Alt+↓ while it has the focus. Tiles can be moved when it is set.
+   * Called with the section's tiles' `railKey` in their new order when a tile is dropped, or moved
+   * with Alt+↑ or Alt+↓ while it has the focus. Tiles can be moved when it is set.
    */
-  onReorder?: (keys: string[]) => void;
-  /** The dashed "+" after the agents; omit it for people who may not create one. */
+  onReorder?: (section: RailSection, keys: string[]) => void;
+  /** The dashed "+" after the tiles; omit it for people who may not create one. */
   addHref?: string;
   addActive?: boolean;
-  /** The same "+" as a button opening a menu of these choices. Used in place of `addHref` when set. */
+  /** The same "+" as a button opening a dialog of these choices. Used in place of `addHref` when set. */
   createChoices?: RailCreateChoice[];
   /** The label of that "+". */
   createLabel?: string;
@@ -230,14 +235,15 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
 }
 
 /**
- * The narrow strip at the left edge of the app: Home, an agent tile for each agent, and at the foot
- * the theme, settings and the person. Choosing a tile opens that agent's pages in the context
- * sidebar beside it.
+ * The narrow strip at the left edge of the app: Home, a section of agent tiles, a section of app
+ * tiles, and at the foot the theme, settings and the person. Choosing a tile opens that agent's
+ * pages in the context sidebar beside it.
  */
 export function Rail({
   homeHref,
   homeActive,
-  items,
+  agents,
+  apps,
   activeAgentId,
   activeAppId,
   onReorder,
@@ -255,36 +261,56 @@ export function Rail({
   ...rest
 }: RailProps) {
   const marker = useId();
-  // The order shown while a tile is dragged; it follows the agents given whenever they change.
-  const ids = items.map(railKey);
-  const [order, setOrder] = useState(ids);
-  const key = ids.join("\u0000");
-  useEffect(() => setOrder(ids), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The order shown while a tile is dragged; it follows the tiles given whenever they change.
+  const agentKeys = agents.map((a) => `agent:${a.agentId}`);
+  const appKeys = apps.map((a) => `app:${a.appId}`);
+  const [order, setOrder] = useState<Record<RailSection, string[]>>({ agents: agentKeys, apps: appKeys });
+  const key = `${agentKeys.join("\u0000")}\u0001${appKeys.join("\u0000")}`;
+  // The order as it stands after a drop, which the drag's end reads: the state it set is not in the
+  // handler's hands yet.
+  const latest = useRef(order);
+  useEffect(() => {
+    const next = { agents: agentKeys, apps: appKeys };
+    latest.current = next;
+    setOrder(next);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   // A drop is not a click: the link under the pointer must not open.
   const dragged = useRef(false);
-  const byKey = new Map(items.map((item) => [railKey(item), item]));
-  const agents = items.filter((item): item is RailAgent => item.kind !== "app");
+  const byKey = new Map<string, RailItem>([
+    ...agents.map((a) => [railKey(a), a] as const),
+    ...apps.map((a) => [railKey(a), a] as const),
+  ]);
   // Whose right-click menu is open, and the tile it hangs from.
   const [menuFor, setMenuFor] = useState<string>();
   const menuAnchor = useRef<HTMLElement | null>(null);
   const menuAgent = menuFor ? agents.find((a) => a.agentId === menuFor) : undefined;
   const [creating, setCreating] = useState(false);
-  const createAnchor = useRef<HTMLButtonElement | null>(null);
   // What the last keyboard move did, for a screen reader.
   const [moved, setMoved] = useState("");
-  /** Move a tile one place with the keyboard, past nothing that is still being created. */
-  const move = (id: string, by: -1 | 1) => {
-    const from = order.indexOf(id);
+
+  /** Put a section's tiles in a new order, and remember it for the drag that made it. */
+  const setSectionOrder = (section: RailSection, next: string[]) => {
+    const all = { ...latest.current, [section]: next };
+    latest.current = all;
+    setOrder(all);
+  };
+
+  /** Move a tile one place within its own section, past nothing that is still being created. */
+  const move = (section: RailSection, id: string, by: -1 | 1) => {
+    const list = latest.current[section];
+    const from = list.indexOf(id);
     const to = from + by;
-    const other = byKey.get(order[to]);
-    if (from < 0 || !other || (other.kind !== "app" && other.pending)) return;
-    const next = [...order];
+    if (from < 0 || to < 0 || to >= list.length) return;
+    const other = byKey.get(list[to]);
+    if (other && other.kind !== "app" && other.pending) return;
+    const next = [...list];
     next.splice(from, 1);
     next.splice(to, 0, id);
-    setOrder(next);
-    onReorder?.(next);
+    setSectionOrder(section, next);
+    onReorder?.(section, next);
     setMoved(`${byKey.get(id)?.name ?? "Tile"} moved to place ${to + 1} of ${next.length}`);
   };
+
   const appTile = (app: RailApp) => {
     const known = iconNames.includes(app.icon as IconName);
     const label = [app.name, app.draft ? "draft" : undefined, app.noDriver ? "no driver" : undefined, app.count ? `${app.count} new` : undefined]
@@ -314,7 +340,6 @@ export function Rail({
       </RailLink>
     );
   };
-  const tile = (item: RailItem) => (item.kind === "app" ? appTile(item) : agentTile(item));
   const agentTile = (a: RailAgent) =>
     a.pending ? (
       // Not a link yet: there is nowhere to go until the agent exists. The scrim keeps its sigil
@@ -355,8 +380,73 @@ export function Rail({
         <StatusDot state={a.state} />
       </RailLink>
     );
+
+  /** One section's tiles: a plain list, or a reorder group when they can be moved. */
+  const sectionList = (section: RailSection, tiles: RailItem[], render: (item: RailItem) => ReactNode) => {
+    const keys = order[section];
+    if (!onReorder) {
+      return (
+        <ul className="m-0 flex list-none flex-col items-center gap-10 p-0">
+          {tiles.map((item) => (
+            <li key={railKey(item)} className="relative">
+              {render(item)}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <Reorder.Group
+        axis="y"
+        values={keys}
+        onReorder={(next) => {
+          setSectionOrder(section, next);
+          onReorder?.(section, next);
+        }}
+        className="m-0 flex list-none flex-col items-center gap-10 p-0"
+      >
+        {keys.map((id) => {
+          const item = byKey.get(id);
+          if (!item) return null;
+          // A tile that is still being created is not dragged: it has no place in the order yet.
+          if (item.kind !== "app" && item.pending) {
+            return (
+              <li key={id} className="relative">
+                {render(item)}
+              </li>
+            );
+          }
+          return (
+            <Reorder.Item
+              key={id}
+              value={id}
+              className="relative cursor-grab active:cursor-grabbing"
+              whileDrag={{ scale: 1.08, zIndex: 5 }}
+              onDragStart={() => (dragged.current = true)}
+              onDragEnd={() => {
+                onReorder?.(section, latest.current[section]);
+                setTimeout(() => (dragged.current = false), 0);
+              }}
+              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+              onKeyDown={(e: KeyboardEvent<HTMLLIElement>) => {
+                if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                e.preventDefault();
+                const focused = document.activeElement as HTMLElement | null;
+                move(section, id, e.key === "ArrowUp" ? -1 : 1);
+                // The tile moved with the focus in it: keep it there.
+                requestAnimationFrame(() => focused?.focus());
+              }}
+            >
+              {render(item)}
+            </Reorder.Item>
+          );
+        })}
+      </Reorder.Group>
+    );
+  };
+
   return (
-    <nav aria-label="Agents" className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-16 pb-14", className)} {...rest}>
+    <nav aria-label={apps.length ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-16 pb-14", className)} {...rest}>
       <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} className={cx("rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
         <Icon name="home" size={20} />
       </RailLink>
@@ -364,53 +454,12 @@ export function Rail({
       {/* The list clips where it scrolls: this room keeps a first tile's badge, which stands 6px
           above the tile with its ring, inside it without moving anything. */}
       <div className="-mt-6 flex min-h-0 w-full flex-1 flex-col items-center gap-10 overflow-y-auto overflow-x-clip pt-6 [scrollbar-width:none]">
-        {onReorder ? (
-          <Reorder.Group axis="y" values={order} onReorder={setOrder} className="m-0 flex list-none flex-col items-center gap-10 p-0">
-            {order.map((id) => {
-              const item = byKey.get(id);
-              if (!item) return null;
-              // A tile that is still being created is not dragged: it has no place in the order yet.
-              if (item.kind !== "app" && item.pending) {
-                return (
-                  <li key={id} className="relative">
-                    {tile(item)}
-                  </li>
-                );
-              }
-              return (
-                <Reorder.Item
-                  key={id}
-                  value={id}
-                  className="relative cursor-grab active:cursor-grabbing"
-                  whileDrag={{ scale: 1.08, zIndex: 5 }}
-                  onDragStart={() => (dragged.current = true)}
-                  onDragEnd={() => {
-                    onReorder(order);
-                    setTimeout(() => (dragged.current = false), 0);
-                  }}
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                  onKeyDown={(e: KeyboardEvent<HTMLLIElement>) => {
-                    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-                    e.preventDefault();
-                    const focused = document.activeElement as HTMLElement | null;
-                    move(id, e.key === "ArrowUp" ? -1 : 1);
-                    // The tile moved with the focus in it: keep it there.
-                    requestAnimationFrame(() => focused?.focus());
-                  }}
-                >
-                  {tile(item)}
-                </Reorder.Item>
-              );
-            })}
-          </Reorder.Group>
-        ) : (
-          <ul className="m-0 flex list-none flex-col items-center gap-10 p-0">
-            {items.map((item) => (
-              <li key={railKey(item)} className="relative">
-                {tile(item)}
-              </li>
-            ))}
-          </ul>
+        {sectionList("agents", agents, (item) => agentTile(item as RailAgent))}
+        {apps.length > 0 && (
+          <>
+            {agents.length > 0 && <span aria-hidden className="h-px w-22 bg-border-hover" />}
+            {sectionList("apps", apps, (item) => appTile(item as RailApp))}
+          </>
         )}
         {onReorder && (
           <span role="status" className="sr-only">
@@ -418,14 +467,13 @@ export function Rail({
           </span>
         )}
         {createChoices ? (
-          <RailTip label={createLabel} muted={creating}>
+          <RailTip label={createLabel}>
             <button
-              ref={createAnchor}
               type="button"
               aria-label={createLabel}
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               aria-expanded={creating}
-              onClick={() => setCreating((open) => !open)}
+              onClick={() => setCreating(true)}
               className={cx(
                 TILE,
                 "border text-muted hover:text-fg",
@@ -466,16 +514,15 @@ export function Rail({
       </div>
       <span aria-hidden className="h-px w-22 bg-border" />
       {user}
+      {createChoices && (
+        <RailCreateDialog
+          open={creating}
+          label={createLabel}
+          choices={createChoices}
+          onClose={() => setCreating(false)}
+        />
+      )}
       <Presence>
-        {createChoices && creating && (
-          <RailCreateMenu
-            key="create"
-            anchor={createAnchor}
-            label={createLabel}
-            choices={createChoices}
-            onClose={() => setCreating(false)}
-          />
-        )}
         {agentMenu && menuAgent && (
           <RailAgentMenu
             key={menuAgent.agentId}

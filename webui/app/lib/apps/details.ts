@@ -3,10 +3,13 @@
 import { iconNames, type IconName } from '@vizier/design'
 import type { AppDetail, AppUpdate } from '../../api/endpoints/apps'
 
-/** The icons the rename dialog offers; with the "no icon" cell they make two rows of nine. */
+/** The icons the name-and-icon dialogs offer; with the "no icon" cell they make six rows. */
 const OFFERED: IconName[] = [
-    'square-check', 'list-checks', 'list', 'calendar', 'book', 'file', 'folder', 'wallet', 'clock',
-    'activity', 'newspaper', 'plane', 'lightbulb', 'shopping-cart', 'music', 'calculator', 'chart-column',
+    'square-check', 'list-checks', 'list', 'table', 'calendar', 'clock', 'activity', 'chart-column',
+    'chart-line', 'pie-chart', 'gauge', 'calculator', 'percent', 'coins', 'piggy-bank', 'wallet',
+    'receipt', 'ticket', 'credit-card', 'shopping-cart', 'package', 'truck', 'gift', 'briefcase',
+    'dumbbell', 'heart-pulse', 'utensils', 'sprout', 'book', 'graduation-cap', 'notebook-pen', 'file',
+    'folder', 'lightbulb', 'music', 'languages', 'image', 'newspaper', 'plane', 'database',
 ]
 
 /** The icon a name draws, or none: an unknown name shows the app's first letter. */

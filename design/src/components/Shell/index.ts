@@ -1,4 +1,4 @@
-export { Rail, railKey, type RailProps, type RailAgent, type RailApp, type RailItem, type RailCreateChoice } from "./Rail";
+export { Rail, railKey, type RailProps, type RailAgent, type RailApp, type RailItem, type RailSection, type RailCreateChoice } from "./Rail";
 export { SidebarAgent, type SidebarAgentProps } from "./SidebarAgent";
 export { AgentMenu, type AgentMenuProps } from "./AgentMenu";
 export type { RailAgentPage } from "./RailAgentMenu";
