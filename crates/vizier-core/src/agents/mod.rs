@@ -55,6 +55,12 @@ const RECOVERY_RETRY_MAX: Duration = Duration::from_secs(300);
 /// seconds, so it is refreshed well inside that.
 const VIEW_REFRESH: Duration = Duration::from_secs(5);
 
+/// How often the host republishes what its agents can call, inside the hour that view is good
+/// for, so an idle agent is still checked against an app's requirements (spec 071).
+const NAMES_REFRESH: Duration = Duration::from_millis(
+    crate::agents::views::TOOL_NAMES_TTL_MS as u64 / 2,
+);
+
 /// Where a command came from: the fleet-wide subject, or one agent's own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Scoped {
@@ -367,12 +373,19 @@ impl AgentHost {
         let mut refresh = tokio::time::interval(VIEW_REFRESH);
         refresh.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         refresh.tick().await;
+        let mut names_due = tokio::time::Instant::now() + NAMES_REFRESH;
         loop {
             tokio::select! {
                 _ = refresh.tick() => {
                     let ids: Vec<AgentId> = self.processes.keys().cloned().collect();
                     for agent_id in &ids {
                         self.publish_health(agent_id);
+                    }
+                    if tokio::time::Instant::now() >= names_due {
+                        names_due += NAMES_REFRESH;
+                        for agent in ids.iter().filter_map(|id| self.current(id)) {
+                            tokio::spawn(async move { agent.publish_tool_names().await });
+                        }
                     }
                 }
                 // A newer owner claimed an agent this host holds: stop it here, and let the new
@@ -430,6 +443,14 @@ impl AgentHost {
             }
         }
         match cmd {
+            AgentCommand::AppFunction { agent_id, call, resp } => {
+                let agent = self.current(&agent_id);
+                let apps = self.deps.clone();
+                // Off the command loop: a function may run as long as a tool may.
+                tokio::spawn(async move {
+                    let _ = resp.send(crate::apps::run_function(&apps, agent, call).await);
+                });
+            }
             AgentCommand::Create {
                 agent_id,
                 config,
@@ -810,6 +831,13 @@ impl AgentHost {
             }
         }
 
+        // The apps it drives outlive it (spec 071): read them, and its name, while they are
+        // still its.
+        let driven = crate::apps::driven_by(&self.deps, agent_id).await;
+        let name = match self.deps.storage.get_agent(agent_id).await {
+            Ok(Some(config)) => config.name,
+            _ => agent_id.to_string(),
+        };
         if let Err(e) = self.deps.storage.delete_agent(agent_id).await {
             // Nothing was deleted (one transaction): bring the agent back up as it was.
             tracing::error!(agent_id, "failed to delete agent: {e}");
@@ -823,6 +851,7 @@ impl AgentHost {
             }
             return AgentCommandResult::Error(format!("failed to delete agent: {}", e));
         }
+        crate::apps::driver_lost(&self.deps, driven, agent_id, &name).await;
         self.deps.session_files.delete_blobs(&files).await;
         self.deps.artifacts.delete_agent_files(agent_id).await;
         self.deps.ui_pages.delete_agent_blobs(agent_id).await;

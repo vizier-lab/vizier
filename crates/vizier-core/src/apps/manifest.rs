@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 use super::limits::*;
 use crate::{
-    agents::client::declare::{self, ClientToolDeclaration},
+    agents::client::declare::{self, ClientCategoryDeclaration, ClientToolDeclaration},
     custom_tools::{Problem, naming, validate::validate_definition},
     storage::custom_tool::CustomToolDefinition,
 };
@@ -21,8 +21,6 @@ use crate::{
 pub const MANIFEST_VERSION: u32 = 1;
 
 /// The name of an app with no version yet; a first version must replace it.
-pub const DRAFT_NAME: &str = "Untitled app";
-
 /// The tools an app's conversation offers beside the app's own functions.
 pub const APP_TOOLS: &[&str] = &[
     "app_read",
@@ -115,6 +113,25 @@ impl PageTool {
     }
 }
 
+/// The category a page's tools are declared under, whoever declares them.
+pub const PAGE_TOOL_CATEGORY: &str = "app";
+
+/// `tools` as the client tools of a request, with their one category: what a message typed in the
+/// app's chat and one its page sends both carry (FR-033). Nothing at all for no tools.
+pub fn page_tool_declarations<'a>(
+    tools: impl IntoIterator<Item = &'a PageTool>,
+) -> (Vec<ClientToolDeclaration>, Vec<ClientCategoryDeclaration>) {
+    let tools: Vec<ClientToolDeclaration> = tools
+        .into_iter()
+        .map(|tool| tool.declaration(PAGE_TOOL_CATEGORY))
+        .collect();
+    let categories = (!tools.is_empty()).then(|| ClientCategoryDeclaration {
+        name: PAGE_TOOL_CATEGORY.into(),
+        description: Some("Act on the app the person has open".into()),
+    });
+    (tools, categories.into_iter().collect())
+}
+
 /// A connected server and the tools of it the app needs.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -173,7 +190,7 @@ pub struct Manifest {
     pub migrations: Vec<Migration>,
     #[serde(default)]
     pub functions: Vec<AppFunction>,
-    /// The functions the page may ask to run, with the owner's approval (FR-029).
+    /// The functions the page may ask to run (FR-029).
     #[serde(default)]
     pub page_callable: Vec<String>,
     #[serde(default)]
@@ -265,7 +282,7 @@ impl Manifest {
     pub fn draft() -> Self {
         Self {
             manifest_version: MANIFEST_VERSION,
-            name: DRAFT_NAME.into(),
+            name: String::new(),
             icon: None,
             description: String::new(),
             entry: entry(),
@@ -324,8 +341,6 @@ pub struct Checks<'a> {
     pub known: Option<&'a HashSet<String>>,
     /// The migrations already applied.
     pub applied: &'a [Migration],
-    /// Whether this is the app's first version, which must name it and give it an icon.
-    pub first: bool,
 }
 
 /// A function, schedule or page tool name.
@@ -350,7 +365,7 @@ fn name_problem(name: &str, known: Option<&HashSet<String>>) -> Option<Problem> 
     Some(Problem::new("name_invalid", format!("`{name}` {why}")).with("name", name))
 }
 
-fn check_details(manifest: &Manifest, first: bool, problems: &mut Vec<Problem>) {
+fn check_details(manifest: &Manifest, problems: &mut Vec<Problem>) {
     let name = manifest.name.trim();
     if name.is_empty() {
         problems.push(Problem::new("name_required", "the app needs a name"));
@@ -360,23 +375,8 @@ fn check_details(manifest: &Manifest, first: bool, problems: &mut Vec<Problem>) 
             format!("the name is longer than {MAX_NAME_CHARS} characters"),
         ));
     }
-    if first && name == DRAFT_NAME {
-        problems.push(Problem::new(
-            "name_required",
-            "the first version must name the app: pass `name`",
-        ));
-    }
-    match manifest.icon.as_deref().map(str::trim) {
-        Some(icon) if !icon.is_empty() && icon.len() <= MAX_ICON_BYTES => {}
-        Some(icon) if icon.len() > MAX_ICON_BYTES => {
-            problems.push(Problem::new("icon_invalid", "the icon name is too long"));
-        }
-        _ if first => problems.push(Problem::new(
-            "icon_required",
-            "the first version must give the app an icon: pass `icon`, an icon name such as \
-             \"square-check\"",
-        )),
-        _ => {}
+    if manifest.icon.as_deref().is_some_and(|icon| icon.trim().len() > MAX_ICON_BYTES) {
+        problems.push(Problem::new("icon_invalid", "the icon name is too long"));
     }
     if manifest.description.chars().count() > MAX_DESCRIPTION_CHARS {
         problems.push(Problem::new(
@@ -532,7 +532,10 @@ fn check_schedules(manifest: &Manifest, problems: &mut Vec<Problem>) {
         let name = schedule.name.as_str();
         let mut found = vec![];
         if !valid_name(name) {
-            found.push(Problem::new("name_invalid", format!("`{name}` is not a valid schedule name")));
+            found.push(Problem::new(
+                "name_invalid",
+                format!("`{name}` is not a valid schedule name: lower-case letters, digits and _, starting with a letter, at most 48"),
+            ));
         }
         if !seen.insert(name) {
             found.push(Problem::new("duplicate_name", format!("two schedules are named {name}")));
@@ -597,7 +600,7 @@ fn check_tools(manifest: &Manifest, known: Option<&HashSet<String>>, problems: &
 /// Every problem with `manifest` at once. Fills each function's `calls` from its script.
 pub fn validate(manifest: &mut Manifest, checks: &Checks<'_>) -> Vec<Problem> {
     let mut problems = vec![];
-    check_details(manifest, checks.first, &mut problems);
+    check_details(manifest, &mut problems);
     check_migrations(manifest, checks.applied, &mut problems);
     check_functions(manifest, checks.known, &mut problems);
     let mut callable = HashSet::new();

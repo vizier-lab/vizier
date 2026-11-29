@@ -146,6 +146,7 @@ fn topic_for(channel: &VizierChannelId, topic_id: Option<String>) -> Option<Stri
 /// in a conversation of the app's owner (spec 071 FR-012b).
 async fn app_refusal(
     storage: &VizierStorage,
+    apps: bool,
     agent: &str,
     channel: &VizierChannelId,
 ) -> crate::Result<Option<access::Refusal>> {
@@ -153,6 +154,9 @@ async fn app_refusal(
         return Ok(None);
     };
     let refuse = |why: &str| Some(access::Refusal::NotWakeable(why.to_string()));
+    if !apps {
+        return Ok(refuse("an app's conversation, and there are no apps here"));
+    }
     let app = storage
         .get_app(app_id)
         .await
@@ -177,6 +181,8 @@ async fn app_refusal(
 pub struct ListSessions {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
+    /// Whether this host offers apps (spec 071); without them none of their conversations show.
+    pub apps: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -245,14 +251,15 @@ impl VizierTool for ListSessions {
             .map_err(|e| VizierError(format!("could not list the conversations: {e}")))?;
 
         // The apps this agent drives: their conversations are listed under the app's name.
-        let driven: std::collections::HashMap<String, String> = self
-            .storage
-            .list_apps_for_driver(&self.agent_id)
-            .await
-            .map_err(|e| VizierError(format!("could not list the apps: {e}")))?
-            .into_iter()
-            .map(|app| (app.id, app.name))
-            .collect();
+        let mut driven: std::collections::HashMap<String, String> = Default::default();
+        if self.apps {
+            let apps = self
+                .storage
+                .list_apps_for_driver(&self.agent_id)
+                .await
+                .map_err(|e| VizierError(format!("could not list the apps: {e}")))?;
+            driven.extend(apps.into_iter().map(|app| (app.id, app.name)));
+        }
         let wanted_channel = args.channel.as_deref().map(str::trim);
         let wanted_query = args
             .query
@@ -302,6 +309,8 @@ pub struct WakeSession {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
     pub transport: VizierTransport,
+    /// Whether this host offers apps (spec 071); without them none of their conversations wake.
+    pub apps: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
@@ -375,7 +384,9 @@ impl VizierTool for WakeSession {
             let owner = session.1.web_user().unwrap_or_default().to_string();
             return Ok(access::Refusal::OtherPerson(owner).to_json());
         }
-        if let Some(refusal) = app_refusal(&self.storage, &self.agent_id, &session.1).await? {
+        if let Some(refusal) =
+            app_refusal(&self.storage, self.apps, &self.agent_id, &session.1).await?
+        {
             return Ok(refusal.to_json());
         }
 

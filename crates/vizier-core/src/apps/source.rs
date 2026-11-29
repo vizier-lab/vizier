@@ -15,11 +15,18 @@ use crate::{
 };
 
 use super::{
-    AppTurnContext,
-    tools::{AppEdit, AppFunctions, AppQuery, AppRead, GUIDE},
+    AppTurnContext, functions,
+    tools::{
+        AppEdit, AppFiles, AppFunctions, AppQuery, AppRead, AppSchedules, AppSetBadge, GUIDE,
+    },
 };
 
 pub struct AppSource;
+
+/// The category of the app's functions in this turn.
+fn function_category(router: &ToolRouter, app: &AppTurnContext) -> String {
+    functions::category_name(&app.app.name, &router.client_reserved_categories())
+}
 
 impl AppSource {
     pub const ID: &'static str = "app";
@@ -34,6 +41,9 @@ fn offered(app: &AppTurnContext, known: HashSet<String>) -> Vec<Box<dyn VizierTo
     }
     tools.push(Box::new(AppQuery));
     tools.push(Box::new(AppFunctions));
+    tools.push(Box::new(AppFiles));
+    tools.push(Box::new(AppSchedules));
+    tools.push(Box::new(AppSetBadge));
     tools
 }
 
@@ -43,11 +53,11 @@ impl TurnToolSource for AppSource {
         Self::ID
     }
 
-    async fn entries(&self, _router: &ToolRouter, ctx: &ToolContext) -> Vec<CatalogueEntry> {
+    async fn entries(&self, router: &ToolRouter, ctx: &ToolContext) -> Vec<CatalogueEntry> {
         let Some(app) = &ctx.app else {
             return vec![];
         };
-        offered(app, HashSet::new())
+        let mut entries: Vec<CatalogueEntry> = offered(app, HashSet::new())
             .iter()
             .map(|tool| CatalogueEntry {
                 name: tool.tool_name(),
@@ -56,17 +66,31 @@ impl TurnToolSource for AppSource {
                 definition: flagged_definition(tool.as_ref()),
                 ends_turn: tool.ends_turn(),
             })
-            .collect()
+            .collect();
+        // The app's own functions, under the app's name.
+        let category = function_category(router, app);
+        entries.extend(app.manifest.functions.iter().map(|function| {
+            let off = app.report.unavailable(&function.name);
+            functions::entry(function, category.clone(), Self::ID, off)
+        }));
+        entries
     }
 
-    fn categories(&self, _router: &ToolRouter, ctx: &ToolContext) -> Vec<CategorySummary> {
-        match ctx.app {
-            Some(_) => vec![CategorySummary {
-                name: ToolCategory::Apps.name().into(),
-                description: ToolCategory::Apps.description().into(),
-            }],
-            None => vec![],
+    fn categories(&self, router: &ToolRouter, ctx: &ToolContext) -> Vec<CategorySummary> {
+        let Some(app) = &ctx.app else {
+            return vec![];
+        };
+        let mut categories = vec![CategorySummary {
+            name: ToolCategory::Apps.name().into(),
+            description: ToolCategory::Apps.description().into(),
+        }];
+        if !app.manifest.functions.is_empty() {
+            categories.push(CategorySummary {
+                name: function_category(router, app),
+                description: format!("The functions of the app {}", app.app.name),
+            });
         }
+        categories
     }
 
     fn output_schema(&self, ctx: &ToolContext, name: &str) -> Option<serde_json::Value> {
@@ -75,6 +99,7 @@ impl TurnToolSource for AppSource {
             .iter()
             .find(|tool| tool.tool_name() == name)
             .map(|tool| tool.output_schema())
+            .or_else(|| app.manifest.function(name)?.output_schema.clone())
     }
 
     async fn describe_extra(&self, ctx: &ToolContext, name: &str) -> Option<serde_json::Value> {
@@ -92,6 +117,9 @@ impl TurnToolSource for AppSource {
         let Some(app) = &ctx.app else {
             return Err(VizierError("app_unavailable: this conversation is not an app's".into()).into());
         };
+        if let Some(function) = app.manifest.function(name) {
+            return functions::call_from_script(function, arguments, ctx, env).await;
+        }
         // A saved function may not take the name of a tool the driver has besides the app's own.
         let known = if name == "app_edit" {
             crate::agents::tools::turn_catalogue(env.router, ctx)

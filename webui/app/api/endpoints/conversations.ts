@@ -15,6 +15,8 @@ export type ConversationItem = {
     latest_topic: string
     /** An app conversation whose app was removed: it opens in the agent's ordinary chat. */
     removed?: boolean
+    /** An app conversation with an agent that drives the app no longer: it opens the same way. */
+    former?: boolean
 }
 
 export type ConversationPage = {

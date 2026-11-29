@@ -41,6 +41,7 @@ pub use detached::{
     DetachedScriptState, new_detached_id,
 };
 pub use commands::{
+    AppCall, AppCallOutcome, AppCaller,
     AgentCommand, AgentCommandResult, AgentHealthStatus, AgentModelInfo, AgentRunState,
     AgentSummary, ChannelHealth, ChannelPlatform, ChannelState, CommandRequest, CommandResponse,
     MemoryOpRequest, MemoryOpResponse,
@@ -76,6 +77,8 @@ pub use provider::{
     ProviderEntry,
 };
 pub use request::{
+    AppOrigin,
+    AppScheduledAsk,
     AttachmentResolver, ClientEvent, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
     ReactionAction, ReactionEntry, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,

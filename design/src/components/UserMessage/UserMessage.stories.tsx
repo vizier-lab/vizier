@@ -31,6 +31,15 @@ export const WithAttachments: Story = {
   },
 };
 
+/** Sent by an app's page on the person's press (spec 071 frame O). */
+export const FromAnApp: Story = {
+  args: {
+    children: "Import these ticks from my old tracker.",
+    attachments: <Attachment name="habits-export.csv" detail="2 KB" />,
+    from: { name: "Habits", icon: "square-check" },
+  },
+};
+
 /** Someone else in a Workspace: on the left, avatar first. */
 export const OtherPerson: Story = { args: { side: "left", name: "Maya", seed: "maya", children: "The billing lock is back." } };
 

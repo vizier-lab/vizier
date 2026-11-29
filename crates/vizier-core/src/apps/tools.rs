@@ -67,10 +67,9 @@ fn problem(code: &str, message: impl Into<String>) -> Value {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AppEditInput {
-    /// The version your change is based on: the one the app is running (`## App state`), or 0
-    /// for a draft.
+    /// The version your change is based on: the latest one (`## App state`), or 0 for a draft.
     pub base_version: u32,
-    /// Exact find/replace pairs applied in order to the running page; each `find` must occur
+    /// Exact find/replace pairs applied in order to the latest page; each `find` must occur
     /// exactly once where it is applied. Prefer this to a rewrite.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edits: Option<Vec<Edit>>,
@@ -82,10 +81,10 @@ pub struct AppEditInput {
     /// Keyed changes to functions, page_callable, schedules, tools, requires and migrations.
     #[serde(default)]
     pub manifest: Option<ManifestPatch>,
-    /// The app's name; required for the first version.
+    /// A new name for the app, which the person gave it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-    /// An icon name; required for the first version.
+    /// A new icon name for the app.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -175,11 +174,11 @@ impl VizierTool for AppEdit {
         if app.locked {
             return Ok(json!({ "status": "locked" }));
         }
-        if input.base_version != app.current_version {
+        if input.base_version != app.latest_version {
             return Ok(json!({
                 "status": "stale_base",
                 "problems": [problem("stale_base", format!(
-                    "the app runs version {}; base your change on it", app.current_version
+                    "the latest version is {}; base your change on it", app.latest_version
                 ))],
                 "current": app.current_version,
                 "latest": app.latest_version,
@@ -189,10 +188,10 @@ impl VizierTool for AppEdit {
             None
         } else {
             Some(
-                apps.page(&app.id, app.current_version)
+                apps.page(&app.id, app.latest_version)
                     .await
                     .map_err(internal)?
-                    .ok_or_else(|| VizierError("the running version's page is missing".into()))?,
+                    .ok_or_else(|| VizierError("the latest version's page is missing".into()))?,
             )
         };
         let unchanged_page = input.page.is_none() && input.edits.is_none();
@@ -211,10 +210,10 @@ impl VizierTool for AppEdit {
         // Collect the page's and the manifest's problems together, so one fix is enough.
         let page = self.page(&input, base_page);
         let base = apps
-            .manifest(&app, app.current_version)
+            .manifest(&app, app.latest_version)
             .await
             .map_err(internal)?
-            .ok_or_else(|| VizierError("the running version is missing".into()))?;
+            .ok_or_else(|| VizierError("the latest version is missing".into()))?;
         let applied = apps.applied_migrations(&app).await.map_err(internal)?;
         let patch = input.manifest.clone().unwrap_or_default();
         let mut manifest = base.patched(&patch, &applied);
@@ -232,7 +231,6 @@ impl VizierTool for AppEdit {
             &Checks {
                 known: Some(&self.known),
                 applied: &applied,
-                first: app.is_draft(),
             },
         )
         .into_iter()
@@ -263,7 +261,7 @@ impl VizierTool for AppEdit {
             return Ok(refusal("invalid", problems));
         }
         let change = Change {
-            expected_current: app.current_version,
+            expected_latest: app.latest_version,
             page,
             manifest,
             details: AppDetails {
@@ -334,7 +332,7 @@ pub enum ReadPart {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AppReadInput {
-    /// The version to read; the running one by default.
+    /// The version to read; the latest by default, which is what `app_edit` builds on.
     #[serde(default)]
     pub version: Option<u32>,
     /// What to return; everything by default.
@@ -399,7 +397,7 @@ impl VizierTool for AppRead {
     async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         let (turn, apps) = app_of(ctx)?;
         let app = current(apps, &turn.app.id).await?;
-        let version = input.version.unwrap_or(app.current_version);
+        let version = input.version.unwrap_or(app.latest_version);
         let missing = |version: u32| {
             json!({
                 "status": "not_found",
@@ -423,7 +421,7 @@ impl VizierTool for AppRead {
         let Some((page, manifest)) = read(version).await? else {
             return Ok(missing(version));
         };
-        let mut out = json!({ "status": "ok", "version": version });
+        let mut out = json!({ "status": "ok", "version": version, "running": app.current_version });
         if let Some(name) = &input.function {
             let Some(function) = manifest.function(name) else {
                 return Ok(json!({ "status": "not_found", "version": version, "function": name }));
@@ -521,6 +519,227 @@ pub struct AppFunctionsInput {
 
 pub struct AppFunctions;
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AppSchedulesInput {
+    /// One schedule.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// How many past runs to show, 5 by default and at most 50.
+    #[serde(default)]
+    pub runs: Option<usize>,
+}
+
+pub struct AppSchedules;
+
+#[async_trait::async_trait]
+impl VizierTool for AppSchedules {
+    type Input = AppSchedulesInput;
+    type Output = Value;
+
+    fn name() -> String {
+        "app_schedules".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Apps)
+    }
+
+    fn description(&self) -> String {
+        "This app's schedules: when each is next due, its recent runs and any open failure. \
+         Change them with app_edit."
+            .into()
+    }
+
+    async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let (turn, apps) = app_of(ctx)?;
+        let runs = input.runs.unwrap_or(5).min(50);
+        let mut schedules = super::schedules::summaries(apps.storage(), &turn.app.id, runs)
+            .await
+            .map_err(internal)?;
+        if let Some(name) = &input.name {
+            schedules.retain(|schedule| schedule.name == *name);
+            if schedules.is_empty() {
+                return Ok(json!({ "status": "not_found", "schedule": name }));
+            }
+        }
+        let shown = |at: i64| {
+            chrono::DateTime::from_timestamp_millis(at)
+                .map(|t| crate::time::display(t.with_timezone(&chrono::Local)))
+        };
+        let schedules: Vec<Value> = schedules
+            .into_iter()
+            .map(|schedule| {
+                json!({
+                    "name": schedule.name,
+                    "cron": schedule.cron,
+                    "kind": schedule.kind,
+                    "next_due_at": schedule.next_due_at.and_then(shown),
+                    "episode": schedule.episode.map(|e| json!({
+                        "since": shown(e.since), "failures": e.failures, "last_reason": e.last_reason
+                    })),
+                    "runs": schedule.runs.into_iter().map(|run| json!({
+                        "started_at": shown(run.started_at), "state": run.state, "reason": run.reason
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        Ok(json!({ "schedules": schedules }))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FileAction {
+    List,
+    /// Copy an upload of this conversation into the app.
+    Keep,
+    /// Copy an app file into this conversation.
+    Share,
+    Delete,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AppFilesInput {
+    pub action: FileAction,
+    /// For keep: the upload's name or id. For share and delete: the app file's id or name.
+    #[serde(default)]
+    pub id: Option<String>,
+}
+
+pub struct AppFiles;
+
+#[async_trait::async_trait]
+impl VizierTool for AppFiles {
+    type Input = AppFilesInput;
+    type Output = Value;
+
+    fn name() -> String {
+        "app_files".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Apps)
+    }
+
+    fn description(&self) -> String {
+        "The app's own files, which outlive every conversation: list them (with this \
+         conversation's uploads), keep an upload in the app, share an app file into this \
+         conversation so you can read it with the file tools, or delete one."
+            .into()
+    }
+
+    async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let (turn, apps) = app_of(ctx)?;
+        let app_id = turn.app.id.clone();
+        let files = apps.files(&app_id).await.map_err(internal)?;
+        let uploads = super::files::uploads(apps.storage(), &ctx.session)
+            .await
+            .map_err(internal)?;
+        if input.action == FileAction::List {
+            return Ok(json!({
+                "app_files": files,
+                "uploads": uploads.iter().map(|u| json!({
+                    "id": u.file_id, "name": u.filename, "size": u.size, "media_type": u.mime_type
+                })).collect::<Vec<_>>(),
+            }));
+        }
+        let Some(wanted) = input.id else {
+            return Ok(json!({ "status": "invalid", "reason": "name the file in `id`" }));
+        };
+        let not_found = || json!({ "status": "not_found", "id": wanted });
+        match input.action {
+            FileAction::Keep => {
+                let Some(upload) = uploads
+                    .iter()
+                    .find(|u| u.file_id == wanted || u.filename == wanted)
+                else {
+                    return Ok(not_found());
+                };
+                let (_, bytes) = apps
+                    .file_manager()
+                    .get(&upload.file_id)
+                    .await
+                    .map_err(internal)?;
+                match apps
+                    .add_file(&app_id, &upload.filename, bytes, "conversation")
+                    .await
+                    .map_err(internal)?
+                {
+                    Ok(file) => Ok(json!({ "status": "ok", "file": file })),
+                    Err(refusal) => Ok(json!({ "status": refusal.status(), "reason": refusal.reason() })),
+                }
+            }
+            FileAction::Share | FileAction::Delete => {
+                let Some(file) = files.iter().find(|f| f.id == wanted || f.name == wanted) else {
+                    return Ok(not_found());
+                };
+                if input.action == FileAction::Delete {
+                    apps.delete_file(&app_id, &file.id).await.map_err(internal)?;
+                    return Ok(json!({ "status": "ok" }));
+                }
+                match apps
+                    .share_file(&app_id, &file.id, &ctx.session)
+                    .await
+                    .map_err(internal)?
+                {
+                    Some(shared) => Ok(json!({
+                        "status": "ok", "name": shared.filename, "id": shared.file_id
+                    })),
+                    None => Ok(not_found()),
+                }
+            }
+            FileAction::List => Ok(not_found()),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AppSetBadgeInput {
+    /// The number on the app's tile; null or 0 takes it away.
+    #[serde(default)]
+    pub count: Option<i64>,
+}
+
+pub struct AppSetBadge;
+
+#[async_trait::async_trait]
+impl VizierTool for AppSetBadge {
+    type Input = AppSetBadgeInput;
+    type Output = Value;
+
+    fn name() -> String {
+        "app_set_badge".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Apps)
+    }
+
+    fn description(&self) -> String {
+        "Set the count shown on this app's tile on the person's rail, such as items waiting \
+         for them; null takes it away."
+            .into()
+    }
+
+    async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let (turn, apps) = app_of(ctx)?;
+        let badge = match input.count {
+            Some(count) if count < 0 => {
+                return Ok(json!({ "status": "invalid", "reason": "count cannot be negative" }));
+            }
+            Some(0) => None,
+            count => count,
+        };
+        if !apps.set_badge(&turn.app.id, badge).await.map_err(internal)? {
+            return Err(VizierError("app_unavailable: the app was removed".into()));
+        }
+        Ok(json!({ "status": "ok" }))
+    }
+}
+
 #[async_trait::async_trait]
 impl VizierTool for AppFunctions {
     type Input = AppFunctionsInput;
@@ -535,8 +754,8 @@ impl VizierTool for AppFunctions {
     }
 
     fn description(&self) -> String {
-        "List this app's functions, or describe one, with whether the person has approved the \
-         page to call it."
+        "List this app's functions, or describe one, with whether each can run with what you \
+         have and whether the page may call it."
             .into()
     }
 
@@ -548,14 +767,6 @@ impl VizierTool for AppFunctions {
             .await
             .map_err(internal)?
             .ok_or_else(|| VizierError("the running version is missing".into()))?;
-        let approved: HashSet<String> = apps
-            .storage()
-            .list_app_approvals(&app.id, &ctx.session.0)
-            .await
-            .map_err(internal)?
-            .into_iter()
-            .map(|approval| approval.function)
-            .collect();
         let functions: Vec<Value> = manifest
             .functions
             .iter()
@@ -567,8 +778,12 @@ impl VizierTool for AppFunctions {
                     "description": f.description,
                     "calls": f.calls,
                     "page_callable": page_callable,
-                    "approved_for_page": page_callable && approved.contains(&f.name),
                 });
+                let off = turn.report.unavailable(&f.name);
+                out["available"] = json!(off.is_none());
+                if let Some(reason) = off {
+                    out["reason"] = json!(reason);
+                }
                 if input.name.is_some() {
                     out["input_schema"] = f.input_schema.clone();
                     if let Some(schema) = &f.output_schema {

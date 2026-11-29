@@ -9,7 +9,9 @@ use crate::ui_pages::frame_source::{Frame, FrameSource};
 
 /// What an app page may use through `window.vizier`. A page in a reply gets none of `db` and
 /// `conversation`.
-pub const ABILITIES: &[&str] = &["state", "send", "files", "worker", "db", "conversation"];
+pub const ABILITIES: &[&str] = &[
+    "state", "send", "files", "worker", "db", "fn", "chat", "conversation", "tools",
+];
 
 #[async_trait::async_trait]
 impl FrameSource for Apps {

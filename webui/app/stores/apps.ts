@@ -3,21 +3,24 @@ import {
     createApp,
     createAppFromPage,
     deleteApp,
-    deleteUnusedDraft,
     getApp,
     listApps,
+    setAppDriver,
     setAppVersion,
     updateApp,
     type AppDetail,
     type AppFromPage,
     type AppSummary,
     type AppUpdate,
+    type NewApp,
 } from '../api/endpoints/apps'
-import { appIdOf, shouldDiscard } from '../lib/apps/draft'
 import { emitAppData, type AppEvent } from '../lib/apps/events'
 
 /** How often the rail's list is read again while the tab is visible. */
 const REFRESH_MS = 15_000
+
+/** What a new app is named from: nothing, or a page drawn in a chat, with its title. */
+export type Naming = { title: string; page?: Omit<AppFromPage, 'name' | 'icon'> }
 
 type AppsStore = {
     /** The person's apps, oldest first. Kept on a failed read rather than blanked. */
@@ -29,31 +32,26 @@ type AppsStore = {
     /** Each app page's state as last saved from a tab, by app id (`vizier.state`). */
     pageStates: Record<string, { state: unknown; seq: number }>
     onPageState: (appId: string, state: unknown, seq: number) => void
-    /** A page the person is being asked about adding: the rail shows where it would land. */
-    proposed: { name: string } | null
-    propose: (proposed: { name: string } | null) => void
+    /** The new app being named, while its dialog is open. */
+    naming: Naming | null
+    name: (naming: Naming | null) => void
     refresh: () => Promise<void>
     load: (appId: string) => Promise<AppDetail | null>
-    create: (driver?: string) => Promise<AppDetail>
+    create: (app: NewApp) => Promise<AppDetail>
     addFromPage: (page: AppFromPage) => Promise<AppDetail>
     update: (appId: string, patch: AppUpdate) => Promise<AppDetail>
     runVersion: (appId: string, version: number) => Promise<AppDetail>
+    setDriver: (appId: string, agentId: string | null) => Promise<AppDetail>
     /** Delete the app for good. The caller leaves its page. */
     remove: (appId: string) => Promise<void>
     /** Something the server pushed about an app. */
     onEvent: (event: AppEvent) => void
-    /** This tab sent a message to the app, so leaving it must not discard it. */
-    noteSent: (appId: string) => void
-    /** The path changed: an unused draft that was left is discarded. */
-    visit: (pathname: string) => void
     /** Polls while the tab is visible; returns a stop function. */
     start: () => () => void
 }
 
-/** The apps this tab sent something to, the ones it is removing, and the one on screen. */
-const sentTo = new Set<string>()
+/** The apps this tab is removing. */
 const removing = new Set<string>()
-let visiting: string | null = null
 
 const summaryOf = (detail: AppDetail): AppSummary => ({
     id: detail.id,
@@ -101,8 +99,8 @@ export const useApps = create<AppsStore>()((set, get) => {
         details: {},
         missing: {},
         pageStates: {},
-        proposed: null,
-        propose: (proposed) => set({ proposed }),
+        naming: null,
+        name: (naming) => set({ naming }),
 
         onPageState: (appId, state, seq) =>
             set((cur) => {
@@ -130,10 +128,11 @@ export const useApps = create<AppsStore>()((set, get) => {
             }
         },
 
-        create: async (driver) => hold(await createApp(driver)),
+        create: async (app) => hold(await createApp(app)),
         addFromPage: async (page) => hold(await createAppFromPage(page)),
         update: async (appId, change) => hold(await updateApp(appId, change)),
         runVersion: async (appId, version) => hold(await setAppVersion(appId, version)),
+        setDriver: async (appId, agentId) => hold(await setAppDriver(appId, agentId)),
         remove: async (appId) => {
             removing.add(appId)
             try {
@@ -168,24 +167,6 @@ export const useApps = create<AppsStore>()((set, get) => {
                     set((cur) => ({ missing: { ...cur.missing, [event.appId]: 'removed' } }))
                     return
             }
-        },
-
-        noteSent: (appId) => {
-            sentTo.add(appId)
-        },
-
-        visit: (pathname) => {
-            const next = appIdOf(pathname)
-            const previous = visiting
-            visiting = next
-            if (!previous) return
-            const app = get().apps.find((a) => a.id === previous)
-            const left = app ? { draft: app.draft, sent: sentTo.has(previous) } : undefined
-            if (!shouldDiscard(previous, next, left)) return
-            deleteUnusedDraft(previous)
-                .then(() => forget(previous))
-                // In use after all (another tab sent to it): it stays on the rail.
-                .catch(() => {})
         },
 
         start: () => {

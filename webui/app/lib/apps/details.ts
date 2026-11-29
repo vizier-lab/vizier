@@ -38,6 +38,6 @@ export function removalMessage(app: Pick<AppDetail, 'latest_version'>): string {
     const lost =
         app.latest_version === 0
             ? 'This deletes the draft and can’t be undone.'
-            : `This deletes its ${versions}, data, files, schedules and approvals, and can’t be undone.`
+            : `This deletes its ${versions}, data, files and schedules, and can’t be undone.`
     return `${lost} Its conversations stay with their agents.`
 }

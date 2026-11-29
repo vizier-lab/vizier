@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { motion, Reorder } from "motion/react";
 import { Sigil } from "../../brand/Sigil/Sigil";
@@ -75,7 +75,10 @@ export type RailProps = {
   activeAgentId?: string;
   /** The app open; its tile carries the marker. */
   activeAppId?: string;
-  /** Called with every tile's `railKey` in its new order when a tile is dropped. Tiles can be dragged when it is set. */
+  /**
+   * Called with every tile's `railKey` in its new order when a tile is dropped, or moved with
+   * Alt+↑ or Alt+↓ while it has the focus. Tiles can be moved when it is set.
+   */
   onReorder?: (keys: string[]) => void;
   /** The dashed "+" after the agents; omit it for people who may not create one. */
   addHref?: string;
@@ -267,6 +270,21 @@ export function Rail({
   const menuAgent = menuFor ? agents.find((a) => a.agentId === menuFor) : undefined;
   const [creating, setCreating] = useState(false);
   const createAnchor = useRef<HTMLButtonElement | null>(null);
+  // What the last keyboard move did, for a screen reader.
+  const [moved, setMoved] = useState("");
+  /** Move a tile one place with the keyboard, past nothing that is still being created. */
+  const move = (id: string, by: -1 | 1) => {
+    const from = order.indexOf(id);
+    const to = from + by;
+    const other = byKey.get(order[to]);
+    if (from < 0 || !other || (other.kind !== "app" && other.pending)) return;
+    const next = [...order];
+    next.splice(from, 1);
+    next.splice(to, 0, id);
+    setOrder(next);
+    onReorder?.(next);
+    setMoved(`${byKey.get(id)?.name ?? "Tile"} moved to place ${to + 1} of ${next.length}`);
+  };
   const appTile = (app: RailApp) => {
     const known = iconNames.includes(app.icon as IconName);
     const label = [app.name, app.draft ? "draft" : undefined, app.noDriver ? "no driver" : undefined, app.count ? `${app.count} new` : undefined]
@@ -284,7 +302,7 @@ export function Rail({
         )}
         onClick={(e) => dragged.current && e.preventDefault()}
       >
-        {known && !app.draft ? (
+        {known ? (
           <Icon name={app.icon as IconName} size={18} />
         ) : (
           <span aria-hidden className="type-ui-medium uppercase">
@@ -370,6 +388,15 @@ export function Rail({
                     onReorder(order);
                     setTimeout(() => (dragged.current = false), 0);
                   }}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  onKeyDown={(e: KeyboardEvent<HTMLLIElement>) => {
+                    if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+                    e.preventDefault();
+                    const focused = document.activeElement as HTMLElement | null;
+                    move(id, e.key === "ArrowUp" ? -1 : 1);
+                    // The tile moved with the focus in it: keep it there.
+                    requestAnimationFrame(() => focused?.focus());
+                  }}
                 >
                   {tile(item)}
                 </Reorder.Item>
@@ -384,6 +411,11 @@ export function Rail({
               </li>
             ))}
           </ul>
+        )}
+        {onReorder && (
+          <span role="status" className="sr-only">
+            {moved}
+          </span>
         )}
         {createChoices ? (
           <RailTip label={createLabel} muted={creating}>

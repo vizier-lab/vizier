@@ -24,7 +24,7 @@ use vizier_core::{
 
 use crate::{
     api::v1::agents::channel::{
-        ClientLimits, WebSocketReactionMessage, answer_turn, app_page_state, bind_client_tools, check_client_context,
+        ClientLimits, WebSocketReactionMessage, answer_turn, app_page_state, bind_client_tools, check_client_context, keep_app_tools,
         check_client_event, client_call_state, client_error, client_tool_result, question_error, spawn_delivery, ui_page_state, webui_reaction,
     },
     state::HTTPState,
@@ -47,6 +47,8 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest) {
     request.spoken = false;
     // Only a platform reader says whether a sender is proven (spec 069).
     request.verified = None;
+    // Only an app's chat route says a message came from its page (spec 071).
+    request.app_origin = None;
 }
 
 /// Whether this caller owns that call (T110, FR-063).
@@ -767,6 +769,22 @@ struct AppSocket {
     _view: vizier_core::apps::ViewGuard,
 }
 
+impl AppSocket {
+    /// The page tools of the running version, while `agent_id` drives the app.
+    async fn page_tools(&self, agent_id: &str) -> Vec<vizier_core::apps::manifest::PageTool> {
+        let Ok(Some(app)) = self.apps.get(&self.app_id).await else {
+            return vec![];
+        };
+        if app.driver_agent_id.as_deref() != Some(agent_id) {
+            return vec![];
+        }
+        match self.apps.manifest(&app, app.current_version).await {
+            Ok(Some(manifest)) => manifest.tools,
+            _ => vec![],
+        }
+    }
+}
+
 /// The engine-to-client half of a [`TopicConnection`]; `run` ends when `out` is dropped.
 pub struct TopicOutbound {
     session: VizierSession,
@@ -907,7 +925,7 @@ impl TopicConnection {
             (Some(app_id), Some(apps)) => Some(AppSocket {
                 apps: apps.clone(),
                 app_id: app_id.to_string(),
-                _view: apps.view(&session),
+                _view: apps.view(&session, &connection),
             }),
             _ => None,
         };
@@ -1617,6 +1635,14 @@ impl TopicConnection {
                                 return;
                             }
 
+                            // An app's conversation takes only its manifest's tools (spec 071).
+                            if self.session.1.app_id().is_some() {
+                                let tools = match &self.app {
+                                    Some(app) => app.page_tools(&self.session.0).await,
+                                    None => vec![],
+                                };
+                                keep_app_tools(&mut request, &tools);
+                            }
                             // Refused before anything is sent, so no turn starts (FR-002).
                             if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
                                 send_frame(error).await;

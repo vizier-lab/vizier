@@ -5,7 +5,6 @@ import { useApps } from './apps'
 
 vi.mock('../api/endpoints/apps', () => ({
     deleteApp: vi.fn(async () => 'removed'),
-    deleteUnusedDraft: vi.fn(),
     getApp: vi.fn(),
     listApps: vi.fn(async () => []),
     createApp: vi.fn(),

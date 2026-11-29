@@ -20,11 +20,12 @@ use super::{
         folder,
     },
     events::AppEvent,
-    limits::{DRAFT_MAX_AGE, QueryLimits},
+    limits::{PAGE_CALLS_PER_MINUTE, PAGE_SENDS_PER_MINUTE, QueryLimits},
     manifest::{Manifest, Migration},
     turn::TableInfo,
 };
 use crate::{
+    agents::client::ClientConnection,
     schema::{APP_ID_PREFIX, TOPIC_ID_LEN, VizierSession},
     storage::{
         VizierStorage,
@@ -79,8 +80,8 @@ fn page_key(app_id: &str, sha256: &str) -> Result<BlobKey> {
 /// One change to save as a new version.
 #[derive(Debug, Clone)]
 pub struct Change {
-    /// The version the app runs when the change was made from it; 0 for a draft.
-    pub expected_current: u32,
+    /// The latest version, which the change was made from; 0 for a draft.
+    pub expected_latest: u32,
     pub page: String,
     /// Validated, with the app's name, icon and description.
     pub manifest: Manifest,
@@ -104,27 +105,23 @@ pub enum Saved {
     TooLarge { size: usize, limit: usize },
 }
 
-/// What discarding a draft did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Discard {
-    Removed,
-    /// It is no longer a draft, or one of its conversations holds a message.
-    InUse,
-    NotFound,
-}
+
+/// The tabs watching each app conversation, by session slug.
+type Views = Arc<Mutex<HashMap<String, Vec<Arc<ClientConnection>>>>>;
 
 /// A browser tab watching one app conversation, until dropped.
 pub struct ViewGuard {
-    views: Arc<Mutex<HashMap<String, usize>>>,
+    views: Views,
     session: String,
+    tab: String,
 }
 
 impl Drop for ViewGuard {
     fn drop(&mut self) {
         let mut views = self.views.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(count) = views.get_mut(&self.session) {
-            *count -= 1;
-            if *count == 0 {
+        if let Some(tabs) = views.get_mut(&self.session) {
+            tabs.retain(|tab| tab.id != self.tab);
+            if tabs.is_empty() {
                 views.remove(&self.session);
             }
         }
@@ -138,8 +135,14 @@ pub struct Apps {
     transport: VizierTransport,
     workspace: PathBuf,
     tickets: TicketKey,
-    /// The app conversations open in a tab of this process, by session slug.
-    views: Arc<Mutex<HashMap<String, usize>>>,
+    /// Function calls each app's page made lately.
+    pub(crate) page_calls: Arc<crate::utils::rate_limit::RateLimiter>,
+    /// Messages each app's page sent lately.
+    pub(crate) page_sends: Arc<crate::utils::rate_limit::RateLimiter>,
+    /// Held while an app file is added or deleted.
+    file_writes: Arc<tokio::sync::Mutex<()>>,
+    /// The app conversations open in a tab of this process.
+    views: Views,
 }
 
 impl Apps {
@@ -155,6 +158,15 @@ impl Apps {
             transport,
             workspace,
             tickets: TicketKey::generate(),
+            page_calls: Arc::new(crate::utils::rate_limit::RateLimiter::new(
+                PAGE_CALLS_PER_MINUTE,
+                std::time::Duration::from_secs(60),
+            )),
+            page_sends: Arc::new(crate::utils::rate_limit::RateLimiter::new(
+                PAGE_SENDS_PER_MINUTE,
+                std::time::Duration::from_secs(60),
+            )),
+            file_writes: Arc::default(),
             views: Arc::default(),
         }
     }
@@ -171,14 +183,49 @@ impl Apps {
         self.transport.publish_app_event(event);
     }
 
+    /// [`Self::publish`], and on the owner's inbox stream, for what their rail shows wherever
+    /// they are.
+    pub fn publish_to_owner(&self, owner_user_id: &str, event: AppEvent) {
+        self.transport.publish_inbox_event(InboxEvent::App {
+            user_id: owner_user_id.to_string(),
+            event: event.clone(),
+        });
+        self.publish(event);
+    }
+
+    /// The count on the app's rail tile (FR-032); `None` clears it. `false` when there is no
+    /// such app.
+    pub async fn set_badge(&self, app_id: &str, badge: Option<i64>) -> Result<bool> {
+        let Some(app) = self.storage.get_app(app_id).await? else {
+            return Ok(false);
+        };
+        if !self.storage.set_app_badge(app_id, badge).await? {
+            return Ok(false);
+        }
+        self.publish_to_owner(
+            &app.owner_user_id,
+            AppEvent::BadgeChanged {
+                app_id: app_id.to_string(),
+                badge,
+            },
+        );
+        Ok(true)
+    }
+
     /// Make a draft app for `owner_user_id` with its first conversation.
-    pub async fn create_draft(&self, owner_user_id: &str, driver: Option<&str>) -> Result<AppRecord> {
+    pub async fn create_draft(
+        &self,
+        owner_user_id: &str,
+        driver: Option<&str>,
+        name: &str,
+        icon: Option<&str>,
+    ) -> Result<AppRecord> {
         let now = crate::time::now().timestamp_millis();
         let app = AppRecord {
             id: new_app_id(),
             owner_user_id: owner_user_id.to_string(),
-            name: super::manifest::DRAFT_NAME.to_string(),
-            icon: None,
+            name: name.to_string(),
+            icon: icon.map(str::to_string),
             description: String::new(),
             current_version: 0,
             latest_version: 0,
@@ -236,6 +283,36 @@ impl Apps {
             )),
             None => Ok(None),
         }
+    }
+
+    pub(crate) fn blobs(&self) -> &Arc<dyn BlobStore> {
+        &self.blobs
+    }
+
+    /// Uploads of conversations, over the same blob store.
+    pub fn file_manager(&self) -> crate::file_manager::FileManager {
+        crate::file_manager::FileManager::new(self.workspace.clone(), self.blobs.clone())
+    }
+
+    pub(crate) fn file_writes(&self) -> &tokio::sync::Mutex<()> {
+        &self.file_writes
+    }
+
+    /// A consistent copy of the app database, as the bytes of a SQLite file.
+    pub async fn snapshot(&self, app_id: &str) -> Result<Vec<u8>> {
+        let database = self.database(app_id)?;
+        let folder = self.workspace.join("tmp").join("app-snapshots");
+        tokio::fs::create_dir_all(&folder).await?;
+        let target = folder.join(format!("{}.sqlite", uuid::Uuid::new_v4()));
+        let copy = target.clone();
+        tokio::task::spawn_blocking(move || database.snapshot_to(&copy))
+            .await
+            .context("copying the database stopped")??;
+        let bytes = tokio::fs::read(&target).await;
+        if let Err(e) = tokio::fs::remove_file(&target).await {
+            tracing::debug!("could not remove a database snapshot: {e}");
+        }
+        Ok(bytes?)
     }
 
     pub fn database(&self, app_id: &str) -> Result<AppDatabase> {
@@ -319,7 +396,7 @@ impl Apps {
         if change.refuse_if_locked && app.locked {
             return Ok(Saved::Locked);
         }
-        if app.current_version != change.expected_current {
+        if app.latest_version != change.expected_latest {
             return Ok(Saved::Stale {
                 current: app.current_version,
                 latest: app.latest_version,
@@ -350,14 +427,14 @@ impl Apps {
             page_sha256: sha256,
             page_size: change.page.len() as u64,
             manifest: serde_json::to_string(&change.manifest)?,
-            base_version: (change.expected_current > 0).then_some(change.expected_current),
+            base_version: (change.expected_latest > 0).then_some(change.expected_latest),
             origin: change.origin.clone(),
         };
         let outcome = self
             .storage
             .add_app_version(
                 app_id,
-                change.expected_current,
+                change.expected_latest,
                 &record,
                 &change.details,
                 change.refuse_if_locked,
@@ -452,7 +529,40 @@ impl Apps {
         Ok(outcome)
     }
 
-    /// Delete the app with its versions, data, files, approvals and schedules. Its conversations
+    /// Make another agent the driver, or none (FR-025, FR-012): a new conversation opens with
+    /// it, the earlier driver's stay with that agent, and the data and versions are untouched.
+    /// `false` when there is no such app. Whether the owner may use the agent is the caller's
+    /// check.
+    pub async fn set_driver(&self, app_id: &str, driver: Option<&str>) -> Result<bool> {
+        let Some(app) = self.storage.get_app(app_id).await? else {
+            return Ok(false);
+        };
+        if app.driver_agent_id.as_deref() == driver {
+            return Ok(true);
+        }
+        if !self
+            .storage
+            .switch_app_driver(app_id, driver, &new_topic_id())
+            .await?
+        {
+            return Ok(false);
+        }
+        self.publish_to_owner(
+            &app.owner_user_id,
+            AppEvent::DriverChanged {
+                app_id: app_id.to_string(),
+                driver: driver.map(str::to_string),
+            },
+        );
+        // Notification links moved with the conversations.
+        self.transport.publish_inbox_event(InboxEvent::Stale {
+            user: Some(app.owner_user_id),
+            agent_id: None,
+        });
+        Ok(true)
+    }
+
+    /// Delete the app with its versions, data, files and schedules. Its conversations
     /// stay with their agents (FR-034).
     pub async fn remove(&self, app_id: &str) -> Result<bool> {
         let Some(app) = self.storage.get_app(app_id).await? else {
@@ -505,28 +615,9 @@ impl Apps {
         }
     }
 
-    /// Remove a draft nobody sent anything to (FR-003b).
-    pub async fn discard_unused_draft(&self, app_id: &str) -> Result<Discard> {
-        let Some(app) = self.storage.get_app(app_id).await? else {
-            return Ok(Discard::NotFound);
-        };
-        if !app.is_draft() || self.storage.app_has_requests(app_id).await? {
-            return Ok(Discard::InUse);
-        }
-        self.remove(app_id).await?;
-        Ok(Discard::Removed)
-    }
-
-    /// At startup: drop day-old drafts a closed window left unused, and fail the schedule runs
-    /// the last process left open.
+    /// At startup: fail the schedule runs the last process left open.
     pub async fn recover(&self) -> Result<()> {
         let now = crate::time::now().timestamp_millis();
-        let before = now - DRAFT_MAX_AGE.as_millis() as i64;
-        for draft in self.storage.list_draft_apps_before(before).await? {
-            if self.discard_unused_draft(&draft.id).await? == Discard::Removed {
-                tracing::info!(app_id = %draft.id, "removed an unused draft app");
-            }
-        }
         let interrupted = self.storage.interrupt_app_runs(now).await?;
         if interrupted > 0 {
             tracing::info!("marked {interrupted} app schedule run(s) interrupted");
@@ -560,18 +651,31 @@ impl Apps {
     }
 
     /// Count a tab as watching `session` until the guard is dropped.
-    pub fn view(&self, session: &VizierSession) -> ViewGuard {
+    pub fn view(&self, session: &VizierSession, tab: &Arc<ClientConnection>) -> ViewGuard {
         let slug = session.to_slug();
-        *self
-            .views
+        self.views
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .entry(slug.clone())
-            .or_insert(0) += 1;
+            .or_default()
+            .push(tab.clone());
         ViewGuard {
             views: self.views.clone(),
             session: slug,
+            tab: tab.id.clone(),
         }
+    }
+
+    /// The tab that opened `session` last, of those still open.
+    pub fn latest_tab(&self, session: &VizierSession) -> Option<Arc<ClientConnection>> {
+        self.views
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&session.to_slug())?
+            .iter()
+            .rev()
+            .find(|tab| tab.is_open())
+            .cloned()
     }
 
     /// Whether a tab of this process has the app conversation open.

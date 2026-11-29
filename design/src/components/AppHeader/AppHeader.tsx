@@ -26,7 +26,7 @@ export type AppHeaderProps = {
 
 /** The head of an app's panel: its icon, name and version, and what its owner may do with it. */
 export function AppHeader({ name, icon, draft, subline, lock, history, historyRef, menu, actions, className }: AppHeaderProps) {
-  const known = !draft && iconNames.includes(icon as IconName);
+  const known = iconNames.includes(icon as IconName);
   return (
     <header className={cx("flex h-68 shrink-0 items-center gap-12 border-b border-border px-24 max-lg:px-12", className)}>
       <span

@@ -45,7 +45,62 @@ describe('parseFrameMessage for an app', () => {
     })
     it('refuses a query without a statement or an id', () => {
         expect(parseFrameMessage({ vz: 1, type: 'db.query', id: 1, sql: ['SELECT 1'] })).toBeNull()
+        expect(parseFrameMessage({ vz: 1, type: 'fn.call', id: 3, name: 'stamp' })).toEqual({
+            type: 'fn',
+            id: 3,
+            name: 'stamp',
+            input: {},
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'fn.call', id: 3, name: 7 })).toBeNull()
         expect(parseFrameMessage({ vz: 1, type: 'db.exec', sql: 'SELECT 1' })).toBeNull()
+    })
+    it('reads a message to the chat and a file handed over', () => {
+        expect(parseFrameMessage({ vz: 1, type: 'chat.send', id: 4, text: ' look ', files: ['f1', 7] })).toEqual({
+            type: 'chat',
+            id: 4,
+            text: 'look',
+            files: ['f1'],
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'chat.send', id: 4 })).toBeNull()
+        const bytes = new ArrayBuffer(2)
+        expect(parseFrameMessage({ vz: 1, type: 'files.upload', id: 5, name: 'a.csv', bytes })).toEqual({
+            type: 'upload',
+            id: 5,
+            name: 'a.csv',
+            bytes,
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'files.upload', id: 5, name: 'a.csv', bytes: 'text' })).toBeNull()
+        expect(parseFrameMessage({ vz: 1, type: 'files.list', id: 6 })).toEqual({ type: 'appFiles', id: 6, op: 'list', file: '' })
+        expect(parseFrameMessage({ vz: 1, type: 'files.share', id: 7, file: 'af_1' })).toEqual({
+            type: 'appFiles',
+            id: 7,
+            op: 'share',
+            file: 'af_1',
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'files.keep', id: 7 })).toBeNull()
+    })
+    it('lets a message to the chat through only after the person acts, once a second', () => {
+        const gate = new SendGate()
+        expect(gate.check(1_000, false)).toBe('no_interaction')
+        gate.interacted(2_000)
+        expect(gate.interactedAt).toBe(2_000)
+        expect(gate.check(2_500, false)).toBeNull()
+        expect(gate.check(3_000, false)).toBe('rate_limited')
+        expect(gate.check(2_000 + INTERACTION_WINDOW_MS + 1, false)).toBe('no_interaction')
+    })
+    it('reads which tools the page handles, and an answer', () => {
+        expect(parseFrameMessage({ vz: 1, type: 'tools.ready', names: ['highlight', 3] })).toEqual({
+            type: 'toolsReady',
+            names: ['highlight'],
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'tool.result', id: 2, ok: false, error: 'no row' })).toEqual({
+            type: 'toolResult',
+            id: 2,
+            ok: false,
+            value: null,
+            error: 'no row',
+        })
+        expect(parseFrameMessage({ vz: 1, type: 'tool.result', ok: true })).toBeNull()
     })
     it('takes nothing about the conversation from the frame: the host tells it', () => {
         expect(parseFrameMessage({ vz: 1, type: 'conversation', id: 'other' })).toBeNull()

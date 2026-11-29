@@ -256,6 +256,77 @@ impl VizierAgent {
         layer
     }
 
+    /// What an app's function, called with no turn, needs from its driver (spec 071).
+    #[cfg(feature = "subapp")]
+    pub(crate) fn dependencies(&self) -> &VizierDependencies {
+        &self.deps
+    }
+
+    #[cfg(feature = "subapp")]
+    pub(crate) fn agent_id(&self) -> &str {
+        &self.agent_id
+    }
+
+    /// The tools a call made now runs with.
+    #[cfg(feature = "subapp")]
+    pub(crate) fn tool_snapshot(&self) -> Arc<VizierTools> {
+        self.tools.load_full()
+    }
+
+    #[cfg(feature = "subapp")]
+    pub(crate) fn tool_timeout(&self) -> std::time::Duration {
+        *self.config.tools.timeout
+    }
+
+    /// The context of an app function that no turn calls: nobody to ask, no tab, no history,
+    /// and the app it works on.
+    #[cfg(feature = "subapp")]
+    pub(crate) async fn app_call_context(
+        &self,
+        session: VizierSession,
+        app: Arc<crate::apps::AppTurnContext>,
+    ) -> ToolContext {
+        let router = &self.tools.load().router.clone();
+        let categories = self
+            .deps
+            .custom_tools
+            .turn_categories(&session.0, router)
+            .await;
+        ToolContext {
+            session,
+            pending_attachments: Arc::new(Mutex::new(vec![])),
+            hooks: None,
+            background_depth: 0,
+            subagent_depth: 0,
+            consultation_chain: vec![],
+            loaded_images: Default::default(),
+            deadline: None,
+            client: None,
+            questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
+            interactive: false,
+            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            dream_sources: vec![],
+            project: None,
+            detached: false,
+            parent_detached_id: None,
+            custom: crate::custom_tools::CustomTurn {
+                tools: Some(self.deps.custom_tools.clone()),
+                categories: Arc::new(categories),
+                ..Default::default()
+            },
+            app: Some(app),
+        }
+    }
+
+    /// Publish what the agent can call, for the gateway to check a person's edits and an app's
+    /// requirements against without asking a turn (specs 061 and 071).
+    pub async fn publish_tool_names(&self) {
+        let router = self.tools.load().router.clone();
+        let names = crate::custom_tools::ToolNames::of_router(&router).await;
+        crate::agents::views::Publisher::new(&self.transport)
+            .publish_tool_names(&self.agent_id, &names);
+    }
+
     /// Re-read the agent's integrations and swap in tools composed from them, for the next
     /// turn to pick up; turns already running keep their snapshot (contracts/runtime.md G1–G3).
     /// A refresh that fails keeps the previous tools.
@@ -297,6 +368,9 @@ impl VizierAgent {
         self.tools
             .store(Arc::new(compose(&self.base, Arc::new(layer))));
         tracing::debug!(agent_id = %self.agent_id, "integration tools refreshed");
+        // Every start and every change of what the agent can call passes through here.
+        drop(_guard);
+        self.publish_tool_names().await;
     }
 
     /// This agent's view of each integration attached to it (research R9).
@@ -831,10 +905,7 @@ impl VizierAgent {
             let publisher = crate::agents::views::Publisher::new(&self.transport);
             let agent_id = session.0.clone();
             tokio::spawn(async move {
-                let names = crate::custom_tools::ToolNames {
-                    names: router.all_names().await,
-                    model_backed: router.model_backed_names(),
-                };
+                let names = crate::custom_tools::ToolNames::of_router(&router).await;
                 publisher.publish_tool_names(&agent_id, &names);
             });
         }
@@ -1944,6 +2015,20 @@ impl VizierAgent {
         session: &VizierSession,
         attachment: &VizierAttachment,
     ) -> Result<String> {
+        // A file the conversation already holds (one an app's page added and then sent, spec
+        // 071) is that file: it is not stored a second time.
+        if let VizierAttachmentContent::Local(url) = &attachment.content
+            && let Some(id) = url.strip_prefix("/api/v1/files/")
+            && let Some(held) = self
+                .storage
+                .list_session_files(session)
+                .await
+                .map_err(|e| anyhow::anyhow!(e))?
+                .into_iter()
+                .find(|file| file.file_id == id)
+        {
+            return Ok(held.filename);
+        }
         let content = self
             .transport
             .send_file_resolve(attachment.clone())

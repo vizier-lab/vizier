@@ -93,6 +93,14 @@ pub fn background_work(
 }
 
 /// A WebUI conversation's reply, for the person whose conversation it is.
+pub fn app_driver_lost(app: &str, agent: &str) -> String {
+    format!("{app} has no driver: {agent} was deleted")
+}
+
+pub fn app_schedule_failed(app: &str, schedule: &str, reason: &str) -> String {
+    format!("{app}: the {schedule} schedule failed: {reason}")
+}
+
 pub fn chat_replied() -> &'static str {
     "Replied in your conversation."
 }

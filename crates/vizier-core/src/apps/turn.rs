@@ -40,6 +40,9 @@ pub struct Gap {
     pub requirement: String,
     pub reason: String,
     pub fix: Fix,
+    /// The app's functions that are off until it is met.
+    #[serde(default)]
+    pub functions: Vec<String>,
 }
 
 /// Whether an agent can drive all of an app.
@@ -48,6 +51,9 @@ pub struct Gap {
 pub struct Report {
     pub ready: bool,
     pub gaps: Vec<Gap>,
+    /// The requirements the agent does meet, by the same keys as the gaps'.
+    #[serde(default)]
+    pub met: Vec<String>,
 }
 
 impl Report {
@@ -55,7 +61,31 @@ impl Report {
         Self {
             ready: gaps.is_empty(),
             gaps,
+            met: vec![],
         }
+    }
+
+    /// Why `function` is off under this driver, or `None` when it can run.
+    pub fn unavailable(&self, function: &str) -> Option<String> {
+        let reasons: Vec<&str> = self
+            .gaps
+            .iter()
+            .filter(|gap| gap.functions.iter().any(|f| f == function))
+            .map(|gap| gap.reason.as_str())
+            .collect();
+        (!reasons.is_empty()).then(|| reasons.join("; "))
+    }
+
+    /// The functions this driver cannot run, sorted.
+    pub fn functions_off(&self) -> Vec<String> {
+        let mut off: Vec<String> = self
+            .gaps
+            .iter()
+            .flat_map(|gap| gap.functions.iter().cloned())
+            .collect();
+        off.sort();
+        off.dedup();
+        off
     }
 }
 
@@ -75,6 +105,8 @@ pub struct AppTurnContext {
     pub tables: Vec<TableInfo>,
     /// What the driver lacks for this app.
     pub report: Report,
+    /// One line per schedule with an open failure episode.
+    pub failing: Vec<String>,
     /// Whether a browser tab has the app open on this conversation.
     pub tab_open: bool,
     /// Whether this context may change the app's definition: a conversation turn of the

@@ -2973,7 +2973,10 @@ mod apps {
     }
 
     async fn draft(runtime: &VizierRuntime, owner: &str) -> AppRecord {
-        apps_of(runtime).create_draft(owner, Some("plug")).await.unwrap()
+        apps_of(runtime)
+            .create_draft(owner, Some("plug"), "Habits", None)
+            .await
+            .unwrap()
     }
 
     fn app_session(agent: &str, app: &str, topic: &str) -> VizierSession {
@@ -3033,13 +3036,9 @@ mod apps {
             assert!(listed.contains(name), "{name} in {listed}");
         }
 
-        // A first version without a name or icon is refused, all problems at once.
-        let bare = format!("print(app_edit(base_version=0, page={PAGE:?}))");
-        let refused = script_in(&runtime, &session, &bare).await;
-        assert!(
-            refused.contains("invalid") && refused.contains("name_required") && refused.contains("icon_required"),
-            "{refused}"
-        );
+        // A first version needs a page; the person has named the app already.
+        let bare = script_in(&runtime, &session, "print(app_edit(base_version=0))").await;
+        assert!(bare.contains("invalid") && bare.contains("page_required"), "{bare}");
 
         let saved = script_in(&runtime, &session, &first_version()).await;
         assert!(saved.contains("saved") && saved.contains("migrations_applied"), "{saved}");
@@ -3096,16 +3095,25 @@ mod apps {
         )
         .await;
         assert!(count.contains("rows [[1, 1]]"), "{count}");
-        // A change made after the roll back builds on the running version and keeps the tables.
-        let after = script_in(
+        // A change made after the roll back still builds on the latest version (FR-015).
+        let latest = script_in(&runtime, &session, "print(app_read(part='page')['page'])").await;
+        assert!(latest.contains("My habits"), "reading defaults to the latest: {latest}");
+        let behind = script_in(
             &runtime,
             &session,
             "print(app_edit(base_version=1, edits=[{'find': 'Add', 'replace': 'New'}]))",
         )
         .await;
+        assert!(behind.contains("stale_base"), "{behind}");
+        let after = script_in(
+            &runtime,
+            &session,
+            "print(app_edit(base_version=3, edits=[{'find': 'Add', 'replace': 'New'}]))",
+        )
+        .await;
         assert_eq!(version(&runtime).await, (4, 4), "{after}");
         let page = apps_of(&runtime).page(&app.id, 4).await.unwrap().unwrap();
-        assert!(page.contains("Habits</h1>") && page.contains(">New</button>"), "{page}");
+        assert!(page.contains("My habits</h1>") && page.contains(">New</button>"), "{page}");
 
         let read = script_in(&runtime, &session, "print(app_read(version=3, diff_from=1)['diff'])").await;
         assert!(read.contains("My habits") && read.contains("optional_sunday"), "{read}");
@@ -3155,6 +3163,42 @@ mod apps {
         )
         .await;
         assert!(count.contains("rows [[1]]"), "{count}");
+
+        // A file the app's page added and then sent is one file of the conversation.
+        {
+            use vizier_core::{
+                schema::{VizierAttachment, VizierAttachmentContent},
+                storage::session_file::SessionFileStorage,
+            };
+            let upload = apps_of(&runtime)
+                .add_upload(&second, "a.csv", b"a,b\n".to_vec())
+                .await
+                .unwrap();
+            let (tx, rx) = runtime.transport().reply_channel().await.unwrap();
+            let request = VizierRequest {
+                timestamp: vizier_core::time::now(),
+                user: "ana".into(),
+                content: VizierRequestContent::Chat("context".into()),
+                metadata: serde_json::json!({}),
+                attachments: vec![VizierAttachment {
+                    content: VizierAttachmentContent::Local(format!(
+                        "/api/v1/files/{}",
+                        upload.file_id
+                    )),
+                    filename: upload.filename.clone(),
+                }],
+                ..Default::default()
+            };
+            runtime.transport().send_request(second.clone(), request, Some(tx)).await.unwrap();
+            while let Ok(response) = rx.recv_async().await {
+                if matches!(response.content, VizierResponseContent::Message { .. }) {
+                    break;
+                }
+            }
+            let files = runtime.deps().storage.list_session_files(&second).await.unwrap();
+            let names: Vec<&str> = files.iter().map(|file| file.filename.as_str()).collect();
+            assert_eq!(names, ["a.csv"]);
+        }
 
         let wake = format!(
             "print(wake_session(target='app__ana__{}', topic_id='second0001', instruction='context', wait=True))",
@@ -3222,4 +3266,218 @@ mod apps {
 
         runtime.shutdown().await.unwrap();
     }
+}
+
+/// Spec 071 Story 6: an app's function runs from the page with no turn, its schedules run with
+/// nothing open, a failing one tells the owner once per episode, and the driver sees both.
+#[cfg(feature = "subapp")]
+#[tokio::test(flavor = "multi_thread")]
+async fn apps_functions_and_schedules() {
+    use vizier_core::{
+        apps::database::QueryMode,
+        schema::{AppCall, AppCallOutcome, AppCaller, NotificationCategory},
+        storage::{app::AppStorage, notification::NotificationStorage},
+    };
+
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        apps: true,
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    let deps = runtime.deps();
+    deps.storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials {
+                base_url: Some(dummyplug.base_url()),
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+    let role = deps
+        .storage
+        .create_role("owner", vec!["owned_agents:view".into()], false)
+        .await
+        .unwrap();
+    let person = deps.storage.create_user("e2e", "", &role.role_id).await.unwrap();
+    create_agent(&runtime, "plug", Some(&person.user_id)).await;
+    let apps = deps.apps.clone().unwrap();
+    let app = apps
+        .create_draft(&person.user_id, Some("plug"), "Tracker", None)
+        .await
+        .unwrap();
+    let session = VizierSession(
+        "plug".into(),
+        VizierChannelId::App("e2e".into(), app.id.clone()),
+        Some(app.last_topic.clone()),
+    );
+
+    let build = r#"
+app_edit(base_version=0, name="Tracker", icon="list", page="<p>log</p>", manifest={
+    "migrations": {"append": ["CREATE TABLE log (id INTEGER PRIMARY KEY, what TEXT)"]},
+    "functions": {"upsert": [
+        {"name": "stamp", "description": "Write a line.",
+         "script": "app_query(sql='INSERT INTO log(what) VALUES (?)', params=['tick'], mode='write')\n'done'"},
+        {"name": "broken", "description": "Always fails.", "script": "raise ValueError('nope')"},
+    ]},
+    "page_callable": {"add": ["stamp"]},
+    "schedules": {"upsert": [
+        {"name": "ticker", "cron": "* * * * *", "run": "stamp"},
+        {"name": "failing", "cron": "* * * * *", "run": "broken"},
+        {"name": "daily", "cron": "* * * * *", "ask": "say hello"},
+    ]},
+})
+"#;
+    let reply = chat(runtime.transport(), &session, &run_python(build, false, None)).await;
+    assert!(reply.contains("saved"), "{reply}");
+    let before = history_of(&runtime, &session).await.len();
+    let rows = || async {
+        apps.query(
+            &app.id,
+            "SELECT COUNT(*) FROM log".into(),
+            vec![],
+            QueryMode::Read,
+            vizier_core::apps::limits::PAGE_QUERY,
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .rows[0][0]
+            .as_i64()
+            .unwrap()
+    };
+
+    // From the page: no turn, one row.
+    let call = |function: &str| AppCall {
+        app_id: app.id.clone(),
+        version: 1,
+        function: function.into(),
+        input: serde_json::json!({}),
+        caller: AppCaller::Page { user_id: person.user_id.clone() },
+        deadline_ms: 30_000,
+    };
+    let outcome = deps.agents.app_function("plug", call("stamp")).await.unwrap();
+    assert_eq!(outcome, AppCallOutcome::Ok { output: "done".into() });
+    assert_eq!(rows().await, 1);
+    assert_eq!(history_of(&runtime, &session).await.len(), before, "a page call is not a turn");
+    let outcome = deps.agents.app_function("plug", call("broken")).await.unwrap();
+    assert!(matches!(outcome, AppCallOutcome::Failed { .. }), "{outcome:?}");
+    let outcome = deps.agents.app_function("plug", call("absent")).await.unwrap();
+    assert!(matches!(outcome, AppCallOutcome::Refused { .. }), "{outcome:?}");
+
+    // Three minutes of schedules, with nothing open.
+    let start = vizier_core::time::now();
+    for minute in 1..=3 {
+        vizier_core::apps::schedules::tick(deps, start + chrono::Duration::minutes(minute)).await;
+        eventually(60, || async {
+            let mut done = 0;
+            for name in ["ticker", "failing", "daily"] {
+                let runs = deps.storage.list_app_runs(&app.id, name, 10).await.unwrap();
+                done += runs
+                    .iter()
+                    .filter(|run| run.finished_at.is_some())
+                    .count();
+            }
+            done == 3 * minute as usize
+        })
+        .await;
+    }
+    assert_eq!(rows().await, 4, "the run schedule wrote each minute");
+    let states = |name: &'static str| {
+        let (deps, id) = (deps.clone(), app.id.clone());
+        async move {
+            deps.storage
+                .list_app_runs(&id, name, 10)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|run| (run.state.as_str(), run.reason))
+                .collect::<Vec<_>>()
+        }
+    };
+    assert!(states("ticker").await.iter().all(|(state, _)| *state == "ok"));
+    assert!(states("failing").await.iter().all(|(state, _)| *state == "failed"));
+    let daily = states("daily").await;
+    assert!(daily.iter().all(|(state, _)| *state == "ok"), "{daily:?}");
+    let scheduled = VizierSession(
+        "plug".into(),
+        VizierChannelId::App("e2e".into(), app.id.clone()),
+        Some("sched-daily".into()),
+    );
+    let asked = history_of(&runtime, &scheduled)
+        .await
+        .iter()
+        .filter(|h| {
+            matches!(&h.content, SessionHistoryContent::Request(r)
+                if matches!(r.content, VizierRequestContent::AppScheduled(_)))
+        })
+        .count();
+    assert_eq!(asked, 3, "each ask posts into the schedule's own conversation");
+
+    let failures = || async {
+        deps.storage
+            .list_notifications(
+                &person.user_id,
+                &["plug".into()],
+                vizier_core::schema::NotificationFilter::All,
+                None,
+                50,
+            )
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|row| row.category == NotificationCategory::AppScheduleFailed)
+            .count()
+    };
+    eventually(10, || async { failures().await >= 1 }).await;
+    assert_eq!(failures().await, 1, "one notification for the whole episode");
+
+    let reply = chat(
+        runtime.transport(),
+        &session,
+        &run_python("print(app_schedules(name='failing'))", false, None),
+    )
+    .await;
+    assert!(reply.contains("'failures': 3") || reply.contains("\\'failures\\': 3"), "{reply}");
+    let reply = chat(
+        runtime.transport(),
+        &session,
+        &run_python("print(app_set_badge(count=3))", false, None),
+    )
+    .await;
+    assert!(reply.contains("ok"), "{reply}");
+    assert_eq!(deps.storage.get_app(&app.id).await.unwrap().unwrap().badge, Some(3));
+
+    // Every model call here was the app's work, in the chat or on its schedule (FR-035). Usage
+    // is written off the call's path, so wait for the schedules' rows.
+    let place = format!("app:{}", app.id);
+    let counted = |sql: &'static str| {
+        let conn = deps.sql.lock().unwrap();
+        conn.query_row(sql, [place.clone()], |row| row.get::<_, i64>(0)).unwrap()
+    };
+    const APP: &str = "SELECT COUNT(*) FROM usage_event WHERE activity = 'app' AND place = ?1";
+    const SCHEDULED: &str = "SELECT COUNT(*) FROM usage_event \
+        WHERE activity = 'app' AND place = ?1 AND topic = 'sched-daily'";
+    const ELSEWHERE: &str = "SELECT COUNT(*) FROM usage_event \
+        WHERE agent_id = 'plug' AND (activity <> 'app' OR place <> ?1) AND activity <> 'indexing'";
+    eventually(10, || async { counted(SCHEDULED) >= 3 }).await;
+    assert!(counted(APP) > counted(SCHEDULED), "the chat's turns too");
+    assert_eq!(counted(ELSEWHERE), 0);
+
+    // With no driver a due schedule is recorded as skipped, and tells nobody (quickstart §5).
+    assert!(apps.set_driver(&app.id, None).await.unwrap());
+    vizier_core::apps::schedules::tick(deps, start + chrono::Duration::minutes(4)).await;
+    eventually(10, || async {
+        let latest = states("ticker").await.into_iter().next();
+        latest == Some(("skipped", Some("no_driver".to_string())))
+    })
+    .await;
+    assert_eq!(rows().await, 4, "nothing ran");
+    assert_eq!(failures().await, 1);
 }

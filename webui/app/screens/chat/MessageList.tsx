@@ -36,6 +36,7 @@ import { Enter, stagger } from '../../lib/motion'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
 import { shownSender } from '../../lib/connect'
+import { useApps } from '../../stores/apps'
 import { useSession } from '../../stores/session'
 import { Markdown } from '../shared/Markdown'
 import { PendingAudio, ReplyMedia } from './ReplyMedia'
@@ -134,6 +135,8 @@ function inParts(turn: Turn) {
 export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
+    // The apps' names, for the mark on a message an app's page sent (spec 071).
+    const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
     const prices = usePrices()
 
@@ -223,6 +226,12 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     // Messages a running turn read mid-turn (spec 062): drawn inside that turn, between its parts.
     const steered = new Set(turns.flatMap((t) => t.blocks.flatMap((b) => (b.kind === 'steer' ? [b.id] : []))))
 
+    const sentBy = (appId: string | undefined) => {
+        if (!appId) return undefined
+        const app = apps.find((a) => a.id === appId)
+        return { name: app?.name ?? 'an app', icon: app?.icon }
+    }
+
     // A person's message, in the conversation or between the parts of the turn that read it.
     const personMessage = (e: ChatMessage) => {
         const request = e.content.Request!
@@ -241,6 +250,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 seed={from?.seed ?? (request.user || me?.username)}
                 sender={from?.sender}
                 time={time(request.timestamp)}
+                from={sentBy(request.app_origin?.app_id)}
                 attachments={
                     attachments.length ? (
                         <ReplyMedia
@@ -397,18 +407,19 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         const c = e.content
         if (c.Request) {
             const content = c.Request.content
-            if ('woken' in content) {
-                // The agent started this turn in this conversation itself (spec 067). It is
-                // not the person's message, so it is drawn as the agent's own card — the work
-                // it was given, above the trail of what it did.
+            if ('woken' in content || 'app_scheduled' in content) {
+                // The agent started this turn in this conversation itself (spec 067), or an
+                // app's schedule did (spec 071). It is not the person's message, so it is drawn
+                // as the agent's own card — the work it was given, above the trail of what it
+                // did.
                 arrive(
                     <BackgroundReportCard
                         key={e.uid}
                         agentId={agent.id}
-                        title="Worked on this"
+                        title={'woken' in content ? 'Worked on this' : `Scheduled: ${content.app_scheduled.schedule}`}
                         meta={time(e.timestamp)}
                     >
-                        <Markdown size="document" entities={agent.id}>{content.woken}</Markdown>
+                        <Markdown size="document" entities={agent.id}>{requestText(content)}</Markdown>
                     </BackgroundReportCard>,
                     e.uid
                 )

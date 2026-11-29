@@ -146,12 +146,10 @@ async fn an_app_is_created_and_read_back_for_its_owner_only() {
     assert_eq!(mine[0], app("ap_one", "u1"));
     assert!(storage.get_app("ap_none").await.unwrap().is_none());
     assert_eq!(storage.list_apps_for_driver("archivist").await.unwrap().len(), 2);
-    assert_eq!(storage.list_draft_apps_before(11).await.unwrap().len(), 2);
-    assert!(storage.list_draft_apps_before(10).await.unwrap().is_empty());
 }
 
 #[tokio::test]
-async fn versions_append_only_on_top_of_the_running_one() {
+async fn versions_append_only_on_top_of_the_latest_one() {
     let storage = storage();
     storage.create_app(&app("ap_one", "u1")).await.unwrap();
 
@@ -178,11 +176,16 @@ async fn versions_append_only_on_top_of_the_running_one() {
     assert_eq!(second, AppVersionOutcome::Added(2));
     assert_eq!(storage.get_app("ap_one").await.unwrap().unwrap().name, "Habits");
 
-    // Rolling back moves the running version only, and the next one builds on it.
+    // Rolling back moves the running version only; the next one still builds on the latest.
     assert!(storage.set_app_current_version("ap_one", 1).await.unwrap());
     assert!(!storage.set_app_current_version("ap_one", 9).await.unwrap());
-    let third = storage
+    let behind = storage
         .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(behind, AppVersionOutcome::Stale { current: 1, latest: 2 });
+    let third = storage
+        .add_app_version("ap_one", 2, &version(Some(2)), &AppDetails::default(), true)
         .await
         .unwrap();
     assert_eq!(third, AppVersionOutcome::Added(3));
@@ -247,33 +250,10 @@ async fn deleting_an_app_removes_everything_recorded_about_it() {
         .add_app_version("ap_one", 0, &version(None), &named("Habits"), true)
         .await
         .unwrap();
-    storage
-        .put_app_approval(&AppApproval {
-            app_id: "ap_one".into(),
-            driver_agent_id: "archivist".into(),
-            function: "stamp".into(),
-            sensitive: false,
-            granted_at: 1,
-        })
-        .await
-        .unwrap();
-    storage
-        .set_rail_order(
-            "u1",
-            &[RailEntry::Agent("archivist".into()), RailEntry::App("ap_one".into())],
-        )
-        .await
-        .unwrap();
-
     assert!(storage.delete_app("ap_one").await.unwrap());
     assert!(!storage.delete_app("ap_one").await.unwrap());
     assert!(storage.get_app("ap_one").await.unwrap().is_none());
     assert!(storage.get_app_version("ap_one", 1).await.unwrap().is_none());
-    assert!(storage.list_app_approvals("ap_one", "archivist").await.unwrap().is_empty());
-    assert_eq!(
-        storage.get_rail_order("u1").await.unwrap().unwrap(),
-        vec![RailEntry::Agent("archivist".into())]
-    );
 }
 
 #[tokio::test]
@@ -348,34 +328,65 @@ async fn the_agents_a_person_chatted_with_come_most_recent_first() {
 }
 
 #[tokio::test]
-async fn an_app_has_requests_once_one_of_its_conversations_holds_one() {
+async fn switching_the_driver_moves_notification_links_with_the_conversations() {
     let storage = storage();
-    storage.create_app(&app("ap_one", "u1")).await.unwrap();
-    assert!(!storage.app_has_requests("ap_one").await.unwrap());
-    {
-        let conn = storage.conn.lock().unwrap();
-        for (uid, channel, kind) in [
-            ("a", "app__ada__ap_onex", "Request"),
-            ("b", "app__ada__ap_one", "Response"),
-            ("c", "http__ada__ap_one", "Request"),
-        ] {
-            conn.execute(
-                "INSERT INTO session_history (uid, agent_id, channel, timestamp, content_type, data) \
-                 VALUES (?1, 'archivist', ?2, 1, ?3, '{}')",
-                params![uid, channel, kind],
-            )
-            .unwrap();
-        }
-    }
-    assert!(!storage.app_has_requests("ap_one").await.unwrap());
-    {
-        let conn = storage.conn.lock().unwrap();
-        conn.execute(
-            "INSERT INTO session_history (uid, agent_id, channel, timestamp, content_type, data) \
-             VALUES ('d', 'archivist', 'app__ada__ap_one', 2, 'Request', '{}')",
-            (),
+    storage
+        .conn
+        .lock()
+        .unwrap()
+        .execute_batch(
+            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY); \
+             INSERT INTO agent_config VALUES ('archivist'); \
+             INSERT INTO agent_config VALUES ('scout');",
         )
         .unwrap();
-    }
-    assert!(storage.app_has_requests("ap_one").await.unwrap());
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    let scouts = NotificationDraft {
+        agent_id: "scout".into(),
+        ..linked("scout's", "/apps/ap_one/s1")
+    };
+    storage
+        .insert_notifications(&[
+            linked("reply", "/apps/ap_one/t1"),
+            linked("the app itself", "/apps/ap_one"),
+            scouts,
+        ])
+        .await
+        .unwrap();
+    let links = || async {
+        let mut links: Vec<String> = storage
+            .list_notifications(
+                "u1",
+                &["archivist".into(), "scout".into()],
+                NotificationFilter::All,
+                None,
+                10,
+            )
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|row| row.href)
+            .collect();
+        links.sort();
+        links
+    };
+
+    assert!(storage.switch_app_driver("ap_one", Some("scout"), "fresh00001").await.unwrap());
+    let app_now = storage.get_app("ap_one").await.unwrap().unwrap();
+    assert_eq!(
+        (app_now.driver_agent_id.as_deref(), app_now.last_topic.as_str()),
+        (Some("scout"), "fresh00001")
+    );
+    assert_eq!(
+        links().await,
+        ["/apps/ap_one", "/apps/ap_one/s1", "/archivist/chat/t1?channel=app__ap_one"]
+    );
+
+    // Back again: the first driver's links lead beside the app once more.
+    assert!(storage.switch_app_driver("ap_one", Some("archivist"), "fresh00002").await.unwrap());
+    assert_eq!(
+        links().await,
+        ["/apps/ap_one", "/apps/ap_one/t1", "/scout/chat/s1?channel=app__ap_one"]
+    );
+    assert!(!storage.switch_app_driver("ap_none", None, "t").await.unwrap());
 }

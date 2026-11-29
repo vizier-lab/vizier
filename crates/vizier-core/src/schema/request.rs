@@ -82,6 +82,26 @@ pub enum VizierRequestContent {
     /// `Chat`: same history, same queue, same attribution — but the agent is the one that asked,
     /// and nobody is waiting on the answer.
     Woken(String),
+    /// A schedule of an app asking its driver to act (spec 071), in the schedule's own
+    /// conversation. It starts a turn like `Woken`.
+    AppScheduled(AppScheduledAsk),
+}
+
+/// Which app's page, at which version, sent a message.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct AppOrigin {
+    pub app_id: String,
+    pub version: u32,
+}
+
+/// What an app's `ask` schedule asks.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct AppScheduledAsk {
+    /// The schedule's name.
+    pub schedule: String,
+    pub instruction: String,
 }
 
 /// One `/btw` side chat carried in each request: the question being asked now and the
@@ -156,6 +176,7 @@ impl VizierRequestContent {
             Self::SubagentTask(_) => "subagent_task",
             Self::SubagentReply(_) => "subagent_reply",
             Self::Woken(_) => "woken",
+            Self::AppScheduled(_) => "app_scheduled",
         }
     }
 
@@ -198,6 +219,7 @@ impl Display for VizierRequestContent {
             // what kind of turn this is rides the context block, so the request's own text
             // stays exactly what the agent wrote (spec 067).
             Self::Woken(instruction) => f.write_str(instruction),
+            Self::AppScheduled(ask) => f.write_str(&ask.instruction),
             // The readable summary, then the answers as data the agent can read without
             // re-parsing prose — the shape `ClientEvent` already uses.
             Self::QuestionAnswer(answer) => {
@@ -407,6 +429,10 @@ pub struct VizierRequest {
     /// a resumed turn rebuilds the same block.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub client_context: Vec<String>,
+    /// The app whose page sent this message on the person's behalf (spec 071 FR-021a). Set
+    /// only by the app's chat route, journaled, and cleared from client input on receipt.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_origin: Option<AppOrigin>,
     /// A request that belongs to a blocking piece and must not survive a restart.
     /// Blocking pieces are never journaled or resumed; only their conversation history
     /// remains for inspection.
@@ -628,6 +654,29 @@ impl VizierRequest {
             let mut frontmatter = serde_json::Map::new();
             frontmatter.insert("sender".into(), json!(self.user));
             frontmatter.insert("via".into(), json!("wake"));
+            frontmatter.insert("sent_at".into(), json!(self.sent_at()));
+            frontmatter.insert("metadata".into(), self.shown_metadata());
+            return Ok(serde_yaml::to_string(&frontmatter)?);
+        }
+
+        // An app's schedule (spec 071): nobody typed it and nobody is waiting.
+        if let VizierRequestContent::AppScheduled(ask) = &self.content {
+            let mut frontmatter = serde_json::Map::new();
+            frontmatter.insert("sender".into(), json!("scheduler"));
+            frontmatter.insert("via".into(), json!("app_schedule"));
+            frontmatter.insert("schedule".into(), json!(ask.schedule));
+            frontmatter.insert("sent_at".into(), json!(self.sent_at()));
+            frontmatter.insert("metadata".into(), self.shown_metadata());
+            return Ok(serde_yaml::to_string(&frontmatter)?);
+        }
+
+        // A message an app's page sent is the person's own (they pressed for it), said to come
+        // from the app.
+        if let Some(origin) = &self.app_origin {
+            let mut frontmatter = serde_json::Map::new();
+            frontmatter.insert("sender".into(), json!(self.user));
+            frontmatter.insert("via".into(), json!("app"));
+            frontmatter.insert("app".into(), json!(format!("{} v{}", origin.app_id, origin.version)));
             frontmatter.insert("sent_at".into(), json!(self.sent_at()));
             frontmatter.insert("metadata".into(), self.shown_metadata());
             return Ok(serde_yaml::to_string(&frontmatter)?);

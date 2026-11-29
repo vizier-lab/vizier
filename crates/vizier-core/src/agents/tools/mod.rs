@@ -441,7 +441,7 @@ pub fn is_interactive_turn(content: &VizierRequestContent, session: &VizierSessi
         VizierRequestContent::SubagentTask(_) | VizierRequestContent::SubagentReply(_) => false,
         // A woken turn (spec 067): the agent started it itself and nobody is waiting on the
         // answer in that conversation, so it may not ask a person a question.
-        VizierRequestContent::Woken(_) => false,
+        VizierRequestContent::Woken(_) | VizierRequestContent::AppScheduled(_) => false,
     };
     somebody_may_answer && session_has_person(session)
 }
@@ -1133,6 +1133,15 @@ impl ToolRouter {
         self.entries(None).await.into_iter().map(|entry| entry.name).collect()
     }
 
+    /// [`Self::all_names`] with the category each is listed under.
+    pub async fn all_tools(&self) -> Vec<(String, String)> {
+        self.entries(None)
+            .await
+            .into_iter()
+            .map(|entry| (entry.name, entry.category))
+            .collect()
+    }
+
     /// The catalogue names of the native and addon tools whose results come from a model.
     pub fn model_backed_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self
@@ -1612,11 +1621,13 @@ impl BaseTools {
             .tool(sessions::ListSessions {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
+                apps: crate::apps::enabled(&deps),
             })
             .tool(sessions::WakeSession {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
                 transport: deps.transport.clone(),
+                apps: crate::apps::enabled(&deps),
             });
 
         user_toolset = user_toolset

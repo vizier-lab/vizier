@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use super::{AppTurnContext, access, turn::Report};
+use super::{AppTurnContext, access, functions, requirements};
 use crate::{dependencies::VizierDependencies, schema::VizierSession, storage::app::AppStorage};
 
 /// The app of this session, when apps are on, the session is an app conversation, its agent is
@@ -34,12 +34,36 @@ pub async fn for_turn(
         vec![]
     });
     let tab_open = apps.is_open(session);
+    let report = requirements::reports(deps, &manifest, std::slice::from_ref(&session.0))
+        .await
+        .pop()
+        .unwrap_or_default();
+    let failing = super::schedules::summaries(&deps.storage, &app.id, 0)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(app_id, "could not read the app's schedules: {e}");
+            vec![]
+        })
+        .into_iter()
+        .filter_map(|schedule| {
+            let episode = schedule.episode?;
+            let since = chrono::DateTime::from_timestamp_millis(episode.since)?
+                .with_timezone(&chrono::Local);
+            Some(format!(
+                "{} since {} ({} failures): {}",
+                schedule.name,
+                crate::time::display(since),
+                episode.failures,
+                episode.last_reason
+            ))
+        })
+        .collect();
     Some(Arc::new(AppTurnContext {
+        failing,
         app,
         manifest,
         tables,
-        // The requirement check of a driver arrives with driver switching (US4).
-        report: Report::default(),
+        report,
         tab_open,
         can_edit: true,
         service: Some(apps.clone()),

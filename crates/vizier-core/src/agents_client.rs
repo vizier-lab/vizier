@@ -20,8 +20,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 
 use crate::schema::{
-    AgentCommand, AgentCommandResult, AgentConfig, AgentHealthStatus, AgentSummary, ErrorKind,
-    IntegrationStatus, VizierRequest, VizierRequestContent, VizierResponse, VizierSession,
+    AgentCommand, AgentCommandResult, AgentConfig, AgentHealthStatus, AgentSummary, AppCall,
+    AppCallOutcome, ErrorKind, IntegrationStatus, VizierRequest, VizierRequestContent,
+    VizierResponse, VizierSession,
 };
 use crate::transport::VizierTransport;
 use crate::{Result, VizierError};
@@ -227,6 +228,11 @@ pub trait AgentsClient: Send + Sync {
 
     /// Ask the agent to rebuild its integration tools, without a restart.
     async fn refresh_integrations(&self, agent_id: &str) -> Result<()>;
+
+    /// Run one function of an app the agent drives, with no turn
+    /// (`specs/071-agent-apps` contracts/agents-client.md). The gateway has already checked
+    /// who may ask.
+    async fn app_function(&self, agent_id: &str, call: AppCall) -> Result<AppCallOutcome>;
 }
 
 /// The seam's local implementation: it reaches the agent manager over the in-process bus.
@@ -406,6 +412,22 @@ impl AgentsClient for LocalAgentsClient {
             .await
             .map_err(|e| self.failure(agent_id, e))
     }
+
+    async fn app_function(&self, agent_id: &str, call: AppCall) -> Result<AppCallOutcome> {
+        // The caller's budget, and a moment for the answer to come back.
+        let wait = std::time::Duration::from_millis(call.deadline_ms) + REPLY_TIMEOUT;
+        let (resp, rx) = tokio::sync::oneshot::channel();
+        self.transport
+            .send_agent_command_to(
+                agent_id,
+                AgentCommand::AppFunction { agent_id: agent_id.to_string(), call, resp },
+                wait,
+            )
+            .await
+            .map_err(|e| self.failure(agent_id, e))?;
+        rx.await
+            .map_err(|_| AgentUnavailable::new(agent_id, AgentUnavailableReason::OwnerLost).into())
+    }
 }
 
 /// One call the fake was asked for.
@@ -420,6 +442,7 @@ pub enum FakeCall {
     Health { agent_id: String },
     IntegrationStatus { agent_id: String },
     RefreshIntegrations { agent_id: String },
+    AppFunction { agent_id: String, call: AppCall },
 }
 
 impl FakeCall {
@@ -434,7 +457,8 @@ impl FakeCall {
             | Self::Restart { agent_id }
             | Self::Health { agent_id }
             | Self::IntegrationStatus { agent_id }
-            | Self::RefreshIntegrations { agent_id } => agent_id,
+            | Self::RefreshIntegrations { agent_id }
+            | Self::AppFunction { agent_id, .. } => agent_id,
         }
     }
 }
@@ -446,6 +470,7 @@ struct FakeState {
     integrations: HashMap<String, HashMap<String, IntegrationStatus>>,
     turns: HashMap<String, Vec<VizierResponse>>,
     summaries: HashMap<String, AgentSummary>,
+    app: HashMap<String, AppCallOutcome>,
     failure: Option<String>,
 }
 
@@ -502,6 +527,15 @@ impl FakeAgentsClient {
             .expect("the fake's state")
             .turns
             .insert(agent_id.to_string(), frames);
+    }
+
+    /// What `app_function` answers for `agent_id`.
+    pub fn set_app_outcome(&self, agent_id: &str, outcome: AppCallOutcome) {
+        self.state
+            .lock()
+            .expect("the fake's state")
+            .app
+            .insert(agent_id.to_string(), outcome);
     }
 
     /// What `create`, `update`, `delete` and `restart` answer with.
@@ -658,6 +692,19 @@ impl AgentsClient for FakeAgentsClient {
             Some(message) => Err(VizierError(message.clone())),
             None => Ok(()),
         }
+    }
+
+    async fn app_function(&self, agent_id: &str, call: AppCall) -> Result<AppCallOutcome> {
+        let mut state = self.state.lock().expect("the fake's state");
+        state.calls.push(FakeCall::AppFunction { agent_id: agent_id.to_string(), call });
+        if let Some(message) = &state.failure {
+            return Err(VizierError(message.clone()));
+        }
+        Ok(state
+            .app
+            .get(agent_id)
+            .cloned()
+            .unwrap_or(AppCallOutcome::Ok { output: serde_json::Value::Null }))
     }
 }
 

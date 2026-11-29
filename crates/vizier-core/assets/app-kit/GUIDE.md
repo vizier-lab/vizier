@@ -12,12 +12,12 @@ An **app** is a thing the person owns and uses on its own: a page beside this ch
 ## Changing it
 
 ```python
-app_edit(base_version=0, name="Habits", icon="square-check", page=PAGE,
+app_edit(base_version=0, page=PAGE,
          manifest={"migrations": {"append": [
              "CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"]}})
 ```
 
-- `base_version` is the version the app runs now (`0` for a draft). The first version needs `page`, `name` and `icon`.
+- `base_version` is the **latest** version (`0` for a draft), and edits apply to it, even while the person runs an earlier one. The first version needs `page`; the person has already named the app.
 - **Later, send edits, not the whole page**: `edits=[{"find": "…", "replace": "…"}]`, in order, all or nothing, each `find` exactly once. To replace the page whole, pass `page` with `rewrite=True`.
 - Read before you edit anything you did not just write: `app_read(part="page")`. `app_read(diff_from=2)` shows what changed since version 2.
 - `icon` is a line-icon name such as `square-check`, `list`, `calendar`, `book`, `file`, `search`, `folder`. An unknown name shows the app's first letter.
@@ -48,23 +48,74 @@ A complete HTML document in the kit of a page in a reply: plain HTML looks like 
 | Ability | What it does |
 |---|---|
 | `vizier.db` | `await vizier.db.query(sql, params)` → `{columns, rows}`; `await vizier.db.exec(sql, params)` → `{changes}`; `vizier.db.onChange(tables => …)` after any write by the page, you or a function |
+| `vizier.fn` | `await vizier.fn.call(name, input)` → the function's result, with no model call. Only `page_callable` functions; see Functions |
+| `vizier.chat` | `await vizier.chat.send(text, {files: [id]})`: a message in the app's chat as the person's, marked as from the app, and you answer it. Only right after their press or key (`error.status` `no_gesture`, `rate_limited` at 20 a minute, `no_driver`) |
+| `vizier.tools` | `vizier.tools.handle(name, async input => result)`: answer one of the manifest's page tools while the app is open; see Page tools |
 | `vizier.conversation` | `vizier.conversation.id` is the open conversation; `vizier.conversation.onChange(id => …)` when the person switches |
 | `vizier.state` | `get()`, `set(value)`, `subscribe(fn)`: one small JSON value, for view settings. Keep real data in the database |
-| `vizier.send` | `await vizier.send(text, data)`: a message in this conversation, only right after the person's click or key |
-| `vizier.files` | `await vizier.files.url(name)`: a file of the open conversation as a `data:` URL |
+| `vizier.send` | `await vizier.send(text, data)`: an event in this conversation, only right after the person's click or key. Prefer `vizier.chat.send` for something they say |
+| `vizier.files` | `url(name)`: a file of the app or the open conversation as a `data:` URL. `await pick({accept: ".csv"})` from a press, or `upload(blob, name)`: adds it to the open conversation → `{id, name, size}`. `list()`, `keep(id)` (upload → app file), `share(id)` (app file → conversation) |
 | `vizier.worker` | heavy work on its own thread |
 
 **A form never submits in a page** (there is no `submit` event): use a button's `onclick`, and the field's `keydown` for Enter.
 
 Render on load and again in `vizier.db.onChange`, so the page follows your writes. Draw errors on the page: a failed query rejects with a message, and `error.status` says why (`refused`, `error`, `too_large`, `timeout`). While a new version is being checked, the page's writes are answered but not carried out, so a page may seed data on load only with a statement that is safe to run again (`INSERT OR IGNORE`).
 
-## Functions, schedules, page tools
+## Functions
 
-The manifest may also hold `functions` (saved Python scripts), `page_callable`, `schedules` and page `tools`. They are checked and kept with the version, but **do not run yet**: do not rely on them, and do not tell the person they work.
+A function is a saved Python script of the app, run with your tools, that reads its arguments as `input`:
+
+```python
+app_edit(base_version=3, manifest={
+    "functions": {"upsert": [{
+        "name": "add_habit",
+        "description": "Add a habit by name.",
+        "input_schema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]},
+        "script": "app_query(sql='INSERT INTO habit(name) VALUES (?)', params=[input['name']], mode='write')\n{'ok': True}",
+    }]},
+    "page_callable": {"add": ["add_habit"]},
+})
+```
+
+- You call it like any tool in this app's conversations (it is listed under the app's name), and it may call your tools, `app_query` and the app's other functions. It can never change the app.
+- Secrets stay in `get_secret`; declare each by name in `requires` (`{"set": {"secrets": ["CAL_TOKEN"]}}`) so a driver without it is told. What a function calls is checked against whoever drives the app; what it lacks turns it off with a reason.
+- **From the page**, only names in `page_callable`, and it may call them at any time, with no model and no question to the person, so list only what the page needs. `vizier.fn.call` rejects with `error.status` `not_callable`, `unavailable`, `no_driver`, `rate_limited` (30 a minute) or `error`.
+- Prefer `vizier.db` for plain reads and writes; use a function for work that needs your tools or several steps.
+
+## Schedules
+
+`schedules` run on the host's clock (five-field cron, local time), with nothing open. Like functions and page tools, a schedule is named in lower-case letters, digits and `_`:
+
+```python
+app_edit(base_version=4, manifest={"schedules": {"upsert": [
+    {"name": "morning", "cron": "0 8 * * *", "run": "sync"},
+    {"name": "weekly", "cron": "0 18 * * 5", "ask": "Summarise this week's habits into the report table."},
+]}})
+```
+
+- `run` calls a function, with no model call. `ask` posts the instruction into the schedule's own conversation, and you answer it with the app's tools.
+- A run is skipped while the app has no driver or the driver lacks something it needs. `app_schedules()` shows each schedule's next time, recent runs and an open failure; the person is told once when a schedule starts failing.
+- `app_set_badge(count=3)` puts a count on the app's tile; `count=None` clears it.
+
+## Page tools
+
+Tools the open page answers, so you can act on what the person sees ("highlight the habits I missed"):
+
+```python
+app_edit(base_version=5, edits=[{"find": "draw();", "replace": "draw();\nvizier.tools.handle('highlight', ({id}) => { mark(id); return {ok: true}; });"}],
+         manifest={"tools": {"upsert": [{"name": "highlight", "description": "Highlight a habit by its id.",
+             "input_schema": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}}]}})
+```
+
+You call it as `app_highlight(id=3)` (the category and the name) in a turn started from the app's chat while the app is open, whether the person typed the message or the page sent it with `vizier.chat.send`; a name with no handler answers `{"status": "unavailable"}`. They are not offered anywhere else.
+
+## Files
+
+The app keeps files that outlive every conversation: `app_files(action="keep", id=<upload name>)` copies an upload of this chat into the app, `share` copies an app file back into the chat so you can read it with your file tools, and `list`/`delete` manage them. A message the page sends reaches you with `via: app` in its header.
 
 ## Limits
 
-1 MiB per page, 100 edits per call, a 60-character name, a database up to 256 MiB.
+1 MiB per page, 100 edits per call, a 60-character name, a database up to 256 MiB, files of up to 25 MiB each and 256 MiB together.
 
 ## A worked example
 
@@ -99,7 +150,7 @@ vizier.db.onChange(draw);
 draw();
 </script>"""
 
-app_edit(base_version=0, name="Habits", icon="square-check", page=PAGE,
+app_edit(base_version=0, page=PAGE,
          manifest={"migrations": {"append": [
              "CREATE TABLE habit (id INTEGER PRIMARY KEY, name TEXT NOT NULL)"]}})
 ```

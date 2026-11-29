@@ -6909,32 +6909,11 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "if_draft_unused",
-            "in": "query",
-            "description": "1: only an unused draft",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "minimum": 0
-            }
           }
         ],
         "responses": {
           "200": {
             "description": "Removed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/APIResponse_String"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`draft_in_use`",
             "content": {
               "application/json": {
                 "schema": {
@@ -6995,6 +6974,77 @@
         }
       }
     },
+    "/apps/{app_id}/chat": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "send_app_chat",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Sent, as the caller's message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppChatSent"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_driver`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`no_gesture`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many messages",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/apps/{app_id}/current": {
       "post": {
         "tags": [
@@ -7031,6 +7081,33 @@
                   "$ref": "#/components/schemas/APIResponse_AppDetail"
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/db/download": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "download_app_database",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A consistent copy of the database",
+            "content": {
+              "application/vnd.sqlite3": {}
             }
           }
         }
@@ -7087,6 +7164,346 @@
         }
       }
     },
+    "/apps/{app_id}/db/tables": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "list_app_tables",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app's tables with their row counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_TableInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/driver": {
+      "put": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "set_app_driver",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAppDriverRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The app, with a new conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not use that agent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/drivers": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "list_app_drivers",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every agent the caller may make the driver, each with what it lacks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_DriverOption"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/files": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "list_app_files",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Conversation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app's files, then the conversation's uploads",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_AppFileEntry"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "add_app_file",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppFileUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The file as kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppFileEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`too_large` or `empty`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/files/{file_id}": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "get_app_file",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "description": "App file ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file with its bytes in base64",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppFileContent"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/files/{file_id}/keep": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "keep_app_file",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "description": "Upload ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Conversation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app's copy of the upload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppFileEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/files/{file_id}/share": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "share_app_file",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "description": "App file ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Conversation",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The conversation's copy of the file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppFileEntry"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/apps/{app_id}/frame-ticket": {
       "get": {
         "tags": [
@@ -7129,6 +7546,56 @@
         }
       }
     },
+    "/apps/{app_id}/functions/{name}/call": {
+      "post": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "call_app_function",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "description": "Function name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppFunctionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The output, or why there is none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AppFunctionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/apps/{app_id}/removed": {
       "get": {
         "tags": [
@@ -7163,6 +7630,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/apps/{app_id}/schedules": {
+      "get": {
+        "tags": [
+          "api::v1::apps"
+        ],
+        "operationId": "list_app_schedules",
+        "parameters": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "description": "App ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The app's schedules with their last runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_ScheduleSummary"
                 }
               }
             }
@@ -10540,6 +11038,36 @@
           }
         }
       },
+      "APIResponse_AppChatSent": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "topic"
+            ],
+            "properties": {
+              "topic": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_AppDetail": {
         "type": "object",
         "required": [
@@ -10560,7 +11088,8 @@
                   "conversations",
                   "abilities",
                   "manifest",
-                  "report"
+                  "report",
+                  "database_bytes"
                 ],
                 "properties": {
                   "abilities": {
@@ -10578,8 +11107,25 @@
                     "format": "int32",
                     "minimum": 0
                   },
+                  "database_bytes": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "The size of the app's database file.",
+                    "minimum": 0
+                  },
                   "description": {
                     "type": "string"
+                  },
+                  "former_driver": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/FormerDriver",
+                        "description": "Set when the app has no driver and had one."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "latest_version": {
                     "type": "integer",
@@ -10602,6 +11148,227 @@
                 }
               }
             ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_AppFileContent": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A file with its bytes, in base64.",
+            "required": [
+              "name",
+              "media_type",
+              "content"
+            ],
+            "properties": {
+              "content": {
+                "type": "string"
+              },
+              "media_type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_AppFileEntry": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A file of the app, or an upload of the open conversation, as the page sees it.",
+            "required": [
+              "id",
+              "name",
+              "media_type",
+              "size",
+              "scope"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "media_type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "scope": {
+                "type": "string",
+                "description": "`app`, or `conversation`."
+              },
+              "size": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_AppFunctionResult": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "output",
+                  "status"
+                ],
+                "properties": {
+                  "output": {},
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "The running version doesn't list it for the page.",
+                "required": [
+                  "reason",
+                  "status"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "not_callable"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "description": "The driver lacks something it needs, or isn't running.",
+                "required": [
+                  "reason",
+                  "status"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "unavailable"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "status"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "no_driver"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "status"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "rate_limited"
+                    ]
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "reason",
+                  "status"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "error"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "How a call from the app's page ended. Everything short of an output says why."
           },
           "message": {
             "type": [
@@ -14962,6 +15729,59 @@
           }
         }
       },
+      "APIResponse_Vec_AppFileEntry": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A file of the app, or an upload of the open conversation, as the page sees it.",
+              "required": [
+                "id",
+                "name",
+                "media_type",
+                "size",
+                "scope"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "media_type": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "scope": {
+                  "type": "string",
+                  "description": "`app`, or `conversation`."
+                },
+                "size": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_AppSummary": {
         "type": "object",
         "required": [
@@ -15357,6 +16177,53 @@
                   "type": "integer",
                   "format": "int32",
                   "minimum": 0
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_DriverOption": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An agent the owner may make the driver, held against what the app needs.",
+              "required": [
+                "agent_id",
+                "name",
+                "current",
+                "report"
+              ],
+              "properties": {
+                "agent_id": {
+                  "type": "string"
+                },
+                "current": {
+                  "type": "boolean",
+                  "description": "It drives the app now."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "report": {
+                  "$ref": "#/components/schemas/Report"
                 }
               }
             }
@@ -16641,6 +17508,79 @@
           }
         }
       },
+      "APIResponse_Vec_ScheduleSummary": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "cron",
+                "kind",
+                "target",
+                "runs"
+              ],
+              "properties": {
+                "cron": {
+                  "type": "string",
+                  "description": "Five-field cron, in local time."
+                },
+                "episode": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ScheduleEpisode"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "`run` or `ask`."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "next_due_at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "runs": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ScheduleRun"
+                  },
+                  "description": "Newest first."
+                },
+                "target": {
+                  "type": "string",
+                  "description": "The function it calls, or what it asks."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_SessionHistory": {
         "type": "object",
         "required": [
@@ -16836,6 +17776,46 @@
                 }
               ],
               "description": "The `subagent` session frame, published on the hiring conversation after every change."
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_TableInfo": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A table of the app database and how many rows it holds.",
+              "required": [
+                "name",
+                "rows"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "rows": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 0
+                }
+              }
             }
           },
           "message": {
@@ -17909,6 +18889,49 @@
           }
         }
       },
+      "AppChatRequest": {
+        "type": "object",
+        "description": "A message the app's page sends to its own chat.",
+        "required": [
+          "text",
+          "gesture_at_ms"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Files to attach: uploads of the conversation, or files of the app."
+          },
+          "gesture_at_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When the person pressed or typed what sends it, in epoch milliseconds."
+          },
+          "text": {
+            "type": "string"
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The conversation; the app's open one when left out."
+          }
+        }
+      },
+      "AppChatSent": {
+        "type": "object",
+        "required": [
+          "topic"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string"
+          }
+        }
+      },
       "AppConversationsRef": {
         "type": "object",
         "description": "Where the app's conversations are: listed and opened through the topic routes of the\ndriver, with this channel id.",
@@ -17939,7 +18962,8 @@
               "conversations",
               "abilities",
               "manifest",
-              "report"
+              "report",
+              "database_bytes"
             ],
             "properties": {
               "abilities": {
@@ -17957,8 +18981,25 @@
                 "format": "int32",
                 "minimum": 0
               },
+              "database_bytes": {
+                "type": "integer",
+                "format": "int64",
+                "description": "The size of the app's database file.",
+                "minimum": 0
+              },
               "description": {
                 "type": "string"
+              },
+              "former_driver": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/FormerDriver",
+                    "description": "Set when the app has no driver and had one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "latest_version": {
                 "type": "integer",
@@ -17997,6 +19038,86 @@
           }
         }
       },
+      "AppFileContent": {
+        "type": "object",
+        "description": "A file with its bytes, in base64.",
+        "required": [
+          "name",
+          "media_type",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "AppFileEntry": {
+        "type": "object",
+        "description": "A file of the app, or an upload of the open conversation, as the page sees it.",
+        "required": [
+          "id",
+          "name",
+          "media_type",
+          "size",
+          "scope"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "media_type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "description": "`app`, or `conversation`."
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "AppFileUpload": {
+        "type": "object",
+        "required": [
+          "name",
+          "content"
+        ],
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The bytes, in base64."
+          },
+          "name": {
+            "type": "string"
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`app` (the default) keeps it with the app; `conversation` adds it to a conversation."
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "AppFromPageRequest": {
         "type": "object",
         "description": "A page drawn in a conversation, to put on the rail.",
@@ -18014,10 +19135,160 @@
           "channel_id": {
             "type": "string"
           },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A line-icon name; without one the app shows its name's first letter."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the person calls the app."
+          },
           "page_id": {
             "type": "string"
           },
           "topic_id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "AppFunctionRequest": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "description": "The function's arguments."
+          }
+        }
+      },
+      "AppFunctionResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "output",
+              "status"
+            ],
+            "properties": {
+              "output": {},
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The running version doesn't list it for the page.",
+            "required": [
+              "reason",
+              "status"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "not_callable"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The driver lacks something it needs, or isn't running.",
+            "required": [
+              "reason",
+              "status"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "status"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "no_driver"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "status"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "rate_limited"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "status"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "error"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "How a call from the app's page ended. Everything short of an output says why."
+      },
+      "AppOrigin": {
+        "type": "object",
+        "description": "Which app's page, at which version, sent a message.",
+        "required": [
+          "app_id",
+          "version"
+        ],
+        "properties": {
+          "app_id": {
             "type": "string"
           },
           "version": {
@@ -18076,6 +19347,23 @@
               "type": "array",
               "items": {}
             }
+          }
+        }
+      },
+      "AppScheduledAsk": {
+        "type": "object",
+        "description": "What an app's `ask` schedule asks.",
+        "required": [
+          "schedule",
+          "instruction"
+        ],
+        "properties": {
+          "instruction": {
+            "type": "string"
+          },
+          "schedule": {
+            "type": "string",
+            "description": "The schedule's name."
           }
         }
       },
@@ -19520,6 +20808,10 @@
             "type": "string",
             "description": "The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its\nchannel."
           },
+          "former": {
+            "type": "boolean",
+            "description": "An app conversation this agent held while it drove the app, which another agent (or\nnone) drives now: it opens as an ordinary chat with this agent."
+          },
           "kind": {
             "$ref": "#/components/schemas/ConversationKind"
           },
@@ -20199,6 +21491,17 @@
               "null"
             ],
             "description": "The agent to drive it; the person's most recently used one by default."
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A line-icon name; without one the app shows its name's first letter."
+          },
+          "name": {
+            "type": "string",
+            "description": "What the person calls it."
           }
         }
       },
@@ -21293,6 +22596,31 @@
           }
         }
       },
+      "DriverOption": {
+        "type": "object",
+        "description": "An agent the owner may make the driver, held against what the app needs.",
+        "required": [
+          "agent_id",
+          "name",
+          "current",
+          "report"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean",
+            "description": "It drives the app now."
+          },
+          "name": {
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          }
+        }
+      },
       "EditCustomToolRequest": {
         "type": "object",
         "description": "A person's edit (`PUT /agents/{id}/custom-tools/{tool}`).",
@@ -21578,6 +22906,23 @@
           "model"
         ]
       },
+      "FormerDriver": {
+        "type": "object",
+        "description": "Who drove an app that has no driver now.",
+        "required": [
+          "name",
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "The agent was deleted; otherwise the owner may no longer use it."
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "Gap": {
         "type": "object",
         "description": "Something the app needs that its driver lacks.",
@@ -21589,6 +22934,13 @@
         "properties": {
           "fix": {
             "$ref": "#/components/schemas/Fix"
+          },
+          "functions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The app's functions that are off until it is met."
           },
           "reason": {
             "type": "string"
@@ -23555,7 +24907,9 @@
           "dream_cycle",
           "background_work",
           "integration",
-          "chat_reply"
+          "chat_reply",
+          "app_driver_lost",
+          "app_schedule_failed"
         ]
       },
       "NotificationCounts": {
@@ -25065,6 +26419,13 @@
               "$ref": "#/components/schemas/Gap"
             }
           },
+          "met": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The requirements the agent does meet, by the same keys as the gaps'."
+          },
           "ready": {
             "type": "boolean"
           }
@@ -25521,6 +26882,29 @@
           }
         }
       },
+      "ScheduleEpisode": {
+        "type": "object",
+        "description": "A streak of failures not yet followed by a success.",
+        "required": [
+          "since",
+          "failures",
+          "last_reason"
+        ],
+        "properties": {
+          "failures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_reason": {
+            "type": "string"
+          },
+          "since": {
+            "type": "integer",
+            "format": "int64",
+            "description": "When its first failure started, in epoch milliseconds."
+          }
+        }
+      },
       "ScheduleRequest": {
         "oneOf": [
           {
@@ -25562,6 +26946,82 @@
             }
           }
         ]
+      },
+      "ScheduleRun": {
+        "type": "object",
+        "description": "One run of a schedule, as the owner and the driver see it.",
+        "required": [
+          "started_at",
+          "state"
+        ],
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Epoch milliseconds."
+          },
+          "state": {
+            "type": "string",
+            "description": "`running`, `ok`, `failed` or `skipped`."
+          }
+        }
+      },
+      "ScheduleSummary": {
+        "type": "object",
+        "required": [
+          "name",
+          "cron",
+          "kind",
+          "target",
+          "runs"
+        ],
+        "properties": {
+          "cron": {
+            "type": "string",
+            "description": "Five-field cron, in local time."
+          },
+          "episode": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleEpisode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "description": "`run` or `ask`."
+          },
+          "name": {
+            "type": "string"
+          },
+          "next_due_at": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRun"
+            },
+            "description": "Newest first."
+          },
+          "target": {
+            "type": "string",
+            "description": "The function it calls, or what it asks."
+          }
+        }
       },
       "SecretAction": {
         "type": "string",
@@ -26180,6 +27640,18 @@
             }
           }
         ]
+      },
+      "SetAppDriverRequest": {
+        "type": "object",
+        "properties": {
+          "agent_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent to drive the app, or `null` for none."
+          }
+        }
       },
       "SetAppVersionRequest": {
         "type": "object",
@@ -27036,6 +28508,24 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "TableInfo": {
+        "type": "object",
+        "description": "A table of the app database and how many rows it holds.",
+        "required": [
+          "name",
+          "rows"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
           }
         }
       },
@@ -28312,6 +29802,17 @@
           "metadata"
         ],
         "properties": {
+          "app_origin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AppOrigin",
+                "description": "The app whose page sent this message on the person's behalf (spec 071 FR-021a). Set\nonly by the app's chat route, journaled, and cleared from client input on receipt."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "attachments": {
             "type": "array",
             "items": {
@@ -28619,6 +30120,19 @@
               "woken": {
                 "type": "string",
                 "description": "A turn the agent started in this conversation itself (spec 067). It starts a turn like\n`Chat`: same history, same queue, same attribution — but the agent is the one that asked,\nand nobody is waiting on the answer."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A schedule of an app asking its driver to act (spec 071), in the schedule's own\nconversation. It starts a turn like `Woken`.",
+            "required": [
+              "app_scheduled"
+            ],
+            "properties": {
+              "app_scheduled": {
+                "$ref": "#/components/schemas/AppScheduledAsk",
+                "description": "A schedule of an app asking its driver to act (spec 071), in the schedule's own\nconversation. It starts a turn like `Woken`."
               }
             }
           }

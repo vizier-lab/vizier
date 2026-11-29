@@ -30,6 +30,11 @@ impl TurnId {
         Self(uuid::Uuid::new_v4().to_string())
     }
 
+    /// The id of one call of an app's function that no turn makes (spec 071).
+    pub fn app_function() -> Self {
+        Self(format!("app-fn:{}", uuid::Uuid::new_v4()))
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }

@@ -11,6 +11,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { uiFrameTicket } from '../../../api/endpoints/chat'
 import { onAppData } from '../../../lib/apps/events'
 import { transport } from '../../../api/transport'
+import type { PageTools } from '../../../lib/apps/pageTools'
 import { SendGate, StateCoalescer, UNRESPONSIVE_MS, parseFrameMessage, themeTokens, toFrame, type Problem } from '../../../lib/uiPage/host'
 import { BEATS_TO_CLEAR, clearMounting, markMounting } from '../../../lib/uiPage/mounting'
 import { useAppearanceKey } from '../../../lib/useDark'
@@ -27,6 +28,14 @@ export type AppHost = {
     ticket: (version: number) => Promise<{ path: string }>
     /** One query of the app's database, under the server's page limits. */
     query: (sql: string, params: unknown[], mode: 'read' | 'write') => Promise<unknown>
+    /** Run a function of the app; a refusal rejects with why, as `code`. */
+    call: (name: string, input: unknown) => Promise<unknown>
+    /** Send a message to the app's open conversation, the person having acted at `gestureAt`. */
+    send: (topic: string, text: string, files: string[], gestureAt: number) => Promise<unknown>
+    upload: (topic: string, name: string, bytes: ArrayBuffer) => Promise<unknown>
+    files: (topic: string, op: 'list' | 'keep' | 'share', file: string) => Promise<unknown>
+    /** Where the driver's calls to the page's tools meet the frame. */
+    tools: PageTools
 }
 
 export type SandboxedPageProps = {
@@ -203,6 +212,81 @@ export function SandboxedPage(props: SandboxedPageProps) {
                     )
                     return
                 }
+                case 'fn': {
+                    const host = latest.current.app
+                    if (!host) {
+                        post('reply', { id: message.id, ok: false, error: 'not_available' })
+                        return
+                    }
+                    // A version being checked must not run anything: a function may change data.
+                    if (latest.current.mode === 'verify') {
+                        post('reply', { id: message.id, ok: true, value: null })
+                        return
+                    }
+                    host.call(message.name, message.input).then(
+                        (value) => post('reply', { id: message.id, ok: true, value }),
+                        (e: unknown) =>
+                            post('reply', {
+                                id: message.id,
+                                ok: false,
+                                error: e instanceof Error ? e.message : String(e),
+                                status: (e as { code?: string })?.code,
+                            })
+                    )
+                    return
+                }
+                case 'toolsReady':
+                    if (latest.current.mode !== 'verify') latest.current.app?.tools.ready(message.names)
+                    return
+                case 'toolResult':
+                    latest.current.app?.tools.result(
+                        message.id,
+                        message.ok ? { ok: true, value: message.value } : { ok: false, error: message.error }
+                    )
+                    return
+                case 'chat':
+                case 'upload':
+                case 'appFiles': {
+                    const host = latest.current.app
+                    const answer = (work: Promise<unknown>) =>
+                        work.then(
+                            (value) => post('reply', { id: message.id, ok: true, value }),
+                            (e: unknown) =>
+                                post('reply', {
+                                    id: message.id,
+                                    ok: false,
+                                    error: e instanceof Error ? e.message : String(e),
+                                    status: (e as { code?: string })?.code,
+                                })
+                        )
+                    if (!host) {
+                        post('reply', { id: message.id, ok: false, error: 'not_available' })
+                        return
+                    }
+                    const listing = message.type === 'appFiles' && message.op === 'list'
+                    // A version being checked sends nothing and changes no file.
+                    if (latest.current.mode === 'verify' && !listing) {
+                        post('reply', { id: message.id, ok: true, value: null })
+                        return
+                    }
+                    const topic = latest.current.topicId
+                    if (message.type === 'upload') answer(host.upload(topic, message.name, message.bytes))
+                    else if (message.type === 'appFiles') answer(host.files(topic, message.op, message.file))
+                    else {
+                        // The person's own press or key, as for a message from a page in a reply.
+                        const now = Date.now()
+                        const focused = document.activeElement === frameRef.current
+                        const refused = gate.current.check(now, focused)
+                        if (refused || !message.text) {
+                            const status = refused === 'no_interaction' ? 'no_gesture' : (refused ?? 'empty')
+                            post('reply', { id: message.id, ok: false, error: status, status })
+                            return
+                        }
+                        const acted = focused ? now : gate.current.interactedAt
+                        answer(host.send(topic, message.text, message.files, acted).then(() => null))
+                    }
+                    return
+                }
                 case 'files.url': {
                     const resolve = latest.current.resolveFile
                     if (!resolve) {
@@ -218,6 +302,11 @@ export function SandboxedPage(props: SandboxedPageProps) {
             }
         }
         window.addEventListener('message', onMessage)
+        // The page on screen answers the driver's tools; one being checked never does.
+        const detachTools =
+            latest.current.mode === 'verify'
+                ? undefined
+                : latest.current.app?.tools.attach((call) => post('tool.call', call))
         // Silence after the page said it runs is a hang (FR-016a): its main thread is stuck. Only
         // while it is on screen in a visible tab (or being checked): a browser throttles the
         // timers of a frame out of view, which would read as a hang.
@@ -234,6 +323,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
         }, UNRESPONSIVE_MS / 2)
         return () => {
             window.removeEventListener('message', onMessage)
+            detachTools?.()
             clearInterval(watchdog)
             coalescer.dispose()
         }

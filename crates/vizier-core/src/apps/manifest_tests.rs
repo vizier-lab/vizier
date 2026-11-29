@@ -34,14 +34,13 @@ fn named() -> Manifest {
     }
 }
 
-fn codes(manifest: &mut Manifest, applied: &[Migration], first: bool) -> Vec<String> {
+fn codes(manifest: &mut Manifest, applied: &[Migration]) -> Vec<String> {
     let known = known();
     validate(
         manifest,
         &Checks {
             known: Some(&known),
             applied,
-            first,
         },
     )
     .into_iter()
@@ -50,14 +49,15 @@ fn codes(manifest: &mut Manifest, applied: &[Migration], first: bool) -> Vec<Str
 }
 
 fn ok(manifest: &mut Manifest) {
-    assert_eq!(codes(manifest, &[], true), Vec::<String>::new());
+    assert_eq!(codes(manifest, &[]), Vec::<String>::new());
 }
 
 #[test]
-fn a_first_version_must_name_the_app_and_give_it_an_icon() {
-    let mut draft = Manifest::draft();
-    assert_eq!(codes(&mut draft, &[], true), vec!["name_required", "icon_required"]);
-    assert!(codes(&mut draft, &[], false).is_empty());
+fn an_app_needs_a_name_and_may_have_no_icon() {
+    let mut unnamed = Manifest::draft();
+    assert_eq!(codes(&mut unnamed, &[]), vec!["name_required"]);
+    unnamed.name = "Habits".into();
+    ok(&mut unnamed);
     ok(&mut named());
 }
 
@@ -79,10 +79,10 @@ fn a_patch_keeps_applied_migrations_and_appends_new_ones() {
 
     let mut changed = next.clone();
     changed.migrations[0].sql = "CREATE TABLE z (x)".into();
-    assert!(codes(&mut changed, &applied, false).contains(&"migrations_not_append_only".to_string()));
+    assert!(codes(&mut changed, &applied).contains(&"migrations_not_append_only".to_string()));
     let mut gap = next;
     gap.migrations[2].seq = 7;
-    assert!(codes(&mut gap, &applied, false).contains(&"migration_number".to_string()));
+    assert!(codes(&mut gap, &applied).contains(&"migration_number".to_string()));
 }
 
 #[test]
@@ -127,12 +127,12 @@ fn functions_are_checked_and_their_calls_read_from_the_script() {
 fn a_function_cannot_call_an_unknown_tool_or_edit_the_app() {
     let mut manifest = named();
     manifest.functions = vec![function("f", "result = no_such_tool()")];
-    assert_eq!(codes(&mut manifest, &[], false), vec!["unknown_tool"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["unknown_tool"]);
     manifest.functions = vec![function("f", "result = app_edit(base_version=1)")];
-    let found = codes(&mut manifest, &[], false);
+    let found = codes(&mut manifest, &[]);
     assert!(found.contains(&"app_edit_in_function".to_string()), "{found:?}");
     manifest.functions = vec![function("f", "result = (")];
-    assert_eq!(codes(&mut manifest, &[], false), vec!["script_syntax"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["script_syntax"]);
 }
 
 #[test]
@@ -140,16 +140,16 @@ fn names_do_not_clash() {
     for bad in ["app_query", "memory_search", "print", "Bad-Name", "execute_python"] {
         let mut manifest = named();
         manifest.functions = vec![function(bad, "result = 1")];
-        assert_eq!(codes(&mut manifest, &[], false), vec!["name_invalid"], "{bad}");
+        assert_eq!(codes(&mut manifest, &[]), vec!["name_invalid"], "{bad}");
     }
     let mut manifest = named();
     manifest.functions = vec![function("a", "result = 1"), function("a", "result = 2")];
-    assert!(codes(&mut manifest, &[], false).contains(&"duplicate_name".to_string()));
+    assert!(codes(&mut manifest, &[]).contains(&"duplicate_name".to_string()));
 
     let mut manifest = named();
     manifest.functions = vec![function("a", "result = 1")];
     manifest.tools = vec![serde_json::from_value(json!({"name": "a", "description": "x"})).unwrap()];
-    assert!(codes(&mut manifest, &[], false).contains(&"duplicate_name".to_string()));
+    assert!(codes(&mut manifest, &[]).contains(&"duplicate_name".to_string()));
 }
 
 #[test]
@@ -160,16 +160,16 @@ fn functions_may_not_call_each_other_in_a_circle() {
         function("b", "result = c()"),
         function("c", "result = a()"),
     ];
-    assert_eq!(codes(&mut manifest, &[], false), vec!["cycle"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["cycle"]);
     manifest.functions = vec![function("a", "result = a()")];
-    assert_eq!(codes(&mut manifest, &[], false), vec!["cycle"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["cycle"]);
 }
 
 #[test]
 fn page_callable_and_schedules_name_real_functions() {
     let mut manifest = named();
     manifest.page_callable = vec!["gone".into()];
-    assert_eq!(codes(&mut manifest, &[], false), vec!["unknown_function"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["unknown_function"]);
 
     let mut manifest = named();
     manifest.functions = vec![function("tick", "result = 1")];
@@ -186,7 +186,7 @@ fn page_callable_and_schedules_name_real_functions() {
         schedule(json!({"name": "d", "cron": "0 8 * * *", "ask": " "})),
     ];
     assert_eq!(
-        codes(&mut manifest, &[], false),
+        codes(&mut manifest, &[]),
         vec!["cron_invalid", "schedule_action", "unknown_function", "ask_invalid"]
     );
 }
@@ -203,22 +203,22 @@ fn page_tools_follow_the_client_tool_rules() {
     ];
     ok(&mut manifest);
     manifest.tools[0].input_schema = json!({"type": "string"});
-    assert_eq!(codes(&mut manifest, &[], false), vec!["schema_not_object"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["schema_not_object"]);
 }
 
 #[test]
 fn limits_are_enforced() {
     let mut manifest = named();
     manifest.name = "x".repeat(MAX_NAME_CHARS + 1);
-    assert_eq!(codes(&mut manifest, &[], false), vec!["name_too_long"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["name_too_long"]);
 
     let mut manifest = named();
     manifest.functions = (0..MAX_FUNCTIONS + 1)
         .map(|i| function(&format!("f{i}"), "result = 1"))
         .collect();
-    assert_eq!(codes(&mut manifest, &[], false), vec!["too_many_functions"]);
+    assert_eq!(codes(&mut manifest, &[]), vec!["too_many_functions"]);
 
     let mut manifest = named();
     manifest.functions = vec![function("big", &format!("x = '{}'", "a".repeat(MAX_SCRIPT_BYTES)))];
-    assert!(codes(&mut manifest, &[], false).contains(&"script_too_large".to_string()));
+    assert!(codes(&mut manifest, &[]).contains(&"script_too_large".to_string()));
 }

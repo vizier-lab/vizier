@@ -28,15 +28,15 @@ export function rowTime(at: string, now: Date = new Date()): string {
 /** The app of a listed channel (`app__<user>__<app id>`) or a wire one (`app__<app id>`). */
 const appOf = (channel: string) => channel.slice(channel.lastIndexOf('__') + 2)
 
-/** The app named by a chat address's `?channel=`: only a removed app's conversation has one. */
-export function removedApp(search: URLSearchParams): string | null {
+/** The app named by a chat address's `?channel=`: only a conversation that left its app has one. */
+export function outsideApp(search: URLSearchParams): string | null {
     const channel = search.get('channel') ?? ''
     return channel.startsWith(appChannel('')) ? channel.slice(appChannel('').length) || null : null
 }
 
 /**
  * Whether a listed conversation is the one on screen: a WebUI topic by its id, a platform one by
- * its channel, a removed app's by both.
+ * its channel, an app's by both.
  */
 export function isCurrentConversation(c: ConversationItem, here: { topic?: string; channel?: string | null }): boolean {
     if (here.channel?.startsWith(appChannel('')))
@@ -55,8 +55,9 @@ export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'app') {
         const appId = encodeURIComponent(appOf(c.channel))
         const topic = encodeURIComponent(c.latest_topic)
-        // A removed app's conversations stay with the agent, in its ordinary chat (FR-034).
-        return c.removed ? `/${agentId}/chat/${topic}?channel=${appChannel(appId)}` : `/apps/${appId}/${topic}`
+        // The conversations of a removed app (FR-034), or of an app this agent drives no longer
+        // (FR-012), stay with the agent, in its ordinary chat.
+        return c.removed || c.former ? `/${agentId}/chat/${topic}?channel=${appChannel(appId)}` : `/apps/${appId}/${topic}`
     }
     const read = `/${agentId}/chat/read?channel=${encodeURIComponent(c.channel)}`
     return c.kind === 'consultation' ? `${read}&topic=${encodeURIComponent(c.latest_topic)}` : read

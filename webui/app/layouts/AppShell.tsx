@@ -18,6 +18,7 @@ import { NotificationToasts } from '../screens/shared/NotificationToasts'
 import { Verifier } from '../screens/chat/client/Verifier'
 import { OfflineBanner } from '../screens/shared/OfflineBanner'
 import { NewAgentDialog } from '../screens/agents/NewAgentDialog'
+import { NameApp } from '../screens/apps/NameApp'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
 import { AgentSidebar } from '../screens/shell/AgentSidebar'
 import { viewOf } from '../screens/shell/pages'
@@ -88,8 +89,6 @@ export default function AppShell() {
     useEffect(() => {
         if (appsOn) return useApps.getState().start()
     }, [appsOn])
-    // An unused draft that is left is discarded.
-    useEffect(() => useApps.getState().visit(pathname), [pathname])
     // Whether the app can reach the engine: what the browser says, or a topic that lost its
     // connection. The banner says what is unavailable rather than pretending the app is fine.
     const offline = useConnectivity((s) => s.offline)
@@ -246,6 +245,7 @@ export default function AppShell() {
                 <Verifier />
                 <ToastRegion />
                 <NewAgentDialog />
+                <NameApp />
             </div>
         )
     }
@@ -268,6 +268,7 @@ export default function AppShell() {
             <Verifier />
             <ToastRegion />
             <NewAgentDialog />
+            <NameApp />
         </div>
     )
 }

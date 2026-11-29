@@ -69,8 +69,13 @@ impl Notifications {
     }
 
     /// Record one notification, best-effort. A row for an agent that no longer exists is
-    /// skipped: this closes the delete/insert race.
+    /// skipped: this closes the delete/insert race. An app's lost driver is about just such an
+    /// agent, so it is recorded all the same.
     pub async fn record(&self, draft: NotificationDraft) {
+        if draft.category == NotificationCategory::AppDriverLost {
+            self.record_all(vec![draft]).await;
+            return;
+        }
         match self.storage.get_agent(&draft.agent_id).await {
             Ok(Some(_)) => {}
             Ok(None) => return,
@@ -264,8 +269,13 @@ impl Notifications {
     /// Where a row about a conversation leads. One whose app was removed opens as an ordinary
     /// chat with its agent (spec 071 FR-034).
     async fn href_of(&self, session: &VizierSession) -> String {
+        // A conversation of a removed app, or of an agent that drives the app no longer, opens
+        // in that agent's chat.
         if let (Some(app_id), Some(topic)) = (session.1.app_id(), &session.2)
-            && matches!(self.storage.get_app(app_id).await, Ok(None))
+            && match self.storage.get_app(app_id).await {
+                Ok(app) => app.is_none_or(|app| app.driver_agent_id.as_deref() != Some(&session.0)),
+                Err(_) => false,
+            }
         {
             return format!(
                 "/{}/chat/{topic}?channel={APP_CHANNEL_PREFIX}{app_id}",
@@ -318,6 +328,53 @@ impl Notifications {
             _ => None,
         };
         self.record(draft).await;
+    }
+
+    /// The owner of an app whose driver was deleted is told, once per deletion.
+    pub async fn app_driver_lost(
+        &self,
+        app_id: &str,
+        app_name: &str,
+        owner_user_id: &str,
+        agent_id: &str,
+        agent_name: &str,
+        at: Timestamp,
+    ) {
+        let mut row = draft(
+            format!("app_driver_lost:{app_id}:{agent_id}:{}", at.timestamp_millis()),
+            agent_id,
+            NotificationCategory::AppDriverLost,
+            NotificationTone::Failed,
+            text::app_driver_lost(app_name, agent_name),
+            format!("/apps/{app_id}"),
+            at,
+        );
+        row.audience_user_id = Some(owner_user_id.to_string());
+        self.record(row).await;
+    }
+
+    /// A schedule of an app started failing: the owner is told once per episode (FR-031).
+    pub async fn app_schedule_failed(
+        &self,
+        app: &crate::storage::app::AppRecord,
+        schedule: &str,
+        episode: &str,
+        driver: &str,
+        reason: &str,
+        at: Timestamp,
+    ) {
+        let reason: String = reason.chars().take(120).collect();
+        let mut row = draft(
+            format!("app_schedule_failed:{}:{schedule}:{episode}", app.id),
+            driver,
+            NotificationCategory::AppScheduleFailed,
+            NotificationTone::Failed,
+            text::app_schedule_failed(&app.name, schedule, &reason),
+            format!("/apps/{}", app.id),
+            at,
+        );
+        row.audience_user_id = Some(app.owner_user_id.clone());
+        self.record(row).await;
     }
 
     pub async fn agent_ready(&self, agent_id: &str, build_id: &str, name: &str, at: Timestamp) {

@@ -1,4 +1,4 @@
-//! `AppStorage` and `RailOrderStorage` over the shared SQL connection
+//! `AppStorage` over the shared SQL connection
 //! (`specs/071-agent-apps/data-model.md`). Apps run only on SQLite (research D3).
 
 use anyhow::Result;
@@ -8,11 +8,10 @@ use crate::{
     schema::APP_CHANNEL_PREFIX,
     storage::{
         app::{
-            AppApproval, AppDetails, AppLockOutcome, AppRecord, AppRunState, AppScheduleKind,
+            AppDetails, AppLockOutcome, AppRecord, AppRunState, AppScheduleKind,
             AppScheduleRecord, AppScheduleRun, AppStorage, AppVersionOutcome, AppVersionRecord,
             NewAppVersion, RemovedApp,
         },
-        rail::{RailEntry, RailOrderStorage},
         sql::{self, Connection, Row, params},
         sqlite::SqlStorage,
     },
@@ -57,15 +56,6 @@ pub fn init_app_schema(conn: &rusqlite::Connection) -> Result<()> {
             PRIMARY KEY (app_id, version)
         );
 
-        CREATE TABLE IF NOT EXISTS app_approval (
-            app_id          TEXT    NOT NULL REFERENCES app(id) ON DELETE CASCADE,
-            driver_agent_id TEXT    NOT NULL,
-            function        TEXT    NOT NULL,
-            sensitive       INTEGER NOT NULL,
-            granted_at      INTEGER NOT NULL,
-            PRIMARY KEY (app_id, driver_agent_id, function)
-        );
-
         CREATE TABLE IF NOT EXISTS app_schedule (
             app_id      TEXT    NOT NULL REFERENCES app(id) ON DELETE CASCADE,
             name        TEXT    NOT NULL,
@@ -93,17 +83,18 @@ pub fn init_app_schema(conn: &rusqlite::Connection) -> Result<()> {
             ON app_schedule_run(app_id, schedule, started_at);
 
         -- What is left of a removed app: the name its conversations are listed under.
+        -- Who drove an app whose driver was deleted, so the app can say so.
+        CREATE TABLE IF NOT EXISTS app_lost_driver (
+            app_id   TEXT PRIMARY KEY,
+            agent_id TEXT NOT NULL,
+            name     TEXT NOT NULL
+        );
+
         CREATE TABLE IF NOT EXISTS app_removed (
             app_id        TEXT    PRIMARY KEY,
             owner_user_id TEXT    NOT NULL,
             name          TEXT    NOT NULL,
             removed_at    INTEGER NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS rail_order (
-            user_id    TEXT    PRIMARY KEY,
-            items      TEXT    NOT NULL,
-            updated_at INTEGER NOT NULL
         );
         ",
     )?;
@@ -207,6 +198,29 @@ fn run_from_row(row: &Row) -> sql::Result<AppScheduleRun> {
     })
 }
 
+/// An agent is being deleted, in the caller's transaction: its apps stay, with no driver, and
+/// remember who drove them (FR-027). Run while its config row is still there.
+pub(super) fn release_driver(conn: &Connection, agent_id: &str) -> Result<()> {
+    let name = conn
+        .query_all("SELECT data FROM agent_config WHERE agent_id = ?1", params![agent_id])?
+        .first()
+        .and_then(|row| row.get::<_, String>(0).ok())
+        .and_then(|data| serde_json::from_str::<Value>(&data).ok())
+        .and_then(|data| data["name"].as_str().map(str::to_string))
+        .unwrap_or_else(|| agent_id.to_string());
+    conn.execute(
+        "INSERT INTO app_lost_driver (app_id, agent_id, name) \
+         SELECT id, ?1, ?2 FROM app WHERE driver_agent_id = ?1 \
+         ON CONFLICT(app_id) DO UPDATE SET agent_id = excluded.agent_id, name = excluded.name",
+        params![agent_id, name],
+    )?;
+    conn.execute(
+        "UPDATE app SET driver_agent_id = NULL, updated_at = ?1 WHERE driver_agent_id = ?2",
+        params![now_ms(), agent_id],
+    )?;
+    Ok(())
+}
+
 fn find_app(conn: &Connection, app_id: &str) -> Result<Option<AppRecord>> {
     let rows = conn.query_all(
         &format!("SELECT {APP_COLUMNS} FROM app WHERE id = ?1"),
@@ -221,27 +235,6 @@ fn apps_where(conn: &Connection, filter: &str, values: &[&dyn sql::ToSql]) -> Re
         values,
     )?;
     Ok(rows.iter().map(app_from_row).collect::<sql::Result<_>>()?)
-}
-
-fn read_rail(conn: &Connection, user_id: &str) -> Result<Option<Vec<RailEntry>>> {
-    let rows = conn.query_all(
-        "SELECT items FROM rail_order WHERE user_id = ?1",
-        params![user_id],
-    )?;
-    let Some(row) = rows.first() else {
-        return Ok(None);
-    };
-    let items: String = row.get(0)?;
-    Ok(Some(serde_json::from_str(&items).unwrap_or_default()))
-}
-
-fn write_rail(conn: &Connection, user_id: &str, items: &[RailEntry]) -> Result<()> {
-    conn.execute(
-        "INSERT INTO rail_order (user_id, items, updated_at) VALUES (?1, ?2, ?3) \
-         ON CONFLICT(user_id) DO UPDATE SET items = excluded.items, updated_at = excluded.updated_at",
-        params![user_id, serde_json::to_string(items)?, now_ms()],
-    )?;
-    Ok(())
 }
 
 #[async_trait::async_trait]
@@ -290,37 +283,6 @@ impl AppStorage for SqlStorage {
         apps_where(&conn, "driver_agent_id = ?1", params![agent_id])
     }
 
-    async fn list_draft_apps_before(&self, before_ms: i64) -> Result<Vec<AppRecord>> {
-        let conn = self.conn.lock()?;
-        apps_where(
-            &conn,
-            "current_version = 0 AND created_at < ?1",
-            params![before_ms],
-        )
-    }
-
-    async fn app_has_requests(&self, app_id: &str) -> Result<bool> {
-        let conn = self.conn.lock()?;
-        // Every driver's conversations: the channel slug is `app__{user}__{id}`.
-        let escaped = app_id.replace('_', "\\_");
-        let pattern = format!("app\\_\\_%\\_\\_{escaped}");
-        let history: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM session_history \
-             WHERE channel LIKE ?1 ESCAPE '\\' AND content_type = 'Request'",
-            params![pattern],
-            |row| row.get(0),
-        )?;
-        if history > 0 {
-            return Ok(true);
-        }
-        let queued: i64 = conn.query_row(
-            "SELECT COUNT(*) FROM session_turn WHERE channel LIKE ?1 ESCAPE '\\'",
-            params![pattern],
-            |row| row.get(0),
-        )?;
-        Ok(queued > 0)
-    }
-
     async fn agents_by_last_chat(&self, username: &str) -> Result<Vec<String>> {
         let conn = self.conn.lock()?;
         let escaped = username
@@ -348,7 +310,12 @@ impl AppStorage for SqlStorage {
         let Some(app) = find_app(&tx, app_id)? else {
             return Ok(false);
         };
-        for table in ["app_schedule_run", "app_schedule", "app_approval", "app_version"] {
+        for table in [
+            "app_schedule_run",
+            "app_schedule",
+            "app_version",
+            "app_lost_driver",
+        ] {
             tx.execute(&format!("DELETE FROM {table} WHERE app_id = ?1"), params![app_id])?;
         }
         tx.execute("DELETE FROM app WHERE id = ?1", params![app_id])?;
@@ -372,15 +339,19 @@ impl AppStorage for SqlStorage {
             "DELETE FROM notification WHERE href = ?1",
             params![format!("/apps/{app_id}")],
         )?;
-        if let Some(mut items) = read_rail(&tx, &app.owner_user_id)? {
-            let before = items.len();
-            items.retain(|item| !matches!(item, RailEntry::App(id) if id == app_id));
-            if items.len() != before {
-                write_rail(&tx, &app.owner_user_id, &items)?;
-            }
-        }
         tx.commit()?;
         Ok(true)
+    }
+
+    async fn lost_app_driver(&self, app_id: &str) -> Result<Option<(String, String)>> {
+        let conn = self.conn.lock()?;
+        let rows = conn.query_all(
+            "SELECT agent_id, name FROM app_lost_driver WHERE app_id = ?1",
+            params![app_id],
+        )?;
+        rows.first()
+            .map(|row| Ok((row.get(0)?, row.get(1)?)))
+            .transpose()
     }
 
     async fn removed_app(&self, app_id: &str) -> Result<Option<RemovedApp>> {
@@ -438,6 +409,41 @@ impl AppStorage for SqlStorage {
         Ok(changed > 0)
     }
 
+    async fn switch_app_driver(&self, app_id: &str, driver: Option<&str>, topic: &str) -> Result<bool> {
+        let conn = self.conn.lock()?;
+        let tx = conn.transaction()?;
+        let Some(app) = find_app(&tx, app_id)? else {
+            return Ok(false);
+        };
+        tx.execute(
+            "UPDATE app SET driver_agent_id = ?1, last_topic = ?2, updated_at = ?3 WHERE id = ?4",
+            params![driver, topic, now_ms(), app_id],
+        )?;
+        tx.execute("DELETE FROM app_lost_driver WHERE app_id = ?1", params![app_id])?;
+        let channel = format!("?channel={APP_CHANNEL_PREFIX}{app_id}");
+        let inside = format!("/apps/{app_id}/");
+        let length = inside.len() as i64;
+        if let Some(old) = app.driver_agent_id.as_deref() {
+            tx.execute(
+                "UPDATE notification SET href = '/' || agent_id || '/chat/' || substr(href, ?1) || ?2 \
+                 WHERE agent_id = ?3 AND substr(href, 1, ?4) = ?5",
+                params![length + 1, channel, old, length, inside],
+            )?;
+        }
+        if let Some(new) = driver {
+            let chat = format!("/{new}/chat/");
+            let (start, end) = (chat.len() as i64, channel.len() as i64);
+            tx.execute(
+                "UPDATE notification SET href = ?1 || substr(href, ?2, length(href) - ?3 - ?4) \
+                 WHERE agent_id = ?5 AND substr(href, 1, ?3) = ?6 \
+                 AND substr(href, length(href) - ?4 + 1) = ?7",
+                params![inside, start + 1, start, end, new, chat, channel],
+            )?;
+        }
+        tx.commit()?;
+        Ok(true)
+    }
+
     async fn set_app_last_topic(&self, app_id: &str, topic: &str) -> Result<()> {
         let conn = self.conn.lock()?;
         conn.execute(
@@ -468,7 +474,7 @@ impl AppStorage for SqlStorage {
     async fn add_app_version(
         &self,
         app_id: &str,
-        expected_current: u32,
+        expected_latest: u32,
         version: &NewAppVersion,
         details: &AppDetails,
         refuse_if_locked: bool,
@@ -481,7 +487,7 @@ impl AppStorage for SqlStorage {
         if refuse_if_locked && app.locked {
             return Ok(AppVersionOutcome::Locked);
         }
-        if app.current_version != expected_current {
+        if app.latest_version != expected_latest {
             return Ok(AppVersionOutcome::Stale {
                 current: app.current_version,
                 latest: app.latest_version,
@@ -572,53 +578,6 @@ impl AppStorage for SqlStorage {
             params![uid, app_id, version as i64],
         )?;
         Ok(())
-    }
-
-    async fn list_app_approvals(&self, app_id: &str, driver: &str) -> Result<Vec<AppApproval>> {
-        let conn = self.conn.lock()?;
-        let rows = conn.query_all(
-            "SELECT app_id, driver_agent_id, function, sensitive, granted_at FROM app_approval \
-             WHERE app_id = ?1 AND driver_agent_id = ?2 ORDER BY function",
-            params![app_id, driver],
-        )?;
-        Ok(rows
-            .iter()
-            .map(|row| {
-                Ok(AppApproval {
-                    app_id: row.get(0)?,
-                    driver_agent_id: row.get(1)?,
-                    function: row.get(2)?,
-                    sensitive: row.get::<_, i64>(3)? != 0,
-                    granted_at: row.get(4)?,
-                })
-            })
-            .collect::<sql::Result<_>>()?)
-    }
-
-    async fn put_app_approval(&self, approval: &AppApproval) -> Result<()> {
-        let conn = self.conn.lock()?;
-        conn.execute(
-            "INSERT INTO app_approval (app_id, driver_agent_id, function, sensitive, granted_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(app_id, driver_agent_id, function) \
-             DO UPDATE SET sensitive = excluded.sensitive, granted_at = excluded.granted_at",
-            params![
-                approval.app_id,
-                approval.driver_agent_id,
-                approval.function,
-                approval.sensitive as i64,
-                approval.granted_at,
-            ],
-        )?;
-        Ok(())
-    }
-
-    async fn delete_app_approval(&self, app_id: &str, driver: &str, function: &str) -> Result<bool> {
-        let conn = self.conn.lock()?;
-        let changed = conn.execute(
-            "DELETE FROM app_approval WHERE app_id = ?1 AND driver_agent_id = ?2 AND function = ?3",
-            params![app_id, driver, function],
-        )?;
-        Ok(changed > 0)
     }
 
     async fn replace_app_schedules(&self, app_id: &str, schedules: &[AppScheduleRecord]) -> Result<()> {
@@ -764,19 +723,6 @@ impl AppStorage for SqlStorage {
              WHERE state = 'running'",
             params![at],
         )?)
-    }
-}
-
-#[async_trait::async_trait]
-impl RailOrderStorage for SqlStorage {
-    async fn get_rail_order(&self, user_id: &str) -> Result<Option<Vec<RailEntry>>> {
-        let conn = self.conn.lock()?;
-        read_rail(&conn, user_id)
-    }
-
-    async fn set_rail_order(&self, user_id: &str, items: &[RailEntry]) -> Result<()> {
-        let conn = self.conn.lock()?;
-        write_rail(&conn, user_id, items)
     }
 }
 

@@ -138,6 +138,11 @@ pub enum SessionFrame {
 /// here.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum InboxEvent {
+    /// Something about one of a person's apps that their rail shows (spec 071).
+    App {
+        user_id: String,
+        event: crate::apps::events::AppEvent,
+    },
     /// One notification row was inserted. `audience` is the row's `audience_user_id`. The
     /// item's own `source_session` is not serialized, so it travels as its own field.
     Created {

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { arrange, type RailEntry } from './rail'
+import { arrange, storedKeys, type RailEntry } from './rail'
 
 const agent = (id: string): RailEntry => ({ kind: 'agent', id })
 const app = (id: string): RailEntry => ({ kind: 'app', id })
 const visible = [agent('quill'), agent('scout'), app('ap_1'), app('ap_2')]
+
+describe('storedKeys', () => {
+    it('keeps an agent by its id and an app with its prefix', () => {
+        expect(storedKeys(['agent:quill', 'app:ap_1', 'agent:scout', 'app:proposed'])).toEqual(['quill', 'app:ap_1', 'scout'])
+    })
+})
 
 describe('arrange', () => {
     it('keeps the order given when nothing is stored: agents, then apps', () => {
@@ -17,7 +23,7 @@ describe('arrange', () => {
             'quill',
         ])
     })
-    it('reads an order kept from before apps as agents', () => {
+    it('reads a bare id as an agent', () => {
         expect(arrange(['scout', 'quill'], visible).map((e) => e.id)).toEqual(['scout', 'quill', 'ap_1', 'ap_2'])
     })
     it('ignores what is not visible and puts the unnamed after', () => {

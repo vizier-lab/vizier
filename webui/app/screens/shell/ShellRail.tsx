@@ -1,6 +1,5 @@
 import { Rail, UserMenu, type RailAgentPage, type RailCreateChoice, type RailItem } from '@vizier/design'
 import { nanoid } from 'nanoid'
-import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { agentState } from '../../api/endpoints/agents'
@@ -15,15 +14,12 @@ import { arrange, type RailEntry } from '../../lib/apps/rail'
 import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
-import { toast } from '../../stores/toasts'
 import { pendingAgents } from '../../lib/pendingAgents'
-import { read, write } from '../../lib/remember'
 import { useMobile } from '../../lib/useMobile'
 import { useNav } from '../../stores/nav'
+import { useRailOrder } from '../../stores/railOrder'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgentDialog'
 import { PAGE_PATH, pageOf, type ShellView } from './pages'
-
-const ORDER_KEY = 'vizier.rail.order'
 
 /** The narrow strip: Home, a tile for each agent and app, and at the foot the theme, settings and the person. */
 export function ShellRail({ pathname, view, routeAgent }: { pathname: string; view: ShellView; routeAgent?: string }) {
@@ -40,15 +36,17 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const appUnread = unreadByApp(chats)
     const appsOn = useCapabilities((s) => s.apps)
     const apps = useApps((s) => s.apps)
-    const createApp = useApps((s) => s.create)
-    const proposed = useApps((s) => s.proposed)
+    const nameApp = useApps((s) => s.name)
+    // A page being added: the rail shows where it would land.
+    const proposed = useApps((s) => (s.naming?.page ? s.naming.title : null))
     const mobile = useMobile()
     const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
     const toggleSidebar = useNav((s) => s.toggleSidebar)
-    const [order, setOrder] = useState<string[]>(() => read(ORDER_KEY, []))
+    const order = useRailOrder((s) => s.order)
+    const saveOrder = useRailOrder((s) => s.save)
     const mayAgent = can('all_agents:create')
-    // A tile for each agent the server has and each of the person's apps, in the order this
-    // browser last arranged them, then one busy tile for each agent still being created.
+    // A tile for each agent the server has and each of the person's apps, in the order the
+    // person arranged them, then one busy tile for each agent still being created.
     const tiles: (RailEntry & { item: RailItem })[] = [
         ...agents.map((a) => ({
             kind: 'agent' as const,
@@ -102,10 +100,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
             label: 'New app',
             hint: 'Describe it, an agent builds it',
             icon: 'layout' as const,
-            onSelect: () =>
-                void createApp()
-                    .then((app) => navigate(`/apps/${app.id}/${app.conversations.last_topic}`))
-                    .catch((e: unknown) => toast.error("Couldn't start a new app", e instanceof Error ? e.message : undefined)),
+            onSelect: () => nameApp({ title: '' }),
         },
     ]
     const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
@@ -121,16 +116,13 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
         <Rail
             homeHref="/"
             homeActive={pathname === '/'}
-            onReorder={(keys) => {
-                setOrder(keys)
-                write(ORDER_KEY, keys)
-            }}
+            onReorder={saveOrder}
             items={[
                 ...arrange(order, tiles).map((t) => t.item),
                 ...pending,
                 // Where a page being added would land (spec 071 frame B).
-                ...(proposed
-                    ? [{ kind: 'app' as const, appId: 'proposed', name: proposed.name, href: pathname, draft: true }]
+                ...(proposed !== null
+                    ? [{ kind: 'app' as const, appId: 'proposed', name: proposed, href: pathname, draft: true }]
                     : []),
             ]}
             activeAgentId={view === 'agent' ? routeAgent : undefined}

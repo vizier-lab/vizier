@@ -13,7 +13,8 @@
 //! With `VIZIER_DEV_DUMMYPLUG=<url>` (the dummyplug server, e.g. `http://127.0.0.1:9998/v1`) it also points the `dummyplug` provider
 //! there and, once the first person has signed up, gives them an agent `plug` on it with no memory
 //! embedding, so no model is downloaded. `VIZIER_DEV_LIVE_VOICE=1` also switches live voice on for it.
-//! `VIZIER_DEV_APPS=1` turns agent apps on, as the desktop app does (spec 071).
+//! `VIZIER_DEV_APPS=1` turns agent apps on, as the desktop app does (spec 071), and adds a
+//! second dummyplug agent `scout`, so an app has a driver to switch to.
 
 use vizier_core::{
     config::VizierConfig,
@@ -36,14 +37,15 @@ async fn serve_until_stopped() {
     let apps = std::env::var("VIZIER_DEV_APPS").is_ok_and(|v| v == "1");
     let runtime = VizierRuntime::start(RuntimeOptions { config, apps, ..Default::default() }).await.unwrap();
     if let Ok(url) = std::env::var("VIZIER_DEV_DUMMYPLUG") {
-        seed_dummyplug(&runtime, url).await;
+        seed_dummyplug(&runtime, url, apps).await;
     }
     eprintln!("dev server on http://127.0.0.1:{port}");
     vizier_http::serve(&runtime, http).await.unwrap();
 }
 
-/// The `dummyplug` provider at `url`, and an agent `plug` for the first person once there is one.
-async fn seed_dummyplug(runtime: &VizierRuntime, url: String) {
+/// The `dummyplug` provider at `url`, and an agent `plug` (with apps, `scout` too) for the first
+/// person once there is one.
+async fn seed_dummyplug(runtime: &VizierRuntime, url: String, apps: bool) {
     use vizier_core::{
         config::provider::ProviderId,
         schema::{
@@ -63,36 +65,43 @@ async fn seed_dummyplug(runtime: &VizierRuntime, url: String) {
     let storage = deps.storage.clone();
     let transport = runtime.transport().clone();
     tokio::spawn(async move {
+        let agents: &[(&str, &str)] = if apps {
+            &[("plug", "Plug"), ("scout", "Scout")]
+        } else {
+            &[("plug", "Plug")]
+        };
         loop {
-            if storage.get_agent("plug").await.ok().flatten().is_some() {
-                return;
-            }
             if let Some(owner) = storage.list_users().await.ok().and_then(|users| users.into_iter().next()) {
-                let mut config: vizier_core::schema::AgentConfig = serde_json::from_value(serde_json::json!({
-                    "name": "Plug", "system_prompt": null, "description": null,
-                    "provider": "dummyplug", "model": "dummyplug", "thinking_depth": 1,
-                    "tools": {"timeout": "30m"}, "silent_read_initiative_chance": 0.0,
-                    "prompt_timeout": "1h", "heartbeat_interval": "30m"
-                }))
-                .unwrap();
-                config.owner_id = Some(owner.user_id.clone());
-                config.embedding = None;
-                // `VIZIER_DEV_LIVE_VOICE=1`: the agent can hear and speak, so it offers a live voice
-                // call (spec 055). Point its Speech-to-Text and Text-to-Speech at real providers in
-                // the WebUI for a working call.
-                if std::env::var("VIZIER_DEV_LIVE_VOICE").is_ok_and(|v| v == "1") {
-                    config.tools.stt.enabled = true;
-                    config.tools.tts.enabled = true;
-                }
-                let (resp, created) = tokio::sync::oneshot::channel();
-                transport
-                    .send_agent_command(AgentCommand::Create { agent_id: "plug".into(), config, resp })
-                    .await
+                for (id, name) in agents {
+                    if storage.get_agent(id).await.ok().flatten().is_some() {
+                        continue;
+                    }
+                    let mut config: vizier_core::schema::AgentConfig = serde_json::from_value(serde_json::json!({
+                        "name": name, "system_prompt": null, "description": null,
+                        "provider": "dummyplug", "model": "dummyplug", "thinking_depth": 1,
+                        "tools": {"timeout": "30m"}, "silent_read_initiative_chance": 0.0,
+                        "prompt_timeout": "1h", "heartbeat_interval": "30m"
+                    }))
                     .unwrap();
-                match created.await {
-                    Ok(AgentCommandResult::Ok(_)) => eprintln!("agent plug created for {}", owner.username),
-                    Ok(AgentCommandResult::Error(e)) => eprintln!("agent plug: {e}"),
-                    Err(_) => eprintln!("agent plug: no answer"),
+                    config.owner_id = Some(owner.user_id.clone());
+                    config.embedding = None;
+                    // `VIZIER_DEV_LIVE_VOICE=1`: the agent can hear and speak, so it offers a live voice
+                    // call (spec 055). Point its Speech-to-Text and Text-to-Speech at real providers in
+                    // the WebUI for a working call.
+                    if std::env::var("VIZIER_DEV_LIVE_VOICE").is_ok_and(|v| v == "1") {
+                        config.tools.stt.enabled = true;
+                        config.tools.tts.enabled = true;
+                    }
+                    let (resp, created) = tokio::sync::oneshot::channel();
+                    transport
+                        .send_agent_command(AgentCommand::Create { agent_id: id.to_string(), config, resp })
+                        .await
+                        .unwrap();
+                    match created.await {
+                        Ok(AgentCommandResult::Ok(_)) => eprintln!("agent {id} created for {}", owner.username),
+                        Ok(AgentCommandResult::Error(e)) => eprintln!("agent {id}: {e}"),
+                        Err(_) => eprintln!("agent {id}: no answer"),
+                    }
                 }
                 return;
             }

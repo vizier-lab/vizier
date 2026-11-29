@@ -229,6 +229,7 @@ fn a_listing_holds_the_callers_own_conversations() {
         let tool = ListSessions {
             storage: storage.clone(),
             agent_id: "a".into(),
+            apps: false,
         };
         // The turn is in ana's conversation, so ana's access decides.
         let ctx = context(VizierSession(

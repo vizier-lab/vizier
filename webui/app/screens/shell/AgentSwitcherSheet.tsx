@@ -1,15 +1,17 @@
-import { AgentRow, SlideOver } from '@vizier/design'
+import { AgentRow, AppRow, SlideOver } from '@vizier/design'
 import { useNavigate } from 'react-router'
 import { agentState } from '../../api/endpoints/agents'
 import { detailsPath } from '../../lib/agentDetails'
 import { assetSrc } from '../../lib/fileUrls'
 import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
+import { appDetail, useRailList } from './useRailList'
 
 /**
  * The phone's agent switcher (spec 056), a bottom sheet from the agent's name in the top bar:
- * the agents. Each agent row has its own details button, which opens that
- * agent's details without switching the chat first. Creating an agent is Home's job, not this.
+ * the agents and, in the rail's order among them, the person's apps (spec 071). Each agent row
+ * has its own details button, which opens that agent's details without switching the chat
+ * first. Creating an agent is Home's job, not this.
  */
 export function AgentSwitcherSheet({ current }: { current?: string }) {
     const navigate = useNavigate()
@@ -21,26 +23,40 @@ export function AgentSwitcherSheet({ current }: { current?: string }) {
         close()
         navigate(href)
     }
-    const sorted = [...agents].sort((a, b) => a.name.localeCompare(b.name))
+    const list = useRailList(agents)
+    const title = list.some((entry) => entry.kind === 'app') ? 'Agents and apps' : 'Agents'
 
     return (
         <SlideOver open={open} side="bottom" title="Switch agent" onClose={close}>
-            <section aria-label="Agents" className="flex flex-col gap-2">
-                <h3 className="px-4 pb-4 type-label uppercase text-faint">Agents</h3>
-                {sorted.map((a) => (
-                    <AgentRow
-                        key={a.agent_id}
-                        agentId={a.agent_id}
-                        name={a.name}
-                        imageSrc={assetSrc(a.avatar_url)}
-                        state={agentState(health[a.agent_id])}
-                        selected={a.agent_id === current}
-                        chevron={false}
-                        className="rounded-lg"
-                        onSelect={() => go(`/${a.agent_id}/chat`)}
-                        onDetails={() => go(detailsPath(a.agent_id))}
-                    />
-                ))}
+            <section aria-label={title} className="flex flex-col gap-2">
+                <h3 className="px-4 pb-4 type-label uppercase text-faint">{title}</h3>
+                {list.map((entry) =>
+                    entry.kind === 'agent' ? (
+                        <AgentRow
+                            key={`agent:${entry.id}`}
+                            agentId={entry.id}
+                            name={entry.agent.name}
+                            imageSrc={assetSrc(entry.agent.avatar_url)}
+                            state={agentState(health[entry.id])}
+                            selected={entry.id === current}
+                            chevron={false}
+                            className="rounded-lg"
+                            onSelect={() => go(`/${entry.id}/chat`)}
+                            onDetails={() => go(detailsPath(entry.id))}
+                        />
+                    ) : (
+                        <AppRow
+                            key={`app:${entry.id}`}
+                            name={entry.app.name}
+                            icon={entry.app.icon}
+                            detail={appDetail(entry.app)}
+                            noDriver={!entry.app.driver}
+                            count={entry.count}
+                            className="rounded-lg"
+                            onSelect={() => go(`/apps/${entry.id}`)}
+                        />
+                    )
+                )}
             </section>
         </SlideOver>
     )

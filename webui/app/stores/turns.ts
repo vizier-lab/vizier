@@ -93,12 +93,6 @@ const appOf = (agentId: string, topicId: string) => {
     return channel.startsWith(APP_PREFIX) ? channel.slice(APP_PREFIX.length) : null
 }
 
-/** A message went to an app's conversation: an unused draft is discarded, this one is not. */
-const noteSent = (agentId: string, topicId: string) => {
-    const app = appOf(agentId, topicId)
-    if (app) useApps.getState().noteSent(app)
-}
-
 function request(
     content: VizierRequestContent,
     attachments?: object[],
@@ -317,7 +311,6 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // until the server stores it (`sent`, or the next history read).
             const frame = { ...request({ chat: text }, attachments, spoken, mentions, modelOverride), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
-            if (sent) noteSent(agentId, topicId)
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now, queue })
         },
 
@@ -326,7 +319,6 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const now = new Date().toISOString()
             const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, undefined, modelOverride), expect_audio_reply: true }
             if (useConnection.getState().send(agentId, topicId, frame)) {
-                noteSent(agentId, topicId)
                 dispatch(agentId, topicId, {
                     type: 'send',
                     id: String(nextId++),
@@ -347,7 +339,6 @@ export const useTurns = create<TurnStore>()((set, get) => {
             // A click inside a page the agent drew is a request like any other: queued at the
             // agent if it is busy, not dropped here.
             if (useConnection.getState().send(agentId, topicId, request(content))) {
-                noteSent(agentId, topicId)
                 dispatch(agentId, topicId, { type: 'send', id: String(nextId++), text, now })
             }
         },

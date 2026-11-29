@@ -75,6 +75,8 @@ export * from "./components/Fold";
 export * from "./components/HandoverSummary";
 export * from "./components/IconButton";
 export * from "./components/IconPicker";
+export * from "./components/DriverPicker";
+export * from "./components/AppRow";
 export * from "./components/ImageGallery";
 export * from "./components/InlineCode";
 export * from "./components/InlineSelect";

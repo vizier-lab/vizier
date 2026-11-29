@@ -37,6 +37,7 @@ use crate::{models::{self, response::{APIResponse, api_response, err_response}},
 use super::{respond, svc};
 use vizier_core::service::topics;
 use vizier_core::access::Caller;
+use vizier_core::apps::manifest::{PAGE_TOOL_CATEGORY, page_tool_declarations};
 use vizier_core::utils::rate_limit::RateLimiter;
 use vizier_core::artifacts::access as ArtifactsAccess;
 use crate::models::page::Page;
@@ -873,6 +874,22 @@ pub(crate) fn bind_client_tools(
     declare::validate(&tools, &categories).map_err(|err| err.frame())?;
     request.client = Some(connections.bind(connection, tools, categories));
     Ok(())
+}
+
+/// On an app's conversation, keep only the tools its running version's manifest declares, as
+/// the manifest declares them, so nothing else a client names reaches the driver (spec 071
+/// FR-033). `manifest` is empty when the agent no longer drives the app.
+pub(crate) fn keep_app_tools(
+    request: &mut VizierRequest,
+    manifest: &[vizier_core::apps::manifest::PageTool],
+) {
+    let asked: Vec<String> = std::mem::take(&mut request.client_tools)
+        .into_iter()
+        .filter(|tool| tool.category.as_deref() == Some(PAGE_TOOL_CATEGORY))
+        .map(|tool| tool.name)
+        .collect();
+    (request.client_tools, request.client_categories) =
+        page_tool_declarations(manifest.iter().filter(|tool| asked.contains(&tool.name)));
 }
 
 /// The turn a submitted question answer starts, with what the socket's own request said about

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { UserMenu } from "../UserMenu/UserMenu";
 import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
@@ -179,7 +180,22 @@ export const Home: Story = { args: { rail: null, children: null }, render: () =>
 export const AgentPage: Story = { args: { rail: null, children: null }, render: () => <Demo view="agent" /> };
 export const AgentPageCollapsed: Story = { args: { rail: null, children: null }, render: () => <Demo view="agent" startCollapsed /> };
 export const Settings: Story = { args: { rail: null, children: null }, render: () => <Demo view="settings" /> };
-export const AppsOnTheRail: Story = { args: { rail: null, children: null }, render: () => <AppsDemo /> };
+export const AppsOnTheRail: Story = {
+  args: { rail: null, children: null },
+  render: () => <AppsDemo />,
+  // A focused tile moves with Alt+↑ and Alt+↓, and says where it went.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const names = () => canvas.getAllByRole("listitem").map((li) => li.querySelector("a, div")?.getAttribute("aria-label"));
+    await expect(names()[1]).toBe("Habits");
+    canvas.getByRole("link", { name: "Habits" }).focus();
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await expect(names()[2]).toBe("Habits");
+    await expect(canvas.getByRole("status")).toHaveTextContent("Habits moved to place 3 of 7");
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await expect(names()[1]).toBe("Habits");
+  },
+};
 export const ProjectsAboveSessionsStory: Story = {
   args: { rail: null, children: null },
   render: () => <Demo view="agent" projects />,

@@ -4,15 +4,17 @@
 //! change never invalidates the provider's prompt cache.
 
 use crate::apps::AppTurnContext;
-use crate::apps::manifest::DRAFT_NAME;
 
 /// The most tables the state block lists.
 const MAX_LISTED_TABLES: usize = 40;
 
 /// The stable section of an app conversation's system prompt.
 pub fn app_md(context: &AppTurnContext) -> String {
-    let named = if context.app.is_draft() || context.app.name == DRAFT_NAME {
-        "a new app that has not been built yet (a draft)".to_string()
+    let named = if context.app.is_draft() {
+        format!(
+            "a new app named \"{}\" that has not been built yet (a draft)",
+            context.app.name
+        )
     } else {
         format!("the app \"{}\"", context.app.name)
     };
@@ -45,9 +47,9 @@ pub fn app_state_md(context: &AppTurnContext) -> String {
         );
     }
     if app.is_draft() {
+        out.push_str(&format!("name: {}\n", app.name));
         out.push_str(
-            "draft: no version yet. Build the first one with app_edit(base_version=0, page=…, \
-             name=…, icon=…).\n",
+            "draft: no version yet. Build the first one with app_edit(base_version=0, page=…).\n",
         );
     } else {
         out.push_str(&format!("name: {}\n", app.name));
@@ -58,6 +60,12 @@ pub fn app_state_md(context: &AppTurnContext) -> String {
             "version: {} running, {} latest\n",
             app.current_version, app.latest_version
         ));
+        if app.current_version != app.latest_version {
+            out.push_str(
+                "The person runs an earlier version. app_edit and app_read still work on the \
+                 latest.\n",
+            );
+        }
     }
     out.push_str(if context.tab_open {
         "open: the person has the app open now\n"
@@ -85,10 +93,17 @@ pub fn app_state_md(context: &AppTurnContext) -> String {
             .functions
             .iter()
             .map(|function| {
+                let mut notes = vec![];
                 if manifest.page_callable.contains(&function.name) {
-                    format!("{} (the page may ask for it)", function.name)
-                } else {
+                    notes.push("the page may ask for it");
+                }
+                if context.report.unavailable(&function.name).is_some() {
+                    notes.push("off: see missing");
+                }
+                if notes.is_empty() {
                     function.name.clone()
+                } else {
+                    format!("{} ({})", function.name, notes.join("; "))
                 }
             })
             .collect();
@@ -101,6 +116,9 @@ pub fn app_state_md(context: &AppTurnContext) -> String {
             .map(|schedule| format!("{} ({})", schedule.name, schedule.cron))
             .collect();
         out.push_str(&format!("schedules: {}\n", listed.join(", ")));
+    }
+    for line in &context.failing {
+        out.push_str(&format!("failing schedule: {line}\n"));
     }
     for gap in &context.report.gaps {
         out.push_str(&format!("missing: {} - {}\n", gap.requirement, gap.reason));
@@ -120,7 +138,7 @@ mod tests {
             app: AppRecord {
                 id: "ap_x".into(),
                 owner_user_id: "u".into(),
-                name: if current == 0 { DRAFT_NAME.into() } else { "Habits".into() },
+                name: "Habits".into(),
                 icon: None,
                 description: String::new(),
                 current_version: current,
@@ -138,6 +156,7 @@ mod tests {
             manifest: Manifest::draft(),
             tables: vec![TableInfo { name: "habit".into(), rows: 2 }],
             report: Report::default(),
+            failing: vec![],
             tab_open: false,
             can_edit: true,
             #[cfg(feature = "subapp")]

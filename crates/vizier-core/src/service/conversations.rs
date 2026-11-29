@@ -83,6 +83,10 @@ pub struct ConversationItem {
     /// An app conversation whose app was removed: it opens as an ordinary chat with its agent.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub removed: bool,
+    /// An app conversation this agent held while it drove the app, which another agent (or
+    /// none) drives now: it opens as an ordinary chat with this agent.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub former: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -180,7 +184,8 @@ pub async fn list(
             ConversationKind::Discord => show_discord,
             ConversationKind::Telegram => show_telegram,
             ConversationKind::Consultation => show_consultations,
-            ConversationKind::App => true,
+            // Without apps (the server) their conversations have nowhere to open.
+            ConversationKind::App => crate::apps::enabled(s.deps()),
         })
         .collect();
 
@@ -225,8 +230,10 @@ pub async fn list(
         }
     }
 
-    // The apps' names, for "App: <name>", and whether each is still there.
-    let mut apps: std::collections::HashMap<String, (Option<String>, bool)> = Default::default();
+    // The apps' names, for "App: <name>", whether each is still there, and whether this agent
+    // still drives it.
+    let mut apps: std::collections::HashMap<String, (Option<String>, bool, bool)> =
+        Default::default();
     for r in &page {
         let Some(id) = app_id(&r.channel, &who.username) else {
             continue;
@@ -235,10 +242,16 @@ pub async fn list(
             continue;
         }
         let found = match storage.get_app(id).await {
-            Ok(Some(app)) => (Some(app.name), false),
-            Ok(None) => (storage.removed_app(id).await.ok().flatten().map(|app| app.name), true),
+            Ok(Some(app)) => {
+                let former = app.driver_agent_id.as_deref() != Some(agent_id);
+                (Some(app.name), false, former)
+            }
+            Ok(None) => {
+                let name = storage.removed_app(id).await.ok().flatten().map(|app| app.name);
+                (name, true, false)
+            }
             // A read that failed says nothing about the app.
-            Err(_) => (None, false),
+            Err(_) => (None, false, false),
         };
         apps.insert(id.to_string(), found);
     }
@@ -248,7 +261,8 @@ pub async fn list(
         .filter_map(|r| {
             let kind = kind_of(&r.channel, &who.username)?;
             let app = app_id(&r.channel, &who.username).and_then(|id| apps.get(id));
-            let removed = app.is_some_and(|(_, removed)| *removed);
+            let removed = app.is_some_and(|(_, removed, _)| *removed);
+            let former = app.is_some_and(|(_, _, former)| *former);
             let (title, place) = match kind {
                 ConversationKind::Webui => (
                     r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
@@ -280,7 +294,7 @@ pub async fn list(
                     (format!("Asked by {name}"), place)
                 }
                 ConversationKind::App => {
-                    let name = app.and_then(|(name, _)| name.as_deref());
+                    let name = app.and_then(|(name, _, _)| name.as_deref());
                     (
                         r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
                         match (name, removed) {
@@ -301,6 +315,7 @@ pub async fn list(
                 last_activity: r.last_activity,
                 latest_topic: r.latest_topic.clone(),
                 removed,
+                former,
             })
         })
         .collect();

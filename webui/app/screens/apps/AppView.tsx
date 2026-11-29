@@ -5,20 +5,24 @@
 import { AppHeader, Icon, IconButton, SlideOver, SplitInsets } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { AppDetail } from '../../api/endpoints/apps'
+import { pageTools, toolDefinitions } from '../../lib/apps/pageTools'
+import { registerTopicClientTools } from '../../lib/clientTools'
 import { relativeTime } from '../../lib/format'
 import { read, write } from '../../lib/remember'
 import { useMobile } from '../../lib/useMobile'
 import { useApps } from '../../stores/apps'
+import { topicKey } from '../../stores/connection'
 import { toast } from '../../stores/toasts'
 import { useTurns } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
-import { NotificationsBell } from '../shared/NotificationsBell'
 import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
 import { AppPage } from './AppPage'
 import { DraftEmpty } from './DraftEmpty'
+import { NoDriver } from './NoDriver'
 import { RemoveApp } from './RemoveApp'
 import { RenameApp } from './RenameApp'
+import { Tables } from './Tables'
 import { VersionHistory } from './VersionHistory'
 
 const DEFAULT_WIDTH = 380
@@ -45,6 +49,19 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         return () => useTurns.getState().close(driverId, topicId)
     }, [driverId, topicId, channel])
 
+    // The page's tools are offered on this conversation while the app is open (FR-033).
+    useEffect(() => {
+        if (!driverId) return
+        const tools = pageTools(app.id)
+        return registerTopicClientTools(
+            topicKey(driverId, topicId),
+            toolDefinitions(app.manifest).map((definition) => ({
+                definition,
+                handle: (args) => tools.call(definition.name, args),
+            }))
+        )
+    }, [driverId, topicId, app.id, app.current_version]) // eslint-disable-line react-hooks/exhaustive-deps
+
     const [width, setWidth] = useState(() => read<number>(widthKey(app.id), DEFAULT_WIDTH))
     useEffect(() => setWidth(read<number>(widthKey(app.id), DEFAULT_WIDTH)), [app.id])
     const resize = (next: number) => {
@@ -56,7 +73,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const historyButton = useRef<HTMLSpanElement>(null)
     const [sheet, setSheet] = useState(false)
     // Which of the app menu's dialogs is open.
-    const [dialog, setDialog] = useState<'rename' | 'remove' | null>(null)
+    const [dialog, setDialog] = useState<'rename' | 'data' | 'remove' | null>(null)
     const closeDialog = () => setDialog(null)
     useEffect(() => {
         setHistory(false)
@@ -92,7 +109,14 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 lock={app.draft ? undefined : { locked: app.locked, onToggle: () => setLocked(!app.locked) }}
                 history={app.draft ? undefined : { open: history, onToggle: () => setHistory((o) => !o) }}
                 historyRef={historyButton}
-                menu={<AppMenu draft={app.draft} onRename={() => setDialog('rename')} onRemove={() => setDialog('remove')} />}
+                menu={
+                    <AppMenu
+                        draft={app.draft}
+                        onRename={() => setDialog('rename')}
+                        onData={() => setDialog('data')}
+                        onRemove={() => setDialog('remove')}
+                    />
+                }
                 actions={
                     mobile ? (
                         <IconButton icon="chat" aria-label={driver ? `Chat with ${driver.name}` : 'Chat'} onClick={() => setSheet(true)} />
@@ -108,6 +132,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             />
             <RenameApp app={app} open={dialog === 'rename'} onClose={closeDialog} />
             <RemoveApp app={app} open={dialog === 'remove'} onClose={closeDialog} />
+            <Tables app={app} open={dialog === 'data'} onClose={closeDialog} />
             {app.draft ? <DraftEmpty driverName={driver?.name} /> : <AppPage app={app} topicId={topicId} />}
         </>
     )
@@ -134,7 +159,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
     const chat = driver ? (
         <div ref={side} className="flex min-h-0 flex-1 flex-col">
             <ChatView
-                key={app.id}
+                key={`${app.id}:${driver.agent_id}`}
                 held
                 agentId={driver.agent_id}
                 channel={channel}
@@ -144,7 +169,9 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 header={(held) => (
                     <AppChatHeader
                         appId={app.id}
+                        appName={app.name}
                         driver={driver}
+                        missing={app.report.gaps.length}
                         draft={app.draft}
                         topicId={topicId}
                         title={held.title}
@@ -155,17 +182,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
             />
         </div>
     ) : (
-        <>
-            {!mobile && (
-                <header className="flex h-68 shrink-0 items-center gap-8 border-b border-border px-16">
-                    <span className="flex-1 type-ui-medium text-fg">No driver</span>
-                    <NotificationsBell />
-                </header>
-            )}
-            <p className="m-0 px-24 py-40 text-center type-small text-faint">
-                No agent is driving this app, so there is nobody to ask. The app and its data still work.
-            </p>
-        </>
+        <NoDriver app={app} bell={!mobile} />
     )
 
     if (mobile) {

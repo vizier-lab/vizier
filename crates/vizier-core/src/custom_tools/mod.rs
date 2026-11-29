@@ -76,9 +76,23 @@ pub struct CustomTurn {
 pub struct ToolNames {
     pub names: Vec<String>,
     pub model_backed: Vec<String>,
+    /// The category each name is listed under, which an app's requirement check reads
+    /// (spec 071).
+    #[serde(default)]
+    pub categories: std::collections::BTreeMap<String, String>,
 }
 
 impl ToolNames {
+    /// Every function the router offers, availability aside.
+    pub async fn of_router(router: &ToolRouter) -> Self {
+        let tools = router.all_tools().await;
+        Self {
+            names: tools.iter().map(|(name, _)| name.clone()).collect(),
+            model_backed: router.model_backed_names(),
+            categories: tools.into_iter().collect(),
+        }
+    }
+
     fn known(&self) -> HashSet<String> {
         self.names.iter().cloned().collect()
     }
@@ -131,7 +145,8 @@ impl<'a> Env<'a> {
 /// aside, so a dream-made tool may call a question tool) plus this turn's client and project
 /// tools.
 pub async fn router_names(router: &ToolRouter, ctx: &ToolContext) -> ToolNames {
-    let mut names: Vec<String> = router.all_names().await;
+    let published = ToolNames::of_router(router).await;
+    let mut names = published.names.clone();
     for entry in crate::agents::tools::turn_catalogue(router, ctx).await {
         if entry.target != (crate::agents::tools::ToolTarget::Turn { source: catalogue::CustomSource::ID }) {
             names.push(entry.name);
@@ -139,7 +154,7 @@ pub async fn router_names(router: &ToolRouter, ctx: &ToolContext) -> ToolNames {
     }
     names.sort();
     names.dedup();
-    ToolNames { names, model_backed: router.model_backed_names() }
+    ToolNames { names, ..published }
 }
 
 /// What `create_custom_tool` takes (contracts/agent-tools.md §2).

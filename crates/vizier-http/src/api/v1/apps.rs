@@ -5,8 +5,10 @@
 use axum::{
     Extension, Json, Router,
     extract::{DefaultBodyLimit, Path, Query, State},
+    http::header,
     middleware,
-    routing::{any, get, post},
+    response::IntoResponse,
+    routing::{any, get, post, put},
 };
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -20,11 +22,17 @@ use crate::{
 use vizier_core::service::{
     ServiceError, Services,
     apps::{
-        self, AppDetail, AppFromPageRequest, AppQueryRequest, AppQueryResponse, AppSummary,
-        AppVersionSummary, CreateAppRequest, RemovedAppSummary, UpdateAppRequest,
+        self, AppChatRequest, AppChatSent, AppDetail, AppFileContent,
+        AppFileEntry, AppFileUpload, AppFromPageRequest, AppFunctionRequest,
+        AppFunctionResult, AppQueryRequest, AppQueryResponse, AppScheduleSummary, AppSummary,
+        AppTableInfo, AppVersionSummary, CreateAppRequest, DriverOption, RemovedAppSummary,
+        SetAppDriverRequest, UpdateAppRequest,
     },
     ui_pages::UiFrameTicket,
 };
+
+/// The largest file upload a page may send: 25 MiB of file, in base64, with its name.
+const MAX_UPLOAD_BYTES: usize = 36 * 1024 * 1024;
 
 /// The largest query a page may send, its parameters included.
 const MAX_QUERY_BYTES: usize = 1024 * 1024;
@@ -46,6 +54,25 @@ pub fn apps_routes(state: HTTPState) -> Router<HTTPState> {
             get(get_app).patch(update_app).delete(delete_app),
         )
         .route("/apps/{app_id}/removed", get(get_removed_app))
+        .route("/apps/{app_id}/drivers", get(list_app_drivers))
+        .route("/apps/{app_id}/driver", put(set_app_driver))
+        .route("/apps/{app_id}/schedules", get(list_app_schedules))
+        .route("/apps/{app_id}/db/tables", get(list_app_tables))
+        .route("/apps/{app_id}/db/download", get(download_app_database))
+        .route("/apps/{app_id}/chat", post(send_app_chat))
+        .route(
+            "/apps/{app_id}/files",
+            get(list_app_files)
+                .post(add_app_file)
+                .layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES)),
+        )
+        .route("/apps/{app_id}/files/{file_id}", get(get_app_file))
+        .route("/apps/{app_id}/files/{file_id}/keep", post(keep_app_file))
+        .route("/apps/{app_id}/files/{file_id}/share", post(share_app_file))
+        .route(
+            "/apps/{app_id}/functions/{name}/call",
+            post(call_app_function).layer(DefaultBodyLimit::max(MAX_QUERY_BYTES)),
+        )
         .route("/apps/{app_id}/versions", get(list_app_versions))
         .route("/apps/{app_id}/current", post(set_app_version))
         .route("/apps/{app_id}/frame-ticket", get(app_frame_ticket))
@@ -148,6 +175,217 @@ pub async fn get_removed_app(
 }
 
 #[utoipa::path(
+    get,
+    path = "/apps/{app_id}/drivers",
+    params(("app_id" = String, Path, description = "App ID")),
+    responses((status = 200, description = "Every agent the caller may make the driver, each with what it lacks", body = APIResponse<Vec<DriverOption>>))
+)]
+pub async fn list_app_drivers(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<Vec<DriverOption>> {
+    ok(apps::drivers(&services(&state), &user, &app_id).await?)
+}
+
+#[utoipa::path(
+    put,
+    path = "/apps/{app_id}/driver",
+    params(("app_id" = String, Path, description = "App ID")),
+    request_body = SetAppDriverRequest,
+    responses(
+        (status = 200, description = "The app, with a new conversation", body = APIResponse<AppDetail>),
+        (status = 403, description = "The caller may not use that agent", body = APIResponse<String>)
+    )
+)]
+pub async fn set_app_driver(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Json(body): Json<SetAppDriverRequest>,
+) -> Answer<AppDetail> {
+    ok(apps::set_driver(&services(&state), &user, &app_id, body).await?)
+}
+
+#[utoipa::path(
+    post,
+    path = "/apps/{app_id}/functions/{name}/call",
+    params(
+        ("app_id" = String, Path, description = "App ID"),
+        ("name" = String, Path, description = "Function name")
+    ),
+    request_body = AppFunctionRequest,
+    responses((status = 200, description = "The output, or why there is none", body = APIResponse<AppFunctionResult>))
+)]
+pub async fn call_app_function(
+    Path((app_id, name)): Path<(String, String)>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Json(body): Json<AppFunctionRequest>,
+) -> Answer<AppFunctionResult> {
+    ok(apps::call_function(&services(&state), &user, &app_id, &name, body).await?)
+}
+
+#[utoipa::path(
+    get,
+    path = "/apps/{app_id}/schedules",
+    params(("app_id" = String, Path, description = "App ID")),
+    responses((status = 200, description = "The app's schedules with their last runs", body = APIResponse<Vec<AppScheduleSummary>>))
+)]
+pub async fn list_app_schedules(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<Vec<AppScheduleSummary>> {
+    ok(apps::schedules(&services(&state), &user, &app_id).await?)
+}
+
+#[utoipa::path(
+    post,
+    path = "/apps/{app_id}/chat",
+    params(("app_id" = String, Path, description = "App ID")),
+    request_body = AppChatRequest,
+    responses(
+        (status = 202, description = "Sent, as the caller's message", body = APIResponse<AppChatSent>),
+        (status = 409, description = "`no_driver`", body = APIResponse<String>),
+        (status = 422, description = "`no_gesture`", body = APIResponse<String>),
+        (status = 429, description = "Too many messages", body = APIResponse<String>)
+    )
+)]
+pub async fn send_app_chat(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Json(body): Json<AppChatRequest>,
+) -> Answer<AppChatSent> {
+    let sent = apps::send_chat(&services(&state), &user, &app_id, body).await?;
+    Ok(api_response(StatusCode::ACCEPTED, sent))
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct TopicQuery {
+    /// The conversation; the app's open one when left out.
+    #[serde(default)]
+    pub topic: Option<String>,
+}
+
+#[utoipa::path(
+    get,
+    path = "/apps/{app_id}/files",
+    params(("app_id" = String, Path, description = "App ID"), ("topic" = Option<String>, Query, description = "Conversation")),
+    responses((status = 200, description = "The app's files, then the conversation's uploads", body = APIResponse<Vec<AppFileEntry>>))
+)]
+pub async fn list_app_files(
+    Path(app_id): Path<String>,
+    Query(query): Query<TopicQuery>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<Vec<AppFileEntry>> {
+    ok(apps::files(&services(&state), &user, &app_id, query.topic).await?)
+}
+
+#[utoipa::path(
+    post,
+    path = "/apps/{app_id}/files",
+    params(("app_id" = String, Path, description = "App ID")),
+    request_body = AppFileUpload,
+    responses(
+        (status = 200, description = "The file as kept", body = APIResponse<AppFileEntry>),
+        (status = 422, description = "`too_large` or `empty`", body = APIResponse<String>)
+    )
+)]
+pub async fn add_app_file(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Json(body): Json<AppFileUpload>,
+) -> Answer<AppFileEntry> {
+    ok(apps::add_file(&services(&state), &user, &app_id, body).await?)
+}
+
+#[utoipa::path(
+    get,
+    path = "/apps/{app_id}/files/{file_id}",
+    params(("app_id" = String, Path, description = "App ID"), ("file_id" = String, Path, description = "App file ID")),
+    responses((status = 200, description = "The file with its bytes in base64", body = APIResponse<AppFileContent>))
+)]
+pub async fn get_app_file(
+    Path((app_id, file_id)): Path<(String, String)>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Result<(StatusCode, Json<APIResponse<AppFileContent>>), ApiError> {
+    ok(apps::file(&services(&state), &user, &app_id, &file_id).await?)
+}
+
+#[utoipa::path(
+    post,
+    path = "/apps/{app_id}/files/{file_id}/keep",
+    params(("app_id" = String, Path, description = "App ID"), ("file_id" = String, Path, description = "Upload ID"), ("topic" = Option<String>, Query, description = "Conversation")),
+    responses((status = 200, description = "The app's copy of the upload", body = APIResponse<AppFileEntry>))
+)]
+pub async fn keep_app_file(
+    Path((app_id, file_id)): Path<(String, String)>,
+    Query(query): Query<TopicQuery>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<AppFileEntry> {
+    ok(apps::keep_file(&services(&state), &user, &app_id, &file_id, query.topic).await?)
+}
+
+#[utoipa::path(
+    post,
+    path = "/apps/{app_id}/files/{file_id}/share",
+    params(("app_id" = String, Path, description = "App ID"), ("file_id" = String, Path, description = "App file ID"), ("topic" = Option<String>, Query, description = "Conversation")),
+    responses((status = 200, description = "The conversation's copy of the file", body = APIResponse<AppFileEntry>))
+)]
+pub async fn share_app_file(
+    Path((app_id, file_id)): Path<(String, String)>,
+    Query(query): Query<TopicQuery>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<AppFileEntry> {
+    ok(apps::share_file(&services(&state), &user, &app_id, &file_id, query.topic).await?)
+}
+
+#[utoipa::path(
+    get,
+    path = "/apps/{app_id}/db/tables",
+    params(("app_id" = String, Path, description = "App ID")),
+    responses((status = 200, description = "The app's tables with their row counts", body = APIResponse<Vec<AppTableInfo>>))
+)]
+pub async fn list_app_tables(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Answer<Vec<AppTableInfo>> {
+    ok(apps::tables(&services(&state), &user, &app_id).await?)
+}
+
+#[utoipa::path(
+    get,
+    path = "/apps/{app_id}/db/download",
+    params(("app_id" = String, Path, description = "App ID")),
+    responses((status = 200, description = "A consistent copy of the database", content_type = "application/vnd.sqlite3"))
+)]
+pub async fn download_app_database(
+    Path(app_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+) -> Result<impl IntoResponse, ApiError> {
+    let (name, bytes) = apps::database_file(&services(&state), &user, &app_id).await?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/vnd.sqlite3".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            ),
+        ],
+        bytes,
+    ))
+}
+
+#[utoipa::path(
     patch,
     path = "/apps/{app_id}",
     params(("app_id" = String, Path, description = "App ID")),
@@ -166,33 +404,18 @@ pub async fn update_app(
     ok(apps::update(&services(&state), &user, &app_id, body).await?)
 }
 
-#[derive(Debug, Default, Deserialize)]
-pub struct DeleteQuery {
-    /// Only remove a draft none of whose conversations has a message.
-    #[serde(default)]
-    pub if_draft_unused: Option<u8>,
-}
-
 #[utoipa::path(
     delete,
     path = "/apps/{app_id}",
-    params(
-        ("app_id" = String, Path, description = "App ID"),
-        ("if_draft_unused" = Option<u8>, Query, description = "1: only an unused draft")
-    ),
-    responses(
-        (status = 200, description = "Removed", body = APIResponse<String>),
-        (status = 409, description = "`draft_in_use`", body = APIResponse<String>)
-    )
+    params(("app_id" = String, Path, description = "App ID")),
+    responses((status = 200, description = "Removed", body = APIResponse<String>))
 )]
 pub async fn delete_app(
     Path(app_id): Path<String>,
-    Query(query): Query<DeleteQuery>,
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
 ) -> Answer<String> {
-    let unused = query.if_draft_unused.is_some_and(|flag| flag != 0);
-    apps::delete(&services(&state), &user, &app_id, unused).await?;
+    apps::delete(&services(&state), &user, &app_id).await?;
     ok(app_id)
 }
 

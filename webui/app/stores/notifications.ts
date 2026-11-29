@@ -16,6 +16,7 @@ import { applyAllRead, applyRead, belongs, mergePage, samePath, type ViewFilter 
 
 export type { ViewFilter }
 import { useAgents } from './agents'
+import { useApps } from './apps'
 import { useProjects } from './projects'
 
 const PAGE = 20
@@ -308,6 +309,14 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
             case 'lsp':
                 useProjects.getState().applyLsp(frame.snapshot)
                 break
+            case 'app': {
+                const { app_id: appId } = frame.event
+                if (frame.event.event === 'badge_changed')
+                    useApps.getState().onEvent({ type: 'badge', appId, badge: frame.event.badge })
+                else if (frame.event.event === 'driver_changed')
+                    useApps.getState().onEvent({ type: 'driver', appId, driver: frame.event.driver })
+                break
+            }
         }
     },
 

@@ -119,6 +119,8 @@ impl VizierScheduler {
                     if let Err(e) = self.dream_scheduler.tick().await {
                         tracing::error!("Dream scheduler error: {}", e);
                     }
+                    // The apps' schedules (spec 071); each run is its own task.
+                    crate::apps::tick(&self.deps, crate::time::now()).await;
                     // Notification retention (spec 029): once a day from this tick.
                     if crate::time::now() - last_purge >= chrono::Duration::days(1) {
                         last_purge = crate::time::now();

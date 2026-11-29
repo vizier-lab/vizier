@@ -28,6 +28,16 @@ pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
 pub const MAX_DATABASE_BYTES: u64 = 256 * 1024 * 1024;
 /// The most bytes of files one app keeps (FR-019).
 pub const MAX_FILES_BYTES: u64 = 256 * 1024 * 1024;
+/// The largest single file an app takes.
+pub const MAX_APP_FILE_BYTES: u64 = 25 * 1024 * 1024;
+/// Messages an app's page may send to its chat in a minute.
+pub const PAGE_SENDS_PER_MINUTE: usize = 20;
+/// How soon after the person's press or key a page may send (FR-021a).
+pub const GESTURE_WINDOW: Duration = Duration::from_secs(10);
+/// The longest message a page may send, in characters.
+pub const MAX_SEND_CHARS: usize = 4_000;
+/// The most files one message from a page carries.
+pub const MAX_SEND_FILES: usize = 10;
 /// The largest single value or row in an app database.
 pub const MAX_VALUE_BYTES: i32 = 8 * 1024 * 1024;
 /// The longest SQL statement a page, a function or the driver may run.
@@ -59,5 +69,10 @@ pub const DRIVER_QUERY: QueryLimits = QueryLimits {
 /// How long a migration may run.
 pub const MIGRATION_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// A draft older than this with no request is swept at startup (research D14).
-pub const DRAFT_MAX_AGE: Duration = Duration::from_secs(24 * 60 * 60);
+/// Function calls an app's page may make in a minute.
+pub const PAGE_CALLS_PER_MINUTE: usize = 30;
+/// The longest a call from the page waits for its function.
+pub const MAX_CALL_WAIT: Duration = Duration::from_secs(120);
+/// The largest input a page may call a function with, in bytes.
+pub const MAX_CALL_INPUT_BYTES: usize = 256 * 1024;
+

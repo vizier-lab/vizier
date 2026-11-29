@@ -27,6 +27,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use super::{
+    files::AppFile,
     limits::{
         MAX_DATABASE_BYTES, MAX_SQL_BYTES, MAX_VALUE_BYTES, MIGRATION_TIMEOUT, QueryLimits,
     },
@@ -689,6 +690,51 @@ impl AppDatabase {
         )?;
         conn.execute_batch("COMMIT")?;
         Ok(StateSaved::Saved(seq))
+    }
+
+    /// The app's files as listed, oldest first.
+    pub fn files(&self) -> Result<Vec<AppFile>> {
+        let conn = self.open()?;
+        let mut statement = conn.prepare(
+            "SELECT id, name, media_type, size, origin, created_at FROM _vizier_files \
+             ORDER BY created_at, id",
+        )?;
+        let files = statement
+            .query_map([], |row| {
+                Ok(AppFile {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    media_type: row.get(2)?,
+                    size: row.get::<_, i64>(3)?.max(0) as u64,
+                    origin: row.get(4)?,
+                    created_at: row.get(5)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(files)
+    }
+
+    pub fn insert_file(&self, file: &AppFile) -> Result<()> {
+        self.open()?.execute(
+            "INSERT INTO _vizier_files (id, name, media_type, size, origin, created_at) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            rusqlite::params![
+                file.id,
+                file.name,
+                file.media_type,
+                file.size as i64,
+                file.origin,
+                file.created_at
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete_file(&self, file_id: &str) -> Result<bool> {
+        let gone = self
+            .open()?
+            .execute("DELETE FROM _vizier_files WHERE id = ?1", [file_id])?;
+        Ok(gone > 0)
     }
 
     /// Write a consistent copy of the database to `target`, which must not exist yet.

@@ -1,5 +1,5 @@
 import { EmptyState } from '@vizier/design'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { AppView } from '../screens/apps/AppView'
 import { useApps } from '../stores/apps'
@@ -36,6 +36,18 @@ export default function AppRoute() {
                 /* the app reopens on the one before: nothing to say */
             })
     }, [appId, topicId, loaded])
+
+    // Another driver, chosen here or anywhere: the app moves to its new conversation, and the
+    // old one stays with the agent it was held with.
+    const driverId = app ? (app.driver?.agent_id ?? null) : undefined
+    const seen = useRef<{ appId: string; driver: string | null }>(null)
+    useEffect(() => {
+        if (driverId === undefined || !lastTopic) return
+        const before = seen.current
+        seen.current = { appId, driver: driverId }
+        if (before && before.appId === appId && before.driver !== driverId)
+            navigate(`/apps/${appId}/${lastTopic}`, { replace: true })
+    }, [appId, driverId, lastTopic, navigate])
 
     const open = useCallback((next: string) => navigate(`/apps/${appId}/${next}`), [appId, navigate])
 

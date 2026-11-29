@@ -38,7 +38,7 @@ describe('renamePatch', () => {
 describe('removalMessage', () => {
     it('names what is lost', () => {
         expect(removalMessage({ latest_version: 4 })).toBe(
-            'This deletes its 4 versions, data, files, schedules and approvals, and can’t be undone. Its conversations stay with their agents.'
+            'This deletes its 4 versions, data, files and schedules, and can’t be undone. Its conversations stay with their agents.'
         )
         expect(removalMessage({ latest_version: 1 })).toContain('its version, data')
     })

@@ -48,6 +48,8 @@ pub enum InboxFrame {
     SetupCleared { agent_id: String },
     /// What the client holds may be out of date: reload the first page and the counts.
     Resync,
+    /// One of the person's apps changed its driver or its tile's count (spec 071).
+    App { event: crate::apps::events::AppEvent },
     /// One project's language servers changed (`specs/054-project-lsp`).
     Lsp {
         project_id: String,
@@ -88,7 +90,10 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
     let mine = |user: &str| user == principal.user_id;
     match event {
         InboxEvent::Created { item, audience, source_session, author } => {
-            let visible = can_view(&item.agent_id)
+            // An app's lost driver outlives its agent, for the app's owner (spec 071).
+            let outlives = item.category == crate::schema::NotificationCategory::AppDriverLost
+                && audience.is_some();
+            let visible = (can_view(&item.agent_id) || outlives)
                 && audience.as_deref().is_none_or(mine)
                 && author.as_deref() != Some(principal.user_id.as_str());
             visible.then(|| {
@@ -123,6 +128,9 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
                 project_id: snapshot.project_id.clone(),
                 snapshot: snapshot.clone(),
             })
+        }
+        InboxEvent::App { user_id, event } => {
+            mine(user_id).then(|| InboxFrame::App { event: event.clone() })
         }
         InboxEvent::Stale { user, agent_id } => {
             let for_me = user.as_deref().is_none_or(mine);

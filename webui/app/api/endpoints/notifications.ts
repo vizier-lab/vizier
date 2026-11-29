@@ -10,6 +10,8 @@ export type NotificationCategory =
     | 'background_work'
     | 'integration'
     | 'chat_reply'
+    | 'app_driver_lost'
+    | 'app_schedule_failed'
 
 export type NotificationTone = 'default' | 'failed' | 'success'
 

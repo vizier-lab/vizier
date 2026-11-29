@@ -23,6 +23,11 @@ pub enum NotificationCategory {
     /// A WebUI conversation's reply. Addressed to the person whose conversation it is
     /// (`audience_user_id`), not to everyone who can see the agent.
     ChatReply,
+    /// The agent driving one of the person's apps was deleted (spec 071). Addressed to the
+    /// app's owner, and shown to them although its agent is gone.
+    AppDriverLost,
+    /// A schedule of one of the person's apps started failing: once per episode (spec 071).
+    AppScheduleFailed,
 }
 
 impl NotificationCategory {
@@ -35,6 +40,8 @@ impl NotificationCategory {
             Self::BackgroundWork => "background_work",
             Self::Integration => "integration",
             Self::ChatReply => "chat_reply",
+            Self::AppDriverLost => "app_driver_lost",
+            Self::AppScheduleFailed => "app_schedule_failed",
         }
     }
 
@@ -47,6 +54,8 @@ impl NotificationCategory {
             "background_work" => Some(Self::BackgroundWork),
             "integration" => Some(Self::Integration),
             "chat_reply" => Some(Self::ChatReply),
+            "app_driver_lost" => Some(Self::AppDriverLost),
+            "app_schedule_failed" => Some(Self::AppScheduleFailed),
             _ => None,
         }
     }

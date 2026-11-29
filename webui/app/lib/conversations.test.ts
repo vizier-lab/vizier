@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationItem } from '../api/endpoints/conversations'
-import { conversationHref, dayGroup, isCurrentConversation, removedApp, rowTime, sections, sidebarTime } from './conversations'
+import { conversationHref, dayGroup, isCurrentConversation, outsideApp, rowTime, sections, sidebarTime } from './conversations'
 
 const now = new Date(2026, 9, 23, 12, 0)
 const item = (channel: string, kind: ConversationItem['kind'], at: Date, topic = ''): ConversationItem => ({
@@ -55,13 +55,14 @@ describe('an app’s conversations', () => {
     const live = item('app__ada__ap_1', 'app', at, 't 1')
     const gone: ConversationItem = { ...live, removed: true }
 
-    it('open beside the app, or in the agent’s chat once it is removed', () => {
+    it('open beside the app, or in the agent’s chat once it is removed or driven by another', () => {
         expect(conversationHref('arc', live)).toBe('/apps/ap_1/t%201')
         expect(conversationHref('arc', gone)).toBe('/arc/chat/t%201?channel=app__ap_1')
+        expect(conversationHref('arc', { ...live, former: true })).toBe('/arc/chat/t%201?channel=app__ap_1')
     })
-    it('are recognised from the address of a removed one', () => {
-        expect(removedApp(new URLSearchParams('channel=app__ap_1'))).toBe('ap_1')
-        for (const search of ['', 'channel=app__', 'channel=discord__1', 'channel=project__p']) expect(removedApp(new URLSearchParams(search))).toBeNull()
+    it('are recognised from the address of one outside its app', () => {
+        expect(outsideApp(new URLSearchParams('channel=app__ap_1'))).toBe('ap_1')
+        for (const search of ['', 'channel=app__', 'channel=discord__1', 'channel=project__p']) expect(outsideApp(new URLSearchParams(search))).toBeNull()
     })
     it('are the one on screen only under their own channel', () => {
         expect(isCurrentConversation(gone, { topic: 't 1', channel: 'app__ap_1' })).toBe(true)

@@ -1,5 +1,5 @@
-//! Agent apps (`specs/071-agent-apps/data-model.md`): the app rows, their versions, page
-//! approvals and schedules. The page HTML and app files are in the blob store, and each app's own
+//! Agent apps (`specs/071-agent-apps/data-model.md`): the app rows, their versions and
+//! schedules. The page HTML and app files are in the blob store, and each app's own
 //! data is a separate SQLite file (`crate::apps::database`); neither is reached from here.
 //!
 //! Apps run only on the desktop, whose backend is always SQLite, so there is no PostgreSQL
@@ -104,17 +104,6 @@ pub enum AppLockOutcome {
     /// A draft cannot be locked.
     Draft,
     NotFound,
-}
-
-/// The owner's consent for the page to call a function under one driver (FR-029).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppApproval {
-    pub app_id: String,
-    pub driver_agent_id: String,
-    pub function: String,
-    /// Uses secrets or tools with outside effects, so it is not carried to a new driver.
-    pub sensitive: bool,
-    pub granted_at: i64,
 }
 
 /// What a schedule does when it is due.
@@ -231,10 +220,6 @@ pub trait AppStorage {
     async fn list_apps_for_owner(&self, owner_user_id: &str) -> Result<Vec<AppRecord>>;
     /// Every app an agent drives.
     async fn list_apps_for_driver(&self, agent_id: &str) -> Result<Vec<AppRecord>>;
-    /// Drafts made before `before_ms`, for the startup sweep.
-    async fn list_draft_apps_before(&self, before_ms: i64) -> Result<Vec<AppRecord>>;
-    /// Whether any of the app's conversations holds a request, saved or queued.
-    async fn app_has_requests(&self, app_id: &str) -> Result<bool>;
     /// The agents `username` has chatted with on the WebUI or in an app, most recent first.
     async fn agents_by_last_chat(&self, username: &str) -> Result<Vec<String>>;
     /// Delete the app and everything recorded about it; `false` when there was none. Its name
@@ -243,23 +228,29 @@ pub trait AppStorage {
     async fn delete_app(&self, app_id: &str) -> Result<bool>;
     /// What is kept of a removed app.
     async fn removed_app(&self, app_id: &str) -> Result<Option<RemovedApp>>;
+    /// The `(id, name)` of the deleted agent that drove the app, until it gets another.
+    async fn lost_app_driver(&self, app_id: &str) -> Result<Option<(String, String)>>;
 
     /// Change the owner-visible details; `false` when there is no such app.
     async fn update_app_details(&self, app_id: &str, details: &AppDetails) -> Result<bool>;
     async fn set_app_lock(&self, app_id: &str, locked: bool) -> Result<AppLockOutcome>;
     /// Set or clear the driver; `false` when there is no such app.
     async fn set_app_driver(&self, app_id: &str, driver: Option<&str>) -> Result<bool>;
+    /// Give the app another driver, in one transaction: `topic` becomes the conversation it
+    /// opens on, and notification links follow the conversations: the old driver's into its
+    /// agent's chat, the new driver's earlier ones back beside the app.
+    async fn switch_app_driver(&self, app_id: &str, driver: Option<&str>, topic: &str) -> Result<bool>;
     async fn set_app_last_topic(&self, app_id: &str, topic: &str) -> Result<()>;
     async fn set_app_badge(&self, app_id: &str, badge: Option<i64>) -> Result<bool>;
     async fn set_app_sizes(&self, app_id: &str, db_bytes: u64, files_bytes: u64) -> Result<()>;
 
-    /// Save the version after the latest one and make it current, only while the app still runs
-    /// `expected_current`. With `refuse_if_locked`, a locked app is refused: the check is in the
+    /// Save the version after the latest one and make it current, only while the latest is still
+    /// `expected_latest`. With `refuse_if_locked`, a locked app is refused: the check is in the
     /// save's own transaction, so a lock taken during a turn holds.
     async fn add_app_version(
         &self,
         app_id: &str,
-        expected_current: u32,
+        expected_latest: u32,
         version: &NewAppVersion,
         details: &AppDetails,
         refuse_if_locked: bool,
@@ -276,10 +267,6 @@ pub trait AppStorage {
     async fn set_app_current_version(&self, app_id: &str, version: u32) -> Result<bool>;
     async fn set_app_verification(&self, app_id: &str, version: u32, verification: &Value) -> Result<()>;
     async fn set_app_history_uid(&self, app_id: &str, version: u32, uid: &str) -> Result<()>;
-
-    async fn list_app_approvals(&self, app_id: &str, driver: &str) -> Result<Vec<AppApproval>>;
-    async fn put_app_approval(&self, approval: &AppApproval) -> Result<()>;
-    async fn delete_app_approval(&self, app_id: &str, driver: &str, function: &str) -> Result<bool>;
 
     /// Replace the app's schedules with `schedules`, keeping the run state of those that stay.
     async fn replace_app_schedules(&self, app_id: &str, schedules: &[AppScheduleRecord]) -> Result<()>;
@@ -325,14 +312,6 @@ impl AppStorage for VizierStorage {
         self.0.list_apps_for_driver(agent_id).await
     }
 
-    async fn list_draft_apps_before(&self, before_ms: i64) -> Result<Vec<AppRecord>> {
-        self.0.list_draft_apps_before(before_ms).await
-    }
-
-    async fn app_has_requests(&self, app_id: &str) -> Result<bool> {
-        self.0.app_has_requests(app_id).await
-    }
-
     async fn agents_by_last_chat(&self, username: &str) -> Result<Vec<String>> {
         self.0.agents_by_last_chat(username).await
     }
@@ -345,6 +324,10 @@ impl AppStorage for VizierStorage {
         self.0.removed_app(app_id).await
     }
 
+    async fn lost_app_driver(&self, app_id: &str) -> Result<Option<(String, String)>> {
+        self.0.lost_app_driver(app_id).await
+    }
+
     async fn update_app_details(&self, app_id: &str, details: &AppDetails) -> Result<bool> {
         self.0.update_app_details(app_id, details).await
     }
@@ -355,6 +338,10 @@ impl AppStorage for VizierStorage {
 
     async fn set_app_driver(&self, app_id: &str, driver: Option<&str>) -> Result<bool> {
         self.0.set_app_driver(app_id, driver).await
+    }
+
+    async fn switch_app_driver(&self, app_id: &str, driver: Option<&str>, topic: &str) -> Result<bool> {
+        self.0.switch_app_driver(app_id, driver, topic).await
     }
 
     async fn set_app_last_topic(&self, app_id: &str, topic: &str) -> Result<()> {
@@ -372,13 +359,13 @@ impl AppStorage for VizierStorage {
     async fn add_app_version(
         &self,
         app_id: &str,
-        expected_current: u32,
+        expected_latest: u32,
         version: &NewAppVersion,
         details: &AppDetails,
         refuse_if_locked: bool,
     ) -> Result<AppVersionOutcome> {
         self.0
-            .add_app_version(app_id, expected_current, version, details, refuse_if_locked)
+            .add_app_version(app_id, expected_latest, version, details, refuse_if_locked)
             .await
     }
 
@@ -405,18 +392,6 @@ impl AppStorage for VizierStorage {
 
     async fn set_app_history_uid(&self, app_id: &str, version: u32, uid: &str) -> Result<()> {
         self.0.set_app_history_uid(app_id, version, uid).await
-    }
-
-    async fn list_app_approvals(&self, app_id: &str, driver: &str) -> Result<Vec<AppApproval>> {
-        self.0.list_app_approvals(app_id, driver).await
-    }
-
-    async fn put_app_approval(&self, approval: &AppApproval) -> Result<()> {
-        self.0.put_app_approval(approval).await
-    }
-
-    async fn delete_app_approval(&self, app_id: &str, driver: &str, function: &str) -> Result<bool> {
-        self.0.delete_app_approval(app_id, driver, function).await
     }
 
     async fn replace_app_schedules(&self, app_id: &str, schedules: &[AppScheduleRecord]) -> Result<()> {

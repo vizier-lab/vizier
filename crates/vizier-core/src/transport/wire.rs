@@ -83,7 +83,8 @@ use std::collections::HashMap;
 use tokio::sync::oneshot;
 
 use crate::schema::{
-    AgentCommand, AgentCommandResult, AgentHealthStatus, IntegrationStatus, agent::AgentConfig,
+    AgentCommand, AgentCommandResult, AgentHealthStatus, AppCall, AppCallOutcome,
+    IntegrationStatus, agent::AgentConfig,
 };
 
 /// `Envelope.kind` of an agent command request.
@@ -110,6 +111,7 @@ pub enum AgentCommandRequest {
     RefreshIntegrations { agent_id: String },
     IntegrationStatus { agent_id: String },
     Restart { agent_id: String },
+    AppFunction { agent_id: String, call: AppCall },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -119,6 +121,7 @@ pub enum AgentCommandReply {
     /// One agent's health.
     AgentHealth(AgentHealthStatus),
     Status(HashMap<String, IntegrationStatus>),
+    App(AppCallOutcome),
     Done,
     /// The manager took the command and dropped its slot without answering.
     Dropped,
@@ -130,6 +133,7 @@ pub enum Awaiting {
     Health(oneshot::Sender<Vec<AgentHealthStatus>>),
     AgentHealth(oneshot::Sender<AgentHealthStatus>),
     Status(oneshot::Sender<HashMap<String, IntegrationStatus>>),
+    App(oneshot::Sender<AppCallOutcome>),
     Nothing,
 }
 
@@ -148,6 +152,9 @@ impl Awaiting {
             }
             (Self::Status(tx), AgentCommandReply::Status(s)) => {
                 let _ = tx.send(s);
+            }
+            (Self::App(tx), AgentCommandReply::App(outcome)) => {
+                let _ = tx.send(outcome);
             }
             _ => {}
         }
@@ -185,6 +192,9 @@ pub fn split_agent_command(cmd: AgentCommand) -> (AgentCommandRequest, Awaiting)
         AgentCommand::Restart { agent_id, resp } => {
             (AgentCommandRequest::Restart { agent_id }, Awaiting::Result(resp))
         }
+        AgentCommand::AppFunction { agent_id, call, resp } => {
+            (AgentCommandRequest::AppFunction { agent_id, call }, Awaiting::App(resp))
+        }
     }
 }
 
@@ -194,6 +204,7 @@ pub enum Answer {
     Health(oneshot::Receiver<Vec<AgentHealthStatus>>),
     AgentHealth(oneshot::Receiver<AgentHealthStatus>),
     Status(oneshot::Receiver<HashMap<String, IntegrationStatus>>),
+    App(oneshot::Receiver<AppCallOutcome>),
     Nothing,
 }
 
@@ -206,6 +217,7 @@ impl Answer {
             Self::Health(rx) => rx.await.ok().map(AgentCommandReply::Health),
             Self::AgentHealth(rx) => rx.await.ok().map(AgentCommandReply::AgentHealth),
             Self::Status(rx) => rx.await.ok().map(AgentCommandReply::Status),
+            Self::App(rx) => rx.await.ok().map(AgentCommandReply::App),
             Self::Nothing => Some(AgentCommandReply::Done),
         }
     }
@@ -244,6 +256,10 @@ pub fn open_agent_command(request: AgentCommandRequest) -> (AgentCommand, Answer
         AgentCommandRequest::Restart { agent_id } => {
             let (resp, rx) = oneshot::channel();
             (AgentCommand::Restart { agent_id, resp }, Answer::Result(rx))
+        }
+        AgentCommandRequest::AppFunction { agent_id, call } => {
+            let (resp, rx) = oneshot::channel();
+            (AgentCommand::AppFunction { agent_id, call, resp }, Answer::App(rx))
         }
     }
 }
