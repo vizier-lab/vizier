@@ -1503,13 +1503,20 @@ impl TopicConnection {
                                 send_frame(frame).await;
                             }
                         } else if let Ok(request) = serde_json::from_value::<VizierRequest>(frame.clone().unwrap_or_default()) {
+                            // Every refusal from here on refuses this message, and names it by the time
+                            // its sender gave it, so the sender can say it was not sent.
+                            let sent_at = frame.as_ref().and_then(|f| f.get("timestamp")).cloned().unwrap_or_default();
+                            let refuse = |mut error: serde_json::Value| {
+                                error["client_error"]["request_timestamp"] = sent_at.clone();
+                                send_frame(error)
+                            };
                             let mut request = request.clone();
                             // A person's message starts a fresh chain; the depth is never
                             // the client's to set.
                             stamp_on_receipt(&mut request);
                             let Some(channel_id) = self.session.1.web_channel_id() else {
                                 if request.model_override.is_some() {
-                                    send_frame(client_error(
+                                    refuse(client_error(
                                         "model_override_unsupported",
                                         None,
                                         "model override is supported only for WebUI chat channels",
@@ -1519,20 +1526,22 @@ impl TopicConnection {
                                 return;
                             };
                             if request.model_override.is_some() {
-                                let supported_channel = self
-                                    .session
-                                    .1
-                                    .web_channel_id()
-                                    .is_some_and(|channel| {
-                                        channel == "vizier-webui"
-                                            || vizier_core::projects::channel::is_project_channel(&channel)
-                                    });
+                                // An app's chat is the ordinary chat, picker included (spec 071).
+                                let supported_channel = self.session.1.app_id().is_some()
+                                    || self
+                                        .session
+                                        .1
+                                        .web_channel_id()
+                                        .is_some_and(|channel| {
+                                            channel == "vizier-webui"
+                                                || vizier_core::projects::channel::is_project_channel(&channel)
+                                        });
                                 let supported_kind = matches!(
                                     &request.content,
                                     VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
                                 );
                                 if !supported_channel || !supported_kind {
-                                    send_frame(client_error(
+                                    refuse(client_error(
                                         "model_override_unsupported",
                                         None,
                                         "model override is supported only for WebUI chat and audio chat",
@@ -1547,13 +1556,13 @@ impl TopicConnection {
                                 {
                                     Ok(principal) => principal,
                                     Err(error) => {
-                                        send_frame(client_error("model_override_forbidden", None, error.message()))
+                                        refuse(client_error("model_override_forbidden", None, error.message()))
                                             .await;
                                         return;
                                     }
                                 };
                                 if let Err(error) = require(&principal, "model_override") {
-                                    send_frame(client_error("model_override_forbidden", None, error.message()))
+                                    refuse(client_error("model_override_forbidden", None, error.message()))
                                         .await;
                                     return;
                                 }
@@ -1564,7 +1573,7 @@ impl TopicConnection {
                                     )
                                     .await
                                 {
-                                    send_frame(client_error(
+                                    refuse(client_error(
                                         error.code().unwrap_or("model_override_unavailable"),
                                         None,
                                         error.message(),
@@ -1577,7 +1586,7 @@ impl TopicConnection {
                             // ignored (contracts/http-api.md §6).
                             if self.session.1.project_id().is_some() {
                                 if let Err(message) = validate_mentions(&request.mentions) {
-                                    send_frame(client_error("invalid_mentions", None, message)).await;
+                                    refuse(client_error("invalid_mentions", None, message)).await;
                                     return;
                                 }
                             } else {
@@ -1592,7 +1601,7 @@ impl TopicConnection {
                                     match self.services.resolve(&self.principal.user_id, self.principal.method.clone()).await {
                                         Ok(principal) => principal,
                                         Err(error) => {
-                                            send_frame(client_error("forbidden", None, error.message())).await;
+                                            refuse(client_error("forbidden", None, error.message())).await;
                                             return;
                                         }
                                     }
@@ -1622,7 +1631,7 @@ impl TopicConnection {
                                         (404, None) => "project_not_found",
                                         _ => "forbidden",
                                     };
-                                    send_frame(client_error(code, None, e.message().to_string()))
+                                    refuse(client_error(code, None, e.message().to_string()))
                                         .await;
                                     return;
                                 }
@@ -1631,7 +1640,7 @@ impl TopicConnection {
                             // What the client says it can render: checked here, like the tool
                             // declarations, so a malformed note is refused before a turn starts.
                             if let Err(error) = check_client_context(&mut request) {
-                                send_frame(error).await;
+                                refuse(error).await;
                                 return;
                             }
 
@@ -1645,13 +1654,13 @@ impl TopicConnection {
                             }
                             // Refused before anything is sent, so no turn starts (FR-002).
                             if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
-                                send_frame(error).await;
+                                refuse(error).await;
                                 return;
                             }
                             if let VizierRequestContent::ClientEvent(event) = &mut request.content
                                 && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
                             {
-                                send_frame(error).await;
+                                refuse(error).await;
                                 return;
                             }
                             // A question answer is claimed before the turn is queued, so a
@@ -1677,7 +1686,7 @@ impl TopicConnection {
                                 {
                                     Ok(prepared) => request = answer_turn(&mut request, prepared),
                                     Err(error) => {
-                                        send_frame(question_error(&set_id, &error)).await;
+                                        refuse(question_error(&set_id, &error)).await;
                                         return;
                                     }
                                 }
@@ -1688,7 +1697,7 @@ impl TopicConnection {
                                     VizierAttachmentContent::Artifact { .. }
                                 )
                             }) {
-                                send_frame(client_error(
+                                refuse(client_error(
                                     "invalid_attachment",
                                     None,
                                     "request attachments must be uploads; artifact references are created by the agent",
@@ -1714,13 +1723,19 @@ impl TopicConnection {
                                 }
                             }
 
+                            let not_sent = || client_error("not_sent", None, "the message could not be sent");
                             let (response_tx, response_rx) = match self.transport.reply_channel().await {
                                 Ok(pair) => pair,
-                                Err(_) => return,
+                                Err(err) => {
+                                    tracing::error!("failed to open a reply channel: {}", err);
+                                    refuse(not_sent()).await;
+                                    return;
+                                }
                             };
                             let session = self.session.clone();
                             if let Err(err) = self.transport.send_request(session.clone(), request, Some(response_tx)).await {
                                 tracing::error!("failed to send request: {}", err);
+                                refuse(not_sent()).await;
                                 return;
                             }
 

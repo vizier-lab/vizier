@@ -262,6 +262,46 @@ describe('history and reopening', () => {
     })
 })
 
+describe('a message the server refused', () => {
+    const refusal = (at: string, extra: { code?: string; set_id?: string } = {}) =>
+        frame({
+            kind: 'client',
+            frame: { client_error: { code: 'model_override_unavailable', message: 'the selected provider or model is unavailable', request_timestamp: at, ...extra } },
+        })
+
+    it('ends the turn it seemed to start and says why', () => {
+        const s = run(start(), { type: 'send', id: '1', text: 'hello', now: 't1' }, refusal('t1'))
+        expect(s.phase).toBe('idle')
+        expect(s.entries).toEqual([])
+        expect(s.unsent).toEqual({ reason: 'the selected provider or model is unavailable', text: 'hello' })
+    })
+
+    it('leaves a running turn running, and its notice outlasts the reply', () => {
+        let s = run(start(), { type: 'send', id: '1', text: 'first', now: 't1' }, response('thinking_start'), { type: 'send', id: '2', text: 'second', now: 't2' }, refusal('t2'))
+        expect(s.phase).not.toBe('idle')
+        expect(s.queued).toEqual([])
+        expect(s.entries).toHaveLength(1)
+        s = run(s, response({ message: { content: 'done' } }, { history_uid: 'a' }))
+        expect(s.unsent?.text).toBe('second')
+        s = run(s, { type: 'send', id: '3', text: 'third', now: 't3' })
+        expect(s.unsent).toBeNull()
+    })
+
+    it('leaves a refused answer to the card that explains it', () => {
+        const s = run(start(), { type: 'send', id: '1', text: 'Answered the questions.', now: 't1' }, refusal('t1', { code: 'invalid_answer', set_id: 'set-1' }))
+        expect(s.phase).toBe('idle')
+        expect(s.entries).toEqual([])
+        expect(s.unsent).toBeNull()
+        expect(s.refusals['set-1']?.code).toBe('invalid_answer')
+    })
+
+    it('leaves the turn alone when something else was refused', () => {
+        const before = run(start(), { type: 'send', id: '1', text: 'hello', now: 't1' })
+        const s = run(before, frame({ kind: 'client', frame: { client_error: { code: 'rate_limited', message: 'slow down', call_id: 'c' } } }))
+        expect(s).toEqual(before)
+    })
+})
+
 describe('side frames', () => {
     it('keeps detached scripts by id and replaces a changed one', () => {
         const script = (state: string, calls: number) =>

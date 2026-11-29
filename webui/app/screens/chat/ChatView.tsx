@@ -22,7 +22,7 @@ import { renderPages } from './UiPages'
 import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialog'
 import { Composer } from './Composer'
 import { SideChatPanel } from './SideChatPanel'
-import { ErrorNotice } from './ErrorNotice'
+import { ErrorNotice, unsentMessage } from './ErrorNotice'
 import { MessageList } from './MessageList'
 import { ChatStatusStrip } from './ChatStatusStrip'
 import { useLiveVoice } from './useLiveVoice'
@@ -515,19 +515,33 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                         ) : undefined
                     }
                     error={
-                        state.error && (
-                            <ErrorNotice
-                                kind={state.error.kind}
-                                message={state.error.message}
-                                agentName={agentName}
-                                onRetry={() => {
-                                    const text = lastRequestText()
-                                    if (text) send(agentId, topicId ?? '', text)
-                                }}
-                                configHref={`/${agentId}/config`}
-                                providersHref="/settings/providers"
-                                healthHref={`/${agentId}/config`}
-                            />
+                        (state.error || state.unsent) && (
+                            <div className="flex flex-col gap-8">
+                                {state.error && (
+                                    <ErrorNotice
+                                        kind={state.error.kind}
+                                        message={state.error.message}
+                                        agentName={agentName}
+                                        onRetry={() => {
+                                            const text = lastRequestText()
+                                            if (text) send(agentId, topicId ?? '', text)
+                                        }}
+                                        configHref={`/${agentId}/config`}
+                                        providersHref="/settings/providers"
+                                        healthHref={`/${agentId}/config`}
+                                    />
+                                )}
+                                {state.unsent && (
+                                    <ErrorNotice
+                                        kind="not_sent"
+                                        message={unsentMessage(state.unsent)}
+                                        agentName={agentName}
+                                        configHref={`/${agentId}/config`}
+                                        providersHref="/settings/providers"
+                                        healthHref={`/${agentId}/config`}
+                                    />
+                                )}
+                            </div>
                         )
                     }
                 />
@@ -643,7 +657,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                                     ? `${agentName} can't answer until it restarts`
                                     : connection === 'offline'
                                       ? "You're offline"
-                                      : canOverrideModel && modelOverride && channel === CHANNEL && !modelChoiceAvailable
+                                      : canOverrideModel && modelOverride && !modelChoiceAvailable
                                         ? 'The selected model is unavailable. Choose another model or Agent default.'
                                         : undefined
                             }

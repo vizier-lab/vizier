@@ -11,7 +11,7 @@ import {
 import { appChannel } from '../api/endpoints/apps'
 import { forwardLiveVoiceFrame } from '../lib/liveVoice/control'
 import { classifyFrame, type ChatMessage, type ModelOverride, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
-import { emptyTopic, reduce, type Action, type TopicState } from '../lib/frames'
+import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } from '../lib/frames'
 import { modelOverridePayload } from '../lib/modelOverride'
 import { handleClientCall } from '../lib/clientTools'
 import { playNotify } from '../lib/sound'
@@ -86,6 +86,18 @@ const channels = new Map<string, string>()
 
 const channelOf = (agentId: string, topicId: string) =>
     channels.get(topicKey(agentId, topicId)) ?? CHANNEL
+
+/** The newest `open` of each topic: one left, or opened again, while it loads gives up. */
+const opening = new Map<string, symbol>()
+
+/**
+ * What was still waiting for the agent when a conversation was left, and the entries it held
+ * then. No read returns a waiting message before the agent stores it, so it is kept here for the
+ * way back.
+ */
+const left = new Map<string, { queued: QueuedMessage[]; held: Set<string> }>()
+
+const leftKey = (key: string, channel: string) => `${channel}/${key}`
 
 /** The app a conversation belongs to, when it is an app's (spec 071). */
 const appOf = (agentId: string, topicId: string) => {
@@ -198,6 +210,8 @@ export const useTurns = create<TurnStore>()((set, get) => {
             const held = channels.get(key)
             if (held !== undefined && held !== channel) get().close(agentId, topicId)
             if (get().meta[key]?.loaded) return
+            const mine = Symbol()
+            opening.set(key, mine)
             channels.set(key, channel)
             update(key, (s) => (s.session.agent_id ? s : emptyTopic({ agent_id: agentId, channel, topic: topicId })))
 
@@ -209,6 +223,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                 topicDetachedScripts(agentId, topicId, channel),
                 topicSubagents(agentId, topicId, channel),
             ])
+            if (opening.get(key) !== mine) return
             if (history.status === 'fulfilled') {
                 const entries = history.value ?? []
                 update(key, (s) => reduce(s, { type: 'history', entries }))
@@ -226,6 +241,11 @@ export const useTurns = create<TurnStore>()((set, get) => {
             if (workers.status === 'fulfilled') {
                 update(key, (s) => reduce(s, { type: 'workers', workers: workers.value ?? [] }))
             }
+            const kept = left.get(leftKey(key, channel))
+            left.delete(leftKey(key, channel))
+            // An idle conversation has nothing waiting: it was stored, or an abort dropped it.
+            const idle = detail.status === 'fulfilled' && !detail.value?.is_thinking
+            if (kept && !idle) update(key, (s) => reduce(s, { type: 'waiting', ...kept }))
             setMeta(key, { loaded: true })
 
             useConnection.getState().open(agentId, topicId, {
@@ -295,7 +315,15 @@ export const useTurns = create<TurnStore>()((set, get) => {
         close: (agentId, topicId) => {
             useConnection.getState().close(agentId, topicId)
             const key = topicKey(agentId, topicId)
+            const topic = get().topics[key]
+            if (topic?.queued.length) {
+                left.set(leftKey(key, channelOf(agentId, topicId)), {
+                    queued: topic.queued,
+                    held: new Set(topic.entries.map((e) => e.uid)),
+                })
+            }
             channels.delete(key)
+            opening.delete(key)
             set((cur) => {
                 const { [key]: _t, ...topics } = cur.topics
                 const { [key]: _m, ...meta } = cur.meta
@@ -305,18 +333,16 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         send: (agentId, topicId, text, attachments, spoken, mentions, modelOverride, queue) => {
             const id = String(nextId++)
-            const now = new Date().toISOString()
             // Sent whether or not a turn is running: the agent queues it the same way, and a
             // message held in this tab is gone the moment the page is left. The wait is drawn
             // until the server stores it (`sent`, or the next history read).
             const frame = { ...request({ chat: text }, attachments, spoken, mentions, modelOverride), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
-            if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now, queue })
+            if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now: frame.timestamp, queue })
         },
 
         sendAudio: (agentId, topicId, attachment, modelOverride) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
-            const now = new Date().toISOString()
             const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, undefined, modelOverride), expect_audio_reply: true }
             if (useConnection.getState().send(agentId, topicId, frame)) {
                 dispatch(agentId, topicId, {
@@ -324,7 +350,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
                     id: String(nextId++),
                     text: '',
                     attachments: [attachment as never],
-                    now,
+                    now: frame.timestamp,
                 })
             }
         },
@@ -335,11 +361,11 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         clientEvent: (agentId, topicId, text, data, sourceCallId, page) => {
             const content = { client_event: { text, data, source_call_id: sourceCallId, page } } as VizierRequestContent
-            const now = new Date().toISOString()
+            const frame = request(content)
             // A click inside a page the agent drew is a request like any other: queued at the
             // agent if it is busy, not dropped here.
-            if (useConnection.getState().send(agentId, topicId, request(content))) {
-                dispatch(agentId, topicId, { type: 'send', id: String(nextId++), text, now })
+            if (useConnection.getState().send(agentId, topicId, frame)) {
+                dispatch(agentId, topicId, { type: 'send', id: String(nextId++), text, now: frame.timestamp })
             }
         },
 
@@ -351,14 +377,15 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         answerQuestions: (agentId, topicId, answer) => {
             const content = { question_answer: answer } as VizierRequestContent
-            if (useConnection.getState().send(agentId, topicId, request(content))) {
+            const frame = request(content)
+            if (useConnection.getState().send(agentId, topicId, frame)) {
                 // Drawn at once as the person's message; the stored request, with the server's own
                 // summary, replaces it when it arrives.
                 dispatch(agentId, topicId, {
                     type: 'send',
                     id: String(nextId++),
                     text: answer.declined ? 'Dismissed the questions.' : 'Answered the questions.',
-                    now: new Date().toISOString(),
+                    now: frame.timestamp,
                 })
             }
         },

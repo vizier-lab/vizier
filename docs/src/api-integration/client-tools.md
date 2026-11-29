@@ -315,7 +315,7 @@ Frames that are not part of the client tools protocol (for example `session_file
 
 ### `client_error` codes
 
-Every refusal goes to the sending connection only.
+Every refusal goes to the sending connection only. When what was refused is a request (a message that would have started a turn), the error also carries `request_timestamp`, the `timestamp` that request was sent with, so a client can say which message was not sent. Such a refusal can have a `code` that is not listed here, for example about a chosen model.
 
 | `code` | Sent when |
 |--------|-----------|
@@ -336,6 +336,7 @@ This is version 1. `client_tools_resolved.protocol` carries it. Within version 1
 
 ### Changelog
 
+- Optional `request_timestamp` on a `client_error` that refuses a request, and the `not_sent` code when the server could not take the request in (version 1).
 - Optional `client_context` on a request: what the client says it can render, shown to that turn and never stored with it (version 1).
 - Optional `ends_turn` on tool declarations and in `client_tools_resolved` (version 1).
 - Question frames: `question_set`, `sensitive_ask`, `sensitive_ask_closed`, the `question_answer` request and `sensitive_input_answer`, with the `QuestionSet` and `SensitiveAsk` history entries (version 1).

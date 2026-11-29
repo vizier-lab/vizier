@@ -582,7 +582,7 @@ export interface ClientToolCancelledFrame {
 }
 
 export interface ClientErrorFrame {
-  client_error: { code: string; message: string; call_id?: string; tool?: string; rule?: string; set_id?: string; question_id?: string }
+  client_error: { code: string; message: string; call_id?: string; tool?: string; rule?: string; set_id?: string; question_id?: string; request_timestamp?: string }
 }
 
 export type ClientFrame =

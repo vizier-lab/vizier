@@ -11,6 +11,7 @@ import type {
     SubagentSnapshot,
     ChatMessage,
     Frame,
+    ClientFrame,
     QuestionRefusal,
     QuestionSetUpdate,
     VizierRequestContent,
@@ -26,9 +27,9 @@ export type Phase = 'idle' | 'thinking' | 'working'
 
 /**
  * A message sent while a turn was running. It has already gone to the agent, which queues it;
- * this is only the drawing, held until the server stores it as a request. It lives with the rest
- * of the server's state (`session_turn`) rather than in this tab, so leaving the page and coming
- * back does not lose it.
+ * this is only the drawing, held until the server stores it as a request. No read returns it
+ * before then, so the turn store keeps it when its conversation is left. A reload of the whole
+ * page still forgets the drawing, not the message.
  */
 export interface QueuedMessage {
     id: string
@@ -79,6 +80,8 @@ export interface TopicState {
     resumed: boolean
     /** The person stopped the turn that was running. */
     stopped: boolean
+    /** A message the server refused, kept for its notice until the next one is sent. */
+    unsent: { reason: string; text: string } | null
     /** The generated title, once the server sends it; the topic list's copy is older. */
     title: string | null
     session: ChatMessage['vizier_session']
@@ -106,6 +109,8 @@ export type Action =
     | { type: 'dequeue' }
     /** The server stored a request this page was drawing as waiting. */
     | { type: 'sent'; request: VizierRequestContent; timestamp?: string }
+    /** What was still waiting when the conversation was left; `held` are the entries it had then. */
+    | { type: 'waiting'; queued: QueuedMessage[]; held: ReadonlySet<string> }
     | { type: 'abort'; now?: string }
     /** `/checkpoint` or `/lobotomy`, drawn where it was run; the turn carries on behind it. */
     | { type: 'command'; command: 'checkpoint' | 'lobotomy'; now?: string }
@@ -128,6 +133,7 @@ export function emptyTopic(session: ChatMessage['vizier_session'] = { agent_id: 
         error: null,
         resumed: false,
         stopped: false,
+        unsent: null,
         title: null,
         session,
         asks: {},
@@ -225,6 +231,30 @@ function errorOfHistory(entries: ChatMessage[]): TopicError | null {
         return null
     }
     return null
+}
+
+type ClientError = Extract<ClientFrame, { client_error: unknown }>['client_error']
+
+/** A question set's card says why its answer was refused. */
+function refusedAnswer(state: TopicState, error: ClientError): TopicState | null {
+    if (!QUESTION_ERRORS.has(error.code) || !error.set_id) return null
+    const refusal = { code: error.code, message: error.message, questionId: error.question_id }
+    return { ...state, refusals: { ...state.refusals, [error.set_id]: refusal } }
+}
+
+/** A refused message was never sent: it leaves the thread, with the turn it seemed to start. */
+function refusedMessage(state: TopicState, error: ClientError): TopicState {
+    const at = error.request_timestamp
+    const drawn = state.entries.find((e) => isLive(e) && e.content.Request?.timestamp === at)
+    const waiting = state.queued.find((q) => q.sentAt === at)
+    const next: TopicState = {
+        ...(drawn ? idle(state) : state),
+        entries: state.entries.filter((e) => e !== drawn),
+        queued: state.queued.filter((q) => q !== waiting),
+    }
+    const content = drawn?.content.Request?.content
+    const typed = content && typeof content === 'object' && 'chat' in content ? content.chat : ''
+    return refusedAnswer(next, error) ?? { ...next, unsent: { reason: error.message, text: waiting?.text ?? typed } }
 }
 
 function onResponse(state: TopicState, response: WebSocketResponse, now: string): TopicState {
@@ -363,23 +393,12 @@ export function reduce(state: TopicState, action: Action): TopicState {
                     return { ...state, asks: withoutKey(state.asks, frame.askId) }
                 case 'client': {
                     const f = frame.frame
+                    if ('client_error' in f && f.client_error.request_timestamp) return refusedMessage(state, f.client_error)
                     // The ask is gone on the server (answered elsewhere, timed out): so is its dialog.
                     if ('client_error' in f && f.client_error.code === 'sensitive_ask_not_open' && f.client_error.call_id) {
                         return { ...state, asks: withoutKey(state.asks, f.client_error.call_id) }
                     }
-                    if ('client_error' in f && QUESTION_ERRORS.has(f.client_error.code) && f.client_error.set_id) {
-                        return {
-                            ...state,
-                            refusals: {
-                                ...state.refusals,
-                                [f.client_error.set_id]: {
-                                    code: f.client_error.code,
-                                    message: f.client_error.message,
-                                    questionId: f.client_error.question_id,
-                                },
-                            },
-                        }
-                    }
+                    if ('client_error' in f) return refusedAnswer(state, f.client_error) ?? state
                     if ('client_tool_call' in f) {
                         return { ...state, entries: appendClientCall(state.entries, f.client_tool_call, state.session) }
                     }
@@ -411,15 +430,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
             }
             // A page that already holds the message this page was drawing as waiting means the
             // agent has it: the wait is over, whether or not this tab saw it arrive.
-            const answered = state.queued.filter(
-                (q) =>
-                    !stored.some(
-                        (s) =>
-                            s.content.Request &&
-                            (JSON.stringify(s.content.Request.content) === JSON.stringify({ chat: storedText(q.text) }) ||
-                                stampedNear(s.content.Request.timestamp, q.sentAt))
-                    )
-            )
+            const answered = state.queued.filter((q) => !stored.some((s) => storesQueued(s, q)))
             return {
                 ...state,
                 queued: answered,
@@ -440,6 +451,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
             if (state.phase !== 'idle') {
                 return {
                     ...state,
+                    unsent: null,
                     queued: [
                         ...state.queued,
                         { id: action.id, text: action.text, attachments: action.attachments, spoken: action.spoken, sentAt: action.now, queue: sentToQueue(action.text, action.queue) },
@@ -450,6 +462,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
                 ...state,
                 phase: 'thinking',
                 error: null,
+                unsent: null,
                 stopped: false,
                 entries: mergeEntries(state.entries, [requestEntry(state, action.id, action.text, now, action.attachments)]),
             }
@@ -516,6 +529,23 @@ export function reduce(state: TopicState, action: Action): TopicState {
             return at < 0 ? state : { ...state, queued: state.queued.filter((_, i) => i !== at) }
         }
 
+        case 'waiting': {
+            // One the agent stored while the person was away is among the entries new since then.
+            // The older ones are left out: the same words said before are not this message. A
+            // typed message is known by its words alone, since the one sent a moment before it
+            // arrives here as new too.
+            const since = state.entries.filter((e) => !action.held.has(e.uid))
+            const still = action.queued.filter(
+                (q) =>
+                    !since.some((s) => {
+                        const content = s.content.Request?.content
+                        const typed = typeof content === 'object' && 'chat' in content
+                        return storesQueued(s, q) && (!typed || content.chat === storedText(q.text))
+                    })
+            )
+            return { ...state, queued: [...still, ...state.queued] }
+        }
+
         case 'command': {
             // The server records the command as a `Command` entry once it runs; this is the copy
             // drawn the moment it was typed, replaced by the stored one through `coveredByStored`.
@@ -556,6 +586,16 @@ const STAND_IN_WINDOW_MS = 2_000
 
 const stampedNear = (a?: string, b?: string) =>
     Math.abs(Date.parse(a ?? '') - Date.parse(b ?? '')) < STAND_IN_WINDOW_MS
+
+/** Whether a stored entry is the request of a message drawn as waiting. */
+const storesQueued = (entry: ChatMessage, q: QueuedMessage) => {
+    const request = entry.content.Request
+    return (
+        !!request &&
+        (JSON.stringify(request.content) === JSON.stringify({ chat: storedText(q.text) }) ||
+            stampedNear(request.timestamp, q.sentAt))
+    )
+}
 
 /**
  * A stand-in request/reply/abort is covered once the stored history holds an entry of its kind.

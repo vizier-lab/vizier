@@ -11,6 +11,12 @@ type Props = {
     healthHref: string
 }
 
+/** Why a message was not sent, with its words so they are not lost. */
+export function unsentMessage({ reason, text }: { reason: string; text: string }): string {
+    const why = `${reason.charAt(0).toUpperCase()}${reason.slice(1).replace(/\.$/, '')}.`
+    return text ? `${why} You wrote: “${text}”` : why
+}
+
 /** Each error kind as the Chat states sheet draws it: its tone, its words, its actions (FR-008). */
 export function ErrorNotice({ kind, message, agentName, onRetry, configHref, providersHref, healthHref }: Props) {
     let tone: NoticeProps['tone'] = 'failed'
@@ -46,6 +52,9 @@ export function ErrorNotice({ kind, message, agentName, onRetry, configHref, pro
                     <TextLink href={healthHref} arrow="forward">Open agent health</TextLink>
                 </>
             )
+            break
+        case 'not_sent':
+            title = 'Message not sent'
             break
         case 'tool_timeout':
             title = 'A tool took too long'

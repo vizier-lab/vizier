@@ -63,7 +63,7 @@ async fn world(apps: bool) -> World {
     let auth = AuthService::new(deps.config.channels.http.as_ref().unwrap());
     let role = deps
         .storage
-        .create_role("person", vec!["owned_agents:view".into()], false)
+        .create_role("person", vec!["owned_agents:view".into(), "model_override".into()], false)
         .await
         .unwrap();
     let mut people = vec![];
@@ -1131,4 +1131,72 @@ async fn only_the_manifests_tools_reach_the_driver() {
     socket.close();
     drop(socket);
     assert_eq!(page_sends("t3").await, None, "the tab closed");
+}
+
+/// An app's chat is the ordinary chat, its model picker included: a message may choose the model
+/// that answers it.
+#[tokio::test]
+async fn a_message_in_an_apps_chat_may_choose_its_model() {
+    let w = world(true).await;
+    let id = w.habits().await;
+    let inbox = w.runtime.deps().transport.register_agent("archivist".into()).await;
+    let dispatcher = Dispatcher::new(&w.runtime, w.ana.id.clone());
+    let (tx, rx) = flume::unbounded();
+    let socket = dispatcher
+        .open_topic("archivist", &format!("app__{id}"), "t1", tx)
+        .await
+        .unwrap();
+    socket
+        .handle_inbound(json!({
+            "timestamp": "2026-11-29T10:00:00Z", "user": "ana", "content": { "chat": "hi" },
+            "metadata": {},
+            "model_override": { "provider": "dummyplug", "model": "dummyplug" },
+        }))
+        .await;
+    let refused: Vec<Value> = rx.try_iter().filter(|f| f.get("client_error").is_some()).collect();
+    assert_eq!(refused, Vec::<Value>::new());
+    let envelope = tokio::time::timeout(Duration::from_secs(5), inbox.recv_request())
+        .await
+        .unwrap()
+        .expect("the driver is sent the message");
+    assert_eq!(
+        envelope.request.model_override.map(|chosen| chosen.model),
+        Some("dummyplug".to_string())
+    );
+}
+
+/// A refused message says which one it was, by the time its sender gave it, so the page can say
+/// it was not sent. Any other refusal on the socket names no message.
+#[tokio::test]
+async fn a_refused_message_is_named_by_the_time_it_was_sent() {
+    let w = world(true).await;
+    let id = w.habits().await;
+    let dispatcher = Dispatcher::new(&w.runtime, w.ana.id.clone());
+    let (tx, rx) = flume::unbounded();
+    let socket = dispatcher
+        .open_topic("archivist", &format!("app__{id}"), "t1", tx)
+        .await
+        .unwrap();
+    let refusal = || {
+        rx.try_iter()
+            .find_map(|f| f.get("client_error").cloned())
+            .expect("refused")
+    };
+    socket
+        .handle_inbound(json!({
+            "timestamp": "2026-11-29T10:00:00.123Z", "user": "ana", "content": { "chat": "hi" },
+            "metadata": {},
+            "model_override": { "provider": "dummyplug", "model": "no-such-model" },
+        }))
+        .await;
+    let message = refusal();
+    assert_eq!(message["code"], "model_override_unavailable");
+    assert_eq!(message["request_timestamp"], "2026-11-29T10:00:00.123Z");
+
+    socket
+        .handle_inbound(json!({ "client_call_state": { "state": 1 } }))
+        .await;
+    let other = refusal();
+    assert_eq!(other["code"], "invalid_frame");
+    assert_eq!(other.get("request_timestamp"), None);
 }
