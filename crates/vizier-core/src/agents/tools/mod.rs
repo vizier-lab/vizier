@@ -2270,6 +2270,11 @@ mod tests {
             if category == Workspaces {
                 continue;
             }
+            // `apps` likewise has none here: its tools are per-turn contributions of an app's
+            // conversation (`apps::source::AppSource`).
+            if category == Apps {
+                continue;
+            }
             assert!(
                 EXPECTED.iter().any(|(_, c)| *c == category),
                 "{category:?} has no tool"
