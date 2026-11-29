@@ -472,7 +472,18 @@ impl Subsystems {
 
 /// An exclusive lock on `{workspace}/.runtime/vizier.lock`, held for the runtime's life: two
 /// engines on one workspace would race on the same database and documents.
-pub(crate) struct WorkspaceLock(#[allow(dead_code)] File);
+pub(crate) struct WorkspaceLock(File);
+
+impl Drop for WorkspaceLock {
+    /// Unlocks rather than leaving it to the file closing: a child process being started
+    /// anywhere in this process holds a copy of the file until it runs its program, and the
+    /// lock would stay held that long.
+    fn drop(&mut self) {
+        if let Err(e) = self.0.unlock() {
+            tracing::warn!("cannot release the workspace lock: {e}");
+        }
+    }
+}
 
 impl WorkspaceLock {
     pub(crate) fn acquire(workspace: &Path) -> crate::Result<Self> {
@@ -497,5 +508,22 @@ impl WorkspaceLock {
                 Err(VizierError(format!("cannot lock {}: {e}", path.display())))
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod workspace_lock_tests {
+    use super::WorkspaceLock;
+
+    #[test]
+    fn dropping_the_lock_frees_the_workspace_while_a_copy_of_its_file_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let held = WorkspaceLock::acquire(dir.path()).unwrap();
+        assert!(WorkspaceLock::acquire(dir.path()).is_err(), "one engine at a time");
+        // What a child process has between being forked and starting its program.
+        let copy = held.0.try_clone().unwrap();
+        drop(held);
+        WorkspaceLock::acquire(dir.path()).expect("free once the runtime let go");
+        drop(copy);
     }
 }
