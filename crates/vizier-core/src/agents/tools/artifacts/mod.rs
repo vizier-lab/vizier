@@ -406,6 +406,7 @@ mod tests {
             interactive: false,
             secret_redactor: Default::default(),
             dream_sources,
+            app: None,
             project: None,
             detached: false,
             parent_detached_id: None,

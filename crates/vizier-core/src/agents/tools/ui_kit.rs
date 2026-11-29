@@ -172,7 +172,7 @@ impl VizierTool for UiDescribeElements {
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
-        ui_pages::offered(ctx)
+        ui_pages::kit_offered(ctx)
     }
 
     fn description(&self) -> String {
@@ -202,7 +202,7 @@ impl VizierTool for UiExamples {
     }
 
     fn available(&self, ctx: &ToolContext) -> bool {
-        ui_pages::offered(ctx)
+        ui_pages::kit_offered(ctx)
     }
 
     fn description(&self) -> String {

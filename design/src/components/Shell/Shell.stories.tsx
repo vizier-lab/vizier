@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { expect, userEvent, within } from "storybook/test";
 import { UserMenu } from "../UserMenu/UserMenu";
 import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
 import { ContextSidebar } from "./ContextSidebar";
-import { Rail } from "./Rail";
+import { Rail, railKey, type RailApp } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
 import { SidebarAgent } from "./SidebarAgent";
@@ -27,6 +28,47 @@ const AGENTS = [
   // Still being created: a busy tile, not yet a link.
   { agentId: "newcomer", name: "Newcomer", state: "starting", href: "#newcomer", pending: true },
 ] as const;
+
+// The apps the person has (spec 072 frame F): one with a count, one with no driver and a draft.
+const APPS: RailApp[] = [
+  { kind: "app", appId: "habits", name: "Habits", icon: "square-check", href: "#habits" },
+  { kind: "app", appId: "pr-board", name: "PR board", icon: "git-pull-request", href: "#pr", count: 3 },
+  { kind: "app", appId: "budget", name: "Budget", icon: "wallet", href: "#budget", noDriver: true },
+  { kind: "app", appId: "new", name: "Untitled app", href: "#new-app", draft: true },
+];
+
+const CREATE = [
+  { id: "agent", label: "New agent", hint: "Its own memory, tools and chats", icon: "agent" as const, onSelect: () => {} },
+  { id: "app", label: "New app", hint: "Describe it, an agent builds it", icon: "layout" as const, onSelect: () => {} },
+];
+
+function AppsDemo() {
+  const [agentKeys, setAgentKeys] = useState(AGENTS.map((a) => `agent:${a.agentId}`));
+  const [appKeys, setAppKeys] = useState(APPS.map(railKey));
+  const agents = agentKeys
+    .map((key) => AGENTS.find((a) => `agent:${a.agentId}` === key))
+    .filter((a): a is (typeof AGENTS)[number] => !!a);
+  const apps = appKeys.map((key) => APPS.find((a) => railKey(a) === key)!).filter(Boolean);
+  return (
+    <ShellFrame
+      bare
+      rail={
+        <Rail
+          homeHref="#home"
+          agents={[...agents]}
+          apps={apps}
+          activeAppId="habits"
+          onReorder={(section, keys) => (section === "agents" ? setAgentKeys(keys) : setAppKeys(keys))}
+          createChoices={CREATE}
+          settingsHref="#settings"
+          user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
+        />
+      }
+    >
+      <div className="grid flex-1 place-items-center rounded-2xl border border-border bg-panel text-faint type-mono-xs">app</div>
+    </ShellFrame>
+  );
+}
 
 const SESSIONS: SessionGroup[] = [
   {
@@ -98,6 +140,7 @@ function Demo({ view, projects = false, startCollapsed = false }: { view: "home"
       homeHref="#home"
       homeActive={view === "home"}
       agents={[...AGENTS]}
+      apps={[]}
       activeAgentId={view === "agent" ? "archivist" : undefined}
       addHref="#new"
       settingsHref="#settings"
@@ -140,6 +183,36 @@ export const Home: Story = { args: { rail: null, children: null }, render: () =>
 export const AgentPage: Story = { args: { rail: null, children: null }, render: () => <Demo view="agent" /> };
 export const AgentPageCollapsed: Story = { args: { rail: null, children: null }, render: () => <Demo view="agent" startCollapsed /> };
 export const Settings: Story = { args: { rail: null, children: null }, render: () => <Demo view="settings" /> };
+export const AppsOnTheRail: Story = {
+  args: { rail: null, children: null },
+  render: () => <AppsDemo />,
+  // A focused tile moves with Alt+↑ and Alt+↓, and says where it went — inside its own section.
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const names = () => canvas.getAllByRole("listitem").map((li) => li.querySelector("a, div")?.getAttribute("aria-label"));
+    // The agents come first, then the apps: the two sections.
+    await expect(names().slice(0, 5)).toEqual(["Archivist", "Scout, 3 unread", "Quill", "Ledger", "Creating Newcomer"]);
+    await expect(names()[5]).toBe("Habits");
+    canvas.getByRole("link", { name: "Habits" }).focus();
+    await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    await expect(names()[6]).toBe("Habits");
+    await expect(canvas.getByRole("status")).toHaveTextContent("Habits moved to place 2 of 4");
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    await expect(names()[5]).toBe("Habits");
+  },
+};
+/** The shared "+" opens a dialog, not a menu. */
+export const CreateDialog: Story = {
+  args: { rail: null, children: null },
+  render: () => <AppsDemo />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "Create" }));
+    const dialog = await canvas.findByRole("dialog");
+    await expect(dialog).toHaveTextContent("New agent");
+    await expect(dialog).toHaveTextContent("New app");
+  },
+};
 export const ProjectsAboveSessionsStory: Story = {
   args: { rail: null, children: null },
   render: () => <Demo view="agent" projects />,

@@ -32,6 +32,7 @@ const INTEGRATION_EVENTS_CAPACITY: usize = 64;
 /// Inbox events are infrequent and setup progress is throttled, so this is generous; a
 /// connection that still falls behind is told to resynchronise.
 const INBOX_EVENTS_CAPACITY: usize = 256;
+const APP_EVENTS_CAPACITY: usize = 256;
 /// How long a file upload or read may take.
 const FILE_COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// How long the command socket waits for the process to answer.
@@ -137,6 +138,11 @@ pub enum SessionFrame {
 /// here.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum InboxEvent {
+    /// Something about one of a person's apps that their rail shows (spec 072).
+    App {
+        user_id: String,
+        event: crate::apps::events::AppEvent,
+    },
     /// One notification row was inserted. `audience` is the row's `audience_user_id`. The
     /// item's own `source_session` is not serialized, so it travels as its own field.
     Created {
@@ -230,6 +236,8 @@ pub struct VizierTransport {
 
     inbox_events: tokio::sync::broadcast::Sender<InboxEvent>,
 
+    app_events: tokio::sync::broadcast::Sender<crate::apps::events::AppEvent>,
+
     /// Where durable requests are journaled (`specs/023-persist-turn-activity`). `None` for
     /// a transport nothing restarts around, such as the tests'.
     journal: Option<JournalHandle>,
@@ -254,6 +262,7 @@ impl VizierTransport {
             session_events: tokio::sync::broadcast::channel(SESSION_EVENTS_CAPACITY).0,
             integration_events: tokio::sync::broadcast::channel(INTEGRATION_EVENTS_CAPACITY).0,
             inbox_events: tokio::sync::broadcast::channel(INBOX_EVENTS_CAPACITY).0,
+            app_events: tokio::sync::broadcast::channel(APP_EVENTS_CAPACITY).0,
             pump: Arc::new(std::sync::OnceLock::new()),
             journal: None,
         }
@@ -271,6 +280,7 @@ impl VizierTransport {
                 self.session_events.clone(),
                 self.integration_events.clone(),
                 self.inbox_events.clone(),
+                self.app_events.clone(),
             )
         }))
     }
@@ -295,6 +305,28 @@ impl VizierTransport {
     pub fn subscribe_inbox_events(&self) -> tokio::sync::broadcast::Receiver<InboxEvent> {
         let _ = self.pump();
         self.inbox_events.subscribe()
+    }
+
+    #[doc(hidden)]
+    /// Publish an app event on `app.{id}.events` (`specs/072-agent-apps`).
+    pub fn publish_app_event(&self, ev: crate::apps::events::AppEvent) {
+        match self.pump() {
+            Some(outbox) => {
+                let _ = outbox.send(events::Outgoing::App(ev));
+            }
+            None => {
+                let _ = self.app_events.send(ev);
+            }
+        }
+    }
+
+    #[doc(hidden)]
+    /// Receive every app event, from this node or another.
+    pub fn subscribe_app_events(
+        &self,
+    ) -> tokio::sync::broadcast::Receiver<crate::apps::events::AppEvent> {
+        let _ = self.pump();
+        self.app_events.subscribe()
     }
 
     #[doc(hidden)]

@@ -6,6 +6,7 @@ use serde_json::json;
 use crate::common::v;
 
 mod agents;
+mod apps;
 mod auth;
 mod connections;
 mod core;
@@ -38,6 +39,7 @@ pub fn all() -> Vec<Vector> {
         v("PUT", "/agents/agent-b/core", Some(json!({ "content": "# core\n" }))),
     ];
     all.extend(agents::vectors());
+    all.extend(apps::vectors());
     all.extend(auth::vectors());
     all.extend(connections::vectors());
     all.extend(core::vectors());

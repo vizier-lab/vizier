@@ -36,6 +36,7 @@ import { Enter, stagger } from '../../lib/motion'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
 import { shownSender } from '../../lib/connect'
+import { useApps } from '../../stores/apps'
 import { useSession } from '../../stores/session'
 import { Markdown } from '../shared/Markdown'
 import { PendingAudio, ReplyMedia } from './ReplyMedia'
@@ -61,12 +62,16 @@ type Props = {
     agent: { id: string; name: string; live?: boolean }
     /** What an empty topic opens with. */
     greeting?: string
+    /** The line under it; "Nothing sent yet" by default. */
+    greetingMeta?: string
     /** Older history can still be loaded above. */
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
     bottomInset?: number
     /** Room kept free at the right edge for a panel floating over the list. */
     insetRight?: number
+    /** The chat is narrow on a wide screen: tighter sides and no prompt ruler (Alt+↑/↓ still steps). */
+    compact?: boolean
     /** Told the width of the list's scroll bar, so what floats over the list can centre on the same column. */
     onScrollbarWidth?: (px: number) => void
     loadingOlder: boolean
@@ -129,9 +134,11 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, hasOlder, bottomInset = 0, insetRight = 0, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
+    // The apps' names, for the mark on a message an app's page sent (spec 072).
+    const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
     const prices = usePrices()
 
@@ -221,6 +228,12 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     // Messages a running turn read mid-turn (spec 062): drawn inside that turn, between its parts.
     const steered = new Set(turns.flatMap((t) => t.blocks.flatMap((b) => (b.kind === 'steer' ? [b.id] : []))))
 
+    const sentBy = (appId: string | undefined) => {
+        if (!appId) return undefined
+        const app = apps.find((a) => a.id === appId)
+        return { name: app?.name ?? 'an app', icon: app?.icon }
+    }
+
     // A person's message, in the conversation or between the parts of the turn that read it.
     const personMessage = (e: ChatMessage) => {
         const request = e.content.Request!
@@ -239,6 +252,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 seed={from?.seed ?? (request.user || me?.username)}
                 sender={from?.sender}
                 time={time(request.timestamp)}
+                from={sentBy(request.app_origin?.app_id)}
                 attachments={
                     attachments.length ? (
                         <ReplyMedia
@@ -395,18 +409,19 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         const c = e.content
         if (c.Request) {
             const content = c.Request.content
-            if ('woken' in content) {
-                // The agent started this turn in this conversation itself (spec 067). It is
-                // not the person's message, so it is drawn as the agent's own card — the work
-                // it was given, above the trail of what it did.
+            if ('woken' in content || 'app_scheduled' in content) {
+                // The agent started this turn in this conversation itself (spec 067), or an
+                // app's schedule did (spec 072). It is not the person's message, so it is drawn
+                // as the agent's own card — the work it was given, above the trail of what it
+                // did.
                 arrive(
                     <BackgroundReportCard
                         key={e.uid}
                         agentId={agent.id}
-                        title="Worked on this"
+                        title={'woken' in content ? 'Worked on this' : `Scheduled: ${content.app_scheduled.schedule}`}
                         meta={time(e.timestamp)}
                     >
-                        <Markdown size="document" entities={agent.id}>{content.woken}</Markdown>
+                        <Markdown size="document" entities={agent.id}>{requestText(content)}</Markdown>
                     </BackgroundReportCard>,
                     e.uid
                 )
@@ -642,7 +657,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto pt-24 [--list-pad:24px] ${showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto pt-24 [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
                 style={{ paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
@@ -660,7 +675,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running ? (
                         <div className="my-auto flex flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} greeting={greeting} meta="Nothing sent yet" />
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                             {emptyAction}
                         </div>
                     ) : (
@@ -671,7 +686,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     leaves a flex scroll container's end padding out of what can be scrolled to. */}
                 <div aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
-            {showRuler && (
+            {showRuler && !compact && (
                 <div className="pointer-events-none absolute top-0 left-8 hidden items-center md:flex" style={{ bottom: bottomInset }}>
                     <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>

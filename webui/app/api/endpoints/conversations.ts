@@ -1,7 +1,8 @@
 import { api } from '../client'
 
-/** `consultation`: another agent's consultations of this one (spec 064), read-only, for its editors. */
-export type ConversationKind = 'webui' | 'discord' | 'telegram' | 'consultation'
+/** `consultation`: another agent's consultations of this one (spec 064), read-only, for its editors.
+ * `app`: a conversation of one of the caller's apps with this agent (spec 072). */
+export type ConversationKind = 'webui' | 'discord' | 'telegram' | 'consultation' | 'app'
 
 export type ConversationItem = {
     channel: string
@@ -10,13 +11,17 @@ export type ConversationItem = {
     place: string
     topics: number
     last_activity: string
-    /** The WebUI topic to open; a Discord or Telegram conversation has none. */
+    /** The WebUI or app topic to open; a Discord or Telegram conversation has none. */
     latest_topic: string
+    /** An app conversation whose app was removed: it opens in the agent's ordinary chat. */
+    removed?: boolean
+    /** An app conversation with an agent that drives the app no longer: it opens the same way. */
+    former?: boolean
 }
 
 export type ConversationPage = {
     items: ConversationItem[]
-    counts: { all: number; webui: number; discord: number; telegram: number; consultation?: number }
+    counts: { all: number; webui: number; discord: number; telegram: number; consultation?: number; app?: number }
     total: number
     next?: string | null
 }

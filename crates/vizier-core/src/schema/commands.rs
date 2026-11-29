@@ -140,6 +140,12 @@ impl std::fmt::Display for CommandResponse {
 }
 
 pub enum AgentCommand {
+    /// Run one function of an app in its driver's host, with no turn (spec 072 research D6).
+    AppFunction {
+        agent_id: String,
+        call: AppCall,
+        resp: tokio::sync::oneshot::Sender<AppCallOutcome>,
+    },
     Create {
         agent_id: String,
         config: AgentConfig,
@@ -202,11 +208,41 @@ impl AgentCommand {
             | Self::RefreshIntegrations { agent_id }
             | Self::IntegrationStatus { agent_id, .. }
             | Self::Restart { agent_id, .. }
-            | Self::AgentHealth { agent_id, .. }
-            | Self::RunCheck { agent_id, .. } => agent_id,
+            | Self::RunCheck { agent_id, .. }
+            | Self::AppFunction { agent_id, .. }
+            | Self::AgentHealth { agent_id, .. } => agent_id,
             Self::HealthCheck { .. } => "",
         }
     }
+}
+
+/// One call of an app's function that no turn makes: the page asked, or a schedule came due.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AppCall {
+    pub app_id: String,
+    /// The version whose manifest defines the function.
+    pub version: u32,
+    pub function: String,
+    pub input: serde_json::Value,
+    pub caller: AppCaller,
+    /// How long the caller waits; the function's own timeout applies too.
+    pub deadline_ms: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppCaller {
+    Page { user_id: String },
+    Schedule { name: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum AppCallOutcome {
+    Ok { output: serde_json::Value },
+    /// The function was not run: `unavailable`, `not_found` or `invalid_input`.
+    Refused { status: String, reason: String },
+    /// It ran and failed; the redacted execution report.
+    Failed { report: serde_json::Value },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

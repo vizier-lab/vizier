@@ -21,7 +21,18 @@ type Problem = {
     detail?: string
 }
 
-type Boot = { pageId: string; version: number; state: unknown }
+type Boot = {
+    pageId: string
+    version: number
+    state: unknown
+    /** Present only in an app's frame (spec 072 contracts/frame-protocol.md). */
+    app?: { id: string; abilities: string[]; conversation: string }
+}
+
+/** What every page may use. */
+export const PAGE_ABILITIES = ['state', 'send', 'files', 'worker'] as const
+/** What an app's frame may use besides, when the server offers it. */
+export const APP_ABILITIES = ['db', 'fn', 'chat', 'conversation', 'tools'] as const
 
 declare global {
     interface Window {
@@ -36,9 +47,9 @@ const MAX_TEXT = 500
 
 const clip = (text: unknown) => String(text ?? '').slice(0, MAX_TEXT)
 
-function post(type: string, body: Record<string, unknown> = {}) {
+function post(type: string, body: Record<string, unknown> = {}, transfer: Transferable[] = []) {
     try {
-        parent.postMessage({ vz: PROTOCOL, type, ...body }, '*')
+        parent.postMessage({ vz: PROTOCOL, type, ...body }, '*', transfer)
     } catch {
         // A value that cannot be cloned; the page gets nothing back for it.
     }
@@ -115,13 +126,21 @@ function install() {
     const listeners = new Set<(value: unknown) => void>()
     const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>()
     let nextId = 1
+    const app = boot.app
+    const offered = new Set(app?.abilities ?? [])
+    let conversation = app?.conversation ?? ''
+    const dataListeners = new Set<(tables: string[]) => void>()
+    const conversationListeners = new Set<(id: string) => void>()
 
-    const ask = (type: string, body: Record<string, unknown>) =>
+    const ask = (type: string, body: Record<string, unknown>, transfer?: Transferable[]) =>
         new Promise((resolve, reject) => {
             const id = nextId++
             pending.set(id, { resolve, reject })
-            post(type, { id, ...body })
+            post(type, { id, ...body }, transfer)
         })
+
+    const toolHandlers = new Map<string, (input: unknown) => unknown>()
+    const announceTools = () => post('tools.ready', { names: [...toolHandlers.keys()] })
 
     addEventListener('message', (event: MessageEvent) => {
         if (event.source !== parent) return
@@ -140,17 +159,118 @@ function install() {
                 if (!waiting) break
                 pending.delete(data.id as number)
                 if (data.ok) waiting.resolve(data.value)
-                else waiting.reject(new Error(String(data.error ?? 'refused')))
+                else {
+                    const error = new Error(String(data.error ?? 'refused'))
+                    // Why it was refused, when the host says: `refused`, `too_large`, `timeout`…
+                    if (typeof data.status === 'string') Object.assign(error, { status: data.status })
+                    waiting.reject(error)
+                }
                 break
             }
+            case 'tool.call': {
+                const handler = toolHandlers.get(String(data.name))
+                const id = data.id as number
+                if (!handler) {
+                    post('tool.result', { id, ok: false, error: 'the page does not handle this tool' })
+                    break
+                }
+                new Promise((resolve) => resolve(handler(data.input))).then(
+                    (value) => post('tool.result', { id, ok: true, value: value === undefined ? null : value }),
+                    (e: unknown) => post('tool.result', { id, ok: false, error: e instanceof Error ? e.message : String(e) })
+                )
+                break
+            }
+            case 'db.changed':
+                for (const fn of dataListeners) fn(Array.isArray(data.tables) ? (data.tables as string[]) : [])
+                break
+            case 'conversation':
+                if (typeof data.id !== 'string' || data.id === conversation) break
+                conversation = data.id
+                for (const fn of conversationListeners) fn(conversation)
+                break
         }
     })
 
-    const abilities = ['state', 'send', 'files', 'worker'] as const
+    const abilities: readonly string[] = [...PAGE_ABILITIES, ...APP_ABILITIES.filter((a) => offered.has(a))]
+    const db = offered.has('db')
+        ? Object.freeze({
+              query: (sql: string, params?: unknown[]) => ask('db.query', { sql: String(sql), params: params ?? [] }),
+              exec: (sql: string, params?: unknown[]) => ask('db.exec', { sql: String(sql), params: params ?? [] }),
+              onChange(fn: (tables: string[]) => void) {
+                  dataListeners.add(fn)
+                  return () => dataListeners.delete(fn)
+              },
+          })
+        : undefined
+    /** Put a file the person picked, or one the page made, into the open conversation. */
+    const upload = (blob: Blob, name?: string) =>
+        blob.arrayBuffer().then((bytes) =>
+            ask('files.upload', { name: String(name ?? (blob as File).name ?? 'file'), bytes }, [bytes])
+        )
+    // The app's own files, beside the open conversation's uploads.
+    const appFiles = offered.has('db')
+        ? {
+              upload,
+              /** Opens the file picker from the person's press; `null` when they pick nothing. */
+              pick: (options?: { accept?: string }) =>
+                  new Promise((resolve, reject) => {
+                      const input = document.createElement('input')
+                      input.type = 'file'
+                      if (options?.accept) input.accept = String(options.accept)
+                      input.onchange = () => {
+                          const file = input.files?.[0]
+                          if (file) upload(file).then(resolve, reject)
+                          else resolve(null)
+                      }
+                      input.oncancel = () => resolve(null)
+                      input.click()
+                  }),
+              list: () => ask('files.list', {}),
+              keep: (id: string) => ask('files.keep', { file: String(id) }),
+              share: (id: string) => ask('files.share', { file: String(id) }),
+          }
+        : {}
+    const chat = offered.has('chat')
+        ? Object.freeze({
+              /** A message to this app's chat, as the person's: only right after their press or key. */
+              send: (text: string, options?: { files?: string[] }) =>
+                  ask('chat.send', { text: String(text), files: (options?.files ?? []).map(String) }),
+          })
+        : undefined
+    const tools = offered.has('tools')
+        ? Object.freeze({
+              /** Answer a tool of the app's manifest while the page is open. */
+              handle(name: string, handler: (input: unknown) => unknown) {
+                  toolHandlers.set(String(name), handler)
+                  announceTools()
+                  return () => {
+                      if (toolHandlers.get(String(name)) !== handler) return
+                      toolHandlers.delete(String(name))
+                      announceTools()
+                  }
+              },
+          })
+        : undefined
+    const fn = offered.has('fn')
+        ? Object.freeze({
+              call: (name: string, input?: unknown) => ask('fn.call', { name: String(name), input: input ?? {} }),
+          })
+        : undefined
+    const openConversation = offered.has('conversation')
+        ? Object.freeze({
+              get id() {
+                  return conversation
+              },
+              onChange(fn: (id: string) => void) {
+                  conversationListeners.add(fn)
+                  return () => conversationListeners.delete(fn)
+              },
+          })
+        : undefined
     const bridge = Object.freeze({
         version: 1,
         abilities,
-        has: (ability: string) => (abilities as readonly string[]).includes(ability),
+        has: (ability: string) => abilities.includes(ability),
         page: Object.freeze({ id: boot.pageId, version: boot.version }),
         state: Object.freeze({
             get: () => state,
@@ -164,8 +284,17 @@ function install() {
             },
         }),
         send: (text: string, data?: unknown) => ask('send', { text: String(text), data }).then(() => undefined),
-        files: Object.freeze({ url: (name: string) => ask('files.url', { name: String(name) }) as Promise<string> }),
+        files: Object.freeze({
+            url: (name: string) => ask('files.url', { name: String(name) }) as Promise<string>,
+            ...appFiles,
+        }),
         worker: makeWorker,
+        // Left out of a page in a reply, which sees exactly what it always did.
+        ...(db ? { db } : {}),
+        ...(fn ? { fn } : {}),
+        ...(chat ? { chat } : {}),
+        ...(tools ? { tools } : {}),
+        ...(openConversation ? { conversation: openConversation } : {}),
     })
     Object.defineProperty(window, 'vizier', { value: bridge, configurable: false, writable: false })
 
@@ -195,6 +324,8 @@ function install() {
         sendHeight()
     }, HEARTBEAT_MS)
     post('ready', { pageId: boot.pageId, version: boot.version })
+    // A script that registered before this said so; say it again for a host that just listened.
+    if (toolHandlers.size) announceTools()
 }
 
 install()

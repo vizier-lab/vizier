@@ -140,6 +140,9 @@ pub async fn authorize_project_channel(
     agent_id: &str,
     channel_id: &str,
 ) -> Result<(), ServiceError> {
+    if let Some(app_id) = crate::schema::app_channel_app_id(channel_id) {
+        return authorize_app_channel(s, who, app_id).await;
+    }
     let Some(project_id) = crate::projects::channel::project_id(channel_id) else {
         return Ok(());
     };
@@ -156,6 +159,26 @@ pub async fn authorize_project_channel(
     }
     let _ = project;
     Ok(())
+}
+
+/// An app conversation (spec 072) is its app owner's alone, and exists only where apps are on.
+/// The conversations of a removed app stay readable as the caller's own (FR-034).
+async fn authorize_app_channel(
+    s: &Services,
+    who: &Principal,
+    app_id: &str,
+) -> Result<(), ServiceError> {
+    let missing = || ServiceError::NotFound("app not found".into());
+    #[cfg(feature = "subapp")]
+    if s.deps().apps.is_some() {
+        use crate::storage::app::AppStorage;
+        return match s.deps().storage.get_app(app_id).await.map_err(internal)? {
+            Some(app) if app.owner_user_id != who.user_id => Err(missing()),
+            _ => Ok(()),
+        };
+    }
+    let _ = (s, who, app_id);
+    Err(missing())
 }
 
 /// [`authorize_view`], and for a Discord or Telegram conversation the permission to read it, and

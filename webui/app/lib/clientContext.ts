@@ -23,7 +23,7 @@ export function withClientExtras(frame: object, topic?: string): object {
     if (!('content' in frame) || (frame as { content: object }).content === null) return frame
     const content = (frame as { content: object }).content
     if ('command' in content) return frame
-    const declared = declaredClientTools()
+    const declared = declaredClientTools(topic)
     return {
         ...frame,
         // A page of this conversation that froze the tab is told to the agent (spec 063 FR-016a).

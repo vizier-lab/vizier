@@ -20,10 +20,10 @@ use crate::{
     schema::{
         EventAction, InsertedNotification, IntegrationFamily,
         NotificationCategory, NotificationDraft, NotificationTone, Requester, TaskRunState,
-        SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession,
+        SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession, APP_CHANNEL_PREFIX,
     },
     storage::{
-        VizierStorage, agent::AgentStorage, history::HistoryStorage,
+        VizierStorage, agent::AgentStorage, app::AppStorage, history::HistoryStorage,
         notification::NotificationStorage, task_run::TaskRunStorage, user::UserStorage,
     },
     transport::{InboxEvent, VizierTransport},
@@ -69,8 +69,13 @@ impl Notifications {
     }
 
     /// Record one notification, best-effort. A row for an agent that no longer exists is
-    /// skipped: this closes the delete/insert race.
+    /// skipped: this closes the delete/insert race. An app's lost driver is about just such an
+    /// agent, so it is recorded all the same.
     pub async fn record(&self, draft: NotificationDraft) {
+        if draft.category == NotificationCategory::AppDriverLost {
+            self.record_all(vec![draft]).await;
+            return;
+        }
         match self.storage.get_agent(&draft.agent_id).await {
             Ok(Some(_)) => {}
             Ok(None) => return,
@@ -249,7 +254,7 @@ impl Notifications {
             NotificationCategory::BackgroundWork,
             tone,
             summary,
-            conversation_href(origin),
+            self.href_of(origin).await,
             script.finished_at.unwrap_or_else(crate::time::now),
         );
         draft.source_session = Some(origin.clone());
@@ -321,6 +326,25 @@ impl Notifications {
         .await;
     }
 
+    /// Where a row about a conversation leads. One whose app was removed opens as an ordinary
+    /// chat with its agent (spec 072 FR-034).
+    async fn href_of(&self, session: &VizierSession) -> String {
+        // A conversation of a removed app, or of an agent that drives the app no longer, opens
+        // in that agent's chat.
+        if let (Some(app_id), Some(topic)) = (session.1.app_id(), &session.2)
+            && match self.storage.get_app(app_id).await {
+                Ok(app) => app.is_none_or(|app| app.driver_agent_id.as_deref() != Some(&session.0)),
+                Err(_) => false,
+            }
+        {
+            return format!(
+                "/{}/chat/{topic}?channel={APP_CHANNEL_PREFIX}{app_id}",
+                session.0
+            );
+        }
+        conversation_href(session)
+    }
+
     /// A WebUI conversation's reply, addressed to the person whose conversation it is: the
     /// session's channel carries their username, which resolves to the id read state uses.
     /// Discord and Telegram conversations never notify: only a WebUI conversation has a
@@ -344,7 +368,7 @@ impl Notifications {
         let Some(audience) = audience else {
             return;
         };
-        let href = conversation_href(session);
+        let href = self.href_of(session).await;
         let mut draft = draft(
             format!("chat:{history_uid}"),
             &session.0,
@@ -364,6 +388,53 @@ impl Notifications {
             _ => None,
         };
         self.record(draft).await;
+    }
+
+    /// The owner of an app whose driver was deleted is told, once per deletion.
+    pub async fn app_driver_lost(
+        &self,
+        app_id: &str,
+        app_name: &str,
+        owner_user_id: &str,
+        agent_id: &str,
+        agent_name: &str,
+        at: Timestamp,
+    ) {
+        let mut row = draft(
+            format!("app_driver_lost:{app_id}:{agent_id}:{}", at.timestamp_millis()),
+            agent_id,
+            NotificationCategory::AppDriverLost,
+            NotificationTone::Failed,
+            text::app_driver_lost(app_name, agent_name),
+            format!("/apps/{app_id}"),
+            at,
+        );
+        row.audience_user_id = Some(owner_user_id.to_string());
+        self.record(row).await;
+    }
+
+    /// A schedule of an app started failing: the owner is told once per episode (FR-031).
+    pub async fn app_schedule_failed(
+        &self,
+        app: &crate::storage::app::AppRecord,
+        schedule: &str,
+        episode: &str,
+        driver: &str,
+        reason: &str,
+        at: Timestamp,
+    ) {
+        let reason: String = reason.chars().take(120).collect();
+        let mut row = draft(
+            format!("app_schedule_failed:{}:{schedule}:{episode}", app.id),
+            driver,
+            NotificationCategory::AppScheduleFailed,
+            NotificationTone::Failed,
+            text::app_schedule_failed(&app.name, schedule, &reason),
+            format!("/apps/{}", app.id),
+            at,
+        );
+        row.audience_user_id = Some(app.owner_user_id.clone());
+        self.record(row).await;
     }
 
     pub async fn agent_ready(&self, agent_id: &str, build_id: &str, name: &str, at: Timestamp) {
@@ -679,6 +750,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_app_reply_links_to_the_app_on_that_conversation() {
+        let (n, conn, _d) = setup();
+        agent(&conn, "a");
+        user(&conn, "u-ana", "ana");
+        let session = VizierSession(
+            "a".into(),
+            VizierChannelId::App("ana".into(), "ap_7Habits".into()),
+            Some("sched-review".into()),
+        );
+        n.chat_replied(&session, "h-app", crate::time::now()).await;
+        let mine = n
+            .storage
+            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
+            .await
+            .unwrap();
+        assert_eq!(mine[0].href, "/apps/ap_7Habits/sched-review");
+        assert_eq!(mine[0].category, NotificationCategory::ChatReply);
+        assert_eq!(mine[0].agent_id, "a");
+    }
+
+    #[tokio::test]
     async fn a_webui_reply_is_addressed_to_its_person_and_a_platform_reply_is_not() {
         let (n, conn, _d) = setup();
         agent(&conn, "a");
@@ -818,6 +910,13 @@ mod tests {
 
 /// The WebUI route of one conversation: a project chat opens its project route.
 fn conversation_href(session: &VizierSession) -> String {
+    // An app conversation opens in the app, on that conversation (spec 072 FR-036).
+    if let Some(app_id) = session.1.app_id() {
+        return match &session.2 {
+            Some(topic) => format!("/apps/{app_id}/{topic}"),
+            None => format!("/apps/{app_id}"),
+        };
+    }
     match (&session.2, session.1.project_id()) {
         (Some(topic), Some(project_id)) => {
             format!("/{}/projects/{}/chat/{}", session.0, project_id, topic)

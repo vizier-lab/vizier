@@ -964,6 +964,8 @@ enum SlugKind<'a> {
     Workspace,
     /// A consultation, by the consulting agent (spec 064).
     Consultation(&'a str),
+    /// An agent app's conversation (spec 072); the id is the app.
+    App(&'a str),
     Discord(&'a str),
     Telegram(&'a str),
     Task(&'a str),
@@ -979,6 +981,8 @@ fn slug_kind(channel: &str) -> SlugKind<'_> {
         SlugKind::Workspace
     } else if let Some(from) = channel.strip_prefix("consultation__") {
         SlugKind::Consultation(from)
+    } else if channel.starts_with(crate::schema::APP_CHANNEL_PREFIX) {
+        SlugKind::App(channel.rsplit_once("__").map_or("", |(_, id)| id))
     } else if channel.starts_with("http__") {
         SlugKind::Http
     } else if let Some(id) = channel.strip_prefix("discord__") {
@@ -1147,7 +1151,7 @@ async fn conversation_exists(
 ) -> bool {
     let found = match slug_kind(channel) {
         SlugKind::Dream(_) => return true,
-        SlugKind::Http | SlugKind::Project(_) => {
+        SlugKind::Http | SlugKind::Project(_) | SlugKind::App(_) => {
             storage
                 .session_detail_exists(agent_id, channel, topic)
                 .await
@@ -1218,6 +1222,7 @@ async fn place_label(
                 None => (title, Some("Project".into())),
             }
         }
+        "app" => (crate::storage::app::app_label(storage, rest).await, Some("App".into())),
         "discord" => (
             names.label(place, || format!("Discord channel {rest}")),
             Some("Discord".into()),
@@ -1271,6 +1276,10 @@ async fn conversation_label(
         SlugKind::Consultation(from) => {
             (format!("Consultation from {from}"), Some("Consultation".into()))
         }
+        SlugKind::App(id) => (
+            with_topic(crate::storage::app::app_label(storage, id).await, title, topic),
+            Some("App".into()),
+        ),
         // `Vizier HQ / #general / <topic>`: the live names, then the topic's title once it has one.
         SlugKind::Discord(id) => (
             with_topic(
@@ -1332,6 +1341,10 @@ async fn conversation_link(
             None => none(NoLinkReason::NoWebPage),
         },
         SlugKind::Workspace => none(NoLinkReason::Deleted),
+        SlugKind::App(id) => match topic {
+            Some(t) => link(UsageLinkKind::Topic, format!("/apps/{id}/{t}")),
+            None => link(UsageLinkKind::Topic, format!("/apps/{id}")),
+        },
         // Opened from the consulted agent's conversation list, which needs edit rights on it;
         // the usage report links nowhere yet (spec 064 US7).
         SlugKind::Consultation(_) => none(NoLinkReason::NoWebPage),

@@ -48,8 +48,14 @@ impl VizierAgent {
         // beside a project session inherits the project section, but it is tool-less.
         let snapshot = self.tools.load_full();
         let project = crate::projects::context::for_turn(&self.deps, &session, &req).await;
+        let app = crate::apps::turn_context(&self.deps, &session).await;
         let mut messages = self
-            .prepare_system_prompts(&snapshot.categories, &session, project.as_deref())
+            .prepare_system_prompts(
+                &snapshot.categories,
+                &session,
+                project.as_deref(),
+                app.as_deref(),
+            )
             .await;
         if let Some(handover) = handover {
             messages.push(checkpoint_context(handover));

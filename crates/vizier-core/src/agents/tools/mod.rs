@@ -159,10 +159,13 @@ pub enum ToolCategory {
     /// Triggers (`specs/071-triggers`): `nothing_to_report` in a trigger run; the tools that read
     /// and manage triggers elsewhere.
     Triggers,
+    /// Building and operating an agent app (`specs/072-agent-apps`). Per-turn only, in the
+    /// app's own conversations and background work.
+    Apps,
 }
 
 impl ToolCategory {
-    pub const ALL: [ToolCategory; 26] = [
+    pub const ALL: [ToolCategory; 27] = [
         Self::Memory,
         Self::Scheduling,
         Self::Agents,
@@ -189,6 +192,7 @@ impl ToolCategory {
         Self::Consultations,
         Self::Sessions,
         Self::Triggers,
+        Self::Apps,
     ];
 
     pub fn name(self) -> &'static str {
@@ -219,6 +223,7 @@ impl ToolCategory {
             Self::Consultations => "consultations",
             Self::Sessions => "sessions",
             Self::Triggers => "triggers",
+            Self::Apps => "apps",
         }
     }
 
@@ -274,6 +279,9 @@ impl ToolCategory {
                 "List your own conversations and start work in one of them, so the answer lands where the person is"
             }
             Self::Triggers => "Triggers that start a run when something happens, and how a trigger run ends",
+            Self::Apps => {
+                "Build and operate the app this conversation belongs to: its page, data, functions and schedules"
+            }
         }
     }
 }
@@ -391,6 +399,9 @@ pub struct ToolContext {
     /// The agent's custom tools for this turn (`specs/061-agent-custom-tools`): the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
+    /// The app this turn works on (`specs/072-agent-apps`): set only in a conversation of an
+    /// app whose driver is this agent, resolved once and shared by the prompt and the app tools.
+    pub app: Option<Arc<crate::apps::AppTurnContext>>,
 }
 
 /// A chat platform's direct message, as its channel reader stamped it.
@@ -476,7 +487,7 @@ pub fn is_interactive_turn(content: &VizierRequestContent, session: &VizierSessi
         VizierRequestContent::SubagentTask(_) | VizierRequestContent::SubagentReply(_) => false,
         // A woken turn (spec 067): the agent started it itself and nobody is waiting on the
         // answer in that conversation, so it may not ask a person a question.
-        VizierRequestContent::Woken(_) => false,
+        VizierRequestContent::Woken(_) | VizierRequestContent::AppScheduled(_) => false,
     };
     somebody_may_answer && session_has_person(session)
 }
@@ -1183,6 +1194,15 @@ impl ToolRouter {
         self.entries(None).await.into_iter().map(|entry| entry.name).collect()
     }
 
+    /// [`Self::all_names`] with the category each is listed under.
+    pub async fn all_tools(&self) -> Vec<(String, String)> {
+        self.entries(None)
+            .await
+            .into_iter()
+            .map(|entry| (entry.name, entry.category))
+            .collect()
+    }
+
     /// The catalogue names of the native and addon tools whose results come from a model.
     pub fn model_backed_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self
@@ -1675,11 +1695,13 @@ impl BaseTools {
             .tool(sessions::ListSessions {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
+                apps: crate::apps::enabled(&deps),
             })
             .tool(sessions::WakeSession {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
                 transport: deps.transport.clone(),
+                apps: crate::apps::enabled(&deps),
             });
 
         user_toolset = user_toolset
@@ -1824,6 +1846,7 @@ pub(crate) mod tests_support {
             interactive: false,
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            app: None,
             project: None,
             detached: false,
             parent_detached_id: None,
@@ -2340,6 +2363,11 @@ mod tests {
             if category == Workspaces {
                 continue;
             }
+            // `apps` likewise has none here: its tools are per-turn contributions of an app's
+            // conversation (`apps::source::AppSource`).
+            if category == Apps {
+                continue;
+            }
             assert!(
                 EXPECTED.iter().any(|(_, c)| *c == category),
                 "{category:?} has no tool"
@@ -2478,13 +2506,14 @@ mod tests {
             .iter()
             .map(|category| category.name())
             .collect();
-        // `triggers` (spec 071) is the last; `sessions` (spec 067) the one before it.
-        assert_eq!(names.last(), Some(&"triggers"));
-        assert_eq!(names[names.len() - 2], "sessions");
-        assert_eq!(names[names.len() - 3], "consultations");
-        assert_eq!(names[names.len() - 4], "ui");
-        assert_eq!(names[names.len() - 5], "custom_tools");
-        assert_eq!(names.len(), 26);
+        // `apps` (spec 072) is the last, after `triggers` (spec 071) and `sessions` (spec 067).
+        assert_eq!(names.last(), Some(&"apps"));
+        assert_eq!(names[names.len() - 2], "triggers");
+        assert_eq!(names[names.len() - 3], "sessions");
+        assert_eq!(names[names.len() - 4], "consultations");
+        assert_eq!(names[names.len() - 5], "ui");
+        assert_eq!(names[names.len() - 6], "custom_tools");
+        assert_eq!(names.len(), 27);
         // `coding` sits before `integrations`, but no agent-wide tool uses it (its tools are
         // per-turn project contributions).
         assert_eq!(names[13], "coding");
@@ -2750,6 +2779,7 @@ mod tests {
             interactive: false,
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            app: None,
             project: None,
             detached: false,
             parent_detached_id: None,

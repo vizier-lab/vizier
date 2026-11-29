@@ -203,6 +203,35 @@ describe('an entity wiki link in the conversation (spec 066)', () => {
     })
 })
 
+describe('a narrow chat beside a page', () => {
+    const asked = [entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } })]
+    const drawAt = (compact: boolean) =>
+        renderToString(
+            <MessageList
+                state={{ ...emptyTopic(session), entries: asked }}
+                agent={{ id: 'oz', name: 'Oz' }}
+                hasOlder={false}
+                loadingOlder={false}
+                onLoadOlder={() => {}}
+                onReact={() => {}}
+                compact={compact}
+            />
+        )
+
+    it('keeps room for the prompt ruler in a wide chat', () => {
+        const html = drawAt(false)
+        expect(html).toContain('md:[--list-pad:56px]')
+        expect(html).toContain('aria-valuetext')
+    })
+
+    it('tightens its sides and leaves the ruler out', () => {
+        const html = drawAt(true)
+        expect(html).toContain('md:[--list-pad:16px]')
+        expect(html).not.toContain('md:[--list-pad:56px]')
+        expect(html).not.toContain('aria-valuetext')
+    })
+})
+
 describe('a turn that ends on a question card', () => {
     const asked: ChatMessage[] = [
         entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'get me ready' } } }),

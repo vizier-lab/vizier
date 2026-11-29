@@ -1,0 +1,159 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import * as chat from '../api/endpoints/chat'
+import type { ChatMessage } from '../api/frames'
+import { useTurns } from './turns'
+
+const connect = vi.hoisted(() => vi.fn())
+const socket = vi.hoisted(() => vi.fn((_agent: string, _topic: string, _frame: object) => true))
+
+vi.mock('../api/endpoints/chat', () => ({
+    CHANNEL: 'vizier-webui',
+    topicDetail: vi.fn(),
+    topicFiles: vi.fn(async () => ({ items: [] })),
+    topicHistory: vi.fn(),
+    topicPrompts: vi.fn(async () => []),
+    topicDetachedScripts: vi.fn(async () => []),
+    topicSubagents: vi.fn(async () => []),
+}))
+vi.mock('../api/endpoints/apps', () => ({ appChannel: (id: string) => `app__${id}` }))
+vi.mock('./connection', () => ({
+    topicKey: (agentId: string, topicId: string) => `${agentId}/${topicId}`,
+    useConnection: { getState: () => ({ open: connect, close: () => {}, send: socket }) },
+}))
+vi.mock('./agents', () => ({ useAgents: { getState: () => ({ refreshHealth: async () => {} }) } }))
+vi.mock('./apps', () => ({ useApps: { getState: () => ({}) } }))
+vi.mock('./session', () => ({ useSession: { getState: () => ({ user: { username: 'me' } }) } }))
+vi.mock('./uiVerify', () => ({ useUiVerify: { getState: () => ({ add: () => {} }) } }))
+vi.mock('../lib/clientTools', () => ({ handleClientCall: vi.fn() }))
+vi.mock('../lib/liveVoice/control', () => ({ forwardLiveVoiceFrame: () => false }))
+
+// One conversation per test: what a person left waiting in one is kept until they come back.
+let tests = 0
+let topic = ''
+
+const asked = (uid: string, text: string, timestamp: string): ChatMessage => ({
+    uid,
+    timestamp,
+    vizier_session: { agent_id: 'oz', channel: 'app__a', topic },
+    content: { Request: { timestamp, user: 'me', content: { chat: text } } },
+})
+
+const server = (thinking: boolean, history: ChatMessage[]) => {
+    vi.mocked(chat.topicDetail).mockResolvedValue({ is_thinking: thinking } as never)
+    vi.mocked(chat.topicHistory).mockResolvedValue(history)
+}
+const open = (channel = 'app__a') => useTurns.getState().open('oz', topic, channel)
+const close = () => useTurns.getState().close('oz', topic)
+const send = (text: string) => useTurns.getState().send('oz', topic, text)
+const waiting = () => useTurns.getState().topics[`oz/${topic}`]?.queued.map((q) => q.text)
+
+const first = asked('r1', 'first', '2026-10-23T10:00:00Z')
+
+/** A message sent while the agent was busy, in a conversation the person then left. */
+async function sendAndLeave(text: string) {
+    server(true, [first])
+    await open()
+    send(text)
+    expect(waiting()).toEqual([text])
+    close()
+}
+
+beforeEach(() => {
+    connect.mockClear()
+    topic = `t${++tests}`
+    useTurns.setState({ topics: {}, meta: {}, prompts: {} })
+})
+
+describe('a message waiting while its conversation is left', () => {
+    it('is still shown waiting on the way back', async () => {
+        await sendAndLeave('second')
+        await open()
+        expect(waiting()).toEqual(['second'])
+    })
+
+    it('survives leaving again before the conversation has loaded', async () => {
+        await sendAndLeave('twice')
+        const loading = open()
+        close()
+        await loading
+        close()
+        await open()
+        expect(waiting()).toEqual(['twice'])
+    })
+
+    // The first message reaches this page only on the way back, stamped a moment before the second.
+    it('is not taken for the message sent just before it', async () => {
+        server(false, [])
+        await open()
+        send('first')
+        send('second')
+        close()
+        server(true, [asked('r1', 'first', new Date().toISOString())])
+        await open()
+        expect(waiting()).toEqual(['second'])
+    })
+
+    // "yes" said twice: the one already on the page is not the one still waiting.
+    it('stays waiting although an earlier message reads the same', async () => {
+        const earlier = asked('r0', 'yes', '2026-10-23T09:00:00Z')
+        server(true, [earlier, first])
+        await open()
+        send('yes')
+        close()
+        await open()
+        expect(waiting()).toEqual(['yes'])
+    })
+
+    it('is history once the server has stored it', async () => {
+        await sendAndLeave('stored')
+        server(true, [first, asked('r2', 'stored', new Date().toISOString())])
+        await open()
+        expect(waiting()).toEqual([])
+    })
+
+    it('is not kept once the conversation is idle', async () => {
+        await sendAndLeave('stopped')
+        server(false, [first])
+        await open()
+        expect(waiting()).toEqual([])
+    })
+
+    it("stays with its own channel's conversation", async () => {
+        await sendAndLeave('mine')
+        await open('app__other')
+        expect(waiting()).toEqual([])
+    })
+})
+
+describe('a conversation left while it loads', () => {
+    it('is not opened behind the person', async () => {
+        server(true, [first])
+        const loading = open()
+        close()
+        await loading
+        expect(waiting()).toBeUndefined()
+        expect(connect).not.toHaveBeenCalled()
+    })
+
+    it('opens on its own channel when it is opened again at once', async () => {
+        server(false, [first])
+        const loading = open()
+        close()
+        await Promise.all([loading, open()])
+        expect(connect.mock.calls.map((call) => call[3])).toEqual(['app__a'])
+    })
+})
+
+describe('a message sent from here', () => {
+    // The server names a refused message by this time.
+    it('is drawn with the time its frame carries', async () => {
+        server(false, [first])
+        await open()
+        let ticks = 0
+        const clock = vi.spyOn(Date.prototype, 'toISOString').mockImplementation(() => `tick-${++ticks}`)
+        send('hello')
+        clock.mockRestore()
+        const drawn = useTurns.getState().topics[`oz/${topic}`]!.entries.at(-1)!
+        expect(drawn.content.Request?.timestamp).toBe((socket.mock.lastCall![2] as { timestamp: string }).timestamp)
+    })
+})

@@ -64,6 +64,8 @@ type Props = {
     busy: boolean
     /** Why it can't send (the agent is down), in place of the placeholder. */
     disabledReason?: string
+    /** The placeholder, in place of "Message <agent> …". */
+    placeholder?: string
     context: { used: number; window: number; detail?: string } | null
     onSend: (
         text: string,
@@ -109,6 +111,7 @@ export function Composer({
     call,
     busy,
     disabledReason,
+    placeholder,
     context,
     onSend,
     onSendAudio,
@@ -484,6 +487,7 @@ export function Composer({
                 hint={busy && !mobile && !voice ? <BusyHint /> : undefined}
                 onStop={onStop}
                 disabledReason={disabledReason}
+                placeholder={placeholder}
                 skills={skills}
                 context={tokens ?? undefined}
                 tokenText={

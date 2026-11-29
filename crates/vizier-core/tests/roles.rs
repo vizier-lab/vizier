@@ -42,6 +42,7 @@ async fn start(
         config: VizierConfig::with_workspace(dir.path().to_path_buf()),
         roles,
         gate,
+        apps: false,
     })
     .await
     .unwrap()
@@ -141,4 +142,17 @@ async fn a_channels_only_runtime_runs_the_readers_and_asks_the_gate() {
         "the readers ask the gate before running any reader"
     );
     runtime.shutdown().await.unwrap();
+}
+
+/// Apps need the SQLite backend: a host that turns them on for PostgreSQL is refused at startup
+/// (spec 072 research D3), before anything is opened.
+#[cfg(feature = "subapp")]
+#[tokio::test]
+async fn apps_refuse_postgresql() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
+    config.storage = serde_json::from_value(serde_json::json!({ "type": "postgres" })).unwrap();
+    let options = RuntimeOptions { config, apps: true, ..Default::default() };
+    let Err(error) = VizierRuntime::start(options).await else { panic!("it started") };
+    assert!(error.0.contains("apps need the SQLite backend"), "{}", error.0);
 }

@@ -4,6 +4,7 @@
 // plus the `Recall` entry, the `session_file` frame, and the live voice frames of
 // specs/055-live-voice.
 
+import { parseAppFrame, type AppEvent } from '../lib/apps/events'
 import { decodeServerFrame, type ServerFrame } from '../lib/liveVoice/frames'
 
 
@@ -133,6 +134,8 @@ export type VizierRequestContent =
   // A turn the agent started in this conversation itself (spec 067): the work it was given,
   // and the agent's own doing — not a message from a person.
   | { woken: string }
+  // An app's schedule asking its driver (spec 072), in the schedule's own conversation.
+  | { app_scheduled: { schedule: string; instruction: string } }
 
 export interface ClientEventContent {
   text: string
@@ -308,6 +311,8 @@ export interface VizierRequestMessage {
   mid_turn?: boolean
   // Set by the server only: said in a live voice call (spec 055).
   spoken?: boolean
+  // Set by the server only: an app's page sent it for the person (spec 072).
+  app_origin?: { app_id: string; version: number }
   // Set by the server only, for a Discord or Telegram sender: whether their account is connected
   // to the Vizier user named in `user` (spec 069). Absent for every other request.
   verified?: boolean | null
@@ -577,7 +582,7 @@ export interface ClientToolCancelledFrame {
 }
 
 export interface ClientErrorFrame {
-  client_error: { code: string; message: string; call_id?: string; tool?: string; rule?: string; set_id?: string; question_id?: string }
+  client_error: { code: string; message: string; call_id?: string; tool?: string; rule?: string; set_id?: string; question_id?: string; request_timestamp?: string }
 }
 
 export type ClientFrame =
@@ -666,6 +671,7 @@ export type Frame =
     | { kind: 'ui_page_verified'; pageId: string; version: number; verification: unknown }
     | { kind: 'ui_page_state'; pageId: string; state: unknown; stateSeq: number }
     | { kind: 'ui_verify'; requestId: string; pageId: string; version: number; observeMs: number }
+    | { kind: 'app'; event: AppEvent }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
@@ -681,6 +687,8 @@ const CLIENT_KEYS = [
 /** Tells a parsed socket message apart by its top-level key; anything else is a response. */
 export function classifyFrame(raw: unknown): Frame | null {
     if (!isObj(raw)) return null
+    const app = parseAppFrame(raw)
+    if (app) return { kind: 'app', event: app }
     if ('detached_script' in raw) return { kind: 'detached_script', script: raw.detached_script as DetachedScriptSnapshot }
     if ('subagent' in raw && isObj(raw.subagent)) return { kind: 'subagent', worker: raw.subagent as unknown as SubagentSnapshot }
     if ('history_entry' in raw) return { kind: 'history_entry', entry: raw.history_entry as ChatMessage }

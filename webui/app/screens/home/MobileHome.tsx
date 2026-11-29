@@ -1,11 +1,14 @@
-import { AgentRow, SectionHeading } from '@vizier/design'
+import { AgentRow, AppRow, SectionHeading } from '@vizier/design'
 import { useLocation, useNavigate } from 'react-router'
 import { agentState, type Agent, type AgentHealth } from '../../api/endpoints/agents'
 import { assetSrc } from '../../lib/fileUrls'
 import { relativeTime } from '../../lib/format'
+import { useApps } from '../../stores/apps'
+import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useSession } from '../../stores/session'
 import { withNewAgent } from '../agents/NewAgentDialog'
+import { appDetail, useRailList } from '../shell/useRailList'
 
 type Props = {
     agents: Agent[]
@@ -19,8 +22,9 @@ function detailOf(h?: AgentHealth): string | undefined {
 }
 
 /**
- * Home on a phone (spec 056): the agents, with its + on the side.
- * No greeting and no activity panel, and no borders: the agent the person was last on is marked.
+ * Home on a phone (spec 056): the agents, then the person's apps, each in the rail's order among
+ * them (spec 072), with + for a new agent and for a new app on the side. No greeting and no
+ * activity panel, and no borders: the agent the person was last on is marked.
  */
 export function MobileHome({ agents, health }: Props) {
     const navigate = useNavigate()
@@ -28,7 +32,9 @@ export function MobileHome({ agents, health }: Props) {
     const can = useSession((s) => s.can)
     const lastAgent = useNav((s) => s.lastAgent)
     const mayAgent = can('all_agents:create')
-    const sorted = [...agents].sort((a, b) => a.name.localeCompare(b.name))
+    const appsOn = useCapabilities((s) => s.apps)
+    const nameApp = useApps((s) => s.name)
+    const { agents: agentRows, apps: appRows } = useRailList(agents)
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-20 overflow-y-auto px-12 pt-8 pb-24">
@@ -39,20 +45,37 @@ export function MobileHome({ agents, health }: Props) {
                     onAdd={mayAgent ? () => navigate(withNewAgent(`${pathname}${search}`)) : undefined}
                     addLabel="New agent"
                 />
-                {sorted.map((a) => (
+                {agentRows.map((entry) => (
                     <AgentRow
-                        key={a.agent_id}
-                        agentId={a.agent_id}
-                        name={a.name}
-                        imageSrc={assetSrc(a.avatar_url)}
-                        state={agentState(health[a.agent_id])}
-                        detail={detailOf(health[a.agent_id])}
-                        selected={a.agent_id === lastAgent}
+                        key={`agent:${entry.id}`}
+                        agentId={entry.id}
+                        name={entry.agent.name}
+                        imageSrc={assetSrc(entry.agent.avatar_url)}
+                        state={agentState(health[entry.id])}
+                        detail={detailOf(health[entry.id])}
+                        selected={entry.id === lastAgent}
                         className="rounded-lg"
-                        href={`/${a.agent_id}/chat`}
+                        href={`/${entry.id}/chat`}
                     />
                 ))}
             </section>
+            {appsOn && (
+                <section aria-label="Apps" className="flex flex-col gap-2">
+                    <SectionHeading label="Apps" className="px-4" onAdd={() => nameApp({ title: '' })} addLabel="New app" />
+                    {appRows.map((entry) => (
+                        <AppRow
+                            key={`app:${entry.id}`}
+                            name={entry.app.name}
+                            icon={entry.app.icon}
+                            detail={appDetail(entry.app)}
+                            noDriver={!entry.app.driver}
+                            count={entry.count}
+                            className="rounded-lg"
+                            href={`/apps/${entry.id}`}
+                        />
+                    ))}
+                </section>
+            )}
         </div>
     )
 }

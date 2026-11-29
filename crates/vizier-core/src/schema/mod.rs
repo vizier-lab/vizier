@@ -43,6 +43,7 @@ pub use detached::{
     DetachedScriptState, new_detached_id,
 };
 pub use commands::{
+    AppCall, AppCallOutcome, AppCaller,
     AgentCommand, AgentCommandResult, AgentHealthStatus, AgentModelInfo, AgentRunState,
     AgentSummary, ChannelHealth, ChannelPlatform, ChannelState, CommandRequest, CommandResponse,
     MemoryOpRequest, MemoryOpResponse,
@@ -78,6 +79,8 @@ pub use provider::{
     ProviderEntry,
 };
 pub use request::{
+    AppOrigin,
+    AppScheduledAsk,
     AttachmentResolver, ClientEvent, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
     ReactionAction, ReactionEntry, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
@@ -91,8 +94,8 @@ pub use revision::{
 pub use secret::{AgentSecretEvent, SecretAction};
 pub use sso::{SsoSession, SsoSessionSecret, SsoSessionState};
 pub use session::{
-    AgentId, DreamStage, DreamStatus, TOPIC_ID_LEN, TopicId, VizierChannelId, VizierSession,
-    VizierSessionDetail,
+    APP_CHANNEL_PREFIX, APP_ID_PREFIX, AgentId, DreamStage, DreamStatus, TOPIC_ID_LEN, TopicId,
+    VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
 };
 pub use session_file::SessionFileRecord;
 pub use storage::{

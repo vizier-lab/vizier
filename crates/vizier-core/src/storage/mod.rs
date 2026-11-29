@@ -48,6 +48,7 @@ use crate::{
 };
 
 pub mod agent;
+pub mod app;
 pub mod artifact;
 pub mod detached_script;
 pub mod subagent;
@@ -164,6 +165,7 @@ where
         + PlatformLinkStorage
         + ProjectStorage
         + share::ShareStorage
+        + app::AppStorage
         + QuestionStorage
         + SensitiveAskStorage
         + FenceStorage,

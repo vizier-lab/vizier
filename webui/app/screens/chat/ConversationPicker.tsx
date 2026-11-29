@@ -20,7 +20,7 @@ import {
     type ConversationPage,
 } from '../../api/endpoints/conversations'
 import { count } from '../../lib/format'
-import { conversationTitle, rowTime, sections } from '../../lib/conversations'
+import { conversationTitle, isCurrentConversation, rowTime, sections } from '../../lib/conversations'
 
 type Props = {
     agentId: string
@@ -113,9 +113,7 @@ export function ConversationPicker({
     const remaining = Math.max(0, total - items.length)
     const key = (c: ConversationItem) => `${c.channel}#${c.latest_topic}`
     const isCurrent = (c: ConversationItem) =>
-        current?.channel
-            ? c.channel === current.channel
-            : c.kind === 'webui' && c.latest_topic === current?.topic
+        !!current && isCurrentConversation(c, current)
 
     return (
         <Picker<ConversationItem>

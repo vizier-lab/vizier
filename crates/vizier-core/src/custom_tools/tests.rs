@@ -27,6 +27,7 @@ fn env(actor: CustomToolActor) -> Env<'static> {
         names: Some(ToolNames {
             names: vec!["memory_search".into(), "memory_read".into(), "current_time".into()],
             model_backed: vec![],
+            ..Default::default()
         }),
         runner: None,
         reserved: vec!["brave_search".into()],

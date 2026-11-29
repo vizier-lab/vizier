@@ -2,12 +2,12 @@ import type { HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
-export type SigilSize = "sm" | "md" | "rail" | "lg" | "xl";
+export type SigilSize = "xs" | "sm" | "md" | "rail" | "lg" | "xl";
 
 export type SigilProps = {
   /** The agent id the pattern is drawn from. */
   agentId: string;
-  /** sm 22 (chat), md 34 (switcher, cards), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
+  /** xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
   size?: SigilSize;
   /** Turns the signal dot emerald while the agent is live. */
   live?: boolean;
@@ -19,6 +19,7 @@ export type SigilProps = {
 
 // Outer box, inner grid and corner radius in px, from the drawn Sm and Md.
 const SIZES: Record<SigilSize, { box: number; grid: number; radius: number }> = {
+  xs: { box: 14, grid: 10, radius: 4 },
   sm: { box: 22, grid: 16, radius: 6 },
   md: { box: 34, grid: 25, radius: 7.5 },
   rail: { box: 42, grid: 31, radius: 9 },

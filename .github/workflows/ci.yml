@@ -120,6 +120,12 @@ jobs:
             utoipa:
               - 'crates/vizier-core/src/schema/**'
               - 'crates/vizier-core/src/service/**'
+            subapp:
+              - 'crates/vizier-core/src/apps/**'
+              - 'crates/vizier-core/src/agents/**'
+              - 'crates/vizier-core/src/schema/**'
+              - 'crates/vizier-core/src/service/**'
+              - 'crates/vizier-core/src/storage/**'
             # The WebUI and the component library it is built on, in this repository since they
             # stopped being submodules. A change to either runs the `web` job.
             web:
@@ -150,6 +156,7 @@ jobs:
           FLAG_addon_documents: ${{ steps.filter.outputs.addon-documents }}
           FLAG_telemetry: ${{ steps.filter.outputs.telemetry }}
           FLAG_utoipa: ${{ steps.filter.outputs.utoipa }}
+          FLAG_subapp: ${{ steps.filter.outputs.subapp }}
           WEB: ${{ steps.filter.outputs.web }}
         run: |
           set -euo pipefail
@@ -167,7 +174,7 @@ jobs:
           # One matrix entry per flag, each built and tested alone. Keep in step with the
           # [features] table of crates/vizier-core/Cargo.toml (the policy job checks `full`).
           flags=()
-          for name in channel-discord channel-telegram provider-media addon-docker addon-documents telemetry utoipa; do
+          for name in channel-discord channel-telegram provider-media addon-docker addon-documents telemetry utoipa subapp; do
             var="FLAG_${name//-/_}"
             if [ "$full" = true ] || [ "${!var}" = true ]; then flags+=("\"$name\""); fi
           done

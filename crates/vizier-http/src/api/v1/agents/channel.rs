@@ -37,6 +37,7 @@ use crate::{models::{self, response::{APIResponse, api_response, err_response}},
 use super::{respond, svc};
 use vizier_core::service::topics;
 use vizier_core::access::Caller;
+use vizier_core::apps::manifest::{PAGE_TOOL_CATEGORY, page_tool_declarations};
 use vizier_core::utils::rate_limit::RateLimiter;
 use vizier_core::artifacts::access as ArtifactsAccess;
 use crate::models::page::Page;
@@ -703,6 +704,49 @@ pub(crate) async fn ui_page_state(
     Ok(())
 }
 
+/// The state of an app's own page (spec 072): one value per app, kept in the app database, with
+/// the checks and the rate of a page's state. The socket was opened by the app's owner.
+pub(crate) async fn app_page_state(
+    apps: &vizier_core::apps::Apps,
+    transport: &VizierTransport,
+    session: &VizierSession,
+    limits: &ClientLimits,
+    payload: &serde_json::Value,
+) -> Result<(), serde_json::Value> {
+    use vizier_core::apps::database::StateSaved;
+
+    let app_id = payload.get("page_id").and_then(|id| id.as_str()).unwrap_or_default();
+    let state = payload.get("state").cloned().unwrap_or(serde_json::Value::Null);
+    let expected_seq = payload.get("expected_seq").and_then(|seq| seq.as_u64());
+    if json_len(&state) > MAX_STATE_BYTES {
+        return Err(client_error(
+            "state_too_large",
+            Some(app_id),
+            format!("state is larger than {MAX_STATE_BYTES} bytes"),
+        ));
+    }
+    if !limits.state_saves.check(&format!("page:{app_id}")) {
+        return Err(client_error("rate_limited", Some(app_id), "too many state saves for this page; try again shortly"));
+    }
+    let state_seq = match apps.save_state(app_id, state.clone(), expected_seq).await {
+        Ok(StateSaved::Saved(seq)) => seq,
+        Ok(StateSaved::Stale(latest)) => {
+            let mut error = client_error("state_stale", Some(app_id), "the page's state changed meanwhile");
+            error["client_error"]["state_seq"] = serde_json::json!(latest);
+            return Err(error);
+        }
+        Err(err) => {
+            tracing::warn!(app_id, "failed to save the app page's state: {err}");
+            return Err(client_error("state_not_saved", Some(app_id), "state not saved"));
+        }
+    };
+    transport.publish_session_event(SessionEvent {
+        session: session.clone(),
+        frame: SessionFrame::UiPageState { page_id: app_id.to_string(), state, state_seq },
+    });
+    Ok(())
+}
+
 /// Check a client event (protocol §5) and drop a `source_call_id` that is not a client tool
 /// call in this conversation. `Err` is the `client_error` frame refusing it.
 pub(crate) async fn check_client_event(
@@ -746,10 +790,18 @@ pub(crate) async fn check_client_event(
     // Spec 063: an event from a page names it only when the page is in this conversation and
     // has that version; a page and a source call never come together.
     if let Some(page) = &event.page {
-        use vizier_core::storage::ui_page::UiPageStorage;
-        let here = match storage.get_ui_page(&page.page_id).await {
-            Ok(Some(record)) => record.session == *session && (1..=record.latest_version).contains(&page.version),
-            _ => false,
+        use vizier_core::storage::{app::AppStorage, ui_page::UiPageStorage};
+        // An app conversation's page is the app itself (spec 072).
+        let here = if session.1.app_id() == Some(page.page_id.as_str()) {
+            matches!(
+                storage.get_app(&page.page_id).await,
+                Ok(Some(app)) if (1..=app.latest_version).contains(&page.version)
+            )
+        } else {
+            match storage.get_ui_page(&page.page_id).await {
+                Ok(Some(record)) => record.session == *session && (1..=record.latest_version).contains(&page.version),
+                _ => false,
+            }
         };
         if !here || event.source_call_id.is_some() {
             event.page = None;
@@ -822,6 +874,22 @@ pub(crate) fn bind_client_tools(
     declare::validate(&tools, &categories).map_err(|err| err.frame())?;
     request.client = Some(connections.bind(connection, tools, categories));
     Ok(())
+}
+
+/// On an app's conversation, keep only the tools its running version's manifest declares, as
+/// the manifest declares them, so nothing else a client names reaches the driver (spec 072
+/// FR-033). `manifest` is empty when the agent no longer drives the app.
+pub(crate) fn keep_app_tools(
+    request: &mut VizierRequest,
+    manifest: &[vizier_core::apps::manifest::PageTool],
+) {
+    let asked: Vec<String> = std::mem::take(&mut request.client_tools)
+        .into_iter()
+        .filter(|tool| tool.category.as_deref() == Some(PAGE_TOOL_CATEGORY))
+        .map(|tool| tool.name)
+        .collect();
+    (request.client_tools, request.client_categories) =
+        page_tool_declarations(manifest.iter().filter(|tool| asked.contains(&tool.name)));
 }
 
 /// The turn a submitted question answer starts, with what the socket's own request said about

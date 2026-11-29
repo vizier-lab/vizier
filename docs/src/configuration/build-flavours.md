@@ -18,11 +18,12 @@ never changes the API shape, it only adds or removes a capability.
 | `addon-documents` | The Office addon (PDF, Word, Excel) | `pdf-extract`, `docx-rs`, `calamine`, `rust_xlsxwriter`, `ironcalc` | `addon/documents` |
 | `utoipa` | OpenAPI schemas on the API types | `utoipa` | `utoipa` |
 | `telemetry` | OpenTelemetry trace export | `opentelemetry`, `tracing-opentelemetry` | `telemetry` |
+| `subapp` | Agent apps, in the desktop app only | none | `subapp` |
 | `full` | Every flag above | | |
 
 The capability names are served to the WebUI by the Fleet work ([#173](https://github.com/vizier-lab/vizier/issues/173)); the table gives the names they will carry. Cargo does not allow `/` in a feature name, so the flag is `addon-docker` and the runtime
 capability name is `addon/docker`: the first `-` after the group (`channel`, `addon`, `provider`,
-`gateway`, `role`) becomes `/`. `utoipa` and `telemetry` belong to no group and keep their names.
+`gateway`, `role`) becomes `/`. `utoipa`, `telemetry` and `subapp` belong to no group and keep their names.
 Names are grouped as `channel-*`, `addon-*`, `provider-*`, `gateway-*`, `bus-nats` and `role-*`.
 
 `default = []` for `vizier-core`, so an app that embeds the engine pays only for what it asks for.

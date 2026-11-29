@@ -27,6 +27,17 @@ fn marks(agents: &[String]) -> String {
     vec!["?"; agents.len()].join(", ")
 }
 
+/// Which rows an agent list admits, as a condition on the table named by `prefix` (`n.` or
+/// empty): those of the listed agents, and the ones that outlive their agent. A deleted driver's
+/// app (spec 072) still tells its owner, whom the row's audience limits it to.
+fn admitted(prefix: &str, agents: &[String]) -> String {
+    let marks = if agents.is_empty() { "NULL".to_string() } else { marks(agents) };
+    format!(
+        "({prefix}agent_id IN ({marks}) OR ({prefix}category = 'app_driver_lost' \
+         AND {prefix}audience_user_id IS NOT NULL))"
+    )
+}
+
 /// Delete an agent's notifications; their read rows cascade.
 pub(super) fn delete_agent_notifications(conn: &Connection, agent_id: &str) -> Result<()> {
     conn.execute(
@@ -67,7 +78,8 @@ impl NotificationStorage for SqlStorage {
                     |row| row.get(0),
                 )
                 .ok();
-            if exists.is_none() {
+            // A lost driver is about an agent that is gone, so it is kept all the same.
+            if exists.is_none() && draft.category != NotificationCategory::AppDriverLost {
                 continue;
             }
             let source_session = draft
@@ -135,9 +147,6 @@ impl NotificationStorage for SqlStorage {
         before: Option<(Timestamp, i64)>,
         limit: usize,
     ) -> Result<Vec<NotificationItem>> {
-        if agents.is_empty() {
-            return Ok(vec![]);
-        }
         let mut sql = format!(
             "SELECT n.id, n.agent_id, n.category, n.tone, n.summary, n.href, n.created_at, \
                     (r.notification_id IS NOT NULL) AS read, \
@@ -145,9 +154,9 @@ impl NotificationStorage for SqlStorage {
              FROM notification n \
              LEFT JOIN notification_read r \
                ON r.notification_id = n.id AND r.user_id = ? \
-             WHERE n.agent_id IN ({}) AND n.created_at >= ? \
+             WHERE {} AND n.created_at >= ? \
                AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?)",
-            marks(agents),
+            admitted("n.", agents),
         );
         match filter {
             NotificationFilter::All => {}
@@ -229,18 +238,15 @@ impl NotificationStorage for SqlStorage {
         user_id: &str,
         agents: &[String],
     ) -> Result<NotificationCounts> {
-        if agents.is_empty() {
-            return Ok(NotificationCounts::default());
-        }
         let sql = format!(
             "SELECT COUNT(*), \
                     COALESCE(SUM(CASE WHEN r.notification_id IS NULL THEN 1 ELSE 0 END), 0) \
              FROM notification n \
              LEFT JOIN notification_read r \
                ON r.notification_id = n.id AND r.user_id = ? \
-             WHERE n.agent_id IN ({}) AND n.created_at >= ? \
+             WHERE {} AND n.created_at >= ? \
                AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?)",
-            marks(agents),
+            admitted("n.", agents),
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(user_id.to_string())];
         params.extend(agents.iter().map(|a| Box::new(a.clone()) as Box<dyn ToSql>));
@@ -262,14 +268,11 @@ impl NotificationStorage for SqlStorage {
     }
 
     async fn latest_notification_id(&self, user_id: &str, agents: &[String]) -> Result<i64> {
-        if agents.is_empty() {
-            return Ok(0);
-        }
         let sql = format!(
             "SELECT COALESCE(MAX(n.id), 0) FROM notification n \
-             WHERE n.agent_id IN ({}) AND n.created_at >= ? \
+             WHERE {} AND n.created_at >= ? \
                AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?)",
-            marks(agents),
+            admitted("n.", agents),
         );
         let mut params: Vec<Box<dyn ToSql>> = agents
             .iter()
@@ -290,15 +293,12 @@ impl NotificationStorage for SqlStorage {
         at: Timestamp,
         agents: &[String],
     ) -> Result<bool> {
-        if agents.is_empty() {
-            return Ok(false);
-        }
         let conn = self.conn.lock()?;
         let sql = format!(
             "SELECT 1 FROM notification \
-             WHERE id = ? AND agent_id IN ({}) AND created_at >= ? \
+             WHERE id = ? AND {} AND created_at >= ? \
                AND (audience_user_id IS NULL OR audience_user_id = ?) AND (author IS NULL OR author <> ?)",
-            marks(agents)
+            admitted("", agents)
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![Box::new(notification_id)];
         params.extend(agents.iter().map(|a| Box::new(a.clone()) as Box<dyn ToSql>));
@@ -333,16 +333,13 @@ impl NotificationStorage for SqlStorage {
         at: Timestamp,
         agents: &[String],
     ) -> Result<u64> {
-        if agents.is_empty() {
-            return Ok(0);
-        }
         let sql = format!(
             "INSERT INTO notification_read (user_id, notification_id, read_at) \
              SELECT CAST(? AS TEXT), n.id, CAST(? AS BIGINT) FROM notification n \
-             WHERE n.agent_id IN ({}) AND n.created_at >= ? \
+             WHERE {} AND n.created_at >= ? \
                AND (n.audience_user_id IS NULL OR n.audience_user_id = ?) AND (n.author IS NULL OR n.author <> ?) \
              ON CONFLICT DO NOTHING",
-            marks(agents)
+            admitted("n.", agents)
         );
         let mut params: Vec<Box<dyn ToSql>> = vec![
             Box::new(user_id.to_string()),
@@ -428,7 +425,8 @@ impl NotificationStorage for SqlStorage {
         let deleted = conn.execute(
             "DELETE FROM notification \
              WHERE agent_id NOT IN (SELECT agent_id FROM agent_config) \
-               AND agent_id NOT LIKE 'workspace:%'",
+               AND agent_id NOT LIKE 'workspace:%' \
+               AND category <> 'app_driver_lost'",
             [],
         )?;
         Ok(deleted)

@@ -22,6 +22,7 @@ use crate::{
                 context::{context_md, context_md_with, with_context},
                 identity::identity_md,
                 init_workspace,
+                app::{app_md, app_state_md},
                 project::{project_md, project_state_md},
                 reactions::reaction_digest,
                 sandbox::sandbox_md,
@@ -256,6 +257,78 @@ impl VizierAgent {
         layer
     }
 
+    /// What an app's function, called with no turn, needs from its driver (spec 072).
+    #[cfg(feature = "subapp")]
+    pub(crate) fn dependencies(&self) -> &VizierDependencies {
+        &self.deps
+    }
+
+    #[cfg(feature = "subapp")]
+    pub(crate) fn agent_id(&self) -> &str {
+        &self.agent_id
+    }
+
+    /// The tools a call made now runs with.
+    #[cfg(feature = "subapp")]
+    pub(crate) fn tool_snapshot(&self) -> Arc<VizierTools> {
+        self.tools.load_full()
+    }
+
+    #[cfg(feature = "subapp")]
+    pub(crate) fn tool_timeout(&self) -> std::time::Duration {
+        *self.config.tools.timeout
+    }
+
+    /// The context of an app function that no turn calls: nobody to ask, no tab, no history,
+    /// and the app it works on.
+    #[cfg(feature = "subapp")]
+    pub(crate) async fn app_call_context(
+        &self,
+        session: VizierSession,
+        app: Arc<crate::apps::AppTurnContext>,
+    ) -> ToolContext {
+        let router = &self.tools.load().router.clone();
+        let categories = self
+            .deps
+            .custom_tools
+            .turn_categories(&session.0, router)
+            .await;
+        ToolContext {
+            session,
+            pending_attachments: Arc::new(Mutex::new(vec![])),
+            hooks: None,
+            background_depth: 0,
+            subagent_depth: 0,
+            consultation_chain: vec![],
+            loaded_images: Default::default(),
+            deadline: None,
+            client: None,
+            questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
+            interactive: false,
+            secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
+            dream_sources: vec![],
+            project: None,
+            detached: false,
+            parent_detached_id: None,
+            direct_message: None,
+            custom: crate::custom_tools::CustomTurn {
+                tools: Some(self.deps.custom_tools.clone()),
+                categories: Arc::new(categories),
+                ..Default::default()
+            },
+            app: Some(app),
+        }
+    }
+
+    /// Publish what the agent can call, for the gateway to check a person's edits and an app's
+    /// requirements against without asking a turn (specs 061 and 072).
+    pub async fn publish_tool_names(&self) {
+        let router = self.tools.load().router.clone();
+        let names = crate::custom_tools::ToolNames::of_router(&router).await;
+        crate::agents::views::Publisher::new(&self.transport)
+            .publish_tool_names(&self.agent_id, &names);
+    }
+
     /// Re-read the agent's integrations and swap in tools composed from them, for the next
     /// turn to pick up; turns already running keep their snapshot (contracts/runtime.md G1–G3).
     /// A refresh that fails keeps the previous tools.
@@ -297,6 +370,9 @@ impl VizierAgent {
         self.tools
             .store(Arc::new(compose(&self.base, Arc::new(layer))));
         tracing::debug!(agent_id = %self.agent_id, "integration tools refreshed");
+        // Every start and every change of what the agent can call passes through here.
+        drop(_guard);
+        self.publish_tool_names().await;
     }
 
     /// Run one monitor check (`specs/071-triggers` research R1): the script with its saved state
@@ -335,6 +411,7 @@ impl VizierAgent {
                 tools: Some(self.deps.custom_tools.clone()),
                 ..Default::default()
             },
+            app: None,
         };
         let limits = crate::sandbox::SandboxLimits { timeout, tools_enabled: true };
         let input = serde_json::json!({ "state": check.state });
@@ -545,6 +622,7 @@ impl VizierAgent {
         categories: &[CategorySummary],
         session: &VizierSession,
         project: Option<&crate::projects::context::ProjectTurnContext>,
+        app: Option<&crate::apps::AppTurnContext>,
     ) -> Vec<Message> {
         init_workspace(self.workspace.clone());
 
@@ -560,6 +638,7 @@ impl VizierAgent {
             owner: self.owner_block().await,
             identity: self.identity_block().await,
             project: project.map(project_md),
+            app: app.map(app_md),
             documents: self.config.documents.clone(),
             consulting: self.consulting_agent(session).await,
         };
@@ -643,6 +722,8 @@ impl VizierAgent {
             vizier.channel.id = tracing::field::Empty,
             vizier.topic = session.2.as_deref(),
             vizier.http.user = tracing::field::Empty,
+            vizier.app.id = tracing::field::Empty,
+            vizier.app.version = tracing::field::Empty,
             vizier.task.slug = tracing::field::Empty,
             vizier.trigger.slug = tracing::field::Empty,
             vizier.inter_agent.participants = tracing::field::Empty,
@@ -841,6 +922,12 @@ impl VizierAgent {
         // The project belongs to this turn only: resolved once, shared by the prompt prefix and
         // the workspace shell. Every non-project session resolves to `None`.
         let project = crate::projects::context::for_turn(&self.deps, &session, &req).await;
+        // The app of an app conversation this agent drives (spec 072), resolved once too.
+        let app = crate::apps::turn_context(&self.deps, &session).await;
+        if let Some(app) = &app {
+            let span = tracing::Span::current();
+            span.record("vizier.app.version", app.app.current_version);
+        }
         // Whether anybody can answer this turn, decided from the request kind and the
         // conversation before anything is offered (`specs/042-agent-asking-question` R2). It is
         // built before the client tools because naming them reads the turn's catalogue, and the
@@ -861,6 +948,7 @@ impl VizierAgent {
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             project: project.clone(),
+            app: app.clone(),
             detached: false,
             // A sub-agent turn a detached script started: a script it detaches records that
             // script as its parent (spec 058).
@@ -882,10 +970,7 @@ impl VizierAgent {
             let publisher = crate::agents::views::Publisher::new(&self.transport);
             let agent_id = session.0.clone();
             tokio::spawn(async move {
-                let names = crate::custom_tools::ToolNames {
-                    names: router.all_names().await,
-                    model_backed: router.model_backed_names(),
-                };
+                let names = crate::custom_tools::ToolNames::of_router(&router).await;
                 publisher.publish_tool_names(&agent_id, &names);
             });
         }
@@ -923,6 +1008,7 @@ impl VizierAgent {
                 &turn_categories(&tools.categories, &tools.router, &ctx),
                 &session,
                 project.as_deref(),
+                app.as_deref(),
             )
             .await;
 
@@ -1024,10 +1110,12 @@ impl VizierAgent {
             session.clone(),
             crate::agents::steps::entries_for(&progress).len(),
         );
+        // Volatile facts of a project or an app (never both) ride next to the request.
         let project_state = project
             .as_deref()
             .map(project_state_md)
-            .map(|state| state.to_string());
+            .map(|state| state.to_string())
+            .or_else(|| ctx.app.as_deref().map(app_state_md));
         let mentions = if project.is_some() {
             crate::projects::mentions::section(&ctx, &req.mentions)
         } else {
@@ -1970,6 +2058,7 @@ impl VizierAgent {
                 &turn_categories(&tools.categories, &tools.router, ctx),
                 &ctx.session,
                 ctx.project.as_deref(),
+                ctx.app.as_deref(),
             )
             .await,
         );
@@ -1991,6 +2080,20 @@ impl VizierAgent {
         session: &VizierSession,
         attachment: &VizierAttachment,
     ) -> Result<String> {
+        // A file the conversation already holds (one an app's page added and then sent, spec
+        // 072) is that file: it is not stored a second time.
+        if let VizierAttachmentContent::Local(url) = &attachment.content
+            && let Some(id) = url.strip_prefix("/api/v1/files/")
+            && let Some(held) = self
+                .storage
+                .list_session_files(session)
+                .await
+                .map_err(|e| anyhow::anyhow!(e))?
+                .into_iter()
+                .find(|file| file.file_id == id)
+        {
+            return Ok(held.filename);
+        }
         let content = self
             .transport
             .send_file_resolve(attachment.clone())
@@ -2169,6 +2272,7 @@ impl VizierAgent {
             dream_sources,
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             project: None,
+            app: None,
             detached: false,
             parent_detached_id: None,
             custom: crate::custom_tools::CustomTurn {
@@ -2183,6 +2287,7 @@ impl VizierAgent {
             .prepare_system_prompts(
                 &turn_categories(&snapshot.categories, &snapshot.router, &ctx),
                 &ctx.session,
+                None,
                 None,
             )
             .await;
@@ -2924,6 +3029,12 @@ fn record_channel(span: &tracing::Span, channel: &crate::schema::VizierChannelId
             span.record("vizier.channel.id", from.as_str());
             "consultation"
         }
+        VizierChannelId::App(user, id) => {
+            span.record("vizier.http.user", user.as_str());
+            span.record("vizier.app.id", id.as_str());
+            span.record("vizier.channel.id", id.as_str());
+            "app"
+        }
         VizierChannelId::Task(slug, _) => {
             span.record("vizier.task.slug", slug.as_str());
             "task"
@@ -3266,6 +3377,8 @@ struct PromptParts {
     owner: Option<String>,
     identity: String,
     project: Option<String>,
+    /// An app conversation's section (spec 072); `None` otherwise.
+    app: Option<String>,
     documents: Vec<String>,
     /// A consultation's consulting agent, `(name, id)` (spec 064); `None` otherwise.
     consulting: Option<(String, String)>,
@@ -3286,6 +3399,7 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
         owner,
         identity,
         project,
+        app,
         documents,
         consulting,
     } = parts;
@@ -3314,6 +3428,7 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
     // After the identity block and before configured documents (FR-015/FR-016): project
     // identity is stable across a project session's turns, and no other session kind gets it.
     res.extend(project);
+    res.extend(app);
     res.extend(documents);
     // Appended last, after the identity block and documents, so the cacheable boot/identity
     // prefix stays byte-identical to an interactive turn's.
@@ -3347,6 +3462,7 @@ mod system_prompt_layout_tests {
             owner: Some("OWNER".into()),
             identity: "IDENTITY".into(),
             project: Some("PROJECT".into()),
+            app: None,
             documents: vec!["DOC".into()],
             consulting: None,
         }

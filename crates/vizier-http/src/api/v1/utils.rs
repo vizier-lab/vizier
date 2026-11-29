@@ -15,6 +15,33 @@ pub fn utils() -> Router<HTTPState> {
     Router::new()
         .route("/setup-state", get(setup_state))
         .route("/timezone", get(timezone))
+        .route("/capabilities", get(capabilities))
+}
+
+/// What this host offers beyond the usual (spec 072 contracts/http.md).
+#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
+pub struct Capabilities {
+    /// Agent apps: the desktop app and its web access only.
+    pub apps: bool,
+}
+
+#[utoipa::path(
+    get,
+    path = "/utils/capabilities",
+    responses(
+        (status = 200, description = "What this host offers; the WebUI shows app surfaces only when `apps` is true", body = APIResponse<Capabilities>)
+    )
+)]
+pub async fn capabilities(
+    State(state): State<HTTPState>,
+    Extension(_user): Extension<Principal>,
+) -> (StatusCode, axum::Json<APIResponse<Capabilities>>) {
+    api_response(
+        StatusCode::OK,
+        Capabilities {
+            apps: state.deps.apps.is_some(),
+        },
+    )
 }
 
 #[utoipa::path(

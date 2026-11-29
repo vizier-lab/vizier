@@ -742,6 +742,37 @@ pub struct AgentWarning {
     pub message: String,
 }
 
+/// Whether an agent can look at images: with its own model, or with the vision model its
+/// read-image tool is given. `None` when nothing says either way.
+pub fn agent_can_view_images(
+    catalogue: &Catalogue,
+    custom: Option<&CustomProvider>,
+    config: &crate::schema::AgentConfig,
+) -> Option<bool> {
+    let read_image = &config.tools.read_image;
+    if read_image.enabled
+        && read_image.settings.provider.is_some()
+        && read_image.settings.model.as_deref().is_some_and(|m| !m.trim().is_empty())
+    {
+        return Some(true);
+    }
+    match custom.filter(|c| c.id == config.provider) {
+        Some(c) => c
+            .models
+            .iter()
+            .find(|m| m.id == config.model)
+            .and_then(|row| row.image_input)
+            .or_else(|| {
+                catalogue
+                    .find_model_by_id(&config.model, None)
+                    .and_then(|m| m.caps.image_input())
+            }),
+        None => catalogue
+            .model(&config.provider, &config.model)
+            .and_then(|m| m.caps.image_input()),
+    }
+}
+
 /// The warnings for an agent's chosen model, from what the catalogue (or the custom
 /// provider's own row) says about it.
 pub fn agent_warnings(

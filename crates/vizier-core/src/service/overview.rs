@@ -273,8 +273,8 @@ pub async fn activity(
             match activity {
                 // A project chat is still a person's chat turn in the today summary; the
                 // usage report is where project work is broken out (FR-016).
-                // A Workspace turn is a chat turn too.
-                Chat | Project | Workspace => kinds.chat += n,
+                // A Workspace turn is a chat turn too, and so is a turn in an app.
+                Chat | Project | Workspace | App => kinds.chat += n,
                 // A trigger run is unattended work like a scheduled one.
                 Scheduled | Trigger => kinds.scheduled += n,
                 Dreams => kinds.dream_stages += n,

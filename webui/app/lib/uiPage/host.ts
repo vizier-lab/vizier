@@ -32,6 +32,13 @@ export type FrameMessage =
     | { type: 'state.set'; value: unknown }
     | { type: 'send'; id: number; text: string; data: unknown }
     | { type: 'files.url'; id: number; name: string }
+    | { type: 'db'; id: number; sql: string; params: unknown[]; mode: 'read' | 'write' }
+    | { type: 'fn'; id: number; name: string; input: unknown }
+    | { type: 'chat'; id: number; text: string; files: string[] }
+    | { type: 'upload'; id: number; name: string; bytes: ArrayBuffer }
+    | { type: 'appFiles'; id: number; op: 'list' | 'keep' | 'share'; file: string }
+    | { type: 'toolsReady'; names: string[] }
+    | { type: 'toolResult'; id: number; ok: boolean; value: unknown; error: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const KINDS = new Set<Problem['kind']>(['error', 'rejection', 'console', 'blocked', 'kit', 'unresponsive'])
@@ -68,6 +75,52 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
             return typeof data.id === 'number' ? { type: 'send', id: data.id, text: clip(data.text, 4000).trim(), data: data.data } : null
         case 'files.url':
             return typeof data.id === 'number' ? { type: 'files.url', id: data.id, name: clip(data.name, 255) } : null
+        // The tools the page answers for the driver, and an answer to one.
+        case 'tools.ready':
+            return Array.isArray(data.names)
+                ? { type: 'toolsReady', names: data.names.filter((n): n is string => typeof n === 'string').slice(0, 32) }
+                : null
+        case 'tool.result':
+            return typeof data.id === 'number'
+                ? { type: 'toolResult', id: data.id, ok: data.ok === true, value: data.value ?? null, error: clip(data.error) }
+                : null
+        // A message to the app's chat. The host decides whether the person asked for it.
+        case 'chat.send':
+            if (typeof data.id !== 'number' || typeof data.text !== 'string') return null
+            return {
+                type: 'chat',
+                id: data.id,
+                text: clip(data.text, 4000).trim(),
+                files: Array.isArray(data.files) ? data.files.filter((f): f is string => typeof f === 'string').slice(0, 10) : [],
+            }
+        // A file the page hands over, bytes and all.
+        case 'files.upload':
+            return typeof data.id === 'number' && typeof data.name === 'string' && data.bytes instanceof ArrayBuffer
+                ? { type: 'upload', id: data.id, name: clip(data.name, 255), bytes: data.bytes }
+                : null
+        case 'files.list':
+            return typeof data.id === 'number' ? { type: 'appFiles', id: data.id, op: 'list', file: '' } : null
+        case 'files.keep':
+        case 'files.share':
+            return typeof data.id === 'number' && typeof data.file === 'string' && data.file
+                ? { type: 'appFiles', id: data.id, op: data.type === 'files.keep' ? 'keep' : 'share', file: clip(data.file, 128) }
+                : null
+        // A function of the app, run with no model call. The server holds the rules.
+        case 'fn.call':
+            return typeof data.id === 'number' && typeof data.name === 'string' && data.name
+                ? { type: 'fn', id: data.id, name: clip(data.name, 64), input: data.input ?? {} }
+                : null
+        // An app page's own database (spec 072). The server holds the limits and the rules.
+        case 'db.query':
+        case 'db.exec':
+            if (typeof data.id !== 'number' || typeof data.sql !== 'string') return null
+            return {
+                type: 'db',
+                id: data.id,
+                sql: data.sql,
+                params: Array.isArray(data.params) ? data.params : [],
+                mode: data.type === 'db.exec' ? 'write' : 'read',
+            }
         default:
             return null
     }
@@ -77,6 +130,11 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
 export class SendGate {
     private lastInteraction = 0
     private lastSend = 0
+
+    /** When the person last interacted with the frame; 0 when never. */
+    get interactedAt() {
+        return this.lastInteraction
+    }
 
     interacted(now: number) {
         this.lastInteraction = now

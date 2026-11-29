@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Avatar } from "../Avatar/Avatar";
 import { Icon } from "../../icons/Icon";
+import { iconNames, type IconName } from "../../icons/map";
 import { SkillChip } from "../SkillChip/SkillChip";
 
 export type UserMessageProps = {
@@ -20,6 +21,8 @@ export type UserMessageProps = {
   avatarSrc?: string;
   /** The skill it invoked: shown as a chip above the text. */
   skill?: string;
+  /** An app's page sent it for the person (spec 072): "from <app>" under the bubble. */
+  from?: { name: string; icon?: string | null };
   /** Attachment chips above the text. */
   attachments?: ReactNode;
   /**
@@ -38,7 +41,7 @@ function queuedLabel(queued: NonNullable<UserMessageProps["queued"]>) {
 }
 
 /** A person's message, right-aligned: a meta row (time, name, avatar) above its container (D43). */
-export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
+export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
   const left = side === "left";
   const tag = sender === "connected" ? (
     <span className="flex items-center gap-4 type-mono-xs text-live-text">
@@ -78,6 +81,12 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         {attachments && <div className="flex w-full flex-col gap-6">{attachments}</div>}
         <div className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
       </div>
+      {from && (
+        <span className="flex max-w-full items-center gap-6 type-mono-xs text-rank-text">
+          <Icon name={iconNames.includes(from.icon as IconName) ? (from.icon as IconName) : "app-window"} size={11} />
+          <span className="truncate">from {from.name}</span>
+        </span>
+      )}
     </div>
   );
 }

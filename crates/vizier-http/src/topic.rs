@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tokio::sync::{broadcast, mpsc};
 use vizier_core::{
     agents::client::ClientConnection,
+    apps::events::AppEvent,
     auth::Principal,
     access::require,
     schema::{
@@ -23,8 +24,8 @@ use vizier_core::{
 
 use crate::{
     api::v1::agents::channel::{
-        ClientLimits, WebSocketReactionMessage, answer_turn, bind_client_tools, check_client_context, check_client_event,
-        client_call_state, client_error, client_tool_result, question_error, spawn_delivery, ui_page_state, webui_reaction,
+        ClientLimits, WebSocketReactionMessage, answer_turn, app_page_state, bind_client_tools, check_client_context, keep_app_tools,
+        check_client_event, client_call_state, client_error, client_tool_result, question_error, spawn_delivery, ui_page_state, webui_reaction,
     },
     state::HTTPState,
 };
@@ -49,6 +50,8 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest) {
     request.spoken = false;
     // Only a platform reader says whether a sender is proven (spec 069).
     request.verified = None;
+    // Only an app's chat route says a message came from its page (spec 072).
+    request.app_origin = None;
 }
 
 /// Whether this caller owns that call (T110, FR-063).
@@ -357,6 +360,7 @@ mod tests {
             events: Some(deps.transport.subscribe_session_events()),
             out,
             verifier: None,
+            app: None,
         };
         let events = conn.events.take().expect("a socket listens to its session");
         let inbox = deps.transport.register_agent("helper".into()).await;
@@ -756,8 +760,32 @@ pub struct TopicConnection {
     events: Option<broadcast::Receiver<SessionEvent>>,
     out: flume::Sender<serde_json::Value>,
     /// This socket's answer to the conversation's page checks (spec 063, contracts/
-    /// verify-protocol.md): subscribed while the socket is open, on WebUI and project chats.
+    /// verify-protocol.md): subscribed while the socket is open, on WebUI, project and app chats.
     verifier: Option<vizier_core::ui_pages::verify::VerifyResponder>,
+    /// On an app conversation (spec 072): the app service, and this tab counted as watching.
+    app: Option<AppSocket>,
+}
+
+struct AppSocket {
+    apps: vizier_core::apps::Apps,
+    app_id: String,
+    _view: vizier_core::apps::ViewGuard,
+}
+
+impl AppSocket {
+    /// The page tools of the running version, while `agent_id` drives the app.
+    async fn page_tools(&self, agent_id: &str) -> Vec<vizier_core::apps::manifest::PageTool> {
+        let Ok(Some(app)) = self.apps.get(&self.app_id).await else {
+            return vec![];
+        };
+        if app.driver_agent_id.as_deref() != Some(agent_id) {
+            return vec![];
+        }
+        match self.apps.manifest(&app, app.current_version).await {
+            Ok(Some(manifest)) => manifest.tools,
+            _ => vec![],
+        }
+    }
 }
 
 /// The engine-to-client half of a [`TopicConnection`]; `run` ends when `out` is dropped.
@@ -770,6 +798,55 @@ pub struct TopicOutbound {
     client_rx: mpsc::Receiver<serde_json::Value>,
     events: broadcast::Receiver<SessionEvent>,
     out: flume::Sender<serde_json::Value>,
+    /// What happens to the app of an app conversation, relayed to this tab.
+    app_events: Option<(String, broadcast::Receiver<AppEvent>)>,
+}
+
+/// The next event of this socket's app; never resolves for a socket without one.
+async fn next_app_event(
+    events: &mut Option<(String, broadcast::Receiver<AppEvent>)>,
+) -> Option<serde_json::Value> {
+    let Some((app_id, receiver)) = events else {
+        return std::future::pending().await;
+    };
+    loop {
+        match receiver.recv().await {
+            Ok(event) if event.app_id() == app_id.as_str() => return Some(app_frame(event)),
+            Ok(_) => {}
+            // The tab reloads its data on any change, so a missed one is made up by the next.
+            Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                tracing::warn!(app_id = %app_id, "an app socket lagged, {skipped} event(s) dropped");
+            }
+            Err(broadcast::error::RecvError::Closed) => return None,
+        }
+    }
+}
+
+/// An app event as the socket writes it (`specs/072-agent-apps/contracts/http.md`).
+fn app_frame(event: AppEvent) -> serde_json::Value {
+    match event {
+        AppEvent::DataChanged { app_id, tables } => {
+            serde_json::json!({ "app_data_changed": { "app_id": app_id, "tables": tables } })
+        }
+        AppEvent::VersionSaved { app_id, version } => {
+            serde_json::json!({ "app_version_saved": { "app_id": app_id, "version": version } })
+        }
+        AppEvent::DriverChanged { app_id, driver } => {
+            serde_json::json!({ "app_driver_changed": { "app_id": app_id, "driver": driver } })
+        }
+        AppEvent::BadgeChanged { app_id, badge } => {
+            serde_json::json!({ "app_badge": { "app_id": app_id, "badge": badge } })
+        }
+        AppEvent::LockChanged { app_id, locked } => {
+            serde_json::json!({ "app_lock": { "app_id": app_id, "locked": locked } })
+        }
+        AppEvent::DetailsChanged { app_id } => {
+            serde_json::json!({ "app_changed": { "app_id": app_id } })
+        }
+        AppEvent::Removed { app_id } => {
+            serde_json::json!({ "app_removed": { "app_id": app_id } })
+        }
+    }
 }
 
 /// At most ten relative, non-empty mention paths of at most 1,024 bytes each.
@@ -847,6 +924,15 @@ impl TopicConnection {
         // this one included. A turn's frames are published only there, so nothing arrives twice.
         let events = state.transport.subscribe_session_events();
 
+        let app = match (session.1.app_id(), &state.deps.apps) {
+            (Some(app_id), Some(apps)) => Some(AppSocket {
+                apps: apps.clone(),
+                app_id: app_id.to_string(),
+                _view: apps.view(&session, &connection),
+            }),
+            _ => None,
+        };
+
         // A check is sent to this socket only (the bus request reached it), never published.
         let verifier = {
             let out = out.clone();
@@ -870,6 +956,7 @@ impl TopicConnection {
             events: Some(events),
             out,
             verifier,
+            app,
         })
     }
 
@@ -884,6 +971,9 @@ impl TopicConnection {
             client_rx: self.client_rx.take()?,
             events: self.events.take()?,
             out: self.out.clone(),
+            app_events: self.app.as_ref().map(|app| {
+                (app.app_id.clone(), self.transport.subscribe_app_events())
+            }),
         })
     }
 
@@ -1389,7 +1479,14 @@ impl TopicConnection {
                                 verifier.report(payload);
                             }
                         } else if let Some(payload) = client_frame("ui_page_state") {
-                            if let Err(error) = ui_page_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await {
+                            // An app's own page saves its state in the app (spec 072).
+                            let saved = match &self.app {
+                                Some(app) if payload.get("page_id").and_then(|id| id.as_str()) == Some(app.app_id.as_str()) => {
+                                    app_page_state(&app.apps, &self.transport, &self.session, &self.limits, payload).await
+                                }
+                                _ => ui_page_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await,
+                            };
+                            if let Err(error) = saved {
                                 send_frame(error).await;
                             }
                         } else if let Some(payload) = client_frame("client_tool_result") {
@@ -1409,13 +1506,20 @@ impl TopicConnection {
                                 send_frame(frame).await;
                             }
                         } else if let Ok(request) = serde_json::from_value::<VizierRequest>(frame.clone().unwrap_or_default()) {
+                            // Every refusal from here on refuses this message, and names it by the time
+                            // its sender gave it, so the sender can say it was not sent.
+                            let sent_at = frame.as_ref().and_then(|f| f.get("timestamp")).cloned().unwrap_or_default();
+                            let refuse = |mut error: serde_json::Value| {
+                                error["client_error"]["request_timestamp"] = sent_at.clone();
+                                send_frame(error)
+                            };
                             let mut request = request.clone();
                             // A person's message starts a fresh chain; the depth is never
                             // the client's to set.
                             stamp_on_receipt(&mut request);
                             let Some(channel_id) = self.session.1.web_channel_id() else {
                                 if request.model_override.is_some() {
-                                    send_frame(client_error(
+                                    refuse(client_error(
                                         "model_override_unsupported",
                                         None,
                                         "model override is supported only for WebUI chat channels",
@@ -1425,20 +1529,22 @@ impl TopicConnection {
                                 return;
                             };
                             if request.model_override.is_some() {
-                                let supported_channel = self
-                                    .session
-                                    .1
-                                    .web_channel_id()
-                                    .is_some_and(|channel| {
-                                        channel == "vizier-webui"
-                                            || vizier_core::projects::channel::is_project_channel(&channel)
-                                    });
+                                // An app's chat is the ordinary chat, picker included (spec 072).
+                                let supported_channel = self.session.1.app_id().is_some()
+                                    || self
+                                        .session
+                                        .1
+                                        .web_channel_id()
+                                        .is_some_and(|channel| {
+                                            channel == "vizier-webui"
+                                                || vizier_core::projects::channel::is_project_channel(&channel)
+                                        });
                                 let supported_kind = matches!(
                                     &request.content,
                                     VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
                                 );
                                 if !supported_channel || !supported_kind {
-                                    send_frame(client_error(
+                                    refuse(client_error(
                                         "model_override_unsupported",
                                         None,
                                         "model override is supported only for WebUI chat and audio chat",
@@ -1453,13 +1559,13 @@ impl TopicConnection {
                                 {
                                     Ok(principal) => principal,
                                     Err(error) => {
-                                        send_frame(client_error("model_override_forbidden", None, error.message()))
+                                        refuse(client_error("model_override_forbidden", None, error.message()))
                                             .await;
                                         return;
                                     }
                                 };
                                 if let Err(error) = require(&principal, "model_override") {
-                                    send_frame(client_error("model_override_forbidden", None, error.message()))
+                                    refuse(client_error("model_override_forbidden", None, error.message()))
                                         .await;
                                     return;
                                 }
@@ -1470,7 +1576,7 @@ impl TopicConnection {
                                     )
                                     .await
                                 {
-                                    send_frame(client_error(
+                                    refuse(client_error(
                                         error.code().unwrap_or("model_override_unavailable"),
                                         None,
                                         error.message(),
@@ -1483,7 +1589,7 @@ impl TopicConnection {
                             // ignored (contracts/http-api.md §6).
                             if self.session.1.project_id().is_some() {
                                 if let Err(message) = validate_mentions(&request.mentions) {
-                                    send_frame(client_error("invalid_mentions", None, message)).await;
+                                    refuse(client_error("invalid_mentions", None, message)).await;
                                     return;
                                 }
                             } else {
@@ -1492,12 +1598,13 @@ impl TopicConnection {
 
                             // A project socket re-checks the caller's permission on every turn
                             // (FR-018), so a revocation between two frames refuses the next one.
-                            if self.session.1.project_id().is_some() {
+                            // An app's socket re-checks the app is still the caller's.
+                            if self.session.1.project_id().is_some() || self.session.1.app_id().is_some() {
                                 let current_principal = if request.model_override.is_some() {
                                     match self.services.resolve(&self.principal.user_id, self.principal.method.clone()).await {
                                         Ok(principal) => principal,
                                         Err(error) => {
-                                            send_frame(client_error("forbidden", None, error.message())).await;
+                                            refuse(client_error("forbidden", None, error.message())).await;
                                             return;
                                         }
                                     }
@@ -1522,12 +1629,12 @@ impl TopicConnection {
                                 }
                                 .await;
                                 if let Err(e) = check {
-                                    let code = if e.status() == 404 {
-                                        "project_not_found"
-                                    } else {
-                                        "forbidden"
+                                    let code = match (e.status(), self.session.1.app_id()) {
+                                        (404, Some(_)) => "app_not_found",
+                                        (404, None) => "project_not_found",
+                                        _ => "forbidden",
                                     };
-                                    send_frame(client_error(code, None, e.message().to_string()))
+                                    refuse(client_error(code, None, e.message().to_string()))
                                         .await;
                                     return;
                                 }
@@ -1536,19 +1643,27 @@ impl TopicConnection {
                             // What the client says it can render: checked here, like the tool
                             // declarations, so a malformed note is refused before a turn starts.
                             if let Err(error) = check_client_context(&mut request) {
-                                send_frame(error).await;
+                                refuse(error).await;
                                 return;
                             }
 
+                            // An app's conversation takes only its manifest's tools (spec 072).
+                            if self.session.1.app_id().is_some() {
+                                let tools = match &self.app {
+                                    Some(app) => app.page_tools(&self.session.0).await,
+                                    None => vec![],
+                                };
+                                keep_app_tools(&mut request, &tools);
+                            }
                             // Refused before anything is sent, so no turn starts (FR-002).
                             if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
-                                send_frame(error).await;
+                                refuse(error).await;
                                 return;
                             }
                             if let VizierRequestContent::ClientEvent(event) = &mut request.content
                                 && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
                             {
-                                send_frame(error).await;
+                                refuse(error).await;
                                 return;
                             }
                             // A question answer is claimed before the turn is queued, so a
@@ -1574,7 +1689,7 @@ impl TopicConnection {
                                 {
                                     Ok(prepared) => request = answer_turn(&mut request, prepared),
                                     Err(error) => {
-                                        send_frame(question_error(&set_id, &error)).await;
+                                        refuse(question_error(&set_id, &error)).await;
                                         return;
                                     }
                                 }
@@ -1585,7 +1700,7 @@ impl TopicConnection {
                                     VizierAttachmentContent::Artifact { .. }
                                 )
                             }) {
-                                send_frame(client_error(
+                                refuse(client_error(
                                     "invalid_attachment",
                                     None,
                                     "request attachments must be uploads; artifact references are created by the agent",
@@ -1611,13 +1726,19 @@ impl TopicConnection {
                                 }
                             }
 
+                            let not_sent = || client_error("not_sent", None, "the message could not be sent");
                             let (response_tx, response_rx) = match self.transport.reply_channel().await {
                                 Ok(pair) => pair,
-                                Err(_) => return,
+                                Err(err) => {
+                                    tracing::error!("failed to open a reply channel: {}", err);
+                                    refuse(not_sent()).await;
+                                    return;
+                                }
                             };
                             let session = self.session.clone();
                             if let Err(err) = self.transport.send_request(session.clone(), request, Some(response_tx)).await {
                                 tracing::error!("failed to send request: {}", err);
+                                refuse(not_sent()).await;
                                 return;
                             }
 
@@ -1654,6 +1775,7 @@ impl TopicConnection {
 impl TopicOutbound {
     pub async fn run(mut self) {
         let mut events_open = true;
+        let mut app_open = true;
         // Audio frames this socket dropped in the current stall episode (T021, T042).
         let mut dropped: u64 = 0;
         loop {
@@ -1686,6 +1808,14 @@ impl TopicOutbound {
                         return;
                     }
                 }
+            frame = next_app_event(&mut self.app_events), if app_open => {
+                match frame {
+                    Some(frame) => {
+                        if self.out.send_async(frame).await.is_err() { return; }
+                    }
+                    None => app_open = false,
+                }
+            }
             event = self.events.recv(), if events_open => {
                 match event {
                     Ok(ev) if ev.session == self.session => {

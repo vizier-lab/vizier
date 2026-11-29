@@ -78,6 +78,7 @@ fn world(script: &str, extra: &[&str], mode: ProjectMode, lsp_enabled: bool) -> 
         interactive: false,
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         dream_sources: vec![],
+        app: None,
         project: Some(Arc::new(project)),
         detached: false,
         parent_detached_id: None,

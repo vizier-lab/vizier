@@ -23,6 +23,7 @@
 - [Install the Desktop App](./app/installation.md)
 - [Quick Start](./app/quick-start.md)
 - [Web Access](./app/web-access.md)
+- [Apps](./configuration/apps.md)
 
 # Using Vizier
 

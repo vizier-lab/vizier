@@ -149,7 +149,11 @@ impl VerifyResponder {
     where
         F: Fn(Value) -> bool + Send + Sync + 'static,
     {
-        if !matches!(session.1, VizierChannelId::HTTP(..) | VizierChannelId::Project(..)) {
+        // An app's open tab checks its new versions the same way (spec 072).
+        if !matches!(
+            session.1,
+            VizierChannelId::HTTP(..) | VizierChannelId::Project(..) | VizierChannelId::App(..)
+        ) {
             return None;
         }
         let messaging = transport.bus().messaging.clone();

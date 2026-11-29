@@ -12,7 +12,7 @@ use crate::{
     notifications::cursor,
     schema::{ChatUnread, NotificationCounts, NotificationFilter, NotificationItem, NotificationPage, VizierSession},
     service::{ServiceError, Services, overview::visible_agents},
-    storage::{notification::NotificationStorage, session::SessionStorage},
+    storage::{app::AppStorage, notification::NotificationStorage, session::SessionStorage},
     transport::InboxEvent,
 };
 
@@ -35,6 +35,7 @@ async fn visible(services: &Services, user: &Principal) -> Vec<String> {
 /// (`specs/051-realtime-notifications` FR-023).
 pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &mut [NotificationItem]) {
     let mut seen: HashMap<VizierSession, Option<String>> = HashMap::new();
+    let mut apps: HashMap<String, String> = HashMap::new();
     for item in items.iter_mut() {
         let Some(session) = item.source_session.clone() else {
             continue;
@@ -65,6 +66,18 @@ pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &m
             (Some(title), _) => item.title = Some(title),
             (None, Some(_)) => item.title = Some("New conversation".to_string()),
             (None, None) => {}
+        }
+        // An app conversation is named by its app first (spec 072 FR-036).
+        if let Some(app_id) = item.source_session.as_ref().and_then(|s| s.1.app_id()) {
+            let name = match apps.get(app_id) {
+                Some(name) => name.clone(),
+                None => {
+                    let name = crate::storage::app::app_label(&services.deps().storage, app_id).await;
+                    apps.insert(app_id.to_string(), name.clone());
+                    name
+                }
+            };
+            item.title = item.title.take().map(|title| format!("{name} · {title}"));
         }
     }
 }

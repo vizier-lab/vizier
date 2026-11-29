@@ -71,6 +71,20 @@ test('REFERENCE.md and ELEMENTS.md document exactly the kit', async (t) => {
     assert.deepEqual(documented(guide).libraries, [...manifest.libraries].sort(), 'the libraries in REFERENCE.md and the kit differ')
 })
 
+// The driver's guide to apps (spec 072) must name exactly the abilities a page's runtime offers.
+test('the app guide lists exactly the abilities of an app frame', () => {
+    const runtime = readFileSync(join(root, 'webui/app/kit/runtime.ts'), 'utf8')
+    const list = (name) => {
+        const found = runtime.match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`))
+        assert.ok(found, `runtime.ts declares ${name}`)
+        return [...found[1].matchAll(/'([a-z]+)'/g)].map((m) => m[1])
+    }
+    const guide = readFileSync(join(root, 'crates/vizier-core/assets/app-kit/GUIDE.md'), 'utf8')
+    const table = guide.split(/^## The page$/m)[1]?.split(/^## /m)[0] ?? ''
+    const named = [...table.matchAll(/^\| `vizier\.([a-z]+)` \|/gm)].map((m) => m[1])
+    assert.deepEqual(named.sort(), [...list('PAGE_ABILITIES'), ...list('APP_ABILITIES')].sort(), 'GUIDE.md and runtime.ts differ')
+})
+
 test('the parser reads a section the way it is written', () => {
     const doc = documented('## Elements\n\n### `<vz-a>`\n\n| Attribute | Type | |\n|---|---|---|\n| `x` * | string | y |\n| `y-z` | number | w |\n\n- Event `change`: e.\n\n### `<vz-b>`\n\nNone.\n\n## Libraries\n\n| Name | What |\n|---|---|\n| `three` | 3D |\n')
     assert.deepEqual(doc.elements.get('vz-a'), { attributes: ['x*', 'y-z'], events: ['change'] })

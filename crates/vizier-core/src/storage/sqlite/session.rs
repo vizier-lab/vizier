@@ -140,8 +140,8 @@ impl SessionStorage for SqlStorage {
         for (channel, mut topics) in channels {
             topics.sort();
             let count = topics.len() as u64;
-            if channel.starts_with("http__") {
-                // A WebUI conversation is a topic: each is its own row.
+            if channel.starts_with("http__") || channel.starts_with("app__") {
+                // A WebUI or app conversation is a topic: each is its own row.
                 for (i, (_, last, topic)) in topics.iter().enumerate() {
                     if needle.is_some()
                         && !title_has(&channel, topic)
@@ -587,6 +587,9 @@ mod tests {
         say(&s, &mut n, "a", web, Some("t1"), 50, "first");
         say(&s, &mut n, "a", web, Some("t2"), 300, "second");
         say(&s, &mut n, "a", web, Some("t1"), 200, "again");
+        let app = "app__ana__ap_1";
+        say(&s, &mut n, "a", app, Some("main"), 40, "build it");
+        say(&s, &mut n, "a", app, Some("sched-digest"), 30, "asked");
         say(&s, &mut n, "a", "task__digest__1", None, 999, "scheduled");
         say(
             &s,
@@ -618,13 +621,16 @@ mod tests {
                 )
             })
             .collect();
-        // A WebUI topic is a row of its own (topic 2 moved last, then Discord, then topic 1 at 200).
+        // A WebUI topic is a row of its own (topic 2 moved last, then Discord, then topic 1 at
+        // 200), and so is each of an app's conversations (spec 072).
         assert_eq!(
             shown,
             vec![
                 (web, 2, "t2", 2),
                 (web, 2, "t1", 1),
-                ("discord__1", 1, "", 1)
+                ("discord__1", 1, "", 1),
+                (app, 2, "main", 2),
+                (app, 2, "sched-digest", 1),
             ]
         );
         assert_eq!(rows[0].title.as_deref(), Some("vector-db-review"));

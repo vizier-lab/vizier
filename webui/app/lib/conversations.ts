@@ -1,3 +1,4 @@
+import { appChannel } from '../api/endpoints/apps'
 import type { ConversationItem } from '../api/endpoints/conversations'
 import { zoned } from './timezone'
 
@@ -24,12 +25,40 @@ export function rowTime(at: string, now: Date = new Date()): string {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
+/** The app of a listed channel (`app__<user>__<app id>`) or a wire one (`app__<app id>`). */
+const appOf = (channel: string) => channel.slice(channel.lastIndexOf('__') + 2)
+
+/** The app named by a chat address's `?channel=`: only a conversation that left its app has one. */
+export function outsideApp(search: URLSearchParams): string | null {
+    const channel = search.get('channel') ?? ''
+    return channel.startsWith(appChannel('')) ? channel.slice(appChannel('').length) || null : null
+}
+
 /**
- * Where a conversation opens: a WebUI topic in the chat; a Discord or Telegram one read-only; a
- * consultation (spec 064) read-only too, at its newest consultation.
+ * Whether a listed conversation is the one on screen: a WebUI topic by its id, a platform one by
+ * its channel, an app's by both.
+ */
+export function isCurrentConversation(c: ConversationItem, here: { topic?: string; channel?: string | null }): boolean {
+    if (here.channel?.startsWith(appChannel('')))
+        return c.kind === 'app' && appOf(c.channel) === appOf(here.channel) && c.latest_topic === here.topic
+    if (here.channel) return c.channel === here.channel
+    return c.kind === 'webui' && c.latest_topic === here.topic
+}
+
+/**
+ * Where a conversation opens: a WebUI topic in the chat; an app's beside the app (spec 072); a
+ * Discord or Telegram one read-only; a consultation (spec 064) read-only too, at its newest
+ * consultation.
  */
 export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'webui') return `/${agentId}/chat/${encodeURIComponent(c.latest_topic)}`
+    if (c.kind === 'app') {
+        const appId = encodeURIComponent(appOf(c.channel))
+        const topic = encodeURIComponent(c.latest_topic)
+        // The conversations of a removed app (FR-034), or of an app this agent drives no longer
+        // (FR-012), stay with the agent, in its ordinary chat.
+        return c.removed || c.former ? `/${agentId}/chat/${topic}?channel=${appChannel(appId)}` : `/apps/${appId}/${topic}`
+    }
     const read = `/${agentId}/chat/read?channel=${encodeURIComponent(c.channel)}`
     return c.kind === 'consultation' ? `${read}&topic=${encodeURIComponent(c.latest_topic)}` : read
 }

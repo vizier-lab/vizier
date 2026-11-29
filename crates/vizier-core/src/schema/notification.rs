@@ -28,6 +28,11 @@ pub enum NotificationCategory {
     TriggerResult,
     /// A notice about a trigger itself: drops, failures, triage failing, a summary (FR-047, FR-050).
     TriggerNotice,
+    /// The agent driving one of the person's apps was deleted (spec 072). Addressed to the
+    /// app's owner, and shown to them although its agent is gone.
+    AppDriverLost,
+    /// A schedule of one of the person's apps started failing: once per episode (spec 072).
+    AppScheduleFailed,
 }
 
 impl NotificationCategory {
@@ -42,6 +47,8 @@ impl NotificationCategory {
             Self::ChatReply => "chat_reply",
             Self::TriggerResult => "trigger_result",
             Self::TriggerNotice => "trigger_notice",
+            Self::AppDriverLost => "app_driver_lost",
+            Self::AppScheduleFailed => "app_schedule_failed",
         }
     }
 
@@ -56,6 +63,8 @@ impl NotificationCategory {
             "chat_reply" => Some(Self::ChatReply),
             "trigger_result" => Some(Self::TriggerResult),
             "trigger_notice" => Some(Self::TriggerNotice),
+            "app_driver_lost" => Some(Self::AppDriverLost),
+            "app_schedule_failed" => Some(Self::AppScheduleFailed),
             _ => None,
         }
     }

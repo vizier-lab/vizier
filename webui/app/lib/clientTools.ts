@@ -46,6 +46,8 @@ export interface ClientToolRegistration {
 const DEFAULT_CATEGORY = 'client'
 
 const tools = new Map<string, ClientToolRegistration>()
+/** Tools offered on one conversation only, by its key: an app page's tools (spec 072). */
+const topicTools = new Map<string, Map<string, ClientToolRegistration>>()
 const categories = new Map<string, ClientCategoryDeclaration>()
 
 const keyOf = (category: string | undefined, name: string) => `${category ?? DEFAULT_CATEGORY}/${name}`
@@ -59,6 +61,15 @@ export function registerClientTool(registration: ClientToolRegistration): () => 
   }
 }
 
+/** Offer tools on one conversation (`topicKey`) and nowhere else. */
+export function registerTopicClientTools(topic: string, registrations: ClientToolRegistration[]): () => void {
+  const held = new Map(registrations.map((r) => [keyOf(r.definition.category, r.definition.name), r]))
+  topicTools.set(topic, held)
+  return () => {
+    if (topicTools.get(topic) === held) topicTools.delete(topic)
+  }
+}
+
 export function registerClientCategory(category: ClientCategoryDeclaration): () => void {
   categories.set(category.name, category)
   return () => {
@@ -66,12 +77,18 @@ export function registerClientCategory(category: ClientCategoryDeclaration): () 
   }
 }
 
-/** What every request declares: the registered tools, and the categories they use. */
-export function declaredClientTools(): {
+/**
+ * What a request of a conversation declares: the registered tools, that conversation's own, and
+ * the categories they use.
+ */
+export function declaredClientTools(topic?: string): {
   client_tools: ClientToolDeclaration[]
   client_categories: ClientCategoryDeclaration[]
 } {
-  const declared = [...tools.values()].filter((registration) => registration.declare !== false).map((registration) => registration.definition)
+  const own = topic ? topicTools.get(topic) : undefined
+  const declared = [...tools.values(), ...(own?.values() ?? [])]
+    .filter((registration) => registration.declare !== false)
+    .map((registration) => registration.definition)
   const used = new Set(declared.map((tool) => tool.category ?? DEFAULT_CATEGORY))
   return {
     client_tools: declared,
@@ -79,9 +96,10 @@ export function declaredClientTools(): {
   }
 }
 
-/** The registration for a call, by the client's own names. */
-export function findClientTool(category: string, tool: string): ClientToolRegistration | undefined {
-  return tools.get(keyOf(category, tool))
+/** The registration for a call, by the client's own names; a conversation's own come first. */
+export function findClientTool(category: string, tool: string, topic?: string): ClientToolRegistration | undefined {
+  const key = keyOf(category, tool)
+  return (topic ? topicTools.get(topic)?.get(key) : undefined) ?? tools.get(key)
 }
 
 /** Run a live call's `handle`, as the `client_tool_result` payload to send back. */
@@ -89,7 +107,7 @@ export async function handleClientCall(
   frame: ClientToolCallFrame['client_tool_call'],
   ctx: ClientCallContext
 ): Promise<{ ok: unknown } | { error: string }> {
-  const registration = findClientTool(frame.category, frame.tool)
+  const registration = findClientTool(frame.category, frame.tool, `${ctx.agentId}/${ctx.topicId}`)
   if (!registration) return { error: `this client does not provide ${frame.tool}` }
   try {
     const result = await registration.handle(frame.arguments ?? {}, ctx)

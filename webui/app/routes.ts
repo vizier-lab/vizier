@@ -20,6 +20,10 @@ export default [
             index('routes/home.tsx'),
             route('agents/new', 'routes/agent-new.tsx'),
 
+            // An agent app (spec 072), on one of its conversations.
+            route('apps/:appId', 'routes/app.tsx', { id: 'app-latest' }),
+            route('apps/:appId/:topicId', 'routes/app.tsx', { id: 'app' }),
+
             route(':agentId/chat', 'routes/chat.tsx', { id: 'chat-latest' }),
             route(':agentId/chat/read', 'routes/chat-read.tsx'),
             route(':agentId/chat/:topicId', 'routes/chat.tsx', { id: 'chat-topic' }),

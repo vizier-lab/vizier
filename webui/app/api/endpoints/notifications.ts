@@ -12,6 +12,8 @@ export type NotificationCategory =
     | 'chat_reply'
     | 'trigger_result'
     | 'trigger_notice'
+    | 'app_driver_lost'
+    | 'app_schedule_failed'
 
 export type NotificationTone = 'default' | 'failed' | 'success'
 

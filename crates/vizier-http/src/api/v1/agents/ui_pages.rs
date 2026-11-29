@@ -152,7 +152,7 @@ pub async fn get_ui_frame_ticket(
     )
 )]
 pub async fn ui_frame(Path(ticket): Path<String>, State(state): State<HTTPState>) -> Response {
-    let frame = match ui_pages::frame_html(&services(&state), &ticket).await {
+    let frame = match ui_pages::frame(&services(&state), &ticket).await {
         Ok(frame) => frame,
         Err(e) => return fail::<String>(e).into_response(),
     };
@@ -167,11 +167,7 @@ pub async fn ui_frame(Path(ticket): Path<String>, State(state): State<HTTPState>
             (header::CONTENT_SECURITY_POLICY, crate::ui_frame::FRAME_CSP),
             (header::REFERRER_POLICY, "no-referrer"),
         ],
-        crate::ui_frame::document(
-            &frame.html,
-            kit.as_ref(),
-            &serde_json::json!({ "pageId": frame.page_id, "version": frame.version, "state": frame.state }),
-        ),
+        crate::ui_frame::document(&frame.html, kit.as_ref(), &frame.boot),
     )
         .into_response()
 }

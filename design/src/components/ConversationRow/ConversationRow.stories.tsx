@@ -20,6 +20,7 @@ export const Live: Story = { args: { live: true } };
 export const Discord: Story = { args: { kind: "discord", title: "#releases", place: "Discord · Vizier Lab", time: "13:40" } };
 
 export const Telegram: Story = { args: { kind: "telegram", title: "DM · ana", place: "Telegram", time: "11:05" } };
+export const App: Story = { args: { kind: "app", title: "Weekly view", place: "App: Habits", time: "12:30" } };
 
 /** The matching part of the title is bold. */
 export const Matched: Story = { args: { title: "vector-db-review", query: "db" } };
