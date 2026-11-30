@@ -203,11 +203,7 @@ fn status(
     if !integration.enabled {
         return IntegrationStatus::Disabled;
     }
-    status_of(
-        &s.deps().channel_board,
-        &s.deps().channel_pairing,
-        &integration.id,
-    )
+    status_of(&s.deps().channel_board, &s.deps().channel_pairing, &integration.id)
         .or_else(|| statuses.get(&integration.id).cloned())
         .unwrap_or(IntegrationStatus::Unknown)
 }
