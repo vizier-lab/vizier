@@ -67,6 +67,17 @@ struct TelegramPosted {
     message_id: i32,
 }
 
+/// Who the bot is on Telegram: its id and its username. Asked for once and kept, so no
+/// message waits on a `getMe` round trip.
+#[derive(Debug, Clone)]
+struct BotIdentity {
+    id: u64,
+    username: String,
+}
+
+/// Cloneable, so a message can be handled on a task of its own: the poll loop reads the
+/// next update while this one is still being worked on.
+#[derive(Clone)]
 pub struct TelegramChannelReader {
     bot: Bot,
     token: String,
@@ -76,13 +87,15 @@ pub struct TelegramChannelReader {
     commands: std::sync::Arc<CommandSync>,
     /// The next update to ask for. Kept across restarts of `run`, so a restart doesn't ask
     /// Telegram again for updates already handled.
-    offset: AtomicI64,
+    offset: std::sync::Arc<AtomicI64>,
     /// Pending `/clear_files` two-step confirmations (`specs/035-add-artifacts`).
-    clear_confirmations: commands::ClearConfirmations,
+    clear_confirmations: std::sync::Arc<commands::ClearConfirmations>,
     /// Live `/btw` asides, in memory only (`specs/033-btw-side-chat/`).
     side_chats: std::sync::Arc<SideChats<TelegramPosted>>,
     /// Message ids waiting for deletion, so a restart still deletes them.
     ledger: LedgerStore,
+    /// The bot's own id and username, learned on the first message it reads.
+    me: std::sync::Arc<std::sync::OnceLock<BotIdentity>>,
 }
 
 impl TelegramChannelReader {
@@ -101,13 +114,29 @@ impl TelegramChannelReader {
             agent_id,
             deps,
             commands,
-            offset: AtomicI64::new(0),
-            clear_confirmations: commands::ClearConfirmations::new(),
+            offset: std::sync::Arc::new(AtomicI64::new(0)),
+            clear_confirmations: std::sync::Arc::new(commands::ClearConfirmations::new()),
             side_chats: std::sync::Arc::new(SideChats::new(Lifetime {
                 idle: SIDE_CHAT_IDLE,
             })),
             ledger,
+            me: std::sync::Arc::new(std::sync::OnceLock::new()),
         }
+    }
+
+    /// The bot's own id and username, asked for once and kept. `getMe` on every message put
+    /// a network round trip in front of every message the bot read.
+    async fn bot_identity(&self) -> Result<BotIdentity> {
+        if let Some(identity) = self.me.get() {
+            return Ok(identity.clone());
+        }
+        let me = self.bot.get_me().await?;
+        let identity = BotIdentity {
+            id: me.id.0,
+            username: me.username().to_string(),
+        };
+        let _ = self.me.set(identity.clone());
+        Ok(identity)
     }
 }
 
@@ -350,8 +379,8 @@ impl TelegramChannelReader {
             };
 
         let text = msg.text().unwrap_or("").to_string();
-        let me = self.bot.get_me().await?;
-        let bot_username = me.username().to_string();
+        let me = self.bot_identity().await?;
+        let bot_username = me.username.clone();
 
         let is_mention = text.starts_with(&format!("@{}", bot_username))
             || text.contains(&format!("@{}", bot_username));
@@ -376,7 +405,7 @@ impl TelegramChannelReader {
             let person = format!("telegram:{}", from.id.0);
             let own_message_replied_to = msg
                 .reply_to_message()
-                .filter(|replied| replied.from.as_ref().is_some_and(|user| user.id == me.id));
+                .filter(|replied| replied.from.as_ref().is_some_and(|user| user.id.0 == me.id));
             if let Some(replied) = own_message_replied_to {
                 let posted = TelegramPosted {
                     chat_id: chat_id.0,
@@ -388,8 +417,15 @@ impl TelegramChannelReader {
                 match self.side_chats.classify_reply(owner, &person, held) {
                     ReplyKind::FollowUp(id) => {
                         let question = text.replace(&format!("@{bot_username}"), "");
-                        self.side_chat(&msg, from, question, Some(id), topic_id.clone())
-                            .await;
+                        // The aside's whole turn is waited for, so it runs on a task of its
+                        // own: the poll loop keeps reading while it is answered.
+                        let this = self.clone();
+                        let aside = msg.clone();
+                        let person = from.clone();
+                        let topic = topic_id.clone();
+                        tokio::spawn(async move {
+                            this.side_chat(&aside, &person, question, Some(id), topic).await;
+                        });
                         return Ok(());
                     }
                     // Another person's reply: no answer, and it goes with the exchange.
@@ -432,8 +468,15 @@ impl TelegramChannelReader {
                     ids.push(msg.id.0);
                     self.ledger.merge(chat_id.0, &ids).await;
                 } else {
-                    self.side_chat(&msg, from, question, None, topic_id.clone())
-                        .await;
+                    // The aside's whole turn is waited for, so it runs on a task of its
+                    // own: the poll loop keeps reading while it is answered.
+                    let this = self.clone();
+                    let aside = msg.clone();
+                    let person = from.clone();
+                    let topic = topic_id.clone();
+                    tokio::spawn(async move {
+                        this.side_chat(&aside, &person, question, None, topic).await;
+                    });
                 }
                 return Ok(());
             }
@@ -449,56 +492,6 @@ impl TelegramChannelReader {
             "telegram_chat_id": chat_id.to_string(),
             "is_dm": is_dm,
         });
-
-        let mut attachments = vec![];
-
-        if let Some(photo) = msg.photo() {
-            if let Some(photo) = photo.iter().max_by_key(|p| p.width * p.height) {
-                let file_id = photo.file.id.clone();
-                if let Ok(file) = self.bot.get_file(file_id.clone()).await {
-                    let url = format!(
-                        "https://api.telegram.org/file/bot{}/{}",
-                        self.token, file.path
-                    );
-                    let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
-                    let file_record = self
-                        .deps
-                        .transport
-                        .send_file_upload(format!("photo_{}.jpg", file_id), bytes)
-                        .await
-                        .map_err(|e| VizierError(e.to_string()))?;
-                    attachments.push(VizierAttachment {
-                        filename: format!("photo_{}.jpg", file_id),
-                        content: VizierAttachmentContent::Local(file_record.url),
-                    });
-                }
-            }
-        }
-
-        if let Some(doc) = msg.document() {
-            let file_id = doc.file.id.clone();
-            if let Ok(file) = self.bot.get_file(file_id.clone()).await {
-                let url = format!(
-                    "https://api.telegram.org/file/bot{}/{}",
-                    self.token, file.path
-                );
-                let filename = doc
-                    .file_name
-                    .clone()
-                    .unwrap_or_else(|| format!("document_{}", file_id));
-                let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
-                let file_record = self
-                    .deps
-                    .transport
-                    .send_file_upload(filename.clone(), bytes)
-                    .await
-                    .map_err(|e| VizierError(e.to_string()))?;
-                attachments.push(VizierAttachment {
-                    filename,
-                    content: VizierAttachmentContent::Local(file_record.url),
-                });
-            }
-        }
 
         let sender = self.sender_of(msg.from.as_ref()).await;
 
@@ -863,16 +856,6 @@ impl TelegramChannelReader {
             (text.clone(), VizierRequestContent::SilentRead(text))
         };
 
-        let mut request = VizierRequest {
-            timestamp: crate::time::now(),
-            content: request_content,
-            platform_message_id: Some(PlatformMessageId::Telegram(msg.id.0.into())),
-            metadata,
-            attachments,
-            ..Default::default()
-        };
-        stamp_or_unregistered(&mut request, sender.as_ref());
-
         let renderer = TurnRenderer {
             bot: self.bot.clone(),
             file_manager: self.deps.file_manager.clone(),
@@ -883,7 +866,28 @@ impl TelegramChannelReader {
             show_tool_calls,
         };
 
+        // The files a message carries are fetched on the message's own task: a download
+        // must not hold the poll loop, and with it every message after it, back.
+        let this = self.clone();
         tokio::spawn(async move {
+            let attachments = match this.attachments_of(&msg).await {
+                Ok(attachments) => attachments,
+                Err(err) => {
+                    tracing::error!("could not fetch the telegram attachments: {err}");
+                    return;
+                }
+            };
+
+            let mut request = VizierRequest {
+                timestamp: crate::time::now(),
+                content: request_content,
+                platform_message_id: Some(PlatformMessageId::Telegram(msg.id.0.into())),
+                metadata,
+                attachments,
+                ..Default::default()
+            };
+            stamp_or_unregistered(&mut request, sender.as_ref());
+
             let Ok((response_tx, response_rx)) = transport.reply_channel().await else {
                 tracing::error!("could not open a reply stream");
                 return;
@@ -901,6 +905,63 @@ impl TelegramChannelReader {
         });
 
         Ok(())
+    }
+
+    /// The files a message carries, fetched from Telegram and uploaded for the agent to
+    /// read. A photo is taken at its largest size; a document keeps the name it was sent
+    /// with. A file Telegram will not hand over is left out, not a failure of the message.
+    async fn attachments_of(&self, msg: &Message) -> Result<Vec<VizierAttachment>> {
+        let mut attachments = vec![];
+
+        if let Some(photo) = msg.photo() {
+            if let Some(photo) = photo.iter().max_by_key(|p| p.width * p.height) {
+                let file_id = photo.file.id.clone();
+                if let Ok(file) = self.bot.get_file(file_id.clone()).await {
+                    let url = format!(
+                        "https://api.telegram.org/file/bot{}/{}",
+                        self.token, file.path
+                    );
+                    let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
+                    let file_record = self
+                        .deps
+                        .transport
+                        .send_file_upload(format!("photo_{}.jpg", file_id), bytes)
+                        .await
+                        .map_err(|e| VizierError(e.to_string()))?;
+                    attachments.push(VizierAttachment {
+                        filename: format!("photo_{}.jpg", file_id),
+                        content: VizierAttachmentContent::Local(file_record.url),
+                    });
+                }
+            }
+        }
+
+        if let Some(doc) = msg.document() {
+            let file_id = doc.file.id.clone();
+            if let Ok(file) = self.bot.get_file(file_id.clone()).await {
+                let url = format!(
+                    "https://api.telegram.org/file/bot{}/{}",
+                    self.token, file.path
+                );
+                let filename = doc
+                    .file_name
+                    .clone()
+                    .unwrap_or_else(|| format!("document_{}", file_id));
+                let bytes = reqwest::get(&url).await?.bytes().await?.to_vec();
+                let file_record = self
+                    .deps
+                    .transport
+                    .send_file_upload(filename.clone(), bytes)
+                    .await
+                    .map_err(|e| VizierError(e.to_string()))?;
+                attachments.push(VizierAttachment {
+                    filename,
+                    content: VizierAttachmentContent::Local(file_record.url),
+                });
+            }
+        }
+
+        Ok(attachments)
     }
 
     /// Who the event is from, linked or not; `None` where Telegram names no person.
