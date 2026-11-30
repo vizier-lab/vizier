@@ -11,7 +11,7 @@ export function mcpCategory(name: string): string {
     return TAKEN_CATEGORIES.has(name) ? `${name}_mcp` : name
 }
 
-export type CardState = 'reading' | 'failed' | 'installed' | 'disabled'
+export type CardState = 'reading' | 'failed' | 'installed' | 'disabled' | 'pairing'
 export type ServerState = 'connected' | 'reconnecting' | 'disabled' | 'failed'
 
 /** A channel or addon card's status. */
@@ -19,6 +19,7 @@ export function cardState(s: IntegrationState, enabled: boolean): CardState {
     if (!enabled || s.state === 'disabled') return 'disabled'
     if (s.state === 'failed' || s.state === 'unreachable' || s.state === 'incomplete') return 'failed'
     if (s.state === 'running') return 'reading'
+    if (s.state === 'pairing') return 'pairing'
     // Still connecting, or waiting to try again.
     return 'installed'
 }

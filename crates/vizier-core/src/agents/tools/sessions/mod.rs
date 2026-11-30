@@ -46,6 +46,7 @@ pub fn is_wakeable(channel: &VizierChannelId) -> bool {
         channel,
         VizierChannelId::DiscordChanel(_)
             | VizierChannelId::TelegramChannel(_)
+            | VizierChannelId::WhatsApp(_)
             | VizierChannelId::HTTP(..)
             | VizierChannelId::Project(..)
             | VizierChannelId::App(..)
@@ -81,6 +82,8 @@ fn wakeable_channel(slug: &str) -> Result<VizierChannelId, access::Refusal> {
         .and_then(|id| id.parse::<i64>().ok())
     {
         VizierChannelId::TelegramChannel(id)
+    } else if let Some(id) = slug.strip_prefix("whatsapp__").filter(|id| !id.is_empty()) {
+        VizierChannelId::WhatsApp(id.to_string())
     } else if let Some((user, channel)) = slug
         .strip_prefix("http__")
         .and_then(|rest| rest.split_once("__"))

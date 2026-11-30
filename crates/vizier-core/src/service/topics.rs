@@ -53,8 +53,8 @@ pub struct FilesPage {
     pub total: usize,
 }
 
-/// The channel a read-only route means by `channel_id`: a Discord or Telegram conversation by its
-/// slug (`discord__123`, `telegram__-9`, which the conversation picker lists), anything else a
+/// The channel a read-only route means by `channel_id`: a chat platform's conversation by its
+/// slug (`discord__123`, `telegram__-9`, `whatsapp__628…`, which the conversation picker lists), anything else a
 /// WebUI channel of the caller's own. Routes that write never use this: nobody chats on Discord
 /// through the WebUI.
 pub fn readable_channel(username: &str, channel_id: &str) -> (VizierChannelId, bool) {
@@ -70,6 +70,9 @@ pub fn readable_channel(username: &str, channel_id: &str) -> (VizierChannelId, b
     {
         return (VizierChannelId::TelegramChannel(id), true);
     }
+    if let Some(id) = channel_id.strip_prefix("whatsapp__").filter(|id| !id.is_empty()) {
+        return (VizierChannelId::WhatsApp(id.to_string()), true);
+    }
     // A subagent's conversation is addressable by its topic.
     if channel_id.eq_ignore_ascii_case("SUBAGENT") {
         return (VizierChannelId::Subagent, false);
@@ -84,7 +87,7 @@ pub fn readable_channel(username: &str, channel_id: &str) -> (VizierChannelId, b
     )
 }
 
-/// The session a read-only route opens. Discord and Telegram conversations have no topic.
+/// The session a read-only route opens. A chat platform's conversations have no topic.
 pub fn readable_session(
     agent_id: String,
     username: &str,

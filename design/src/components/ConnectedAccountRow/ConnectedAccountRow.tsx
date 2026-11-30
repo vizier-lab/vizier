@@ -10,7 +10,7 @@ import { Menu } from "../Menu/Menu";
 import { MenuItem } from "../MenuItem/MenuItem";
 
 export type ConnectedAccountRowProps = {
-  platform: "discord" | "telegram";
+  platform: "discord" | "telegram" | "whatsapp";
   /** connected: proven with a code. unverified: typed in by hand earlier. none: nothing yet. */
   state: "connected" | "unverified" | "none";
   /** The platform handle, without "@". A Telegram account may have none. */
@@ -26,7 +26,7 @@ export type ConnectedAccountRowProps = {
   busy?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
-const NAMES = { discord: "Discord", telegram: "Telegram" };
+const NAMES = { discord: "Discord", telegram: "Telegram", whatsapp: "WhatsApp" };
 
 /** One platform on the profile's Connected accounts card (X94). */
 export function ConnectedAccountRow({
@@ -63,7 +63,7 @@ export function ConnectedAccountRow({
         )}
         {state === "none" && (
           <span className="type-small text-faint">
-            Not connected. Send /connect to any agent&apos;s bot on {name}.
+            Not connected. Send /connect to any agent&apos;s {platform === "whatsapp" ? "number" : "bot"} on {name}.
           </span>
         )}
         {/* A narrow screen has no room beside the name, so the date sits under it. */}

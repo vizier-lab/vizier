@@ -52,7 +52,11 @@ pub fn health_for(board: &ChannelBoard, agent_id: &str) -> Vec<ChannelHealth> {
 }
 
 /// A running connection's status, or `None` when no reader runs for it.
-pub fn status_of(board: &ChannelBoard, integration_id: &str) -> Option<IntegrationStatus> {
+pub fn status_of(
+    board: &ChannelBoard,
+    pairing: &ChannelPairing,
+    integration_id: &str,
+) -> Option<IntegrationStatus> {
     let board = board.read().unwrap_or_else(|p| p.into_inner());
     let health = board
         .get(integration_id)?
@@ -61,7 +65,16 @@ pub fn status_of(board: &ChannelBoard, integration_id: &str) -> Option<Integrati
         .unwrap_or_else(|p| p.into_inner())
         .clone();
     let last_error = health.last_error.unwrap_or_default();
+    let waiting = pairing
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .get(integration_id)
+        .cloned();
     Some(match health.state {
+        ChannelState::Running if waiting.is_some() => {
+            let Pairing { code, expires_at } = waiting.unwrap_or_default();
+            IntegrationStatus::Pairing { code, expires_at }
+        }
         ChannelState::Running => IntegrationStatus::Running { tools: None },
         ChannelState::Reconnecting => IntegrationStatus::Reconnecting {
             last_error,
@@ -70,6 +83,19 @@ pub fn status_of(board: &ChannelBoard, integration_id: &str) -> Option<Integrati
         ChannelState::Failed => IntegrationStatus::Failed { last_error },
     })
 }
+
+/// A connection waiting to be linked to an account (WhatsApp): the code to enter on the phone,
+/// once the platform has given one.
+#[derive(Debug, Clone, Default)]
+pub struct Pairing {
+    pub code: Option<String>,
+    pub expires_at: Option<crate::time::Timestamp>,
+}
+
+/// The connections waiting to be linked, by integration id; written by their readers.
+/// In process, like [`ChannelBoard`]: running the channel readers on another node would need
+/// both carried across.
+pub type ChannelPairing = Arc<RwLock<HashMap<String, Pairing>>>;
 
 /// What a reader runs as: its agent, and its settings as they were when it started.
 type Running = (AgentId, String);
@@ -277,10 +303,26 @@ mod tests {
         board.write().unwrap().insert("t".into(), BoardEntry { agent_id: "dp-a".into(), health: slot });
         assert_eq!(health_for(&board, "dp-a").len(), 1);
         assert!(health_for(&board, "dp-b").is_empty());
+        let pairing = ChannelPairing::default();
         assert_eq!(
-            status_of(&board, "t"),
+            status_of(&board, &pairing, "t"),
             Some(IntegrationStatus::Failed { last_error: "Unauthorized".into() })
         );
-        assert_eq!(status_of(&board, "other"), None);
+        assert_eq!(status_of(&board, &pairing, "other"), None);
+
+        board.read().unwrap()["t"].health.write().unwrap().state = ChannelState::Running;
+        pairing.write().unwrap().insert("t".into(), Pairing::default());
+        assert_eq!(
+            status_of(&board, &pairing, "t"),
+            Some(IntegrationStatus::Pairing { code: None, expires_at: None })
+        );
+    }
+
+    #[test]
+    fn a_pairing_code_can_be_withheld() {
+        let expires_at = Some(crate::time::now());
+        let status = IntegrationStatus::Pairing { code: Some("ABCD1234".into()), expires_at };
+        assert_eq!(status.without_pairing_code(), IntegrationStatus::Pairing { code: None, expires_at });
+        assert_eq!(IntegrationStatus::Connecting.without_pairing_code(), IntegrationStatus::Connecting);
     }
 }

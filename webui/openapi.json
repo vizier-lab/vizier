@@ -1963,7 +1963,7 @@
         "tags": [
           "api::v1::agents::conversations"
         ],
-        "description": "The agent's conversations on the WebUI (the caller's own), Discord and Telegram, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.",
+        "description": "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.",
         "operationId": "list",
         "parameters": [
           {
@@ -8662,7 +8662,7 @@
           {
             "name": "platform",
             "in": "path",
-            "description": "`discord` or `telegram`",
+            "description": "`discord`, `telegram` or `whatsapp`",
             "required": true,
             "schema": {
               "type": "string"
@@ -8689,7 +8689,7 @@
           {
             "name": "platform",
             "in": "path",
-            "description": "`discord` or `telegram`",
+            "description": "`discord`, `telegram` or `whatsapp`",
             "required": true,
             "schema": {
               "type": "string"
@@ -11490,7 +11490,7 @@
                 "items": {
                   "$ref": "#/components/schemas/ChannelHealth"
                 },
-                "description": "The agent's Discord and Telegram readers, while it is running (#50)."
+                "description": "The agent's chat platform readers, while it is running (#50)."
               },
               "failures": {
                 "type": "integer",
@@ -19213,7 +19213,7 @@
             "items": {
               "$ref": "#/components/schemas/ChannelHealth"
             },
-            "description": "The agent's Discord and Telegram readers, while it is running (#50)."
+            "description": "The agent's chat platform readers, while it is running (#50)."
           },
           "failures": {
             "type": "integer",
@@ -20928,7 +20928,8 @@
         "type": "string",
         "enum": [
           "discord",
-          "telegram"
+          "telegram",
+          "whatsapp"
         ]
       },
       "ChannelState": {
@@ -21464,6 +21465,10 @@
           "webui": {
             "type": "integer",
             "minimum": 0
+          },
+          "whatsapp": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -21522,6 +21527,7 @@
           "webui",
           "discord",
           "telegram",
+          "whatsapp",
           "consultation",
           "app"
         ]
@@ -24304,6 +24310,34 @@
           },
           {
             "type": "object",
+            "description": "A channel waiting to be linked to an account: `code` is entered on the phone. Without a\ncode, one is being asked for. Only those who may edit the connection are sent it.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expires_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "pairing"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "Reader up, MCP connected, or addon ready.",
             "required": [
               "state"
@@ -26103,6 +26137,17 @@
               "telegram": {
                 "type": "integer",
                 "format": "int64"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "whatsapp"
+            ],
+            "properties": {
+              "whatsapp": {
+                "type": "string"
               }
             }
           }

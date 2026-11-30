@@ -1,4 +1,4 @@
-//! The signed-in person's connected Discord and Telegram accounts
+//! The signed-in person's connected Discord, Telegram and WhatsApp accounts
 //! (`specs/069-platform-account-linking/contracts/http-connections.md`). Authorization and storage
 //! are in `vizier_core::service::platform_links`; these handlers translate and rate limit.
 //!
@@ -65,11 +65,12 @@ fn over_limit(
     None
 }
 
-/// `discord` or `telegram`.
+/// `discord`, `telegram` or `whatsapp`.
 fn platform(name: &str) -> Option<ChannelPlatform> {
     match name {
         "discord" => Some(ChannelPlatform::Discord),
         "telegram" => Some(ChannelPlatform::Telegram),
+        "whatsapp" => Some(ChannelPlatform::WhatsApp),
         _ => None,
     }
 }
@@ -152,7 +153,7 @@ pub async fn redeem(
 #[utoipa::path(
     delete,
     path = "/auth/users/me/connections/{platform}",
-    params(("platform" = String, Path, description = "`discord` or `telegram`")),
+    params(("platform" = String, Path, description = "`discord`, `telegram` or `whatsapp`")),
     responses(
         (status = 204, description = "Unlinked"),
         (status = 404, description = "`not_linked`")
@@ -175,7 +176,7 @@ pub async fn unlink(
 #[utoipa::path(
     delete,
     path = "/auth/users/me/connections/{platform}/unverified",
-    params(("platform" = String, Path, description = "`discord` or `telegram`")),
+    params(("platform" = String, Path, description = "`discord`, `telegram` or `whatsapp`")),
     responses((status = 204, description = "The hand-typed values for that platform are gone"))
 )]
 pub async fn clear_unverified(

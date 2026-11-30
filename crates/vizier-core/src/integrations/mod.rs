@@ -36,6 +36,8 @@ impl IntegrationKinds {
                 Arc::new(kinds::discord::DiscordKind),
                 #[cfg(feature = "channel-telegram")]
                 Arc::new(kinds::telegram::TelegramKind),
+                #[cfg(feature = "channel-whatsapp")]
+                Arc::new(kinds::whatsapp::WhatsAppKind),
                 Arc::new(kinds::brave_search::BraveSearchKind),
                 Arc::new(kinds::http::HttpKind),
                 Arc::new(kinds::shell::ShellKind),

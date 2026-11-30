@@ -151,7 +151,11 @@ impl Base {
         let status = if !integration.enabled {
             IntegrationStatus::Disabled
         } else {
-            status_of(&self.deps.channel_board, &integration.id)
+            status_of(
+                &self.deps.channel_board,
+                &self.deps.channel_pairing,
+                &integration.id,
+            )
                 .or_else(|| statuses.get(&integration.id).cloned())
                 .unwrap_or(IntegrationStatus::Unknown)
         };
@@ -168,7 +172,8 @@ impl Base {
             "family": integration.family,
             "name": integration.name,
             "enabled": integration.enabled,
-            "status": status,
+            // Whoever reads the agent's answer must not be able to link the account.
+            "status": status.without_pairing_code(),
             "missing": kind.as_ref().map(|k| k.missing(&integration.settings)).unwrap_or_default(),
             "settings": kind.as_ref().map(|k| k.redact(&integration.settings)).unwrap_or(json!({})),
             "tool_category": tool_category,

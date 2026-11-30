@@ -95,6 +95,10 @@ jobs:
               - 'crates/vizier-core/src/integrations/**'
               - 'crates/vizier-core/src/agents/tools/**'
               - 'crates/vizier-core/src/utils/**'
+            channel-whatsapp:
+              - 'crates/vizier-core/src/channels/**'
+              - 'crates/vizier-core/src/integrations/**'
+              - 'crates/vizier-core/src/storage/**'
             provider-media:
               - 'crates/vizier-core/src/stt/**'
               - 'crates/vizier-core/src/tts/**'
@@ -151,6 +155,7 @@ jobs:
           ROLE_role_control: ${{ steps.filter.outputs.role-control }}
           FLAG_channel_discord: ${{ steps.filter.outputs.channel-discord }}
           FLAG_channel_telegram: ${{ steps.filter.outputs.channel-telegram }}
+          FLAG_channel_whatsapp: ${{ steps.filter.outputs.channel-whatsapp }}
           FLAG_provider_media: ${{ steps.filter.outputs.provider-media }}
           FLAG_addon_docker: ${{ steps.filter.outputs.addon-docker }}
           FLAG_addon_documents: ${{ steps.filter.outputs.addon-documents }}
@@ -174,7 +179,7 @@ jobs:
           # One matrix entry per flag, each built and tested alone. Keep in step with the
           # [features] table of crates/vizier-core/Cargo.toml (the policy job checks `full`).
           flags=()
-          for name in channel-discord channel-telegram provider-media addon-docker addon-documents telemetry utoipa subapp; do
+          for name in channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents telemetry utoipa subapp; do
             var="FLAG_${name//-/_}"
             if [ "$full" = true ] || [ "${!var}" = true ]; then flags+=("\"$name\""); fi
           done

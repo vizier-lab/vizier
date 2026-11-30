@@ -31,6 +31,7 @@
 - [Providers](./configuration/providers.md)
 - [Agents](./configuration/agents.md)
 - [Channels](./configuration/channels.md)
+- [WhatsApp](./configuration/whatsapp.md)
 - [Connected Accounts](./configuration/channel-identities.md)
 - [Memory](./configuration/memory.md)
 - [Entity Links](./configuration/entity-links.md)

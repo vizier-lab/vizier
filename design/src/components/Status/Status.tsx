@@ -5,7 +5,7 @@ export type StatusState =
   | "live" | "idle" | "failed" | "retrying" | "starting" | "stopped"
   | "answered" | "running" | "no-response" | "not-run" | "interrupted"
   | "connected" | "reconnecting" | "disabled"
-  | "reading" | "installed";
+  | "reading" | "installed" | "pairing";
 
 /** An agent's states: live is up and waiting, running has a turn in progress. */
 export type AgentState = Extract<StatusState, "live" | "running" | "failed" | "retrying" | "starting" | "stopped">;
@@ -48,6 +48,7 @@ const STATES: Record<StatusState, { dot: Dot; dotColour: string; text: string; w
   disabled: { dot: "hollow", dotColour: "border-faint", text: "text-muted", words: "Disabled" },
   reading: { dot: "halo", dotColour: "bg-live", text: "text-live-text", words: "Reading" },
   installed: { dot: "filled", dotColour: "bg-ink", text: "text-muted", words: "Installed" },
+  pairing: { dot: "hollow", dotColour: "border-retrying", text: "text-retrying", words: "Pairing" },
 };
 
 function DotMark({ dot, colour }: { dot: Dot; colour: string }) {

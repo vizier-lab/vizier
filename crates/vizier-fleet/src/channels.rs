@@ -1,4 +1,4 @@
-//! The `channels` role (#167): the Discord and Telegram readers.
+//! The `channels` role (#167): the Discord, Telegram and WhatsApp readers.
 //!
 //! One reader per integration (`lease.reader.{{integration}}`), held by a channels node, so a
 //! bot's token is polled once however many nodes run. Readers do not sit on the control leader.

@@ -6,7 +6,7 @@ import { serverStatus, type ServerStatus } from '../api/endpoints/auth'
 const CAPABILITIES = [
     { title: 'Remembers', text: 'memory you can read and edit' },
     { title: 'Dreams', text: 'reflects while you sleep' },
-    { title: 'Serves', text: 'Discord, Telegram, Web' },
+    { title: 'Serves', text: 'Discord, Telegram, WhatsApp, Web' },
 ]
 
 /** The Login and Onboarding frame: the LED board with the brand lockup, and the form on the right. */

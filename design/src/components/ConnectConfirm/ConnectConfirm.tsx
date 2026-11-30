@@ -7,7 +7,7 @@ import { Notice } from "../Notice/Notice";
 import { Skeleton } from "../Skeleton/Skeleton";
 
 export type ConnectAccount = {
-  platform: "discord" | "telegram";
+  platform: "discord" | "telegram" | "whatsapp";
   accountId: string;
   /** Without "@". */
   handle?: string | null;
@@ -41,7 +41,7 @@ export type ConnectConfirmProps = {
   doneLabel?: string;
 } & HTMLAttributes<HTMLDivElement>;
 
-const NAMES = { discord: "Discord", telegram: "Telegram" };
+const NAMES = { discord: "Discord", telegram: "Telegram", whatsapp: "WhatsApp" };
 
 /** The heading for a state, for whatever holds the panel: a page or a dialog. */
 export function connectConfirmTitle({ state, account }: Pick<ConnectConfirmProps, "state" | "account">): string {

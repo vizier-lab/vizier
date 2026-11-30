@@ -25,13 +25,14 @@ include = [
 
 [package.metadata.docs.rs]
 # The groups that need no native toolchain or network at build time.
-features = ["channel-discord", "channel-telegram", "addon-documents", "utoipa"]
+features = ["channel-discord", "channel-telegram", "channel-whatsapp", "addon-documents", "utoipa"]
 
 [features]
 # The engine builds and runs an agent turn with none of these (specs/037-core-extraction R9).
 default = []
 channel-discord = ["dep:twilight-gateway", "dep:twilight-http", "dep:twilight-model", "dep:twilight-util"]
 channel-telegram = ["dep:teloxide"]
+channel-whatsapp = ["dep:whatsapp-rust", "dep:wacore"]
 provider-media = ["dep:whisper-rs", "dep:any-tts", "dep:symphonia", "dep:symphonia-adapter-opus-rs", "dep:hound"]
 addon-docker = ["dep:bollard", "dep:indicatif"]
 addon-documents = ["dep:pdf-extract", "dep:docx-rs", "dep:calamine", "dep:rust_xlsxwriter", "dep:ironcalc", "dep:pdf-agent"]
@@ -39,7 +40,7 @@ utoipa = ["dep:utoipa"]
 telemetry = ["dep:opentelemetry", "dep:tracing-opentelemetry"]
 # Agent apps (specs/072-agent-apps). They run only when the host also sets `RuntimeOptions.apps`.
 subapp = ["rusqlite/hooks", "rusqlite/limits"]
-full = ["channel-discord", "channel-telegram", "provider-media", "addon-docker", "addon-documents", "utoipa", "telemetry", "subapp"]
+full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "utoipa", "telemetry", "subapp"]
 
 [dependencies]
 vizier-derive.workspace = true
@@ -125,8 +126,10 @@ twilight-http = { workspace = true, optional = true }
 twilight-model = { workspace = true, optional = true }
 twilight-util = { workspace = true, optional = true }
 utoipa = { workspace = true, optional = true }
+wacore = { workspace = true, optional = true }
 url.workspace = true
 uuid.workspace = true
+whatsapp-rust = { workspace = true, optional = true }
 whisper-rs = { workspace = true, optional = true }
 zeroize.workspace = true
 zip.workspace = true

@@ -271,6 +271,7 @@ pub(crate) fn delete_agent_integrations(conn: &Connection, agent_id: &str) -> Re
             [id],
         )?;
         conn.execute("DELETE FROM integration WHERE id = ?1", [id])?;
+        conn.execute("DELETE FROM whatsapp_store WHERE integration_id = ?1", [id])?;
     }
     conn.execute(
         "DELETE FROM integration_attachment WHERE agent_id = ?1",
@@ -287,10 +288,12 @@ pub(crate) fn delete_agent_integrations(conn: &Connection, agent_id: &str) -> Re
     Ok(owned)
 }
 
+/// What a channel connection may use only once per platform: a bot's token, or the phone number
+/// of the account a WhatsApp connection is paired with.
 fn channel_token(settings: &serde_json::Value) -> Option<&str> {
-    settings
-        .get("token")
-        .and_then(|t| t.as_str())
+    ["token", "phone_number"]
+        .iter()
+        .find_map(|key| settings.get(key).and_then(|t| t.as_str()))
         .filter(|t| !t.is_empty())
 }
 
@@ -473,6 +476,7 @@ impl IntegrationStorage for SqlStorage {
             [id],
         )?;
         tx.execute("DELETE FROM integration WHERE id = ?1", [id])?;
+        tx.execute("DELETE FROM whatsapp_store WHERE integration_id = ?1", [id])?;
         tx.commit()?;
         Ok(integration.agents)
     }
@@ -873,6 +877,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_whatsapp_number_is_linked_once() {
+        let s = storage();
+        let wa = |id: &str| {
+            integration(
+                id,
+                "whatsapp",
+                IntegrationFamily::Channel,
+                id,
+                json!({"phone_number": "15551234567", "allowed_numbers": ["*"]}),
+            )
+        };
+        s.save_integration(&wa("w1"), Some("a"), &[created()])
+            .await
+            .unwrap();
+        let err = s
+            .save_integration(&wa("w2"), Some("b"), &[created()])
+            .await
+            .unwrap_err();
+        assert_eq!(conflict(err).code(), "token_in_use");
+    }
+
+    #[tokio::test]
     async fn one_connection_per_platform_per_agent() {
         let s = storage();
         s.save_integration(&bot("t1", "telegram", "a"), Some("x"), &[created()])
@@ -1121,6 +1147,7 @@ mod tests {
         a_deleted_agent_takes_its_integrations_and_only_unlinks_legacy_ones,
         unlink_is_only_for_legacy_rows,
         a_token_is_used_once_per_platform,
+        a_whatsapp_number_is_linked_once,
         one_connection_per_platform_per_agent,
         mcp_names_are_unique_per_agent_only,
         a_second_configuration_of_an_addon_is_refused,

@@ -198,7 +198,7 @@ export function NewAgentDialog() {
                     { label: 'Addons', value: chosenKinds.length ? chosenKinds.map((k) => k.name).join(', ') : 'none yet' },
                     { label: 'Dreams', value: form.dreamEnabled ? form.dreamSchedule : 'off' },
                 ]}
-                note="Its sigil is drawn from the agent ID, so it stays the same everywhere: here, Discord and Telegram."
+                note="Its sigil is drawn from the agent ID, so it stays the same everywhere: here and on every chat platform."
             />
         </div>
     )

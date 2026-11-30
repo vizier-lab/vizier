@@ -48,6 +48,7 @@ mod trigger;
 mod turn;
 pub(crate) mod usage;
 mod user;
+mod whatsapp;
 
 #[derive(Clone)]
 pub struct SqlStorage {
@@ -1046,6 +1047,23 @@ pub fn init_scratch_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// A linked WhatsApp device's protocol state (`storage::whatsapp`): one key-value table scoped
+/// by integration, every value an encrypted envelope.
+pub fn init_whatsapp_schema(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS whatsapp_store (
+            integration_id TEXT NOT NULL,
+            space          TEXT NOT NULL,
+            item           TEXT NOT NULL,
+            value          TEXT NOT NULL,
+            PRIMARY KEY (integration_id, space, item)
+        );
+        ",
+    )?;
+    Ok(())
+}
+
 /// The per-capability OpenRouter media model snapshots (`specs/028-openrouter-media-provider`
 /// contract `media-catalogue-storage.md` § Table). Provider-wide, not agent-scoped, so deleting
 /// an agent never touches it. Split out so `src/storage/sqlite/media_catalogue.rs` can stand it
@@ -1309,6 +1327,7 @@ pub fn init_task_run_schema(conn: &Connection) -> Result<()> {
 /// `name` is deliberately not unique: two MCP integrations may share one, and only an agent
 /// may not have both attached (research R12), which `IntegrationStorage` enforces.
 pub fn init_integration_schema(conn: &Connection) -> Result<()> {
+    init_whatsapp_schema(conn)?;
     conn.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS integration (

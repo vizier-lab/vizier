@@ -968,6 +968,7 @@ enum SlugKind<'a> {
     App(&'a str),
     Discord(&'a str),
     Telegram(&'a str),
+    WhatsApp(&'a str),
     Task(&'a str),
     Dream(&'a str),
     Background,
@@ -989,6 +990,8 @@ fn slug_kind(channel: &str) -> SlugKind<'_> {
         SlugKind::Discord(id)
     } else if let Some(id) = channel.strip_prefix("telegram__") {
         SlugKind::Telegram(id)
+    } else if let Some(id) = channel.strip_prefix("whatsapp__") {
+        SlugKind::WhatsApp(id)
     } else if let Some(rest) = channel.strip_prefix("task__") {
         SlugKind::Task(rest.rsplit_once("__").map_or(rest, |(slug, _)| slug))
     } else if let Some(rest) = channel.strip_prefix("DREAM__") {
@@ -1231,6 +1234,7 @@ async fn place_label(
             names.label(place, || format!("Telegram chat {rest}")),
             Some("Telegram".into()),
         ),
+        "whatsapp" => (format!("WhatsApp chat {rest}"), Some("WhatsApp".into())),
         "task" => (
             task_title(storage, agent_id, rest).await,
             Some("Scheduled task".into()),
@@ -1297,6 +1301,10 @@ async fn conversation_label(
             ),
             Some("Telegram".into()),
         ),
+        SlugKind::WhatsApp(id) => (
+            with_topic(format!("WhatsApp chat {id}"), title, topic),
+            Some("WhatsApp".into()),
+        ),
         SlugKind::Task(slug) => (
             task_title(storage, agent_id, slug).await,
             Some("Scheduled run".into()),
@@ -1356,7 +1364,10 @@ async fn conversation_link(
         // A subagent's conversation has no page of its own, and since spec 058 no row names
         // the conversation that started it.
         SlugKind::Background => none(NoLinkReason::NoWebPage),
-        SlugKind::Discord(_) | SlugKind::Telegram(_) | SlugKind::System => {
+        SlugKind::Discord(_)
+        | SlugKind::Telegram(_)
+        | SlugKind::WhatsApp(_)
+        | SlugKind::System => {
             none(NoLinkReason::NoWebPage)
         }
     }

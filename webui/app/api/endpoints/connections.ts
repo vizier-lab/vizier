@@ -1,4 +1,4 @@
-// The signed-in person's connected Discord and Telegram accounts (spec 069).
+// The signed-in person's connected chat platform accounts (spec 069).
 import { api } from '../client'
 import type { components } from '../schema'
 

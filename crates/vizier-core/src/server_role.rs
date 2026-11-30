@@ -22,7 +22,7 @@ pub enum ServerRole {
     GatewayGrpc,
     /// Runs agents: supervisors and instances, one owner worker per agent.
     Worker,
-    /// The Discord and Telegram readers, one reader per integration.
+    /// The chat platform readers, one reader per integration.
     Channels,
     /// The scheduler (cron, one-shot, dreams), retention purge and the other housekeeping.
     Control,

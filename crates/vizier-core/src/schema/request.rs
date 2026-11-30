@@ -16,6 +16,8 @@ use crate::{error::VizierError, utils::get_mime_type};
 pub enum PlatformMessageId {
     Discord(u64),
     Telegram(i64),
+    #[serde(rename = "whatsapp")]
+    WhatsApp(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]

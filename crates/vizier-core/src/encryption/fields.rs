@@ -113,6 +113,43 @@ pub fn decrypt_lsp_env(
     )
 }
 
+// ---------------------------------------------------------------- linked WhatsApp devices
+
+/// Seal one item of a linked WhatsApp device's state (`storage::whatsapp`).
+pub fn protect_whatsapp_item(
+    cipher: &SecretCipher,
+    integration_id: &str,
+    space: &str,
+    item: &str,
+    plaintext: &str,
+) -> Result<String> {
+    protect_value(
+        cipher,
+        "whatsapp_store",
+        &format!("{integration_id}/{space}/{item}"),
+        "value",
+        plaintext,
+        ProtectMode::Write,
+    )
+    .map(|(stored, _)| stored)
+}
+
+pub fn decrypt_whatsapp_item(
+    cipher: &SecretCipher,
+    integration_id: &str,
+    space: &str,
+    item: &str,
+    stored: &str,
+) -> Result<String> {
+    decrypt_value(
+        cipher,
+        "whatsapp_store",
+        &format!("{integration_id}/{space}/{item}"),
+        "value",
+        stored,
+    )
+}
+
 // ---------------------------------------------------------------- agent secrets
 
 pub fn protect_agent_secret(

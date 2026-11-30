@@ -52,6 +52,7 @@ import {
   Menu,
   MessageSquare,
   MessagesSquare,
+  Smartphone,
   MessageSquarePlus,
   GitPullRequest,
   Mic,
@@ -203,6 +204,7 @@ export const icons = {
   "user": User,
   "users": Users,
   "consult": MessagesSquare,
+  "smartphone": Smartphone,
   // Glyphs drawn only on screens (I2)
   "globe": Globe,
   "square-terminal": SquareTerminal,
@@ -351,6 +353,7 @@ export const lucideNames: Record<IconName, string> = {
   "user": "user",
   "users": "users",
   "consult": "messages-square",
+  "smartphone": "smartphone",
   "globe": "globe",
   "square-terminal": "square-terminal",
   "folder": "folder",

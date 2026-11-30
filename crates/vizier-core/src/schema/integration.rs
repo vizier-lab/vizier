@@ -82,6 +82,14 @@ pub enum IntegrationStatus {
     /// A required setting is missing.
     Incomplete { missing: Vec<String> },
     Connecting,
+    /// A channel waiting to be linked to an account: `code` is entered on the phone. Without a
+    /// code, one is being asked for. Only those who may edit the connection are sent it.
+    Pairing {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        expires_at: Option<DateTime<Local>>,
+    },
     /// Reader up, MCP connected, or addon ready.
     Running {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -98,6 +106,16 @@ pub enum IntegrationStatus {
     Unreachable { last_error: String },
     /// The agent isn't running, so nothing can be said.
     Unknown,
+}
+
+impl IntegrationStatus {
+    /// The status for someone who may not link the account: waiting to pair, without the code.
+    pub fn without_pairing_code(self) -> Self {
+        match self {
+            Self::Pairing { expires_at, .. } => Self::Pairing { code: None, expires_at },
+            other => other,
+        }
+    }
 }
 
 /// Published after an integration write commits (contracts/runtime.md). Carries no settings:

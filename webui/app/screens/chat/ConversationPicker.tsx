@@ -43,12 +43,13 @@ const KINDS: { value: ConversationKind | 'all'; label: string }[] = [
     { value: 'webui', label: 'WebUI' },
     { value: 'discord', label: 'Discord' },
     { value: 'telegram', label: 'Telegram' },
+    { value: 'whatsapp', label: 'WhatsApp' },
 ]
 
 const SEARCH_MS = 250
 
 /**
- * Every conversation with an agent across the WebUI, Discord and Telegram, newest first. Each
+ * Every conversation with an agent across the WebUI and the chat platforms, newest first. Each
  * change of search or filter fetches a page from the server; scrolling to the end fetches the
  * next, so a thousand conversations cost one page at a time.
  */

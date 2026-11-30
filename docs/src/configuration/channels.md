@@ -1,10 +1,10 @@
 # Channels
 
-Vizier exposes agents over three channels. The HTTP channel is process-wide and configured in `.vizier.yaml`; Discord and Telegram are **per agent** — each agent owns its own bot token. Bot tokens are encrypted at rest; back up the workspace key separately — see [Encryption at Rest](./encryption.md).
+Vizier exposes agents over four channels. The HTTP channel is process-wide and configured in `.vizier.yaml`; Discord, Telegram and [WhatsApp](./whatsapp.md) are **per agent** — each agent owns its own bot token, or its own linked WhatsApp number. Bot tokens are encrypted at rest; back up the workspace key separately — see [Encryption at Rest](./encryption.md).
 
 ![Connections → Channels](../images/channels.png)
 
-Add a Discord or Telegram connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs.
+Add a Discord, Telegram or WhatsApp connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs.
 
 ## HTTP (REST + WebSocket + WebUI)
 
@@ -98,6 +98,10 @@ Add a **Telegram** connection the same way, with the token from @BotFather (`"ki
 | `/thinking` | Toggle thinking output and the activity trail (tool calls) |
 | `/btw <text>` | Ask a side question: not saved, and deleted after 2 minutes of inactivity (see [Side chats](#side-chats-btw)) |
 | `/queue <text>` | While the agent is working: run the message as a new turn after the current one (see [Messages sent while the agent works](#messages-sent-while-the-agent-works)) |
+
+## WhatsApp
+
+An agent can be linked to a WhatsApp number as one of its devices. It is unofficial and has limits Discord and Telegram do not: read [WhatsApp](./whatsapp.md) before using it.
 
 ## Who sent a message
 

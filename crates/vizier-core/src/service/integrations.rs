@@ -203,7 +203,11 @@ fn status(
     if !integration.enabled {
         return IntegrationStatus::Disabled;
     }
-    status_of(&s.deps().channel_board, &integration.id)
+    status_of(
+        &s.deps().channel_board,
+        &s.deps().channel_pairing,
+        &integration.id,
+    )
         .or_else(|| statuses.get(&integration.id).cloned())
         .unwrap_or(IntegrationStatus::Unknown)
 }
@@ -234,10 +238,14 @@ impl ItemContext<'_> {
             linked
         });
         let kind = self.s.deps().integration_kinds.get(&integration.kind);
+        let mut status = status(self.s, integration, self.statuses);
+        if !access.edit {
+            status = status.without_pairing_code();
+        }
         IntegrationItem {
             integration: view(kind.as_deref(), integration, self.agents, self.users),
             legacy_linked,
-            status: status(self.s, integration, self.statuses),
+            status,
             can_edit: access.edit,
         }
     }
