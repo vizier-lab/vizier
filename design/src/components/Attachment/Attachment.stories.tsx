@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
 
-export const Uploading: Story = { args: { state: "uploading", detail: "48%" } };
+export const Uploading: Story = { args: { state: "uploading", detail: "12 KB" } };
 
 export const Failed: Story = { args: { state: "failed", detail: "over 25 MB" } };
 

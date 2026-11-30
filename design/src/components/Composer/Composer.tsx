@@ -2,6 +2,7 @@ import { useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type 
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { ContextRing } from "../ContextRing/ContextRing";
+import { DotLoader } from "../DotLoader/DotLoader";
 import { useDismiss } from "../../lib/dismiss";
 import { SkillMenu, type SkillMenuItem } from "../SkillMenu/SkillMenu";
 import { MentionMenu, type MentionMenuItem } from "../MentionMenu/MentionMenu";
@@ -36,6 +37,8 @@ export type ComposerProps = {
   onSend: (options?: { queue: boolean }) => void;
   /** The agent is working: Send turns into Stop, which sends /abort. With text typed, Send adds the message to the turn in progress. */
   busy?: boolean;
+  /** An attachment is on its way: Send waits for it and shows the upload in place of its icon. */
+  uploading?: boolean;
   /** One muted line under the box, e.g. the busy shortcut: "Enter adds to the current turn · Ctrl+Enter queues it". */
   hint?: ReactNode;
   onStop?: () => void;
@@ -90,6 +93,7 @@ export function Composer({
   onValueChange,
   onSend,
   busy,
+  uploading,
   onStop,
   disabledReason,
   attachments,
@@ -130,9 +134,10 @@ export function Composer({
   const listId = suggestOpen ? `${id}-mentions` : `${id}-skills`;
   const hasContent = value.trim().length > 0 || !!attachments || !!voice;
   // While the agent works, typing something turns Stop back into Send: the message queues.
-  const canSend = !disabled && hasContent;
+  // An upload in flight holds Send back too: the message waits for its files.
+  const canSend = !disabled && !uploading && hasContent;
   const showStop = busy && !hasContent;
-  const showTalk = !!onTalk && !busy && !disabled && !hasContent;
+  const showTalk = !!onTalk && !busy && !disabled && !hasContent && !uploading;
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (suggest && suggestOpen) {
@@ -307,12 +312,16 @@ export function Composer({
             ) : (
               <button
                 type="button"
-                aria-label={busy ? "Add to the current turn" : "Send"}
+                aria-label={uploading ? "Uploading" : busy ? "Add to the current turn" : "Send"}
                 onClick={() => onSend()}
                 disabled={!canSend}
-                className="flex size-34 items-center justify-center rounded-pill bg-ink text-ground enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed disabled:opacity-40"
+                className={cx(
+                  "flex size-34 items-center justify-center rounded-pill bg-ink text-ground enabled:hover:bg-ink-hover enabled:active:bg-ink-pressed",
+                  // While an upload runs the button is the upload, so it stays legible.
+                  uploading ? "cursor-wait" : "disabled:opacity-40",
+                )}
               >
-                <Icon name="send" size={16} />
+                {uploading ? <DotLoader className="px-0" /> : <Icon name="send" size={16} />}
               </button>
             )}
           </div>

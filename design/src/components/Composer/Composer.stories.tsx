@@ -111,6 +111,28 @@ export const WithAttachments: Story = {
   },
 };
 
+/**
+ * An attachment is on its way: the chip shows the upload, and Send waits for it in place of its
+ * icon, so a second send can't go out with the same files.
+ */
+export const Uploading: Story = {
+  args: {
+    value: "here is the diagram",
+    uploading: true,
+    attachments: (
+      <Attachment name="diagram.png" state="uploading" detail="88 KB" onRemove={() => {}} />
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    const send = canvasElement.querySelector<HTMLButtonElement>('button[aria-label="Uploading"]');
+    if (!send) throw new Error("the send button is not showing the upload");
+    if (!send.disabled) throw new Error("the send button can still be pressed");
+    if (!canvasElement.querySelector('[role="status"]')) {
+      throw new Error("the chip is not showing the upload");
+    }
+  },
+};
+
 /** Recorded: listen back, then send or discard. */
 export const VoiceRecorded: Story = {
   args: { voice: <VoiceRecorder mode="recorded" elapsed={12} onDiscard={() => {}} /> },

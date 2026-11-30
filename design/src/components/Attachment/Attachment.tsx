@@ -5,7 +5,7 @@ import { DotLoader } from "../DotLoader/DotLoader";
 
 export type AttachmentProps = {
   name: string;
-  /** Size ("12 KB"), upload progress ("48%"), or the reason it failed ("over 25 MB"). */
+  /** Size ("12 KB") or the reason it failed ("over 25 MB"). */
   detail?: ReactNode;
   state?: "ready" | "uploading" | "failed";
   /** Shows remove ×: in the composer, not on sent messages. */

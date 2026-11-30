@@ -25,7 +25,7 @@ import { skillDescription } from '../../lib/skillDescription'
 import { abbreviate } from '../../lib/format'
 import { useMobile } from '../../lib/useMobile'
 import { toast } from '../../stores/toasts'
-import { fileSize, MAX_UPLOAD_BYTES, uploadFile } from '../../lib/upload'
+import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
 
@@ -46,7 +46,7 @@ const BUILTIN: SkillMenuItem[] = [
 type Pending = {
     id: number
     file: File
-    state: 'ready' | 'failed'
+    state: 'ready' | 'uploading' | 'failed'
     reason?: string
 }
 
@@ -126,6 +126,14 @@ export function Composer({
     const mobile = useMobile()
     const [value, setValue] = useState('')
     const [pending, setPending] = useState<Pending[]>([])
+    // A file is on its way: the chips show it and Send waits for it.
+    const [uploading, setUploading] = useState(false)
+    // A send in flight: a second one would upload the same files twice and send the message twice.
+    const sending = useRef(false)
+    // The upload of every file in flight, so a chip taken out mid-upload can be called off.
+    const aborts = useRef(new Map<number, AbortController>())
+    // The chips taken out while their upload ran: a finished upload isn't sent anyway.
+    const removed = useRef(new Set<number>())
     const [skills, setSkills] = useState<SkillMenuItem[]>(BUILTIN)
     const [dragging, setDragging] = useState(false)
     const [voice, setVoice] = useState<{
@@ -288,6 +296,15 @@ export function Composer({
     }, [agentId, project?.id, topicId])
 
     const add = useCallback((files: File[]) => {
+        const tooBig = files.filter((file) => file.size > MAX_UPLOAD_BYTES)
+        if (tooBig.length) {
+            toast.error(
+                tooBig.length === 1
+                    ? `${tooBig[0].name} is over 25 MB`
+                    : `${tooBig.length} files are over 25 MB`,
+                'They were not attached.'
+            )
+        }
         setPending((p) => [
             ...p,
             ...files.map((file): Pending =>
@@ -303,8 +320,19 @@ export function Composer({
         ])
     }, [])
 
+    /** Takes a chip out of the composer, calling off its upload when one is running. */
+    const remove = (id: number) => {
+        removed.current.add(id)
+        aborts.current.get(id)?.abort()
+        aborts.current.delete(id)
+        setPending((all) => all.filter((x) => x.id !== id))
+    }
+
     const send = async (queue = false) => {
-        const text = value.trim()
+        // One send at a time: a second one would upload the same files again and send the message twice.
+        if (sending.current) return
+        const typed = value
+        const text = typed.trim()
         // Before the command regex and before anything is uploaded or sent: a side chat is never saved.
         const btw = /^\/btw(?:\s+([\s\S]*))?$/.exec(text)
         if (btw) {
@@ -334,20 +362,67 @@ export function Composer({
         }
         const ready = pending.filter((p) => p.state === 'ready')
         if (!text && ready.length === 0) return
+        // A message of its own goes out at once; only files take a moment.
+        const hasFiles = ready.length > 0
+        sending.current = true
+        if (hasFiles) setUploading(true)
+        removed.current.clear()
         try {
-            const uploaded = await Promise.all(
-                ready.map((p) => uploadFile(p.file))
+            const uploads = ready.map((p) => {
+                const controller = new AbortController()
+                aborts.current.set(p.id, controller)
+                return { id: p.id, file: p.file, signal: controller.signal }
+            })
+            // The chips say the upload is running while it does.
+            setPending((all) =>
+                all.map((p) => (p.state === 'ready' ? { ...p, state: 'uploading' } : p))
             )
+            const outcomes = await uploadEach(uploads, (file, signal) =>
+                uploadFile(file, signal)
+            )
+            const uploaded: VizierAttachment[] = []
+            const failed: string[] = []
+            for (const outcome of outcomes) {
+                if (outcome.attachment) {
+                    // A file taken out mid-upload isn't sent, even if its upload finished anyway.
+                    if (!removed.current.has(outcome.id)) uploaded.push(outcome.attachment)
+                } else if (outcome.reason) {
+                    failed.push(outcome.reason)
+                }
+            }
+            // The files that made it leave the composer; the ones that didn't say why.
+            setPending((all) =>
+                all.flatMap((p) => {
+                    const outcome = outcomes.find((o) => o.id === p.id)
+                    if (!outcome) return [p]
+                    if (outcome.attachment && !removed.current.has(p.id)) return []
+                    if (outcome.reason)
+                        return [{ ...p, state: 'failed' as const, reason: outcome.reason }]
+                    return [p]
+                })
+            )
+            if (uploaded.length === 0 && failed.length > 0) {
+                // Nothing made it: the text and the files stay, so the send can be tried again.
+                toast.error("Couldn't upload the attachment", failed[0])
+                return
+            }
             onSend(text, uploaded, spoken, pickedMentions(text, picked), queue)
-            setValue('')
+            // Only the text that was sent is cleared: what was typed meanwhile stays.
+            setValue((current) => (current === typed ? '' : current))
             setPicked([])
             setSuggestions(null)
-            setPending([])
-        } catch (e) {
-            toast.error(
-                "Couldn't upload the attachment",
-                e instanceof Error ? e.message : undefined
-            )
+            if (failed.length) {
+                toast.error(
+                    failed.length === 1
+                        ? "Couldn't upload an attachment"
+                        : `Couldn't upload ${failed.length} attachments`,
+                    failed[0]
+                )
+            }
+        } finally {
+            sending.current = false
+            setUploading(false)
+            aborts.current.clear()
         }
     }
 
@@ -409,10 +484,14 @@ export function Composer({
     }
 
     const sendVoice = async () => {
+        // One send at a time, as with a message: a second one would upload the recording twice.
+        if (sending.current) return
         // Sending mid-recording stops it first and sends what was recorded.
         const blob =
             voice?.mode === 'recording' ? recorder.current?.stop() : voice?.blob
         if (!blob) return
+        sending.current = true
+        setUploading(true)
         player.current?.pause()
         try {
             onSendAudio(
@@ -426,6 +505,9 @@ export function Composer({
                 "Couldn't send the voice message",
                 e instanceof Error ? e.message : undefined
             )
+        } finally {
+            sending.current = false
+            setUploading(false)
         }
     }
 
@@ -484,7 +566,14 @@ export function Composer({
                     void (voice ? sendVoice() : send(options?.queue))
                 }
                 busy={busy}
-                hint={busy && !mobile && !voice ? <BusyHint /> : undefined}
+                uploading={uploading}
+                hint={
+                    uploading ? (
+                        'Uploading…'
+                    ) : busy && !mobile && !voice ? (
+                        <BusyHint />
+                    ) : undefined
+                }
                 onStop={onStop}
                 disabledReason={disabledReason}
                 placeholder={placeholder}
@@ -579,11 +668,7 @@ export function Composer({
                                     name={p.file.name}
                                     state={p.state}
                                     detail={p.reason ?? fileSize(p.file.size)}
-                                    onRemove={() =>
-                                        setPending((all) =>
-                                            all.filter((x) => x.id !== p.id)
-                                        )
-                                    }
+                                    onRemove={() => remove(p.id)}
                                 />
                             ))}
                         </>
