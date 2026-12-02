@@ -87,6 +87,8 @@ pub struct WhatsAppChannelReader {
     pairing_codes: AtomicU32,
     stopping: AtomicBool,
     seen: Mutex<VecDeque<String>>,
+    /// Pending `/clear_files` two-step confirmations.
+    clear_confirmations: crate::channels::commands::ClearConfirmations,
 }
 
 /// Closes the connection when `run` ends or is aborted, and forgets the pairing code.
@@ -140,6 +142,7 @@ impl WhatsAppChannelReader {
             pairing_codes: AtomicU32::new(0),
             stopping: AtomicBool::new(false),
             seen: Mutex::new(VecDeque::new()),
+            clear_confirmations: crate::channels::commands::ClearConfirmations::new(),
         }
     }
 
@@ -636,7 +639,39 @@ impl WhatsAppChannelReader {
                 });
                 return Ok(true);
             }
-            "btw" | "clear_files" => format!("/{name} is not available on WhatsApp."),
+            "clear_files" => {
+                const BUSY: &str =
+                    "a turn is running or queued in this conversation; wait for it to finish";
+                let files = &self.deps.session_files;
+                if args.eq_ignore_ascii_case("confirm") {
+                    if !self.clear_confirmations.take(session) {
+                        "No clear is waiting; send /clear_files first.".to_string()
+                    } else if files.has_active_turn(session).await {
+                        BUSY.to_string()
+                    } else {
+                        match files.clear(session).await {
+                            Ok(result) => format!(
+                                "Cleared {} session files. Artifacts are untouched.",
+                                result.removed
+                            ),
+                            Err(e) => e.to_string(),
+                        }
+                    }
+                } else if files.has_active_turn(session).await {
+                    BUSY.to_string()
+                } else {
+                    let count = files.count(session).await.unwrap_or(0);
+                    if count == 0 {
+                        "There are no session files to clear in this conversation.".to_string()
+                    } else {
+                        self.clear_confirmations.request(session);
+                        format!(
+                            "This will remove {count} session files from this conversation. Artifacts are unaffected. Older messages or memories that reference them will no longer open. Send /clear_files confirm within 60 seconds to continue."
+                        )
+                    }
+                }
+            }
+            "btw" => format!("/{name} is not available on WhatsApp."),
             _ => return Ok(false),
         };
         send_text(&**outbox, chat, &reply).await;

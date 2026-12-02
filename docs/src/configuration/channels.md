@@ -186,7 +186,7 @@ Changing a connection never restarts the agent or interrupts a conversation: the
 
 ## Clearing session files
 
-`/clear-files` on Discord and `/clear_files` on Telegram remove the current conversation's
+`/clear-files` on Discord and `/clear_files` on Telegram and WhatsApp remove the current conversation's
 transient session files. Both are two-step: send the command to see the count, then
 `/clear-files confirm` (or `/clear_files confirm`) within 60 seconds. A clear is refused while a
 turn is running or queued. Artifacts are unaffected, and there is no automatic collection.

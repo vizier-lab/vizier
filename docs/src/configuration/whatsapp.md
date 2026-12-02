@@ -70,7 +70,8 @@ WhatsApp has no command menu, so skills are not listed as you type; send `/skill
 | Typing indicator | yes | yes |
 | Reactions seen by the agent | yes | no |
 | Question cards (`ask_question`) | yes | not offered; the agent asks in its reply |
-| Side chats (`/btw`) and `/clear_files` | yes | no |
+| Side chats (`/btw`) | yes | no |
+| `/clear_files` (two steps, then `confirm`) | yes | yes |
 | Tools to send or react on its own | yes | no |
 | Streaming replies as they are written | no | no |
 
