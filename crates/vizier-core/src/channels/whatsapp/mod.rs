@@ -11,6 +11,7 @@ mod format;
 mod http;
 mod inbound;
 mod outbox;
+mod queue;
 mod store;
 
 use std::collections::VecDeque;
@@ -37,8 +38,10 @@ use whatsapp_rust::{Client, Jid, TokioRuntime};
 pub use inbound::digits;
 use inbound::{Facts, Rules, Verdict};
 use outbox::{ClientOutbox, Outbox, TurnRenderer, send_text};
+use queue::ChatQueues;
 use store::DeviceBackend;
 
+use crate::channels::commands::ClearConfirmations;
 use crate::channels::connections::Pairing;
 use crate::channels::woken;
 use crate::channels::{FatalChannelError, VizierChannel};
@@ -87,8 +90,27 @@ pub struct WhatsAppChannelReader {
     pairing_codes: AtomicU32,
     stopping: AtomicBool,
     seen: Mutex<VecDeque<String>>,
+    /// Accepted messages, waiting on their chat's task (`queue`).
+    chats: ChatQueues<Job>,
+}
+
+/// What a message needs once it is accepted. Cloneable, so each chat's messages are handled
+/// on a task of the chat's own and the event loop goes on reading.
+#[derive(Clone)]
+struct Handler {
+    agent_id: String,
+    deps: VizierDependencies,
     /// Pending `/clear_files` two-step confirmations.
-    clear_confirmations: crate::channels::commands::ClearConfirmations,
+    clear_confirmations: Arc<ClearConfirmations>,
+}
+
+/// One accepted message on its chat's queue.
+struct Job {
+    client: Arc<Client>,
+    person: PlatformPerson,
+    incoming: Incoming,
+    /// The message, kept when it carries a file to fetch.
+    media: Option<wa::Message>,
 }
 
 /// Closes the connection when `run` ends or is aborted, and forgets the pairing code.
@@ -101,6 +123,7 @@ impl Drop for Connection<'_> {
     fn drop(&mut self) {
         self.reader.set_pairing(None);
         self.reader.client.lock().take();
+        self.reader.chats.clear();
         let client = self.client.clone();
         tokio::spawn(async move { client.disconnect().await });
     }
@@ -132,6 +155,11 @@ impl WhatsAppChannelReader {
         settings: WhatsAppSettings,
         deps: VizierDependencies,
     ) -> Self {
+        let handler = Handler {
+            agent_id: agent_id.clone(),
+            deps: deps.clone(),
+            clear_confirmations: Arc::new(ClearConfirmations::new()),
+        };
         Self {
             integration_id,
             agent_id,
@@ -142,7 +170,10 @@ impl WhatsAppChannelReader {
             pairing_codes: AtomicU32::new(0),
             stopping: AtomicBool::new(false),
             seen: Mutex::new(VecDeque::new()),
-            clear_confirmations: crate::channels::commands::ClearConfirmations::new(),
+            chats: ChatQueues::new(move |job| {
+                let handler = handler.clone();
+                async move { handler.handle(job).await }
+            }),
         }
     }
 
@@ -365,13 +396,12 @@ impl WhatsAppChannelReader {
             .or_else(|| message.get_caption())
             .unwrap_or_default()
             .to_string();
-        let attachments = if verdict == Verdict::Answer {
-            self.attachments(client, message, &info.id).await
-        } else {
-            vec![]
-        };
+        // The file is fetched on the chat's own task, not here: a download would hold every
+        // message after it, in every chat, back.
+        let media = (verdict == Verdict::Answer && media_of(message, &info.id).is_some())
+            .then(|| message.clone());
         // A reaction, a poll vote, a deletion: nothing was said.
-        if text.is_empty() && attachments.is_empty() {
+        if text.is_empty() && media.is_none() {
             return Ok(());
         }
 
@@ -399,11 +429,45 @@ impl WhatsAppChannelReader {
             message_id: info.id.to_string(),
             replied_to: context.and_then(|context| context.stanza_id.clone()),
             text,
-            attachments,
+            attachments: vec![],
             answer: verdict == Verdict::Answer,
         };
-        let outbox: Arc<dyn Outbox> = Arc::new(ClientOutbox(client.clone()));
-        self.dispatch(outbox, person, incoming).await
+        let chat_id = incoming.chat_id.clone();
+        self.chats.push(
+            &chat_id,
+            Job {
+                client: client.clone(),
+                person,
+                incoming,
+                media,
+            },
+        );
+        Ok(())
+    }
+}
+
+impl Handler {
+    /// Fetch the file the message carries, then hand it to the agent or run its command.
+    async fn handle(&self, job: Job) {
+        let Job {
+            client,
+            person,
+            mut incoming,
+            media,
+        } = job;
+        if let Some(message) = media {
+            incoming.attachments = self
+                .attachments(&client, &message, &incoming.message_id)
+                .await;
+        }
+        // Only a file was sent, and it could not be fetched.
+        if incoming.text.is_empty() && incoming.attachments.is_empty() {
+            return;
+        }
+        let outbox: Arc<dyn Outbox> = Arc::new(ClientOutbox(client));
+        if let Err(e) = self.dispatch(outbox, person, incoming).await {
+            tracing::error!("error handling a whatsapp message: {e:#}");
+        }
     }
 
     /// The message's picture or file, stored as a session upload. A failed fetch is logged and
@@ -414,23 +478,7 @@ impl WhatsAppChannelReader {
         message: &wa::Message,
         id: &str,
     ) -> Vec<VizierAttachment> {
-        let media: Option<(&dyn Downloadable, u64, String)> =
-            if let Some(image) = message.image_message.as_option() {
-                Some((image, image.file_length.unwrap_or(0), format!("photo_{id}.jpg")))
-            } else if let Some(file) = message.document_message.as_option() {
-                let name = file
-                    .file_name
-                    .clone()
-                    .unwrap_or_else(|| format!("document_{id}"));
-                Some((file, file.file_length.unwrap_or(0), name))
-            } else if let Some(audio) = message.audio_message.as_option() {
-                Some((audio, audio.file_length.unwrap_or(0), format!("audio_{id}.ogg")))
-            } else if let Some(video) = message.video_message.as_option() {
-                Some((video, video.file_length.unwrap_or(0), format!("video_{id}.mp4")))
-            } else {
-                None
-            };
-        let Some((media, length, filename)) = media else {
+        let Some((media, length, filename)) = media_of(message, id) else {
             return vec![];
         };
         if length > MAX_MEDIA_BYTES {
@@ -689,6 +737,26 @@ struct Incoming {
     attachments: Vec<VizierAttachment>,
     /// Somebody is talking to the agent, rather than near it.
     answer: bool,
+}
+
+/// The picture, file, voice note or video a message carries, with its size and the name it is
+/// stored under.
+fn media_of<'m>(message: &'m wa::Message, id: &str) -> Option<(&'m dyn Downloadable, u64, String)> {
+    if let Some(image) = message.image_message.as_option() {
+        Some((image, image.file_length.unwrap_or(0), format!("photo_{id}.jpg")))
+    } else if let Some(file) = message.document_message.as_option() {
+        let name = file
+            .file_name
+            .clone()
+            .unwrap_or_else(|| format!("document_{id}"));
+        Some((file, file.file_length.unwrap_or(0), name))
+    } else if let Some(audio) = message.audio_message.as_option() {
+        Some((audio, audio.file_length.unwrap_or(0), format!("audio_{id}.ogg")))
+    } else if let Some(video) = message.video_message.as_option() {
+        Some((video, video.file_length.unwrap_or(0), format!("video_{id}.mp4")))
+    } else {
+        None
+    }
 }
 
 /// The user part of an address: `628@s.whatsapp.net` and `628:3@s.whatsapp.net` are `628`.
