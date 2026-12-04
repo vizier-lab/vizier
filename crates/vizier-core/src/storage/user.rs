@@ -37,6 +37,8 @@ pub const AVAILABLE_PERMISSIONS: &[&str] = &[
     "owned_agents:show_discord_chats",
     "all_agents:show_telegram_chats",
     "owned_agents:show_telegram_chats",
+    "all_agents:show_whatsapp_chats",
+    "owned_agents:show_whatsapp_chats",
     "agents:shell_config",
     "settings:password",
     "settings:api_keys",
@@ -81,6 +83,8 @@ impl UserProfile {
         let (id, username) = match platform {
             ChannelPlatform::Discord => (&mut self.discord_id, &mut self.discord_username),
             ChannelPlatform::Telegram => (&mut self.telegram_id, &mut self.telegram_username),
+            // Never typed by hand: WhatsApp accounts are only ever proven.
+            ChannelPlatform::WhatsApp => return false,
         };
         let had_id = id.take().is_some();
         let had_username = username.take().is_some();

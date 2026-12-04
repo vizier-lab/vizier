@@ -85,6 +85,7 @@ fn parse_platform(text: &str) -> Result<ChannelPlatform> {
     match text {
         "discord" => Ok(ChannelPlatform::Discord),
         "telegram" => Ok(ChannelPlatform::Telegram),
+        "whatsapp" => Ok(ChannelPlatform::WhatsApp),
         other => Err(anyhow::anyhow!("unknown platform {other:?}")),
     }
 }

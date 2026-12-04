@@ -135,7 +135,7 @@ export default function AgentConfig() {
                     <TextField label="Tool timeout" mono value={form.toolsTimeout} helper="One tool call." onChange={(e) => set({ toolsTimeout: e.target.value })} />
                     <TextField label="Checkpoint threshold" mono suffix="%" inputMode="numeric" value={form.checkpointPercent} helper="Hand over to a fresh context at this share of the window." onChange={(e) => set({ checkpointPercent: e.target.value })} />
                 </div>
-                <TextField label="Silent read chance" mono suffix="%" inputMode="numeric" value={form.silentReadPercent} helper="How often it joins a group conversation on Discord and Telegram unprompted." onChange={(e) => set({ silentReadPercent: e.target.value })} />
+                <TextField label="Silent read chance" mono suffix="%" inputMode="numeric" value={form.silentReadPercent} helper="How often it joins a group conversation on chat platforms unprompted." onChange={(e) => set({ silentReadPercent: e.target.value })} />
             </div>
         </Card>
     )

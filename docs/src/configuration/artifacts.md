@@ -46,7 +46,7 @@ There is **no automatic garbage collection, retention period or background colle
 release. Session files are removed only by:
 
 - the chat side panel's **Clear session files** action (`DELETE …/files`);
-- `/clear-files` on Discord, `/clear_files` on Telegram, both two-step: request, then `confirm`
+- `/clear-files` on Discord, `/clear_files` on Telegram and WhatsApp, all two-step: request, then `confirm`
   within 60 seconds;
 - deleting the conversation (`DELETE …/topic/{topic_id}`);
 - deleting the agent.

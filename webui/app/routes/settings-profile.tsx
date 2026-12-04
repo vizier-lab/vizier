@@ -41,7 +41,7 @@ export default function SettingsProfile() {
     }
 
     return (
-        <SettingsFrame title="Profile" description="How agents recognise you on Discord and Telegram, and the password you sign in with.">
+        <SettingsFrame title="Profile" description="How agents recognise you on chat platforms, and the password you sign in with.">
             <ProfileHeader name={user?.username ?? ''} role={user?.role_name} />
             <ConnectedAccountsCard />
             <Card title="Other names">

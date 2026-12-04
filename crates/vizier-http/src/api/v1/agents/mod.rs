@@ -58,14 +58,14 @@ pub fn user_can_view_agent(user: &crate::auth::Principal, config: &AgentConfig) 
     vizier_core::access::can_view_agent(user, config)
 }
 
-/// Whether `user` may read this agent's Discord (`platform` = `"discord"`) or Telegram
-/// (`"telegram"`) conversations: `all_agents:show_<platform>_chats` for any agent,
+/// Whether `user` may read this agent's conversations on a chat platform (`"discord"`,
+/// `"telegram"` or `"whatsapp"`): `all_agents:show_<platform>_chats` for any agent,
 /// `owned_agents:show_<platform>_chats` for agents they own.
 pub fn user_can_show_platform_chats(user: &crate::auth::Principal, config: &AgentConfig, platform: &str) -> bool {
     vizier_core::access::can_show_platform_chats(user, config, platform)
 }
 
-/// The platform a conversation slug belongs to, if it is a Discord or Telegram one.
+/// The platform a conversation slug belongs to, if it is a chat platform one.
 pub fn platform_of_slug(channel: &str) -> Option<&'static str> {
     vizier_core::access::platform_of_slug(channel)
 }

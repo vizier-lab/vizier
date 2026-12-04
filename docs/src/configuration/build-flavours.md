@@ -13,6 +13,7 @@ never changes the API shape, it only adds or removes a capability.
 |---|---|---|---|
 | `channel-discord` | The Discord reader and its tools | `twilight-gateway`, `twilight-http`, `twilight-model`, `twilight-util` | `channel/discord` |
 | `channel-telegram` | The Telegram reader and its tools | `teloxide` | `channel/telegram` |
+| `channel-whatsapp` | The WhatsApp reader (unofficial, as a linked device) | `whatsapp-rust`, `wacore` | `channel/whatsapp` |
 | `provider-media` | Speech-to-text and text-to-speech | `whisper-rs`, `any-tts`, `symphonia`, `symphonia-adapter-opus-rs`, `hound` | `provider/media` |
 | `addon-docker` | The Docker shell backend | `bollard`, `indicatif` | `addon/docker` |
 | `addon-documents` | The Office addon (PDF, Word, Excel) | `pdf-extract`, `docx-rs`, `calamine`, `rust_xlsxwriter`, `ironcalc` | `addon/documents` |
@@ -59,7 +60,7 @@ The `vizier` binary carries one flag per Fleet role ([#161](https://github.com/v
 | `role-gateway-http` | The HTTP gateway (REST, WebSocket, the WebUI) |
 | `role-gateway-grpc` | The gRPC gateway |
 | `role-worker` | The workers that run agents |
-| `role-channels` | The Discord and Telegram readers |
+| `role-channels` | The chat channel readers |
 | `role-control` | The scheduler and the other housekeeping |
 | `role-all` | The five above: **the default**, and today's single node |
 

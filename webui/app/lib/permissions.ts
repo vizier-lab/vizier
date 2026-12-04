@@ -69,6 +69,8 @@ export const PERMISSION_GROUPS: { title: string; items: { permission: string; la
             { permission: 'owned_agents:show_discord_chats', label: 'See Discord chats of agents they own' },
             { permission: 'all_agents:show_telegram_chats', label: 'See every agent’s Telegram chats' },
             { permission: 'owned_agents:show_telegram_chats', label: 'See Telegram chats of agents they own' },
+            { permission: 'all_agents:show_whatsapp_chats', label: 'See every agent’s WhatsApp chats' },
+            { permission: 'owned_agents:show_whatsapp_chats', label: 'See WhatsApp chats of agents they own' },
         ],
     },
     {

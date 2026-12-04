@@ -51,6 +51,7 @@ impl VizierSession {
         match &self.1 {
             VizierChannelId::DiscordChanel(id) => format!("discord:{id}"),
             VizierChannelId::TelegramChannel(id) => format!("telegram:{id}"),
+            VizierChannelId::WhatsApp(id) => format!("whatsapp:{id}"),
             // The whole slug: the same user talks through several HTTP channels (the WebUI, the
             // REST API's `channel_id`), and the label lookup needs the exact one.
             VizierChannelId::HTTP(..) => {
@@ -115,6 +116,8 @@ pub enum VizierChannelId {
     /// username, then the app id. The session's agent is the app's driver. Always part of the
     /// type; only an apps-enabled host ever runs one.
     App(String, String),
+    /// A WhatsApp chat: a person's phone number (digits), or a group's address.
+    WhatsApp(String),
 }
 
 impl VizierChannelId {
@@ -166,11 +169,12 @@ impl VizierChannelId {
         }
     }
 
-    /// The chat platform a conversation is happening on, if it is a Discord or Telegram one.
+    /// The chat platform a conversation is happening on, if it is on one.
     pub fn platform(&self) -> Option<crate::schema::ChannelPlatform> {
         match self {
             Self::DiscordChanel(_) => Some(crate::schema::ChannelPlatform::Discord),
             Self::TelegramChannel(_) => Some(crate::schema::ChannelPlatform::Telegram),
+            Self::WhatsApp(_) => Some(crate::schema::ChannelPlatform::WhatsApp),
             _ => None,
         }
     }
@@ -180,7 +184,10 @@ impl VizierChannelId {
     pub fn usage_activity(&self) -> crate::schema::usage::UsageActivity {
         use crate::schema::usage::UsageActivity;
         match self {
-            Self::DiscordChanel(_) | Self::TelegramChannel(_) | Self::HTTP(..) => UsageActivity::Chat,
+            Self::DiscordChanel(_)
+            | Self::TelegramChannel(_)
+            | Self::WhatsApp(_)
+            | Self::HTTP(..) => UsageActivity::Chat,
             Self::Project(..) => UsageActivity::Project,
             Self::App(..) => UsageActivity::App,
             Self::Workspace(_) => UsageActivity::Workspace,
@@ -197,6 +204,7 @@ impl VizierChannelId {
         match self {
             Self::DiscordChanel(id) => format!("discord__{}", id),
             Self::TelegramChannel(id) => format!("telegram__{}", id),
+            Self::WhatsApp(id) => format!("whatsapp__{id}"),
             Self::HTTP(user, id) => format!("http__{}__{}", user, id),
             Self::Project(user, id) => format!("project__{}__{}", user, id),
             Self::Workspace(id) => format!("workspace__{id}"),

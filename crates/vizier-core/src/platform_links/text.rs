@@ -7,6 +7,7 @@ pub fn platform_key(platform: ChannelPlatform) -> &'static str {
     match platform {
         ChannelPlatform::Discord => "discord",
         ChannelPlatform::Telegram => "telegram",
+        ChannelPlatform::WhatsApp => "whatsapp",
     }
 }
 
@@ -14,6 +15,7 @@ pub fn platform_key(platform: ChannelPlatform) -> &'static str {
 pub fn platform_name(platform: ChannelPlatform) -> &'static str {
     match platform {
         ChannelPlatform::Discord => "Discord",
+        ChannelPlatform::WhatsApp => "WhatsApp",
         ChannelPlatform::Telegram => "Telegram",
     }
 }

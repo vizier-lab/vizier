@@ -4,7 +4,7 @@ import { ListItem, type ListItemProps } from "../ListItem/ListItem";
 import { HighlightMatch } from "../Picker/Picker";
 
 /** `consultation`: another agent consulted this one (vizier spec 064); read-only. `app`: one of an agent app's (spec 072). */
-export type ConversationKind = "webui" | "discord" | "telegram" | "consultation" | "app";
+export type ConversationKind = "webui" | "discord" | "telegram" | "whatsapp" | "consultation" | "app";
 
 export type ConversationRowProps = {
   kind: ConversationKind;
@@ -19,8 +19,8 @@ export type ConversationRowProps = {
   time: ReactNode;
 } & Omit<ListItemProps, "title" | "subtitle" | "meta" | "leading" | "trailing">;
 
-const ICON = { webui: "chat", discord: "channels", telegram: "paper-plane", consultation: "consult", app: "app-window" } as const;
-const KIND = { webui: "WebUI", discord: "Discord", telegram: "Telegram", consultation: "Consultation", app: "App" } as const;
+const ICON = { webui: "chat", discord: "channels", telegram: "paper-plane", whatsapp: "smartphone", consultation: "consult", app: "app-window" } as const;
+const KIND = { webui: "WebUI", discord: "Discord", telegram: "Telegram", whatsapp: "WhatsApp", consultation: "Consultation", app: "App" } as const;
 
 /** A conversation in the conversation picker (X80): where it is, what it is called, and when it last moved. Built on ListItem. */
 export function ConversationRow({ kind, title, query = "", place, live, time, shape = "bare", className, ...rest }: ConversationRowProps) {

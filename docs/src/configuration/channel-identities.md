@@ -1,6 +1,6 @@
 # Connected Accounts
 
-An agent on Discord or Telegram is told who sent each message. Until a person **connects** their platform account to their Vizier user, the agent reads them as **Unregistered User**. Once connected, it reads their Vizier username, marked as verified.
+An agent on Discord, Telegram or WhatsApp is told who sent each message. Until a person **connects** their platform account to their Vizier user, the agent reads them as **Unregistered User**. Once connected, it reads their Vizier username, marked as verified.
 
 A connection is proof: only someone who can read the bot's private reply **and** is signed in to Vizier can make one. Ids typed into a profile prove nothing and are no longer used.
 
@@ -14,7 +14,7 @@ A connection is proof: only someone who can read the bot's private reply **and**
 - **Private only.** On Discord the reply is visible to you alone, in a server or a direct message. In a Telegram group the bot gives no code; send `/connect` to it in a direct message.
 - **One use, ten minutes.** A code works once and expires after 10 minutes. Sending `/connect` again cancels the earlier code. One account can ask for 5 codes in 10 minutes, and a person or address can try 10 codes in 10 minutes.
 - **Only confirm your own code.** The confirmation names the account being connected and your Vizier user. A link someone else sent you would connect **their** account to **you**, making their messages read as yours.
-- **One account per platform.** A Vizier user has at most one Discord and one Telegram account; connecting another replaces it. An account connected to someone else is refused.
+- **One account per platform.** A Vizier user has at most one account per platform; connecting another replaces it. An account connected to someone else is refused.
 - **Every agent.** The connection belongs to the account, not to one bot, so it applies to every agent on that platform, from the next message.
 
 ## The public address

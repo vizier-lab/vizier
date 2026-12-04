@@ -2,7 +2,7 @@ import { api } from '../client'
 
 /** `consultation`: another agent's consultations of this one (spec 064), read-only, for its editors.
  * `app`: a conversation of one of the caller's apps with this agent (spec 072). */
-export type ConversationKind = 'webui' | 'discord' | 'telegram' | 'consultation' | 'app'
+export type ConversationKind = 'webui' | 'discord' | 'telegram' | 'whatsapp' | 'consultation' | 'app'
 
 export type ConversationItem = {
     channel: string
@@ -21,7 +21,7 @@ export type ConversationItem = {
 
 export type ConversationPage = {
     items: ConversationItem[]
-    counts: { all: number; webui: number; discord: number; telegram: number; consultation?: number; app?: number }
+    counts: { all: number; webui: number; discord: number; telegram: number; whatsapp: number; consultation?: number; app?: number }
     total: number
     next?: string | null
 }

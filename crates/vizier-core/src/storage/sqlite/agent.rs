@@ -97,7 +97,7 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
     }
 
     // Its keys in `state`: dream bookkeeping, the memory index width, and the active topic of
-    // each Discord/Telegram channel (`{agent}__{discord|telegram}__{id}`, ids without `_`).
+    // each chat platform's channel (`{agent}__{discord|telegram|whatsapp}__{id}`, ids without `_`).
     for key in [
         format!("dream_last_time:{agent_id}"),
         format!("dream_status:{agent_id}"),
@@ -105,7 +105,7 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
     ] {
         conn.execute("DELETE FROM state WHERE key = ?1", params![key])?;
     }
-    for platform in ["discord", "telegram"] {
+    for platform in ["discord", "telegram", "whatsapp"] {
         let prefix = format!("{agent_id}__{platform}__");
         let len = prefix.chars().count();
         conn.execute(

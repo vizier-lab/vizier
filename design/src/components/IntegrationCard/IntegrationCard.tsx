@@ -10,7 +10,7 @@ export type IntegrationCardProps = {
   name: string;
   /** "Archivist#4821 · 3 servers", "Web and news search through the Brave API". */
   handle?: ReactNode;
-  state: Extract<StatusState, "reading" | "failed" | "installed" | "disabled">;
+  state: Extract<StatusState, "reading" | "failed" | "installed" | "disabled" | "pairing">;
   enabled: boolean;
   onEnabledChange: (enabled: boolean) => void;
   /** When failed: what happened and what it means. */

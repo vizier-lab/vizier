@@ -6,6 +6,7 @@ export type IntegrationState =
     | { state: 'disabled' }
     | { state: 'incomplete'; missing: string[] }
     | { state: 'connecting' }
+    | { state: 'pairing'; code?: string | null; expires_at?: string | null }
     | { state: 'running'; tools?: number | null }
     | { state: 'reconnecting'; last_error: string; next_retry_at?: string | null }
     | { state: 'failed'; last_error: string }

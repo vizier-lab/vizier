@@ -147,8 +147,10 @@ impl VizierTool for AskQuestion {
 
     /// Offered only where somebody can answer: a chat, voice or client-event turn in a WebUI
     /// topic, a project chat, or a Discord/Telegram conversation (FR-007, FR-028).
+    // WhatsApp has no surface to post a set to, so the agent asks in its reply there.
     fn available(&self, ctx: &ToolContext) -> bool {
         ctx.interactive
+            && ctx.session.1.platform() != Some(crate::schema::ChannelPlatform::WhatsApp)
     }
 
     fn description(&self) -> String {

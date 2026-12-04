@@ -12,11 +12,11 @@ import { accountName, bareHandle, connectedSince, isCodeShaped, normalizeCode, p
 import { toast } from '../../stores/toasts'
 import { useConnect } from './useConnect'
 
-const PLATFORMS: Platform[] = ['discord', 'telegram']
+const PLATFORMS: Platform[] = ['discord', 'telegram', 'whatsapp']
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : undefined)
 
-/** Settings › Profile: the Discord and Telegram accounts proven to be this person's (spec 069). */
+/** Settings › Profile: the chat platform accounts proven to be this person's (spec 069). */
 export function ConnectedAccountsCard() {
     const [connections, setConnections] = useState<Connections>()
     const [problem, setProblem] = useState<string>()
@@ -117,7 +117,7 @@ export function ConnectedAccountsCard() {
     }
 
     return (
-        <Card title="Connected accounts" description="Connect Discord and Telegram so agents know your messages are yours.">
+        <Card title="Connected accounts" description="Connect Discord, Telegram and WhatsApp so agents know your messages are yours.">
             {problem ? (
                 <div className="flex items-center gap-12">
                     <p className="type-small text-failed-text">{problem}</p>

@@ -3010,6 +3010,10 @@ fn record_channel(span: &tracing::Span, channel: &crate::schema::VizierChannelId
             span.record("vizier.channel.id", id.to_string());
             "telegram"
         }
+        VizierChannelId::WhatsApp(id) => {
+            span.record("vizier.channel.id", id.as_str());
+            "whatsapp"
+        }
         VizierChannelId::HTTP(user, id) => {
             span.record("vizier.http.user", user.as_str());
             span.record("vizier.channel.id", id.as_str());

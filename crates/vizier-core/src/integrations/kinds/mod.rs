@@ -10,6 +10,8 @@ pub mod office;
 pub mod shell;
 #[cfg(feature = "channel-telegram")]
 pub mod telegram;
+#[cfg(feature = "channel-whatsapp")]
+pub mod whatsapp;
 
 use serde_json::Value;
 

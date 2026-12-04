@@ -1,10 +1,10 @@
 # Channels
 
-Vizier exposes agents over three channels. The HTTP channel is process-wide and configured in `.vizier.yaml`; Discord and Telegram are **per agent** — each agent owns its own bot token. Bot tokens are encrypted at rest; back up the workspace key separately — see [Encryption at Rest](./encryption.md).
+Vizier exposes agents over four channels. The HTTP channel is process-wide and configured in `.vizier.yaml`; Discord, Telegram and [WhatsApp](./whatsapp.md) are **per agent** — each agent owns its own bot token, or its own linked WhatsApp number. Bot tokens are encrypted at rest; back up the workspace key separately — see [Encryption at Rest](./encryption.md).
 
 ![Connections → Channels](../images/channels.png)
 
-Add a Discord or Telegram connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs.
+Add a Discord, Telegram or WhatsApp connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs.
 
 ## HTTP (REST + WebSocket + WebUI)
 
@@ -99,6 +99,10 @@ Add a **Telegram** connection the same way, with the token from @BotFather (`"ki
 | `/btw <text>` | Ask a side question: not saved, and deleted after 2 minutes of inactivity (see [Side chats](#side-chats-btw)) |
 | `/queue <text>` | While the agent is working: run the message as a new turn after the current one (see [Messages sent while the agent works](#messages-sent-while-the-agent-works)) |
 
+## WhatsApp
+
+An agent can be linked to a WhatsApp number as one of its devices. It is unofficial and has limits Discord and Telegram do not: read [WhatsApp](./whatsapp.md) before using it.
+
 ## Who sent a message
 
 The agent reads a Discord or Telegram message as sent by the person's Vizier username when their account is [connected](./channel-identities.md), and as `Unregistered User` otherwise, with the platform id and names alongside.
@@ -182,7 +186,7 @@ Changing a connection never restarts the agent or interrupts a conversation: the
 
 ## Clearing session files
 
-`/clear-files` on Discord and `/clear_files` on Telegram remove the current conversation's
+`/clear-files` on Discord and `/clear_files` on Telegram and WhatsApp remove the current conversation's
 transient session files. Both are two-step: send the command to see the count, then
 `/clear-files confirm` (or `/clear_files confirm`) within 60 seconds. A clear is refused while a
 turn is running or queued. Artifacts are unaffected, and there is no automatic collection.

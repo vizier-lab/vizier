@@ -92,6 +92,7 @@ pub mod trigger;
 pub mod turn;
 pub mod usage;
 pub mod user;
+pub mod whatsapp;
 
 pub mod fs;
 pub mod sqlite;
@@ -163,6 +164,7 @@ where
         + ui_page::UiPageStorage
         + NotificationStorage
         + PlatformLinkStorage
+        + whatsapp::WhatsAppStorage
         + ProjectStorage
         + share::ShareStorage
         + app::AppStorage

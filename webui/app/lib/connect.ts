@@ -72,7 +72,9 @@ export function refusalOf(error: unknown): Refusal {
     return { state: 'failed', message }
 }
 
-export const platformName = (platform: Platform) => (platform === 'discord' ? 'Discord' : 'Telegram')
+const PLATFORM_NAMES: Record<Platform, string> = { discord: 'Discord', telegram: 'Telegram', whatsapp: 'WhatsApp' }
+
+export const platformName = (platform: Platform) => PLATFORM_NAMES[platform]
 
 /** A handle without the "@" a person may have typed before it. */
 export function bareHandle(handle: string | null | undefined): string | undefined {

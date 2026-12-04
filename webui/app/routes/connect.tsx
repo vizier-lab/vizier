@@ -71,7 +71,7 @@ export default function Connect() {
                     <>
                         <h1 className="text-center type-heading">No code to confirm</h1>
                         <p className="type-ui-para text-muted">
-                            Send /connect to a bot on Discord or Telegram, then open its link or type the code on your Profile.
+                            Send /connect to an agent on Discord, Telegram or WhatsApp, then open its link or type the code on your Profile.
                         </p>
                         <div>
                             <Button onClick={leave}>Go to Profile</Button>

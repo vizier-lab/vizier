@@ -25,7 +25,7 @@ pub struct AgentHealthStatus {
     pub failures: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_retry_at: Option<chrono::DateTime<chrono::Local>>,
-    /// The agent's Discord and Telegram readers, while it is running (#50).
+    /// The agent's chat platform readers, while it is running (#50).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<ChannelHealth>,
     /// What the agent's model resolved to, once it has been built (spec 015, SC-004).
@@ -74,6 +74,8 @@ pub struct ChannelHealth {
 pub enum ChannelPlatform {
     Discord,
     Telegram,
+    #[serde(rename = "whatsapp")]
+    WhatsApp,
 }
 
 impl std::fmt::Display for ChannelPlatform {
@@ -81,6 +83,7 @@ impl std::fmt::Display for ChannelPlatform {
         f.write_str(match self {
             Self::Discord => "discord",
             Self::Telegram => "telegram",
+            Self::WhatsApp => "whatsapp",
         })
     }
 }

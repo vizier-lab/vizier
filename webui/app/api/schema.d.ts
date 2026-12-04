@@ -379,7 +379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The agent's conversations on the WebUI (the caller's own), Discord and Telegram, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found. */
+        /** @description The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found. */
         get: operations["list"];
         put?: never;
         post?: never;
@@ -2646,7 +2646,7 @@ export interface components {
                 agent_id: components["schemas"]["String"];
                 /** @description `state == Running`, kept for clients that only read this. */
                 alive: boolean;
-                /** @description The agent's Discord and Telegram readers, while it is running (#50). */
+                /** @description The agent's chat platform readers, while it is running (#50). */
                 channels?: components["schemas"]["ChannelHealth"][];
                 /**
                  * Format: int32
@@ -4737,7 +4737,7 @@ export interface components {
             agent_id: components["schemas"]["String"];
             /** @description `state == Running`, kept for clients that only read this. */
             alive: boolean;
-            /** @description The agent's Discord and Telegram readers, while it is running (#50). */
+            /** @description The agent's chat platform readers, while it is running (#50). */
             channels?: components["schemas"]["ChannelHealth"][];
             /**
              * Format: int32
@@ -5262,7 +5262,7 @@ export interface components {
             state: components["schemas"]["ChannelState"];
         };
         /** @enum {string} */
-        ChannelPlatform: "discord" | "telegram";
+        ChannelPlatform: "discord" | "telegram" | "whatsapp";
         /** @enum {string} */
         ChannelState: "running" | "reconnecting" | "failed";
         ChatReadRequest: {
@@ -5411,6 +5411,7 @@ export interface components {
             discord: number;
             telegram: number;
             webui: number;
+            whatsapp?: number;
         };
         ConversationItem: {
             /**
@@ -5437,7 +5438,7 @@ export interface components {
             topics: number;
         };
         /** @enum {string} */
-        ConversationKind: "webui" | "discord" | "telegram" | "consultation" | "app";
+        ConversationKind: "webui" | "discord" | "telegram" | "whatsapp" | "consultation" | "app";
         ConversationPage: {
             /** @description Matches per kind after `q`, ignoring `channel`. */
             counts: components["schemas"]["ConversationCounts"];
@@ -6227,6 +6228,12 @@ export interface components {
             /** @enum {string} */
             state: "connecting";
         } | {
+            code?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** @enum {string} */
+            state: "pairing";
+        } | {
             /** @enum {string} */
             state: "running";
             tools?: number | null;
@@ -6759,6 +6766,8 @@ export interface components {
         } | {
             /** Format: int64 */
             telegram: number;
+        } | {
+            whatsapp: string;
         };
         PriceAlternative: {
             /** Format: double */
@@ -14546,7 +14555,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description `discord` or `telegram` */
+                /** @description `discord`, `telegram` or `whatsapp` */
                 platform: string;
             };
             cookie?: never;
@@ -14574,7 +14583,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description `discord` or `telegram` */
+                /** @description `discord`, `telegram` or `whatsapp` */
                 platform: string;
             };
             cookie?: never;

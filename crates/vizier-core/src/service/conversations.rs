@@ -27,6 +27,8 @@ pub enum ConversationKind {
     Webui,
     Discord,
     Telegram,
+    #[serde(rename = "whatsapp")]
+    WhatsApp,
     /// Consultations another agent sent this one (spec 064 US7): read-only, listed to people
     /// who may edit this agent. One item per consulting agent; each consultation is a topic.
     Consultation,
@@ -57,6 +59,8 @@ fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
         Some(ConversationKind::Discord)
     } else if channel.starts_with("telegram__") {
         Some(ConversationKind::Telegram)
+    } else if channel.starts_with("whatsapp__") {
+        Some(ConversationKind::WhatsApp)
     } else if !username.is_empty() && channel.starts_with(&format!("http__{username}__")) {
         Some(ConversationKind::Webui)
     } else if !username.is_empty() && channel.starts_with(&format!("app__{username}__")) {
@@ -96,6 +100,8 @@ pub struct ConversationCounts {
     pub webui: usize,
     pub discord: usize,
     pub telegram: usize,
+    #[serde(default)]
+    pub whatsapp: usize,
     #[serde(default)]
     pub consultation: usize,
     #[serde(default)]
@@ -175,6 +181,7 @@ pub async fn list(
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
     let show_discord = can_show_platform_chats(who, &config, "discord");
     let show_telegram = can_show_platform_chats(who, &config, "telegram");
+    let show_whatsapp = can_show_platform_chats(who, &config, "whatsapp");
     let show_consultations = can_edit_agent(who, &config);
     let rows: Vec<(ConversationKind, ConversationRow)> = rows
         .into_iter()
@@ -183,6 +190,7 @@ pub async fn list(
             ConversationKind::Webui => true,
             ConversationKind::Discord => show_discord,
             ConversationKind::Telegram => show_telegram,
+            ConversationKind::WhatsApp => show_whatsapp,
             ConversationKind::Consultation => show_consultations,
             // Without apps (the server) their conversations have nowhere to open.
             ConversationKind::App => crate::apps::enabled(s.deps()),
@@ -195,6 +203,7 @@ pub async fn list(
             ConversationKind::Webui => counts.webui += 1,
             ConversationKind::Discord => counts.discord += 1,
             ConversationKind::Telegram => counts.telegram += 1,
+            ConversationKind::WhatsApp => counts.whatsapp += 1,
             ConversationKind::Consultation => counts.consultation += 1,
             ConversationKind::App => counts.app += 1,
         }
@@ -283,6 +292,17 @@ pub async fn list(
                     let place = found.and_then(|n| n.space).unwrap_or_else(|| platform.to_string());
                     (title, place)
                 }
+                ConversationKind::WhatsApp => {
+                    let id = r.channel.split_once("__").map_or("", |(_, id)| id);
+                    let title = if id.ends_with("@g.us") {
+                        "WhatsApp group".to_string()
+                    } else if id.chars().all(|c| c.is_ascii_digit()) {
+                        format!("+{id}")
+                    } else {
+                        "WhatsApp chat".to_string()
+                    };
+                    (title, "WhatsApp".to_string())
+                }
                 ConversationKind::Consultation => {
                     let from = r.channel.strip_prefix("consultation__").unwrap_or("");
                     let name = consulting.get(from).cloned().unwrap_or_else(|| from.to_string());
@@ -347,6 +367,7 @@ mod tests {
         assert_eq!(kind_of("http__ana__x", ""), None, "an API key has no WebUI conversations");
         assert_eq!(kind_of("discord__1", "ana"), Some(ConversationKind::Discord));
         assert_eq!(kind_of("telegram__-9", "ana"), Some(ConversationKind::Telegram));
+        assert_eq!(kind_of("whatsapp__628111", "ana"), Some(ConversationKind::WhatsApp));
         assert_eq!(kind_of("task__x__1", "ana"), None);
         assert_eq!(kind_of("consultation__support", "ana"), Some(ConversationKind::Consultation));
         assert_eq!(kind_of("workspace__w1", "ana"), None);

@@ -90,6 +90,9 @@ pub struct VizierDependencies {
     /// Each channel connection's reader health, written by `ChannelConnections` and read by
     /// agent health and integration status.
     pub channel_board: crate::channels::connections::ChannelBoard,
+    /// The connections waiting to be paired with an account, written by their readers and read
+    /// by integration status.
+    pub channel_pairing: crate::channels::connections::ChannelPairing,
     /// The last AWS SSO session failure per connection, written where a credential is refused
     /// and read by agent health and the provider row until a sign-in clears it (spec 044,
     /// FR-018).
@@ -382,6 +385,7 @@ impl VizierDependencies {
             integration_kinds: integration_kinds.clone(),
             integration_health: Default::default(),
             channel_board: Default::default(),
+            channel_pairing: Default::default(),
             sso_failures: Arc::new(Default::default()),
             // The board built above, with its view publisher and inbox hook installed: a fresh
             // one here would report every download to nobody until the page was reloaded.

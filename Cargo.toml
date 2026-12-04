@@ -40,6 +40,11 @@ twilight-http = { version = "0.17.1", default-features = false, features = ["rus
 twilight-model = { version = "0.17.1" }
 twilight-util = { version = "0.17.0", features = ["builder", "snowflake"] }
 teloxide = { version = "0.17" }
+# WhatsApp Web client (the `channel-whatsapp` flag). No default features: its SQLite store would
+# bring a second `libsqlite3-sys`, so vizier keeps the session keys in its own database, and its
+# `ureq` HTTP client is replaced by reqwest.
+whatsapp-rust = { version = "=0.7.0", default-features = false, features = ["tokio-runtime", "tokio-transport"] }
+wacore = { version = "=0.7.0", default-features = false }
 slugify = "0.1.0"
 strum = "0.28.0"
 text-splitter = { version = "0.33.0", features = ["markdown"] }

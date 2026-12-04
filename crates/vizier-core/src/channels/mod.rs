@@ -15,6 +15,8 @@ pub mod readers;
 pub mod side_chat;
 #[cfg(feature = "channel-telegram")]
 pub mod telegram;
+#[cfg(feature = "channel-whatsapp")]
+pub mod whatsapp;
 pub mod woken;
 
 /// A reader error that retrying won't fix, such as a revoked token: the reader is marked
@@ -38,7 +40,7 @@ pub trait VizierChannel {
     }
 }
 
-/// Every channel connection's reader (Discord, Telegram), reconciled against storage at start
+/// Every channel connection's reader (Discord, Telegram, WhatsApp), reconciled against storage at start
 /// and on every channel change. The HTTP server is not one of them: its host starts it.
 pub struct ChannelReaders {
     connections: Arc<ChannelConnections>,

@@ -30,8 +30,8 @@ pub fn can_edit_agent(user: &Principal, config: &AgentConfig) -> bool {
     config.owner_id.as_deref() == Some(user.user_id.as_str())
 }
 
-/// Whether `user` may read this agent's Discord (`platform` = `"discord"`) or Telegram
-/// (`"telegram"`) conversations.
+/// Whether `user` may read this agent's conversations on a chat platform (`"discord"`,
+/// `"telegram"` or `"whatsapp"`).
 pub fn can_show_platform_chats(user: &Principal, config: &AgentConfig, platform: &str) -> bool {
     let has = |scope: &str| {
         let wanted = format!("{scope}_agents:show_{platform}_chats");
@@ -42,12 +42,14 @@ pub fn can_show_platform_chats(user: &Principal, config: &AgentConfig, platform:
         || (has("owned") && config.owner_id.as_deref() == Some(user.user_id.as_str()))
 }
 
-/// The platform a conversation slug belongs to, if it is a Discord or Telegram one.
+/// The chat platform a conversation slug belongs to, if any.
 pub fn platform_of_slug(channel: &str) -> Option<&'static str> {
     if channel.starts_with("discord__") {
         Some("discord")
     } else if channel.starts_with("telegram__") {
         Some("telegram")
+    } else if channel.starts_with("whatsapp__") {
+        Some("whatsapp")
     } else {
         None
     }

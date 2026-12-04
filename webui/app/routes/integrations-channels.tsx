@@ -4,8 +4,10 @@ import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
 import { cardState } from '../lib/integrations'
+import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { ActivityCard } from '../screens/integrations/ActivityCard'
+import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsApp'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
@@ -14,13 +16,23 @@ import { toast } from '../stores/toasts'
 const PLATFORMS = [
     { value: 'discord', label: 'Discord' },
     { value: 'telegram', label: 'Telegram' },
-]
+    { value: 'whatsapp', label: 'WhatsApp' },
+] as const
+
+type Platform = (typeof PLATFORMS)[number]['value']
+
+const platformLabel = (kind: string) => PLATFORMS.find((p) => p.value === kind)?.label ?? kind
+
+const handleOf = (item: IntegrationItem) =>
+    item.kind === 'whatsapp' ? `Linked device · +${String(item.settings.phone_number ?? '')}` : `${platformLabel(item.kind)} bot`
 
 const failureOf = (item: IntegrationItem) =>
     item.status.state === 'failed' || item.status.state === 'reconnecting' || item.status.state === 'unreachable'
         ? item.status.last_error
         : item.status.state === 'incomplete'
-          ? 'No bot token is set.'
+          ? item.kind === 'whatsapp'
+              ? 'Its phone number or allowed numbers are not set.'
+              : 'No bot token is set.'
           : undefined
 
 export default function IntegrationsChannels() {
@@ -28,6 +40,7 @@ export default function IntegrationsChannels() {
     const { data, error, reload, version } = useIntegrationList(agentId, 'channel')
     const [adding, setAdding] = useState(false)
     const [replacing, setReplacing] = useState<IntegrationItem | null>(null)
+    const [editing, setEditing] = useState<IntegrationItem | null>(null)
     const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
 
     const change = async (what: Promise<unknown>, failure: string) => {
@@ -62,7 +75,7 @@ export default function IntegrationsChannels() {
                         kind="empty"
                         icon="channels"
                         title="No channels yet"
-                        message="Connect a Discord or Telegram bot to chat with this agent there."
+                        message="Connect a Discord or Telegram bot, or a WhatsApp number, to chat with this agent there."
                         action={data.can_manage ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
                     />
                 ) : (
@@ -74,7 +87,7 @@ export default function IntegrationsChannels() {
                                 key={item.id}
                                 kind={item.kind}
                                 name={item.name}
-                                handle={item.kind === 'discord' ? 'Discord bot' : 'Telegram bot'}
+                                handle={handleOf(item)}
                                 state={state}
                                 enabled={item.enabled}
                                 onEnabledChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the connection')}
@@ -82,7 +95,11 @@ export default function IntegrationsChannels() {
                                 actions={
                                     item.can_edit && (
                                         <>
-                                            <Button onClick={() => setReplacing(item)}>Replace token</Button>
+                                            {item.kind === 'whatsapp' ? (
+                                                <Button onClick={() => setEditing(item)}>Edit</Button>
+                                            ) : (
+                                                <Button onClick={() => setReplacing(item)}>Replace token</Button>
+                                            )}
                                             <Button variant="destructive" icon="trash" onClick={() => setDeleting(item)}>
                                                 {item.legacy_linked ? 'Unlink' : 'Delete'}
                                             </Button>
@@ -90,14 +107,20 @@ export default function IntegrationsChannels() {
                                     )
                                 }
                             >
-                                <SecretField label="Token" masked={String(item.settings.token ?? '')} onReplace={() => setReplacing(item)} />
-                                <KeyValueList
-                                    items={[
-                                        { label: 'Slash commands', value: 'Kept in step with the agent’s skills' },
-                                        { label: 'Added by', value: item.creator_name ?? 'unknown' },
-                                        ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
-                                    ]}
-                                />
+                                {item.kind === 'whatsapp' ? (
+                                    <WhatsAppDetails item={item} />
+                                ) : (
+                                    <>
+                                        <SecretField label="Token" masked={String(item.settings.token ?? '')} onReplace={() => setReplacing(item)} />
+                                        <KeyValueList
+                                            items={[
+                                                { label: 'Slash commands', value: 'Kept in step with the agent’s skills' },
+                                                { label: 'Added by', value: item.creator_name ?? 'unknown' },
+                                                ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
+                                            ]}
+                                        />
+                                    </>
+                                )}
                             </IntegrationCard>
                         )
                     })
@@ -107,8 +130,8 @@ export default function IntegrationsChannels() {
             <AddConnection
                 open={adding}
                 onClose={() => setAdding(false)}
-                onAdd={async (kind, token) => {
-                    await createIntegration(agentId, { kind, name: kind === 'discord' ? 'Discord' : 'Telegram', settings: { token } })
+                onAdd={async (kind, settings) => {
+                    await createIntegration(agentId, { kind, name: platformLabel(kind), settings })
                     setAdding(false)
                     await reload()
                 }}
@@ -125,10 +148,26 @@ export default function IntegrationsChannels() {
                 }}
             />
 
+            {editing && (
+                <EditWhatsApp
+                    item={editing}
+                    onClose={() => setEditing(null)}
+                    onSave={async (settings) => {
+                        await updateIntegration(editing.id, { settings })
+                        setEditing(null)
+                        await reload()
+                    }}
+                />
+            )}
+
             <ConfirmDialog
                 open={deleting !== null}
                 title={`${deleting?.legacy_linked ? 'Unlink' : 'Delete'} ${deleting?.name ?? 'connection'}?`}
-                message="The bot stops answering this agent. The bot itself is not touched."
+                message={
+                    deleting?.kind === 'whatsapp'
+                        ? 'The agent stops answering on this number and its device keys are removed. Remove the linked device on the phone too.'
+                        : 'The bot stops answering this agent. The bot itself is not touched.'
+                }
                 confirmLabel={deleting?.legacy_linked ? 'Unlink' : 'Delete connection'}
                 onConfirm={() => {
                     const target = deleting
@@ -141,11 +180,13 @@ export default function IntegrationsChannels() {
     )
 }
 
-function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (kind: string, token: string) => Promise<void> }) {
-    const [kind, setKind] = useState('discord')
+function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (kind: Platform, settings: Record<string, unknown>) => Promise<void> }) {
+    const [kind, setKind] = useState<Platform>('discord')
     const [token, setToken] = useState('')
+    const [whatsapp, setWhatsApp] = useState<WhatsAppDraft>(() => draftOf())
     const [busy, setBusy] = useState(false)
     const [problem, setProblem] = useState<string>()
+    const ready = kind === 'whatsapp' ? isComplete(whatsapp) : token.trim() !== ''
 
     return (
         <Dialog open={open} title="Add connection" confirmLabel="" onConfirm={() => {}} onCancel={onClose}>
@@ -156,8 +197,9 @@ function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () =>
                     setBusy(true)
                     setProblem(undefined)
                     try {
-                        await onAdd(kind, token.trim())
+                        await onAdd(kind, kind === 'whatsapp' ? settingsOf(whatsapp) : { token: token.trim() })
                         setToken('')
+                        setWhatsApp(draftOf())
                     } catch (err) {
                         setProblem(err instanceof ApiError || err instanceof Error ? err.message : 'It could not be added.')
                     } finally {
@@ -165,11 +207,54 @@ function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () =>
                     }
                 }}
             >
-                <FilterTabs aria-label="Platform" options={PLATFORMS} value={kind as 'discord' | 'telegram'} onChange={setKind} />
-                <TextField label="Bot token" mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem} onChange={(e) => setToken(e.target.value)} autoFocus />
+                <FilterTabs
+                    aria-label="Platform"
+                    options={[...PLATFORMS]}
+                    value={kind}
+                    onChange={(next) => {
+                        setKind(next)
+                        setProblem(undefined)
+                    }}
+                />
+                {kind === 'whatsapp' ? (
+                    <WhatsAppFields draft={whatsapp} onChange={setWhatsApp} problem={problem} />
+                ) : (
+                    <TextField label="Bot token" mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem} onChange={(e) => setToken(e.target.value)} autoFocus />
+                )}
                 <div className="flex justify-end gap-8">
                     <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" variant="primary" loading={busy} disabled={!token.trim()}>Add connection</Button>
+                    <Button type="submit" variant="primary" loading={busy} disabled={!ready}>Add connection</Button>
+                </div>
+            </form>
+        </Dialog>
+    )
+}
+
+function EditWhatsApp({ item, onClose, onSave }: { item: IntegrationItem; onClose: () => void; onSave: (settings: Record<string, unknown>) => Promise<void> }) {
+    const [draft, setDraft] = useState<WhatsAppDraft>(() => draftOf(item.settings))
+    const [busy, setBusy] = useState(false)
+    const [problem, setProblem] = useState<string>()
+    return (
+        <Dialog open title="Edit WhatsApp connection" confirmLabel="" onConfirm={() => {}} onCancel={onClose}>
+            <form
+                className="flex flex-col gap-16"
+                onSubmit={async (e) => {
+                    e.preventDefault()
+                    setBusy(true)
+                    setProblem(undefined)
+                    try {
+                        await onSave(settingsOf(draft))
+                    } catch (err) {
+                        setProblem(err instanceof Error ? err.message : 'It could not be saved.')
+                    } finally {
+                        setBusy(false)
+                    }
+                }}
+            >
+                <WhatsAppFields draft={draft} onChange={setDraft} problem={problem} />
+                <div className="flex justify-end gap-8">
+                    <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" variant="primary" loading={busy} disabled={!isComplete(draft)}>Save</Button>
                 </div>
             </form>
         </Dialog>

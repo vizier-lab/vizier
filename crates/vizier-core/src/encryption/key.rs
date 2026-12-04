@@ -311,6 +311,7 @@ const PROTECTED_SCAN: &[(&str, &str)] = &[
     ("integration", "settings"),
     ("agent_config", "data"),
     ("global_config", "data"),
+    ("whatsapp_store", "value"),
 ];
 
 #[cfg(test)]

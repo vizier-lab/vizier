@@ -11,9 +11,12 @@ import { useAgents } from '../stores/agents'
 const PAGE = 50
 
 /** "Discord conversation 123" until the picker has said more; a consultation by who asked. */
-function labelOf(channel: string): { platform: 'Discord' | 'Telegram' | 'Consultation'; title: string } {
+function labelOf(channel: string): { platform: 'Discord' | 'Telegram' | 'WhatsApp' | 'Consultation'; title: string } {
     const id = channel.split('__')[1] ?? channel
     if (channel.startsWith('consultation__')) return { platform: 'Consultation', title: `Asked by ${id}` }
+    if (channel.startsWith('whatsapp__')) {
+        return { platform: 'WhatsApp', title: id.endsWith('@g.us') ? 'WhatsApp group' : `WhatsApp chat ${id}` }
+    }
     const platform = channel.startsWith('telegram__') ? 'Telegram' : 'Discord'
     return { platform, title: `${platform === 'Telegram' ? 'Telegram chat' : 'Discord channel'} ${id}` }
 }
@@ -42,7 +45,7 @@ export default function ChatRead() {
             try {
                 let cursor: string | undefined
                 for (let page = 0; page < 20 && live; page++) {
-                    const res = await listConversations(agentId, { channel: platform.toLowerCase() as 'discord' | 'telegram' | 'consultation', cursor, limit: 100 })
+                    const res = await listConversations(agentId, { channel: platform.toLowerCase() as 'discord' | 'telegram' | 'whatsapp' | 'consultation', cursor, limit: 100 })
                     const hit = res?.items.find((i) => i.channel === channel)
                     if (hit) return live && setFound(hit)
                     if (!res?.next) return
