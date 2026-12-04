@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.17.0-rc.3] - 2026-12-04
+
+### 🚀 Features
+
+- *(channels)* Add a WhatsApp channel (#230)
+
+### 🐛 Bug Fixes
+
+- *(channels)* Keep telegram messages from waiting on the poll loop
+- *(chat)* Say when an attachment is uploading and hold the send button
 ## [0.17.0-rc.2] - 2026-11-29
 
 ### 🚀 Features
@@ -13,6 +23,10 @@ All notable changes to this project will be documented in this file.
 
 - *(core)* Pack assets/media-prices.json into the published crate
 - *(agents)* Live setup progress, catalogue media pickers and file tools (#225)
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.17.0-rc.2
 ## [0.17.0-rc.1] - 2026-11-28
 
 ### 🚀 Features

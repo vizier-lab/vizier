@@ -1,7 +1,7 @@
 {
-  "etag": "\"785fe939544ad2679f02fa8a86268112\"",
-  "fetched_at": "2026-11-29T16:00:59Z",
-  "models": 10130,
+  "etag": "\"afed7135fd2765320f82191d091130ba\"",
+  "fetched_at": "2026-12-04T03:58:45Z",
+  "models": 9833,
   "no_logo": [
     "aion-labs",
     "aisingapore",
@@ -9,7 +9,6 @@
     "allenai",
     "amazon",
     "anthracite-org",
-    "apodex",
     "arcee-ai",
     "baai",
     "baichuan",
@@ -37,6 +36,7 @@
     "microsoft",
     "mindlab",
     "mixedbread",
+    "moondream",
     "morph",
     "motif-technologies",
     "nex-agi",
@@ -48,8 +48,8 @@
     "particle-ai",
     "perceptron",
     "pipecat-ai",
-    "prism-ml",
     "quiverai",
+    "radixark",
     "recursive",
     "rekaai",
     "relace",
@@ -60,6 +60,7 @@
     "sap-ai-core",
     "sdaia",
     "sentence-transformers",
+    "subquadratic",
     "swiss-ai",
     "synthetic",
     "tencent",
@@ -71,7 +72,7 @@
     "voyageai",
     "writer"
   ],
-  "providers": 327,
+  "providers": 326,
   "schema": 1,
   "source_url": "https://models.dev/api.json"
 }
