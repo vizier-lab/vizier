@@ -375,6 +375,27 @@ pub fn run() {
         });
     });
 
+    // An app's frame and its files, each frame under a folder of its own ticket.
+    builder = builder.register_asynchronous_uri_scheme_protocol("vizier-app", |ctx, request, responder| {
+        let app = ctx.app_handle().clone();
+        tauri::async_runtime::spawn(async move {
+            let shell = app.state::<Shell>();
+            let uri = request.uri();
+            let origin = match (uri.scheme_str(), uri.authority()) {
+                (Some(scheme), Some(authority)) => format!("{scheme}://{authority}"),
+                _ => "vizier-app://localhost".to_string(),
+            };
+            let path = uri.path().to_string();
+            let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
+            let response =
+                match ipc::app_frame(&shell.engine, request.method().as_str(), &path, range.as_deref(), &origin).await {
+                    Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
+                    Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
+                };
+            responder.respond(response);
+        });
+    });
+
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,

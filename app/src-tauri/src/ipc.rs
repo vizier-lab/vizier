@@ -117,19 +117,80 @@ pub async fn asset(
     if !method.eq_ignore_ascii_case("GET") {
         return Ok(AssetReply { status: 405, headers: vec![("allow".into(), "GET".into())], body: vec![] });
     }
-    let dispatcher = engine.dispatcher().await.ok_or_else(IpcError::not_ready)?;
     if !path_and_query.starts_with("/api/v1/") {
         return Ok(AssetReply { status: 404, headers: vec![], body: vec![] });
     }
-    let mut request = Request::builder().method("GET").uri(path_and_query);
+    forward(engine, path_and_query, range, &[], &ASSET_HEADERS).await
+}
+
+/// What an app frame's response carries back from the engine: [`ASSET_HEADERS`] without the
+/// download name, plus what lets an opaque-origin frame use its files.
+pub const APP_FRAME_HEADERS: [&str; 10] = [
+    "content-type",
+    "content-length",
+    "content-range",
+    "accept-ranges",
+    "content-security-policy",
+    "cache-control",
+    "referrer-policy",
+    "x-content-type-options",
+    "access-control-allow-origin",
+    "cross-origin-resource-policy",
+];
+
+/// The ticket of a `vizier-app` path, `/{ticket}/` or `/{ticket}/{file}`; `None` for any other
+/// shape, which is never dispatched.
+pub fn app_frame_ticket(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix('/')?;
+    let (ticket, _file) = rest.split_once('/')?;
+    let plain = ticket
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    (!ticket.is_empty() && plain).then_some(ticket)
+}
+
+/// A GET of the `vizier-app` scheme: an app frame's document or one of its files, served from
+/// `/api/v1/ui-frames/` and nothing else. `origin` is the scheme's own (it differs by platform),
+/// so the frame's policy can name the folder it is served from.
+pub async fn app_frame(
+    engine: &Engine,
+    method: &str,
+    path: &str,
+    range: Option<&str>,
+    origin: &str,
+) -> Result<AssetReply, IpcError> {
+    if !method.eq_ignore_ascii_case("GET") {
+        return Ok(AssetReply { status: 405, headers: vec![("allow".into(), "GET".into())], body: vec![] });
+    }
+    let Some(ticket) = app_frame_ticket(path) else {
+        return Ok(AssetReply { status: 404, headers: vec![], body: vec![] });
+    };
+    let base = format!("{origin}/{ticket}/");
+    let uri = format!("/api/v1/ui-frames{path}");
+    forward(engine, &uri, range, &[("x-vizier-frame-base", &base)], &APP_FRAME_HEADERS).await
+}
+
+/// Dispatch a GET of `uri` to the engine and keep the response's `keep` headers.
+async fn forward(
+    engine: &Engine,
+    uri: &str,
+    range: Option<&str>,
+    extra: &[(&str, &str)],
+    keep: &[&str],
+) -> Result<AssetReply, IpcError> {
+    let dispatcher = engine.dispatcher().await.ok_or_else(IpcError::not_ready)?;
+    let mut request = Request::builder().method("GET").uri(uri);
     if let Some(range) = range {
         request = request.header("range", range);
+    }
+    for (name, value) in extra {
+        request = request.header(*name, *value);
     }
     let response = dispatcher
         .dispatch(request.body(Body::empty()).map_err(|e| IpcError::other(e.to_string()))?)
         .await;
     let status = response.status().as_u16();
-    let headers = ASSET_HEADERS
+    let headers = keep
         .iter()
         .filter_map(|name| {
             response
@@ -280,5 +341,19 @@ impl Inboxes {
 
     pub fn is_empty(&self) -> bool {
         self.len() == 0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::app_frame_ticket;
+
+    #[test]
+    fn only_a_ticket_folder_is_an_app_frame_path() {
+        assert_eq!(app_frame_ticket("/ap_1.2.99.sig-_x/"), Some("ap_1.2.99.sig-_x"));
+        assert_eq!(app_frame_ticket("/ap_1.2.99.sig/src/main.js"), Some("ap_1.2.99.sig"));
+        for bad in ["", "/", "/ticket", "//x", "/a b/x", "/api%2fv1/x", "ticket/x"] {
+            assert_eq!(app_frame_ticket(bad), None, "{bad:?}");
+        }
     }
 }

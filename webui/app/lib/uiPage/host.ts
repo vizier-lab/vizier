@@ -15,7 +15,7 @@ export const STATE_COALESCE_MS = 500
 export const UNRESPONSIVE_MS = 1_000
 
 export type Problem = {
-    kind: 'error' | 'rejection' | 'console' | 'blocked' | 'kit' | 'unresponsive'
+    kind: 'error' | 'rejection' | 'console' | 'blocked' | 'kit' | 'unresponsive' | 'load'
     message: string
     source: 'page' | 'kit'
     line?: number
@@ -41,7 +41,7 @@ export type FrameMessage =
     | { type: 'toolResult'; id: number; ok: boolean; value: unknown; error: string }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
-const KINDS = new Set<Problem['kind']>(['error', 'rejection', 'console', 'blocked', 'kit', 'unresponsive'])
+const KINDS = new Set<Problem['kind']>(['error', 'rejection', 'console', 'blocked', 'kit', 'unresponsive', 'load'])
 const clip = (v: unknown, n = 500) => String(v ?? '').slice(0, n)
 
 /** Check a message from a page's frame. The caller has already checked it came from that frame. */

@@ -53,6 +53,9 @@ type NotificationStore = {
      * cue to look again, instead of waiting for its slow poll.
      */
     staleTick: number
+    /** How many times the live stream has opened. One after the first means the server came
+     * back (a restart or a dropped connection), so what it signed before may be void. */
+    streamOpens: number
     /** Replies not yet read, per conversation: the counts on the rail and the session rows. */
     chats: ChatUnread[]
     /** Re-reads `chats`. `readOpen` also reads the conversation on screen (a page just opened on it). */
@@ -144,6 +147,7 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
 
     chats: [],
     staleTick: 0,
+    streamOpens: 0,
 
     loadChats: async (readOpen = false) => {
         const asked = ++chatsAsked
@@ -371,7 +375,7 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 if (!frame) return
                 get().receive(frame)
             },
-            onOpen: () => {},
+            onOpen: () => set((s) => ({ streamOpens: s.streamOpens + 1 })),
             onState: (state: ConnectionState) => {
                 // A refused upgrade is invisible to the browser, so a stream that keeps failing
                 // asks one ordinary question: a 401 there signs the person out (`settle`), and a

@@ -107,7 +107,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
                 // after the reload; unmarked once it has beaten a few times.
                 beats.current = 0
                 markMounting(pageId, version, topicKey(agentId, topicId))
-                setSrc(transport.frameUrl(ticket.path))
+                setSrc(host ? transport.appFrameUrl(ticket.path) : transport.frameUrl(ticket.path))
             })
             .catch((e: unknown) => {
                 if (cancelled) return
