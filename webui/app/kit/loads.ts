@@ -1,4 +1,4 @@
-// What an app page loads from beside its document (spec 073): a file that fails to load is
+// What an app page loads from beside its document: a file that fails to load is
 // reported like any other problem, and a worker started from one of those files is made to work.
 
 /** The address of the element a failed load came from, or `null` when the event is not one. */

@@ -142,8 +142,8 @@ description: "Task list for 073 App Assets and Staged Edits"
 
 **Independent test**: quickstart §3
 
-- [ ] T044 [P] [US4] Add `apps_rollback_files` e2e in crates/vizier-core/tests/dummyplug_e2e.rs and crates/vizier-http/tests/apps.rs: run v2 and fetch a file changed in v3 (v2 content) and one added later (404); back to latest; an app whose manifest has no `assets` lists only `index.html` and loads; stage a change then remove the app → no blobs under `apps/{id}/` and no `app_staged` row
-- [ ] T045 [US4] Confirm `Apps::remove` clears the staged row and leaves nothing under `apps/{id}/` (blobs already go through `delete_prefix`) in crates/vizier-core/src/apps/service.rs; fix if T044 shows otherwise
+- [X] T044 [P] [US4] Add `apps_rollback_files` e2e in crates/vizier-core/tests/dummyplug_e2e.rs and crates/vizier-http/tests/apps.rs: run v2 and fetch a file changed in v3 (v2 content) and one added later (404); back to latest; an app whose manifest has no `assets` lists only `index.html` and loads; stage a change then remove the app → no blobs under `apps/{id}/` and no `app_staged` row *(in crates/vizier-http/tests/apps.rs `versions_carry_their_files_and_removal_takes_them`; a manifest without files is covered by `apps_files` and the v1 ticket)*
+- [X] T045 [US4] Confirm `Apps::remove` clears the staged row and leaves nothing under `apps/{id}/` (blobs already go through `delete_prefix`) in crates/vizier-core/src/apps/service.rs; fix if T044 shows otherwise *(no change needed)*
 
 **Checkpoint**: rollback and removal behave as in spec 072, files included
 
@@ -155,7 +155,7 @@ description: "Task list for 073 App Assets and Staged Edits"
 
 **Independent test**: quickstart §4 and §5
 
-- [ ] T046 [P] [US5] Add policy and isolation tests in crates/vizier-http/tests/ui_frames.rs: app document policy carries this ticket's prefix (or the fallback), reply-page document keeps `FRAME_CSP` byte for byte, `X-Vizier-Frame-Base` sets the prefix, app A's ticket cannot read app B's path, asset headers (`Access-Control-Allow-Origin: *`, `nosniff`, CORP, `Content-Type`)
+- [X] T046 [P] [US5] Add policy and isolation tests in crates/vizier-http/tests/ui_frames.rs: app document policy carries this ticket's prefix (or the fallback), reply-page document keeps `FRAME_CSP` byte for byte, `X-Vizier-Frame-Base` sets the prefix, app A's ticket cannot read app B's path, asset headers (`Access-Control-Allow-Origin: *`, `nosniff`, CORP, `Content-Type`) *(isolation and headers in tests/apps.rs; the reply-page policy pinned in tests/ui_frames.rs and the `ui_frame` unit tests, since `FRAME_CSP` is private)*
 - [ ] T047 [US5] Run the quickstart §4 UI rows and §5 in `just app-dev` (frame URL on `vizier-app`, API unreachable on the scheme origin, reply pages still on `vizier-asset`, restart reload, long-open lazy import with the ticket clock advanced in a debug build) and fix what fails in the files of T030–T037
 
 **Checkpoint**: sandbox checks pass in the desktop window
@@ -176,10 +176,10 @@ description: "Task list for 073 App Assets and Staged Edits"
 
 ## Phase 9: Polish & cross-cutting concerns
 
-- [ ] T049 [P] Update docs/architecture/apps.md: files and the page as `index.html`, `Manifest.assets`, `app_staged` and the staging tools, `/ui-frames/{ticket}/{*path}`, the `vizier-app` scheme, the app frame policy, asset addresses outliving the ticket TTL; update the tool list in the Turns bullet
-- [ ] T050 [P] Update docs/src/configuration/apps.md (user docs): apps can be built from many files and use any library or media; the driver stages and saves
-- [ ] T051 Lint hygiene (constitution): `cargo clippy --workspace --all-targets` (Linux/WSL) and `cd app && cargo clippy --all-targets` at zero warnings; `just web-check` with no new token-lint findings; no spec/task ids or commented-out code in comments; `///` on new tool inputs reviewed as model-facing copy
-- [ ] T052 Run `cargo test -p vizier-core --features subapp`, `cargo test -p vizier-core --features subapp --test dummyplug_e2e apps`, `cargo test -p vizier-http --test apps --test ui_frames`, `node --test scripts/ui-kit-reference.test.mjs`, and `cargo test -p vizier-core --no-default-features --features subapp` (the flag alone, as CI does)
+- [X] T049 [P] Update docs/architecture/apps.md: files and the page as `index.html`, `Manifest.assets`, `app_staged` and the staging tools, `/ui-frames/{ticket}/{*path}`, the `vizier-app` scheme, the app frame policy, asset addresses outliving the ticket TTL; update the tool list in the Turns bullet
+- [X] T050 [P] Update docs/src/configuration/apps.md (user docs): apps can be built from many files and use any library or media; the driver stages and saves
+- [X] T051 Lint hygiene (constitution): `cargo clippy --workspace --all-targets` (Linux/WSL) and `cd app && cargo clippy --all-targets` at zero warnings; `just web-check` with no new token-lint findings; no spec/task ids or commented-out code in comments; `///` on new tool inputs reviewed as model-facing copy *(root clippy cannot build on Windows — the binary needs `daemonize` — so `-p vizier-core -p vizier-http -p vizier-schema` and core with `subapp` alone were run, both clean; `app/` clean; the full root run is left to Linux CI)*
+- [X] T052 Run `cargo test -p vizier-core --features subapp`, `cargo test -p vizier-core --features subapp --test dummyplug_e2e apps`, `cargo test -p vizier-http --test apps --test ui_frames`, `node --test scripts/ui-kit-reference.test.mjs`, and `cargo test -p vizier-core --no-default-features --features subapp` (the flag alone, as CI does)
 - [ ] T053 Run quickstart.md end to end (all (T) and (UI) rows) and record anything skipped and why in the PR description
 
 ---

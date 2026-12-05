@@ -1316,3 +1316,101 @@ async fn an_app_frame_loads_the_files_beside_it() {
     .unwrap();
     assert_eq!(raw(&w, &format!("{path}staged.js"), &[]).await.0, 404);
 }
+
+/// Running an earlier version serves exactly its files, and removing the
+/// app leaves nothing of them, staged or saved.
+#[tokio::test]
+async fn versions_carry_their_files_and_removal_takes_them() {
+    use vizier_core::apps::staged::{Staged, StagedDetails};
+    let w = world(true).await;
+    let id = w.habits().await;
+    let apps = w.runtime.deps().apps.clone().unwrap();
+    let save = |version: u32, files: Vec<(&'static str, &'static str)>| {
+        let apps = apps.clone();
+        let storage = w.runtime.deps().storage.clone();
+        let id = id.clone();
+        async move {
+            let app = storage.get_app(&id).await.unwrap().unwrap();
+            let mut manifest = apps.manifest(&app, version).await.unwrap().unwrap();
+            for (path, text) in files {
+                let file = apps.put_asset(&id, path, text.as_bytes().to_vec().into()).await.unwrap();
+                manifest.assets.insert(path.into(), file);
+            }
+            let saved = apps
+                .save(
+                    &id,
+                    Change {
+                        expected_latest: version,
+                        page: format!("<p>v{}</p>", version + 1),
+                        manifest,
+                        details: AppDetails::default(),
+                        origin: "driver:archivist".into(),
+                        refuse_if_locked: true,
+                        from_staged: false,
+                    },
+                )
+                .await
+                .unwrap();
+            assert!(matches!(saved, vizier_core::apps::Saved::Added { .. }), "{saved:?}");
+        }
+    };
+    // v1 has no files (a version from before files); v2 adds a.js; v3 changes it and adds b.js.
+    save(1, vec![("a.js", "v2")]).await;
+    save(2, vec![("a.js", "v3"), ("b.js", "new")]).await;
+    let wr = &w;
+    let ticket = |version: Option<u32>| {
+        let w = wr;
+        let id = id.clone();
+        async move {
+            let query = version.map(|v| format!("?version={v}")).unwrap_or_default();
+            let (_, body) = w.ana("GET", &format!("/apps/{id}/frame-ticket{query}"), None).await;
+            body["data"]["path"].as_str().unwrap().to_string()
+        }
+    };
+    let body = |path: String| async move { raw(wr, &path, &[]).await };
+
+    assert!(apps.run_version(&id, 2).await.unwrap());
+    let running = ticket(None).await;
+    let (status, _, a) = body(format!("{running}a.js")).await;
+    assert_eq!((status, a.as_slice()), (200, b"v2".as_slice()), "the running version's own a.js");
+    assert_eq!(body(format!("{running}b.js")).await.0, 404, "b.js came later");
+    let old = ticket(Some(1)).await;
+    assert_eq!(body(old.clone()).await.0, 200, "a version from before files still loads");
+    assert_eq!(body(format!("{old}a.js")).await.0, 404);
+    assert!(apps.run_version(&id, 3).await.unwrap());
+    let latest = ticket(None).await;
+    assert_eq!(body(format!("{latest}a.js")).await.2, b"v3");
+
+    // Another app's ticket reaches only that app's files, and no path climbs out of a folder.
+    let other = w.habits().await;
+    let (_, b) = w.ana("GET", &format!("/apps/{other}/frame-ticket"), None).await;
+    let other_path = b["data"]["path"].as_str().unwrap().to_string();
+    assert_eq!(body(format!("{other_path}a.js")).await.0, 404, "a.js is the first app's");
+    for climb in ["../a.js", "src/../a.js", "%2e%2e/a.js", "./a.js", "/a.js"] {
+        assert_eq!(body(format!("{other_path}{climb}")).await.0, 404, "{climb}");
+    }
+
+    // Staged, then removed: nothing of the app is left.
+    let app = w.runtime.deps().storage.get_app(&id).await.unwrap().unwrap();
+    let snapshot = apps.version_files(&app, 3).await.unwrap().unwrap();
+    apps.put_staged(&id, &Staged { base_version: 3, snapshot, details: StagedDetails::default() })
+        .await
+        .unwrap();
+    assert!(apps.remove(&id).await.unwrap());
+    assert!(w.runtime.deps().storage.get_staged(&id).await.unwrap().is_none());
+    assert_eq!(body(format!("{latest}a.js")).await.0, 404);
+    let mut left = vec![];
+    let mut dirs = vec![w._dir.path().to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).unwrap().flatten() {
+            let path = entry.path();
+            if path.to_string_lossy().contains(&id) {
+                left.push(path.clone());
+            }
+            if path.is_dir() {
+                dirs.push(path);
+            }
+        }
+    }
+    assert!(left.is_empty(), "left behind: {left:?}");
+}

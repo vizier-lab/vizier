@@ -2906,7 +2906,7 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
-    /// quickstart §3d: a locked app offers no staging tools and no `app_save`, keeps everything
+    /// A locked app offers no staging tools and no `app_save`, keeps everything
     /// else, and refuses staging from a turn that began before the lock.
     #[tokio::test(flavor = "multi_thread")]
     async fn apps_lock() {
@@ -2950,7 +2950,7 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
-    /// Spec 073 quickstart §1: an app of several files, read and patched one file at a time;
+    /// An app of several files, read and patched one file at a time;
     /// a version shares the bytes of every file it does not change.
     #[tokio::test(flavor = "multi_thread")]
     async fn apps_files() {
@@ -3011,7 +3011,7 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
-    /// Spec 073 quickstart §2: session files of any kind become files of the app, copied when
+    /// Session files of any kind become files of the app, copied when
     /// they are staged, and the app needs nothing of the tools that made them.
     #[tokio::test(flavor = "multi_thread")]
     async fn apps_promote() {
@@ -3088,7 +3088,7 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
-    /// Spec 073 quickstart §1 and §2: staging changes nothing until one save makes one version;
+    /// Staging changes nothing until one save makes one version;
     /// what is staged is shared, kept across a restart and a driver switch, and kept by every
     /// refused save.
     #[tokio::test(flavor = "multi_thread")]
