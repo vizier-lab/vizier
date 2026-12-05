@@ -154,6 +154,7 @@ The person opens the desktop app's web access from a browser on their laptop. Th
 - **A rename** is staging the new path and removing the old one.
 - **A type the path does not say** (no extension, or an unknown one): served as a generic binary type; the driver is told the type each file will be served with.
 - **Very large files**: no limit is applied; promoting a large file copies it without holding it all in the driver's context.
+- **Workers**: a classic worker script among the app's files starts with `new Worker('./worker.js')` as in any page; module workers (`type: 'module'`) are not supported in the sandbox, and the guide says to build workers as classic scripts.
 
 ## Requirements *(mandatory)*
 

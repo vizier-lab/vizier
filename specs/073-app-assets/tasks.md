@@ -31,9 +31,9 @@ description: "Task list for 073 App Assets and Staged Edits"
 
 **Purpose**: branches, the policy spike, fixtures
 
-- [ ] T001 Create the `073-app-assets` branch in the submodules with `just checkout 073-app-assets` (workspace branch exists; constitution: matching submodule branches)
-- [ ] T002 Spike research R11: a throwaway sandboxed page served from a path prefix with the app policy of contracts/frame-assets.md; check in WebView2, WKWebView, WebKitGTK and Chrome that a module, a font, `fetch`, a worker and `WebAssembly.instantiateStreaming` load from the prefix and that `/x/other/a.js` and `/api/v1/utils/capabilities` are blocked; record the result (path source everywhere, or the `'self'` fallback on the scheme) in specs/073-app-assets/research.md R11 and delete the spike code
-- [ ] T003 [P] Add test fixtures `lib.js`, `dot.png` (1×1), `data.bin` (16 bytes), `tone.wav` (1 s), `add.wasm` (exports `add`) under crates/vizier-core/tests/fixtures/app-assets/
+- [X] T001 Create the `073-app-assets` branch in the submodules with `just checkout 073-app-assets` (workspace branch exists; constitution: matching submodule branches)
+- [X] T002 Spike research R11: a throwaway sandboxed page served from a path prefix with the app policy of contracts/frame-assets.md; check in WebView2, WKWebView, WebKitGTK and Chrome that a module, a font, `fetch`, a worker and `WebAssembly.instantiateStreaming` load from the prefix and that `/x/other/a.js` and `/api/v1/utils/capabilities` are blocked; record the result (path source everywhere, or the `'self'` fallback on the scheme) in specs/073-app-assets/research.md R11 and delete the spike code
+- [X] T003 [P] Add test fixtures `lib.js`, `dot.png` (1×1), `data.bin` (16 bytes), `tone.wav` (1 s), `add.wasm` (exports `add`) under crates/vizier-core/tests/fixtures/app-assets/
 
 ---
 
@@ -109,7 +109,7 @@ description: "Task list for 073 App Assets and Staged Edits"
 - [ ] T035 [P] [US2] Add `vizier-app: http://vizier-app.localhost` to `frame-src` in app/src-tauri/tauri.conf.json
 - [ ] T036 [P] [US2] Add `appFrameUrl(path)` to the transport in webui/app/api/transport/common.ts, webui/app/api/transport/http.ts (same as `frameUrl`), webui/app/api/transport/tauri.ts (`convertFileSrc('', 'vizier-app')` + the path after `/ui-frames`) and webui/app/api/transport/index.ts; keep `boundary.test.ts` passing
 - [ ] T037 [US2] Use `transport.appFrameUrl` when the frame belongs to an app (`host` set) in webui/app/screens/chat/client/SandboxedPage.tsx, and re-mint the ticket and reload the app frame when the runtime restarts or the transport reconnects (webui/app/screens/apps/AppPage.tsx or the existing runtime/connection store) (depends on T036)
-- [ ] T038 [P] [US2] Report failed resource loads (`<script>`, `<link>`, `<img>`, `<audio>`, `<video>`, `<source>`) from a capture-phase `error` listener as `{kind: 'load', message: 'Could not load <url>'}` in webui/app/kit/runtime.ts, with a vitest beside the runtime's existing tests
+- [ ] T038 [P] [US2] Report failed resource loads (`<script>`, `<link>`, `<img>`, `<audio>`, `<video>`, `<source>`) from a capture-phase `error` listener as `{kind: 'load', message: 'Could not load <url>'}` in webui/app/kit/runtime.ts, with a vitest beside the runtime's existing tests; in app frames, wrap `Worker` so a URL under the frame's prefix starts a blob worker running `importScripts(<absolute url>)` (research R11: an opaque origin cannot start a worker from a URL), leaving other URLs and `{type: 'module'}` to the native constructor
 - [ ] T039 [US2] Add the `## Files` section to crates/vizier-core/assets/app-kit/GUIDE.md: the page is `index.html`, when to split, relative imports, an import map for bare names, read one file before patching it
 
 **Checkpoint**: multi-file apps run in the desktop window and over HTTP; the driver works one file at a time
