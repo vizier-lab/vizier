@@ -82,15 +82,15 @@ Each links to the note that explains it.
 - **Conventional commits** for every commit message **and PR title**, here and in submodules: `type(scope): subject`, `!` for breaking. The changelog is `git-cliff` (`cliff.toml`).
 - **Spec branches** (`NNN-short-name`) exist under the same name in the workspace and each submodule; use `just checkout|status|pull|commit|push|branch-rm|worktree <branch>` rather than raw git across repos.
 
-## Design first: FigCraft before code
+## Design first
 
-Every UI change is designed before code is written. The FigCraft files are in `C:\Users\ganes\OneDrive\Dokumen\`: `Vizier.figcraft` (Brand), `Vizier shell.figcraft` (shell and screens: `Shell · chosen`, `Shell · mobile`, `Components`), `Vizier Chat Panel.figcraft` (composer: `Composer · two panels`), reached through the `figcraft` MCP with the app open.
+Every UI change is designed and reviewed before UI code is written.
 
-- If FigCraft is not reachable, don't stall: a dummy `.html` file or an ASCII mockup satisfies the rule. Skipping the mockup does not.
-- A new screen, layout change, component or visual variant is drawn first, then built in `design/` (with stories), then used in `webui/`. Never design in code and screenshot it after.
-- Read the existing design first (`inspect_document`, `get_node`, `screenshot`) and match it in both themes. Agents may edit the FigCraft file (`batch` per pass); `save_file` only when asked, and copy it to `C:\Users\ganes\AppData\Local\Temp\opencode` before a destructive edit.
-- Storybook in `design/` is the source of truth for implemented components; keep drawing and implementation in step, drawing first.
-- No FigCraft pass for copy edits, backend work, or a fix that restores a drawn look: say so in the summary. Shipped work is not retrofitted.
+- A new screen, a layout change, a new component or a new visual variant is shown as a mockup first, then built in `design/` (with a story), then used in `webui/`. Never design in code and screenshot it after.
+- Any medium will do: a design tool, a dummy `.html` file, an ASCII mockup or a sketch. If a design tool is unavailable, don't stall; use one of the others. Skipping the mockup does not satisfy the rule.
+- Start from what exists: the Storybook catalogue in `design/` and the screen you are changing. Match it, in both themes, rather than inventing a new look.
+- Storybook is the source of truth for implemented components; when a design and its implementation both change, change the design first.
+- No mockup is needed for copy edits, backend work, or a fix that restores an existing look: say so in the summary. Shipped work is not retrofitted.
 
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,

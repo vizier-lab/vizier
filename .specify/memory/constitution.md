@@ -1,6 +1,17 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 2.4.0 → 2.5.0
+Modified sections (2.5.0):
+  - Development Workflow & Quality Gates — "Design before UI code" no longer
+    names FigCraft or a local design file: any mockup medium satisfies it,
+    and project files must not point at a contributor's local design files.
+    MINOR: adds one prohibition (no local design paths in project files).
+Templates requiring updates (2.5.0):
+  - CLAUDE.md ✅ "Design first" section made tool-neutral
+  - docs/architecture/webui.md, notifications.md ✅ design-file references dropped
+  - CONTRIBUTING.md ✅ no change (already tool-neutral)
+(2.4.0:)
 Version change: 2.3.1 → 2.4.0
 Modified principles: none
 Added sections: none
@@ -280,12 +291,13 @@ instead of each module reinventing its own convention.
 
 - **Design before UI code, in whatever medium is available**: a new screen,
   layout or composition change, component, or visual variant MUST be shown as
-  a mockup and reviewed before any UI code is written. FigCraft
-  (`Vizier.figcraft`, via the `figcraft` MCP) is the preferred medium when it
-  is reachable, but it is NOT required: when the MCP or app is unavailable, an
-  agent MUST NOT block on it or retry it, and MUST fall back at once to a
-  simple dummy `.html` file or an ASCII mockup. Any of the three satisfies
-  this rule; skipping the mockup does not. Pure copy edits, backend work, and
+  a mockup and reviewed before any UI code is written. The medium is not
+  prescribed: a design tool, a dummy `.html` file, an ASCII mockup or a
+  sketch all satisfy this rule; skipping the mockup does not. When a design
+  tool is unavailable, an agent MUST NOT block on it or retry it, and MUST
+  use another medium at once. Project files MUST NOT name a contributor's
+  local design files or tools; those belong in personal, untracked
+  configuration. Pure copy edits, backend work, and
   a bug fix restoring an already-designed look need no mockup (say so in the
   summary). *Rationale*: the point is a reviewed visual decision before code,
   not a particular tool; an unreachable tool must not stop the work.
@@ -336,4 +348,4 @@ service or non-embedded runtime dependency). Deviations MUST be justified
 in the PR description (equivalent to the plan template's Complexity
 Tracking table) or the change MUST be revised before merge.
 
-**Version**: 2.4.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-05
+**Version**: 2.5.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-05
