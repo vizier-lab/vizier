@@ -17,7 +17,8 @@ use crate::{
 use super::{
     AppTurnContext, functions,
     stage_tools::{
-        AppDetailsTool, AppDiscard, AppManifest, AppMigrate, AppPatch, AppRemove, AppSave, AppWrite, GUIDE,
+        AppDetailsTool, AppDiscard, AppManifest, AppMigrate, AppPatch, AppPromote, AppRemove, AppSave, AppWrite,
+        GUIDE,
     },
     tools::{AppFiles, AppFunctions, AppQuery, AppRead, AppSchedules, AppSetBadge},
 };
@@ -44,6 +45,7 @@ fn offered(app: &AppTurnContext, known: HashSet<String>) -> Vec<Box<dyn VizierTo
     if app.can_edit && !app.app.locked {
         tools.push(Box::new(AppWrite));
         tools.push(Box::new(AppPatch));
+        tools.push(Box::new(AppPromote));
         tools.push(Box::new(AppRemove));
         tools.push(Box::new(AppManifest { known: known.clone() }));
         tools.push(Box::new(AppMigrate { known: known.clone() }));

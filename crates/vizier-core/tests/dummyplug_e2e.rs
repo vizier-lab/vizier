@@ -3011,6 +3011,83 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
+    /// Spec 073 quickstart §2: session files of any kind become files of the app, copied when
+    /// they are staged, and the app needs nothing of the tools that made them.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_promote() {
+        use vizier_core::storage::session_file::SessionFileStorage;
+        let Some((_dummyplug, runtime, dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/app-assets");
+        let apps = apps_of(&runtime);
+        for name in ["dot.png", "data.bin", "tone.wav", "add.wasm", "lib.js"] {
+            let bytes = std::fs::read(fixtures.join(name)).unwrap();
+            apps.add_upload(&session, name, bytes).await.unwrap();
+        }
+        let promote = "app_write(path='index.html', content='<img src=\"img/dot.png\">')\n\
+             app_promote(path='img/dot.png', file='dot.png')\n\
+             app_promote(path='data/data.bin', file='data.bin')\n\
+             app_promote(path='audio/tone.wav', file='tone.wav')\n\
+             print(app_promote(path='wasm/add.wasm', file='add.wasm'))";
+        let staged = script_in(&runtime, &session, promote).await;
+        assert!(staged.contains("'status': 'staged'"), "{staged}");
+
+        // Bytes are copied when staged: the session file may go before the save.
+        let lib = script_in(&runtime, &session, "print(app_promote(path='lib/lib.js', file='lib.js')['status'])").await;
+        assert!(lib.contains("staged"), "{lib}");
+        runtime.deps().storage.delete_session_file(&session, "lib.js").await.unwrap();
+        let saved = script_in(&runtime, &session, "print(app_save()['status'])").await;
+        assert!(saved.contains("saved"), "{saved}");
+
+        let types = script_in(
+            &runtime,
+            &session,
+            "print([(p, app_read(path=p)['media_type']) for p in ['img/dot.png', 'data/data.bin', 'audio/tone.wav', 'wasm/add.wasm', 'lib/lib.js']])",
+        )
+        .await;
+        for expected in [
+            "('img/dot.png', 'image/png')",
+            "('data/data.bin', 'application/octet-stream')",
+            "('audio/tone.wav', 'audio/wav')",
+            "('wasm/add.wasm', 'application/wasm')",
+            "('lib/lib.js', 'text/javascript; charset=utf-8')",
+        ] {
+            assert!(types.contains(expected), "{expected} in {types}");
+        }
+        let binary = script_in(&runtime, &session, "r = app_read(path='wasm/add.wasm')\nprint('content' in r, r['size'])").await;
+        let wasm_size = std::fs::metadata(fixtures.join("add.wasm")).unwrap().len();
+        assert!(binary.contains(&format!("False {wasm_size}")), "{binary}");
+
+        // Deleting a session file after the save leaves the app's copy.
+        runtime.deps().storage.delete_session_file(&session, "tone.wav").await.unwrap();
+        let kept = script_in(&runtime, &session, "print(app_read(path='audio/tone.wav')['status'])").await;
+        assert!(kept.contains("ok"), "{kept}");
+
+        let refused = script_in(&runtime, &session, "print(app_promote(path='x.js', file='nope.js')['problems'])").await;
+        assert!(refused.contains("session_file_not_found"), "{refused}");
+        let png = script_in(&runtime, &session, "print(app_patch(path='img/dot.png', edits=[{'find': 'a', 'replace': 'b'}])['problems'])").await;
+        assert!(png.contains("file_not_text"), "{png}");
+
+        // A file built on disk comes in as a session file, then into the app.
+        let built = dir.path().join("dist-app.js");
+        std::fs::write(&built, "export const built = true;").unwrap();
+        let load = format!(
+            "load_path_as_session_file(path={:?})\nprint(app_promote(path='dist/app.js', file='dist-app.js')['status'], app_save()['status'])",
+            built.to_string_lossy()
+        );
+        let loaded = script_in(&runtime, &session, &load).await;
+        assert!(loaded.contains("staged saved"), "{loaded}");
+
+        // The tools that made the files are not the app's requirements.
+        assert!(apps.set_driver(&app.id, Some("scout")).await.unwrap());
+        let scout = app_session("scout", &app.id, &app.last_topic);
+        let context = chat(runtime.transport(), &scout, "context").await;
+        assert!(context.contains("## App state") && !context.contains("missing:"), "{context}");
+
+        runtime.shutdown().await.unwrap();
+    }
+
     /// Spec 073 quickstart §1 and §2: staging changes nothing until one save makes one version;
     /// what is staged is shared, kept across a restart and a driver switch, and kept by every
     /// refused save.

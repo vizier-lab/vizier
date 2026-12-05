@@ -282,6 +282,95 @@ impl VizierTool for AppPatch {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+pub struct AppPromoteInput {
+    /// The file's path in the app, e.g. `lib/three.module.js` or `models/ship.glb`;
+    /// `index.html` takes an HTML file as the page.
+    pub path: String,
+    /// A session file of this conversation, by id or name (list_session_files lists them). Its
+    /// bytes are copied now; the session file is unchanged.
+    pub file: String,
+}
+
+pub struct AppPromote;
+
+#[async_trait::async_trait]
+impl VizierTool for AppPromote {
+    type Input = AppPromoteInput;
+    type Output = Value;
+
+    fn name() -> String {
+        "app_promote".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Apps)
+    }
+
+    fn description(&self) -> String {
+        "Stage a session file of this conversation as a file of this app, at a path the page \
+         loads it from: a library you saved, a file you built, an image, a sound, a model, a \
+         font or WebAssembly, of any size. Nothing is saved until app_save."
+            .into()
+    }
+
+    async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let (turn, apps) = app_of(ctx)?;
+        let path = match clean_path(&input.path) {
+            Ok(path) => path.to_string(),
+            Err(refusal) => return Ok(refusal_of(refusal, &input.path)),
+        };
+        // The newest of the conversation's files with that id or name.
+        let uploads = super::files::uploads(apps.storage(), &ctx.session)
+            .await
+            .map_err(internal)?;
+        let found = uploads
+            .iter()
+            .rev()
+            .find(|u| u.file_id == input.file || u.filename == input.file)
+            .map(|u| u.file_id.clone());
+        let source = match &found {
+            Some(id) => apps.file_manager().locate(id).await.map_err(internal)?,
+            None => None,
+        };
+        let (Some(file_id), Some(source)) = (found, source) else {
+            return Ok(refusal(
+                "invalid",
+                vec![problem(
+                    "session_file_not_found",
+                    format!("this conversation has no file `{}`; list_session_files lists them", input.file),
+                )
+                .with_path(&path)],
+            ));
+        };
+        let app_id = turn.app.id.clone();
+        stage(
+            ctx,
+            None,
+            Box::new(move |mut staged| {
+                Box::pin(async move {
+                    if path == PAGE_PATH {
+                        let (_, bytes) = apps.file_manager().get(&file_id).await.map_err(internal)?;
+                        let Ok(text) = String::from_utf8(bytes) else {
+                            return Ok(Err(vec![problem("file_not_text", "the page must be UTF-8 HTML").with_path(&path)]));
+                        };
+                        return put_text(apps, &app_id, staged, &path, text).await;
+                    }
+                    let file = apps.copy_asset(&app_id, &path, &source).await.map_err(internal)?;
+                    staged.snapshot.manifest.assets.insert(path, file);
+                    Ok(Ok(staged))
+                })
+            }),
+        )
+        .await
+    }
+}
+
+fn refusal_of(refusal_why: PathRefusal, path: &str) -> Value {
+    refusal("invalid", vec![path_problem(refusal_why, path)])
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct AppRemoveInput {
     /// The file's path in the app. The page (`index.html`) cannot be removed.
     pub path: String,

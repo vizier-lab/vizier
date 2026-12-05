@@ -124,13 +124,13 @@ description: "Task list for 073 App Assets and Staged Edits"
 
 ### Tests for User Story 3
 
-- [ ] T040 [P] [US3] Add `apps_promote` e2e in crates/vizier-core/tests/dummyplug_e2e.rs with the fixtures of T003: promote four binaries and save; types are `image/png`, `application/octet-stream`, `audio/wav`, `application/wasm`; `session_file_not_found`; deleting the session file after staging still saves; deleting it after saving still serves the bytes; `app_patch` on a PNG is `file_not_text`; a shell-built file loaded with `load_path_as_session_file` promotes; after switching to a driver without Shell/HTTP the requirement check stays `ok`
+- [X] T040 [P] [US3] Add `apps_promote` e2e in crates/vizier-core/tests/dummyplug_e2e.rs with the fixtures of T003: promote four binaries and save; types are `image/png`, `application/octet-stream`, `audio/wav`, `application/wasm`; `session_file_not_found`; deleting the session file after staging still saves; deleting it after saving still serves the bytes; `app_patch` on a PNG is `file_not_text`; a shell-built file loaded with `load_path_as_session_file` promotes (*the test writes the built file to disk itself and loads it from the script*); after switching to a driver without Shell/HTTP the requirement check stays `ok`
 
 ### Implementation for User Story 3
 
-- [ ] T041 [US3] Implement promotion in crates/vizier-core/src/apps/assets.rs: resolve the session file of the turn's session by id or name (as `app_files keep` does through `files::uploads`), hash it by streaming (`BlobRef::open`), then `put_stream` it to `asset_key` unless that key exists; `index.html` takes an HTML session file into the page blob (depends on T010)
-- [ ] T042 [US3] Add `app_promote` to crates/vizier-core/src/apps/stage_tools.rs and offer it in crates/vizier-core/src/apps/source.rs (refusals `file_path_invalid`, `file_html`, `session_file_not_found`) (depends on T014, T041)
-- [ ] T043 [US3] Add to crates/vizier-core/assets/app-kit/GUIDE.md: vendoring a library by saving it with `http_client` `save_as_session_file` and promoting it, a no-build React pattern with `htm`, building with the shell and promoting each output file, binary media and WebAssembly; state under `## Limits` that files have no size or count limit
+- [X] T041 [US3] Implement promotion in crates/vizier-core/src/apps/assets.rs: resolve the session file of the turn's session by id or name (as `app_files keep` does through `files::uploads`), hash it by streaming (`BlobRef::open`), then `put_stream` it to `asset_key` unless that key exists; `index.html` takes an HTML session file into the page blob (depends on T010). *`Apps::copy_asset` in staged.rs, beside the other blob writes; the lookup is in `app_promote`.*
+- [X] T042 [US3] Add `app_promote` to crates/vizier-core/src/apps/stage_tools.rs and offer it in crates/vizier-core/src/apps/source.rs (refusals `file_path_invalid`, `file_html`, `session_file_not_found`) (depends on T014, T041)
+- [X] T043 [US3] Add to crates/vizier-core/assets/app-kit/GUIDE.md: vendoring a library by saving it with `http_client` `save_as_session_file` and promoting it, a no-build React pattern with `htm`, building with the shell and promoting each output file, binary media and WebAssembly; state under `## Limits` that files have no size or count limit
 
 **Checkpoint**: an app can be any small web project; quickstart §2 UI row (three.js, fetch, CSS `url()`, audio seek, WASM, worker, offline) passes
 

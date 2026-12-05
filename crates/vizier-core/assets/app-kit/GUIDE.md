@@ -135,13 +135,32 @@ app_save()
 - Each file is read and patched on its own: `app_read(path="src/chart.js")` before `app_patch(path="src/chart.js", …)`. `app_read(part="files")` lists them; `app_read(diff_from=3, path="src/chart.js")` shows one file's changes.
 - A file that fails to load is reported as `Could not load <address>` in the save's `verification`.
 
+## Libraries, builds and media
+
+Any file of this conversation can become a file of the app with `app_promote(path, file)`; its bytes are copied when staged, of any size and type:
+
+- **A library**: save it once and promote it, then import it by relative address (or an import map). The app then needs no network, and no driver after you needs the tool you fetched it with.
+
+  ```python
+  http_client(url="https://esm.sh/three@0.170.0/es2022/three.mjs", method="GET", save_as_session_file=True, filename="three.module.js")
+  app_promote(path="lib/three.module.js", file="three.module.js")
+  app_patch(path="index.html", edits=[{"find": "<script type=module>", "replace": "<script type=importmap>{\"imports\": {\"three\": \"./lib/three.module.js\"}}</script><script type=module>"}])
+  app_save()
+  ```
+
+  Prefer a library's single-file ES module build; one that imports other files needs each of them promoted at the paths it imports.
+- **React without a build**: promote `react`, `react-dom` and `htm` ES module builds, map their names in an import map, and write components with `` html`<${App} />` `` instead of JSX.
+- **A build**: with a shell, build where you like (`npm run build`, `esbuild src/main.jsx --bundle --format=esm --outfile=dist/app.js`), bring each output file in with `load_path_as_session_file(path=…)` and promote it; an HTML build output may be promoted as `index.html`.
+- **Media and WebAssembly**: promote images, sounds, video, 3D models, fonts and `.wasm` files and load them as usual (`<img src>`, `new Audio("sfx/hit.wav")`, `fetch`, CSS `url()`, `@font-face`, `WebAssembly.instantiateStreaming(fetch("sim.wasm"))`). Each is served with the type of its extension, and audio and video can seek.
+- Binary files cannot be patched; promote a new one over the old path.
+
 ## Files the app keeps
 
 The app keeps files that outlive every conversation: `app_files(action="keep", id=<upload name>)` copies an upload of this chat into the app, `share` copies an app file back into the chat so you can read it with your file tools, and `list`/`delete` manage them. A message the page sends reaches you with `via: app` in its header.
 
 ## Limits
 
-1 MiB for the page, 100 edits per call, a 60-character name, a database up to 256 MiB, files of up to 25 MiB each and 256 MiB together.
+1 MiB for the page (the app's other files have no size or count limit), 100 edits per call, a 60-character name, a database up to 256 MiB, files of up to 25 MiB each and 256 MiB together.
 
 ## A worked example
 
