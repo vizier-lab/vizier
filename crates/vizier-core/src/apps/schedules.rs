@@ -1,4 +1,4 @@
-//! An app's schedules (`specs/072-agent-apps` research D9): work on a clock, with nothing open.
+//! An app's schedules: work on a clock, with nothing open.
 //! A `run` schedule calls a function in the driver's host; an `ask` schedule asks the driver in
 //! a conversation of the schedule's own. Every run is a row, and a failing schedule tells the
 //! owner once per episode.

@@ -195,7 +195,7 @@ export const ELEMENTS: readonly ElementSpec[] = [
     },
 ]
 
-/** Libraries a page may `import` by name in a `<script type="module">` (research R11). */
+/** Libraries a page may `import` by name in a `<script type="module">`. */
 export const LIBRARIES: readonly { name: string; description: string }[] = [
     { name: 'three', description: '3D graphics: `import * as THREE from "three"`' },
 ]

@@ -1,5 +1,5 @@
 /**
- * The `[[kind:name]]` entity wiki-link grammar (specs/066, contracts/link-grammar.md).
+ * The `[[kind:name]]` entity wiki-link grammar.
  * Kinds are reserved words: a `[[...]]` whose pre-colon word is one of these is an entity
  * link; every other `[[...]]` keeps its memory meaning and passes through untouched.
  */
@@ -14,7 +14,7 @@ export type EntityKind = (typeof ENTITY_KINDS)[number]
  * link's `( )`, which an unbalanced one in the name would end early. */
 const enc = (name: string) => encodeURIComponent(name).replace(/\(/g, '%28').replace(/\)/g, '%29')
 
-/** The single kind→target table (research R5). Names are agent-scoped by context. */
+/** The single kind→target table. Names are agent-scoped by context. */
 export function entityHref(agentId: string, kind: EntityKind, name: string): string {
     switch (kind) {
         case 'artifact':

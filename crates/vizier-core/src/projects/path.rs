@@ -1,4 +1,4 @@
-//! Path confinement for every project surface (`specs/041-project-coding-workspace` R6).
+//! Path confinement for every project surface.
 //!
 //! One function resolves a client-supplied relative path against the chat's `cwd` (the worktree
 //! for a worktree chat, else the project root), and refuses anything that leaves it — through
@@ -82,7 +82,7 @@ pub fn resolve(cwd: &Path, rel: &str, purpose: Purpose) -> Result<PathBuf, Vizie
     if !result.starts_with(&cwd) {
         return Err(outside(rel));
     }
-    // From the project root, the worktree area is not an ordinary project path (FR-026/FR-028).
+    // From the project root, the worktree area is not an ordinary project path.
     if result.starts_with(cwd.join(".vizier")) {
         return Err(VizierError(format!(
             "path_in_worktree_area: {rel:?} is inside the project's worktree area"

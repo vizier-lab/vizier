@@ -59,7 +59,7 @@ describe('the inference profile form', () => {
         expect(limitFill(model)).toEqual({ context: 200000, output: 64000 })
 
         // The person typed the context window, so the model does not offer it — the number is kept —
-        // while the output limit it did fill is still offered (FR-034a.7).
+        // while the output limit it did fill is still offered.
         const kept = limitFill(model, { context: true, output: false })
         expect(kept.context).toBeUndefined()
         expect(kept.output).toBe(64000)

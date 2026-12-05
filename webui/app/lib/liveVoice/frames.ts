@@ -1,5 +1,5 @@
 /**
- * The live voice wire types and their codec (`specs/055-live-voice/contracts/live-voice-frames.md`).
+ * The live voice wire types and their codec.
  *
  * Pure: no DOM, no socket, no timers. The session module owns all of that, so the codec and the
  * state machine can be unit-tested without a browser.
@@ -136,7 +136,7 @@ export function utteranceEndFrame(utteranceId: string): Record<string, unknown> 
     return { live_voice_utterance_end: { utterance_id: utteranceId } }
 }
 
-/** The barge-in signal: sent the moment the VAD hears the person, before any audio (FR-019). */
+/** The barge-in signal: sent the moment the VAD hears the person, before any audio. */
 export function speechStartFrame(utteranceId: string): Record<string, unknown> {
     return { live_voice_speech_start: { utterance_id: utteranceId } }
 }

@@ -398,7 +398,7 @@ export interface paths {
         };
         /**
          * **Deprecated.** Read the identity document at `GET /agents/{agent_id}/memory/doc/core/soul`
-         *     instead; this is a projection over that same document (specs/043-unify-core-and-memory).
+         *     instead; this is a projection over that same document.
          * @description DEPRECATED — identity is the memory document `core/soul`. Use `GET /agents/{agent_id}/memory/doc/core/soul` instead. Kept working with unchanged response shapes; it reads the same document, so the two can never disagree.
          */
         get: operations["get_core"];
@@ -2485,7 +2485,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * A page frame (`specs/063-html-generative-ui` research R7a): public, because the ticket is the
+         * A page frame: public, because the ticket is the
          *     proof. The document is built here with the kit inlined and served with its own policy.
          */
         get: operations["ui_frame"];
@@ -2550,7 +2550,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         APIResponse_AccountList: {
-            /** @description The account list, with the free-text fallback only when the portal listed nothing (FR-007). */
+            /** @description The account list, with the free-text fallback only when the portal listed nothing. */
             data?: {
                 accounts: components["schemas"]["AccountView"][];
                 fallback: boolean;
@@ -2593,7 +2593,7 @@ export interface components {
                 image_gen_settings?: components["schemas"]["ImageGenToolSettings"] | null;
                 indexer?: components["schemas"]["IndexerConfig"] | null;
                 /**
-                 * @description Whether this agent can hold a live voice conversation (FR-004): the switch is on **and**
+                 * @description Whether this agent can hold a live voice conversation: the switch is on **and**
                  *     it has a usable recogniser and voice. Additive: an older client ignores it.
                  */
                 live_voice: boolean;
@@ -2606,7 +2606,7 @@ export interface components {
                  */
                 live_voice_end_of_utterance_ms: number;
                 /**
-                 * @description Which half of a session is missing, named only while the switch is on (FR-004).
+                 * @description Which half of a session is missing, named only while the switch is on.
                  *
                  *     `null` when the switch is off, and when nothing is missing. The pill is drawn for every
                  *     agent whose switch is off — the default — and naming a machine there would send a person to
@@ -2662,12 +2662,12 @@ export interface components {
                 next_retry_at?: string | null;
                 /**
                  * @description Why the agent's provider is refusing while the agent itself is available: the AWS SSO
-                 *     session ended, and signing in again clears it (spec 044, FR-018). Never a token, never a
-                 *     key or a model — only the session's own wording (FR-009b).
+                 *     session ended, and signing in again clears it. Never a token, never a
+                 *     key or a model — only the session's own wording.
                  */
                 session_failure?: string | null;
                 state?: components["schemas"]["AgentRunState"];
-                /** @description Configuration that works but probably isn't what was meant (FR-033). */
+                /** @description Configuration that works but probably isn't what was meant. */
                 warnings?: string[];
             };
             message?: string | null;
@@ -2893,7 +2893,7 @@ export interface components {
             status: number;
         };
         APIResponse_Capabilities: {
-            /** @description What this host offers beyond the usual (spec 072 contracts/http.md). */
+            /** @description What this host offers beyond the usual. */
             data?: {
                 /** @description Agent apps: the desktop app and its web access only. */
                 apps: boolean;
@@ -2914,7 +2914,7 @@ export interface components {
                 /** @description `bundled` (the build-time seed) or `cached` (a refreshed copy). */
                 source: string;
                 /**
-                 * @description Every catalogue source, in registration order (spec 068 FR-012). The fields above stay
+                 * @description Every catalogue source, in registration order. The fields above stay
                  *     models.dev's, so existing readers keep working.
                  */
                 sources: components["schemas"]["SourceStatus"][];
@@ -3062,7 +3062,7 @@ export interface components {
                 title: string;
                 /**
                  * @description Present only when the content went over the soft limit. Additive: a client that ignores
-                 *     it behaves exactly as before (contracts/http-api.md).
+                 *     it behaves exactly as before.
                  */
                 warning?: string | null;
             };
@@ -3380,7 +3380,7 @@ export interface components {
                 caps: components["schemas"]["ModelCaps"];
                 cost?: components["schemas"]["Cost"] | null;
                 default: boolean;
-                /** @description Custom providers: the fields filled in from the catalogue (FR-024). */
+                /** @description Custom providers: the fields filled in from the catalogue. */
                 filled_from_catalogue?: string[] | null;
                 id: string;
                 knowledge?: string | null;
@@ -3488,7 +3488,7 @@ export interface components {
             data?: components["schemas"]["ProjectSummary"] & {
                 instructions_present: boolean;
                 instructions_truncated: boolean;
-                /** @description Worktree chats whose folders stay on disk when the project is removed (FR-033). */
+                /** @description Worktree chats whose folders stay on disk when the project is removed. */
                 worktree_count: number;
             };
             message?: string | null;
@@ -3551,7 +3551,7 @@ export interface components {
                 model_count: number;
                 name: string;
                 origin: components["schemas"]["ProviderOrigin"];
-                /** @description The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028). */
+                /** @description The saved inference-profile entries, as saved: no price is invented here. */
                 profiles: components["schemas"]["ProfileEntryResponse"][];
                 /** @description Local and custom providers only; checked in the background. */
                 reachable?: boolean | null;
@@ -3572,12 +3572,12 @@ export interface components {
                 session_failure?: string | null;
                 /** @description `saved`, `env:NAME`, or `null` for a local provider on its default address. */
                 source?: string | null;
-                /** @description The non-secret handle the session is stored under (FR-009e). */
+                /** @description The non-secret handle the session is stored under. */
                 sso_profile?: string | null;
-                /** @description The Identity Center's region — not the Bedrock region (FR-010). */
+                /** @description The Identity Center's region — not the Bedrock region. */
                 sso_region?: string | null;
                 sso_state?: components["schemas"]["SsoSessionState"] | null;
-                /** @description The Identity Center start URL, shown in clear (FR-009b). */
+                /** @description The Identity Center start URL, shown in clear. */
                 start_url?: string | null;
                 used_by: components["schemas"]["UsedBy"];
                 /** @description The same id, under the field name pre-015 clients read. */
@@ -3697,7 +3697,7 @@ export interface components {
         APIResponse_ShareView: {
             /**
              * @description A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
-             *     kind is not among them (FR-030): a reader is not told who else can read.
+             *     kind is not among them: a reader is not told who else can read.
              */
             data?: {
                 /** Format: int64 */
@@ -3718,7 +3718,7 @@ export interface components {
             /**
              * @description One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state
              *     after a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the
-             *     contract shows — and none of them carries the device code, a token or a secret half (FR-009b).
+             *     contract shows — and none of them carries the device code, a token or a secret half.
              */
             data?: components["schemas"]["SignInStarted"] | components["schemas"]["SignInProgress"];
             message?: string | null;
@@ -3793,7 +3793,7 @@ export interface components {
             data?: {
                 /**
                  * @description The marker of one billable inference call. Set only when the test really invoked a model —
-                 *     the SSO test spends exactly one call (FR-012a, SC-018) — and never by a listing or a
+                 *     the SSO test spends exactly one call — and never by a listing or a
                  *     failure, which spend nothing.
                  */
                 billing?: string | null;
@@ -3817,7 +3817,7 @@ export interface components {
                 agent_id: string;
                 channel: string;
                 is_thinking: boolean;
-                /** @description Detached scripts launched from this topic that are still running (spec 058). */
+                /** @description Detached scripts launched from this topic that are still running. */
                 running_scripts: number;
                 title: string;
                 topic_id: string;
@@ -3862,7 +3862,7 @@ export interface components {
                 path: string;
                 relations: string[];
                 tags: string[];
-                /** @description Present only when the content went over the soft limit (contracts/http-api.md). */
+                /** @description Present only when the content went over the soft limit. */
                 warning?: string | null;
             };
             message?: string | null;
@@ -3883,7 +3883,7 @@ export interface components {
             data?: {
                 /**
                  * Format: date-time
-                 * @description When complete accounting started (R6); ranges before it lack dreams, compaction and
+                 * @description When complete accounting started; ranges before it lack dreams, compaction and
                  *     failed rounds.
                  */
                 accounting_since?: string | null;
@@ -3898,12 +3898,12 @@ export interface components {
                 kind?: components["schemas"]["UsageKind"] | null;
                 /**
                  * Format: date-time
-                 * @description When media calls started being recorded (spec 065 R8).
+                 * @description When media calls started being recorded.
                  */
                 media_accounting_since?: string | null;
                 previous?: components["schemas"]["PeriodTotals"] | null;
                 range: components["schemas"]["UsageRange"];
-                /** @description The catalogue sources the rows' labels name, for their display names (spec 068). */
+                /** @description The catalogue sources the rows' labels name, for their display names. */
                 sources: components["schemas"]["SourceSummary"][];
                 summary: components["schemas"]["UsageSummary"];
                 unpriced: components["schemas"]["UnpricedNote"];
@@ -4024,8 +4024,8 @@ export interface components {
                 link_count?: number;
                 name: string;
                 /**
-                 * @description The bundle cannot be deleted, though the documents inside it can
-                 *     (specs/043-unify-core-and-memory). Additive: a client that ignores it is unchanged.
+                 * @description The bundle cannot be deleted, though the documents inside it can.
+                 * Additive: a client that ignores it is unchanged.
                  */
                 protected?: boolean;
                 /** Format: date-time */
@@ -4167,22 +4167,22 @@ export interface components {
             data?: {
                 bundle: string;
                 line_end: number;
-                /** @description 1-based line span within the document (FR-007). */
+                /** @description 1-based line span within the document. */
                 line_start: number;
                 /** @description 0-based ordinal of this passage within its document; the first ordinal when merged. */
                 ordinal: number;
-                /** @description Last ordinal when adjacent passages were merged (FR-011); equals `ordinal` otherwise. */
+                /** @description Last ordinal when adjacent passages were merged; equals `ordinal` otherwise. */
                 ordinal_end: number;
                 path: string;
                 /**
                  * Format: double
-                 * @description Relevance of the passage itself, independent of its document (FR-010).
+                 * @description Relevance of the passage itself, independent of its document.
                  */
                 score: number;
                 text: string;
                 title: string;
                 /**
-                 * @description Set when the text was cut to fit the automatic-context size budget (FR-028). Always
+                 * @description Set when the text was cut to fit the automatic-context size budget. Always
                  *     `false` for search results, which are not size-capped.
                  */
                 truncated?: boolean;
@@ -4213,7 +4213,7 @@ export interface components {
                 caps: components["schemas"]["ModelCaps"];
                 cost?: components["schemas"]["Cost"] | null;
                 default: boolean;
-                /** @description Custom providers: the fields filled in from the catalogue (FR-024). */
+                /** @description Custom providers: the fields filled in from the catalogue. */
                 filled_from_catalogue?: string[] | null;
                 id: string;
                 knowledge?: string | null;
@@ -4243,7 +4243,7 @@ export interface components {
         };
         APIResponse_Vec_ProfileEntryResponse: {
             data?: {
-                /** @description The ARN exactly as saved (FR-027). */
+                /** @description The ARN exactly as saved. */
                 arn: string;
                 /**
                  * Format: int64
@@ -4251,12 +4251,12 @@ export interface components {
                  *     FR-034a.6).
                  */
                 context?: number | null;
-                /** @description The entry's name, or the profile id from its ARN when it has none (FR-026). */
+                /** @description The entry's name, or the profile id from its ARN when it has none. */
                 display_name: string;
                 edited: boolean;
                 image_input?: boolean | null;
                 limits_edited?: components["schemas"]["LimitsEdited"] | null;
-                /** @description The catalogue model id the entry is priced from, when the person paired one (FR-034a.1). */
+                /** @description The catalogue model id the entry is priced from, when the person paired one. */
                 model?: string | null;
                 name?: string | null;
                 /** Format: int64 */
@@ -4283,7 +4283,7 @@ export interface components {
                  * @description Unix milliseconds; `null` for a brand-new empty session.
                  */
                 last_activity?: number | null;
-                /** @description The chat's saved Plan/Build mode (FR-009). */
+                /** @description The chat's saved Plan/Build mode. */
                 mode: components["schemas"]["ProjectMode"];
                 title: string;
                 topic: string;
@@ -4374,7 +4374,7 @@ export interface components {
                 model_count: number;
                 name: string;
                 origin: components["schemas"]["ProviderOrigin"];
-                /** @description The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028). */
+                /** @description The saved inference-profile entries, as saved: no price is invented here. */
                 profiles: components["schemas"]["ProfileEntryResponse"][];
                 /** @description Local and custom providers only; checked in the background. */
                 reachable?: boolean | null;
@@ -4395,12 +4395,12 @@ export interface components {
                 session_failure?: string | null;
                 /** @description `saved`, `env:NAME`, or `null` for a local provider on its default address. */
                 source?: string | null;
-                /** @description The non-secret handle the session is stored under (FR-009e). */
+                /** @description The non-secret handle the session is stored under. */
                 sso_profile?: string | null;
-                /** @description The Identity Center's region — not the Bedrock region (FR-010). */
+                /** @description The Identity Center's region — not the Bedrock region. */
                 sso_region?: string | null;
                 sso_state?: components["schemas"]["SsoSessionState"] | null;
-                /** @description The Identity Center start URL, shown in clear (FR-009b). */
+                /** @description The Identity Center start URL, shown in clear. */
                 start_url?: string | null;
                 used_by: components["schemas"]["UsedBy"];
                 /** @description The same id, under the field name pre-015 clients read. */
@@ -4466,8 +4466,8 @@ export interface components {
                  *     loop, so sharing a millisecond is the normal case.
                  *
                  *     Assigned by the storage layer on insert and never by a caller. `None` means the entry
-                 *     was recorded before the column existed; such entries are not retroactively ordered
-                 *     (`specs/010-webui-reasoning-display`, FR-006/FR-007). It lives on the row rather than
+                 *     was recorded before the column existed; such entries are not retroactively ordered.
+                 * It lives on the row rather than
                  *     inside the serialized `data` blob, so reads read it from the column.
                  */
                 seq?: number | null;
@@ -4498,7 +4498,7 @@ export interface components {
                 size_bytes: number;
                 /**
                  * @description Withheld (absent) in the administrator's list for a share whose audience does not
-                 *     include the administrator (FR-043): the title comes from the conversation.
+                 *     include the administrator: the title comes from the conversation.
                  */
                 title?: string | null;
                 topic_id: string;
@@ -4559,7 +4559,7 @@ export interface components {
                 agent_id: string;
                 channel: string;
                 is_thinking: boolean;
-                /** @description Detached scripts launched from this topic that are still running (spec 058). */
+                /** @description Detached scripts launched from this topic that are still running. */
                 running_scripts: number;
                 title: string;
                 topic_id: string;
@@ -4570,7 +4570,7 @@ export interface components {
         };
         APIResponse_Vec_WorktreeSummary: {
             data?: {
-                /** @description The folder is still there (FR-032). */
+                /** @description The folder is still there. */
                 available: boolean;
                 branch: string;
                 id: string;
@@ -4624,7 +4624,7 @@ export interface components {
             /** @description `accepted`, `ignored`, `dropped`, `refused` or `duplicate`. */
             outcome: components["schemas"]["AdmitOutcome"];
         };
-        /** @description The account list, with the free-text fallback only when the portal listed nothing (FR-007). */
+        /** @description The account list, with the free-text fallback only when the portal listed nothing. */
         AccountList: {
             accounts: components["schemas"]["AccountView"][];
             fallback: boolean;
@@ -4653,7 +4653,7 @@ export interface components {
             turns: number[];
         };
         /**
-         * @description How an event was received, as the webhook answers its sender (FR-023).
+         * @description How an event was received, as the webhook answers its sender.
          * @enum {string}
          */
         AdmitOutcome: "accepted" | "ignored" | "dropped" | "refused" | "duplicate";
@@ -4689,7 +4689,7 @@ export interface components {
             image_gen_settings?: components["schemas"]["ImageGenToolSettings"] | null;
             indexer?: components["schemas"]["IndexerConfig"] | null;
             /**
-             * @description Whether this agent can hold a live voice conversation (FR-004): the switch is on **and**
+             * @description Whether this agent can hold a live voice conversation: the switch is on **and**
              *     it has a usable recogniser and voice. Additive: an older client ignores it.
              */
             live_voice: boolean;
@@ -4702,7 +4702,7 @@ export interface components {
              */
             live_voice_end_of_utterance_ms: number;
             /**
-             * @description Which half of a session is missing, named only while the switch is on (FR-004).
+             * @description Which half of a session is missing, named only while the switch is on.
              *
              *     `null` when the switch is off, and when nothing is missing. The pill is drawn for every
              *     agent whose switch is off — the default — and naming a machine there would send a person to
@@ -4753,12 +4753,12 @@ export interface components {
             next_retry_at?: string | null;
             /**
              * @description Why the agent's provider is refusing while the agent itself is available: the AWS SSO
-             *     session ended, and signing in again clears it (spec 044, FR-018). Never a token, never a
-             *     key or a model — only the session's own wording (FR-009b).
+             *     session ended, and signing in again clears it. Never a token, never a
+             *     key or a model — only the session's own wording.
              */
             session_failure?: string | null;
             state?: components["schemas"]["AgentRunState"];
-            /** @description Configuration that works but probably isn't what was meant (FR-033). */
+            /** @description Configuration that works but probably isn't what was meant. */
             warnings?: string[];
         };
         /** @description One row of `GET /agents`: the summary, plus when the agent was last active. */
@@ -4799,7 +4799,7 @@ export interface components {
             shared_to?: string[];
         };
         /**
-         * @description A setting that saves but probably isn't what was meant (FR-013, FR-035). Never blocks a
+         * @description A setting that saves but probably isn't what was meant. Never blocks a
          *     save.
          */
         AgentWarning: {
@@ -5132,7 +5132,7 @@ export interface components {
             label: string;
         };
         /**
-         * @description Where a sensitive ask stands (data-model.md §7).
+         * @description Where a sensitive ask stands.
          * @enum {string}
          */
         AskState: "open" | "provided" | "declined" | "timed_out" | "abandoned";
@@ -5187,8 +5187,8 @@ export interface components {
             link_count?: number;
             name: string;
             /**
-             * @description The bundle cannot be deleted, though the documents inside it can
-             *     (specs/043-unify-core-and-memory). Additive: a client that ignores it is unchanged.
+             * @description The bundle cannot be deleted, though the documents inside it can.
+             * Additive: a client that ignores it is unchanged.
              */
             protected?: boolean;
             /** Format: date-time */
@@ -5217,7 +5217,7 @@ export interface components {
             units?: components["schemas"]["Units"] | null;
             variant?: string | null;
         };
-        /** @description What this host offers beyond the usual (spec 072 contracts/http.md). */
+        /** @description What this host offers beyond the usual. */
         Capabilities: {
             /** @description Agent apps: the desktop app and its web access only. */
             apps: boolean;
@@ -5233,7 +5233,7 @@ export interface components {
             /** @description `bundled` (the build-time seed) or `cached` (a refreshed copy). */
             source: string;
             /**
-             * @description Every catalogue source, in registration order (spec 068 FR-012). The fields above stay
+             * @description Every catalogue source, in registration order. The fields above stay
              *     models.dev's, so existing readers keep working.
              */
             sources: components["schemas"]["SourceStatus"][];
@@ -5290,7 +5290,7 @@ export interface components {
             unread: number;
         };
         /**
-         * @description One choice a `choice` or `multi_choice` question offers (FR-003).
+         * @description One choice a `choice` or `multi_choice` question offers.
          *
          *     Named `ChoiceOption` rather than `Option` so it does not shadow the prelude's `Option` in
          *     every signature that mentions both.
@@ -5386,7 +5386,7 @@ export interface components {
             links: components["schemas"]["ConnectedAccount"][];
             unverified: components["schemas"]["UnverifiedAccount"][];
         };
-        /** @description What a consultee is told about the request beyond its text (spec 064 FR-003). */
+        /** @description What a consultee is told about the request beyond its text. */
         ConsultationFrame: {
             /**
              * @description The display name of the person the consulting agent works for; `None` when no person is
@@ -5395,12 +5395,12 @@ export interface components {
             on_behalf_of?: string | null;
         };
         /**
-         * @description Which consultation message a `SubagentReply` is (spec 064 research D4).
+         * @description Which consultation message a `SubagentReply` is.
          * @enum {string}
          */
         ConsultationReplyKind: "reply" | "follow_up";
         /**
-         * @description Where an agent's effective context window came from (R8), shown in agent health.
+         * @description Where an agent's effective context window came from, shown in agent health.
          * @enum {string}
          */
         ContextSource: "override" | "catalogue" | "listing" | "name" | "unknown";
@@ -5571,7 +5571,7 @@ export interface components {
         };
         CreateApiKeyRequest: {
             /**
-             * @description Where the key may go (T109, FR-062). Absent, the default and what the API keys page sends,
+             * @description Where the key may go. Absent, the default and what the API keys page sends,
              *     makes a key that reaches everything its owner can, as every key did before scopes existed.
              *     `["live_voice"]` makes a key that acts as its owner but reaches only the chat socket, for
              *     live voice frames: the key a third-party voice client is handed. Unknown names are refused.
@@ -5621,7 +5621,7 @@ export interface components {
             title: string;
             /**
              * @description Present only when the content went over the soft limit. Additive: a client that ignores
-             *     it behaves exactly as before (contracts/http-api.md).
+             *     it behaves exactly as before.
              */
             warning?: string | null;
         };
@@ -5673,7 +5673,7 @@ export interface components {
             /** @description `/share/<id>`, relative to the instance's address. */
             url_path: string;
         };
-        /** @description What creating a trigger, or replacing its secret, returns: the secret, this once (FR-020). */
+        /** @description What creating a trigger, or replacing its secret, returns: the secret, this once. */
         CreatedTrigger: {
             secret?: string | null;
             trigger: components["schemas"]["TriggerResponse"];
@@ -5685,7 +5685,7 @@ export interface components {
         CredentialField: "api_key" | "endpoint" | "base_url" | "access_token" | "account_id" | "access_key_id" | "secret_access_key" | "session_token" | "region" | "start_url" | "sso_region" | "role_name" | "sso_profile";
         /**
          * @description A model an operator listed for a custom provider; unset fields are filled from the
-         *     catalogue (FR-024).
+         *     catalogue.
          */
         CustomModel: {
             /** Format: int64 */
@@ -5739,7 +5739,7 @@ export interface components {
             by_activity: {
                 [key: string]: components["schemas"]["DayActivity"];
             };
-            /** @description Keyed by `UsageKind` (snake_case), for the day's tooltip (spec 065). */
+            /** @description Keyed by `UsageKind` (snake_case), for the day's tooltip. */
             by_kind: {
                 [key: string]: components["schemas"]["DayActivity"];
             };
@@ -5876,9 +5876,9 @@ export interface components {
             core: boolean;
             /**
              * Format: int32
-             * @description How many identity changes: any revision whose **bundle** is the reserved one
-             *     (specs/043-unify-core-and-memory, FR-031/FR-033). Excluded from
-             *     written/revised/removed — an identity change is not also a memory change (FR-032).
+             * @description How many identity changes: any revision whose **bundle** is the reserved one.
+             * Excluded from
+             *     written/revised/removed — an identity change is not also a memory change.
              */
             core_changes?: number;
             /** Format: double */
@@ -6001,7 +6001,7 @@ export interface components {
             next?: string | null;
         };
         /**
-         * @description What became of one event (FR-008).
+         * @description What became of one event.
          * @enum {string}
          */
         EventStatus: "triage_pending" | "unimportant" | "waiting" | "handled" | "ignored" | "dropped" | "refused" | "failed";
@@ -6050,7 +6050,7 @@ export interface components {
         GetTasksQuery: {
             is_active?: boolean | null;
         };
-        /** @description One local branch, and the worktree already holding it (FR-023). */
+        /** @description One local branch, and the worktree already holding it. */
         GitBranch: {
             checked_out_in?: components["schemas"]["BranchHolder"] | null;
             current: boolean;
@@ -6165,7 +6165,7 @@ export interface components {
             agents: components["schemas"]["String"][];
         };
         /**
-         * @description One recorded change to an agent's integrations or grants (research R6). `fields` names the
+         * @description One recorded change to an agent's integrations or grants. `fields` names the
          *     settings that changed, never their values.
          */
         IntegrationEvent: {
@@ -6314,7 +6314,7 @@ export interface components {
             id: string;
             name: string;
         };
-        /** @description The other agents a legacy integration (FR-023) is still linked to. */
+        /** @description The other agents a legacy integration is still linked to. */
         LegacyLinked: {
             /** @description Those the caller can see. */
             agents: components["schemas"]["AgentRef"][];
@@ -6331,7 +6331,7 @@ export interface components {
             output?: number | null;
         };
         /**
-         * @description Which of an entry's two limits the person set by hand (FR-034a.7 rule 1). Two bits, written by
+         * @description Which of an entry's two limits the person set by hand. Two bits, written by
          *     the server on every entry write: the numbers the person typed are never overwritten by the
          *     limit fill, and the ones they did not type are the fill's to refresh when the pair changes.
          */
@@ -6358,7 +6358,7 @@ export interface components {
             };
         };
         /**
-         * @description The live voice block a person may send when saving an agent (T041, FR-003).
+         * @description The live voice block a person may send when saving an agent.
          *
          *     Without this the session could never be turned on: `into_config` used to hard-code
          *     `enabled: false`, so every API call was ignored and `agent_detail` reported `live_voice: false`
@@ -6401,7 +6401,7 @@ export interface components {
             /** @description `starting`, `ready`, `missing` or `failed`. */
             state: string;
         };
-        /** @description What the status strip and its popup show (`data-model.md` §6). */
+        /** @description What the status strip and its popup show. */
         LspStatusSnapshot: {
             capacity: components["schemas"]["LspCapacity"];
             enabled: boolean;
@@ -6486,31 +6486,31 @@ export interface components {
         MemoryHistoryResponse: components["schemas"]["PaginatedMemoryRevisions"] | components["schemas"]["MemoryRevision"] | components["schemas"]["RevisionDiff"];
         /**
          * @description One search hit: a passage of a memory document, carrying everything needed to act on it
-         *     without searching again (FR-009). Shared by the agent-facing `memory_search` tool, the
+         *     without searching again. Shared by the agent-facing `memory_search` tool, the
          *     automatic-context assembly, and the HTTP query endpoint, so one shape serves all three
          *     surfaces rather than three near-identical ones (Principle II).
          *
-         *     `text` is sliced out of the document at query time and never stored (research Decision 3).
+         *     `text` is sliced out of the document at query time and never stored.
          */
         MemoryPassageResult: {
             bundle: string;
             line_end: number;
-            /** @description 1-based line span within the document (FR-007). */
+            /** @description 1-based line span within the document. */
             line_start: number;
             /** @description 0-based ordinal of this passage within its document; the first ordinal when merged. */
             ordinal: number;
-            /** @description Last ordinal when adjacent passages were merged (FR-011); equals `ordinal` otherwise. */
+            /** @description Last ordinal when adjacent passages were merged; equals `ordinal` otherwise. */
             ordinal_end: number;
             path: string;
             /**
              * Format: double
-             * @description Relevance of the passage itself, independent of its document (FR-010).
+             * @description Relevance of the passage itself, independent of its document.
              */
             score: number;
             text: string;
             title: string;
             /**
-             * @description Set when the text was cut to fit the automatic-context size budget (FR-028). Always
+             * @description Set when the text was cut to fit the automatic-context size budget. Always
              *     `false` for search results, which are not size-capped.
              */
             truncated?: boolean;
@@ -6588,7 +6588,7 @@ export interface components {
             /** @description Up to three other sources that price this row differently. */
             price_alternatives: components["schemas"]["PriceAlternative"][];
             /**
-             * @description Which source or rule priced the row (spec 068): `models_dev`, `openrouter`, `venice`,
+             * @description Which source or rule priced the row: `models_dev`, `openrouter`, `venice`,
              *     `curated`, `inference_profile`, `local`, `subscription`, `borrowed`, or `none`. Open: a
              *     new source adds a value, never a schema change.
              */
@@ -6603,7 +6603,7 @@ export interface components {
             caps: components["schemas"]["ModelCaps"];
             cost?: components["schemas"]["Cost"] | null;
             default: boolean;
-            /** @description Custom providers: the fields filled in from the catalogue (FR-024). */
+            /** @description Custom providers: the fields filled in from the catalogue. */
             filled_from_catalogue?: string[] | null;
             id: string;
             knowledge?: string | null;
@@ -6699,7 +6699,7 @@ export interface components {
             lsp_enabled?: boolean | null;
         };
         /**
-         * @description What happens to events that arrive while a run is in progress (FR-015).
+         * @description What happens to events that arrive while a run is in progress.
          * @enum {string}
          */
         OverlapPolicy: "wait" | "drop";
@@ -6780,11 +6780,11 @@ export interface components {
          *     limits, plus the optional pricing pairing (`model` + `price`, FR-034a).
          */
         ProfileEntry: {
-            /** @description The ARN exactly as saved; sent to the runtime unchanged (FR-027). */
+            /** @description The ARN exactly as saved; sent to the runtime unchanged. */
             arn: string;
             /**
              * Format: int64
-             * @description Context window; unset is unknown, never "unsupported" (FR-028).
+             * @description Context window; unset is unknown, never "unsupported".
              */
             context?: number | null;
             /**
@@ -6797,11 +6797,10 @@ export interface components {
             limits_edited?: components["schemas"]["LimitsEdited"] | null;
             /**
              * @description The pricing pairing: one catalogue Bedrock model id, re-resolved on every read so a
-             *     catalogue refresh reprices the entry and an id that has left the catalogue stays saved
-             *     (FR-034a.1, FR-034a.3).
+             *     catalogue refresh reprices the entry and an id that has left the catalogue stays saved.
              */
             model?: string | null;
-            /** @description Shown instead of the profile id when set (FR-026). */
+            /** @description Shown instead of the profile id when set. */
             name?: string | null;
             /**
              * Format: int64
@@ -6817,7 +6816,7 @@ export interface components {
          *     person pasted, the limits they set, the optional pricing pairing, and a name to show for it.
          */
         ProfileEntryResponse: {
-            /** @description The ARN exactly as saved (FR-027). */
+            /** @description The ARN exactly as saved. */
             arn: string;
             /**
              * Format: int64
@@ -6825,12 +6824,12 @@ export interface components {
              *     FR-034a.6).
              */
             context?: number | null;
-            /** @description The entry's name, or the profile id from its ARN when it has none (FR-026). */
+            /** @description The entry's name, or the profile id from its ARN when it has none. */
             display_name: string;
             edited: boolean;
             image_input?: boolean | null;
             limits_edited?: components["schemas"]["LimitsEdited"] | null;
-            /** @description The catalogue model id the entry is priced from, when the person paired one (FR-034a.1). */
+            /** @description The catalogue model id the entry is priced from, when the person paired one. */
             model?: string | null;
             name?: string | null;
             /** Format: int64 */
@@ -6848,11 +6847,11 @@ export interface components {
         ProjectDetail: components["schemas"]["ProjectSummary"] & {
             instructions_present: boolean;
             instructions_truncated: boolean;
-            /** @description Worktree chats whose folders stay on disk when the project is removed (FR-033). */
+            /** @description Worktree chats whose folders stay on disk when the project is removed. */
             worktree_count: number;
         };
         /**
-         * @description What a project chat may do (`specs/041-project-coding-workspace` FR-009): Plan is read-only,
+         * @description What a project chat may do: Plan is read-only,
          *     Build may change files and, with the shell switch on, run commands. No row means `Plan`.
          * @enum {string}
          */
@@ -6861,7 +6860,7 @@ export interface components {
             removed: boolean;
         };
         /**
-         * @description The project a subagent piece works in, copied from the launching turn (FR-007a). Set only
+         * @description The project a subagent piece works in, copied from the launching turn. Set only
          *     by `BackgroundJobs::dispatch_piece`, never by a client.
          */
         ProjectScope: {
@@ -6880,7 +6879,7 @@ export interface components {
              * @description Unix milliseconds; `null` for a brand-new empty session.
              */
             last_activity?: number | null;
-            /** @description The chat's saved Plan/Build mode (FR-009). */
+            /** @description The chat's saved Plan/Build mode. */
             mode: components["schemas"]["ProjectMode"];
             title: string;
             topic: string;
@@ -6974,7 +6973,7 @@ export interface components {
             model_count: number;
             name: string;
             origin: components["schemas"]["ProviderOrigin"];
-            /** @description The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028). */
+            /** @description The saved inference-profile entries, as saved: no price is invented here. */
             profiles: components["schemas"]["ProfileEntryResponse"][];
             /** @description Local and custom providers only; checked in the background. */
             reachable?: boolean | null;
@@ -6995,12 +6994,12 @@ export interface components {
             session_failure?: string | null;
             /** @description `saved`, `env:NAME`, or `null` for a local provider on its default address. */
             source?: string | null;
-            /** @description The non-secret handle the session is stored under (FR-009e). */
+            /** @description The non-secret handle the session is stored under. */
             sso_profile?: string | null;
-            /** @description The Identity Center's region — not the Bedrock region (FR-010). */
+            /** @description The Identity Center's region — not the Bedrock region. */
             sso_region?: string | null;
             sso_state?: components["schemas"]["SsoSessionState"] | null;
-            /** @description The Identity Center start URL, shown in clear (FR-009b). */
+            /** @description The Identity Center start URL, shown in clear. */
             start_url?: string | null;
             used_by: components["schemas"]["UsedBy"];
             /** @description The same id, under the field name pre-015 clients read. */
@@ -7035,7 +7034,7 @@ export interface components {
             threshold?: number;
         };
         /**
-         * @description One question in a set (FR-002, FR-003).
+         * @description One question in a set.
          *
          *     The type-specific fields are flat, as the wire contract states them, and
          *     [`crate::questions::validate`] is the one place that decides which apply to which type: a
@@ -7071,13 +7070,13 @@ export interface components {
             /** @description `confirm`: the label of the affirmative button. */
             yes_label?: string | null;
         };
-        /** @description The person's answer, carried as a turn of its own (`contracts/questions-wire.md` §7). */
+        /** @description The person's answer, carried as a turn of its own. */
         QuestionAnswer: {
             /** @description Who submitted it, as the surface identifies them. */
             answerer?: string | null;
             /** @description One entry per question, in the set's order. */
             answers?: components["schemas"]["Answer"][];
-            /** @description The person dismissed the set instead of answering it (FR-014). */
+            /** @description The person dismissed the set instead of answering it. */
             declined?: boolean;
             /** @description The set being answered. */
             set_id: string;
@@ -7088,12 +7087,12 @@ export interface components {
             text?: string;
         };
         /**
-         * @description Where a set stands (data-model.md §1).
+         * @description Where a set stands.
          * @enum {string}
          */
         QuestionState: "pending" | "answered" | "declined" | "withdrawn";
         /**
-         * @description What kind of answer a question wants (FR-003).
+         * @description What kind of answer a question wants.
          * @enum {string}
          */
         QuestionType: "text" | "choice" | "multi_choice" | "confirm";
@@ -7385,7 +7384,7 @@ export interface components {
             /** @description `created` or `replaced`. */
             status: string;
         };
-        /** @description A person's choice of server for one language in one project (`data-model.md` §2). */
+        /** @description A person's choice of server for one language in one project. */
         ServerOverride: {
             args?: string[];
             command: string;
@@ -7426,8 +7425,8 @@ export interface components {
              *     loop, so sharing a millisecond is the normal case.
              *
              *     Assigned by the storage layer on insert and never by a caller. `None` means the entry
-             *     was recorded before the column existed; such entries are not retroactively ordered
-             *     (`specs/010-webui-reasoning-display`, FR-006/FR-007). It lives on the row rather than
+             *     was recorded before the column existed; such entries are not retroactively ordered.
+             * It lives on the row rather than
              *     inside the serialized `data` blob, so reads read it from the column.
              */
             seq?: number | null;
@@ -7459,8 +7458,8 @@ export interface components {
             Command: string;
         } | {
             /**
-             * @description A call the agent made to a tool the person's client declared
-             *     (`specs/019-client-tools`), saved when it is made. The entry's uid is the call id.
+             * @description A call the agent made to a tool the person's client declared,
+             * saved when it is made. The entry's uid is the call id.
              *     `outcome` and `state` change after the insert, so they live in `client_tool_call`
              *     and are filled in on every read, never written into the stored blob.
              */
@@ -7474,8 +7473,8 @@ export interface components {
             };
         } | {
             /**
-             * @description Memory passages the agent was given or went looking for during a turn
-             *     (`specs/024-webui-rewrite`, FR-018e). No longer written: kept so rows saved before can
+             * @description Memory passages the agent was given or went looking for during a turn.
+             * No longer written: kept so rows saved before can
              *     still be read (#82). Never part of the model's input.
              */
             Recall: {
@@ -7484,7 +7483,7 @@ export interface components {
             };
         } | {
             /**
-             * @description A question set the agent asked (`specs/042-agent-asking-question`), saved when it is
+             * @description A question set the agent asked, saved when it is
              *     presented. Its uid **is** the set id. `state`, `answers` and `answerer` change after the
              *     insert, so they live in `question_set` and are filled in on every read, exactly as
              *     `ClientToolCall`'s `outcome` and `state` are.
@@ -7502,7 +7501,7 @@ export interface components {
             };
         } | {
             /**
-             * @description A version of an interactive page the agent drew (`specs/063-html-generative-ui`), saved
+             * @description A version of an interactive page the agent drew, saved
              *     when the version is created; the WebUI draws the page from it. `verification` changes
              *     after the insert, so it lives in `ui_page_version` and is filled in on every read, as
              *     `ClientToolCall`'s outcome is. Never part of the model's input: the tool's result is.
@@ -7516,8 +7515,8 @@ export interface components {
             };
         } | {
             /**
-             * @description An ask for a sensitive value (`specs/042-agent-asking-question`). Says that one was
-             *     requested, why, and what came of it — **never the value** (FR-044, FR-054). Its `state` is
+             * @description An ask for a sensitive value. Says that one was
+             *     requested, why, and what came of it — **never the value**. Its `state` is
              *     filled at read time from `sensitive_ask`.
              */
             SensitiveAsk: {
@@ -7593,14 +7592,14 @@ export interface components {
             size_bytes: number;
             /**
              * @description Withheld (absent) in the administrator's list for a share whose audience does not
-             *     include the administrator (FR-043): the title comes from the conversation.
+             *     include the administrator: the title comes from the conversation.
              */
             title?: string | null;
             topic_id: string;
         };
         /**
          * @description A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
-         *     kind is not among them (FR-030): a reader is not told who else can read.
+         *     kind is not among them: a reader is not told who else can read.
          */
         ShareView: {
             /** Format: int64 */
@@ -7649,11 +7648,10 @@ export interface components {
         };
         /**
          * @description What the form is about to save for one connection. Every field is optional; an omitted value
-         *     falls back to the saved row, so a saved connection starts a re-sign-in with an empty body
-         *     (FR-008).
+         *     falls back to the saved row, so a saved connection starts a re-sign-in with an empty body.
          */
         SignInRequest: {
-            /** @description The profile name the session is stored under (FR-009e). */
+            /** @description The profile name the session is stored under. */
             profile?: string | null;
             sso_region?: string | null;
             start_url?: string | null;
@@ -7661,7 +7659,7 @@ export interface components {
         /**
          * @description One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state
          *     after a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the
-         *     contract shows — and none of them carries the device code, a token or a secret half (FR-009b).
+         *     contract shows — and none of them carries the device code, a token or a secret half.
          */
         SignInResponse: components["schemas"]["SignInStarted"] | components["schemas"]["SignInProgress"];
         /** @description The pending panel: the code and the URL, and never the device code (contracts §3). */
@@ -7679,7 +7677,7 @@ export interface components {
             state: string;
         };
         SkillTarget: {
-            /** @description `agent` or `global` — the workspace scopes only (research R4). */
+            /** @description `agent` or `global` — the workspace scopes only. */
             scope: string;
             slug: string;
         };
@@ -7762,7 +7760,7 @@ export interface components {
          * @enum {string}
          */
         SubagentStopReason: "by_agent" | "conversation_deleted" | "agent_deleted" | "consultee_deleted";
-        /** @description One worker as the subagent tools return it (contracts/subagent-tools.md). */
+        /** @description One worker as the subagent tools return it. */
         SubagentSummary: {
             consultee?: components["schemas"]["String"] | null;
             /** Format: date-time */
@@ -7871,7 +7869,7 @@ export interface components {
         TestResult: {
             /**
              * @description The marker of one billable inference call. Set only when the test really invoked a model —
-             *     the SSO test spends exactly one call (FR-012a, SC-018) — and never by a listing or a
+             *     the SSO test spends exactly one call — and never by a listing or a
              *     failure, which spend nothing.
              */
             billing?: string | null;
@@ -7900,12 +7898,12 @@ export interface components {
             agent_id: string;
             channel: string;
             is_thinking: boolean;
-            /** @description Detached scripts launched from this topic that are still running (spec 058). */
+            /** @description Detached scripts launched from this topic that are still running. */
             running_scripts: number;
             title: string;
             topic_id: string;
         };
-        /** @description Optional triage by a model the person chose (FR-042). */
+        /** @description Optional triage by a model the person chose. */
         TriageConfig: {
             /** Format: int32 */
             calls_per_hour?: number;
@@ -7920,20 +7918,20 @@ export interface components {
         };
         Trigger: {
             agent_id: components["schemas"]["String"];
-            /** @description Set for every trigger an agent creates, until a person approves it (FR-036). */
+            /** @description Set for every trigger an agent creates, until a person approves it. */
             awaiting_approval?: boolean;
             /** Format: int32 */
             cooldown_secs?: number;
             /** Format: date-time */
             created_at: string;
             /**
-             * @description The person results and notices go to (FR-046): a user id, resolved when the trigger is
+             * @description The person results and notices go to: a user id, resolved when the trigger is
              *     created. `None` means the agent's owner.
              */
             delivers_to?: string | null;
             /**
              * Format: int32
-             * @description Runs per hour; `None` is no limit (FR-016).
+             * @description Runs per hour; `None` is no limit.
              */
             hourly_limit?: number | null;
             /** @description Random and global: a webhook's address. */
@@ -7961,7 +7959,7 @@ export interface components {
             slug: string;
             /**
              * Format: int32
-             * @description Hours per summary; `None` is off (FR-050).
+             * @description Hours per summary; `None` is off.
              */
             summary_hours?: number | null;
             title: string;
@@ -7991,7 +7989,7 @@ export interface components {
             run_id?: number | null;
             status: components["schemas"]["EventStatus"];
             trigger_id: string;
-            /** @description Triage failed and the event was counted as important (FR-045). */
+            /** @description Triage failed and the event was counted as important. */
             untriaged: boolean;
         };
         /** @description The fields a person sets. On update, a field left out keeps its value. */
@@ -8039,7 +8037,7 @@ export interface components {
             finished_at?: string | null;
             /** Format: int64 */
             id: number;
-            /** @description Set when the run ended with "nothing to report" (FR-050). */
+            /** @description Set when the run ended with "nothing to report". */
             quiet_note?: string | null;
             session_key: string;
             /** Format: date-time */
@@ -8136,7 +8134,7 @@ export interface components {
             models: string[];
             /** Format: int64 */
             tokens: number;
-            /** @description Unpriced media amounts, by kind (spec 065 FR-011). */
+            /** @description Unpriced media amounts, by kind. */
             units: {
                 [key: string]: components["schemas"]["Units"];
             };
@@ -8180,7 +8178,7 @@ export interface components {
              * Format: int64
              * @description The revision this edit started from, when the client knows it. When the document has
              *     moved on, the save is refused with `409 stale_revision` and the newer content instead of
-             *     overwriting it (FR-028). Optional and additive: a client that omits it keeps the old
+             *     overwriting it. Optional and additive: a client that omits it keeps the old
              *     last-write-wins behaviour.
              */
             base_seq?: number | null;
@@ -8195,11 +8193,11 @@ export interface components {
             path: string;
             relations: string[];
             tags: string[];
-            /** @description Present only when the content went over the soft limit (contracts/http-api.md). */
+            /** @description Present only when the content went over the soft limit. */
             warning?: string | null;
         };
         UpdateProjectRequest: {
-            /** @description Language servers on or off (`specs/054-project-lsp`). Off stops them at once. */
+            /** @description Language servers on or off. Off stops them at once. */
             lsp_enabled?: boolean | null;
             /** @description Trimmed, 1–120 characters. */
             name?: string | null;
@@ -8234,10 +8232,10 @@ export interface components {
             model?: string | null;
             /**
              * @description Amazon Bedrock (SSO): the whole inference-profile list, one operation — omitted keeps the
-             *     stored list, `[]` clears it (FR-021).
+             *     stored list, `[]` clears it.
              */
             profiles?: components["schemas"]["ProfileEntry"][] | null;
-            /** @description AWS region; for the SSO provider this is the **Bedrock** region (FR-010). */
+            /** @description AWS region; for the SSO provider this is the **Bedrock** region. */
             region?: string | null;
             /** @description Amazon Bedrock (SSO): the role chosen from the portal. */
             role_name?: string | null;
@@ -8245,18 +8243,18 @@ export interface components {
             secret_access_key?: string | null;
             /** @description AWS Bedrock temporary-credential session token (write-only after saving). */
             session_token?: string | null;
-            /** @description Amazon Bedrock (SSO): the non-secret handle the session is stored under (FR-009e). */
+            /** @description Amazon Bedrock (SSO): the non-secret handle the session is stored under. */
             sso_profile?: string | null;
             /**
              * @description Amazon Bedrock (SSO): the region the Identity Center instance lives in; defaults from
-             *     `region` when only that one is given (FR-010).
+             *     `region` when only that one is given.
              */
             sso_region?: string | null;
-            /** @description Amazon Bedrock (SSO): the Identity Center start URL (FR-005). */
+            /** @description Amazon Bedrock (SSO): the Identity Center start URL. */
             start_url?: string | null;
         };
         /**
-         * @description What a model call was for. Decided once, when the call is recorded (research R4).
+         * @description What a model call was for. Decided once, when the call is recorded.
          * @enum {string}
          */
         UsageActivity: "chat" | "project" | "workspace" | "background" | "scheduled" | "dreams" | "compaction" | "vision" | "other" | "consultation" | "indexing" | "trigger" | "trigger_triage" | "app";
@@ -8281,7 +8279,7 @@ export interface components {
         UsageReport: {
             /**
              * Format: date-time
-             * @description When complete accounting started (R6); ranges before it lack dreams, compaction and
+             * @description When complete accounting started; ranges before it lack dreams, compaction and
              *     failed rounds.
              */
             accounting_since?: string | null;
@@ -8296,12 +8294,12 @@ export interface components {
             kind?: components["schemas"]["UsageKind"] | null;
             /**
              * Format: date-time
-             * @description When media calls started being recorded (spec 065 R8).
+             * @description When media calls started being recorded.
              */
             media_accounting_since?: string | null;
             previous?: components["schemas"]["PeriodTotals"] | null;
             range: components["schemas"]["UsageRange"];
-            /** @description The catalogue sources the rows' labels name, for their display names (spec 068). */
+            /** @description The catalogue sources the rows' labels name, for their display names. */
             sources: components["schemas"]["SourceSummary"][];
             summary: components["schemas"]["UsageSummary"];
             unpriced: components["schemas"]["UnpricedNote"];
@@ -8325,7 +8323,7 @@ export interface components {
             input_tokens: number;
             /**
              * Format: double
-             * @description Set only when the report is narrowed to one kind (spec 065): its share of all kinds' cost
+             * @description Set only when the report is narrowed to one kind: its share of all kinds' cost
              *     under the same activity filter.
              */
             kind_share_of_all?: number | null;
@@ -8361,7 +8359,7 @@ export interface components {
             local: string;
         } | {
             /**
-             * @description An artifact by identity (`specs/035-add-artifacts`). The bytes are resolved through an
+             * @description An artifact by identity. The bytes are resolved through an
              *     [`AttachmentResolver`]; `available` is read-time only and never stored.
              */
             artifact: {
@@ -8394,7 +8392,7 @@ export interface components {
              */
             client_context?: string[];
             /**
-             * @description The consulting agents above this turn, oldest first (`specs/064-consult-agents` D8):
+             * @description The consulting agents above this turn, oldest first:
              *     empty for anything a person or the scheduler started, the consulting turn's chain plus
              *     the consulting agent for a consultation. Its length is the consultation depth, which
              *     offers the consultation tools only below `MAX_CONSULTATION_DEPTH`; a target already in
@@ -8404,14 +8402,14 @@ export interface components {
             content: components["schemas"]["VizierRequestContent"];
             expect_audio_reply?: boolean | null;
             /**
-             * @description Files and folders a project chat's message mentions (FR-018). Their contents are
+             * @description Files and folders a project chat's message mentions. Their contents are
              *     resolved when the turn starts and never stored.
              */
             mentions?: string[];
             metadata: unknown;
             /**
-             * @description Engine-only: this request was read by a turn already running, at a round boundary
-             *     (`specs/062-steer-busy-turn` R5). Set only by the boundary's save; cleared from client
+             * @description Engine-only: this request was read by a turn already running, at a round boundary.
+             * Set only by the boundary's save; cleared from client
              *     input on receipt and before a request is queued. A `mid_turn` request never opens a turn.
              */
             mid_turn?: boolean;
@@ -8420,7 +8418,7 @@ export interface components {
             project_scope?: components["schemas"]["ProjectScope"] | null;
             /**
              * @description The person chose to run this message as a turn of its own after the running one rather
-             *     than steer the running turn (`specs/062-steer-busy-turn` R3): Ctrl/Cmd+Enter in the
+             *     than steer the running turn: Ctrl/Cmd+Enter in the
              *     WebUI, or `/queue` on any channel (stripped on receipt). Rides the journal row, so the
              *     choice survives a restart. Ignored while the agent is idle.
              */
@@ -8435,16 +8433,16 @@ export interface components {
              */
             scheduled_task?: string | null;
             /**
-             * @description The request came from speech in a live voice session (`specs/055-live-voice` FR-011).
+             * @description The request came from speech in a live voice session.
              *
              *     `#[serde(default)]` so a stored request from before this feature loads as `false`, and a
              *     typed turn is unchanged: the only thing it changes is the note the turn is given about how
-             *     its answer will be heard (FR-017). It is never set by the client — the session sets it.
+             *     its answer will be heard. It is never set by the client — the session sets it.
              */
             spoken?: boolean;
             /**
              * Format: int32
-             * @description How many subagent hops led to this turn (spec 059): 0 for the main agent, the hiring
+             * @description How many subagent hops led to this turn: 0 for the main agent, the hiring
              *     context's depth + 1 for a worker. The subagent management tools are offered only below
              *     `subagents.max_depth`. Independent of `background_depth`.
              */
@@ -8452,14 +8450,14 @@ export interface components {
             /** Format: date-time */
             timestamp: string;
             /**
-             * @description The slug of the trigger this request is a run of (`specs/071-triggers`). Set by the
+             * @description The slug of the trigger this request is a run of. Set by the
              *     trigger service and by nothing else; cleared from client input on receipt.
              */
             trigger?: string | null;
             user: string;
             /**
-             * @description Whether the sender is a Vizier user proven by a linked platform account
-             *     (`specs/069-platform-account-linking`). Set only by `platform_links::sender::stamp`, so it
+             * @description Whether the sender is a Vizier user proven by a linked platform account.
+             * Set only by `platform_links::sender::stamp`, so it
              *     is `None` for every request that did not come from a Discord or Telegram person, and for
              *     requests stored before that feature. Cleared from client input on receipt.
              */
@@ -8495,7 +8493,7 @@ export interface components {
             background_report: unknown;
         } | {
             /**
-             * @description Background delivery for this conversation: finished detached scripts (spec 058) and
+             * @description Background delivery for this conversation: finished detached scripts and
              *     subagent outcomes (spec 059, `agents::delivery`). Sent empty as a poke; whoever handles
              *     it claims from every source and, only if it got something, runs a turn whose request
              *     carries the rendered sections (`[Background work finished] …`, `[Subagent update] …`).
@@ -8506,44 +8504,44 @@ export interface components {
         } | {
             /**
              * @description A message a client sent on the person's behalf, such as a click inside a page the
-             *     agent drew (`specs/019-client-tools`). It starts a turn like `Chat`.
+             *     agent drew. It starts a turn like `Chat`.
              */
             client_event: components["schemas"]["ClientEvent"];
         } | {
             /**
-             * @description An off-the-record `/btw` question (`specs/033-btw-side-chat`): the agent answers it
+             * @description An off-the-record `/btw` question: the agent answers it
              *     from the conversation's context, but nothing above, about or around it is saved.
              *     Dispatched beside `checkpoint`/`lobotomy`, never through `handle_request`.
              */
             btw: components["schemas"]["SideChat"];
         } | {
             /**
-             * @description A person's answer to a question set (`specs/042-agent-asking-question`). It starts a turn
-             *     like `Chat`: same history, same queue, same attribution, no bypass (FR-015).
+             * @description A person's answer to a question set. It starts a turn
+             *     like `Chat`: same history, same queue, same attribution, no bypass.
              */
             question_answer: components["schemas"]["QuestionAnswer"];
         } | {
             /**
-             * @description A worker's task from its main agent (spec 059): the first request of a `Subagent`
+             * @description A worker's task from its main agent: the first request of a `Subagent`
              *     conversation. It starts a turn like `Chat`, framed as a worker's.
              */
             subagent_task: components["schemas"]["SubagentBrief"];
         } | {
             /**
-             * @description The main agent's answer to a worker's `ask_main_agent` question (spec 059). It continues
+             * @description The main agent's answer to a worker's `ask_main_agent` question. It continues
              *     the worker's conversation like `Chat`.
              */
             subagent_reply: components["schemas"]["SubagentReplyText"];
         } | {
             /**
-             * @description A turn the agent started in this conversation itself (spec 067). It starts a turn like
+             * @description A turn the agent started in this conversation itself. It starts a turn like
              *     `Chat`: same history, same queue, same attribution — but the agent is the one that asked,
              *     and nobody is waiting on the answer.
              */
             woken: string;
         } | {
             /**
-             * @description A schedule of an app asking its driver to act (spec 072), in the schedule's own
+             * @description A schedule of an app asking its driver to act, in the schedule's own
              *     conversation. It starts a turn like `Woken`.
              */
             app_scheduled: components["schemas"]["AppScheduledAsk"];
@@ -8557,8 +8555,7 @@ export interface components {
              */
             history_uid?: string | null;
             /**
-             * @description The turn was interrupted by a restart and carried on afterwards
-             *     (`specs/023-persist-turn-activity`).
+             * @description The turn was interrupted by a restart and carried on afterwards.
              */
             resumed?: boolean;
             /** Format: date-time */
@@ -8609,7 +8606,7 @@ export interface components {
             /** Format: int64 */
             input_tokens: number;
             model?: string | null;
-            /** @description The provider and model that answered, for the usage view's cost estimate (FR-021). */
+            /** @description The provider and model that answered, for the usage view's cost estimate. */
             provider?: string | null;
             /** Format: int64 */
             total_cache_creation_input_tokens: number;
@@ -8638,7 +8635,7 @@ export interface components {
         };
         /** @description A worktree as the sidebar and a create response show it. */
         WorktreeSummary: {
-            /** @description The folder is still there (FR-032). */
+            /** @description The folder is still there. */
             available: boolean;
             branch: string;
             id: string;
@@ -13414,11 +13411,11 @@ export interface operations {
                 start_date: string | null;
                 /** @description RFC 3339. Default: now. */
                 end_date: string | null;
-                /** @description Narrows every figure to one activity (spec 018 FR-021). */
+                /** @description Narrows every figure to one activity. */
                 activity: string | null;
                 /**
                  * @description Narrows every figure to one kind of call: `text`, `image`, `speech`, `transcription` or
-                 *     `embedding` (spec 065 FR-015). Composes with `activity`.
+                 *     `embedding`. Composes with `activity`.
                  */
                 kind: string | null;
             };
@@ -14768,7 +14765,7 @@ export interface operations {
                 /**
                  * @description What is being picked: `chat` when absent. `embedding` and `image` answer with that
                  *     capability's foundation models only and never a saved inference-profile entry, because an
-                 *     ARN is a chat model (FR-033a).
+                 *     ARN is a chat model.
                  */
                 capability: string | null;
             };
@@ -15947,7 +15944,7 @@ export interface operations {
                 id: string;
                 start_url: string | null;
                 sso_region: string | null;
-                /** @description The profile name the session is stored under (FR-009e). */
+                /** @description The profile name the session is stored under. */
                 profile: string | null;
             };
             cookie?: never;
@@ -15985,7 +15982,7 @@ export interface operations {
                 account_id: string;
                 start_url: string | null;
                 sso_region: string | null;
-                /** @description The profile name the session is stored under (FR-009e). */
+                /** @description The profile name the session is stored under. */
                 profile: string | null;
             };
             cookie?: never;

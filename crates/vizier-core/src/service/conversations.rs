@@ -1,4 +1,4 @@
-//! The conversation picker's list (spec 024, FR-018e): every conversation the person could open
+//! The conversation picker's list: every conversation the person could open
 //! with an agent, across the WebUI, Discord and Telegram, newest first, in key-set pages.
 
 use base64::Engine;
@@ -29,10 +29,10 @@ pub enum ConversationKind {
     Telegram,
     #[serde(rename = "whatsapp")]
     WhatsApp,
-    /// Consultations another agent sent this one (spec 064 US7): read-only, listed to people
+    /// Consultations another agent sent this one: read-only, listed to people
     /// who may edit this agent. One item per consulting agent; each consultation is a topic.
     Consultation,
-    /// Conversations of the caller's apps with this agent (spec 072), only the caller's. One
+    /// Conversations of the caller's apps with this agent, only the caller's. One
     /// item per conversation, like the WebUI's.
     App,
 }
@@ -45,11 +45,11 @@ fn app_id<'a>(channel: &'a str, username: &str) -> Option<&'a str> {
 /// Which kind of conversation a channel slug is, and whether the person may open it: a WebUI
 /// conversation is only ever its owner's.
 fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
-    // Project sessions are listed by their project, never by the regular session list (FR-006).
+    // Project sessions are listed by their project, never by the regular session list.
     if channel.starts_with(crate::projects::channel::PREFIX) {
         return None;
     }
-    // A removed Workspace's leftovers are never listed (spec 064).
+    // A removed Workspace's leftovers are never listed.
     if channel.starts_with("workspace__") {
         return None;
     }

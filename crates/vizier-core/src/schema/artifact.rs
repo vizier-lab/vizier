@@ -1,4 +1,4 @@
-//! Permanent artifact domain types (`specs/035-add-artifacts`).
+//! Permanent artifact domain types.
 //!
 //! Metadata lives in SQLite, content on disk. These are the value types shared by the storage
 //! trait, the `Artifacts` service, the HTTP views and the agent tools.

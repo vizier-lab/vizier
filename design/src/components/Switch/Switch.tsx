@@ -10,7 +10,7 @@ export type SwitchProps = {
   "aria-label"?: string;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onChange">;
 
-/** An on/off switch that applies immediately (D18). */
+/** An on/off switch that applies immediately. */
 export function Switch({ checked, onCheckedChange, onClick, className, type = "button", ...rest }: SwitchProps) {
   return (
     <button

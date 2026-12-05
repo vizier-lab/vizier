@@ -37,21 +37,19 @@ pub(super) async fn entry_doc(router: &ToolRouter, ctx: &ToolContext, entry: &Ca
         Some(entry.category.clone()),
     );
     doc.guide = native.as_ref().and_then(|tool| tool.guide()).map(str::to_string);
-    if let ToolTarget::Turn { source } = &entry.target {
-        if let Some(source) = crate::agents::tools::turn_source::source(source) {
-            if let Some(extra) = source.describe_extra(ctx, &entry.name).await {
+    if let ToolTarget::Turn { source } = &entry.target
+        && let Some(source) = crate::agents::tools::turn_source::source(source)
+            && let Some(extra) = source.describe_extra(ctx, &entry.name).await {
                 doc.custom = extra.get("custom").cloned();
                 // A turn tool with a reference of its own (spec 072's `app_edit`).
                 if let Some(guide) = extra.get("guide").and_then(|g| g.as_str()) {
                     doc.guide = Some(guide.to_string());
                 }
             }
-        }
-    }
     doc
 }
 
-/// A custom tool's entry in the full listing (spec 061 FR-010).
+/// A custom tool's entry in the full listing.
 fn is_custom(entry: &CatalogueEntry) -> bool {
     entry.target == (ToolTarget::Turn { source: crate::custom_tools::catalogue::CustomSource::ID })
 }

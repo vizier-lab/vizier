@@ -82,7 +82,7 @@ export function workerElapsed(w: Pick<SubagentSnapshot, 'started_at' | 'ended_at
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** A consultation of another agent (spec 064), not a temporary worker. */
+/** A consultation of another agent, not a temporary worker. */
 export const isConsultation = (w: Pick<SubagentSnapshot, 'consultee'>) => !!w.consultee
 
 /**
@@ -109,7 +109,7 @@ export function stopReasonText(reason: SubagentStopReason | null, agentName: str
 /** One worker or consultation outcome a delivery carries (`render_update`'s format). */
 export type WorkerUpdate = {
     handle: string
-    /** A consultation's consulted agent (spec 064). */
+    /** A consultation's consulted agent. */
     agent?: string
     position: number
     size: number
@@ -120,11 +120,11 @@ export type WorkerUpdate = {
 }
 
 const UPDATE_HEAD = /^\[Subagent update\] (s_[0-9a-z]+) — task (\d+) of (\d+) "(.*)"$/
-/** A consultation's section (spec 064): `[Consultation update] c_… — <agent>, consultation N of M "…"`. */
+/** A consultation's section: `[Consultation update] c_… — <agent>, consultation N of M "…"`. */
 const CONSULT_HEAD = /^\[Consultation update\] (c_[0-9a-z]+) — (.+), consultation (\d+) of (\d+) "(.*)"$/
 
 /**
- * A delivery's parts (spec 059): the detached scripts' section, for `parseDelivery`, and the
+ * A delivery's parts: the detached scripts' section, for `parseDelivery`, and the
  * worker updates. One delivery may carry both, scripts first.
  */
 export function splitDelivery(text: string): { scripts: string; workers: WorkerUpdate[] } {

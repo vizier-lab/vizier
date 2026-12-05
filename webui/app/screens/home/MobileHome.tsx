@@ -22,8 +22,8 @@ function detailOf(h?: AgentHealth): string | undefined {
 }
 
 /**
- * Home on a phone (spec 056): the agents, then the person's apps, each in the rail's order among
- * them (spec 072), with + for a new agent and for a new app on the side. No greeting and no
+ * Home on a phone: the agents, then the person's apps, each in the rail's order among
+ * them, with + for a new agent and for a new app on the side. No greeting and no
  * activity panel, and no borders: the agent the person was last on is marked.
  */
 export function MobileHome({ agents, health }: Props) {

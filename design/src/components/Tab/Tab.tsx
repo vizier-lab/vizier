@@ -12,7 +12,7 @@ export type TabProps = {
 /** The tab strip's id, so the active underline glides from tab to tab. */
 const TabGroupId = createContext<string | null>(null);
 
-/** One tab (D8). Put tabs in a `TabList`; the panel is the caller's. */
+/** One tab. Put tabs in a `TabList`; the panel is the caller's. */
 export function Tab({ selected, danger, type = "button", className, children, ...rest }: TabProps) {
   const groupId = useContext(TabGroupId);
   return (

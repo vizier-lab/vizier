@@ -1,4 +1,4 @@
-//! A consulted agent's framing (`specs/064-consult-agents` research D6, FR-002, FR-003, FR-027).
+//! A consulted agent's framing.
 //!
 //! A consultation runs as the consulted agent itself: its own BOOT, persona, identity and tools.
 //! What it is told is only who is asking and who reads the answer. The section is appended last

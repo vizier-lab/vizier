@@ -119,47 +119,47 @@ pub enum ToolCategory {
     Telegram,
     Webui,
     Shell,
-    /// The project coding tools (`specs/041-project-coding-workspace`): read, search and change
+    /// The project coding tools: read, search and change
     /// files in the project folder, see its git state, and run commands. Per-turn only, never
     /// in `BaseTools`.
     Coding,
     Integrations,
     Secrets,
-    /// The question tools (`specs/042-agent-asking-question`): ask a person one or more
+    /// The question tools: ask a person one or more
     /// structured questions. Offered only in a turn somebody can answer, so its category line
-    /// is absent from an unattended prompt (FR-007).
+    /// is absent from an unattended prompt.
     Questions,
-    /// The time tools (`specs/052-unify-local-timezone`): the prompt carries no clock, so an agent
+    /// The time tools: the prompt carries no clock, so an agent
     /// asks these for the time, converts between zones and does date arithmetic.
     Time,
-    /// The Workspace tools (`specs/053-workspace-channel`). Workspaces were removed by spec 064:
+    /// The Workspace tools. Workspaces were removed by spec 064:
     /// the variant keeps its place in the display order and has no tools, so it is never listed
     /// (#82).
     Workspaces,
-    /// Subagents as temporary workers (`specs/059-subagent-workers`): the main agent hires,
+    /// Subagents as temporary workers: the main agent hires,
     /// waits for, answers and stops workers; a worker asks its main agent. Who sees which tool
     /// is decided per turn by `available`.
     Subagents,
-    /// Recall tool outputs pruned from the model's view (`specs/060-prune-tool-outputs`).
+    /// Recall tool outputs pruned from the model's view.
     History,
-    /// Make, change and organise the agent's own custom tools (`specs/061-agent-custom-tools`).
+    /// Make, change and organise the agent's own custom tools.
     /// The custom tools themselves are listed under the agent's own categories.
     CustomTools,
-    /// Interactive pages drawn in a WebUI reply (`specs/063-html-generative-ui`). Offered only in
+    /// Interactive pages drawn in a WebUI reply. Offered only in
     /// WebUI and project conversations, by the tool's `available`.
     Ui,
-    /// Consulting other agents (`specs/064-consult-agents`): ask a real, separate agent the
+    /// Consulting other agents: ask a real, separate agent the
     /// person may use, wait for its answer, reply to its questions and follow up. The consulted
     /// side is offered only the tool to ask back.
     Consultations,
-    /// The session tools (`specs/067-wake-session`): list the agent's own conversations and
+    /// The session tools: list the agent's own conversations and
     /// wake one, so work happens in a conversation the person is in rather than in a throwaway
     /// one. The conversation woken is always one of the calling agent's own.
     Sessions,
-    /// Triggers (`specs/071-triggers`): `nothing_to_report` in a trigger run; the tools that read
+    /// Triggers: `nothing_to_report` in a trigger run; the tools that read
     /// and manage triggers elsewhere.
     Triggers,
-    /// Building and operating an agent app (`specs/072-agent-apps`). Per-turn only, in the
+    /// Building and operating an agent app. Per-turn only, in the
     /// app's own conversations and background work.
     Apps,
 }
@@ -346,25 +346,25 @@ pub struct ToolContext {
     /// The turn's `VizierRequest::background_depth`, which a detached launch checks
     /// against `MAX_BACKGROUND_DEPTH`. 0 outside an ordinary chat turn.
     pub background_depth: u8,
-    /// The turn's `VizierRequest::subagent_depth` (spec 059): 0 for the main agent, 1 for its
+    /// The turn's `VizierRequest::subagent_depth`: 0 for the main agent, 1 for its
     /// workers. The subagent management tools are offered only below `subagents.max_depth`; a
     /// detached script inherits its turn's value.
     pub subagent_depth: u8,
-    /// The turn's `VizierRequest::consultation_chain` (spec 064): the consulting agents above
+    /// The turn's `VizierRequest::consultation_chain`: the consulting agents above
     /// this turn. Its length is the consultation depth; a detached script inherits it.
     pub consultation_chain: Vec<crate::schema::AgentId>,
     /// Images a tool loaded for the model to see (`read_image_file`), however it was called —
     /// directly, or from an `execute_python` script. The agent loop adds them to the
-    /// conversation after the round's tool results (FR-033).
+    /// conversation after the round's tool results.
     pub loaded_images: Arc<Mutex<Vec<VizierAttachment>>>,
     /// The moment at which the agent loop's `tools.timeout` will cut the current direct
     /// tool call off. Script calls inherit the deadline of their `execute_python` call.
     pub deadline: Option<tokio::time::Instant>,
-    /// The tools the person's client offers for this turn (`specs/019-client-tools`): set
+    /// The tools the person's client offers for this turn: set
     /// only for a chat turn whose request came over a WebSocket that declared some and is
     /// still open, `None` everywhere else.
     pub client: Option<Arc<crate::agents::client::ClientTools>>,
-    /// Asking the person (`specs/042-agent-asking-question`): the shared service plus this
+    /// Asking the person: the shared service plus this
     /// turn's own one-set slot. Both tools read it; nothing else does.
     pub questions: crate::questions::QuestionsHandle,
     /// Whether somebody is there to answer this turn (`specs/042-agent-asking-question`,
@@ -374,17 +374,17 @@ pub struct ToolContext {
     /// answer can take itself out of the offer instead of asking nobody.
     pub interactive: bool,
     /// The values this turn handled through `set_secret`/`get_secret`, scrubbed from the
-    /// script report, logs and telemetry (`specs/027-agent-secrets`). Empty — and so a no-op —
+    /// script report, logs and telemetry. Empty — and so a no-op —
     /// on every turn that touches no secret.
     pub secret_redactor: Arc<crate::secrets::SecretRedactor>,
-    /// The conversations a dream cycle reflects on (`specs/035-add-artifacts` R16): the only
+    /// The conversations a dream cycle reflects on: the only
     /// sessions a dream may read session files from or promote an artifact from. Empty on every
     /// ordinary, scheduled and background turn.
     pub dream_sources: Vec<VizierSession>,
-    /// The project this turn belongs to (`specs/040-projects-mode`): set only for a project
+    /// The project this turn belongs to: set only for a project
     /// session, resolved once and shared by the prompt and `workspace_shell`.
     pub project: Option<Arc<crate::projects::context::ProjectTurnContext>>,
-    /// Inside a detached script (spec 058): the turn that launched it may already be over, so
+    /// Inside a detached script: the turn that launched it may already be over, so
     /// nothing that needs the live turn is offered. With `interactive: false` and
     /// `client: None` it takes the question tools and client tools out; this flag also drops
     /// every turn-ending entry from [`turn_catalogue`].
@@ -393,13 +393,13 @@ pub struct ToolContext {
     /// onto its requests (`VizierRequest.parent_detached_id`), so a script launched by a
     /// sub-agent records its parent and a cancel cascades to it.
     pub parent_detached_id: Option<String>,
-    /// Set when this turn answers a direct message on a chat platform
-    /// (`specs/071-triggers` FR-041); `None` in a group and on every other turn.
+    /// Set when this turn answers a direct message on a chat platform;
+    /// `None` in a group and on every other turn.
     pub direct_message: Option<DirectMessage>,
-    /// The agent's custom tools for this turn (`specs/061-agent-custom-tools`): the service while
+    /// The agent's custom tools for this turn: the service while
     /// they are offered, the category snapshot, the call chain and the script router.
     pub custom: crate::custom_tools::CustomTurn,
-    /// The app this turn works on (`specs/072-agent-apps`): set only in a conversation of an
+    /// The app this turn works on: set only in a conversation of an
     /// app whose driver is this agent, resolved once and shared by the prompt and the app tools.
     pub app: Option<Arc<crate::apps::AppTurnContext>>,
 }
@@ -407,8 +407,7 @@ pub struct ToolContext {
 /// A chat platform's direct message, as its channel reader stamped it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DirectMessage {
-    /// The sender's platform id, only when they proved the account is theirs
-    /// (`specs/069-platform-account-linking`).
+    /// The sender's platform id, only when they proved the account is theirs.
     pub verified_sender: Option<String>,
 }
 
@@ -435,7 +434,7 @@ impl DirectMessage {
 }
 
 impl ToolContext {
-    /// Whether this runs a monitor's check (`specs/071-triggers` FR-028): a detached script on a
+    /// Whether this runs a monitor's check: a detached script on a
     /// trigger's conversation. A trigger run itself cannot detach, so nothing else matches.
     pub fn is_monitor_check(&self) -> bool {
         self.detached && self.session.is_trigger_run()
@@ -448,7 +447,7 @@ impl ToolContext {
     }
 }
 
-/// Whether somebody is there to answer this turn (`specs/042-agent-asking-question` research R2).
+/// Whether somebody is there to answer this turn.
 ///
 /// The test is a whitelist on the request kind and then on the conversation, so a request kind
 /// nobody has classified yet is unattended until someone says otherwise. The `match` is
@@ -472,7 +471,7 @@ pub fn is_interactive_turn(content: &VizierRequestContent, session: &VizierSessi
         VizierRequestContent::AudioPrompt(..) => false,
         // A pre-058 report, read from history only (#82).
         VizierRequestContent::BackgroundReport(_) => false,
-        // Finished detached scripts (spec 058 research D2): the conversation the person is on,
+        // Finished detached scripts: the conversation the person is on,
         // continuing, so the agent may ask its follow-up question here. The conversation test
         // below still keeps it out of task, dream and sub-agent conversations.
         VizierRequestContent::DetachedDelivery(_) => true,
@@ -482,10 +481,10 @@ pub fn is_interactive_turn(content: &VizierRequestContent, session: &VizierSessi
         // A person just answered a set and is waiting on the reply, so this is as interactive as a
         // typed message — and the agent may ask its next question in it (US6 #6).
         VizierRequestContent::QuestionAnswer(_) => true,
-        // A worker (spec 059): nobody but its main agent reads it, and it asks that agent with
+        // A worker: nobody but its main agent reads it, and it asks that agent with
         // `ask_main_agent`, never a person.
         VizierRequestContent::SubagentTask(_) | VizierRequestContent::SubagentReply(_) => false,
-        // A woken turn (spec 067): the agent started it itself and nobody is waiting on the
+        // A woken turn: the agent started it itself and nobody is waiting on the
         // answer in that conversation, so it may not ask a person a question.
         VizierRequestContent::Woken(_) | VizierRequestContent::AppScheduled(_) => false,
     };
@@ -541,15 +540,14 @@ impl VizierToolSet {
 
         let output = tool.tool_call(args, ctx).await?;
         tracing::trace!(function = %function_name, "tool call completed");
-        Ok(serde_json::from_str(&output).map_err(|err| VizierError(err.to_string()))?)
+        serde_json::from_str(&output).map_err(|err| VizierError(err.to_string()))
     }
 }
 
 /// The GenAI `execute_tool` span. `call_id` is the model's tool call id: a call made from a
 /// script has none. Arguments and result are content, recorded only when the GenAI content
 /// capture is on (`crate::llm::telemetry::capture_content`) and only after the call — a
-/// script that retrieved a secret has armed the turn's redactor by then
-/// (`specs/027-agent-secrets` research R4).
+/// script that retrieved a secret has armed the turn's redactor by then.
 pub(crate) fn execute_tool_span(function_name: &str, call_id: Option<&str>) -> tracing::Span {
     tracing::info_span!(
         "execute_tool",
@@ -582,7 +580,7 @@ pub(crate) fn record_tool_arguments(
 
 /// What an `execute_tool` span records for the call's arguments: nothing at all unless content
 /// capture is on, and with it on, the arguments with the turn's secrets scrubbed. One decision,
-/// so the gate and the scrub cannot drift apart (FR-042).
+/// so the gate and the scrub cannot drift apart.
 fn arguments_to_record(
     capture: bool,
     arguments: &str,
@@ -703,7 +701,7 @@ pub struct ToolRouter {
     pub default_toolset: VizierToolSet,
     pub user_toolset: VizierToolSet,
     /// Native tools contributed by the agent's channel connections, and its self-management
-    /// tools while any family is granted (specs/017-agent-self-integrations research R5).
+    /// tools while any family is granted.
     pub integration_toolset: VizierToolSet,
     /// Each attached addon's tools, listed under the addon id as their category.
     pub addons: BTreeMap<String, AddonTools>,
@@ -823,13 +821,13 @@ pub trait VizierToolDyn {
     /// Whether a successful call is the turn's final answer.
     fn ends_turn(&self) -> bool;
 
-    /// Whether the tool's result comes from a model (`specs/061-agent-custom-tools` R7), so a
+    /// Whether the tool's result comes from a model, so a
     /// custom tool that calls it is marked model-backed.
     fn model_backed(&self) -> bool;
 
     /// Whether this turn is offered the tool at all. False takes it out of the catalogue, out of
     /// the category lines and out of reach of a script, so an agent never sees a tool it cannot
-    /// use here (`specs/042-agent-asking-question` FR-007, FR-028, FR-046).
+    /// use here.
     fn available(&self, ctx: &ToolContext) -> bool;
 
     fn tool_def(&self) -> ToolDefinition;
@@ -841,7 +839,7 @@ pub trait VizierToolDyn {
     fn output_schema(&self) -> serde_json::Value;
 
     /// A long reference read on demand through `describe_tool_function` (`guide`), for a tool
-    /// whose use does not fit its description (`specs/063-html-generative-ui` R2).
+    /// whose use does not fit its description.
     fn guide(&self) -> Option<&'static str>;
 
     async fn tool_call(&self, args: String, ctx: &ToolContext) -> Result<String, VizierError>;
@@ -996,7 +994,7 @@ pub fn client_category_name(category: &str, reserved: &[String]) -> String {
 /// (client, project, custom; `specs/061-agent-custom-tools` R1).
 pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<CatalogueEntry> {
     let mut entries = router.catalogue(ctx).await;
-    // First wins (spec 061 FR-011): a later source never takes a name an earlier one has, so a
+    // First wins: a later source never takes a name an earlier one has, so a
     // custom tool whose name a tool attached later took is not offered until it is renamed.
     let mut taken: HashSet<String> = entries.iter().map(|entry| entry.name.clone()).collect();
     for source in turn_source::sources() {
@@ -1006,24 +1004,24 @@ pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<Catal
             }
         }
     }
-    // A monitor's check makes no model call (spec 071 FR-028).
+    // A monitor's check makes no model call.
     if ctx.is_monitor_check() {
         let model_backed = router.model_backed_names();
         entries.retain(|entry| check_may_call(entry, &model_backed));
     }
-    // A detached script has no turn to end (spec 058 contracts/detached-flag.md §2).
+    // A detached script has no turn to end.
     if ctx.detached {
         entries.retain(|entry| !entry.ends_turn);
     }
     // A dream's scripts reach its own toolset only: a guessed name (`delete_custom_tool`, a
-    // custom tool, `set_secret`) is not in the catalogue, so it is never dispatched (spec 061 R14).
+    // custom tool, `set_secret`) is not in the catalogue, so it is never dispatched.
     if ctx.in_dream() {
         entries.retain(|entry| VizierTools::dream_may_call(&entry.name));
     }
     entries
 }
 
-/// Whether a monitor's check may call `entry` (`specs/071-triggers` FR-028): nothing that makes
+/// Whether a monitor's check may call `entry`: nothing that makes
 /// a model call, hands work to a model, or wakes a conversation. Turn-ending tools go with every
 /// detached script's.
 fn check_may_call(entry: &CatalogueEntry, model_backed: &[String]) -> bool {
@@ -1039,7 +1037,7 @@ fn check_may_call(entry: &CatalogueEntry, model_backed: &[String]) -> bool {
 /// agent's custom categories as snapshotted at turn start.
 ///
 /// A built-in category with no tool available this turn is dropped, so an unattended prompt never
-/// advertises an area it cannot use (`specs/042-agent-asking-question` FR-007). Addon, MCP,
+/// advertises an area it cannot use. Addon, MCP,
 /// client and custom categories are not built-ins and are left alone.
 pub fn turn_categories(
     base: &[CategorySummary],
@@ -1182,7 +1180,7 @@ impl ToolRouter {
     /// order) then name.
     ///
     /// A native or addon tool that says it is not available here is left out entirely, so an
-    /// agent cannot call what it cannot use (`specs/042-agent-asking-question` research R1).
+    /// agent cannot call what it cannot use.
     /// MCP tools have no such say: a server either lists a tool or it does not.
     pub async fn catalogue(&self, ctx: &ToolContext) -> Vec<CatalogueEntry> {
         self.entries(Some(ctx)).await
@@ -1415,7 +1413,7 @@ impl VizierTools {
         // have" to "how have they been going".
         "list_task_runs",
         "get_task_run_detail",
-        // Trigger runs (spec 071): like task runs, the only route by which a trigger's outcome
+        // Trigger runs: like task runs, the only route by which a trigger's outcome
         // reaches memory, since `trigger__` conversations are not reflected on.
         "list_trigger_runs",
         "get_trigger_run_detail",
@@ -1442,7 +1440,7 @@ impl VizierTools {
         "read_image_file",
         "promote_artifact",
         "list_artifacts",
-        // Custom tools (spec 061 R14): a dream may write and tidy them, never delete, switch
+        // Custom tools: a dream may write and tidy them, never delete, switch
         // off or call one.
         "list_custom_tools",
         "get_custom_tool",
@@ -1464,14 +1462,14 @@ impl VizierTools {
 
 /// Everything about an agent's tools that is not an integration: built once per instance, and
 /// expensive (the shell container, STT/TTS clients, the indexer). Integration changes compose a
-/// new [`VizierTools`] over it without rebuilding it (research R2).
+/// new [`VizierTools`] over it without rebuilding it.
 pub struct BaseTools {
     pub default_toolset: VizierToolSet,
     pub user_toolset: VizierToolSet,
     limits: crate::sandbox::SandboxLimits,
     timeout: String,
     reserved: Arc<Vec<String>>,
-    /// Where `execute_python` sends a detached script (spec 058). `None` in tests of the
+    /// Where `execute_python` sends a detached script. `None` in tests of the
     /// integration layer, which never detach.
     detached: Option<crate::agents::detached::DetachedScripts>,
 }
@@ -1527,8 +1525,8 @@ impl BaseTools {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
             })
-            // Workspaces (spec 053): wake agents by mention inside one, and reach one from anywhere.
-            // Subagents (spec 059): the six management tools for the main agent, and
+            // Workspaces: wake agents by mention inside one, and reach one from anywhere.
+            // Subagents: the six management tools for the main agent, and
             // `ask_main_agent` for a worker; `available` decides which a turn sees.
             .tool(SpawnSubagentsTool::new(deps.clone()))
             .tool(WaitSubagentsTool::new(deps.clone()))
@@ -1537,7 +1535,7 @@ impl BaseTools {
             .tool(ListSubagentsTool::new(deps.clone()))
             .tool(GetSubagentTool::new(deps.clone()))
             .tool(AskMainAgentTool::new(deps.clone()))
-            // Consultations (spec 064): consult a real agent the person may use; the consulted
+            // Consultations: consult a real agent the person may use; the consulted
             // side asks back. `available` decides which a turn sees.
             .tool(ConsultAgentTool::new(deps.clone()))
             .tool(WaitConsultationsTool::new(deps.clone()))
@@ -1641,12 +1639,12 @@ impl BaseTools {
             .tool(ReadTmp {
                 storage: deps.storage.clone(),
             })
-            // Pruned tool outputs read back (spec 060): any conversation can have them; never
+            // Pruned tool outputs read back: any conversation can have them; never
             // the dream cycle, which is not pruned.
             .tool(RecallHistory {
                 storage: deps.storage.clone(),
             })
-            // The agent's own custom tools (spec 061): authoring is always available; the
+            // The agent's own custom tools: authoring is always available; the
             // tools themselves come from the per-turn custom source.
             .tool(custom_tools::CreateCustomTool::new(deps.custom_tools.clone()))
             .tool(custom_tools::UpdateCustomTool::new(deps.custom_tools.clone()))
@@ -1658,7 +1656,7 @@ impl BaseTools {
             .tool(custom_tools::DeleteCustomTool::new(deps.custom_tools.clone()))
             .tool(custom_tools::SetCustomToolEnabled::new(deps.custom_tools.clone()))
             .tool(custom_tools::UpdateCustomToolCategory::new(deps.custom_tools.clone()))
-            // The agent's own credentials (`specs/027-agent-secrets`): always available, never
+            // The agent's own credentials: always available, never
             // to the dream cycle, because a dream turn is unattended.
             .tool(SetSecret {
                 storage: deps.storage.clone(),
@@ -1668,9 +1666,9 @@ impl BaseTools {
                 storage: deps.storage.clone(),
                 agent_id: agent_id.clone(),
             })
-            // Asking the person (`specs/042-agent-asking-question`): always registered, offered
+            // Asking the person: always registered, offered
             // only in a turn somebody can answer — `available` decides, so an unattended prompt
-            // never lists it (FR-007).
+            // never lists it.
             .tool(crate::questions::tool_question::AskQuestion::new(
                 deps.storage.clone(),
                 deps.transport.clone(),
@@ -1680,7 +1678,7 @@ impl BaseTools {
                 deps.storage.clone(),
                 deps.transport.clone(),
             ))
-            // Interactive pages (spec 063): always registered, offered only in WebUI and project
+            // Interactive pages: always registered, offered only in WebUI and project
             // conversations by `available`, so other prompts never list the `ui` category.
             .tool(ui_pages::UiRender::new(
                 deps.ui_pages.clone(),
@@ -1689,7 +1687,7 @@ impl BaseTools {
             ))
             .tool(ui_kit::UiDescribeElements)
             .tool(ui_kit::UiExamples)
-            // The session tools (spec 067): the agent's own conversations, and a turn in one
+            // The session tools: the agent's own conversations, and a turn in one
             // of them. Always registered; offered only where a person's access can be
             // decided, by their own `available`.
             .tool(sessions::ListSessions {
@@ -1721,7 +1719,7 @@ impl BaseTools {
                 storage: deps.storage.clone(),
             });
 
-        // Shell and HTTP come from their addons (spec 040), so they are contributed by the
+        // Shell and HTTP come from their addons, so they are contributed by the
         // integration layer rather than read from the agent's own config.
 
         if let Some(idx) = indexer.clone() {
@@ -2273,14 +2271,14 @@ mod tests {
             ("delete_integration", Integrations),
             ("set_secret", Secrets),
             ("get_secret", Secrets),
-            // Beside `set_secret`/`get_secret`: the value goes to a script (spec 042).
+            // Beside `set_secret`/`get_secret`: the value goes to a script.
             ("ask_sensitive_input", Secrets),
             ("ask_question", Questions),
             ("ui_render", Ui),
             ("ui_describe_elements", Ui),
             ("ui_examples", Ui),
         ];
-        // Listed under their addon's id rather than a built-in category (research R12).
+        // Listed under their addon's id rather than a built-in category.
         const ADDON: &[(&str, &str)] = &[
             ("brave_search_web", "brave_search"),
             ("brave_search_news", "brave_search"),
@@ -2358,8 +2356,8 @@ mod tests {
             if category == Coding {
                 continue;
             }
-            // `workspaces` keeps its place in the order but has no tools: Workspaces were removed
-            // (spec 064), and a category with no tools is never listed.
+            // `workspaces` keeps its place in the order but has no tools: Workspaces were removed,
+            // and a category with no tools is never listed.
             if category == Workspaces {
                 continue;
             }
@@ -2479,8 +2477,7 @@ mod tests {
         assert!(!VizierTools::DREAM_TOOL_NAMES.contains(&"get_secret"));
     }
 
-    /// A dream writes and tidies custom tools; it never deletes, switches off or calls one
-    /// (`specs/061-agent-custom-tools` R14).
+    /// A dream writes and tidies custom tools; it never deletes, switches off or calls one.
     #[test]
     fn custom_tool_authoring_reaches_the_dream_cycle_but_not_delete_toggle_or_calls() {
         for name in ["create_custom_tool", "update_custom_tool", "list_custom_tools", "update_custom_tool_category"] {
@@ -2498,7 +2495,7 @@ mod tests {
     }
 
     /// A new category is appended, never slotted in among the categories older prompts and
-    /// scripts already saw. `questions` (spec 042) is the last; `secrets` is the one before it.
+    /// scripts already saw. `questions` is the last; `secrets` is the one before it.
     /// `identity` left the list in spec 043 — identity is reached through the memory tools now.
     #[test]
     fn a_new_category_is_appended_to_the_end_of_the_list() {
@@ -2506,7 +2503,7 @@ mod tests {
             .iter()
             .map(|category| category.name())
             .collect();
-        // `apps` (spec 072) is the last, after `triggers` (spec 071) and `sessions` (spec 067).
+        // `apps` is the last, after `triggers` and `sessions`.
         assert_eq!(names.last(), Some(&"apps"));
         assert_eq!(names[names.len() - 2], "triggers");
         assert_eq!(names[names.len() - 3], "sessions");
@@ -2527,7 +2524,7 @@ mod tests {
     }
 
     /// An `execute_tool` span records a scrubbed result and scrubbed arguments once the turn
-    /// has handled a secret (`specs/027-agent-secrets` T047).
+    /// has handled a secret.
     #[test]
     fn execute_tool_telemetry_never_records_a_secret() {
         const TOKEN: &str = "agent-token-abc123";
@@ -2798,7 +2795,7 @@ mod tests {
         }
     }
 
-    /// With no client, a turn sees exactly what the agent has (FR-008, FR-033).
+    /// With no client, a turn sees exactly what the agent has.
     #[tokio::test]
     async fn a_turn_without_a_client_sees_only_the_agents_tools() {
         let router = empty_router();
@@ -2826,7 +2823,7 @@ mod tests {
     }
 
     /// A tool that says it is unavailable this turn is gone: out of the catalogue, out of reach
-    /// of a script, and its category line gone with it (`specs/042-agent-asking-question` FR-007).
+    /// of a script, and its category line gone with it.
     #[tokio::test]
     async fn a_tool_that_is_unavailable_this_turn_is_offered_nowhere() {
         let router = ToolRouter {

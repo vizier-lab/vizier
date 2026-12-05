@@ -432,7 +432,7 @@ function h0(): LiveVoiceView {
 describe('T042 — a refused frame is not an ending', () => {
     it('keeps the session alive when the socket refuses audio but is still open', async () => {
         // `ClientConnection::send` says `false` for a full queue and a closed socket alike; only
-        // the second ends a session (D10). Here every audio frame is refused, the socket is open.
+        // the second ends a session. Here every audio frame is refused, the socket is open.
         const h = driven({
             sendReturns: (frame) => !('live_voice_audio' in frame) && !('live_voice_speech_start' in frame),
         })

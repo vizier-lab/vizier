@@ -1,4 +1,4 @@
-//! An agent's secrets (`specs/027-agent-secrets/contracts/http-api.md`; spec 038 US2): list, create
+//! An agent's secrets: list, create
 //! or replace, delete, and the change log. Every operation is a person managing the agent's
 //! store ([`crate::secrets::access`]); no result carries a value — only the server-computed mask.
 

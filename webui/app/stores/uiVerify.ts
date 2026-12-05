@@ -1,4 +1,4 @@
-// The page checks this tab was asked to run (spec 063 T043): queued by the topic socket's
+// The page checks this tab was asked to run: queued by the topic socket's
 // `ui_verify` frame, run by `screens/chat/client/Verifier.tsx`, removed once reported.
 
 import { create } from 'zustand'

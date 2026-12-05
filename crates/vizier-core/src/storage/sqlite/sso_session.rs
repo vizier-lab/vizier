@@ -228,7 +228,7 @@ mod tests {
             .unwrap();
 
         // Move the row's envelope to a second profile: the AAD names the profile, so the copy
-        // must fail to open rather than hand one connection another's session (FR-009b).
+        // must fail to open rather than hand one connection another's session.
         let envelope = raw_row(&storage, "acme-bedrock");
         {
             let conn = storage.conn.lock().unwrap();
@@ -248,7 +248,7 @@ mod tests {
             "{error:#}"
         );
 
-        // The original still reads, and nothing was deleted (SC-019).
+        // The original still reads, and nothing was deleted.
         assert_eq!(
             storage
                 .get_sso_session("acme-bedrock")
@@ -258,12 +258,11 @@ mod tests {
                 .access_token,
             "acme-token"
         );
-        assert_eq!(
+        assert!(
             storage
                 .get_sso_session("other-profile")
                 .await
-                .is_err(),
-            true
+                .is_err()
         );
     }
 
@@ -317,7 +316,7 @@ mod tests {
             .unwrap();
         storage.delete_sso_session("acme-bedrock").await.unwrap();
         assert!(storage.get_sso_session("acme-bedrock").await.unwrap().is_none());
-        // Already signed out: still fine (FR-009c).
+        // Already signed out: still fine.
         storage.delete_sso_session("acme-bedrock").await.unwrap();
     }
 
@@ -390,7 +389,7 @@ mod tests {
     }
 
     /// T056: a write racing across two processes waits on the lock instead of failing at it, so
-    /// exactly one writer wins and the other gets `Conflict` — never "database is locked" (FR-014).
+    /// exactly one writer wins and the other gets `Conflict` — never "database is locked".
     #[test]
     fn a_racing_write_across_two_processes_waits_instead_of_failing() {
         let (first, second, _dir) = two_processes();

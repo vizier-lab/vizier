@@ -1,4 +1,4 @@
-//! vizier's provider layer, which replaced rig (spec 015): our own message types, a typed HTTP
+//! vizier's provider layer, which replaced rig: our own message types, a typed HTTP
 //! error, five wire dialects behind one `HttpModel`, and media clients on the same transport.
 //! Agent-agnostic: nothing here depends on `agents/`.
 

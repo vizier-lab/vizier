@@ -1,4 +1,4 @@
-// The WebUI's client tool extension API (specs/019-client-tools/contracts/webui-extension-api.md).
+// The WebUI's client tool extension API.
 //
 // A client tool is declared on every request the WebUI sends, called by the agent from its
 // scripts, answered here by `handle`, and drawn in the reply bubble by `render`, live and on
@@ -46,7 +46,7 @@ export interface ClientToolRegistration {
 const DEFAULT_CATEGORY = 'client'
 
 const tools = new Map<string, ClientToolRegistration>()
-/** Tools offered on one conversation only, by its key: an app page's tools (spec 072). */
+/** Tools offered on one conversation only, by its key: an app page's tools. */
 const topicTools = new Map<string, Map<string, ClientToolRegistration>>()
 const categories = new Map<string, ClientCategoryDeclaration>()
 
@@ -119,7 +119,7 @@ export async function handleClientCall(
 }
 
 /**
- * The calls of one turn to draw, by their tools' display options (research R19): a
+ * The calls of one turn to draw, by their tools' display options: a
  * `renderAfterTurn` tool's calls are left out while the turn is `running`, and of a
  * `latestPerTurn` tool's calls only the last is kept.
  */

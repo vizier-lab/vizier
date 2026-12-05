@@ -3,7 +3,7 @@ import { Icon } from "../../icons/Icon";
 import { ListItem, type ListItemProps } from "../ListItem/ListItem";
 import { HighlightMatch } from "../Picker/Picker";
 
-/** `consultation`: another agent consulted this one (vizier spec 064); read-only. `app`: one of an agent app's (spec 072). */
+/** `consultation`: another agent consulted this one (vizier spec 064); read-only. `app`: one of an agent app's. */
 export type ConversationKind = "webui" | "discord" | "telegram" | "whatsapp" | "consultation" | "app";
 
 export type ConversationRowProps = {

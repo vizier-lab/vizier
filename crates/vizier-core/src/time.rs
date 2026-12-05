@@ -1,4 +1,4 @@
-//! The instance's one clock (`specs/052-unify-local-timezone`).
+//! The instance's one clock.
 //!
 //! Vizier runs in the timezone of the machine or container it is on, as set through the operating
 //! system. Every time the engine holds is a [`Timestamp`], and everything a person or an agent
@@ -7,7 +7,7 @@
 //! Two things stay on purpose outside it:
 //!
 //! - Text columns used for sorting and keyset paging are written in UTC through [`stored`],
-//!   because text with mixed offsets does not sort chronologically (FR-006).
+//!   because text with mixed offsets does not sort chronologically.
 //! - External protocols (AWS signing, HTTP dates) use the format their protocol names.
 //!
 //! Logic that depends on a zone is written over `chrono::TimeZone` and exercised with `chrono_tz`

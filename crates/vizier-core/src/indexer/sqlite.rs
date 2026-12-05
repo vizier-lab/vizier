@@ -50,7 +50,7 @@ fn table_for(conn: &Connection, model_dim: usize) -> Result<String> {
 }
 
 /// Writing vectors of the wrong size would silently corrupt recall, so a table of another width is
-/// refused with both sizes and the fix (FR-023). With `table_for` this can only happen to a table
+/// refused with both sizes and the fix. With `table_for` this can only happen to a table
 /// someone created outside vizier.
 fn check_dimension(conn: &Connection, table: &str, model_dim: usize) -> Result<()> {
     if let Some(index_dim) = declared_dimension(conn, table)?
@@ -241,7 +241,7 @@ impl DocumentIndexer for SqliteIndexer {
             .filter_map(|r| r.ok())
             .filter_map(|(path, ctx, distance)| {
                 // The similarity was already being computed here for the threshold filter and
-                // then dropped, leaving ranking nothing to rank on (research Decision 4). It is
+                // then dropped, leaving ranking nothing to rank on. It is
                 // the same value; it now survives the map.
                 let score = 1.0 - distance;
                 (score >= threshold).then_some(DocumentIndex {

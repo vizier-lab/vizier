@@ -1,7 +1,7 @@
-//! `recall_history` (`specs/060-prune-tool-outputs/contracts/recall-history.md`): read back a
+//! `recall_history`: read back a
 //! tool output that was pruned from this conversation's view, by the id its placeholder names.
-//! The output comes back exactly as stored and uncapped (FR-010); a miss is a `status` result,
-//! never an exception (FR-011), so an unguarded script survives a wrong id.
+//! The output comes back exactly as stored and uncapped; a miss is a `status` result,
+//! never an exception, so an unguarded script survives a wrong id.
 
 use std::sync::Arc;
 

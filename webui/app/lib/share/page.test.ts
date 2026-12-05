@@ -1,4 +1,4 @@
-// A page the agent drew in HTML (spec 063) in a shared copy: it is carried as a `page` part, only
+// A page the agent drew in HTML in a shared copy: it is carried as a `page` part, only
 // its last version, and it is text — never markup — so the viewer can frame it under its own policy.
 import { describe, expect, it } from 'vitest'
 import type { ChatMessage } from '../../api/frames'

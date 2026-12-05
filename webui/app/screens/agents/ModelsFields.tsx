@@ -37,12 +37,12 @@ const withCurrent = (list: { value: string; label: string }[], current: string) 
     current && !list.some((o) => o.value === current) ? [{ value: current, label: current }, ...list] : list
 
 /**
- * Every model an agent can use, in one section (spec 040): the language model and its limits,
+ * Every model an agent can use, in one section: the language model and its limits,
  * the dream cycle with its schedule and model, voice and pictures, and the memory index's embeddings.
  */
 export function ModelsFields({ form, errors, set }: Props) {
     // One per capability, shared by its model and voice pickers. Mounting them makes no
-    // request: each fetches when its picker is first opened (spec 028, FR-018/SC-011).
+    // request: each fetches when its picker is first opened.
     const ttsMedia = useMediaModels('speech')
     const sttMedia = useMediaModels('transcription')
     const imageMedia = useMediaModels('image')

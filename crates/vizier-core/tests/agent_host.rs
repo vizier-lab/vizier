@@ -1,4 +1,4 @@
-//! The agent host, tested on its own (`specs/048-agent-service-seam` FR-016).
+//! The agent host, tested on its own.
 //!
 //! The host is built from a bus handle, a storage handle and the list of agents it is told
 //! to hold. No gateway is running here, and no other role: the host answers for the agents
@@ -144,7 +144,7 @@ async fn a_command_for_an_agent_the_host_does_not_hold_is_not_answered() {
 }
 
 /// Creating an agent adds no addon to it: what it can use is chosen from its Addons page, not
-/// seeded by creation (`specs/036-office-addon` US3, R12). The enrolled Office addon is one
+/// seeded by creation. The enrolled Office addon is one
 /// another agent already holds, so the create is the only thing that could add one.
 #[cfg(feature = "addon-documents")]
 #[tokio::test]
@@ -210,7 +210,7 @@ async fn the_health_the_host_answers_carries_that_agents_id() {
     running.abort();
 }
 
-/// A host releases an agent a newer owner has claimed (`specs/057-fleet-row-ownership` FR-008):
+/// A host releases an agent a newer owner has claimed:
 /// its next fenced write is refused, the agent's channel is unregistered and its instance
 /// stops, so a requester finds no owner here.
 #[tokio::test]

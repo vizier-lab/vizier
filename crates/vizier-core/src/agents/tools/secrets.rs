@@ -1,4 +1,4 @@
-//! `set_secret` and `get_secret` (`specs/027-agent-secrets/contracts/agent-tools.md`): the
+//! `set_secret` and `get_secret`: the
 //! agent's own credential store. `get_secret` returns the value to the running script only —
 //! the tool arms the turn redactor before it answers, so the report, logs and telemetry show
 //! `[redacted]` — and setting is create-or-replace. Invalid input, a missing name and a refused

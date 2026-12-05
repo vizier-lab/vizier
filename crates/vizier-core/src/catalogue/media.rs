@@ -61,7 +61,7 @@ impl MediaCapability {
         }
     }
 
-    /// Where the live list comes from (research R6). All three are public.
+    /// Where the live list comes from. All three are public.
     pub fn source_url(&self) -> &'static str {
         match self {
             Self::Speech => "https://openrouter.ai/api/v1/models?output_modalities=speech",
@@ -437,7 +437,7 @@ impl MediaCatalogue {
 
     /// Start a background check when refresh is on, the list is older than the TTL, no check
     /// failed in the last hour, and none is running. Returns at once; only ever called from a
-    /// person's read of the list (spec FR-018/SC-011).
+    /// person's read of the list.
     pub fn maybe_refresh(&self, deps: &VizierDependencies, capability: MediaCapability) {
         let list = self.list(capability);
         let state = self.state(capability);

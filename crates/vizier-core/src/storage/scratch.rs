@@ -1,9 +1,9 @@
-//! An agent's scratch files (`specs/020-scratchpad-tools`): named plain-text notes private to
+//! An agent's scratch files: named plain-text notes private to
 //! one conversation, which last while it has a turn running or queued and are cleared once it
 //! goes idle (`agents/process.rs`), on restart and with the conversation or agent.
 //!
 //! Limits are checked here, atomically with the write, and a refusal is a value, never an
-//! `Err` (research R3): an over-limit write leaves the file as it was.
+//! `Err`: an over-limit write leaves the file as it was.
 
 use anyhow::Result;
 

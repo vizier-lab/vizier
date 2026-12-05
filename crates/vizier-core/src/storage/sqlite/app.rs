@@ -1,5 +1,5 @@
-//! `AppStorage` over the shared SQL connection
-//! (`specs/072-agent-apps/data-model.md`). Apps run only on SQLite (research D3).
+//! `AppStorage` over the shared SQL connection.
+//! Apps run only on SQLite.
 
 use anyhow::Result;
 use serde_json::Value;
@@ -199,7 +199,7 @@ fn run_from_row(row: &Row) -> sql::Result<AppScheduleRun> {
 }
 
 /// An agent is being deleted, in the caller's transaction: its apps stay, with no driver, and
-/// remember who drove them (FR-027). Run while its config row is still there.
+/// remember who drove them. Run while its config row is still there.
 pub(super) fn release_driver(conn: &Connection, agent_id: &str) -> Result<()> {
     let name = conn
         .query_all("SELECT data FROM agent_config WHERE agent_id = ?1", params![agent_id])?

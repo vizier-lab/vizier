@@ -1,4 +1,4 @@
-//! The offline media provider (`specs/065-media-usage-accounting/` research R11): no network, no
+//! The offline media provider: no network, no
 //! credentials, deterministic output, so the media paths and their usage records can be driven
 //! end to end with a dummyplug agent.
 

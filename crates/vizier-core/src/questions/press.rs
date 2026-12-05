@@ -1,12 +1,10 @@
-//! What a press on a channel control means, decided once for every platform
-//! (`contracts/channel-controls.md` §1).
+//! What a press on a channel control means, decided once for every platform.
 //!
 //! A platform control carries only `<short>.q<index>.<action>`, or `<short>.submit` /
 //! `<short>.dismiss` for the set as a whole. The reader parses that into a [`Pressed`], lets
 //! [`apply`] decide what it does to the person's [`Draft`], and acts on the [`Outcome`]. Discord
 //! and Telegram therefore differ only in how they draw controls and read events, never in what a
-//! press does — which is what keeps a Discord answer and a Telegram answer the same structure
-//! (FR-026).
+//! press does — which is what keeps a Discord answer and a Telegram answer the same structure.
 
 use std::collections::BTreeMap;
 
@@ -66,7 +64,7 @@ impl Pressed {
 
 /// What a person has answered so far in a set the platform shows over several controls. Kept in
 /// memory by [`crate::questions::Questions`]: a restart loses a half-made answer, never a set —
-/// the set and its answerability live in storage (FR-025).
+/// the set and its answerability live in storage.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Draft {
     /// Committed answers, at most one per question.
@@ -194,7 +192,7 @@ pub fn apply(
             ));
             finish(record, draft)
         }
-        // A toggle never commits: half a choice must not submit a set (FR-022).
+        // A toggle never commits: half a choice must not submit a set.
         (QuestionType::MultiChoice, _) if pressed.option_index().is_some() => {
             let Some(option) = pressed.option_index().filter(|i| *i < question.options.len())
             else {
@@ -322,7 +320,7 @@ mod tests {
         Pressed::parse(id).unwrap()
     }
 
-    /// An id round-trips and fits both platforms' budgets (contracts/channel-controls.md §1).
+    /// An id round-trips and fits both platforms' budgets.
     #[test]
     fn a_control_id_round_trips_and_fits_both_platforms() {
         let id = control_id("7f3a91c2", 9, "dismiss");
@@ -380,8 +378,7 @@ mod tests {
         }
     }
 
-    /// A toggle changes the draft and never submits; `pick` commits the options in offered order
-    /// (FR-022).
+    /// A toggle changes the draft and never submits; `pick` commits the options in offered order.
     #[test]
     fn a_choose_several_toggles_then_commits_on_pick() {
         let r = record(vec![q("f", QuestionType::MultiChoice, &["auth", "ci", "docs"])]);
@@ -414,7 +411,7 @@ mod tests {
         }
     }
 
-    /// A press on something the set does not have is refused and changes nothing (FR-024).
+    /// A press on something the set does not have is refused and changes nothing.
     #[test]
     fn an_unknown_option_or_question_is_refused() {
         let r = record(vec![q("db", QuestionType::Choice, &["pg"])]);

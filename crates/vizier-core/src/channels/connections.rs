@@ -1,5 +1,5 @@
 //! Every Discord/Telegram bot the process runs, one supervised reader per enabled, assigned
-//! channel connection (research R3). Readers belong to the connection, not to an agent
+//! channel connection. Readers belong to the connection, not to an agent
 //! instance: an agent update or restart never touches them, and changing one connection never
 //! touches another (contracts/runtime.md G6–G8).
 //!

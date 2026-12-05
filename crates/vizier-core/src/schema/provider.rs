@@ -137,7 +137,7 @@ pub struct ProviderCredentials {
     /// Azure's resource endpoint.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub endpoint: Option<String>,
-    /// Local providers only; refused for cloud providers (FR-027).
+    /// Local providers only; refused for cloud providers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
     /// ChatGPT.
@@ -169,11 +169,11 @@ pub struct ProviderCredentials {
     /// The role chosen from the portal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role_name: Option<String>,
-    /// The non-secret handle the stored session is keyed by (FR-009e).
+    /// The non-secret handle the stored session is keyed by.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sso_profile: Option<String>,
     /// The saved Application Inference Profile entries, each with its optional pricing
-    /// pairing (FR-020, FR-034a).
+    /// pairing.
     #[serde(default)]
     pub profiles: Vec<ProfileEntry>,
 }
@@ -211,7 +211,7 @@ impl ProviderCredentials {
     /// [`merged_with`](Self::merged_with) with the entry list decided by the caller: `None` keeps
     /// the stored list, `Some(list)` replaces it — `Some(vec![])` included, which **clears** it.
     /// That is what `PUT /providers/{id} {"profiles": []}` means: an emptied list, not an omitted
-    /// one (`contracts/provider-credentials-api.md` §4, FR-021).
+    /// one.
     pub fn merged_with_profiles(
         &self,
         other: &ProviderCredentials,
@@ -235,7 +235,7 @@ impl ProviderCredentials {
             role_name: pick(&self.role_name, &other.role_name),
             sso_profile: pick(&self.sso_profile, &other.sso_profile),
             // One operation, decided by the caller rather than guessed from the list: omitted
-            // keeps the stored entries, an empty list clears them (FR-021).
+            // keeps the stored entries, an empty list clears them.
             profiles: profiles.unwrap_or_else(|| self.profiles.clone()),
         }
     }
@@ -247,12 +247,12 @@ impl ProviderCredentials {
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ProfileEntry {
-    /// The ARN exactly as saved; sent to the runtime unchanged (FR-027).
+    /// The ARN exactly as saved; sent to the runtime unchanged.
     pub arn: String,
-    /// Shown instead of the profile id when set (FR-026).
+    /// Shown instead of the profile id when set.
     #[serde(default)]
     pub name: Option<String>,
-    /// Context window; unset is unknown, never "unsupported" (FR-028).
+    /// Context window; unset is unknown, never "unsupported".
     #[serde(default)]
     pub context: Option<u64>,
     /// Output limit; unset is unknown.
@@ -265,16 +265,15 @@ pub struct ProfileEntry {
     #[serde(default)]
     pub image_input: Option<bool>,
     /// The pricing pairing: one catalogue Bedrock model id, re-resolved on every read so a
-    /// catalogue refresh reprices the entry and an id that has left the catalogue stays saved
-    /// (FR-034a.1, FR-034a.3).
+    /// catalogue refresh reprices the entry and an id that has left the catalogue stays saved.
     #[serde(default)]
     pub model: Option<String>,
     /// A hand-entered cost, in the catalogue's per-million rates; set means no catalogue lookup
-    /// happens and a refresh never overwrites it (FR-034a.4).
+    /// happens and a refresh never overwrites it.
     #[serde(default)]
     pub price: Option<Cost>,
-    /// Which of the two limits the person set by hand, so a re-pairing refreshes only the others
-    /// (FR-034a.7). **Server-owned**: recomputed on every write from the stored entry and the
+    /// Which of the two limits the person set by hand, so a re-pairing refreshes only the others.
+    /// **Server-owned**: recomputed on every write from the stored entry and the
     /// submitted numbers, and whatever the client sends here is ignored — that is what makes
     /// echoing a displayed value back a no-op. `None` on an entry saved before this rule reads as
     /// "true wherever a number is present", so no old number is mistaken for a fill.
@@ -286,7 +285,7 @@ pub struct ProfileEntry {
     pub edited: bool,
 }
 
-/// Which of an entry's two limits the person set by hand (FR-034a.7 rule 1). Two bits, written by
+/// Which of an entry's two limits the person set by hand. Two bits, written by
 /// the server on every entry write: the numbers the person typed are never overwritten by the
 /// limit fill, and the ones they did not type are the fill's to refresh when the pair changes.
 #[derive(Debug, Serialize, Deserialize, Clone, Copy, Default, PartialEq, Eq)]
@@ -308,7 +307,7 @@ pub enum CustomProtocol {
 }
 
 /// A model an operator listed for a custom provider; unset fields are filled from the
-/// catalogue (FR-024).
+/// catalogue.
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct CustomModel {

@@ -1,5 +1,5 @@
-//! The signed-in person's connected Discord, Telegram and WhatsApp accounts
-//! (`specs/069-platform-account-linking/contracts/http-connections.md`). Authorization and storage
+//! The signed-in person's connected Discord, Telegram and WhatsApp accounts.
+//! Authorization and storage
 //! are in `vizier_core::service::platform_links`; these handlers translate and rate limit.
 //!
 //! No handler logs a request body: it carries a connect code.
@@ -32,7 +32,7 @@ fn refused(e: ServiceError) -> Response {
     ApiError(e).into_response()
 }
 
-/// Count one attempt at a code for this person and this address (FR-008). The answer to give
+/// Count one attempt at a code for this person and this address. The answer to give
 /// instead, `429` with `Retry-After`, when either has used its budget.
 fn over_limit(
     state: &HTTPState,

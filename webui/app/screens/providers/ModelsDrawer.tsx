@@ -50,11 +50,11 @@ type EntryRowProps = {
 
 /**
  * One saved inference-profile entry: the name, the **ARN in full** so a person can verify which
- * profile it is (FR-022, FR-026), its limits, and its pricing state with the reason beside it.
+ * profile it is, its limits, and its pricing state with the reason beside it.
  */
 export function EntryRow({ entry, onEdit, onRemove }: EntryRowProps) {
     // The entry carries the server's per-field `limits_edited`, so a limit the paired model filled is
-    // marked as filled and one a person typed as theirs (FR-034a.7). No flag, no claim.
+    // marked as filled and one a person typed as theirs. No flag, no claim.
     const limits = entryLimits(entry)
     return (
         <li className="flex flex-col gap-6 border-b border-border py-12 last:border-b-0">
@@ -77,7 +77,7 @@ export function EntryRow({ entry, onEdit, onRemove }: EntryRowProps) {
 }
 
 /** Every model a provider offers, with what it can do and costs — and, on the SSO connection, its
- *  inference-profile entries with their pricing state and add/edit/remove (FR-022, FR-026). */
+ *  inference-profile entries with their pricing state and add/edit/remove. */
 export function ModelsDrawer({ provider, onClose, onFetched }: Props) {
     const [models, setModels] = useState<ModelSummary[]>()
     const [query, setQuery] = useState('')

@@ -1,4 +1,4 @@
-//! Projects over the service layer (`specs/040-projects-mode/contracts/http-api.md`): list, open,
+//! Projects over the service layer: list, open,
 //! detail, rename, the shell switch, soft removal and a person's sessions. Authorization and
 //! folder validation live here; handlers only translate.
 
@@ -53,7 +53,7 @@ pub struct ProjectDetail {
     pub project: ProjectSummary,
     pub instructions_present: bool,
     pub instructions_truncated: bool,
-    /// Worktree chats whose folders stay on disk when the project is removed (FR-033).
+    /// Worktree chats whose folders stay on disk when the project is removed.
     pub worktree_count: usize,
 }
 
@@ -75,7 +75,7 @@ pub struct UpdateProjectRequest {
     pub name: Option<String>,
     #[serde(default)]
     pub shell_enabled: Option<bool>,
-    /// Language servers on or off (`specs/054-project-lsp`). Off stops them at once.
+    /// Language servers on or off. Off stops them at once.
     #[serde(default)]
     pub lsp_enabled: Option<bool>,
 }
@@ -88,7 +88,7 @@ pub struct ProjectSession {
     pub is_thinking: bool,
     /// Unix milliseconds; `null` for a brand-new empty session.
     pub last_activity: Option<i64>,
-    /// The chat's saved Plan/Build mode (FR-009).
+    /// The chat's saved Plan/Build mode.
     pub mode: ProjectMode,
     /// The worktree this chat works in, when it has one.
     pub worktree: Option<WorktreeSummary>,
@@ -101,7 +101,7 @@ pub struct WorktreeSummary {
     pub id: String,
     pub name: String,
     pub branch: String,
-    /// The folder is still there (FR-032).
+    /// The folder is still there.
     pub available: bool,
 }
 
@@ -403,7 +403,7 @@ pub async fn update(
             .map_err(internal)?;
         match enabled {
             true => s.deps().lsp.open_project(project_id),
-            // Stopped before this returns: no process outlives the switch (FR-004).
+            // Stopped before this returns: no process outlives the switch.
             false => s.deps().lsp.close_project(project_id).await,
         }
     }
@@ -539,7 +539,7 @@ pub struct SetModeResponse {
 }
 
 /// Switch one of the caller's chats between Plan and Build. Effective from the next turn; a
-/// running turn keeps the tools it started with (FR-013).
+/// running turn keeps the tools it started with.
 pub async fn set_mode(
     s: &Services,
     who: &Principal,
@@ -626,7 +626,7 @@ pub struct FileSuggestion {
     pub kind: String,
 }
 
-/// Path suggestions for the composer's `@` menu (FR-017), from the chat's own folder.
+/// Path suggestions for the composer's `@` menu, from the chat's own folder.
 pub async fn file_suggestions(
     s: &Services,
     who: &Principal,
@@ -714,7 +714,7 @@ pub async fn skills(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Git (`specs/041-project-coding-workspace` contracts/http-api.md §4)
+// Git
 // ---------------------------------------------------------------------------------------------
 
 fn git_refusal(err: crate::error::VizierError) -> ServiceError {
@@ -760,7 +760,7 @@ async fn ensure_git(git: &crate::projects::git::Git) -> Result<(), ServiceError>
 }
 
 /// The header's branch and change count. `available: false` when git is missing or the folder
-/// is not a repository (FR-024), never an error.
+/// is not a repository, never an error.
 pub async fn git_summary(
     s: &Services,
     who: &Principal,
@@ -852,7 +852,7 @@ pub struct SwitchBranchRequest {
 }
 
 /// Switch the folder to another branch, or create one from the current branch. A switch in the
-/// main folder needs managing the project; one inside a worktree needs using it (FR-034).
+/// main folder needs managing the project; one inside a worktree needs using it.
 pub async fn git_switch(
     s: &Services,
     who: &Principal,
@@ -920,7 +920,7 @@ pub async fn git_switch(
     ensure_git(&git).await?;
     let create = request.create.unwrap_or(false);
     if !create {
-        // A branch checked out in another worktree cannot be picked (FR-023).
+        // A branch checked out in another worktree cannot be picked.
         let branches = git.branches().await.map_err(git_refusal)?;
         if let Some(found) = branches.iter().find(|found| found.name == branch)
             && let Some(holder) = &found.checked_out_in
@@ -947,7 +947,7 @@ pub async fn git_switch(
             _ => mapped,
         });
     }
-    // A switch rewrites files under the servers; they hear of it in the background (FR-032).
+    // A switch rewrites files under the servers; they hear of it in the background.
     if project.lsp_enabled {
         s.deps().lsp.notify_changes(&project.id, &cwd);
     }
@@ -995,7 +995,7 @@ pub struct WorktreeDeleted {
     pub branch_deleted: bool,
 }
 
-/// A folder and branch name (`data-model.md` §3).
+/// A folder and branch name.
 fn validate_worktree_name(name: &str) -> Result<String, ServiceError> {
     let name = name.trim();
     let valid = name.len() <= 64
@@ -1226,7 +1226,7 @@ pub async fn delete_worktree(
             "deleting another person's worktree chat needs managing the project".into(),
         ));
     }
-    // Refused while a turn is running in it (FR-030).
+    // Refused while a turn is running in it.
     let slug = VizierChannelId::Project(worktree.owner_name.clone(), project.id.clone()).to_slug();
     let pending = s.deps().storage.pending_turns(agent_id).await.map_err(internal)?;
     if pending.iter().any(|turn| {
@@ -1240,7 +1240,7 @@ pub async fn delete_worktree(
         });
     }
 
-    // Servers rooted in the worktree stop before its folder goes (FR-005).
+    // Servers rooted in the worktree stop before its folder goes.
     s.deps().lsp.stop_under(&project.id, &worktree.path).await;
 
     let git = crate::projects::git::Git::new(&project.folder);
@@ -1285,7 +1285,7 @@ pub async fn delete_worktree(
     }
 
     // The chat goes through the existing conversation deletion, so history, files, turns and
-    // jobs are cleaned by the code that already owns them (R3).
+    // jobs are cleaned by the code that already owns them.
     let session = VizierSession(
         agent_id.to_string(),
         VizierChannelId::Project(worktree.owner_name.clone(), project.id.clone()),
@@ -1415,7 +1415,7 @@ mod tests {
     }
 
     /// The composer's `/` menu reads this: the chat's own folder, which is the worktree when the
-    /// chat is bound to one, so a branch's skills are the ones offered (FR-035).
+    /// chat is bound to one, so a branch's skills are the ones offered.
     #[tokio::test]
     async fn a_chats_skills_come_from_its_own_folder() {
         let (services, who, _dir) = setup().await;
@@ -1633,7 +1633,7 @@ mod tests {
             permissions: role.permissions.clone(),
             method: AuthMethod::Desktop,
         };
-        // Bob sees the project row but none of Alice's sessions (FR-024).
+        // Bob sees the project row but none of Alice's sessions.
         assert_eq!(list(&services, &bob, "dp-a").await.unwrap().len(), 1);
         assert!(sessions(&services, &bob, "dp-a", &opened.project.id).await.unwrap().is_empty());
     }

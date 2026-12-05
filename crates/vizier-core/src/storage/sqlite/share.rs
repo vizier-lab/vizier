@@ -1,5 +1,5 @@
-//! The shared-snapshot tables (`specs/063-shared-chat/data-model.md`). Both are new, created
-//! with `CREATE TABLE IF NOT EXISTS`; nothing existing is altered (SC-009). The single
+//! The shared-snapshot tables. Both are new, created
+//! with `CREATE TABLE IF NOT EXISTS`; nothing existing is altered. The single
 //! implementation of [`ShareStorage`] is written against the backend-neutral `Connection`.
 //! `snapshot_json` is `TEXT`, so the stored bytes are the bytes that were previewed, and the
 //! list queries never select it.
@@ -131,7 +131,7 @@ fn list(
     summaries(conn, &sql, args)
 }
 
-/// The summed size of an author's live shares (FR-047). Never counts a revoked row: its
+/// The summed size of an author's live shares. Never counts a revoked row: its
 /// `size_bytes` is kept for the list, but the snapshot body is gone.
 fn live_bytes(conn: &Connection, creator_id: &str) -> Result<i64> {
     let bytes: i64 = conn.query_row(

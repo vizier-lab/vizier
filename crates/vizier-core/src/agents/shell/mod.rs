@@ -41,7 +41,7 @@ impl VizierShell {
         })
     }
 
-    /// A local shell from an addon's settings, built synchronously (spec 040).
+    /// A local shell from an addon's settings, built synchronously.
     pub fn local(config: LocalShellConfig) -> Self {
         Self::build(LocalShell::from_config(config))
     }

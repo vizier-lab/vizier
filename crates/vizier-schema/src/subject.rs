@@ -1,4 +1,4 @@
-//! Subjects and subject patterns (contracts/subjects.md).
+//! Subjects and subject patterns.
 
 use std::fmt;
 
@@ -124,14 +124,13 @@ impl Subject {
         Self::with_id("session", id, Some("events"))
     }
 
-    /// `app.{id}.events`: what happened to an agent app, for every view of it
-    /// (`specs/072-agent-apps` research D10).
+    /// `app.{id}.events`: what happened to an agent app, for every view of it.
     pub fn app_events(id: &str) -> Self {
         Self::with_id("app", id, Some("events"))
     }
 
-    /// `ui.{session}.verify`: a page version checked by a tab open on that conversation
-    /// (`specs/063-html-generative-ui` research R6). A request; `NoResponders` means no tab.
+    /// `ui.{session}.verify`: a page version checked by a tab open on that conversation.
+    /// A request; `NoResponders` means no tab.
     pub fn ui_verify(session: &str) -> Self {
         Self::with_id("ui", session, Some("verify"))
     }

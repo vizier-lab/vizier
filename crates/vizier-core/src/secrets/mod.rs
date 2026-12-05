@@ -1,4 +1,4 @@
-//! An agent's secrets (`specs/027-agent-secrets`): named values it can set and read from a
+//! An agent's secrets: named values it can set and read from a
 //! script, managed by people in the WebUI. One validator and one redaction boundary are
 //! shared by both surfaces so they cannot drift.
 //!
@@ -15,7 +15,7 @@ pub use redact::SecretRedactor;
 pub const MAX_NAME_BYTES: usize = 128;
 
 /// Shortest a secret value may be, in bytes: shorter values make exact-string redaction
-/// corrupt ordinary report text (research R11).
+/// corrupt ordinary report text.
 pub const MIN_VALUE_BYTES: usize = 8;
 
 /// Longest a secret value may be, in bytes.

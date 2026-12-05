@@ -1,4 +1,4 @@
-//! Language servers of a project over the service layer (`specs/054-project-lsp/contracts/http-api.md`):
+//! Language servers of a project over the service layer:
 //! the status, the per-language overrides and restart. Authorization is here; handlers translate.
 
 use std::path::PathBuf;

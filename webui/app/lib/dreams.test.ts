@@ -24,11 +24,11 @@ it('labels the first, every fifth and the last night', () => {
 
 it('links every change to its document in Memory', () => {
     expect(changeHref('plug', { kind: 'wrote', bundle: 'infra', path: 'a b.md', seq: 1, at: '' })).toBe('/plug/memory/infra/a%20b')
-    // An identity change opens the document it touched, never a page of its own (FR-029).
+    // An identity change opens the document it touched, never a page of its own.
     expect(changeHref('plug', { kind: 'core', bundle: 'core', path: 'soul', seq: 4, at: '' })).toBe('/plug/memory/core/soul')
     // A change that carries no address still lands on the identity document.
     expect(changeHref('plug', { kind: 'core', bundle: null, path: null, seq: 4, at: '' })).toBe('/plug/memory/core/soul')
-    // Any document in the reserved bundle is an identity change (FR-031), so it links there too.
+    // Any document in the reserved bundle is an identity change, so it links there too.
     expect(changeHref('plug', { kind: 'core', bundle: 'core', path: 'values', seq: 5, at: '' })).toBe('/plug/memory/core/values')
 })
 
@@ -38,7 +38,7 @@ it('names the address of an identity change', () => {
 })
 
 it('summarises a cycle, with identity changes excluded from the memories', () => {
-    // The backend already excludes them from written/revised/removed (FR-032); the summary must
+    // The backend already excludes them from written/revised/removed; the summary must
     // not add them back in.
     expect(cycleSummary({ written: 2, revised: 1, removed: 0, core: true, core_changes: 1 } as never)).toBe('2 written · 1 revised · 1 identity')
     expect(cycleSummary({ written: 2, revised: 1, removed: 0, core: true, core_changes: 2 } as never)).toBe('2 written · 1 revised · 2 identity')

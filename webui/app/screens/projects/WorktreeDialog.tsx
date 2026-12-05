@@ -26,7 +26,7 @@ function nameProblem(name: string): string | null {
     return null
 }
 
-/** Create one isolated worktree and open its chat (spec 041 US3). */
+/** Create one isolated worktree and open its chat. */
 export function WorktreeDialog({ agentId, projectId, open, onClose }: Props) {
     const navigate = useNavigate()
     const refreshWorktrees = useProjects((s) => s.refreshWorktrees)

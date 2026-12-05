@@ -1,4 +1,4 @@
-//! Opt-in paging, search, filtering and counts for list endpoints (spec 024, research R7).
+//! Opt-in paging, search, filtering and counts for list endpoints.
 //!
 //! A list handler loads its items as it always has, then calls [`paginate`] when the request
 //! carries a `limit`; without one it keeps answering with the plain array, so existing clients

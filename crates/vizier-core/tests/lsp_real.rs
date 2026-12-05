@@ -1,4 +1,4 @@
-//! Real language servers (`specs/054-project-lsp` T023). Each test skips, saying so, when its server
+//! Real language servers. Each test skips, saying so, when its server
 //! is not installed or cannot answer `initialize`. Run with `-- --nocapture` to see the skips.
 
 use std::path::{Path, PathBuf};

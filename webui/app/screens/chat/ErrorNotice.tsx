@@ -17,7 +17,7 @@ export function unsentMessage({ reason, text }: { reason: string; text: string }
     return text ? `${why} You wrote: “${text}”` : why
 }
 
-/** Each error kind as the Chat states sheet draws it: its tone, its words, its actions (FR-008). */
+/** Each error kind as the Chat states sheet draws it: its tone, its words, its actions. */
 export function ErrorNotice({ kind, message, agentName, onRetry, configHref, providersHref, healthHref }: Props) {
     let tone: NoticeProps['tone'] = 'failed'
     let title = `${agentName} couldn't answer`

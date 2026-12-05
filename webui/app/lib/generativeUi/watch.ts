@@ -1,6 +1,6 @@
 // `watch` for a drawn interface: run bindings when a state path changes. json-render has its own,
 // but it cannot tell a change made here from one merged in from another tab, and a watch chain
-// must not be trusted or loop on its own writes (contracts/ui-catalogue.md §2), so it is ours.
+// must not be trusted or loop on its own writes, so it is ours.
 import { resolveActionParam, type StateStore } from '@json-render/core'
 import { noteGesture } from './trust'
 

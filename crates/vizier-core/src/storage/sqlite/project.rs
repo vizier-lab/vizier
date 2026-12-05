@@ -1,4 +1,4 @@
-//! The `project` table (`specs/040-projects-mode/data-model.md` §1): one additive SQLite table
+//! The `project` table: one additive SQLite table
 //! with a soft-removed state, so reopening a folder restores the id and every session under it.
 
 use crate::storage::sql::{Connection, params};

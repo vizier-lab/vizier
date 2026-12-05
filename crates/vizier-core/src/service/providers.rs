@@ -55,17 +55,17 @@ pub struct ProviderResponse {
     pub used_by: UsedBy,
     /// Local and custom providers only; checked in the background.
     pub reachable: Option<bool>,
-    // ---- Amazon Bedrock over IAM Identity Center (spec 044, `contracts/provider-credentials-api.md` §4).
-    // Non-secret only: the session itself never leaves its encrypted row (FR-009b).
+    // ---- Amazon Bedrock over IAM Identity Center.
+    // Non-secret only: the session itself never leaves its encrypted row.
     /// `configured`, `signed-in`, `expired` or `unreadable`; `null` for every other provider.
     pub sso_state: Option<SsoSessionState>,
     /// A session row exists and decrypts with this workspace key.
     pub has_sso_session: bool,
-    /// The non-secret handle the session is stored under (FR-009e).
+    /// The non-secret handle the session is stored under.
     pub sso_profile: Option<String>,
-    /// The Identity Center start URL, shown in clear (FR-009b).
+    /// The Identity Center start URL, shown in clear.
     pub start_url: Option<String>,
-    /// The Identity Center's region — not the Bedrock region (FR-010).
+    /// The Identity Center's region — not the Bedrock region.
     pub sso_region: Option<String>,
     /// The role chosen from the portal.
     pub role_name: Option<String>,
@@ -75,7 +75,7 @@ pub struct ProviderResponse {
     /// a session revoked in AWS while its token still looked valid, for instance (FR-016,
     /// FR-018). Cleared by the next successful sign-in, which needs no Vizier restart.
     pub session_failure: Option<String>,
-    /// The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028).
+    /// The saved inference-profile entries, as saved: no price is invented here.
     pub profiles: Vec<ProfileEntryResponse>,
 }
 
@@ -84,7 +84,7 @@ pub struct ProviderResponse {
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ProfileEntryResponse {
-    /// The ARN exactly as saved (FR-027).
+    /// The ARN exactly as saved.
     pub arn: String,
     pub name: Option<String>,
     /// Unknown when unset — never "unsupported", never copied from the paired model (FR-028,
@@ -93,16 +93,16 @@ pub struct ProfileEntryResponse {
     pub output: Option<u64>,
     pub tool_call: Option<bool>,
     pub image_input: Option<bool>,
-    /// The catalogue model id the entry is priced from, when the person paired one (FR-034a.1).
+    /// The catalogue model id the entry is priced from, when the person paired one.
     pub model: Option<String>,
-    /// The hand-entered cost, when there is one (FR-034a.4).
+    /// The hand-entered cost, when there is one.
     pub price: Option<Cost>,
-    /// Which of the two limits the person set by hand, so a re-pairing refreshes only the others
-    /// (FR-034a.7). Server-owned: the client never sets it, and `null` on an entry saved before
+    /// Which of the two limits the person set by hand, so a re-pairing refreshes only the others.
+    /// Server-owned: the client never sets it, and `null` on an entry saved before
     /// this rule reads as "true wherever a number is present".
     pub limits_edited: Option<LimitsEdited>,
     pub edited: bool,
-    /// The entry's name, or the profile id from its ARN when it has none (FR-026).
+    /// The entry's name, or the profile id from its ARN when it has none.
     pub display_name: String,
     /// What its usage will cost right now, computed from the entry's current state — the figure,
     /// or the absence with a cause-specific reason and the way out (contracts §4a, FR-034a.2,
@@ -143,7 +143,7 @@ struct SsoView {
     expires_at: Option<DateTime<Local>>,
 }
 
-/// The session half of an SSO connection, or the reason it cannot be shown (FR-009f).
+/// The session half of an SSO connection, or the reason it cannot be shown.
 async fn sso_view(deps: &VizierDependencies, credentials: &ProviderCredentials) -> SsoView {
     let configured = SsoView {
         state: SsoSessionState::Configured,
@@ -160,7 +160,7 @@ async fn sso_view(deps: &VizierDependencies, credentials: &ProviderCredentials) 
             expires_at: expires_at(session.as_ref()),
         },
         // A row this key cannot open is reported as such, never as "signed out": the fix is a
-        // re-sign-in, and nothing was deleted (FR-009f, SC-019).
+        // re-sign-in, and nothing was deleted.
         Err(_) => SsoView {
             state: SsoSessionState::Unreadable,
             ..configured
@@ -173,7 +173,7 @@ fn set(v: &Option<String>) -> bool {
 }
 
 /// The session failure a provider row reports: only the SSO connection can have one, and only
-/// while it is the failure the surfaces still hold (FR-003, FR-018).
+/// while it is the failure the surfaces still hold.
 fn reported_failure(
     id: &ProviderId,
     failures: &crate::llm::sso::SessionFailures,
@@ -283,19 +283,19 @@ pub struct UpsertProviderRequest {
     pub secret_access_key: Option<String>,
     /// AWS Bedrock temporary-credential session token (write-only after saving).
     pub session_token: Option<String>,
-    /// AWS region; for the SSO provider this is the **Bedrock** region (FR-010).
+    /// AWS region; for the SSO provider this is the **Bedrock** region.
     pub region: Option<String>,
-    /// Amazon Bedrock (SSO): the Identity Center start URL (FR-005).
+    /// Amazon Bedrock (SSO): the Identity Center start URL.
     pub start_url: Option<String>,
     /// Amazon Bedrock (SSO): the region the Identity Center instance lives in; defaults from
-    /// `region` when only that one is given (FR-010).
+    /// `region` when only that one is given.
     pub sso_region: Option<String>,
     /// Amazon Bedrock (SSO): the role chosen from the portal.
     pub role_name: Option<String>,
-    /// Amazon Bedrock (SSO): the non-secret handle the session is stored under (FR-009e).
+    /// Amazon Bedrock (SSO): the non-secret handle the session is stored under.
     pub sso_profile: Option<String>,
     /// Amazon Bedrock (SSO): the whole inference-profile list, one operation — omitted keeps the
-    /// stored list, `[]` clears it (FR-021).
+    /// stored list, `[]` clears it.
     pub profiles: Option<Vec<ProfileEntry>>,
     /// The target of a **Test** on the SSO provider: the model id or inference-profile ARN to
     /// invoke (contract `media-and-test.md` §1). Upsert ignores it — it is not a credential, so it
@@ -376,7 +376,7 @@ fn field_name(f: CredentialField) -> &'static str {
     }
 }
 
-/// A Bedrock save must not leave exactly one half of the signing pair behind (FR-005). Clearing
+/// A Bedrock save must not leave exactly one half of the signing pair behind. Clearing
 /// everything disconnects, and setting the region (or a session token) before the pair is fine.
 fn check_bedrock_pair(
     id: &ProviderId,
@@ -417,7 +417,7 @@ const SSO_FIELDS: [CredentialField; 5] = [
 ];
 
 /// The value of one SSO field, `None` when it is absent or empty.
-fn sso_value<'a>(creds: &'a ProviderCredentials, field: CredentialField) -> Option<&'a str> {
+fn sso_value(creds: &ProviderCredentials, field: CredentialField) -> Option<&str> {
     let value = match field {
         CredentialField::StartUrl => &creds.start_url,
         CredentialField::SsoRegion => &creds.sso_region,
@@ -638,11 +638,11 @@ pub async fn upsert(
         sso_region: body.sso_region,
         role_name: body.role_name,
         sso_profile: body.sso_profile,
-        // Omitted keeps the stored list; `[]` is an emptied list and clears it (FR-021).
+        // Omitted keeps the stored list; `[]` is an emptied list and clears it.
         profiles: body.profiles.clone().unwrap_or_default(),
     };
     let mut credentials = stored.merged_with_profiles(&update, body.profiles);
-    // T066 (FR-019, FR-040): the three fields that decide *which* AWS identity an agent talks
+    // T066: the three fields that decide *which* AWS identity an agent talks
     // as. Only they make the stored sign-in stale; any other edit keeps it in use.
     let reconnect = stored.region != credentials.region
         || stored.account_id != credentials.account_id
@@ -686,17 +686,15 @@ pub async fn upsert(
     // sign-in again. Best effort — the save itself stands either way.
     if reconnect
         && let Some(profile) = profile
-    {
-        if let Err(e) = SsoSessions::new(&*deps.storage).delete(&profile).await {
+        && let Err(e) = SsoSessions::new(&*deps.storage).delete(&profile).await {
             tracing::warn!(
                 profile = %profile,
                 error = %e,
                 "the sso session of a changed connection cannot be deleted"
             );
         }
-    }
     // Unconditional, exactly as before: every credential edit restarts the agents on `id`, and
-    // `restart_users` targets the agents that use this provider and no other (FR-040).
+    // `restart_users` targets the agents that use this provider and no other.
     usage::restart_users(deps, &id).await;
     Ok(connected(deps).await.into_iter().find(|p| p.id == id))
 }
@@ -751,7 +749,7 @@ pub async fn test(
     }
     let model = body.model.clone().unwrap_or_default();
     // The SSO test invokes a target, so there is nothing to test without one: refuse before the
-    // resolution and before any AWS request (SC-018).
+    // resolution and before any AWS request.
     if id == ProviderId::AMAZON_BEDROCK_SSO && model.trim().is_empty() {
         return Err(ServiceError::invalid(usage::NEEDS_MODEL));
     }
@@ -824,7 +822,7 @@ mod tests {
             "the missing Bedrock region defaults from the SSO region"
         );
 
-        // Both given and different: neither is rewritten (FR-010).
+        // Both given and different: neither is rewritten.
         let mut both = full();
         check(&mut both).unwrap();
         assert_eq!(both.region.as_deref(), Some("eu-west-1"));
@@ -891,7 +889,7 @@ mod tests {
     }
 
     /// T054: the provider row names the session cause while it stands, and never on the other
-    /// Bedrock provider; a sign-in clears it (FR-003, FR-018).
+    /// Bedrock provider; a sign-in clears it.
     #[test]
     fn the_row_reports_a_session_failure_on_the_sso_connection_only() {
         let failures = crate::llm::sso::SessionFailures::default();
@@ -904,7 +902,7 @@ mod tests {
         let message = reported_failure(&ProviderId::AMAZON_BEDROCK_SSO, &failures)
             .expect("the ended session is reported");
         assert!(message.contains("sign in again"), "{message}");
-        // The static-credentials provider shares the wire, not the session (FR-003).
+        // The static-credentials provider shares the wire, not the session.
         assert_eq!(reported_failure(&ProviderId::AMAZON_BEDROCK, &failures), None);
 
         failures.clear(&ProviderId::AMAZON_BEDROCK_SSO);
@@ -1143,7 +1141,7 @@ mod tests {
             .unwrap();
     }
 
-    /// T066 (FR-019, FR-040): a region, account or role change makes the saved sign-in stale, so
+    /// T066: a region, account or role change makes the saved sign-in stale, so
     /// its row goes and only the agents on this connection are restarted.
     #[tokio::test]
     async fn a_region_change_drops_the_session_and_restarts_only_the_users_of_the_connection() {

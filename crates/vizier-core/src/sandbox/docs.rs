@@ -23,8 +23,7 @@ pub struct ToolFunctionDoc {
     pub returns: String,
     /// Generated: `result = name(required_a="…", required_b=0)`.
     pub example: String,
-    /// A custom tool's version, author, model backing and attention
-    /// (`specs/061-agent-custom-tools` FR-010).
+    /// A custom tool's version, author, model backing and attention.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub custom: Option<serde_json::Value>,
     /// A native tool's long reference (`VizierTool::guide`, `specs/063-html-generative-ui` R2).

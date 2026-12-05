@@ -1,4 +1,4 @@
-//! Interactive pages an agent draws in a WebUI reply (`specs/063-html-generative-ui`).
+//! Interactive pages an agent draws in a WebUI reply.
 //!
 //! A page is a complete HTML document an agent made in one conversation, kept with every version
 //! it went through. [`UiPages`] is the one write path: it stores each version's HTML in the blob

@@ -1,1 +1,1 @@
-//! Service layer: page (spec 038, US2).
+//! Service layer: page.

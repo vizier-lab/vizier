@@ -143,7 +143,7 @@ impl<D: Dialect> HttpModel<D> {
         let info = request_info(&prepared);
         let url = join_url(&self.base_url().await?, &self.dialect.path(&self.resolved));
 
-        // A credential rejection is renewed once and retried once inside the sender (FR-015).
+        // A credential rejection is renewed once and retried once inside the sender.
         let response = self.send_once(&url, &body, &info).await?;
 
         let value = match self.dialect.read_body(&self.resolved) {
@@ -281,7 +281,7 @@ fn backoff(config: &CompletionRetryConfig, retry: u32) -> Duration {
 /// Retries transient failures under a [`CompletionRetryConfig`] (#41). Every attempt is cut
 /// off at `attempt_timeout`, and at the turn's deadline when one is given, so a stalled
 /// provider can't hold a turn past its `prompt_timeout`. A `Retry-After` is honoured: the wait
-/// is `max(backoff, retry_after)`, capped by the deadline (FR-019).
+/// is `max(backoff, retry_after)`, capped by the deadline.
 pub struct RetryingModel<M> {
     pub inner: M,
     pub config: CompletionRetryConfig,

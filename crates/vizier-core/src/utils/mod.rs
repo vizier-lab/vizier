@@ -13,9 +13,9 @@ pub mod telegram;
 
 pub fn remove_think_tags(text: &str) -> String {
     let re = Regex::new(r"(.*\n)*</think>\n?").unwrap();
-    let text = re.replace_all(text, "").trim().to_string();
+    
 
-    text
+    re.replace_all(text, "").trim().to_string()
 }
 
 /// Build a filesystem path in a cross-platform way using PathBuf.
@@ -70,8 +70,7 @@ pub fn agent_workspace(workspace: &str, agent_id: &str) -> PathBuf {
 }
 
 /// A display name for a [`crate::schema::Requester`]: a person's username or an agent's name,
-/// falling back to the stored id. One rule shared by notifications and artifact events
-/// (`specs/035-add-artifacts` T066).
+/// falling back to the stored id. One rule shared by notifications and artifact events.
 pub async fn actor_display_name(
     storage: &crate::storage::VizierStorage,
     actor: &crate::schema::Requester,
@@ -158,7 +157,7 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "webui_list_topics" => "📋 WebUI topics:".to_string(),
         "list_sessions" => "📋 Conversations:".to_string(),
         "wake_session" => "💬 Waking conversation:".to_string(),
-        _ => format!("use {}", &name),
+        _ => format!("use {}", name),
     };
 
     let content = match &*name.clone() {
@@ -331,7 +330,7 @@ pub fn get_mime_type(filename: &str) -> String {
 pub const MASK: &str = "••••";
 
 /// `••••` and the value's last four characters, or only the mask for a short value. Shared by
-/// integrations and agent secrets so they mask identically (`specs/027-agent-secrets` R8).
+/// integrations and agent secrets so they mask identically.
 pub fn mask_secret(secret: &str) -> String {
     let chars: Vec<char> = secret.chars().collect();
     if chars.len() <= 8 {

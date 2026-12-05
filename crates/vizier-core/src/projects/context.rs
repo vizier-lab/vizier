@@ -33,7 +33,7 @@ pub struct ProjectTurnContext {
     pub cwd: PathBuf,
     /// The worktree this chat is bound to, when it has one.
     pub worktree: Option<WorktreeRef>,
-    /// Read once at turn start, so a switch applies from the next turn (FR-013).
+    /// Read once at turn start, so a switch applies from the next turn.
     pub mode: ProjectMode,
     /// The enclosing repository, when git is present and `cwd` is inside one.
     pub git: Option<GitInfo>,
@@ -117,7 +117,7 @@ pub async fn for_turn(
 
     // Re-read the session owner's *current* permission on every turn: revocation disables the
     // project section and the tools on the next turn, even for an internally woken report or a
-    // resumed piece (FR-007a).
+    // resumed piece.
     let user = deps.storage.get_user(&scope.username).await.ok().flatten()?;
     let role = deps.storage.get_role(&user.role_id).await.ok().flatten()?;
     let agent = deps.storage.get_agent(&session.0).await.ok().flatten()?;
@@ -150,7 +150,7 @@ pub async fn for_turn(
     };
     let available = cwd.is_dir();
     if !available && project.lsp_enabled {
-        // A folder that is gone takes its servers with it (FR-005).
+        // A folder that is gone takes its servers with it.
         let lsp = deps.lsp.clone();
         let project_id = project.id.clone();
         let cwd = cwd.clone();

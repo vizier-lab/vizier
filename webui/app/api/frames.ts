@@ -1,5 +1,5 @@
 // The wire types of a chat topic: requests, replies, history entries, detached scripts, client tools and
-// the frames the socket carries (specs/024-webui-rewrite/contracts/websocket.md). Hand-typed:
+// the frames the socket carries. Hand-typed:
 // the socket protocol is not in the OpenAPI document. Carried over from the previous WebUI,
 // plus the `Recall` entry, the `session_file` frame, and the live voice frames of
 // specs/055-live-voice.
@@ -18,12 +18,12 @@ export interface Topic {
   agent_id: string
   channel: string
   is_thinking?: boolean
-  // Detached scripts launched from this topic that are still running (spec 058).
+  // Detached scripts launched from this topic that are still running.
   running_scripts?: number
 }
 
 // ============================================================================
-// DETACHED SCRIPTS (specs/058-detached-tool-calls/contracts/http-and-frames.md)
+// DETACHED SCRIPTS
 // ============================================================================
 
 export type DetachedScriptState =
@@ -66,7 +66,7 @@ export interface DetachedScriptDetail extends DetachedScriptSnapshot {
 }
 
 // ============================================================================
-// SUBAGENT WORKERS (specs/059-subagent-workers, Story 7)
+// SUBAGENT WORKERS
 // ============================================================================
 
 export type SubagentState = 'running' | 'asking' | 'answered' | 'failed' | 'timed_out' | 'stopped'
@@ -96,7 +96,7 @@ export interface SubagentSnapshot {
   /** The main agent has the newest outcome. */
   handed_over: boolean
   updated_at: string
-  /** A consultation's consulted agent (spec 064); absent for a temporary worker. */
+  /** A consultation's consulted agent; absent for a temporary worker. */
   consultee?: string
   /** Follow-ups sent to a consultation after an answer; absent when none. */
   follow_ups?: number
@@ -120,7 +120,7 @@ export type VizierRequestContent =
   | { command: string }
   | { audio_chat: [VizierAttachment, string | null] }
   | { audio_prompt: [VizierAttachment, string | null] }
-  // Finished detached scripts, delivered as a turn or mid-turn (spec 058). Not a message
+  // Finished detached scripts, delivered as a turn or mid-turn. Not a message
   // from a person.
   | { detached_delivery: string }
   // A report saved before spec 058; never sent any more (#82).
@@ -128,13 +128,13 @@ export type VizierRequestContent =
   // A message a client sent on the person's behalf, e.g. a click in a page the agent drew.
   // `text` is the person's bubble; `data` is for the agent only and is never shown.
   | { client_event: ClientEventContent }
-  // The person's answer to a question set the agent asked (specs/042-agent-asking-question).
+  // The person's answer to a question set the agent asked.
   // `text` is the summary the conversation shows as their message.
   | { question_answer: QuestionAnswerContent }
-  // A turn the agent started in this conversation itself (spec 067): the work it was given,
+  // A turn the agent started in this conversation itself: the work it was given,
   // and the agent's own doing — not a message from a person.
   | { woken: string }
-  // An app's schedule asking its driver (spec 072), in the schedule's own conversation.
+  // An app's schedule asking its driver, in the schedule's own conversation.
   | { app_scheduled: { schedule: string; instruction: string } }
 
 export interface ClientEventContent {
@@ -144,7 +144,7 @@ export interface ClientEventContent {
 }
 
 // ============================================================================
-// QUESTIONS (specs/042-agent-asking-question/contracts/questions-wire.md)
+// QUESTIONS
 // ============================================================================
 
 export interface QuestionOption {
@@ -305,16 +305,16 @@ export interface VizierRequestMessage {
   content: VizierRequestContent
   metadata?: Record<string, unknown>
   attachments?: VizierAttachment[]
-  // Run as a new turn after the running one instead of steering it (spec 062): Ctrl/Cmd+Enter.
+  // Run as a new turn after the running one instead of steering it: Ctrl/Cmd+Enter.
   queue?: boolean
-  // Set by the server only: the running turn read this message at a round boundary (spec 062).
+  // Set by the server only: the running turn read this message at a round boundary.
   mid_turn?: boolean
-  // Set by the server only: said in a live voice call (spec 055).
+  // Set by the server only: said in a live voice call.
   spoken?: boolean
-  // Set by the server only: an app's page sent it for the person (spec 072).
+  // Set by the server only: an app's page sent it for the person.
   app_origin?: { app_id: string; version: number }
   // Set by the server only, for a Discord or Telegram sender: whether their account is connected
-  // to the Vizier user named in `user` (spec 069). Absent for every other request.
+  // to the Vizier user named in `user`. Absent for every other request.
   verified?: boolean | null
 }
 
@@ -345,7 +345,7 @@ export interface VizierResponseStats {
   // The provider and model that answered.
   provider?: string
   model?: string
-  // The turn-ending tool whose call was this turn's answer (spec 026).
+  // The turn-ending tool whose call was this turn's answer.
   ended_by_tool?: string | null
 }
 
@@ -375,16 +375,16 @@ export interface ChatMessage {
     ToolResult?: { call_id: string; content: string }
     Checkpoint?: string | { handover: string | null; timestamp: string }
     Command?: string
-    // Memory passages the turn was given or searched for (spec 024, FR-018e). Display only.
+    // Memory passages the turn was given or searched for. Display only.
     Recall?: { origin: RecallOrigin; passages: RecalledPassage[] }
     // A call the agent made to a tool this client (or another) declared. The entry's uid is
     // the call id; `outcome` and `state` are filled in by the server on every read.
     ClientToolCall?: ClientToolCallEntry
-    // A question set the agent asked, drawn as a card in the turn (spec 042).
+    // A question set the agent asked, drawn as a card in the turn.
     QuestionSet?: QuestionSetEntry
     // That a value was requested and what came of it. Never the value itself.
     SensitiveAsk?: { ask_id: string; purpose: string; label?: string | null; state: string }
-    // A version of an interactive page the agent drew (spec 063). `verification` is filled by
+    // A version of an interactive page the agent drew. `verification` is filled by
     // the server on every read and updated live by `ui_page_verified`.
     UiPage?: { page_id: string; version: number; title: string; verification?: unknown }
   }
@@ -418,26 +418,26 @@ export type TrailEvent =
       code: string | null
       report: ExecutionReport | null
       stopped?: boolean
-      /** Set when the run was detached (spec 058): its handle, `d_…`. It has no report here;
+      /** Set when the run was detached: its handle, `d_…`. It has no report here;
        * the result arrives later as a delivery. */
       detachedId?: string
-      /** The saved call's id, which its media usage records name (spec 065). */
+      /** The saved call's id, which its media usage records name. */
       callId?: string
     }
-  // A detached script that finished while the turn ran (spec 058): its delivery, one event per
+  // A detached script that finished while the turn ran: its delivery, one event per
   // script, at the round it reached the agent. `body` is the delivered text, shown when the
   // script's own record cannot be read.
   | { kind: 'delivery'; id: string; handle: string; state: string; took: string; intent: string; body: string }
-  // A worker's answer, question or failure delivered while the turn ran (spec 059), one event per
+  // A worker's answer, question or failure delivered while the turn ran, one event per
   // worker. `body` is the delivered question, result or error.
   | { kind: 'worker_update'; id: string; handle: string; position: number; size: number; title: string; state: string; body: string }
 
 // One part of a turn, in the order it happened: a stretch of work, or something the agent said
-// on the way (specs/053-workspace-channel/contracts/turn-rendering.md). A trail is never empty.
+// on the way. A trail is never empty.
 export type TurnBlock =
   | { kind: 'trail'; events: TrailEvent[]; startedAt?: string; endedAt?: string }
   | { kind: 'message'; id: string; text: string; at?: string }
-  // A message the person sent while the turn ran, read at a round boundary (spec 062): drawn as
+  // A message the person sent while the turn ran, read at a round boundary: drawn as
   // their bubble between the trail before it and the trail after it.
   | { kind: 'steer'; id: string; entry: ChatMessage }
 
@@ -459,14 +459,14 @@ export interface Turn {
   clientCalls: ClientCallView[]
   // The question sets the turn asked, in order. Drawn after the reply text they ended it with.
   questions: ChatMessage[]
-  // The page versions the turn drew, in order (spec 063). The last is the reply; any before it
+  // The page versions the turn drew, in order. The last is the reply; any before it
   // (a draft that failed its check) is drawn collapsed.
   pages: ChatMessage[]
   // True when the person aborted the turn: no outcome, closed by an `abort` command.
   aborted?: boolean
 }
 
-// A step of a running turn, pushed as it is saved (specs/023-persist-turn-activity).
+// A step of a running turn, pushed as it is saved.
 export interface HistoryEntryFrame {
   history_entry: ChatMessage
 }
@@ -493,7 +493,7 @@ export interface WebSocketMessage {
 }
 
 // ============================================================================
-// CLIENT TOOLS (specs/019-client-tools/contracts/client-tools-protocol.md)
+// CLIENT TOOLS
 // ============================================================================
 
 export type JsonSchemaObject = { type: 'object'; [key: string]: unknown }
@@ -507,7 +507,7 @@ export interface ClientToolDeclaration {
   timeout_secs?: number
   // Keep a call made while no client is connected, and run it when one reconnects.
   deferrable?: boolean
-  // A successful call is the turn's final answer: no further model round (spec 026).
+  // A successful call is the turn's final answer: no further model round.
   ends_turn?: boolean
 }
 
@@ -634,17 +634,17 @@ export interface SessionFileRecord {
     history_uid?: string | null
 }
 
-/** Server → every socket on the conversation: a page version's check finished (spec 063). */
+/** Server → every socket on the conversation: a page version's check finished. */
 export interface UiPageVerifiedFrame {
     ui_page_verified: { page_id: string; version: number; verification: unknown }
 }
 
-/** Server → this socket only: check a new page version off-screen and report (spec 063). */
+/** Server → this socket only: check a new page version off-screen and report. */
 export interface UiVerifyFrame {
     ui_verify: { request_id: string; page_id: string; version: number; observe_ms: number }
 }
 
-/** Server → every socket on the conversation: a page's newly saved state (spec 063). */
+/** Server → every socket on the conversation: a page's newly saved state. */
 export interface UiPageStateFrame {
     ui_page_state: { page_id: string; state: unknown; state_seq: number }
 }

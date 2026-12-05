@@ -1,4 +1,4 @@
-//! Calling a custom tool (`specs/061-agent-custom-tools` R2, contracts/agent-tools.md §3): the
+//! Calling a custom tool: the
 //! saved script runs through the same `run_script` an `execute_python` call uses, with the
 //! validated arguments bound as `input`, under the calling turn's context, router and tool
 //! timeout. A failure is an error whose text names the tool, the failing step and the calls made.

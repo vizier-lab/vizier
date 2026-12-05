@@ -1,5 +1,5 @@
-//! Agent apps for people (`specs/072-agent-apps/contracts/http.md`). Every operation is the
-//! owner's: another person's app is the same `404` as no app (FR-002), and with apps off every
+//! Agent apps for people. Every operation is the
+//! owner's: another person's app is the same `404` as no app, and with apps off every
 //! one is a `404`.
 
 use base64::Engine;
@@ -438,7 +438,7 @@ async fn default_driver(s: &Services, who: &Principal) -> Result<Option<String>,
         .or_else(|| agents.first().map(|(id, _)| id.clone())))
 }
 
-/// Every agent the caller may make the driver, each with what it lacks for the app (FR-024):
+/// Every agent the caller may make the driver, each with what it lacks for the app:
 /// the current one first, then those that are ready, then the rest, each by name.
 pub async fn drivers(
     s: &Services,
@@ -469,7 +469,7 @@ pub async fn drivers(
     Ok(options)
 }
 
-/// Make another agent the driver, or none (FR-025).
+/// Make another agent the driver, or none.
 pub async fn set_driver(
     s: &Services,
     who: &Principal,
@@ -490,7 +490,7 @@ pub async fn set_driver(
     detail(s, app_id).await
 }
 
-/// A call from the app's page: no model is involved (FR-028). Who may ask is decided here; the
+/// A call from the app's page: no model is involved. Who may ask is decided here; the
 /// function runs in the driver's host.
 pub async fn call_function(
     s: &Services,
@@ -812,8 +812,8 @@ pub async fn share_file(
         .ok_or_else(|| ServiceError::NotFound("file not found".into()))
 }
 
-/// Send a message from the app's page to its own chat, as the person's, marked as from the app
-/// (FR-021a): only right after their press or key, and only so often.
+/// Send a message from the app's page to its own chat, as the person's, marked as from the app:
+/// only right after their press or key, and only so often.
 pub async fn send_chat(
     s: &Services,
     who: &Principal,
@@ -864,7 +864,7 @@ pub async fn send_chat(
             "the page may send {PAGE_SENDS_PER_MINUTE} messages a minute"
         )));
     }
-    // The page's tools, as a typed message has them (FR-033), answered by the tab that has the
+    // The page's tools, as a typed message has them, answered by the tab that has the
     // conversation open (the latest, if there are several).
     let client = match apps.latest_tab(&session) {
         Some(connection) => {
@@ -917,7 +917,7 @@ pub async fn send_chat(
     Ok(AppChatSent { topic })
 }
 
-/// The app database's tables and their row counts (FR-018b).
+/// The app database's tables and their row counts.
 pub async fn tables(
     s: &Services,
     who: &Principal,
@@ -957,7 +957,7 @@ pub async fn schedules(
         .map_err(internal)
 }
 
-/// A new draft app, with its first conversation (FR-003a).
+/// A new draft app, with its first conversation.
 pub async fn create(
     s: &Services,
     who: &Principal,
@@ -1186,7 +1186,7 @@ pub async fn versions(
         .collect())
 }
 
-/// Run an earlier (or later) version; the data is untouched (FR-017).
+/// Run an earlier (or later) version; the data is untouched.
 pub async fn set_current(
     s: &Services,
     who: &Principal,
@@ -1219,7 +1219,7 @@ pub async fn frame_ticket(
     })
 }
 
-/// One query from the app's page, under the page's limits. No model is involved (FR-018).
+/// One query from the app's page, under the page's limits. No model is involved.
 pub async fn query(
     s: &Services,
     who: &Principal,

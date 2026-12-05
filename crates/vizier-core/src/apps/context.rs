@@ -1,4 +1,4 @@
-//! The per-turn app context (`specs/072-agent-apps` research D7): resolved once when a turn of
+//! The per-turn app context: resolved once when a turn of
 //! an app conversation starts, then used by the system prompt and the app tools.
 
 use std::sync::Arc;
@@ -7,7 +7,7 @@ use super::{AppTurnContext, access, functions, requirements};
 use crate::{dependencies::VizierDependencies, schema::VizierSession, storage::app::AppStorage};
 
 /// The app of this session, when apps are on, the session is an app conversation, its agent is
-/// the app's driver, and the person may still use that agent. Re-checked every turn (FR-026).
+/// the app's driver, and the person may still use that agent. Re-checked every turn.
 pub async fn for_turn(
     deps: &VizierDependencies,
     session: &VizierSession,

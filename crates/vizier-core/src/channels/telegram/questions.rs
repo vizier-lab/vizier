@@ -4,10 +4,9 @@
 //! One message per question, each keyboard carrying the same 8-character set reference. Telegram
 //! has no multi-select and no modal, so a choose-several toggles its buttons until **Done**, and a
 //! free-text question is answered by replying to its message. A set Telegram cannot hold that way
-//! is posted as the text form instead, losing nothing (FR-027, FR-029).
+//! is posted as the text form instead, losing nothing.
 //!
-//! Everything is plain text: no parse mode, so a prompt or an answer can never be read as markup
-//! (FR-059).
+//! Everything is plain text: no parse mode, so a prompt or an answer can never be read as markup.
 
 use std::sync::Arc;
 
@@ -89,7 +88,7 @@ fn chosen(draft: &Draft, question_id: &str, value: &str) -> bool {
 }
 
 /// The keyboard for one question. The last question's keyboard also carries the set's own
-/// Submit and Dismiss, so a set can always be declined (FR-014).
+/// Submit and Dismiss, so a set can always be declined.
 pub fn keyboard(set: &QuestionSetRecord, index: usize, draft: &Draft) -> Option<InlineKeyboardMarkup> {
     let question = set.set.questions.get(index)?;
     let mut rows: Vec<Vec<InlineKeyboardButton>> = Vec::new();
@@ -293,7 +292,7 @@ impl QuestionSurface for TelegramQuestionSurface {
                 None if position == 0 => record_text(set, None),
                 None => "(continued \u{2014} answered above)".to_string(),
             };
-            // The keyboard goes with the edit, so nothing is left to press (FR-024).
+            // The keyboard goes with the edit, so nothing is left to press.
             self.bot
                 .edit_message_text(chat_id, message_id, text)
                 .reply_markup(InlineKeyboardMarkup::default())
@@ -383,7 +382,7 @@ mod tests {
     }
 
     /// A choice gets a keyboard; a free-text question is answered by a reply, so it gets none
-    /// of its own (FR-027).
+    /// of its own.
     #[test]
     fn only_a_question_a_keyboard_can_express_gets_one() {
         let s = set(vec![
@@ -398,7 +397,7 @@ mod tests {
         assert!(!ids.iter().any(|d| d.contains(".q1.")));
     }
 
-    /// Every button carries the same short reference and fits `callback_data` (FR-025).
+    /// Every button carries the same short reference and fits `callback_data`.
     #[test]
     fn every_button_carries_the_sets_short_reference_and_fits() {
         let s = set(vec![
@@ -444,7 +443,7 @@ mod tests {
         assert!(labels.contains(&"\u{2713} Option 0".to_string()), "{labels:?}");
     }
 
-    /// A set that does not fit becomes the text form and every question survives (FR-029).
+    /// A set that does not fit becomes the text form and every question survives.
     #[test]
     fn a_set_that_does_not_fit_becomes_the_text_form() {
         let big = set((0..11).map(|n| question(&format!("q{n}"), QuestionType::Confirm, 0)).collect());

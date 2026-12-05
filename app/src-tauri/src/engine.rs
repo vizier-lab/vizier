@@ -184,7 +184,7 @@ impl Engine {
                 Err(e) => tracing::warn!("ignoring the saved base URL: {e}"),
             }
         }
-        // The key doubles as the JWT secret of the opt-in web listener (research R10); it is
+        // The key doubles as the JWT secret of the opt-in web listener; it is
         // part of the runtime's config because the router reads it from there.
         match web_access::ensure_key(workspace) {
             Ok(key) => {
@@ -197,7 +197,7 @@ impl Engine {
                 return;
             }
         }
-        // Apps are a desktop feature (specs/072-agent-apps): this host turns them on for the
+        // Apps are a desktop feature: this host turns them on for the
         // window, and so for the web access server that serves the same runtime.
         let runtime = match VizierRuntime::start(RuntimeOptions {
             config,

@@ -1,7 +1,7 @@
-//! The git runner and read-only git views (`specs/041-project-coding-workspace` R12).
+//! The git runner and read-only git views.
 //!
 //! `git` is an optional runtime program: absent git or a folder outside a repository hides
-//! every git surface and leaves the file tools working (FR-024). Every command runs from an
+//! every git surface and leaves the file tools working. Every command runs from an
 //! argument vector, never a shell, with prompts and locks disabled, under a hard timeout.
 
 pub mod status;
@@ -118,7 +118,7 @@ pub struct GitFileDiff {
     pub binary: bool,
 }
 
-/// One local branch, and the worktree already holding it (FR-023).
+/// One local branch, and the worktree already holding it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct GitBranch {

@@ -52,14 +52,14 @@ pub struct AgentConfig {
     pub embedding: Option<EmbeddingConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub indexer: Option<IndexerConfig>,
-    /// Passage sizing bounds used when this agent's memories are chunked (FR-041).
+    /// Passage sizing bounds used when this agent's memories are chunked.
     #[serde(default)]
     pub chunking: ChunkLimits,
-    /// Size bounds for one memory's content (specs/043-unify-core-and-memory). Ordinary
+    /// Size bounds for one memory's content. Ordinary
     /// memories use this pair; the identity document uses [`MemoryLimits::identity`].
     #[serde(default)]
     pub limits: MemoryLimits,
-    /// Budget for the related-memory block injected into each turn (FR-022, FR-023, FR-030).
+    /// Budget for the related-memory block injected into each turn.
     #[serde(default)]
     pub auto_context: AutoContextConfig,
     /// How a failed completion call is retried, and how long one attempt may take (#41).
@@ -119,7 +119,7 @@ fn default_retry_attempt_timeout() -> DurationString {
 /// What the per-turn related-memory lookup is allowed to spend, budgeted separately per request
 /// kind. `SilentRead` fires for every non-mention message in a Discord guild channel and every
 /// Telegram group message, so its cost scales with channel traffic rather than with conversation
-/// volume — it defaults to zero and `Chat` does not (FR-030, research Decision 9).
+/// volume — it defaults to zero and `Chat` does not.
 #[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct AutoContextConfig {
@@ -130,13 +130,13 @@ pub struct AutoContextConfig {
     #[serde(default)]
     pub silent_read_passages: usize,
     /// Relevance floor for automatic context, independent of and stricter than the search
-    /// threshold (FR-023).
+    /// threshold.
     #[serde(default = "default_auto_context_threshold")]
     pub threshold: f64,
-    /// Total byte budget for the assembled block, spent in rank order (FR-022, FR-028).
+    /// Total byte budget for the assembled block, spent in rank order.
     #[serde(default = "default_auto_context_size_cap")]
     pub size_cap: usize,
-    /// How many passages one document may contribute to a single turn (FR-024).
+    /// How many passages one document may contribute to a single turn.
     #[serde(default = "default_auto_context_per_document")]
     pub per_document: usize,
 }
@@ -198,9 +198,9 @@ pub struct AgentToolsConfig {
     pub tts: ToolConfig<TtsToolSettings>,
     #[serde(default)]
     pub stt: ToolConfig<SttToolSettings>,
-    /// Live voice (`specs/055-live-voice`): its own switch, independent of `stt.enabled` and
-    /// `tts.enabled` (FR-003). Absent from a stored agent, it reads `enabled: false` and the
-    /// defaults below, so that agent behaves exactly as it does today (FR-040).
+    /// Live voice: its own switch, independent of `stt.enabled` and
+    /// `tts.enabled`. Absent from a stored agent, it reads `enabled: false` and the
+    /// defaults below, so that agent behaves exactly as it does today.
     #[serde(default)]
     pub live_voice: ToolConfig<LiveVoiceSettings>,
     #[serde(default)]
@@ -215,7 +215,7 @@ pub struct ToolConfig<Settings> {
     pub settings: Settings,
 }
 
-/// How long a silence ends what the person was saying, by default (spec 055). 1.4 s: 0.8 s cut people
+/// How long a silence ends what the person was saying, by default. 1.4 s: 0.8 s cut people
 /// off at a breath or a pause to think.
 pub const END_OF_UTTERANCE_MS: u32 = 1400;
 
@@ -273,7 +273,7 @@ pub enum EmbeddingProvider {
     Cohere,
     Copilot,
     Bedrock,
-    /// The offline test provider (spec 065 research R11): local, free, deterministic.
+    /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
 
@@ -347,7 +347,7 @@ pub enum TtsProvider {
     Hyperbolic,
     #[default]
     Kokoro,
-    /// The offline test provider (spec 065 research R11): local, free, deterministic.
+    /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
 
@@ -367,7 +367,7 @@ impl TtsProvider {
     pub fn default_voice(&self) -> &str {
         match self {
             Self::Openai => "alloy",
-            // `alloy` is an OpenAI voice; Kokoro publishes `af_alloy` (research R2).
+            // `alloy` is an OpenAI voice; Kokoro publishes `af_alloy`.
             Self::Openrouter => "af_alloy",
             Self::Elevenlabs => "pqHfZKP75CvOlQylNhV4",
             Self::Xai | Self::Hyperbolic | Self::Dummyplug => "default",
@@ -375,7 +375,7 @@ impl TtsProvider {
         }
     }
 
-    /// The model used when the setting leaves it empty (spec 028, research R2).
+    /// The model used when the setting leaves it empty.
     pub fn default_model(&self) -> &str {
         match self {
             Self::Openai => "tts-1",
@@ -415,7 +415,7 @@ pub enum SttProvider {
     Gemini,
     #[default]
     Whisper,
-    /// The offline test provider (spec 065 research R11): local, free, deterministic.
+    /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
 
@@ -482,7 +482,7 @@ pub enum ImageGenProvider {
     Venice,
     /// Together AI; spelled `together` like the embedding provider.
     Together,
-    /// The offline test provider (spec 065 research R11): local, free, deterministic.
+    /// The offline test provider: local, free, deterministic.
     Dummyplug,
 }
 
@@ -533,7 +533,7 @@ pub struct ImageGenToolSettings {
 mod removed_python_config_tests {
     use super::*;
 
-    /// Integration settings moved off the agent (spec 016, research R7): a row saved before
+    /// Integration settings moved off the agent: a row saved before
     /// still loads, and the moved keys are dropped when it is next saved.
     #[test]
     fn records_saved_with_the_moved_integration_fields_still_load() {
@@ -673,7 +673,7 @@ mod media_provider_tests {
         assert_eq!(partial.live_voice.settings.max_utterance_seconds, 60);
         assert_eq!(partial.live_voice.settings.end_of_utterance_ms, END_OF_UTTERANCE_MS);
 
-        // Its own switch: the speech tools stay off, and the session is on regardless (FR-003).
+        // Its own switch: the speech tools stay off, and the session is on regardless.
         assert!(!partial.stt.enabled);
         assert!(!partial.tts.enabled);
 

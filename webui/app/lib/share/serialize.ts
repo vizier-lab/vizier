@@ -1,4 +1,4 @@
-// Saved history -> snapshot v1 (contracts/snapshot-format.md). Everything that must not leave is
+// Saved history -> snapshot v1. Everything that must not leave is
 // decided here: the kinds table (kinds.ts) says what is in, redact.ts and paths.ts clean what is kept,
 // and every removal is counted so the preview and the stored `removals` agree.
 import { CHANNEL, topicFiles, topicHistory, uiFrameTicket } from '../../api/endpoints/chat'
@@ -29,7 +29,7 @@ export interface SerializeOptions {
     title?: string
     /** FR-007: the author's display name, present only when they chose to show it. */
     author?: string
-    /** Activity trail on or off. Default off (FR-009). */
+    /** Activity trail on or off. Default off. */
     includeTrail?: boolean
     /** FR-023: leave every picture and sound out, so the share is smaller. Default off. */
     skipMedia?: boolean
@@ -41,7 +41,7 @@ export interface SerializeOptions {
     generator?: string
     media?: MediaDeps
     /**
-     * How a page's document is read for a `page` part (spec 063). Left out, the endpoint is used;
+     * How a page's document is read for a `page` part. Left out, the endpoint is used;
      * tests pass a function of their own so no network is involved. `null` means it could not be read.
      */
     pageHtml?: PageHtmlFetcher
@@ -250,7 +250,7 @@ export async function serializeEntries(allEntries: readonly ChatMessage[], opts:
         ;(turn.trail ??= []).push(t)
     }
     const placeholders = media.left
-    // Every left-out picture counts, whether it was left out on its own or because the person asked for none (FR-023).
+    // Every left-out picture counts, whether it was left out on its own or because the person asked for none.
     counts.media = placeholders.length
 
     // Ids in order, and the 5,000 turn cap as a refusal rather than a silent cut.
@@ -321,7 +321,7 @@ function cleanAnswer(v: string | string[] | boolean, counts: Removals): string |
 }
 
 /**
- * One page the agent drew (spec 063) as a `page` part: the document as the frame served it, its own
+ * One page the agent drew as a `page` part: the document as the frame served it, its own
  * stylesheet and runtime inlined, so the copy runs with no server. Earlier versions never reach here.
  */
 async function pagePart(turn: Turn, page: NonNullable<ChatMessage['content']['UiPage']>, opts: SerializeOptions, counts: Removals) {
@@ -339,7 +339,7 @@ async function pagePart(turn: Turn, page: NonNullable<ChatMessage['content']['Ui
         turn.parts.push({ kind: 'placeholder', reason: 'missing', label: cleanText(`${name} could not be included`, counts) })
         return
     }
-    // A page's text is cleaned like any other (FR-011): a key written into its script is a key.
+    // A page's text is cleaned like any other: a key written into its script is a key.
     const cleaned = cleanText(html, counts)
     if (byteLength(cleaned) > SHARE_LIMITS.pageBytes) {
         turn.parts.push({ kind: 'placeholder', reason: 'oversized', label: cleanText(`${name} (too large to include)`, counts) })

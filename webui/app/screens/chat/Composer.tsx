@@ -57,8 +57,8 @@ type Props = {
     sttEnabled: boolean
     /** The agent has Text-to-Speech, so "Ask for a spoken reply" is offered. */
     ttsEnabled: boolean
-    /** Starts a live voice call (spec 055): Send shows the voice icon while nothing is typed. */
-    /** A live voice call's row, drawn above the text (spec 055). */
+    /** Starts a live voice call: Send shows the voice icon while nothing is typed. */
+    /** A live voice call's row, drawn above the text. */
     call?: ReactNode
     onTalk?: () => void
     busy: boolean
@@ -80,7 +80,7 @@ type Props = {
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
     onSideChat?: (question: string) => void
-    /** The project chat this composer is in (spec 041): its saved mode and id. */
+    /** The project chat this composer is in: its saved mode and id. */
     project?: { id: string; mode: ProjectMode; shell?: boolean }
     onModeChange?: (mode: ProjectMode) => void
     topicId?: string
@@ -178,7 +178,7 @@ export function Composer({
         return () => clearTimeout(timer)
     }, [value, project, agentId, topicId])
 
-    // `[[` suggestions (specs/066): the cached index filtered as the person types, refreshed
+    // `[[` suggestions: the cached index filtered as the person types, refreshed
     // when the menu opens; a kind prefix with no local match falls back to the server's
     // search, debounced the same way.
     useEffect(() => {
@@ -257,7 +257,7 @@ export function Composer({
 
     useEffect(() => {
         let alive = true
-        // A project chat also offers the skills its own folder carries (spec 041 FR-035), read from
+        // A project chat also offers the skills its own folder carries, read from
         // the worktree when the chat is bound to one — so the menu follows the branch. The project
         // copy wins a slug, exactly as `use_skill` resolves it.
         const mine = api.get<{ name: string; description: string }[]>(

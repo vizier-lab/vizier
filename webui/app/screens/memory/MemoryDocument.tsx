@@ -189,7 +189,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     const at = history.find((r) => r.seq === shown)
     const text = rev !== null ? (old?.seq === rev ? old.content : null) : (doc?.content ?? null)
 
-    // Entity wiki links in the document (specs/066): settled against the agent's index the
+    // Entity wiki links in the document: settled against the agent's index the
     // same way the conversation settles its own, so both surfaces read the same reference.
     const linkTargetsLoaded = useLinkTargets((s) => s.loaded[agentId])
     const refreshLinkTargets = useLinkTargets((s) => s.refresh)
@@ -395,7 +395,7 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
     const [saving, setSaving] = useState(false)
     const [stale, setStale] = useState<ReturnType<typeof pendingDraft>>(null)
     // The revision this edit started from. Sent with the save so a concurrent edit is refused
-    // rather than silently overwritten (FR-028).
+    // rather than silently overwritten.
     const [baseSeq, setBaseSeq] = useState<number | undefined>(undefined)
     const [conflict, setConflict] = useState<{ content: string; seq: number } | null>(null)
 

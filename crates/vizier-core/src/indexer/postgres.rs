@@ -1,4 +1,4 @@
-//! Passage vectors on PostgreSQL with the `vector` extension (spec 045, research R6): one table
+//! Passage vectors on PostgreSQL with the `vector` extension: one table
 //! per vector width (`document_index_d<N>`), cosine distance through an HNSW index. Vectors cross
 //! the wire as the extension's text form (`'[x,y,…]'`), so no client-side vector type is needed.
 

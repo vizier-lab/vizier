@@ -66,9 +66,9 @@ impl VizierModel {
     /// A completion, retried on transient failures, that gives up at `deadline`: the turn's
     /// `prompt_timeout`, which otherwise only applies between completions (#41).
     ///
-    /// An answered call is recorded off the call's path (R2): a failed write is logged and never
+    /// An answered call is recorded off the call's path: a failed write is logged and never
     /// delays or fails the call. `RetryingModel` returns only the answered attempt, so a retried
-    /// call is recorded once (FR-005); a call that errors is not recorded at all.
+    /// call is recorded once; a call that errors is not recorded at all.
     pub async fn complete_until(
         &self,
         req: CompletionRequest,

@@ -177,7 +177,7 @@ fn is_binary(path: &Path) -> bool {
 pub struct Discovered {
     /// Every skill, one entry per slug, highest precedence first.
     pub skills: Vec<ScopedSkill>,
-    /// Folders that could not be read. Reported, never silently dropped (FR-039).
+    /// Folders that could not be read. Reported, never silently dropped.
     pub skipped: Vec<Skipped>,
 }
 

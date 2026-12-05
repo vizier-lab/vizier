@@ -1,8 +1,8 @@
 //! The SSO portal half of the flow: the accounts and roles the signed-in identity may use, and
-//! the role credentials they resolve to (`contracts/bedrock-sso-wire.md` §4).
+//! the role credentials they resolve to.
 //!
 //! Accounts and roles populate the pickers, so a person chooses from what AWS actually assigned
-//! them. A typed value is offered **only** when the portal listed nothing at all (FR-007) — that
+//! them. A typed value is offered **only** when the portal listed nothing at all — that
 //! is what [`DiscoveredAccounts::free_text`] / [`DiscoveredRoles::free_text`] say, and they say it
 //! once, here, rather than leaving each caller to treat an empty list as permission to type.
 //!
@@ -36,7 +36,7 @@ pub struct SsoRole {
 /// What the account picker may offer: the portal's list, and whether a typed value is allowed.
 ///
 /// `free_text` is true **only** when the list is empty — a non-empty list is the authority, so a
-/// person cannot save an account AWS did not assign (FR-007).
+/// person cannot save an account AWS did not assign.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredAccounts {
     pub accounts: Vec<SsoAccount>,
@@ -295,7 +295,7 @@ struct CredentialsBody {
     access_key_id: String,
     secret_access_key: String,
     session_token: String,
-    /// Epoch milliseconds (§4).
+    /// Epoch milliseconds.
     expiration: i64,
 }
 

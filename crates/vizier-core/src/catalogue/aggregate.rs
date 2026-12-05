@@ -1,4 +1,4 @@
-//! The aggregate (spec 068, `contracts/catalogue-source.md` §4–5): facts merged across sources
+//! The aggregate: facts merged across sources
 //! once per swap, and prices answered on demand by walking the sources in authority order.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -11,7 +11,7 @@ use crate::config::provider::ProviderId;
 use crate::llm::dialect::DialectKind;
 use crate::schema::usage::UsageKind;
 
-/// How a provider is billed: asked before any source (research R7).
+/// How a provider is billed: asked before any source.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Billing {
     #[default]
@@ -22,7 +22,7 @@ pub enum Billing {
     Subscription,
 }
 
-/// Up to this many disagreeing prices are kept (FR-006).
+/// Up to this many disagreeing prices are kept.
 const MAX_ALTERNATIVES: usize = 3;
 
 fn fill<T: Clone>(into: &mut Option<T>, from: &Option<T>) {
@@ -259,7 +259,7 @@ pub fn price(ctx: &WalkContext<'_>, provider: &ProviderId, q: &Query<'_>) -> Pri
     borrow(ctx, provider, q).unwrap_or_else(PriceAnswer::none)
 }
 
-/// The last resort (FR-016): the same id's price at another metered provider, its maker first,
+/// The last resort: the same id's price at another metered provider, its maker first,
 /// then a provider of the preferred dialect, then provider id order. Never recursive.
 fn borrow(ctx: &WalkContext<'_>, provider: &ProviderId, q: &Query<'_>) -> Option<PriceAnswer> {
     let prefer = q

@@ -64,7 +64,7 @@ fn millis(t: Timestamp) -> i64 {
 }
 
 /// Delete a conversation's question sets and sensitive asks, on a connection the caller already
-/// holds (`delete_session`). Reference-only: nothing else points at them (FR-064).
+/// holds (`delete_session`). Reference-only: nothing else points at them.
 pub(super) fn delete_session(
     conn: &crate::storage::sql::Connection,
     agent_id: &str,
@@ -354,7 +354,7 @@ impl crate::storage::question::SensitiveAskStorage for SqlStorage {
             )?;
         }
         // Only an open ask changes: a late submission after a timeout, or a second tab's answer,
-        // finds nothing to update (FR-049).
+        // finds nothing to update.
         let changed = tx.execute(
             "UPDATE sensitive_ask SET state = ?1, closed_at = ?2
               WHERE ask_id = ?3 AND state = 'open'",
@@ -526,7 +526,7 @@ mod tests {
     }
 
     /// The claim is the one place a race is decided: two submissions of one set, exactly one wins
-    /// and the loser is told the set is closed (FR-017, SC-010).
+    /// and the loser is told the set is closed.
     #[tokio::test]
     async fn two_submissions_of_one_set_leave_exactly_one_winner() {
         let (storage, _dir) = setup();
@@ -555,7 +555,7 @@ mod tests {
     }
 
     /// A set belongs to its conversation: another conversation's session cannot claim it, which is
-    /// the storage half of "no answer from someone who cannot access the conversation" (FR-018).
+    /// the storage half of "no answer from someone who cannot access the conversation".
     #[tokio::test]
     async fn a_set_cannot_be_claimed_from_another_conversation() {
         let (storage, _dir) = setup();
@@ -581,7 +581,7 @@ mod tests {
         );
     }
 
-    /// An id that names no set claims nothing and writes nothing (FR-017, T015).
+    /// An id that names no set claims nothing and writes nothing.
     #[tokio::test]
     async fn an_unknown_set_id_is_refused() {
         let (storage, _dir) = setup();
@@ -595,8 +595,7 @@ mod tests {
         assert!(storage.get_question_set("nope").await.unwrap().is_none());
     }
 
-    /// A dismissal closes the set with no answers, and an answered set cannot then be declined
-    /// (FR-014, FR-017).
+    /// A dismissal closes the set with no answers, and an answered set cannot then be declined.
     #[tokio::test]
     async fn a_dismissal_closes_the_set_without_answers() {
         let (storage, _dir) = setup();
@@ -627,7 +626,7 @@ mod tests {
     }
 
     /// A set asked before a restart is still answerable afterwards, because everything a control
-    /// needs is in the row — not in the process (FR-025, SC-011).
+    /// needs is in the row — not in the process.
     #[tokio::test]
     async fn a_pending_set_is_found_by_its_short_id_and_survives_a_rebuild() {
         let (storage, _dir) = setup();
@@ -670,8 +669,8 @@ mod tests {
         assert!(storage.create_question_set(&second).await.is_err());
     }
 
-    /// A script that fails after asking takes its set with it: it must not stay answerable
-    /// (FR-010). A set already answered keeps its answer.
+    /// A script that fails after asking takes its set with it: it must not stay answerable.
+    /// A set already answered keeps its answer.
     #[tokio::test]
     async fn withdrawing_takes_an_unanswered_set_away() {
         let (storage, _dir) = setup();
@@ -734,7 +733,7 @@ mod tests {
     }
 
     /// Where the platform posted a set is remembered, so it can be edited or stripped when the
-    /// set closes (FR-024).
+    /// set closes.
     #[tokio::test]
     async fn controls_are_stored_with_the_set() {
         let (storage, _dir) = setup();
@@ -761,7 +760,7 @@ mod tests {
     }
 
     /// A conversation's sets and asks go with the conversation, and an agent's with the agent;
-    /// another conversation's are left alone (FR-064).
+    /// another conversation's are left alone.
     #[test]
     fn sets_and_asks_are_deleted_with_their_conversation_and_agent() {
         use crate::storage::question::SensitiveAskStorage;
@@ -819,7 +818,7 @@ mod tests {
 
     /// A pending card is still there, still pending and still answerable after the process that
     /// asked has gone and a new one opens the same database; and a history entry written while it
-    /// was pending reads back with the state the table now holds (FR-016, FR-025).
+    /// was pending reads back with the state the table now holds.
     #[tokio::test]
     async fn a_pending_set_and_its_card_survive_a_restart() {
         use crate::schema::SessionHistory;

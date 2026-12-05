@@ -1,4 +1,4 @@
-//! Who may be woken, and whose conversation it is (spec 067 research D9, D10).
+//! Who may be woken, and whose conversation it is.
 //!
 //! A wake starts a turn in a conversation of the **calling** agent: the agent that wakes is
 //! the agent that is woken, so neither tool names an agent and the model never has to reason
@@ -15,12 +15,12 @@ use crate::consultations::access::Consulter;
 use crate::schema::VizierChannelId;
 use crate::storage::VizierStorage;
 
-/// Whether the session tools are offered in this turn (FR-018, research D10): not in a dream,
+/// Whether the session tools are offered in this turn: not in a dream,
 /// not inside a subagent worker, and not in a Discord or Telegram conversation or anything
 /// started from one.
 ///
-/// A scheduled run **is** offered them: a job's work belongs in the person's own conversation
-/// (FR-026), and the agent's owner is the person whose access decides there.
+/// A scheduled run **is** offered them: a job's work belongs in the person's own conversation,
+/// and the agent's owner is the person whose access decides there.
 pub fn may_wake(ctx: &ToolContext) -> bool {
     ctx.subagent_depth == 0
         && !matches!(
@@ -30,19 +30,18 @@ pub fn may_wake(ctx: &ToolContext) -> bool {
         && ctx.session.1.platform().is_none()
 }
 
-/// Why a wake was refused, as data the agent can act on (FR-024).
+/// Why a wake was refused, as data the agent can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// The address is not one the system knows.
     UnknownChannel,
-    /// The conversation belongs to the system's own machinery, which owns it (FR-015).
+    /// The conversation belongs to the system's own machinery, which owns it.
     NotWakeable(String),
-    /// No person whose access could decide: an agent without an owner, outside a person's chat
-    /// (FR-018).
+    /// No person whose access could decide: an agent without an owner, outside a person's chat.
     NoOwner,
-    /// The conversation belongs to somebody else (FR-017).
+    /// The conversation belongs to somebody else.
     OtherPerson(String),
-    /// The hop limit is reached (FR-020).
+    /// The hop limit is reached.
     TooDeep,
     /// The call itself was malformed: an empty instruction, or a channel that has topics and
     /// was given none.
@@ -82,7 +81,7 @@ impl Refusal {
 /// permission is felt at once).
 ///
 /// It is the consultation module's own resolution — the one existing helper that answers "whose
-/// access decides in this turn" — so there is one rule for that, not two (research D9).
+/// access decides in this turn" — so there is one rule for that, not two.
 pub async fn person(
     storage: &VizierStorage,
     ctx: &ToolContext,
@@ -96,7 +95,7 @@ pub async fn person(
     }
 }
 
-/// Whether a target conversation belongs to the person this turn is working for (FR-017).
+/// Whether a target conversation belongs to the person this turn is working for.
 ///
 /// A Discord or Telegram conversation has no person of its own — the platform identity is
 /// self-declared — so it belongs to nobody and is not refused here.

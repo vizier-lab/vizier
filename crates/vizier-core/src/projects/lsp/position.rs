@@ -1,6 +1,6 @@
 //! Positions and locations: the agent speaks 1-based lines and Unicode-scalar columns, a server
-//! speaks 0-based lines and `utf-8` or `utf-16` offsets (R15), and a result never carries an
-//! absolute host path (FR-022).
+//! speaks 0-based lines and `utf-8` or `utf-16` offsets, and a result never carries an
+//! absolute host path.
 
 use std::path::{Path, PathBuf};
 

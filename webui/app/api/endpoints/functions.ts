@@ -1,7 +1,7 @@
 import type { RevisionDiff } from '../../lib/revisions'
 import { api } from '../client'
 
-// An agent's functions: the tools it saved from its own scripts (spec 061). The server calls them
+// An agent's functions: the tools it saved from its own scripts. The server calls them
 // custom tools; people see them as functions. People inspect, edit and govern them; only the
 // agent creates them, so there is no create call.
 

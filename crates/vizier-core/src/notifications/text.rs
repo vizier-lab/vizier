@@ -67,7 +67,7 @@ pub fn dream(entries: u64) -> String {
     }
 }
 
-/// A detached script reached a final state (spec 058). A cancelled one says nothing: the agent
+/// A detached script reached a final state. A cancelled one says nothing: the agent
 /// cancelled it and is told so in its own turn.
 pub fn background_work(
     intent: &str,

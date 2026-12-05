@@ -31,15 +31,15 @@ use crate::{
     },
 };
 
-/// How one memory write is judged against the size limits
-/// (specs/043-unify-core-and-memory). Carried as one struct rather than three positional
+/// How one memory write is judged against the size limits.
+/// Carried as one struct rather than three positional
 /// arguments, and attached to the *single* write path so every caller — the agent's tool, the
-/// HTTP service, a rollback and an import — is judged identically (research Decision 1).
+/// HTTP service, a rollback and an import — is judged identically.
 #[derive(Debug, Clone)]
 pub struct WritePolicy {
     pub limits: MemoryLimits,
     /// Set only by the one-time identity migration, which must never be blocked by a ceiling
-    /// introduced in the same change (FR-025). Skips the ceiling, never the bundle guard.
+    /// introduced in the same change. Skips the ceiling, never the bundle guard.
     pub bypass_cap: bool,
 }
 
@@ -60,7 +60,7 @@ impl WritePolicy {
     }
 
     /// The limits that apply to one address: the identity document is paid for on every turn,
-    /// so it is held to a tighter pair (FR-023). Selected by address, not by a second config
+    /// so it is held to a tighter pair. Selected by address, not by a second config
     /// field, so the two can never disagree (data-model rule 8).
     pub fn limits_for(&self, bundle: &str, path: &str) -> MemoryLimits {
         if is_identity_address(bundle, path) {
@@ -72,8 +72,8 @@ impl WritePolicy {
 }
 
 /// What a successful write leaves to report, beyond the document itself: a non-error warning
-/// when the content is over the soft limit (FR-019, research Decision 4). Never merged into the
-/// success message, so an agent cannot read the write as a failure and retry it (FR-020).
+/// when the content is over the soft limit. Never merged into the
+/// success message, so an agent cannot read the write as a failure and retry it.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct WriteWarning {
     pub bytes: usize,
@@ -102,7 +102,7 @@ pub struct WrittenMemory {
 
 /// The shared implementation behind `impl MemoryStorage for SqlStorage`: bundle/concept
 /// document read+write, link resolution, and the memory graph. A document is one `memory_node`
-/// row (its body in `content`), its links are `memory_edge` rows (specs/070-memory-in-database).
+/// row (its body in `content`), its links are `memory_edge` rows.
 pub struct BundleMemoryStore {
     conn: SqlStore,
 }
@@ -149,7 +149,7 @@ fn leaf_of(path: &str) -> String {
     path.rsplit('/').next().unwrap_or(path).to_string()
 }
 
-/// Same-bundle links: ordinary markdown relative links (FR-004). `[label](path/to/concept.md)`
+/// Same-bundle links: ordinary markdown relative links. `[label]`
 /// and `[label](path/to/concept)` (agents frequently forget the extension) are treated
 /// identically — every concept document is always a `.md` file by construction, so there's no
 /// ambiguity in filling it in. A link to something else entirely (a URL, a `mailto:`, a bare
@@ -184,7 +184,7 @@ fn same_bundle_link_target(href: &str) -> Option<String> {
     Some(normalize_path(path_only) + ".md")
 }
 
-/// Cross-bundle wikilinks: `[[bundle/slug]]` or bare `[[bundle]]` (FR-013). Entity wiki
+/// Cross-bundle wikilinks: `[[bundle/slug]]` or bare `[[bundle]]`. Entity wiki
 /// links of the WebUI's `[[kind:name]]` grammar (spec 066 — `artifact:`, `function:`,
 /// `skill:`, `task:`) are not memory references, so they are skipped here rather than
 /// classified as bundle references; nothing in a bundle name can collide because the
@@ -288,8 +288,8 @@ fn read_time(text: &str) -> Timestamp {
         .unwrap_or_else(|_| crate::time::now())
 }
 
-/// The refusal for content above the ceiling (FR-018). The first token is the stable marker
-/// `memory too large:`, which the service maps to 422 (research Decision 5); the rest names the
+/// The refusal for content above the ceiling. The first token is the stable marker
+/// `memory too large:`, which the service maps to 422; the rest names the
 /// actual size, the ceiling, the overage and a concrete split pattern. It deliberately does not
 /// choose the seam — which subject moves out is the agent's judgement.
 fn too_large_message(bundle: &str, path: &str, len: usize, limits: &MemoryLimits) -> String {
@@ -330,8 +330,8 @@ impl BundleMemoryStore {
         format!("{agent_id}/{bundle}/{path}")
     }
 
-    /// The key a single passage is indexed under: the document key plus `#{ordinal}`
-    /// (research Decision 2). Unambiguous because document paths carry no extension and no `#`.
+    /// The key a single passage is indexed under: the document key plus `#{ordinal}`.
+    /// Unambiguous because document paths carry no extension and no `#`.
     fn passage_indexer_key(agent_id: &str, bundle: &str, path: &str, ordinal: usize) -> String {
         format!("{agent_id}/{bundle}/{path}#{ordinal}")
     }
@@ -356,11 +356,11 @@ impl BundleMemoryStore {
         }
     }
 
-    // ---- passages (specs/009-memory-semantic-chunking) ----
+    // ---- passages ----
 
     /// Hash of the document body the stored passages were derived from, repeated on every row of
     /// that document. Comparing this against the live body is how drift is detected, rather than
-    /// re-chunking and diffing spans (research Decision 12).
+    /// re-chunking and diffing spans.
     fn content_hash(content: &str) -> String {
         use std::hash::{Hash, Hasher};
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -386,7 +386,7 @@ impl BundleMemoryStore {
     }
 
     /// The stored `content_hash` for a document, or `None` when it has no passages at all — which
-    /// is the marker that it has not been converted yet (FR-040, research Decision 8).
+    /// is the marker that it has not been converted yet.
     fn stored_content_hash(
         &self,
         agent_id: &str,
@@ -426,7 +426,7 @@ impl BundleMemoryStore {
                 .await;
         }
         // A document written before this feature has one row under the unsuffixed key; clearing
-        // it keeps whole-document relevance data from surviving alongside passages (FR-039).
+        // it keeps whole-document relevance data from surviving alongside passages.
         let _ = indexer
             .delete_index("memory".into(), Self::indexer_key(agent_id, bundle, path))
             .await;
@@ -442,9 +442,10 @@ impl BundleMemoryStore {
 
     /// Chunk a document, store its passage coordinates, and index every passage in one batch.
     ///
-    /// Replaces whatever was there before (FR-033). Returns the number of passages written.
+    /// Replaces whatever was there before. Returns the number of passages written.
     /// Errors are the caller's to swallow — FR-036 requires that a failure here never fails the
     /// save, and every caller logs rather than propagates.
+    #[allow(clippy::too_many_arguments)]
     async fn write_passages(
         &self,
         agent_id: &str,
@@ -495,7 +496,7 @@ impl BundleMemoryStore {
 
         // Each passage is embedded with its document's title, tags and heading breadcrumb ahead
         // of its body, so a query matching only metadata still surfaces the document now that no
-        // whole-document embedding exists to carry it (FR-006, data-model.md §7).
+        // whole-document embedding exists to carry it.
         let entries: Vec<(String, String)> = spans
             .iter()
             .map(|span| {
@@ -517,6 +518,7 @@ impl BundleMemoryStore {
     /// FR-036: a chunking or indexing failure must leave the document readable and the save
     /// successful. Logged, never propagated — the document becomes retrievable at passage level
     /// the next time it is written or the next time reconcile notices it has no rows.
+    #[allow(clippy::too_many_arguments)]
     async fn write_passages_lenient(
         &self,
         agent_id: &str,
@@ -786,7 +788,7 @@ impl BundleMemoryStore {
     /// bundle" from "a different bundle name that happens to look like a path segment," because
     /// both are written with the exact same relative-link syntax. In practice, agents very
     /// commonly write a cross-bundle reference as if the whole memory tree were one shared
-    /// filesystem — `[label](books/great-gatsby.md)` from *inside* a different bundle, meaning
+    /// filesystem — `[label]` from *inside* a different bundle, meaning
     /// "the `great-gatsby` concept in the `books` bundle," not "the nested path
     /// `books/great-gatsby` inside my own bundle." Resolve with existence checks: try the
     /// literal classification first (never overridden if it actually resolves, so a real nested
@@ -918,14 +920,14 @@ impl BundleMemoryStore {
     }
 
     /// Bring a bundle's passages back in step with its documents, rebuilding only what actually
-    /// needs it (FR-037, FR-038).
+    /// needs it.
     ///
     /// Two conditions call for a rebuild, and both are answered without an embedder and without
     /// re-chunking: a document with **no** passage rows has never been converted, and a document
     /// whose stored `content_hash` differs from its body has drifted — saved while indexing was
     /// failing, or written by a release that predates passages. Comparing one hash answers the
     /// real question in one step; re-deriving spans to diff them would be strictly more
-    /// expensive and would rebuild nothing extra (research Decision 12).
+    /// expensive and would rebuild nothing extra.
     ///
     /// Returns `(converted, failed)`. Never returns `Err` for a single document's failure — one
     /// bad document must not stop the scan.
@@ -1009,7 +1011,7 @@ impl BundleMemoryStore {
     }
 
     /// `reconcile_passages` across every bundle the agent has. This is what the per-agent
-    /// conversion task at spawn calls (FR-038).
+    /// conversion task at spawn calls.
     pub async fn reconcile_all_passages(
         &self,
         agent_id: &str,
@@ -1037,7 +1039,7 @@ impl BundleMemoryStore {
                 }
             }
             // Yield between bundles so a large corpus cannot monopolise the runtime while the
-            // agent is serving requests (FR-040).
+            // agent is serving requests.
             tokio::task::yield_now().await;
         }
         Ok((converted, failed))
@@ -1224,7 +1226,7 @@ impl BundleMemoryStore {
                      '{path}' cannot be written there"
                 ));
             }
-            // This (bundle, path) collision check (FR-011) is also what keeps a new concept from
+            // This (bundle, path) collision check is also what keeps a new concept from
             // silently clobbering one that already holds the address.
             if existing.is_some() && create_only {
                 return Err(anyhow!(
@@ -1235,7 +1237,7 @@ impl BundleMemoryStore {
             // The ceiling applies before anything is written, so a refusal cannot leave a partial
             // document, replaced passages or a revision (contract rule 7, SC-009).
             // Grandfathering: a document already above the ceiling accepts a write that brings it
-            // closer, which is how a legacy over-cap memory ever gets fixed (FR-019, FR-021).
+            // closer, which is how a legacy over-cap memory ever gets fixed.
             if !policy.bypass_cap && memory_limits.exceeds_cap(content.len()) {
                 let stored_len = existing.as_ref().map(|m| m.content.len()).unwrap_or(0);
                 if !(stored_len > memory_limits.content_cap && content.len() < stored_len) {
@@ -1295,10 +1297,10 @@ impl BundleMemoryStore {
             (frontmatter, warning)
         };
 
-        // Passages replace the whole-document index entry entirely (FR-033, FR-039): the old
+        // Passages replace the whole-document index entry entirely: the old
         // rows and their vectors go, the new ones are inserted, and the batch is indexed in one
         // embedding call. It runs after the commit, and a failure here is logged and swallowed —
-        // the document is saved and must stay readable (FR-036).
+        // the document is saved and must stay readable.
         self.write_passages_lenient(
             &agent_id, &bundle, &path, &title, &tags, &content, limits, indexer,
         )
@@ -1311,7 +1313,7 @@ impl BundleMemoryStore {
     }
 
     /// Seed the identity document at `core/soul` from whatever the agent had before this
-    /// change (specs/043-unify-core-and-memory, FR-002/FR-003/FR-025).
+    /// change.
     ///
     /// Order: the document already exists → nothing to do; else the legacy `agent_core` row;
     /// else the embedded template. The content is carried **verbatim**, with one provenance
@@ -1381,7 +1383,7 @@ impl BundleMemoryStore {
     /// that order. The over-fetch is forced by two existing behaviours: the vec0 query applies its
     /// `LIMIT` *before* the threshold filter runs in Rust, and one long document can now occupy
     /// many of the fetched rows. Capping before merging would count passages that are about to
-    /// become one result, which is why the merge comes second (research Decision 7).
+    /// become one result, which is why the merge comes second.
     #[allow(clippy::too_many_arguments)]
     pub async fn query_memory(
         &self,
@@ -1411,11 +1413,10 @@ impl BundleMemoryStore {
             if hit_agent != agent_id {
                 continue;
             }
-            if let Some(want) = &bundle {
-                if &hit_bundle != want {
+            if let Some(want) = &bundle
+                && &hit_bundle != want {
                     continue;
                 }
-            }
             let doc_key = format!("{hit_bundle}\u{0}{hit_path}");
             match by_document.iter_mut().find(|(k, _)| *k == doc_key) {
                 Some((_, ords)) => ords.push(PassageHit {
@@ -1447,8 +1448,8 @@ impl BundleMemoryStore {
                 continue;
             };
 
-            // Best score first, then cap how much of the result set this one document may take
-            // (FR-012). Ordinals are deduplicated on the way, since the same passage can arrive
+            // Best score first, then cap how much of the result set this one document may take.
+            // Ordinals are deduplicated on the way, since the same passage can arrive
             // twice when both a passage key and a legacy document key matched.
             ordinals.sort_by(|a, b| {
                 b.score
@@ -1467,7 +1468,7 @@ impl BundleMemoryStore {
                 limits,
             );
 
-            // Merge consecutive ordinals of this document into one result (FR-011), applied after
+            // Merge consecutive ordinals of this document into one result, applied after
             // the cap. A merged result spans the first passage's start to the last one's end and
             // keeps the best score of the group.
             let mut kept: Vec<(usize, f64)> = ordinals
@@ -1499,8 +1500,8 @@ impl BundleMemoryStore {
                     continue;
                 };
                 let last = spans.iter().find(|s| s.ordinal == end).unwrap_or(first);
-                // Slice out of the document body already read above — no passage text is stored
-                // (research Decision 3). The bounds are clamped and nudged onto character
+                // Slice out of the document body already read above — no passage text is stored.
+                // The bounds are clamped and nudged onto character
                 // boundaries because a vector can lag behind the latest write, and slicing
                 // mid-character would panic.
                 let text = slice_passage(&memory.content, first.char_start, last.char_end);
@@ -1532,7 +1533,7 @@ impl BundleMemoryStore {
 
     /// The spans a search slices a document by: the stored ones while they match its body,
     /// otherwise spans derived on the spot. A search writes nothing: `reconcile_passages`, run
-    /// at agent start, rebuilds missing or drifted rows and their vectors (FR-037).
+    /// at agent start, rebuilds missing or drifted rows and their vectors.
     fn passage_spans_for(
         &self,
         agent_id: &str,
@@ -1609,11 +1610,10 @@ impl BundleMemoryStore {
         let mut filtered: Vec<Memory> = all
             .into_iter()
             .filter(|m| {
-                if let Some(tags) = &params.tags {
-                    if !tags.is_empty() && !tags.iter().any(|t| m.tags.contains(t)) {
+                if let Some(tags) = &params.tags
+                    && !tags.is_empty() && !tags.iter().any(|t| m.tags.contains(t)) {
                         return false;
                     }
-                }
                 true
             })
             .collect();
@@ -1713,28 +1713,23 @@ impl BundleMemoryStore {
                         if let Ok(Some(memory)) = self
                             .get_memory_detail(agent_id.clone(), Some(edge.bundle.clone()), n.path)
                             .await
-                        {
-                            if seen.insert((memory.bundle.clone(), memory.slug.clone())) {
+                            && seen.insert((memory.bundle.clone(), memory.slug.clone())) {
                                 result.push(memory);
                             }
-                        }
                     }
                 }
                 _ => {
-                    if let Some(target_path) = edge.path {
-                        if let Ok(Some(memory)) = self
+                    if let Some(target_path) = edge.path
+                        && let Ok(Some(memory)) = self
                             .get_memory_detail(
                                 agent_id.clone(),
                                 Some(edge.bundle.clone()),
                                 target_path,
                             )
                             .await
-                        {
-                            if seen.insert((memory.bundle.clone(), memory.slug.clone())) {
+                            && seen.insert((memory.bundle.clone(), memory.slug.clone())) {
                                 result.push(memory);
                             }
-                        }
-                    }
                 }
             }
         }
@@ -1762,11 +1757,9 @@ impl BundleMemoryStore {
             if let Ok(Some(memory)) = self
                 .get_memory_detail(agent_id.clone(), Some(edge.bundle.clone()), edge.path)
                 .await
-            {
-                if seen.insert((memory.bundle.clone(), memory.slug.clone())) {
+                && seen.insert((memory.bundle.clone(), memory.slug.clone())) {
                     result.push(memory);
                 }
-            }
         }
 
         Ok(result)
@@ -1978,8 +1971,8 @@ impl BundleMemoryStore {
             tx.commit()?;
         }
 
-        // Clears the passage rows and every one of their index entries, by stored ordinal
-        // (FR-034). `clear_passages` also removes the legacy unsuffixed document key, so this is
+        // Clears the passage rows and every one of their index entries, by stored ordinal.
+        // `clear_passages` also removes the legacy unsuffixed document key, so this is
         // the whole of the index cleanup for a deleted memory.
         if let Err(e) = self
             .clear_passages(&agent_id, &bundle, &path, indexer)
@@ -2281,7 +2274,7 @@ impl BundleMemoryStore {
 
             match written {
                 Some((fm, content)) => {
-                    // Every imported document gets passages with no extra manual step (FR-035).
+                    // Every imported document gets passages with no extra manual step.
                     self.write_passages_lenient(
                         &agent_id, &bundle, &path, &fm.title, &fm.tags, &content, limits, indexer,
                     )
@@ -2301,7 +2294,7 @@ impl BundleMemoryStore {
         Ok(report)
     }
 
-    // ---- version history (specs/006-memory-version-history) ----
+    // ---- version history ----
 
     fn revision_summary(row: &MemoryRevisionRow, latest_seq: i64) -> MemoryRevisionSummary {
         MemoryRevisionSummary {
@@ -2326,7 +2319,7 @@ impl BundleMemoryStore {
     ) -> Result<PaginatedMemoryRevisions> {
         let bundle = bundle.unwrap_or_else(default_bundle);
         let path = normalize_path(&path);
-        // A document that pre-dates history gets its baseline on first listing (FR-018).
+        // A document that pre-dates history gets its baseline on first listing.
         let conn = self.conn.lock()?;
         let current = Self::load_document(&conn, &agent_id, &bundle, &path)?
             .as_ref()
@@ -2532,7 +2525,7 @@ impl BundleMemoryStore {
         tx.commit()?;
         // Deliberately **not** indexed here. This runs from `dependencies.rs`, where every other
         // migration lives but no embedder does — its callers pass `NoopIndexer`, so an index call
-        // would silently no-op (research Decision 8). Leaving the document with zero
+        // would silently no-op. Leaving the document with zero
         // `memory_passage` rows is exactly the marker the per-agent conversion task at spawn looks
         // for, so the document is picked up there, by that agent's own real indexer.
         let _ = indexer;
@@ -2888,7 +2881,7 @@ mod tests {
 
     /// Real-world failure mode: an agent writes a cross-bundle reference using ordinary
     /// same-bundle relative-link syntax, treating the whole memory tree as one shared
-    /// filesystem — `[label](books/great-gatsby.md)` from *inside* the `authors` bundle,
+    /// filesystem — `[label]` from *inside* the `authors` bundle,
     /// meaning "the `great-gatsby` concept in the `books` bundle." Since that literal nested
     /// path doesn't exist within `authors`, but `books` is a real bundle containing a concept
     /// at that path, it should resolve there instead of staying permanently broken.
@@ -3240,7 +3233,7 @@ mod tests {
         assert!(!bundles.iter().any(|b| b.name == "andy"));
     }
 
-    // ---- version history (specs/006-memory-version-history) ----
+    // ---- version history ----
 
     async fn write_note(
         store: &BundleMemoryStore,
@@ -3294,7 +3287,7 @@ mod tests {
 
         write_note(&store, &indexer, "Note", "v1", vec![], &agent).await;
         write_note(&store, &indexer, "Note", "v2", vec![], &user).await;
-        // identical content, title and tags: no new revision (FR-003)
+        // identical content, title and tags: no new revision
         write_note(&store, &indexer, "Note", "v2", vec![], &user).await;
         // a tag-only change is a real change
         write_note(&store, &indexer, "Note", "v2", vec!["t".into()], &agent).await;
@@ -3745,7 +3738,7 @@ mod tests {
     }
 
     /// Conversion is resumable because absence of rows is the only progress marker: a document that
-    /// already has passages is skipped, and one that has none is converted (FR-040).
+    /// already has passages is skipped, and one that has none is converted.
     #[tokio::test]
     async fn reconcile_converts_only_what_needs_it_and_rebuilds_on_drift() {
         let (store, indexer, _recorder) = setup_recording();
@@ -3777,7 +3770,7 @@ mod tests {
         assert!(!passage_rows(&store, "note").is_empty());
 
         // Drift: the stored hash no longer matches the body, which is what a save while indexing
-        // was failing looks like. Detected by hash comparison, not by re-deriving spans (research Decision 12).
+        // was failing looks like. Detected by hash comparison, not by re-deriving spans.
         {
             let conn = store.conn.lock().unwrap();
             conn.execute("UPDATE memory_passage SET content_hash = 'stale'", [])
@@ -3867,7 +3860,7 @@ mod tests {
         );
     }
 
-    // ---- the reserved bundle and the size limits (specs/043-unify-core-and-memory) ----
+    // ---- the reserved bundle and the size limits ----
 
     /// Default limits, so a test only names the pair it actually cares about.
     fn policy() -> WritePolicy {
@@ -3909,7 +3902,7 @@ mod tests {
     #[tokio::test]
     async fn the_identity_document_is_an_ordinary_round_tripping_memory() {
         // T008: (core, soul) writes, reads back through get_memory_detail, is listed among
-        // the bundles, and is found by a search like any other document (FR-005).
+        // the bundles, and is found by a search like any other document.
         let (store, indexer) = setup();
         write_with(
             &store,
@@ -4465,7 +4458,7 @@ mod tests {
         assert_eq!(warning.limit, 1536);
     }
 
-    // ---- memory in the database (specs/070-memory-in-database) ----
+    // ---- memory in the database ----
 
     /// Every row and revision of the store, for "nothing changed" assertions.
     fn snapshot(store: &BundleMemoryStore) -> Vec<String> {

@@ -1,7 +1,7 @@
-//! The stored Bedrock SSO session: one row per profile, encrypted (spec 044, research D3).
+//! The stored Bedrock SSO session: one row per profile, encrypted.
 //!
 //! The trait exists so the flow in `llm/sso/` depends on a port rather than on `rusqlite`, and
-//! so the compare-and-swap the two-process case needs (FR-014) has exactly one implementation.
+//! so the compare-and-swap the two-process case needs has exactly one implementation.
 
 use anyhow::Result;
 
@@ -13,7 +13,7 @@ pub enum SsoWrite {
     /// The row was written and now carries this revision.
     Written(u64),
     /// Another writer stored a newer revision first; nothing was written. The caller re-reads
-    /// and uses the winner's session (research D5, FR-014).
+    /// and uses the winner's session.
     Conflict,
 }
 
@@ -26,7 +26,7 @@ pub enum SsoWrite {
 #[async_trait::async_trait]
 pub trait SsoSessionStorage {
     /// The session stored for `profile`, decrypted. `Ok(None)` when there is no row; an error
-    /// when a row exists but this workspace key cannot read it (FR-009f) — never a silent
+    /// when a row exists but this workspace key cannot read it — never a silent
     /// `None`, which would report "signed out" for a key problem.
     async fn get_sso_session(&self, profile: &str) -> Result<Option<SsoSessionSecret>>;
 
@@ -42,6 +42,6 @@ pub trait SsoSessionStorage {
     ) -> Result<SsoWrite>;
 
     /// Remove the row for `profile`. Signing out of a connection that is already signed out is
-    /// not an error (FR-009c).
+    /// not an error.
     async fn delete_sso_session(&self, profile: &str) -> Result<()>;
 }

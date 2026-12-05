@@ -1,7 +1,7 @@
 import { api } from '../client'
 
-/** `consultation`: another agent's consultations of this one (spec 064), read-only, for its editors.
- * `app`: a conversation of one of the caller's apps with this agent (spec 072). */
+/** `consultation`: another agent's consultations of this one, read-only, for its editors.
+ * `app`: a conversation of one of the caller's apps with this agent. */
 export type ConversationKind = 'webui' | 'discord' | 'telegram' | 'whatsapp' | 'consultation' | 'app'
 
 export type ConversationItem = {

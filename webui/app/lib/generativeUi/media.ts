@@ -1,4 +1,4 @@
-// Session files by name: how an interface refers to a file of its conversation (research R12).
+// Session files by name: how an interface refers to a file of its conversation.
 // Nothing about a file is stored in the interface but its name; the record, and the address it is
 // served from, are looked up when the interface is drawn.
 import type { SessionFileRecord } from '../../api/frames'

@@ -143,7 +143,7 @@ pub struct ModelsQuery {
     pub all: bool,
     /// What is being picked: `chat` when absent. `embedding` and `image` answer with that
     /// capability's foundation models only and never a saved inference-profile entry, because an
-    /// ARN is a chat model (FR-033a).
+    /// ARN is a chat model.
     pub capability: Option<String>,
 }
 

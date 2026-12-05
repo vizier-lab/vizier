@@ -90,7 +90,7 @@ function NeedsOwner() {
     )
 }
 
-/** Shown instead of the app until the engine is ready (contracts/webui-transport.md). */
+/** Shown instead of the app until the engine is ready. */
 export function Bootstrap({ state }: { state: DesktopState | null }) {
     const shell = transport.desktop
     switch (bootstrapView(state)) {

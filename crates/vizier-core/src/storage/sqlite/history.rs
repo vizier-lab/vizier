@@ -21,7 +21,7 @@ use crate::{
 /// The only insert into `session_history`, shared by `save_session_history` and
 /// `save_checkpoint` so neither can write a row without a `seq`.
 ///
-/// `seq` is assigned by the statement rather than by a caller (FR-001). On SQLite the
+/// `seq` is assigned by the statement rather than by a caller. On SQLite the
 /// read-then-write of `MAX(seq)` is safe because every insert runs under `self.conn.lock()`,
 /// and `idx_sh_seq` makes the maximum an index lookup rather than a scan; on PostgreSQL the
 /// column is an identity.
@@ -35,9 +35,9 @@ fn insert_history_sql(dialect: &dyn sql::Dialect) -> String {
 }
 
 /// Saves one history entry on the caller's transaction: the row, its artifact references and,
-/// in a Workspace, the shared timeline entry, so the three cannot drift (spec 053 R3). The caller
+/// in a Workspace, the shared timeline entry, so the three cannot drift. The caller
 /// checks the fence and commits. `save_session_history` is this in a transaction of its own;
-/// `steer_turns` runs it beside the delete of the message's journal row (spec 062 R2).
+/// `steer_turns` runs it beside the delete of the message's journal row.
 pub(super) fn write_history_entry(
     tx: &sql::Connection,
     session: &VizierSession,
@@ -142,7 +142,7 @@ pub(super) fn parse_history_row((data, seq): (String, Option<i64>)) -> Option<Se
     Some(entry)
 }
 
-/// Fill `available` on every artifact attachment of a page (`specs/035-add-artifacts` §6).
+/// Fill `available` on every artifact attachment of a page.
 /// Read-time only; the stored JSON never carries it. One indexed artifact lookup per
 /// attachment, on the connection the history read already holds. The same lookup gives a
 /// name saved without an extension the artifact's (`schema::artifact::attachment_filename`),
@@ -181,7 +181,7 @@ pub(super) fn fill_artifact_availability(
 }
 
 /// Attach each entry's reactions from `message_reaction`, which is their only home: the
-/// `data` blob never carries them (`specs/013-reaction-awareness/research.md` Decision 1).
+/// `data` blob never carries them.
 /// One query per 500 entries, so a page of history costs one extra indexed lookup.
 pub(super) fn fill_reactions(
     conn: &sql::Connection,
@@ -226,7 +226,7 @@ pub(super) fn fill_reactions(
 }
 
 /// Fill each `ClientToolCall` entry's `outcome` and `state` from `client_tool_call`, their
-/// only home (`specs/019-client-tools` research R8). Costs nothing for a page without calls.
+/// only home. Costs nothing for a page without calls.
 pub(super) fn fill_client_calls(
     conn: &sql::Connection,
     entries: &mut [SessionHistory],
@@ -281,7 +281,7 @@ pub(super) fn fill_client_calls(
 }
 
 /// Fill each `QuestionSet` entry's `state`, `answers` and `answerer` from `question_set`, their
-/// only home (`specs/042-agent-asking-question` research R3). Costs nothing for a page without
+/// only home. Costs nothing for a page without
 /// questions, and is what makes a pending card answerable after a reload or a restart: nothing
 /// about a live set is held in memory.
 pub(super) fn fill_question_sets(
@@ -386,7 +386,7 @@ pub(super) fn fill_ui_pages(conn: &sql::Connection, entries: &mut [SessionHistor
     Ok(())
 }
 
-/// A live voice reply's recording (spec 055): a `Message` reply with a `reply_audio` row reads as
+/// A live voice reply's recording: a `Message` reply with a `reply_audio` row reads as
 /// the `AudioReply` it was heard as, its text as the transcript. The history row itself is never
 /// rewritten, so deleting the recording's row gives the plain reply back.
 pub(super) fn fill_reply_audio(
@@ -746,9 +746,9 @@ impl HistoryStorage for SqlStorage {
             cp_sql.push_str(" AND topic IS NULL");
         }
 
-        if before.is_some() {
+        if let Some(before) = before {
             cp_sql.push_str(&format!(" AND timestamp < ?{}", cp_param_idx));
-            cp_params.push(Box::new(before.unwrap().timestamp_millis()));
+            cp_params.push(Box::new(before.timestamp_millis()));
         }
         cp_sql.push_str(" ORDER BY timestamp DESC, seq DESC LIMIT 1");
 
@@ -1233,8 +1233,8 @@ mod tests {
         assert_eq!(storage.count_session_requests(no_topic).await.unwrap(), 1);
     }
 
-    /// A client tool call reads back with the outcome and state recorded after it was saved
-    /// (specs/019-client-tools R8), and neither is ever written into the blob.
+    /// A client tool call reads back with the outcome and state recorded after it was saved,
+    /// and neither is ever written into the blob.
     #[tokio::test]
     async fn a_client_tool_call_reads_back_with_its_outcome_and_state() {
         use crate::storage::client_call::ClientCallStorage;

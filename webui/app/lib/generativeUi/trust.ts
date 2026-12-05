@@ -1,4 +1,4 @@
-// Whether the action chain now running was started by a person (research R9). Every emitted
+// Whether the action chain now running was started by a person. Every emitted
 // event records it first; `sendMessage` checks it. A timer, a load or a function's result
 // records `false`, so only a real click, key or tap can send a message as the person. The
 // latest emit wins, which fails closed: a tick landing mid-chain refuses the send.

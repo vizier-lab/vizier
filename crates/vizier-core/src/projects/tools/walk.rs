@@ -1,5 +1,5 @@
-//! Gitignore-aware walking shared by the listing, search, glob and `@` suggestion tools
-//! (`specs/041-project-coding-workspace` R5). Hidden files are shown; `.git/` and, from the
+//! Gitignore-aware walking shared by the listing, search, glob and `@` suggestion tools.
+//! Hidden files are shown; `.git/` and, from the
 //! project root, `.vizier/` are always skipped.
 
 use std::path::{Path, PathBuf};

@@ -49,7 +49,7 @@ pub const BEDROCK_POLICY: &str = "{\n  \"Version\": \"2012-10-17\",\n  \"Stateme
 pub const BEDROCK_SSO_POLICY: &str = "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [{\n    \"Effect\": \"Allow\",\n    \"Action\": [\"bedrock:InvokeModel\"],\n    \"Resource\": \"*\"\n  }]\n}";
 
 /// The guide for a provider, if it has one: the static-key guide for `amazon-bedrock`, its own
-/// SSO guide for `amazon-bedrock-sso`, nothing else (FR-001a, FR-038). Each Bedrock id answers
+/// SSO guide for `amazon-bedrock-sso`, nothing else. Each Bedrock id answers
 /// with its own guide — never the other's, never none.
 pub fn for_provider(id: &ProviderId) -> Option<ProviderGuide> {
     if *id == ProviderId::AMAZON_BEDROCK {
@@ -234,7 +234,7 @@ mod tests {
         assert_eq!(sso.links.len(), 4);
         assert!(sso.links.iter().any(|l| l.url.ends_with("#amazon-bedrock-sso")));
 
-        // Neither id reports the other's guide (FR-001a, FR-038).
+        // Neither id reports the other's guide.
         let static_key = for_provider(&ProviderId::AMAZON_BEDROCK).unwrap();
         assert_ne!(static_key.intro, sso.intro);
         assert_ne!(static_key.policy.code, sso.policy.code);
@@ -249,8 +249,7 @@ mod tests {
     }
 
     /// The SSO guide as the contract publishes it (contracts §2): six steps, one policy and four
-    /// links, all as data on the listing, so the generic form renders it with no provider branch
-    /// (FR-012b, FR-038).
+    /// links, all as data on the listing, so the generic form renders it with no provider branch.
     #[test]
     fn the_sso_guide_is_the_published_six_steps_one_policy_and_four_links() {
         let guide = for_provider(&ProviderId::AMAZON_BEDROCK_SSO).expect("the SSO id has a guide");
@@ -278,7 +277,7 @@ mod tests {
         );
 
         // One policy, and it allows bedrock:InvokeModel alone: any listing permission is optional
-        // and is not required for the connection to save or for the test to pass (FR-012b).
+        // and is not required for the connection to save or for the test to pass.
         let policy: serde_json::Value =
             serde_json::from_str(&guide.policy.code).expect("the policy is JSON");
         let statements = policy["Statement"].as_array().expect("a statement list");
@@ -291,7 +290,7 @@ mod tests {
         assert_eq!(statements[0]["Resource"], serde_json::json!("*"));
 
         // Four links: the Identity Center console, model access, the AWS inference-profile docs
-        // and Vizier's own section of the provider documentation (FR-038).
+        // and Vizier's own section of the provider documentation.
         let urls: Vec<&str> = guide.links.iter().map(|link| link.url.as_str()).collect();
         assert_eq!(urls.len(), 4);
         assert!(urls.iter().any(|url| url.contains("singlesignon")), "{urls:?}");

@@ -42,7 +42,7 @@ const NOTIFY_FOCUS_WINDOW: Duration = Duration::from_secs(60);
 
 /// Where a `desktop://navigate` goes, with the two cases that need care: a link that arrives
 /// before the WebUI is listening (cold start via `vizier://`), and a notification whose click
-/// the platform does not report (research R11).
+/// the platform does not report.
 #[derive(Default)]
 pub struct Navigator {
     inner: Mutex<NavState>,

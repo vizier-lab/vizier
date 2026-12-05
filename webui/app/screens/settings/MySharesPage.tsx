@@ -30,8 +30,8 @@ type RowProps = {
 }
 
 /**
- * One share. Without a title the viewer is not in the audience (FR-043) and could not open it, so
- * there is no Open. Downloading the file is the author's alone (FR-036), so only in "My shares".
+ * One share. Without a title the viewer is not in the audience and could not open it, so
+ * there is no Open. Downloading the file is the author's alone, so only in "My shares".
  */
 export function ShareRow({ item, all, onCopy, onDownload, onRevoke }: RowProps) {
     const isRevoked = Boolean(item.revoked_at)
@@ -114,7 +114,7 @@ export function MySharesPage() {
         load(all)
     }, [all, load])
 
-    // The author's own copy of the snapshot as a file (FR-036): read through the same route a visitor uses.
+    // The author's own copy of the snapshot as a file: read through the same route a visitor uses.
     const handleDownload = async (item: ShareListItem) => {
         try {
             const data = await getShare(item.share_id)

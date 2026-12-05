@@ -1,4 +1,4 @@
-//! The authoring tools of `specs/061-agent-custom-tools` (contracts/agent-tools.md §2), category
+//! The authoring tools of `specs/061-agent-custom-tools`, category
 //! `custom_tools`. Every refusal or miss is a `status` result, never an error; the work is done by
 //! [`crate::custom_tools::CustomTools`], the write path people and dreams share.
 

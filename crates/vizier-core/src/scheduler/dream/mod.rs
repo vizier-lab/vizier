@@ -157,13 +157,13 @@ impl DreamScheduler {
     }
 
     /// Whether a frame ends a dream turn: the shared predicate, so a failed extraction is over
-    /// like an answered one and the cycle never waits on a channel that stays open (FR-017).
+    /// like an answered one and the cycle never waits on a channel that stays open.
     fn is_final_response(response: &VizierResponse) -> bool {
         response.ends_turn()
     }
 
-    /// The ended-session explanation a dream turn failed with, when that is what ended it
-    /// (FR-016, FR-017). Every extraction of one cycle uses the same session, so the first one
+    /// The ended-session explanation a dream turn failed with, when that is what ended it.
+    /// Every extraction of one cycle uses the same session, so the first one
     /// that names it is the cycle's answer: continuing would be one failing turn per session and
     /// a consolidation that cannot work either.
     fn session_failure(response: &VizierResponse) -> Option<&str> {
@@ -337,7 +337,7 @@ impl DreamScheduler {
 
             // A cycle whose session ended stops here: nothing it could consolidate was
             // extracted, and the people who need to know are the ones the connection's health
-            // reports it to (FR-017, FR-018).
+            // reports it to.
             if let Some(message) = ended_session {
                 tracing::warn!(
                     agent_id,
@@ -474,7 +474,7 @@ impl DreamScheduler {
                         "dream_cycle_id": cycle_id,
                         "source_sessions": source_session_slugs,
                         // The actual sessions, so a dream turn can read/promote from exactly
-                        // the conversations this cycle reflects on (specs/035 R16).
+                        // the conversations this cycle reflects on.
                         "source_session_data": source_sessions,
                     }),
                     ..Default::default()

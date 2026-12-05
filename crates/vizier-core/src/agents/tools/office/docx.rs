@@ -1,6 +1,6 @@
 //! Reading Word documents (`.docx`) as Markdown, and writing them from Markdown.
 //!
-//! Pure functions on bytes (spec `036-office-addon`, FR-002): headings, bold and italic,
+//! Pure functions on bytes: headings, bold and italic,
 //! ordered and unordered nested lists, tables as pipe tables and hyperlinks. Reading skips
 //! images, shapes, text boxes and footnotes; writing turns images and raw HTML into their text.
 
@@ -286,7 +286,7 @@ fn cell_text(children: &[TableCellContent], links: &HashMap<&str, &str>) -> Stri
 }
 
 /// `Docx::new()` already holds a default numbering with id 1, so the lists the writer adds are
-/// numbered from 2 (research R4).
+/// numbered from 2.
 const FIRST_LIST_ID: usize = 2;
 const LIST_LEVELS: usize = 9;
 const LINK_COLOUR: &str = "0563C1";

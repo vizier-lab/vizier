@@ -1,11 +1,11 @@
-//! Pruning old tool outputs from the model's view (`specs/060-prune-tool-outputs`).
+//! Pruning old tool outputs from the model's view.
 //!
 //! [`prune_for_model`] runs after [`super::messages_for_model`] and replaces old, large tool
 //! results with a one-line placeholder naming the history uid they were saved under, which
 //! `recall_history` reads back. Storage and the WebUI never see a placeholder: it is built per
 //! request, from a copy.
 //!
-//! The rule is one forward walk (`contracts/prune-rule.md`): a decision depends only on the
+//! The rule is one forward walk: a decision depends only on the
 //! messages before it, so a result once pruned stays pruned, and the live turn and the replay
 //! of the next turn agree. Two marks keep prunes rare: nothing happens until the eligible output
 //! passes [`HIGH_TOKENS`], and a prune then goes down to [`LOW_TOKENS`], so the prompt prefix,
@@ -115,7 +115,7 @@ pub fn is_placeholder(text: &str) -> bool {
     text.starts_with("[output pruned (")
 }
 
-/// The result's text when it may be pruned (research R4): it was saved, it is text only, it is
+/// The result's text when it may be pruned: it was saved, it is text only, it is
 /// at least [`MIN_BYTES`], and it is not a failed or turn-ending script report.
 fn eligible_text(message: &Message) -> Option<String> {
     let Message::ToolResult {
@@ -155,7 +155,7 @@ fn text_bytes(content: &[Part]) -> usize {
     texts.iter().map(|t| t.len()).sum::<usize>() + texts.len().saturating_sub(1)
 }
 
-/// About four bytes a token: the marks are budgets, not limits (research R5).
+/// About four bytes a token: the marks are budgets, not limits.
 fn estimate_tokens(bytes: usize) -> u64 {
     (bytes as u64).div_ceil(4)
 }

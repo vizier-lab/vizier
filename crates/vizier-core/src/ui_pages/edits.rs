@@ -1,4 +1,4 @@
-//! Applying an edit set to a page version (`specs/063-html-generative-ui` research R3): exact
+//! Applying an edit set to a page version: exact
 //! find/replace pairs, in order, each applied to the text the one before produced and matching
 //! exactly once there. All or nothing: the caller keeps the base when any edit fails.
 

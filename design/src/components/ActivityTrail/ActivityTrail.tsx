@@ -19,7 +19,7 @@ export type ActivityTrailProps = {
   bare?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
-/** A turn's work, on a timeline (D49): TrailHead over a spine of calls. */
+/** A turn's work, on a timeline: TrailHead over a spine of calls. */
 export function ActivityTrail({ state, title, counts, defaultExpanded, children, mini, bare, className, ...rest }: ActivityTrailProps) {
   const empty = Children.toArray(children).length === 0;
   const [expanded, setExpanded] = useState(defaultExpanded ?? state === "live");

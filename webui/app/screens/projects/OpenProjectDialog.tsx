@@ -13,7 +13,7 @@ type Props = {
 }
 
 /**
- * Desktop-only project creation (FR-001, FR-002): choose a folder, accept the trust disclosure,
+ * Desktop-only project creation: choose a folder, accept the trust disclosure,
  * then open it and start its first session. A browser never sees this component's confirm and
  * the server refuses a network principal anyway.
  */

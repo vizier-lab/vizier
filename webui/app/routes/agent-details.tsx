@@ -10,7 +10,7 @@ import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
 
 /**
- * Everything about one agent, on a phone (spec 056): reached from the button beside the agent in
+ * Everything about one agent, on a phone: reached from the button beside the agent in
  * the top bar or in the switcher. A wide screen has the agent column and its menu for this, so
  * there the address goes to the agent's config, its nearest page.
  */

@@ -28,7 +28,7 @@ export type FunctionRowProps = {
 } & Omit<HTMLAttributes<HTMLElement>, "title" | "onSelect">;
 
 /**
- * One function on an agent's Functions page (spec 061): its call name and description,
+ * One function on an agent's Functions page: its call name and description,
  * version, model backing, needs-attention, author and time, and its switch.
  */
 export function FunctionRow({
@@ -101,7 +101,7 @@ export type FunctionGroupProps = {
   children: ReactNode;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
 
-/** A category of functions (spec 061): its name, description and edit action over its rows. */
+/** A category of functions: its name, description and edit action over its rows. */
 export function FunctionGroup({ name, description, onEdit, children, className, ...rest }: FunctionGroupProps) {
   return (
     <section className={cx("overflow-hidden rounded-lg border border-border bg-surface", className)} {...rest}>

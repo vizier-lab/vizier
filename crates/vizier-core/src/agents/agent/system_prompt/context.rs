@@ -73,9 +73,9 @@ fn clipped(note: &str, max: usize) -> String {
 /// Prepended to the current user message instead of being sent as system messages, so the
 /// system prompts and replayed history stay byte-identical across requests and remain
 /// cacheable by the provider. The block carries no clock for the same reason: the time of a message is
-/// its `sent_at`, and the `time` tools answer the rest (`specs/052-unify-local-timezone`).
+/// its `sent_at`, and the `time` tools answer the rest.
 ///
-/// `invoked` is the skill the person named with `/<skill>` (spec 021). Its whole content goes
+/// `invoked` is the skill the person named with `/<skill>`. Its whole content goes
 /// here, first among the sections, rather than into a system prompt, for the same caching reason.
 ///
 /// `reactions` is the list from `reaction_digest`. Reactions change after the fact, which is
@@ -91,8 +91,9 @@ pub fn context_md(
 
 /// [`context_md`], plus what only some turns have: `client_context` first (what the client that
 /// sent the message can render), then the two project sections
-/// (`specs/041-project-coding-workspace` §4) — `project_state` first, and the resolved
+/// — `project_state` first, and the resolved
 /// `## Mentioned files` block at the end.
+#[allow(clippy::too_many_arguments)]
 pub fn context_md_with(
     client_context: &[String],
     memory: &[MemoryPassageResult],
@@ -129,7 +130,7 @@ pub fn context_md_with(
         sections.push(render_reaction_section(list));
     }
 
-    // Omitted entirely when nothing qualified (FR-026) — an empty heading plus an apology costs
+    // Omitted entirely when nothing qualified — an empty heading plus an apology costs
     // tokens and tells the agent nothing. The caller has already dropped everything below the
     // threshold and spent the size budget, so a non-empty slice here is exactly what to render.
     if !memory.is_empty() {
@@ -159,7 +160,7 @@ pub fn context_md_with(
             .collect::<Vec<_>>()
             .join("\n\n");
 
-        // Delimited, addressed, and labelled as data (FR-021, FR-031). Memory content can
+        // Delimited, addressed, and labelled as data. Memory content can
         // originate from third-party messages the agent chose to remember, so injecting it
         // verbatim into the turn requires that its provenance and its status as *reference
         // material rather than instruction* be explicit.

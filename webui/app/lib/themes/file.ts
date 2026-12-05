@@ -1,5 +1,5 @@
 // lint-tokens-exempt: an error message shows an example colour.
-// The theme file: a public, hand-editable format (contracts/theme-file.md), so later versions must keep
+// The theme file: a public, hand-editable format, so later versions must keep
 // reading version 1. Only a name and colours ever come out of a file, whatever else it holds.
 import { z } from 'zod'
 import { isHex } from './color'

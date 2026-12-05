@@ -11,7 +11,7 @@ export type SkeletonProps = {
 // Line lengths cycle so the block reads as text, not a bar chart.
 const WIDTHS = ["w-full", "w-5/6", "w-11/12", "w-2/3"];
 
-/** A loading placeholder (D31). Announced once as "Loading". */
+/** A loading placeholder. Announced once as "Loading". */
 export function Skeleton({ variant = "card", lines = 3, className, ...rest }: SkeletonProps) {
   const bars = (
     <>

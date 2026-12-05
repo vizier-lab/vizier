@@ -1,14 +1,13 @@
-//! The published views: what a gateway reads when it cannot ask the owner
-//! (`specs/048-agent-service-seam` contracts/shared-state-views.md).
+//! The published views: what a gateway reads when it cannot ask the owner.
 //!
-//! A gateway never learns which node owns an agent (FR-007), so it cannot assemble a
+//! A gateway never learns which node owns an agent, so it cannot assemble a
 //! fleet-wide view by asking each owner. Shared state is the one place both sides meet: the
 //! owner writes, any gateway reads.
 //!
 //! **The deadline is in the value, not in the backend.** `SharedState` has no TTL - it is
 //! `get`/`put`/`cas`/`delete`/`watch` over bytes with a revision - so the entry carries the
 //! moment it stops being true. A missing or expired entry reads as *unknown*, never as a
-//! stale value (FR-010).
+//! stale value.
 
 use std::sync::Arc;
 
@@ -17,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use crate::schema::AgentHealthStatus;
 use crate::setup::SetupState;
 
-/// How long a published view is good for, in milliseconds (FR-010, SC-008).
+/// How long a published view is good for, in milliseconds.
 pub const VIEW_TTL_MS: i64 = 10_000;
 
 /// The envelope a view is published under.
@@ -52,7 +51,7 @@ pub fn setup_key(agent_id: &str) -> String {
     format!("agent.{}.setup", vizier_schema::Subject::encode_token(agent_id))
 }
 
-/// The key an agent's tool names are published under (`specs/061-agent-custom-tools` R8).
+/// The key an agent's tool names are published under.
 pub fn tool_names_key(agent_id: &str) -> String {
     format!("agent.{}.tool_names", vizier_schema::Subject::encode_token(agent_id))
 }
@@ -109,7 +108,7 @@ impl Publisher {
     }
 
     /// Publish the names an agent's scripts can call (native, addon, MCP), for a gateway that
-    /// checks a person's custom tool edit (spec 061 R8).
+    /// checks a person's custom tool edit.
     pub fn publish_tool_names(&self, agent_id: &str, names: &crate::custom_tools::ToolNames) {
         let view = AgentView { expires_at_ms: now_ms() + TOOL_NAMES_TTL_MS, data: names.clone() };
         let Ok(bytes) = serde_json::to_vec(&view) else {
@@ -274,7 +273,7 @@ mod tests {
         );
     }
 
-    /// The deadline is at most ten seconds after the publish (FR-010, SC-008).
+    /// The deadline is at most ten seconds after the publish.
     #[test]
     fn a_view_is_good_for_at_most_ten_seconds() {
         let view = AgentView::new(status("alpha"), 1_000);

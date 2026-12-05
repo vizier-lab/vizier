@@ -240,7 +240,7 @@ async fn agent_detail(
 
 pub use vizier_core::service::agents::{CreateAgentRequest, CreateAgentTools};
 
-/// Settings that moved to Integrations (spec 016, FR-021): a body that still carries any is
+/// Settings that moved to Integrations: a body that still carries any is
 /// refused rather than silently ignored.
 const MOVED_TO_INTEGRATIONS: &[&str] = &["discord_token", "telegram_token"];
 const TOOLS_MOVED_TO_INTEGRATIONS: &[&str] =
@@ -266,6 +266,7 @@ fn moved_fields(body: &serde_json::Value) -> Vec<String> {
 
 /// The agent body, or the response refusing it: `422 moved_to_integrations` naming the moved
 /// fields, or `400` when it doesn't parse.
+#[allow(clippy::result_large_err)]
 fn parse_agent_body(
     body: serde_json::Value,
 ) -> Result<CreateAgentRequest, axum::response::Response> {
@@ -407,10 +408,10 @@ pub struct UsageParams {
     pub start_date: Option<String>,
     /// RFC 3339. Default: now.
     pub end_date: Option<String>,
-    /// Narrows every figure to one activity (spec 018 FR-021).
+    /// Narrows every figure to one activity.
     pub activity: Option<String>,
     /// Narrows every figure to one kind of call: `text`, `image`, `speech`, `transcription` or
-    /// `embedding` (spec 065 FR-015). Composes with `activity`.
+    /// `embedding`. Composes with `activity`.
     pub kind: Option<String>,
 }
 

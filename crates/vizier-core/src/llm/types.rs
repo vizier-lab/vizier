@@ -19,8 +19,8 @@ pub enum Message {
     ToolResult {
         call_id: String,
         content: Vec<Part>,
-        /// The `session_history.uid` this result was saved under, once it is saved
-        /// (`specs/060-prune-tool-outputs`): the id a pruning placeholder names and
+        /// The `session_history.uid` this result was saved under, once it is saved:
+        /// the id a pruning placeholder names and
         /// `recall_history` reads back. Never sent to a provider.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         record: Option<String>,

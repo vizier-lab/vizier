@@ -1,4 +1,4 @@
-//! The `consultations` tools (`specs/064-consult-agents`, contracts/consultation-tools.md): an
+//! The `consultations` tools: an
 //! agent consults another, real agent the person may use, waits for its answer, replies to its
 //! questions, follows up and stops it; the consulted agent asks back with
 //! `ask_consulting_agent`. They are thin over the subagent engine, which manages consultations
@@ -18,7 +18,7 @@ use crate::{
     schema::{AgentRunState, Subagent, SubagentState},
 };
 
-/// One call may consult at most this many agents (research D7): each one spends another
+/// One call may consult at most this many agents: each one spends another
 /// agent's budget.
 pub const MAX_CONSULTATIONS_PER_CALL: usize = 8;
 
@@ -36,7 +36,7 @@ fn invalid(message: impl Into<String>) -> serde_json::Value {
     serde_json::json!({ "status": "invalid_input", "message": message.into() })
 }
 
-/// Offered to every tool but `ask_consulting_agent` (FR-011, FR-011a, FR-015, FR-016).
+/// Offered to every tool but `ask_consulting_agent`.
 fn offered_to_consulter(_deps: &VizierDependencies, ctx: &ToolContext) -> bool {
     access::may_consult(ctx)
 }
@@ -104,7 +104,7 @@ impl VizierTool for ConsultAgentTool {
         "consult_agent".to_string()
     }
 
-    /// Its result comes from a model (spec 061 R7).
+    /// Its result comes from a model.
     fn model_backed() -> bool {
         true
     }
@@ -134,7 +134,7 @@ impl VizierTool for ConsultAgentTool {
             Ok(consulter) => consulter,
             Err(refusal) => return Ok(refusal),
         };
-        // Every entry is checked before any starts (contracts/consultation-tools.md).
+        // Every entry is checked before any starts.
         for entry in &args.consultations {
             if let Err(refusal) =
                 access::consultable(&self.deps.storage, ctx, &consulter, &entry.agent).await?
@@ -284,7 +284,7 @@ impl VizierTool for ReplyConsultationTool {
     }
 
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
-        // Access is checked again on every reply and follow-up (FR-013).
+        // Access is checked again on every reply and follow-up.
         let consulter = match consulter(&self.deps, ctx).await? {
             Ok(consulter) => consulter,
             Err(refusal) => return Ok(refusal),

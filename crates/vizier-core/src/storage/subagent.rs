@@ -1,8 +1,8 @@
-//! Subagents (spec 059): one `subagent` row per worker.
+//! Subagents: one `subagent` row per worker.
 //!
-//! Every write that advances a worker is fenced on its agent's scope (spec 057), and every state
+//! Every write that advances a worker is fenced on its agent's scope, and every state
 //! change is one guarded update, so of two racing causes exactly one wins. "Seen" and
-//! "delivered" are sequence numbers against `outcome_seq` (research D8): an outcome is handed to
+//! "delivered" are sequence numbers against `outcome_seq`: an outcome is handed to
 //! the main agent once, by a wait, a read or a delivery claim, whichever applies first.
 
 use anyhow::Result;
@@ -83,7 +83,7 @@ pub trait SubagentStorage {
         exclude: &[SubagentId],
     ) -> Result<Vec<Subagent>>;
 
-    /// `answered → running` for a consultation's follow-up (spec 064 research D4):
+    /// `answered → running` for a consultation's follow-up:
     /// `follow_ups + 1`, a new deadline, `ended_at` cleared. `None` when the row was not an
     /// answered consultation. Fenced on the consulting side.
     async fn follow_up_subagent(
@@ -133,7 +133,7 @@ pub trait SubagentStorage {
     async fn delete_session_subagents(&self, session: &VizierSession) -> Result<Vec<Subagent>>;
 
     /// Delete every worker of an agent (the agent is being deleted); returns the deleted rows,
-    /// so a consultation's conversation on its consultee can go too (spec 064).
+    /// so a consultation's conversation on its consultee can go too.
     async fn delete_agent_subagents(&self, agent_id: &str) -> Result<Vec<Subagent>>;
 }
 

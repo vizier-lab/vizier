@@ -1,4 +1,4 @@
-//! The act-on-able failures of a Bedrock SSO sign-in (FR-041), in one enum (research D7).
+//! The act-on-able failures of a Bedrock SSO sign-in, in one enum.
 //!
 //! Every variant carries only the non-secret facts a person can act on — a profile name, an
 //! account and role, a model id, an ARN, a region — and nothing else. No variant has anywhere to
@@ -8,10 +8,10 @@
 //!
 //! FR-041 names ten failures. Two further variants live here because they are acted on in the
 //! same place and must not collapse into one of those ten: [`SsoError::SessionUnreadable`] is the
-//! cipher's failure (FR-009f) and [`SsoError::AlreadyConfirmed`] is a device code confirmed twice
-//! (contracts/bedrock-sso-wire.md §3), which is neither a denial nor an expiry.
+//! cipher's failure and [`SsoError::AlreadyConfirmed`] is a device code confirmed twice,
+//! which is neither a denial nor an expiry.
 //!
-//! One cause is special-cased by the spec, and by this module: an **ended session** (FR-016).
+//! One cause is special-cased by the spec, and by this module: an **ended session**.
 //! [`SsoError::SessionExpired`] and [`SsoError::SessionUnreadable`] read as the session and the
 //! re-sign-in action, never as a wrong key, a wrong region or a wrong model, and
 //! [`SsoError::is_session_failure`] names them without reading the text. A path that only has the
@@ -21,7 +21,7 @@
 //! The two conversions below are the whole boundary: [`SsoError`] never reaches a caller as
 //! itself. `to_llm_error` is for the request path (a credential could not be produced),
 //! `to_service_error` for the settings surface (a person has an action to take). One message per
-//! cause, and no two messages share wording (SC-015).
+//! cause, and no two messages share wording.
 
 use crate::config::provider::AMAZON_BEDROCK_SSO_NAME;
 use crate::llm::error::LlmError;
@@ -36,9 +36,9 @@ pub enum SsoError {
     /// The same code was confirmed twice: already used on the wire (`invalid_grant`) or already
     /// confirmed by this flow. Its own outcome, because re-polling cannot fix it.
     AlreadyConfirmed,
-    /// The session ended on AWS, or its refresh token was refused (FR-016).
+    /// The session ended on AWS, or its refresh token was refused.
     SessionExpired,
-    /// A session row exists but this workspace key cannot open it (FR-009f, SC-019).
+    /// A session row exists but this workspace key cannot open it.
     SessionUnreadable { profile: String },
     /// The signed-in identity is not assigned the chosen role in the chosen account.
     RoleNotAssigned { account_id: String, role_name: String },
@@ -46,17 +46,17 @@ pub enum SsoError {
     PermissionMissing { action: String },
     /// Bedrock model access for this model is not enabled in the account.
     ModelAccessNotEnabled { model: String },
-    /// The ARN parses but is not one of the connection's saved profiles (FR-030).
+    /// The ARN parses but is not one of the connection's saved profiles.
     ProfileNotFound { arn: String },
-    /// An ARN's region and the connection's Bedrock region disagree (FR-024).
+    /// An ARN's region and the connection's Bedrock region disagree.
     RegionMismatch {
         arn_region: String,
         connection_region: String,
     },
     /// AWS answered 429.
     Throttled,
-    /// The endpoint, the network or a response shape (FR-006, §2). The region is named because
-    /// that is the thing a person usually got wrong (FR-010).
+    /// The endpoint, the network or a response shape. The region is named because
+    /// that is the thing a person usually got wrong.
     Unavailable { region: String, reason: String },
 }
 
@@ -130,15 +130,15 @@ impl std::fmt::Display for SsoError {
 impl std::error::Error for SsoError {}
 
 /// The first words of the ended-session message (contracts §6). A caller that only has the
-/// rendered text recognises the cause by this stem rather than by guessing (FR-016, FR-017).
+/// rendered text recognises the cause by this stem rather than by guessing.
 pub const SESSION_ENDED: &str = "the AWS SSO session has ended";
 
 /// The stem every unreadable-session message carries: the envelope, not the credentials, is what
-/// failed (FR-009f, FR-016).
+/// failed.
 pub const SESSION_UNREADABLE: &str = "cannot be read with this workspace key";
 
-/// Whether a rendered message is a session failure — the ended session or the unreadable one
-/// (FR-016). The one way a path without the typed error (a turn's `Error` frame) can tell a
+/// Whether a rendered message is a session failure — the ended session or the unreadable one.
+/// The one way a path without the typed error (a turn's `Error` frame) can tell a
 /// session cause from a key, a region or a model one.
 pub fn is_session_failure_message(message: &str) -> bool {
     message.contains(SESSION_ENDED) || message.contains(SESSION_UNREADABLE)
@@ -146,13 +146,13 @@ pub fn is_session_failure_message(message: &str) -> bool {
 
 impl SsoError {
     /// Whether this failure is about the **session** itself rather than a key, a region or a
-    /// model (FR-016): the causes a person fixes by signing in again, and the ones a background
-    /// path must report rather than retry (FR-017, FR-018).
+    /// model: the causes a person fixes by signing in again, and the ones a background
+    /// path must report rather than retry.
     pub fn is_session_failure(&self) -> bool {
         matches!(self, Self::SessionExpired | Self::SessionUnreadable { .. })
     }
 
-    /// A stable machine-readable code for the settings surface, one per cause (SC-015). The
+    /// A stable machine-readable code for the settings surface, one per cause. The
     /// WebUI branches on this, never on the message.
     pub fn code(&self) -> &'static str {
         match self {
@@ -387,7 +387,7 @@ mod tests {
             profile: "acme-bedrock".into()
         }
         .is_session_failure());
-        // A wrong key, a wrong region and a wrong model keep their own variants (SC-015).
+        // A wrong key, a wrong region and a wrong model keep their own variants.
         for other in every_variant() {
             if !matches!(
                 other,

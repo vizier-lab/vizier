@@ -100,7 +100,7 @@ test('T3 adjacent thoughts merge', () => {
 })
 
 // ---------------------------------------------------------------------------------------------
-// Mid-turn messages (specs/053-workspace-channel/contracts/turn-rendering.md)
+// Mid-turn messages
 // ---------------------------------------------------------------------------------------------
 
 const say = (text: string, timestamp?: string) => ({ ...entry({ AssistantMessage: text }), timestamp })
@@ -527,7 +527,7 @@ test('a live launch result tags the most recent launching call', () => {
 })
 
 // ---------------------------------------------------------------------------------------------
-// Client tool calls (specs/019-client-tools R11)
+// Client tool calls
 // ---------------------------------------------------------------------------------------------
 
 const session = { agent_id: 'a', channel: 'http__someone__webui', topic: 'General' }

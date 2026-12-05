@@ -71,11 +71,10 @@ impl TaskStorage for FileSystemStorage {
 
             let (frontmatter, content) = utils::markdown::read_markdown::<TaskFrontMatter>(entry)?;
 
-            if let Some(is_active) = is_active {
-                if frontmatter.is_active != is_active {
+            if let Some(is_active) = is_active
+                && frontmatter.is_active != is_active {
                     continue;
                 }
-            }
 
             res.push(Task {
                 slug: frontmatter.slug,

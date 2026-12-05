@@ -1,4 +1,4 @@
-// A 401 on a share fetch goes through the real transport and the real session handler (T054).
+// A 401 on a share fetch goes through the real transport and the real session handler.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loginRedirectFor, TOKEN_KEY } from '../api/transport/common'
 import { getShare } from '../api/shares'

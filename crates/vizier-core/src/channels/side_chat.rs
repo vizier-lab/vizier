@@ -1,4 +1,4 @@
-//! The `/btw` ephemeral side chat (`specs/033-btw-side-chat/`).
+//! The `/btw` ephemeral side chat.
 //!
 //! One shared path for every channel: `ask` validates a question, rate-limits the person,
 //! sends a transient `VizierRequestContent::Btw` request on the host conversation's session,
@@ -6,7 +6,7 @@
 //! bottom of this file (`SideChats`) keeps a Discord or Telegram reader's live exchanges in
 //! process memory only, so a restart ends them, as the privacy model requires.
 
-/// Limits for the side chat (research R8), as constants rather than config
+/// Limits for the side chat, as constants rather than config
 /// (constitution Principle I).
 pub const MAX_SIDE_CHAT_CHARS: usize = 32_000;
 pub const MAX_QUESTION_CHARS: usize = 4_000;
@@ -32,8 +32,7 @@ use crate::schema::{
     VizierSession,
 };
 
-/// What `ask` returns when there is no answer; each channel maps it to its own surface
-/// (`specs/033-btw-side-chat/contracts/channel-commands.md`).
+/// What `ask` returns when there is no answer; each channel maps it to its own surface.
 #[derive(Debug, Clone)]
 pub enum SideChatError {
     RateLimited { retry_after_secs: u64 },
@@ -123,7 +122,7 @@ pub async fn await_reply(
             | VizierResponseContent::ToolResponse { .. }
             | VizierResponseContent::AudioReply(..)
             | VizierResponseContent::Empty
-            // A side chat is never read into a running turn (spec 062 FR-007).
+            // A side chat is never read into a running turn.
             | VizierResponseContent::Steered
             | VizierResponseContent::Checkpoint { .. } => continue,
         }
@@ -134,8 +133,7 @@ fn kind_label(kind: ErrorKind) -> &'static str {
     kind.label()
 }
 
-/// The one constructor of a `Btw` request, on every channel
-/// (`specs/033-btw-side-chat/contracts/agent-side-chat.md`).
+/// The one constructor of a `Btw` request, on every channel.
 ///
 /// Validates the exchange, takes a rate-limit hit for `person`, then sends one transient
 /// request on the host conversation's session and awaits the first answer, error, abort or
@@ -144,9 +142,9 @@ fn kind_label(kind: ErrorKind) -> &'static str {
 ///
 /// `person` is who is asking, as the platform names them: `http:{username}`,
 /// `discord:{user id}` or `telegram:{user id}`. It is only the rate-limit key and the check
-/// that a reply may continue a side chat, never stored, and per platform identity on purpose
-/// (spec 033 research R9): never the sender label, which every unlinked person shares.
-/// `platform` is the linked-or-not sender of a Discord or Telegram ask (spec 069), which
+/// that a reply may continue a side chat, never stored, and per platform identity on purpose:
+/// never the sender label, which every unlinked person shares.
+/// `platform` is the linked-or-not sender of a Discord or Telegram ask, which
 /// replaces `user` on the request.
 #[allow(clippy::too_many_arguments)]
 pub async fn ask(
@@ -209,7 +207,7 @@ fn no_agent() -> SideChatError {
 }
 
 /// A successful `ask`: the answer text with the reply's stats, so the WebUI can show the
-/// model (`specs/033-btw-side-chat/data-model.md`).
+/// model.
 #[derive(Debug, Clone)]
 pub struct SideChatAnswer {
     pub answer: String,
@@ -267,7 +265,7 @@ impl Drop for AbortOnDrop {
 /// An exchange id, generated per start, used only to look exchanges up and address replies.
 pub type ExchangeId = String;
 
-/// One live side chat, as a Discord or Telegram reader holds it (research R11): the person
+/// One live side chat, as a Discord or Telegram reader holds it: the person
 /// who started it, the host conversation it reads, the turns so far, and every message the
 /// bot (and, on Telegram, the person) posted in it. Generic only over the platform's
 /// posted-message handle `P` (`{chat id, message id}` for Telegram, a message id for
@@ -282,7 +280,7 @@ pub struct LiveExchange<P> {
     pub posted: Vec<P>,
 }
 
-/// The in-memory exchange store: `SideChats` (`specs/033-btw-side-chat/data-model.md`).
+/// The in-memory exchange store: `SideChats`.
 /// One instance per Discord or Telegram reader.
 pub struct SideChats<P> {
     lifetime: Lifetime,
@@ -424,8 +422,7 @@ impl<P: Clone + PartialEq> SideChats<P> {
             .map(|(id, exchange)| (id.clone(), exchange.person.clone()))
     }
 
-    /// The full decision for one reply, from what the reader knows
-    /// (`specs/033-btw-side-chat/contracts/channel-commands.md`).
+    /// The full decision for one reply, from what the reader knows.
     pub fn classify_reply(
         &self,
         owner: Option<(ExchangeId, String)>,

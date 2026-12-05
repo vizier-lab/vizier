@@ -62,7 +62,7 @@ pub trait SessionFileStorage {
 
     async fn delete_session_file(&self, session: &VizierSession, filename: &str) -> Result<()>;
 
-    /// Delete every record of one conversation (`specs/035-add-artifacts`).
+    /// Delete every record of one conversation.
     async fn delete_session_files(&self, session: &VizierSession) -> Result<usize>;
 
     /// Every session file an agent has, across conversations, for agent deletion.

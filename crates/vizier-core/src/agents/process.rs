@@ -43,8 +43,8 @@ use crate::{
 
 use crate::agents::steer::{self, Queued, SessionQueue};
 
-/// A session's queue, made when first needed. The running turn of the session holds a clone
-/// (`specs/062-steer-busy-turn` R1), so it is the same queue for as long as the entry lives.
+/// A session's queue, made when first needed. The running turn of the session holds a clone,
+/// so it is the same queue for as long as the entry lives.
 fn queue_of(
     session_queues: &mut HashMap<VizierSession, SessionQueue>,
     session: &VizierSession,
@@ -71,7 +71,7 @@ fn abort_session_silent(
             .await;
     });
     // The aborted turn may still hold the queue for a moment: empty it, so nothing in it is
-    // read into the turn or run after it (spec 062 FR-009).
+    // read into the turn or run after it.
     if let Some(queue) = session_queues.remove(session) {
         steer::lock(&queue).clear();
     }
@@ -125,6 +125,7 @@ async fn abort_session_notify(
 /// Serve one built agent's requests until `shutdown_rx` turns true or the request channel is
 /// closed. Building the agent and registering its channel belong to the supervisor in
 /// `agents/mod.rs`, which owns `recv` across restarts so requests wait rather than fail (#43).
+#[allow(clippy::too_many_arguments)]
 pub async fn agent_process(
     agent: Arc<VizierAgent>,
     agent_id: AgentId,
@@ -169,7 +170,7 @@ pub async fn agent_process(
                 let turn = TurnRef { id: envelope.turn_id, resumed: envelope.resumed };
                 tracing::trace!(agent_id = %session.0, channel = ?session.1, "incoming request");
 
-                // The owner takes a journaled turn on receipt (specs/057 research R6). A turn
+                // The owner takes a journaled turn on receipt. A turn
                 // already taken was delivered twice (a re-send racing a live delivery): drop
                 // it, so it runs once. A refused claim means a newer owner holds this agent.
                 if let Some(id) = turn.id {
@@ -189,7 +190,7 @@ pub async fn agent_process(
                     }
                 }
 
-                // `/queue <message>` on any channel (spec 062 contracts/queue-command.md): the
+                // `/queue <message>` on any channel: the
                 // command becomes the `queue` flag, so everything downstream sees only the message.
                 // A bare `/queue` is answered here and runs nothing.
                 if crate::agents::steer::strip_queue_command(&mut request)
@@ -216,7 +217,7 @@ pub async fn agent_process(
                     continue;
                 }
 
-                // Finished background work (spec 058). An idle conversation claims at once, so a
+                // Finished background work. An idle conversation claims at once, so a
                 // poke that finds nothing (a round boundary took the rows first) leaves no trace;
                 // a busy one queues it and claims when it comes up (`handle_request`).
                 if let VizierRequestContent::DetachedDelivery(text) = &request.content
@@ -230,9 +231,9 @@ pub async fn agent_process(
                     request.content = VizierRequestContent::DetachedDelivery(text);
                 }
 
-                // A side chat must leave no trace (FR-006): it never creates or titles the
+                // A side chat must leave no trace: it never creates or titles the
                 // session's detail row, and never touches the conversation itself. The
-                // on-the-record decision lives in one testable predicate (research R2).
+                // on-the-record decision lives in one testable predicate.
                 if records_session_activity(&request.content)
                     && !matches!(request.content, VizierRequestContent::DetachedDelivery(_))
                 {
@@ -263,8 +264,8 @@ pub async fn agent_process(
                 }
 
                 // Handle abort command
-                if let VizierRequestContent::Command(ref cmd) = request.content {
-                    if cmd == "abort" {
+                if let VizierRequestContent::Command(ref cmd) = request.content
+                    && cmd == "abort" {
                         // Save command to history for display
                         let _ = deps.storage
                             .save_session_history(
@@ -285,11 +286,10 @@ pub async fn agent_process(
                         .await;
                         continue;
                     }
-                }
 
                 // Handle dream command
-                if let VizierRequestContent::Command(ref cmd) = request.content {
-                    if cmd == "dream" {
+                if let VizierRequestContent::Command(ref cmd) = request.content
+                    && cmd == "dream" {
                         // Send "Dream cycle started" response
                         if let Some(ref tx) = response_tx {
                             let _ = tx
@@ -314,7 +314,6 @@ pub async fn agent_process(
                             .await;
                         continue;
                     }
-                }
 
                 // A handover runs as a job in the session's queue rather than aborting it:
                 // the turn in progress finishes first, and messages sent before or during
@@ -367,7 +366,7 @@ pub async fn agent_process(
                 let session = finished.session;
                 if finished.outcome == TurnOutcome::Panicked {
                     seal_open_calls(&deps.storage, &deps.transport, &session, None, StopReason::InternalError).await;
-                    // A worker whose turn panicked fails (spec 059); a no-op elsewhere.
+                    // A worker whose turn panicked fails; a no-op elsewhere.
                     deps.subagents
                         .turn_ended(
                             &session,
@@ -423,19 +422,19 @@ pub async fn agent_process(
     // This instance's turns stop with it, so none outlives an update or delete and carries
     // on with the old config, tools and MCP clients (#52).
     //
-    // An update or restart resumes what it stopped on the next instance (`specs/023`), and
+    // An update or restart resumes what it stopped on the next instance, and
     // says nothing to the sender; a delete tells the sender, as before.
     let replacing = !deleting.load(std::sync::atomic::Ordering::SeqCst);
-    // Detached scripts are not part of the instance but run on its tools, so they stop with it
-    // (spec 058): an update or restart interrupts them and the next instance is told; a delete
+    // Detached scripts are not part of the instance but run on its tools, so they stop with it:
+    // an update or restart interrupts them and the next instance is told; a delete
     // forgets them.
     // Subagent workers are turns of this agent: an update or restart resumes their turns like
-    // any other (their rows are untouched), and a delete forgets them (spec 059).
+    // any other (their rows are untouched), and a delete forgets them.
     if replacing {
         deps.detached.interrupt_agent(&agent_id).await;
     } else {
         deps.detached.delete_agent(&agent_id).await;
-        // Its consultations' conversations live on the agents it consulted (spec 064).
+        // Its consultations' conversations live on the agents it consulted.
         let elsewhere = deps.subagents.delete_agent(&agent_id).await;
         let files = deps.session_files.clone();
         tokio::spawn(async move {
@@ -853,7 +852,7 @@ impl SessionTurns {
         F: std::future::Future<Output = ()> + Send + 'static,
     {
         // A turn's media calls (recall embeddings, spoken replies, voice messages) belong to its
-        // conversation (spec 065 R2); tool calls narrow this to their turn, round and call.
+        // conversation; tool calls narrow this to their turn, round and call.
         let scope = crate::agents::agent::model::usage::UsageScope::media(Some(session.clone()));
         let handle = self
             .tasks
@@ -993,7 +992,7 @@ fn is_handover_command(request: &VizierRequest) -> bool {
 }
 
 /// Whether handling this request records anything about its conversation: history, session
-/// detail, the thinking flag. Only the side chat is excluded (research R2) — every other
+/// detail, the thinking flag. Only the side chat is excluded — every other
 /// kind is an on-the-record turn. One predicate, so both gates and the tests read one rule.
 fn records_session_activity(content: &VizierRequestContent) -> bool {
     !matches!(content, VizierRequestContent::Btw(_))
@@ -1017,6 +1016,7 @@ fn session_is_busy(
 /// Runs one request as the session's job. Registered in `turns`, so anything that
 /// arrives meanwhile queues behind it, `/abort` stops it, and its end starts the next
 /// queued request.
+#[allow(clippy::too_many_arguments)]
 fn start_session_job(
     jobs: &SessionJobs,
     session: VizierSession,
@@ -1034,20 +1034,19 @@ fn start_session_job(
     let thinking_response_tx = response_tx.clone();
     let thinking_request = request.clone();
     let thinking_handle = Arc::new(tokio::spawn(async move {
-        if matches!(
+        if (matches!(
             thinking_request.content,
             VizierRequestContent::Chat(_)
                 | VizierRequestContent::AudioChat(_, _)
                 | VizierRequestContent::BackgroundReport(_)
                 | VizierRequestContent::ClientEvent(_)
                 | VizierRequestContent::QuestionAnswer(_)
-            // A woken turn (spec 067) is work in the conversation it names, so that
+            // A woken turn is work in the conversation it names, so that
             // conversation becomes busy like any other turn's.
             | VizierRequestContent::Woken(_)
             | VizierRequestContent::AppScheduled(_)
-        ) || matches!(&thinking_request.content, VizierRequestContent::DetachedDelivery(text) if !text.is_empty())
-        {
-            if let Some(ref tx) = thinking_response_tx {
+        ) || matches!(&thinking_request.content, VizierRequestContent::DetachedDelivery(text) if !text.is_empty()))
+            && let Some(ref tx) = thinking_response_tx {
                 let _ = tx
                     .send_async(VizierResponse {
                         timestamp: crate::time::now(),
@@ -1057,7 +1056,6 @@ fn start_session_job(
                     })
                     .await;
             }
-        }
     }));
     thinking_handles.insert(session.clone(), thinking_handle.clone());
 
@@ -1075,7 +1073,7 @@ fn start_session_job(
             tracing::warn!("could not mark a turn running: {e}");
         }
         // Set is_thinking = true. A side chat must not make the conversation look busy
-        // with a turn that never appears in it (research R2).
+        // with a turn that never appears in it.
         let records_activity = records_session_activity(&request.content);
         if records_activity {
             let _ = storage
@@ -1122,7 +1120,7 @@ fn start_session_job(
 
         if let Err(err) = result {
             tracing::error!("{}", err);
-            // A worker whose turn failed (spec 059): its row says why. A no-op elsewhere.
+            // A worker whose turn failed: its row says why. A no-op elsewhere.
             deps.subagents
                 .turn_ended(&session, crate::agents::subagents::TurnEnd::Failed(err.to_string()))
                 .await;
@@ -1285,7 +1283,7 @@ async fn run_checkpoint(
 /// One `/btw` ask: load the host conversation up to this request's timestamp, hand it to
 /// the agent's one tool-less completion, and send the answer or the classified error. It
 /// never writes to storage — even a failure to load history is answered as an error rather
-/// than saved (`specs/033-btw-side-chat/contracts/agent-side-chat.md`).
+/// than saved.
 async fn run_btw(
     agent: Arc<VizierAgent>,
     storage: Arc<VizierStorage>,
@@ -1350,7 +1348,7 @@ async fn run_lobotomy(
     tracing::info!("Lobotomy created for session {:?}", session);
 }
 
-/// Whether a message is usable as a retrieval query on its own (FR-029).
+/// Whether a message is usable as a retrieval query on its own.
 ///
 /// An embedding of "ok" or "do that one" does not encode what the agent is being asked about — it
 /// encodes acknowledgement, or a pointer to something only the previous turns name. Retrieving
@@ -1399,7 +1397,7 @@ fn is_usable_query(message: &str) -> bool {
 ///
 /// Returns an empty vector for every reason it should: no indexer, a zero budget, an unusable
 /// query, nothing clearing the threshold, or a failed lookup. The turn proceeds without the block
-/// in all of those cases and never fails because of them (FR-027).
+/// in all of those cases and never fails because of them.
 #[allow(clippy::too_many_arguments)]
 async fn retrieve_auto_context(
     storage: &VizierStorage,
@@ -1477,7 +1475,7 @@ async fn retrieve_auto_context(
     fitted
 }
 
-/// Record whether the agent searched memory anyway after automatic context was injected (FR-032).
+/// Record whether the agent searched memory anyway after automatic context was injected.
 ///
 /// This is the hit/miss signal the threshold and budget are tuned against. A *miss* — the block was
 /// injected and the agent still had to search — means the passages did not answer the question, so
@@ -1517,8 +1515,7 @@ async fn record_context_followup(
     );
 }
 
-/// Spend the total size budget in rank order, stopping at the first passage that does not fit
-/// (FR-022, FR-028).
+/// Spend the total size budget in rank order, stopping at the first passage that does not fit.
 ///
 /// No partial passage at the tail: a half-sentence costs tokens and tells the agent nothing. The
 /// one exception is a single passage larger than the whole budget — dropping it silently would
@@ -1554,6 +1551,7 @@ fn fit_to_size_cap(
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn handle_request(
     agent: Arc<VizierAgent>,
     agent_config: AgentConfig,
@@ -1565,7 +1563,7 @@ pub async fn handle_request(
     deps: &VizierDependencies,
     turn: TurnRef,
     // The session's queue, for a chat turn to read waiting messages from at its round
-    // boundaries (`specs/062-steer-busy-turn`).
+    // boundaries.
     steer: Option<steer::SteerInbox>,
 ) -> Result<()> {
     let mut hooks = VizierSessionHooks::new().hook(DebugHook(session.clone()));
@@ -1586,7 +1584,7 @@ pub async fn handle_request(
     let hooks = Arc::new(hooks);
 
     // A delivery poke that waited behind a turn claims now; the turn's own round boundary may
-    // already have taken everything (spec 058).
+    // already have taken everything.
     if let VizierRequestContent::DetachedDelivery(text) = &request.content
         && text.is_empty()
     {
@@ -1603,22 +1601,22 @@ pub async fn handle_request(
         | VizierRequestContent::BackgroundReport(_)
         | VizierRequestContent::DetachedDelivery(_)
         | VizierRequestContent::ClientEvent(_)
-        // An answer starts a turn the way a typed message does (FR-015): same queue, same
+        // An answer starts a turn the way a typed message does: same queue, same
         // history, same hooks.
         | VizierRequestContent::QuestionAnswer(_)
-        // A worker's task and the main agent's reply to it (spec 059): a chat turn of the
+        // A worker's task and the main agent's reply to it: a chat turn of the
         // worker's own conversation, durable and resumable like any other.
         | VizierRequestContent::SubagentTask(_)
         | VizierRequestContent::SubagentReply(_)
-        // A turn the agent started in this conversation itself (spec 067): a chat turn of its
+        // A turn the agent started in this conversation itself: a chat turn of its
         // own conversation, with that conversation's history in view.
         | VizierRequestContent::Woken(_)
-        // An app's schedule asking its driver (spec 072), the same way.
+        // An app's schedule asking its driver, the same way.
         | VizierRequestContent::AppScheduled(_) => {
-            // `/skills`, `/<skill> …` and `/skill <name> …` (spec 021): every channel delivers
+            // `/skills`, `/<skill> …` and `/skill <name> …`: every channel delivers
             // them as `Chat`, so this is the one place they are told apart.
             // The list as typed rides the request's history entry; the resolved contents never
-            // are stored (FR-019).
+            // are stored.
             if !request.mentions.is_empty() {
                 set_metadata(
                     &mut request.metadata,
@@ -1627,10 +1625,10 @@ pub async fn handle_request(
                 );
             }
             // A person's `/name` resolves the same scopes the tools do: the project's own skills
-            // first, then the agent's, then the global ones (FR-036). For a non-project chat this
+            // first, then the agent's, then the global ones. For a non-project chat this
             // costs one pointer check and no storage read.
             let skills = {
-                let cwd = crate::projects::context::skills_cwd(&deps, &session, &request).await;
+                let cwd = crate::projects::context::skills_cwd(deps, &session, &request).await;
                 crate::skill::scopes::SkillScopes::for_turn(
                     &deps.config.workspace,
                     &session.0,
@@ -1699,7 +1697,7 @@ pub async fn handle_request(
             let (history, checkpoint_handover) = storage
                 .list_session_history_until_checkpoint(
                     session.clone(),
-                    Some(request.timestamp.clone()),
+                    Some(request.timestamp),
                 )
                 .await?;
 
@@ -1725,7 +1723,7 @@ pub async fn handle_request(
                         | VizierRequestContent::AudioChat(..)
                         | VizierRequestContent::ClientEvent(_)
                         | VizierRequestContent::QuestionAnswer(_)
-                        // A woken turn (spec 067) lands in the person's own conversation and has
+                        // A woken turn lands in the person's own conversation and has
                         // no job notification of its own, so it takes the chat one — the point of
                         // the feature is that the work appears where the person is looking.
                         | VizierRequestContent::Woken(_)
@@ -1752,9 +1750,9 @@ pub async fn handle_request(
                 let agent = session.0.clone();
                 record_context_followup(&storage, &session, &agent, turn_start, injected).await;
             }
-            // A worker's turn ended with a reply (spec 059 research D5): its row records the
+            // A worker's turn ended with a reply: its row records the
             // answer, unless the turn ended by asking (the row is `asking`, and stays so).
-            // A consultation's turn (spec 064) settles its row the same way.
+            // A consultation's turn settles its row the same way.
             if matches!(session.1, VizierChannelId::Subagent | VizierChannelId::Consultation(_)) {
                 use crate::agents::subagents::{TurnEnd, ended_by_asking};
                 let end = match &res.content {
@@ -1791,12 +1789,12 @@ pub async fn handle_request(
             let (history, checkpoint_handover) = storage
                 .list_session_history_until_checkpoint(
                     session.clone(),
-                    Some(request.timestamp.clone()),
+                    Some(request.timestamp),
                 )
                 .await?;
             // This path fires for every non-mention message in a Discord guild channel and every
             // Telegram group message, so its cost scales with channel traffic rather than with
-            // conversation volume. It gets its own budget, defaulting to zero (FR-030).
+            // conversation volume. It gets its own budget, defaulting to zero.
             let memory = retrieve_auto_context(
                 &storage,
                 indexer.as_ref(),
@@ -1979,7 +1977,7 @@ pub async fn handle_request(
         }
         // A side chat is answered by `run_btw` in `start_session_job`, never here — this arm
         // is defensive: a refactor that bypasses that dispatch fails loudly instead of saving
-        // anything (specs/033-btw-side-chat, research R1).
+        // anything.
         VizierRequestContent::Btw(_) => {
             return Err(anyhow::Error::msg("side chats are answered by run_btw"));
         }
@@ -2092,6 +2090,7 @@ fn not_found_reply(scopes: &crate::skill::scopes::SkillScopes, name: &str) -> St
     reply
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn save_dream_entry(
     storage: &Arc<VizierStorage>,
     agent_id: &str,
@@ -2165,7 +2164,7 @@ fn chat_turn_prompt(
         VizierRequestContent::QuestionAnswer(answer) => answer.text.clone(),
         VizierRequestContent::SubagentTask(brief) => brief.text.clone(),
         VizierRequestContent::SubagentReply(reply) => reply.text.clone(),
-        // The work a woken turn was given (spec 067): what retrieval and skill matching read.
+        // The work a woken turn was given: what retrieval and skill matching read.
         VizierRequestContent::Woken(instruction) => instruction.clone(),
         VizierRequestContent::AppScheduled(ask) => ask.instruction.clone(),
         _ => return None,

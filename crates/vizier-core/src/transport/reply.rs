@@ -197,6 +197,15 @@ fn frame_envelope(mut frame: VizierResponse) -> Option<Envelope> {
     }
 }
 
+/// A reply stream on a bus of its own, for tests and examples that write into a sender
+/// directly instead of sending a request.
+#[doc(hidden)]
+pub async fn standalone_reply_channel() -> (ResponseSender, ResponseStream) {
+    reply_channel(&vizier_schema::InProcess::new().bus())
+        .await
+        .expect("the in-process bus accepts a subscription")
+}
+
 #[cfg(test)]
 mod tests {
     use vizier_schema::InProcess;
@@ -267,13 +276,4 @@ mod tests {
         assert!(body(&frame).contains("reply cut"));
         assert!(body(&frame).len() < MAX_PAYLOAD);
     }
-}
-
-/// A reply stream on a bus of its own, for tests and examples that write into a sender
-/// directly instead of sending a request.
-#[doc(hidden)]
-pub async fn standalone_reply_channel() -> (ResponseSender, ResponseStream) {
-    reply_channel(&vizier_schema::InProcess::new().bus())
-        .await
-        .expect("the in-process bus accepts a subscription")
 }

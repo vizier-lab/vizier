@@ -526,7 +526,7 @@ async fn agent_takeover_closes_pending_page_checks() {
     assert_eq!(read(other.id).await, crate::storage::ui_page::pending_verification());
 }
 
-/// A consultation of `y` by `x` (spec 064), in `x`'s conversation `topic`.
+/// A consultation of `y` by `x`, in `x`'s conversation `topic`.
 fn consultation(id: &str, topic: &str, state: crate::schema::SubagentState) -> crate::schema::Subagent {
     let mut row = crate::schema::subagent::tests_support::row(state);
     row.id = id.into();

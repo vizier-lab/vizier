@@ -61,7 +61,7 @@ export type ComposerProps = {
   /** In the right group, just left of Send: a host's own switch, e.g. a chat's Plan/Build mode. */
   beforeSend?: ReactNode;
   /**
-   * Starts a live voice call (spec 055). Given, Send shows the voice icon while there is nothing to
+   * Starts a live voice call. Given, Send shows the voice icon while there is nothing to
    * send, and turns back into Send as soon as there is. Leave it out for an agent with no voice.
    */
   onTalk?: () => void;
@@ -82,7 +82,7 @@ export type ComposerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * Where a person writes (D46). Attach, "/", voice and the context ring on the
+ * Where a person writes. Attach, "/", voice and the context ring on the
  * left; a host's switch and Send on the right; a host's toggle can end the
  * left group. "/" opens the skill menu. Text entry focuses emerald. Enter
  * sends, Shift+Enter breaks the line; while busy, Ctrl/Cmd+Enter queues.

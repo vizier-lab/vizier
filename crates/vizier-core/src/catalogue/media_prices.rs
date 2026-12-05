@@ -229,7 +229,7 @@ mod tests {
 
     /// research R5: a media provider cannot ship a default model that is silently unpriced.
     /// Since spec 068 the question goes to every catalogue source (a provider's own list, this
-    /// table, models.dev), not to this table alone (SC-002); an estimate borrowed from another
+    /// table, models.dev), not to this table alone; an estimate borrowed from another
     /// provider does not count.
     #[test]
     fn every_default_media_model_is_priced_or_local() {

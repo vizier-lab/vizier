@@ -1,4 +1,4 @@
-//! The limits of pages and their checks (research R15).
+//! The limits of pages and their checks.
 
 use std::time::Duration;
 

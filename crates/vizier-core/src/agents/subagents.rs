@@ -1,4 +1,4 @@
-//! Subagents as temporary workers (`specs/059-subagent-workers/`).
+//! Subagents as temporary workers.
 //!
 //! A worker is a turn of the main agent on its own `Subagent` conversation, recorded as one
 //! `subagent` row. The main agent spawns workers and gets handles back at once; it waits for
@@ -7,7 +7,7 @@
 //! durable (resumed after a restart), a parent's `/abort` never touches it, and only a stop, its
 //! time limit, or deleting the conversation or agent ends it early.
 //!
-//! The engine records outcomes, not a waiting tool (research D5): a worker's turn ending settles
+//! The engine records outcomes, not a waiting tool: a worker's turn ending settles
 //! its row in `agent_process`, `ask_main_agent` moves it to `asking`. Every change publishes a
 //! `SessionFrame::Subagent` on the hiring conversation (the wake-up `wait_subagents` listens for)
 //! and an outcome the main agent has not seen is delivered once through `agents::delivery`.
@@ -72,7 +72,7 @@ pub fn validate_text(what: &str, text: &str, max_bytes: usize) -> crate::Result<
     Ok(())
 }
 
-/// The launching turn's project, for a worker (spec 041 FR-007a). A worker's own workers get
+/// The launching turn's project, for a worker. A worker's own workers get
 /// none: only a person's own project chat is the source of a scope.
 fn project_scope(ctx: &ToolContext) -> Option<crate::schema::ProjectScope> {
     let project = ctx.project.as_ref()?;
@@ -85,7 +85,7 @@ fn project_scope(ctx: &ToolContext) -> Option<crate::schema::ProjectScope> {
     })
 }
 
-/// Whether the main agent may manage workers from this context (FR-018): below the configured
+/// Whether the main agent may manage workers from this context: below the configured
 /// depth, and not in the dream cycle.
 pub fn may_hire(ctx: &ToolContext, max_depth: u8) -> bool {
     ctx.subagent_depth < max_depth && !matches!(ctx.session.1, VizierChannelId::Dream(..))
@@ -103,7 +103,7 @@ pub fn is_consultee(ctx: &ToolContext) -> bool {
 }
 
 /// Which rows a family of tools manages: the subagent tools see workers, the consultation tools
-/// consultations (spec 064 research D7). A handle of the other family reads as unknown.
+/// consultations. A handle of the other family reads as unknown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
     Workers,
@@ -130,7 +130,7 @@ pub enum Target {
     Agent { agent_id: AgentId, request: String },
 }
 
-/// Who a consultation is for (spec 064 research D5): the person whose view right admitted it,
+/// Who a consultation is for: the person whose view right admitted it,
 /// and the name the consultee is shown (`None` when no person is involved).
 #[derive(Debug, Clone)]
 pub struct OnBehalf {
@@ -138,12 +138,12 @@ pub struct OnBehalf {
     pub display: Option<String>,
 }
 
-/// What a refused tool call says, as data the agent can act on (FR-015).
+/// What a refused tool call says, as data the agent can act on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Refusal {
     UnknownSubagent(String),
     NotAsking { id: String, state: SubagentState },
-    /// A consultation handle that does not exist in this conversation (spec 064).
+    /// A consultation handle that does not exist in this conversation.
     UnknownConsultation(String),
     /// A reply or follow-up to a consultation that is neither asking nor answered.
     NotWaiting { id: String, state: SubagentState },
@@ -177,7 +177,7 @@ impl Refusal {
 
 /// The tool whose call ends a worker's turn in `asking`.
 pub const ASK_TOOL: &str = "ask_main_agent";
-/// The tool whose call ends a consulted agent's turn in `asking` (spec 064).
+/// The tool whose call ends a consulted agent's turn in `asking`.
 pub const CONSULTEE_ASK_TOOL: &str = "ask_consulting_agent";
 
 /// Whether a turn ended by asking, through either tool.
@@ -302,7 +302,7 @@ impl Subagents {
         self.open_group(ctx, targets, timeout_secs, None).await
     }
 
-    /// `consult_agent` (spec 064): record a group of consultations of real agents and send each
+    /// `consult_agent`: record a group of consultations of real agents and send each
     /// its first request; returns their rows in the order given, at once. Who may be consulted
     /// was decided by the caller (`consultations::access`); `on_behalf` is that person.
     pub async fn consult(
@@ -493,7 +493,7 @@ impl Subagents {
         self.reply_in(ctx, id, text, Family::Workers).await
     }
 
-    /// `reply_consultation` (spec 064 research D4): answer a consultation that asked, or follow
+    /// `reply_consultation`: answer a consultation that asked, or follow
     /// up one that answered; either way the consultee continues the same conversation. Access
     /// was re-checked by the caller.
     pub async fn reply_consultation(
@@ -583,7 +583,7 @@ impl Subagents {
         self.stop_in(ctx, id, Family::Workers).await
     }
 
-    /// `stop_consultation` (spec 064).
+    /// `stop_consultation`.
     pub async fn stop_consultation(
         &self,
         ctx: &ToolContext,
@@ -622,7 +622,7 @@ impl Subagents {
         self.list_in(ctx, Family::Workers).await
     }
 
-    /// `list_consultations` (spec 064).
+    /// `list_consultations`.
     pub async fn list_consultations(&self, ctx: &ToolContext) -> crate::Result<Vec<Subagent>> {
         self.list_in(ctx, Family::Consultations).await
     }
@@ -656,7 +656,7 @@ impl Subagents {
         self.owned_in(ctx, id, Family::Consultations).await
     }
 
-    /// `get_consultation` (spec 064).
+    /// `get_consultation`.
     pub async fn get_consultation(
         &self,
         ctx: &ToolContext,
@@ -690,7 +690,7 @@ impl Subagents {
         self.wait_in(ctx, ids, until, Family::Workers).await
     }
 
-    /// `wait_consultations` (spec 064): `wait_subagents` for consultations.
+    /// `wait_consultations`: `wait_subagents` for consultations.
     pub async fn wait_consultations(
         &self,
         ctx: &ToolContext,
@@ -812,8 +812,8 @@ impl Subagents {
     }
 
     /// An agent is being deleted: drop its rows. A timer of a deleted worker finds nothing to
-    /// settle when it fires. Returns the conversations its consultations opened on other agents
-    /// (spec 064 FR-022), whose running turns it has aborted, for the caller to delete; its own
+    /// settle when it fires. Returns the conversations its consultations opened on other agents,
+    /// whose running turns it has aborted, for the caller to delete; its own
     /// workers' conversations go with the agent. Consultations *of* this agent stop with
     /// `consultee_deleted` and are delivered to the agents that asked.
     pub async fn delete_agent(&self, agent_id: &str) -> Vec<VizierSession> {
@@ -855,7 +855,7 @@ impl Subagents {
         })
     }
 
-    /// A consultee is being deleted on this host (spec 064 FR-022): its open consultations stop
+    /// A consultee is being deleted on this host: its open consultations stop
     /// with `consultee_deleted`, and each consulting conversation is told through a delivery.
     pub async fn consultee_deleted(&self, consultee: &AgentId) {
         match self
@@ -1006,7 +1006,7 @@ impl Inner {
 
 /// The request that carries a group's task or a reply to the row's own conversation. A worker
 /// is one subagent level deeper and keeps the launching turn's project; a consultation is a
-/// turn of another agent (spec 064 D8): one consultation level deeper, with the consulting agent
+/// turn of another agent: one consultation level deeper, with the consulting agent
 /// added to the chain, at subagent depth 0 (it may hire its own workers), with no project and no
 /// parent script of the consulting agent's.
 fn first_request(
@@ -1061,7 +1061,7 @@ pub async fn delete_worker_conversations(
     }
 }
 
-/// Workers are the second delivery source (research D9).
+/// Workers are the second delivery source.
 #[async_trait::async_trait]
 impl crate::agents::delivery::DeliverySource for Subagents {
     async fn claim(&self, session: &VizierSession) -> Vec<String> {
@@ -1107,10 +1107,10 @@ pub const UPDATE_HEADING: &str = "[Subagent update]";
 /// A delivered result is cut at this many characters (the full one stays on the row).
 const DELIVERED_RESULT_CHARS: usize = 4_000;
 
-/// The heading every consultation section of a delivery starts with (spec 064).
+/// The heading every consultation section of a delivery starts with.
 pub const CONSULTATION_HEADING: &str = "[Consultation update]";
 
-/// One worker's or consultation's section of a delivery (contracts/worker-turn.md).
+/// One worker's or consultation's section of a delivery.
 pub fn render_update(row: &Subagent) -> String {
     let (title, _) = cut(&row.task.replace('\n', " "), 120);
     let (heading, reply_tool, get_tool) = match &row.consultee_id {
@@ -1203,8 +1203,7 @@ pub fn classify(content: &crate::schema::VizierResponseContent) -> Option<PieceO
         | VizierResponseContent::Thinking(_)
         | VizierResponseContent::ToolChoice { .. }
         | VizierResponseContent::ToolResponse { .. }
-        // A worker's conversation has no person on it, so nothing is ever steered into one
-        // (spec 062 FR-008).
+        // A worker's conversation has no person on it, so nothing is ever steered into one.
         | VizierResponseContent::Steered
         | VizierResponseContent::Checkpoint { .. } => None,
     }

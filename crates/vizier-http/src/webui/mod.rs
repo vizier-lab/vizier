@@ -37,7 +37,7 @@ fn cache_control(path: &str) -> &'static str {
     }
 }
 
-/// Whether a file is part of the page kit (`specs/063-html-generative-ui` research R8). Agent pages
+/// Whether a file is part of the page kit. Agent pages
 /// run with an opaque origin, and a module script they load is a cross-origin CORS request, so
 /// the kit's files (public, static, never credentialed) allow any origin.
 fn is_kit_file(path: &str) -> bool {
@@ -68,8 +68,7 @@ fn is_share_path(path: &str) -> bool {
     path == "share" || path.starts_with("share/")
 }
 
-/// A file of the page kit (`ui-kit/…`) from the embedded WebUI build, as text
-/// (`specs/063-html-generative-ui` research R7a).
+/// A file of the page kit (`ui-kit/…`) from the embedded WebUI build, as text.
 pub(crate) fn kit_text(path: &str) -> Option<String> {
     let content = WebUI::get(&format!("ui-kit/{path}"))?;
     String::from_utf8(content.data.into_owned()).ok()

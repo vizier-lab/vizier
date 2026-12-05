@@ -3,7 +3,7 @@ pub struct VizierError(pub String);
 
 pub fn throw_vizier_error<T, E: std::error::Error>(prefix: &str, err: E) -> Result<T, VizierError> {
     tracing::error!("{}: {}", prefix, err);
-    Err(VizierError(format!("{}: {}", prefix, err.to_string())))
+    Err(VizierError(format!("{}: {}", prefix, err)))
 }
 
 impl std::fmt::Display for VizierError {

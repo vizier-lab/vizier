@@ -1,9 +1,9 @@
-//! The one path an answer takes, whatever surface it came from (research R7).
+//! The one path an answer takes, whatever surface it came from.
 //!
 //! A submission is validated against the stored set, claimed atomically, and turned into an
 //! ordinary request. Every surface calls this: the WebUI through its socket, a Discord or
 //! Telegram press through the reader. That is what keeps the rules in one place and gives the
-//! answer the same history, queue and attribution as a typed message (FR-015) — the caller sends
+//! answer the same history, queue and attribution as a typed message — the caller sends
 //! the returned request exactly as it sends a chat one.
 
 
@@ -24,11 +24,11 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubmitError {
     /// No such set in this conversation. A set from another conversation reads as missing rather
-    /// than as forbidden, so a guessed id reveals nothing (FR-018).
+    /// than as forbidden, so a guessed id reveals nothing.
     NotFound,
-    /// The set was already answered, declined or withdrawn (FR-017).
+    /// The set was already answered, declined or withdrawn.
     AlreadyClosed(QuestionState),
-    /// The answer broke a rule; the surface names the question and the problem (FR-012).
+    /// The answer broke a rule; the surface names the question and the problem.
     Invalid(Vec<Problem>),
     /// Saving the answer or queueing the turn failed.
     Failed(String),
@@ -102,7 +102,7 @@ pub async fn submit(
 
     let claim = if answer.declined {
         // A dismissal is a legitimate answer to a question: the agent is told the set was
-        // declined and may ask something else (FR-014).
+        // declined and may ask something else.
         storage
             .decline_question_set(&answer.set_id, session, answerer)
             .await
@@ -153,7 +153,7 @@ pub async fn submit(
     Ok(request_for(&record, answer, answerer))
 }
 
-/// Strip or edit the platform messages of a closed set (FR-024). Best effort: the person has
+/// Strip or edit the platform messages of a closed set. Best effort: the person has
 /// already answered, so a failed edit is logged and must not undo the answer.
 async fn close_controls(questions: &Questions, record: Option<&QuestionSetRecord>) {
     let Some(record) = record else { return };
@@ -358,7 +358,7 @@ mod tests {
     }
 
     /// A person who is not in the conversation reads the set as missing, answers nothing, and the
-    /// set stays answerable by those who are (FR-018).
+    /// set stays answerable by those who are.
     #[tokio::test]
     async fn another_conversation_cannot_answer_a_set() {
         let f = fixture().await;
@@ -374,7 +374,7 @@ mod tests {
     }
 
     /// The second submission on a closed card is refused and returns no request, so no turn can
-    /// start from it — a second tab, a double click and a Discord press all land here (FR-017).
+    /// start from it — a second tab, a double click and a Discord press all land here.
     #[tokio::test]
     async fn a_second_submission_is_refused_and_starts_no_turn() {
         let f = fixture().await;
@@ -417,8 +417,7 @@ mod tests {
         assert_eq!(name.value, Some(AnswerValue::Text("first".into())));
     }
 
-    /// A refused answer keeps the set open and every other answer, so the person fixes one field
-    /// (FR-012).
+    /// A refused answer keeps the set open and every other answer, so the person fixes one field.
     #[tokio::test]
     async fn an_invalid_answer_is_refused_and_the_set_stays_open() {
         let f = fixture().await;
@@ -439,7 +438,7 @@ mod tests {
     }
 
     /// Markup, script and command-looking answers are data: stored, summarised and delivered to
-    /// the agent byte for byte, and nothing interprets them (FR-059).
+    /// the agent byte for byte, and nothing interprets them.
     #[tokio::test]
     async fn markup_in_an_answer_is_stored_and_delivered_as_text() {
         let f = fixture().await;

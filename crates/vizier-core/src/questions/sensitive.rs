@@ -4,7 +4,7 @@
 //! The value never touches storage, the history, the log or the model: it goes from the socket
 //! straight into the running script ([`crate::questions::model::SensitiveOutcome`]), and the
 //! turn's [`crate::secrets::SecretRedactor`] is armed with it the moment it arrives, so every
-//! copy that leaves the turn carries `[redacted]` instead (FR-041, FR-042, FR-044).
+//! copy that leaves the turn carries `[redacted]` instead.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -26,7 +26,7 @@ use crate::{
 ///
 /// `deadline` is the agent loop's tool deadline: the sandbox wraps a script's nested call in its
 /// own timeout, so an ask that waited past it would hand the script `timed out after …` instead
-/// of a result it can branch on (FR-051). The wait is therefore always strictly shorter.
+/// of a result it can branch on. The wait is therefore always strictly shorter.
 #[allow(clippy::too_many_arguments)] // one ask takes everything it touches, once, from its one caller
 pub async fn ask(
     storage: &Arc<VizierStorage>,
@@ -56,7 +56,7 @@ pub async fn ask(
         closed_at: None,
     };
 
-    // One dialog at a time per conversation (FR-053): a second ask waits for the first to close
+    // One dialog at a time per conversation: a second ask waits for the first to close
     // rather than stacking another modal over it.
     let waiter = wait_for_slot(questions, session, &record.ask_id, wait).await?;
     let Some(waiter) = waiter else {
@@ -70,7 +70,7 @@ pub async fn ask(
         questions.close_ask(&record.ask_id);
         return Err(e);
     }
-    // The transcript says a value was requested, and later what came of it (FR-054).
+    // The transcript says a value was requested, and later what came of it.
     crate::agents::steps::record_step(
         storage,
         transport,
@@ -93,7 +93,7 @@ pub async fn ask(
         Ok(Ok(AskReply::Value(value))) => {
             // Armed the moment it arrives, before anything can carry it: the report the script
             // returns, the history entry, the model's copy, the log line and the telemetry are
-            // all scrubbed from here on (`specs/027-agent-secrets`).
+            // all scrubbed from here on.
             redactor.arm(&value);
             let protected = value.len() >= MIN_VALUE_BYTES;
             (
@@ -102,11 +102,11 @@ pub async fn ask(
             )
         }
         Ok(Ok(AskReply::Declined)) => (AskState::Declined, SensitiveOutcome::Declined),
-        // Silence is a timeout the script can branch on (FR-051).
+        // Silence is a timeout the script can branch on.
         _ => (AskState::TimedOut, SensitiveOutcome::Timeout),
     };
 
-    // A late answer after this point finds nothing waiting (FR-049).
+    // A late answer after this point finds nothing waiting.
     questions.close_ask(&record.ask_id);
     if let Err(e) = storage.close_sensitive_ask(&record.ask_id, state).await {
         tracing::warn!(ask_id = %record.ask_id, "could not close a sensitive ask: {e}");
@@ -160,7 +160,7 @@ async fn wait_for_slot(
 }
 
 /// Close every ask of one conversation as abandoned. Called when a turn ends abnormally, so an
-/// ask is never answerable against a dead turn (FR-049).
+/// ask is never answerable against a dead turn.
 pub async fn abandon_session(
     storage: &VizierStorage,
     transport: &VizierTransport,
@@ -264,8 +264,7 @@ mod tests {
         panic!("the ask never opened");
     }
 
-    /// The script gets the value byte for byte; everything its report could show is scrubbed
-    /// (SC-014, SC-015, FR-042).
+    /// The script gets the value byte for byte; everything its report could show is scrubbed.
     #[tokio::test]
     async fn the_script_gets_the_value_and_its_report_does_not() {
         let f = fixture();
@@ -316,7 +315,7 @@ mod tests {
         assert!(shown.contains("[redacted]"));
     }
 
-    /// A value shorter than the redactor can arm is handed over, flagged as unprotected (FR-043).
+    /// A value shorter than the redactor can arm is handed over, flagged as unprotected.
     #[tokio::test]
     async fn a_short_value_is_flagged_unprotected() {
         let f = fixture();
@@ -334,7 +333,7 @@ mod tests {
     }
 
     /// Rejecting (and Escape, which sends the same reply) resolves to `declined` and frees the
-    /// conversation; nothing is armed (FR-050).
+    /// conversation; nothing is armed.
     #[tokio::test]
     async fn a_rejection_resolves_to_declined_and_leaves_nothing_open() {
         let f = fixture();
@@ -350,7 +349,7 @@ mod tests {
     }
 
     /// Silence is a result the script can branch on, and an answer arriving after it is refused
-    /// and delivers nothing (FR-049, FR-051).
+    /// and delivers nothing.
     #[tokio::test]
     async fn the_wait_limit_times_out_and_a_late_answer_is_refused() {
         let f = fixture();
@@ -370,8 +369,7 @@ mod tests {
         assert!(f.questions.open_asks(&session()).is_empty());
     }
 
-    /// An abort abandons the open ask and its script stops waiting; the late answer is refused
-    /// (FR-049).
+    /// An abort abandons the open ask and its script stops waiting; the late answer is refused.
     #[tokio::test]
     async fn an_abort_closes_the_ask_and_frees_the_script() {
         let f = fixture();
@@ -414,7 +412,7 @@ mod tests {
         assert_eq!(second.await.unwrap().unwrap().value(), Some(TOKEN));
     }
 
-    /// A second ask in the same turn opens once the first has closed (FR-053, US7).
+    /// A second ask in the same turn opens once the first has closed.
     #[tokio::test]
     async fn a_second_ask_waits_for_the_first_to_close() {
         let f = fixture();
@@ -441,7 +439,7 @@ mod tests {
         ));
     }
 
-    /// The row records the outcome and never a value (FR-054).
+    /// The row records the outcome and never a value.
     #[tokio::test]
     async fn the_stored_ask_holds_no_value() {
         let f = fixture();

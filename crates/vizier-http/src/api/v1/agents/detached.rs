@@ -1,4 +1,4 @@
-//! Detached scripts of a WebUI topic (spec 058 contracts/http-and-frames.md). Read-only: only
+//! Detached scripts of a WebUI topic. Read-only: only
 //! the agent cancels in this feature. The rules live in `vizier_core::service::detached`.
 
 use axum::{

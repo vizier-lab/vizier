@@ -1,5 +1,4 @@
-//! Platform account linking over the real router
-//! (`specs/069-platform-account-linking/contracts/http-connections.md`).
+//! Platform account linking over the real router.
 //!
 //! Codes are issued as the bots issue them, then redeemed by two signed-in people.
 

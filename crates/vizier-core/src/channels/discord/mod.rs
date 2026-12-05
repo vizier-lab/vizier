@@ -148,7 +148,7 @@ impl VizierChannel for DiscordChannelReader {
             },
         );
 
-        // Keeps the bot's slash commands in step with the agent's skills (spec 021). It sends
+        // Keeps the bot's slash commands in step with the agent's skills. It sends
         // nothing until `ready()` has learned the application id.
         let _commands = commands::watch(handler.commands.clone(), {
             let handler = handler.clone();
@@ -246,9 +246,9 @@ struct Handler {
     bot: OnceLock<BotIdentity>,
     application_id: OnceLock<Id<ApplicationMarker>>,
     commands: Arc<CommandSync>,
-    /// Pending `/clear-files` two-step confirmations (`specs/035-add-artifacts`).
+    /// Pending `/clear-files` two-step confirmations.
     clear_confirmations: commands::ClearConfirmations,
-    /// Live `/btw` asides, in memory only (`specs/033-btw-side-chat/`).
+    /// Live `/btw` asides, in memory only.
     side_chats: Arc<SideChats<DiscordPosted>>,
 }
 
@@ -341,7 +341,7 @@ fn skill_command_text(
     command: &str,
     options: &[twilight_model::application::interaction::application_command::CommandDataOption],
 ) -> String {
-    // `/queue` carries a message, not a skill's input (spec 062); core reads `/queue <message>`.
+    // `/queue` carries a message, not a skill's input; core reads `/queue <message>`.
     if command == "queue" {
         return format!("/queue {}", option_text(options, "message").trim());
     }
@@ -362,7 +362,7 @@ fn error_kind_label(kind: &crate::schema::ErrorKind) -> &'static str {
 }
 
 /// First line of every message the bot posts in a side chat (Discord small text). A reply to
-/// any of them is recognised by it once no live aside owns the message (spec 033, R12).
+/// any of them is recognised by it once no live aside owns the message.
 const SIDE_CHAT_MARKER: &str =
     "-# 🤫 side chat — visible to everyone, not remembered · reply to follow up";
 
@@ -406,7 +406,7 @@ fn side_chat_chunks(body: &str) -> Vec<String> {
         .collect()
 }
 
-/// Who a Discord event is from, for linking and labelling (spec 069).
+/// Who a Discord event is from, for linking and labelling.
 fn person_of(user: &twilight_model::user::User) -> PlatformPerson {
     PlatformPerson {
         platform: ChannelPlatform::Discord,
@@ -504,8 +504,8 @@ impl Handler {
     }
 
     async fn interaction(&self, interaction: Interaction) {
-        // A question's control (`specs/042-agent-asking-question`): acknowledged first, then
-        // resolved from storage — a press must never show a failed interaction (FR-023).
+        // A question's control: acknowledged first, then
+        // resolved from storage — a press must never show a failed interaction.
         if let Some(InteractionData::MessageComponent(data)) = &interaction.data {
             self.question_press(&interaction, &data.custom_id, &data.values).await;
             return;
@@ -958,7 +958,7 @@ If I am halucinating, feel free to `/lobotomy` me
         }
     }
 
-    /// One `/btw` question, new or a follow-up (`specs/033-btw-side-chat/`). The aside is
+    /// One `/btw` question, new or a follow-up. The aside is
     /// answered in the open, in the channel, and the agent keeps no record of it. The host
     /// conversation is the channel's active topic; the exchange and its message ids live in
     /// `side_chats` only.
@@ -1161,7 +1161,7 @@ If I am halucinating, feel free to `/lobotomy` me
     }
 
     /// A person reacted to a message. Only the agent's own linked replies are recorded, and
-    /// never a bot's reaction, the agent's own included (FR-006).
+    /// never a bot's reaction, the agent's own included.
     async fn reaction_add(&self, reaction: GatewayReaction) {
         if self.is_bot(&reaction) {
             return;
@@ -1401,8 +1401,8 @@ If I am halucinating, feel free to `/lobotomy` me
                 resp.bytes().await
             }
             .await;
-            if let Ok(bytes) = bytes_result {
-                if let Ok(file_record) = self
+            if let Ok(bytes) = bytes_result
+                && let Ok(file_record) = self
                     .deps
                     .transport
                     .send_file_upload(attachment.filename.clone(), bytes.to_vec())
@@ -1413,7 +1413,6 @@ If I am halucinating, feel free to `/lobotomy` me
                         content: VizierAttachmentContent::Local(file_record.url),
                     });
                 }
-            }
         }
 
         let transport = self.deps.transport.clone();

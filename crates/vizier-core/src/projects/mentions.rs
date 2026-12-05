@@ -1,5 +1,5 @@
-//! `@` mentions (`specs/041-project-coding-workspace` R15): resolved at turn start into a
-//! `## Mentioned files` section of the per-message context, never stored (FR-018/FR-019).
+//! `@` mentions: resolved at turn start into a
+//! `## Mentioned files` section of the per-message context, never stored.
 
 use crate::{
     agents::tools::ToolContext,

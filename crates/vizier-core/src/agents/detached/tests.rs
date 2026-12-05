@@ -1,4 +1,4 @@
-//! Unit tests for detached scripts (spec 058 T024): launch refusals, the time limit, the
+//! Unit tests for detached scripts: launch refusals, the time limit, the
 //! exactly-once claim, cancel and its cascade, a task stopping when its row is cancelled
 //! elsewhere, and redaction of what is stored.
 
@@ -335,7 +335,7 @@ fn a_huge_outcome_is_cut_to_fit() {
 }
 
 /// Through the real `execute_python`: the handle comes back at once, and a value the turn
-/// armed as secret is scrubbed from the stored intent, code and outcome (FR-006).
+/// armed as secret is scrubbed from the stored intent, code and outcome.
 #[tokio::test]
 async fn execute_python_detaches_and_stores_nothing_secret() {
     const TOKEN: &str = "ghp_detached-secret-value-42";

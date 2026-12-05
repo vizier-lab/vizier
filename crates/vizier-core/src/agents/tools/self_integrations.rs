@@ -37,7 +37,7 @@ pub fn toolset(agent_id: &AgentId, deps: &VizierDependencies, granted: &[Integra
 }
 
 /// Whether disabling or deleting a connection on `connection` cuts off a conversation
-/// happening on `session` (research R7).
+/// happening on `session`.
 fn lockout_warning(
     session: Option<ChannelPlatform>,
     connection: Option<ChannelPlatform>,
@@ -76,7 +76,7 @@ impl Base {
         out
     }
 
-    /// The families granted right now (FR-008).
+    /// The families granted right now.
     async fn granted_now(&self) -> Result<Vec<IntegrationFamily>, VizierError> {
         self.deps
             .storage

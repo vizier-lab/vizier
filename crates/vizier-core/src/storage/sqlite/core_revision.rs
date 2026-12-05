@@ -113,7 +113,7 @@ fn insert(
 }
 
 /// Lazily seeds seq 1 (`system`/`baseline`) from the document's current content when it has
-/// no history yet (FR-018), so the first real change after upgrade has something to diff
+/// no history yet, so the first real change after upgrade has something to diff
 /// against. A no-op when history already exists or there is no current content.
 pub(crate) fn ensure_baseline(
     conn: &Connection,
@@ -150,7 +150,7 @@ pub(crate) fn record(
         ));
     }
     // Numbering is read-then-insert: hold the agent's key so two writers cannot both pick the
-    // same next number (FR-011). A savepoint when the caller already has a transaction open.
+    // same next number. A savepoint when the caller already has a transaction open.
     let tx = conn.transaction()?;
     tx.lock_key(&format!("core_revision:{agent_id}"))?;
     ensure_baseline(&tx, agent_id, current_before_save)?;

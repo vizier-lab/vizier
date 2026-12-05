@@ -1,4 +1,4 @@
-//! The entity wiki-link name index (spec 066): the bounded index, one search, and the exact
+//! The entity wiki-link name index: the bounded index, one search, and the exact
 //! resolve, per person. Vectors run after the tasks group, so `t-one` exists for `task:t-one`.
 use crate::common::{Vector, v};
 use serde_json::json;

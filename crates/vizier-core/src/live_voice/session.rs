@@ -1,9 +1,8 @@
-//! One live voice session: the state word, the generation, the lane, and the turn it drives
-//! (`specs/055-live-voice`).
+//! One live voice session: the state word, the generation, the lane, and the turn it drives.
 //!
 //! Nothing here is persisted. A session lives in memory, is owned by one person, and is reachable
 //! through [`LiveVoiceSessions`] by (agent, conversation) so that a second tab on the same
-//! conversation sees the same session rather than starting a second one (FR-005).
+//! conversation sees the same session rather than starting a second one.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,7 +27,7 @@ use crate::schema::{
 };
 use crate::transport::{SessionEvent, SessionFrame, VizierTransport};
 
-/// The API key a session was opened with (T110, FR-063).
+/// The API key a session was opened with.
 ///
 /// `None` on the session is a person signed in through the WebUI or the desktop app: their session
 /// ends when they end it, not when a credential lapses. Keeping the id and the expiry here means the
@@ -43,19 +42,19 @@ pub struct KeyOrigin {
 /// The session's shared state. One per (agent, conversation), held by the registry.
 pub struct LiveVoiceSession {
     pub session: VizierSession,
-    /// Who may end it; everybody else is told it is active (FR-005).
+    /// Who may end it; everybody else is told it is active.
     pub owner: String,
-    /// The agent's own language, so recognition is asked in the language it is configured for
-    /// (FR-037). Replaced with the engines when the agent's speech settings change.
+    /// The agent's own language, so recognition is asked in the language it is configured for.
+    /// Replaced with the engines when the agent's speech settings change.
     language: Mutex<Option<String>>,
     pub settings: LiveVoiceSettings,
     state: Mutex<SessionState>,
     /// Bumped by every interruption; every audio frame carries it and both sides drop anything
-    /// below their own value (FR-022).
+    /// below their own value.
     generation: watch::Sender<u64>,
     utterance: Mutex<Option<Utterance>>,
     /// The owning socket's lane. Re-bound by an idempotent `live_voice_start`, because a
-    /// reconnecting socket is a new `ClientConnection` and the old one is closed (T067).
+    /// reconnecting socket is a new `ClientConnection` and the old one is closed.
     lane: Mutex<Arc<ClientConnection>>,
     /// Whether a turn is running, so a second utterance waits rather than interleaves.
     busy: AtomicBool,
@@ -65,12 +64,12 @@ pub struct LiveVoiceSession {
     /// three minutes per test, so nobody runs more than one and "the clock resets on every path"
     /// stays a claim (`specs/055-live-voice/checklists/verify-fr029-idle-option-a.md` section 0).
     last_activity: Mutex<tokio::time::Instant>,
-    /// The recogniser and voice this session speaks through; set once at start (FR-036).
+    /// The recogniser and voice this session speaks through; set once at start.
     engines: Mutex<Option<SharedEngines>>,
-    /// The audio this conversation carries, as the client declared it at start (T102). Every
+    /// The audio this conversation carries, as the client declared it at start. Every
     /// incoming chunk is checked against it rather than assumed to match.
     description: Mutex<crate::live_voice::frame::AudioDescription>,
-    /// Which API key opened this session, or `None` for a person's own session (T110).
+    /// Which API key opened this session, or `None` for a person's own session.
     key: Mutex<Option<KeyOrigin>>,
     /// The `seq` the next segment of this turn takes, so the client's queue plays them in order.
     turn_seq: AtomicU32,
@@ -158,7 +157,7 @@ impl LiveVoiceSession {
         *self.description.lock() = description;
     }
 
-    /// Record which key opened this session, if one did (T110).
+    /// Record which key opened this session, if one did.
     pub fn set_key_origin(&self, origin: Option<KeyOrigin>) {
         *self.key.lock() = origin;
     }
@@ -175,7 +174,7 @@ impl LiveVoiceSession {
         self.stopped.load(Ordering::SeqCst)
     }
 
-    /// How long this call has been quiet, measured against a clock the caller supplies (`FR-029`).
+    /// How long this call has been quiet, measured against a clock the caller supplies.
     ///
     /// `now` is an argument, never a clock read inside, for the same reason `SideChats::sweep` takes
     /// one: a deadline that reads its own clock cannot be tested without waiting for it.
@@ -223,7 +222,7 @@ impl LiveVoiceSession {
         tracing::debug!(trigger, idle_for_ms, topic = %self.topic(), "lv_idle reset");
     }
 
-    /// Say why a reply stopped before the person heard all of it (FR-032, FR-052).
+    /// Say why a reply stopped before the person heard all of it.
     ///
     /// A cancelled segment and a finished one used to look identical in the log, so "the voice
     /// stops after two answers" could be neither proved nor disproved from a run — the only trace
@@ -326,7 +325,7 @@ impl LiveVoiceSession {
         ));
     }
 
-    /// A real interruption: stop the audio **and** cancel the turn it was speaking (`FR-027`).
+    /// A real interruption: stop the audio **and** cancel the turn it was speaking.
     ///
     /// The order is fixed and it matters:
     ///
@@ -338,12 +337,12 @@ impl LiveVoiceSession {
     ///
     /// A turn is cancelled only when one is actually running. Interrupting an idle session is a
     /// no-op on the turn and never sends a request — the button exists for the whole session, so
-    /// pressing it while nothing is happening must cost nothing (`FR-021`).
+    /// pressing it while nothing is happening must cost nothing.
     ///
     /// A failed abort does not end the session: the audio has stopped, which is what the person
     /// asked for, and the state word tells them the session is still listening.
     pub async fn abort_turn(&self, reason: InterruptReason) -> u64 {
-        // Audio first (FR-027): the generation moves before the turn is cancelled, so a segment
+        // Audio first: the generation moves before the turn is cancelled, so a segment
         // the synthesiser is still producing is stale by the time the abort lands.
         let generation = self.interrupt();
         let was_busy = self.busy.swap(false, Ordering::SeqCst);
@@ -383,7 +382,7 @@ impl LiveVoiceSession {
 
     /// An interruption: stop the audio now, and make every in-flight segment stale.
     ///
-    /// The order is fixed (FR-027): the generation moves first, so a segment still being
+    /// The order is fixed: the generation moves first, so a segment still being
     /// synthesised is dropped rather than played after the person started talking.
     pub fn interrupt(&self) -> u64 {
         self.generation.send_modify(|g| *g += 1);
@@ -428,14 +427,14 @@ impl LiveVoiceSession {
         }
     }
 
-    /// The person has finished speaking: decide what their utterance becomes (`FR-019`, `FR-024`).
+    /// The person has finished speaking: decide what their utterance becomes.
     ///
     /// This is where an interruption happens now (C8, User decision 2026-11-08 21:19). The start
     /// of speech only opens an utterance; the end of it is what stops the reply and cancels the
     /// turn, because until the person stops talking the agent is meant to keep talking.
     ///
     /// A burst too short to be a word is **not** an interruption: the reply is neither cancelled
-    /// nor restarted, nothing is submitted, and the session listens again (`FR-024`). That is why
+    /// nor restarted, nothing is submitted, and the session listens again. That is why
     /// the length is decided before the abort rather than inside it.
     pub async fn close_utterance(&self, id: &str) -> UtteranceOutcome {
         // Before the early returns: a close for an utterance this session no longer holds is still
@@ -459,7 +458,7 @@ impl LiveVoiceSession {
     ///
     /// `false` from the lane is **two** events, not one: `try_send` reports `Full` and `Closed`
     /// alike, so a full queue is one dropped audio frame — counted, never an ending — and only a
-    /// closed connection ends the session (`review.md` D10).
+    /// closed connection ends the session.
     fn send_speech(&self, frame: LiveVoiceSpeech) -> bool {
         let lane = self.lane.lock().clone();
         let json = serde_json::json!({ crate::live_voice::FRAME_KEY: frame });
@@ -476,7 +475,7 @@ impl LiveVoiceSession {
     }
 
     /// Speak `text` in segments, checking the generation between them so an interruption stops
-    /// the rest of the answer instead of finishing it (FR-022).
+    /// the rest of the answer instead of finishing it.
     pub async fn speak_reply(
         &self,
         engines: &SharedEngines,
@@ -551,7 +550,7 @@ impl LiveVoiceSession {
             };
             // The synthesis may have taken long enough for the person to cut in. Sending it anyway
             // would put a stale sentence in their ear *after* they interrupted — the one thing the
-            // generation counter exists to prevent (FR-022). The check is here and at the top of
+            // generation counter exists to prevent. The check is here and at the top of
             // the loop because the two bracket the await.
             if self.generation() != generation || self.is_stopped() {
                 self.note_abandoned(generation, "the synthesis finished after the reply was over");
@@ -602,7 +601,7 @@ impl LiveVoiceSession {
     }
 
     /// Store the reply just heard and attach it to its history entry, then push the entry again so
-    /// every tab draws the reply's player (spec 055). Best effort: a failure leaves the reply as
+    /// every tab draws the reply's player. Best effort: a failure leaves the reply as
     /// text and is logged.
     async fn keep_reply_audio(&self, history_uid: &str) {
         use crate::storage::reaction::ReactionStorage;
@@ -644,7 +643,7 @@ impl LiveVoiceSession {
     /// session's own reply sender, and speak the answer.
     ///
     /// The reply arrives on that sender and nowhere else, so what is spoken is provably the answer
-    /// to this transcript — no guessing which `Message` on the broadcast was mine (FR-007).
+    /// to this transcript — no guessing which `Message` on the broadcast was mine.
     pub async fn run_turn(self: Arc<Self>, engines: SharedEngines, transcript: String) {
         self.run_turn_with(engines, transcript, None, None).await
     }
@@ -658,7 +657,7 @@ impl LiveVoiceSession {
         audio: Option<VizierAttachment>,
         // When the person finished saying it. The message is stamped with this, not with the
         // moment recognition and the queue let the turn go, so the thread orders it by when it
-        // was said (spec 055).
+        // was said.
         sent_at: Option<crate::time::Timestamp>,
     ) {
         if self.is_stopped() {
@@ -741,7 +740,7 @@ impl LiveVoiceSession {
 
         if self.generation() == generation && !self.is_stopped() {
             // Whatever happened, the session is listening again: an interruption or a failed turn
-            // never leaves it stuck (FR-015, FR-032).
+            // never leaves it stuck.
             self.set_state(SessionState::Listening);
         }
         self.busy.store(false, Ordering::SeqCst);
@@ -823,7 +822,7 @@ fn wav_rate(wav: &[u8]) -> Option<u32> {
 /// One pass per spoken segment, heard once: a windowed filter would cost more than it returns.
 fn resample_pcm16(pcm: &[u8], from: u32, to: u32) -> Vec<u8> {
     let samples: Vec<i16> = pcm
-        .chunks_exact(2)
+        .as_chunks::<2>().0.iter()
         .map(|pair| i16::from_le_bytes([pair[0], pair[1]]))
         .collect();
     if samples.is_empty() {
@@ -847,7 +846,7 @@ fn resample_pcm16(pcm: &[u8], from: u32, to: u32) -> Vec<u8> {
 /// Every live session in the process, keyed by (agent, conversation).
 ///
 /// One registry per runtime, on `VizierDependencies.live_voice` beside `Questions`: per-socket state
-/// could not refuse a second tab on the same conversation (FR-005).
+/// could not refuse a second tab on the same conversation.
 #[derive(Default)]
 pub struct LiveVoiceSessions {
     map: Mutex<HashMap<VizierSession, Arc<LiveVoiceSession>>>,
@@ -944,12 +943,12 @@ impl LiveVoiceSessions {
         }
     }
 
-    /// End every session that was opened with this API key, and say why (T110, FR-063).
+    /// End every session that was opened with this API key, and say why.
     ///
     /// The contract promises a live session ends within a second of the key being revoked, and this
     /// is the line that keeps that promise. It goes through the paths that already exist rather than
-    /// inventing a third: `abort_turn` cancels a running turn the way any interruption does
-    /// (FR-052), `end` stops the session and publishes the reason, and the entry leaves the map so
+    /// inventing a third: `abort_turn` cancels a running turn the way any interruption does,
+    /// `end` stops the session and publishes the reason, and the entry leaves the map so
     /// no later frame can resolve to a session that is over.
     ///
     /// The lock is dropped before any session is touched: `end` publishes, and a publish must never
@@ -984,7 +983,7 @@ impl LiveVoiceSessions {
 
     /// The call this owner already has somewhere else, moved out of the registry (T095-T097).
     ///
-    /// One session per person, across conversations (FR-005): starting a call in another
+    /// One session per person, across conversations: starting a call in another
     /// conversation moves the one that is running rather than adding a second. The order is fixed
     /// and it is the order `abort_turn` already has — the generation moves first so no segment in
     /// flight can still be heard, then the running turn is cancelled, then `end(Moved)` publishes
@@ -1039,7 +1038,7 @@ impl LiveVoiceSessions {
     /// Before this they disagreed, one cancelled the running turn and the other only stopped the
     /// session, so a lapsed key told the person the call had ended while the agent kept working and
     /// the answer was still written and saved. Both callers end here now, and the order is the one
-    /// [`LiveVoiceSession::abort_turn`] documents: cancel the turn (FR-052), then stop and say why,
+    /// [`LiveVoiceSession::abort_turn`] documents: cancel the turn, then stop and say why,
     /// then leave the map so no later frame resolves to a session that is over.
     ///
     /// Returns whether this call is the one that ended it. A session that already stopped is
@@ -1057,7 +1056,7 @@ impl LiveVoiceSessions {
         }
         // The turn first: `end` stops the session and releases the microphone, but it sends no
         // `Command("abort")`, so without this the agent keeps writing an answer for a call that is
-        // already over. `BargeIn` is the reason every ending-by-force already uses (FR-052), and
+        // already over. `BargeIn` is the reason every ending-by-force already uses, and
         // `abort_turn` is a no-op on the turn when nothing is running.
         session.abort_turn(InterruptReason::BargeIn).await;
         session.end(reason);
@@ -1164,7 +1163,7 @@ fn synthesise(
 ) -> tokio::task::JoinHandle<crate::Result<Vec<u8>>> {
     let engines = engines.clone();
     let text = text.to_string();
-    // The call's speech is recorded in its conversation (spec 065 FR-008).
+    // The call's speech is recorded in its conversation.
     let scope = crate::agents::agent::model::usage::UsageScope::media(Some(session.clone()));
     tokio::spawn(crate::agents::agent::model::usage::MEDIA_SCOPE.scope(scope, async move {
         engines.speak(&text).await
@@ -1182,7 +1181,7 @@ fn abort(pending: Option<tokio::task::JoinHandle<crate::Result<Vec<u8>>>>) {
 pub enum UtteranceOutcome {
     /// No utterance with that id was open: a late or repeated `utterance_end`, which is ignored.
     Unknown,
-    /// A burst too short to be a word: nothing submitted, nothing cancelled (`FR-024`).
+    /// A burst too short to be a word: nothing submitted, nothing cancelled.
     TooShort,
     /// Words worth acting on. The reply has already been stopped and its turn cancelled if one was
     /// running; the caller recognises the audio and submits the result.
@@ -1286,7 +1285,7 @@ mod tests {
         );
         assert!(!session.is_stopped(), "and nothing closed it");
 
-        // The failure reached the person as a frame, and the state word followed it (SC-009).
+        // The failure reached the person as a frame, and the state word followed it.
         // The broadcast is where a monitor reads it from, so that is what is checked.
         let mut events = session.transport.subscribe_session_events();
         drop(events.try_recv());
@@ -1524,7 +1523,7 @@ mod key_tests {
 
         // 1. the reason the person is told, on the state frame the contract names
         assert_eq!(session.state(), SessionState::Ended);
-        // 2. the turn is no longer running, not only the session (FR-063)
+        // 2. the turn is no longer running, not only the session
         assert!(
             !session.busy.load(Ordering::SeqCst),
             "the turn was cancelled, so nothing is still being written"
@@ -1858,11 +1857,10 @@ mod idle_tests {
     //!
     //! Every test here runs under `start_paused = true` and moves the clock with
     //! `tokio::time::advance`, because a 180 s deadline on the real clock means nobody runs more than
-    //! one case and "the clock resets on every path" stays a claim
-    //! (`specs/055-live-voice/checklists/verify-fr029-idle-option-a.md` §0, §4).
+    //! one case and "the clock resets on every path" stays a claim.
     //!
     //! What these tests cannot prove: that all six `trigger=` names reach the log. That is read from a
-    //! real run with `~/.qa055/read-idle.sh` (§8), and the names are asserted here only as call sites.
+    //! real run with `~/.qa055/read-idle.sh`, and the names are asserted here only as call sites.
 
     use super::*;
     use crate::schema::agent::LiveVoiceSettings;
@@ -1880,7 +1878,7 @@ mod idle_tests {
     /// A session on a transport the test keeps, so it can watch the frames and run turns.
     ///
     /// The lane's reader is returned rather than dropped: a closed lane makes `send` fail, and a
-    /// failed send ends the session with `PageClosed` (FR-030) — a test that let the receiver go
+    /// failed send ends the session with `PageClosed` — a test that let the receiver go
     /// would be testing the closed-socket path without meaning to.
     fn session_quiet_for(
         seconds: u64,
@@ -1982,7 +1980,7 @@ mod idle_tests {
         assert!(!session.is_stopped());
     }
 
-    /// The other five paths, one at a time, on a fresh call each time (§3).
+    /// The other five paths, one at a time, on a fresh call each time.
     ///
     /// `turn_start` is not here: it only happens inside a turn, and it is asserted in
     /// [`a_running_turn_pauses_the_clock_and_the_call_ends_after_it`] where a turn can actually be

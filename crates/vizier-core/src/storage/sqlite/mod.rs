@@ -59,12 +59,12 @@ pub struct SqlStorage {
         crate::schema::VizierSession,
         crate::schema::session_file::SessionFileRecord,
     )>,
-    /// The workspace cipher (spec 031). `disabled()` for tests and the pre-encryption
+    /// The workspace cipher. `disabled()` for tests and the pre-encryption
     /// filesystem import; production always enables it.
     pub(crate) cipher: crate::encryption::SecretCipher,
     /// Which integration settings are secret, from the kind registry.
     pub(crate) secret_paths: Arc<dyn crate::encryption::IntegrationSecretPaths>,
-    /// The ownership fences this process holds (`specs/057-fleet-row-ownership`, research R3).
+    /// The ownership fences this process holds.
     /// Shared by every clone, so one process has one registry; empty until something claims.
     pub(crate) fences: Arc<crate::storage::fence::Fences>,
 }
@@ -75,9 +75,9 @@ pub struct SqlStorage {
 /// tests (`src/storage/memory_bundle.rs`) can stand up just these tables against an in-memory
 /// connection without the rest of the application schema.
 ///
-/// `memory_node` is the source of truth for memory (specs/070-memory-in-database); edges and
+/// `memory_node` is the source of truth for memory; edges and
 /// passages are derived from it. For `memory_passage` specifically, the *absence* of rows for a document is the only marker that it
-/// has not been chunked yet — there is no separate progress table (research Decision 8).
+/// has not been chunked yet — there is no separate progress table.
 pub fn init_memory_graph_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "
@@ -125,7 +125,7 @@ pub fn init_memory_graph_schema(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_memory_passage_doc ON memory_passage(agent_id, bundle, path);
         ",
     )?;
-    // A database from before memory moved into it (spec 070). The body stays NULL until the
+    // A database from before memory moved into it. The body stays NULL until the
     // one-time file migration fills it.
     add_column_if_missing(conn, "memory_node", "content", "TEXT")?;
     Ok(())
@@ -173,7 +173,7 @@ pub fn init_revision_schema(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_mem_rev_agent ON memory_revision(agent_id);
         ",
     )?;
-    // The dream cycle that made a revision (spec 024). Tracked for removal in #82.
+    // The dream cycle that made a revision. Tracked for removal in #82.
     add_column_if_missing(conn, "core_revision", "dream_cycle_id", "TEXT")?;
     add_column_if_missing(conn, "memory_revision", "dream_cycle_id", "TEXT")?;
     conn.execute_batch(
@@ -484,7 +484,7 @@ impl SqlStorage {
         project::init_project_schema(conn)?;
         share::init_share_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
-        // Agent apps (spec 072). The server never runs them; the tables are only made by a
+        // Agent apps. The server never runs them; the tables are only made by a
         // build that carries them.
         #[cfg(feature = "subapp")]
         app::init_app_schema(conn)?;
@@ -494,7 +494,7 @@ impl SqlStorage {
     }
 }
 
-/// Row ownership (`specs/057-fleet-row-ownership/data-model.md`): the `owner_fence` table, one
+/// Row ownership: the `owner_fence` table, one
 /// row per ownership scope, and the recovery indexes. Runs after the `init_*_schema` of the five
 /// tables of in-flight work, each of which adds its own owner columns ([`add_owner_columns`]).
 pub fn init_ownership_schema(conn: &Connection) -> Result<()> {
@@ -531,8 +531,8 @@ pub fn init_ownership_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Subagents (`specs/059-subagent-workers/data-model.md`): one row per worker, owned like the
-/// other in-flight tables (spec 057). Split out so the tests in `src/storage/sqlite/subagent.rs`
+/// Subagents: one row per worker, owned like the
+/// other in-flight tables. Split out so the tests in `src/storage/sqlite/subagent.rs`
 /// can build just this table.
 pub fn init_subagent_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
@@ -571,7 +571,7 @@ pub fn init_subagent_schema(conn: &Connection) -> Result<()> {
         CREATE UNIQUE INDEX IF NOT EXISTS idx_subagent_worker ON subagent(worker_topic);
         ",
     )?;
-    // Consultations (`specs/064-consult-agents/data-model.md`): a row with a consultee is a
+    // Consultations: a row with a consultee is a
     // consultation of another agent. New columns, not compatibility code.
     add_column_if_missing(conn, "subagent", "consultee_id", "TEXT")?;
     add_column_if_missing(conn, "subagent", "principal_user_id", "TEXT")?;
@@ -583,8 +583,8 @@ pub fn init_subagent_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Detached scripts (`specs/058-detached-tool-calls/data-model.md`): one row per detached
-/// `execute_python` run, owned like the other in-flight tables (spec 057). Split out so the
+/// Detached scripts: one row per detached
+/// `execute_python` run, owned like the other in-flight tables. Split out so the
 /// tests in `src/storage/sqlite/detached_script.rs` can build just this table.
 pub fn init_detached_script_schema(conn: &Connection) -> Result<()> {
     // Spec 058 replaced background jobs: their tables and notifications go, with no data
@@ -648,7 +648,7 @@ fn add_owner_columns(conn: &Connection, table: &str) -> Result<()> {
     Ok(())
 }
 
-/// The artifact tables (`specs/035-add-artifacts`, data-model.md §2). Metadata, change events
+/// The artifact tables. Metadata, change events
 /// and the derived reference index; content lives on disk under `artifacts/`. Events have no
 /// foreign-key cascade so a deletion record survives its artifact row.
 pub fn init_artifact_schema(conn: &Connection) -> Result<()> {
@@ -719,7 +719,7 @@ pub fn init_artifact_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The notification inbox (spec 029): one row per notable event, and one read row per person
+/// The notification inbox: one row per notable event, and one read row per person
 /// who has read it. New tables, so no migration; `notification_read` cascades with its
 /// notification. Split out like [`init_scratch_schema`] so the tests in
 /// `src/storage/sqlite/notification.rs` can stand them up against an in-memory connection.
@@ -770,7 +770,7 @@ pub fn init_notification_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The interactive page tables (`specs/063-html-generative-ui/data-model.md`): pages and their
+/// The interactive page tables: pages and their
 /// versions. The HTML is in the blob store. New tables, so no migration is needed. Split out so
 /// the storage tests can stand them up in memory.
 pub fn init_ui_page_schema(conn: &Connection) -> Result<()> {
@@ -815,7 +815,7 @@ const UI_PAGE_SCHEMA: &str = "
         );
 ";
 
-/// The custom tool tables (`specs/061-agent-custom-tools/data-model.md`): tools, their
+/// The custom tool tables: tools, their
 /// immutable versions, agent-owned categories and the lifecycle event log. New tables, so no
 /// migration is needed. Split out so the storage tests can stand them up in memory.
 pub fn init_custom_tool_schema(conn: &Connection) -> Result<()> {
@@ -926,7 +926,7 @@ pub fn init_secret_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The `client_tool_call` table (`specs/019-client-tools/data-model.md`): the outcome and
+/// The `client_tool_call` table: the outcome and
 /// saved state of each client tool call, keyed by its history entry's uid. Split out like
 /// [`init_task_run_schema`] so the tests in `src/storage/sqlite/client_call.rs` can stand it
 /// up against an in-memory connection.
@@ -951,7 +951,7 @@ pub fn init_client_call_schema(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_client_call_pending ON client_tool_call(status) WHERE status = 'pending';
         ",
     )?;
-    // The claim is a lease on the row (`specs/048-agent-service-seam` research R7), not a
+    // The claim is a lease on the row, not a
     // status. `CREATE TABLE IF NOT EXISTS` does nothing to a table that is already there,
     // so an existing workspace gets the two columns here.
     add_column_if_missing(conn, "client_tool_call", "claimed_by", "TEXT")?;
@@ -960,13 +960,13 @@ pub fn init_client_call_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The `question_set` table (`specs/042-agent-asking-question/data-model.md` §9): one row per set
+/// The `question_set` table: one row per set
 /// the agent asked. `questions` is the immutable set; `state`, `answers` and `answerer` change
 /// after the insert and are filled into the history entry on every read, exactly as
 /// `client_tool_call`'s are. `short_id` is the only thing a platform control carries.
 ///
 /// A new table needs no migration and no `add_column_if_missing`: `CREATE TABLE IF NOT EXISTS` is
-/// all a table that never existed before needs (research R13). Split out like
+/// all a table that never existed before needs. Split out like
 /// [`init_client_call_schema`] so the tests in `src/storage/sqlite/question.rs` can stand it up
 /// against an in-memory connection.
 pub fn init_question_schema(conn: &Connection) -> Result<()> {
@@ -994,11 +994,11 @@ pub fn init_question_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The `sensitive_ask` table (`specs/042-agent-asking-question/data-model.md` §9): one row per ask
+/// The `sensitive_ask` table: one row per ask
 /// for a sensitive value. It holds **no value** — only that one was wanted, why, and what came of
-/// it (FR-044). The value lives in the running tool until the script takes it.
+/// it. The value lives in the running tool until the script takes it.
 ///
-/// New table, so no migration (research R13). Split out like [`init_question_schema`] so the
+/// New table, so no migration. Split out like [`init_question_schema`] so the
 /// tests can stand it up on an in-memory connection.
 pub fn init_sensitive_ask_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
@@ -1024,9 +1024,9 @@ pub fn init_sensitive_ask_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The `scratch_file` table (`specs/020-scratchpad-tools/data-model.md` §1): an agent's
+/// The `scratch_file` table: an agent's
 /// temporary notes, private to one conversation and cleared once it goes idle. `topic` is `''`
-/// for a session without one, so the upsert's `ON CONFLICT` sees one key (research R2). Split
+/// for a session without one, so the upsert's `ON CONFLICT` sees one key. Split
 /// out so the tests in `src/storage/sqlite/scratch.rs` can stand it up against an in-memory
 /// connection.
 pub fn init_scratch_schema(conn: &Connection) -> Result<()> {
@@ -1104,7 +1104,7 @@ pub fn init_catalogue_source_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// Accepted work that has not finished (`specs/023-persist-turn-activity/data-model.md`).
+/// Accepted work that has not finished.
 pub fn init_turn_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "
@@ -1129,11 +1129,11 @@ pub fn init_turn_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The usage accounting tables (`specs/018-usage-accounting/data-model.md` §2), split out like
+/// The usage accounting tables, split out like
 /// [`init_task_run_schema`] so the tests in `src/storage/sqlite/usage.rs` can stand them up
 /// against an in-memory connection. Rows are only ever inserted, and deleted with their agent.
 /// A turn is failed iff its `turn_id` is in `usage_failed_turn`: a separate keyed row, so the
-/// failure mark and the turn's last insert can land in either order (research R3).
+/// failure mark and the turn's last insert can land in either order.
 pub fn init_usage_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "
@@ -1202,7 +1202,7 @@ pub fn init_usage_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The `task_run` table (`specs/011-task-completion-reports/data-model.md`), split out of
+/// The `task_run` table, split out of
 /// `init_schema` like [`init_history_schema`] so the cursor and invariant tests in
 /// `src/storage/sqlite/task_run.rs` can stand up just this table against an in-memory
 /// connection.
@@ -1210,7 +1210,7 @@ pub fn init_usage_schema(conn: &Connection) -> Result<()> {
 /// `AUTOINCREMENT` matters: `id` is the low half of the run-list page cursor and must be
 /// monotonic, which a plain `INTEGER PRIMARY KEY` is not — it can reuse a rowid freed by a
 /// delete, and the cursor would then skip or duplicate a run.
-/// The trigger tables (`specs/071-triggers/data-model.md`). `agent_trigger` holds the sealed
+/// The trigger tables. `agent_trigger` holds the sealed
 /// settings and the rest of the trigger as JSON; events, runs, delivery ids, triage calls and
 /// monitor state each have their own table.
 pub fn init_trigger_schema(conn: &Connection) -> Result<()> {
@@ -1325,7 +1325,7 @@ pub fn init_task_run_schema(conn: &Connection) -> Result<()> {
 /// against an in-memory connection.
 ///
 /// `name` is deliberately not unique: two MCP integrations may share one, and only an agent
-/// may not have both attached (research R12), which `IntegrationStorage` enforces.
+/// may not have both attached, which `IntegrationStorage` enforces.
 pub fn init_integration_schema(conn: &Connection) -> Result<()> {
     init_whatsapp_schema(conn)?;
     conn.execute_batch(
@@ -1413,7 +1413,7 @@ pub fn init_history_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The reaction tables (`specs/013-reaction-awareness/data-model.md`), split out like
+/// The reaction tables, split out like
 /// [`init_history_schema`] so the tests in `src/storage/sqlite/reaction.rs` can stand them up
 /// against an in-memory connection. Must run after `init_history_schema`, which owns the
 /// table both cascade from.
@@ -1498,8 +1498,7 @@ pub fn init_reaction_schema(conn: &Connection) -> Result<()> {
 /// construction does nothing to a table that already exists — so a column added after a
 /// table shipped needs an explicit `ALTER`. The `PRAGMA table_info` guard is preferred over
 /// running the `ALTER` and ignoring its error, because "duplicate column name" is the only
-/// failure that would be benign to ignore and swallowing it would hide every other one
-/// (`specs/010-webui-reasoning-display/research.md` Decision 2).
+/// failure that would be benign to ignore and swallowing it would hide every other one.
 pub fn add_column_if_missing(
     conn: &Connection,
     table: &str,

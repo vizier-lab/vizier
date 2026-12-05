@@ -1,4 +1,4 @@
-//! The Telegram deletion ledger (`specs/033-btw-side-chat/`, research R13).
+//! The Telegram deletion ledger.
 //!
 //! A side chat's messages are deleted after 2 minutes of inactivity. The exchange itself lives
 //! in memory, so without this a restart would leave its messages in the chat for good. The

@@ -1,4 +1,4 @@
-//! OpenRouter's own price list (spec 068, `contracts/seeds.md`): its text and audio models from
+//! OpenRouter's own price list: its text and audio models from
 //! `/api/v1/models`, its speech and transcription lists, and each image model's default
 //! endpoint. Authoritative for `openrouter` only: its ids (`anthropic/claude-…`) are what vizier
 //! sends to OpenRouter, never the original maker's (the reseller rule).

@@ -35,7 +35,7 @@ export function renamePatch(
     return Object.keys(patch).length ? patch : null
 }
 
-/** What removing the app loses (FR-034). */
+/** What removing the app loses. */
 export function removalMessage(app: Pick<AppDetail, 'latest_version'>): string {
     const versions = app.latest_version === 1 ? 'version' : `${app.latest_version} versions`
     const lost =

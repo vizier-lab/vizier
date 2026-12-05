@@ -13,7 +13,7 @@ export type Activity =
     | 'indexing'
     | 'app'
 
-/** What kind of model call (spec 065): every completion is `text`. */
+/** What kind of model call: every completion is `text`. */
 export type UsageKind = 'text' | 'image' | 'speech' | 'transcription' | 'embedding'
 
 /** A media amount in its kind's own unit; only the fields of the kinds in the row are set. */
@@ -25,7 +25,7 @@ export interface Units {
 }
 
 /**
- * Which source or rule priced a figure (spec 068): a catalogue source id (`models_dev`, `openrouter`,
+ * Which source or rule priced a figure: a catalogue source id (`models_dev`, `openrouter`,
  * `venice`, `curated`) or a rule (`inference_profile`, `local`, `subscription`, `borrowed`, `none`).
  * Open: a new source adds a value. A source's display name is in the report's `sources`.
  */

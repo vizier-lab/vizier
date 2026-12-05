@@ -223,11 +223,10 @@ pub type CurrentAgent = Arc<RwLock<Option<Arc<VizierAgent>>>>;
 
 impl AgentStatus {
     /// `channels` are the readers of the connections attached to the agent, which run
-    /// whatever state the agent is in (research R3).
+    /// whatever state the agent is in.
     ///
     /// `failures` are the connections' last session failures: an agent whose model sits on such
-    /// a connection reports the cause while staying available, until a sign-in clears it
-    /// (spec 044, FR-018).
+    /// a connection reports the cause while staying available, until a sign-in clears it.
     pub fn health(
         status: &SharedStatus,
         board: &ChannelBoard,
@@ -257,8 +256,7 @@ impl AgentStatus {
 
 /// Change the agent's status and publish the new health view.
 ///
-/// The view is what a gateway reads, so it has to follow every change of the agent's state
-/// (`specs/048-agent-service-seam` contracts/shared-state-views.md, rule 5).
+/// The view is what a gateway reads, so it has to follow every change of the agent's state.
 fn set_status(
     deps: &crate::dependencies::VizierDependencies,
     agent_id: &AgentId,
@@ -457,7 +455,7 @@ impl Supervisor {
     /// The identity seed, and — when the agent has an indexer — the one-time passage
     /// conversion. Runs for **every** agent: an identity is not conditional on embeddings, so
     /// the seed uses a no-op indexer when there is none and leaves the passages to a later
-    /// reconcile (`specs/043-unify-core-and-memory`, FR-002).
+    /// reconcile.
     fn start_memory_maintenance(&self, indexer: Option<&VizierIndexer>) {
         let storage = self.deps.storage.clone();
         let agent_id = self.agent_id.clone();
@@ -465,7 +463,7 @@ impl Supervisor {
         let legacy_core = self.config.core.clone();
         let idx = indexer.cloned();
 
-        // One-time passage conversion for this agent's existing corpus (FR-038).
+        // One-time passage conversion for this agent's existing corpus.
         //
         // It lives here, and not in `dependencies.rs` where every other migration lives,
         // because **the indexer does not exist there**: it is built per agent from that
@@ -475,8 +473,8 @@ impl Supervisor {
         // since two agents configured with different embedding models write into one
         // fixed-dimension vector table.
         //
-        // Spawned detached rather than awaited, so the agent serves requests throughout
-        // (FR-040). It holds neither the agent's request channel nor the sqlite write lock for
+        // Spawned detached rather than awaited, so the agent serves requests throughout.
+        // It holds neither the agent's request channel nor the sqlite write lock for
         // the duration: `reconcile_all_passages` takes the connection lock per statement and
         // yields between bundles.
         tokio::spawn(async move {
@@ -485,7 +483,7 @@ impl Supervisor {
             // Seed `core/soul` before the reconcile, in the same task, so the identity
             // document's passages are converted on this start rather than the next one — an
             // identity that exists but is unsearchable is the one document this could least
-            // afford to degrade (research Decision 7). A failure is logged and retried next
+            // afford to degrade. A failure is logged and retried next
             // start; the agent keeps serving either way.
             let noop;
             let seed_indexer = match &idx {
@@ -653,7 +651,7 @@ mod tests {
     }
 
     /// T054: an agent whose connection's session ended stays available and says why, and the
-    /// next successful sign-in clears it with no restart (FR-018).
+    /// next successful sign-in clears it with no restart.
     #[tokio::test]
     async fn health_reports_an_ended_session_until_a_sign_in_clears_it() {
         use crate::config::provider::ProviderId;
@@ -697,7 +695,7 @@ mod tests {
         );
     }
 
-    /// A failure on the other Bedrock provider is not this agent's problem (FR-003).
+    /// A failure on the other Bedrock provider is not this agent's problem.
     #[tokio::test]
     async fn a_failure_on_another_provider_is_not_reported_on_this_agent() {
         use crate::config::provider::ProviderId;

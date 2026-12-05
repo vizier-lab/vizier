@@ -1,4 +1,4 @@
-//! `UiPageStorage` over the shared SQL connection (`specs/063-html-generative-ui/data-model.md`):
+//! `UiPageStorage` over the shared SQL connection:
 //! one implementation for SQLite and PostgreSQL.
 
 use anyhow::Result;

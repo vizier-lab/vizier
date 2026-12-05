@@ -1,4 +1,4 @@
-//! Skills invoked by name from chat (spec 021): `/<name> [input]`, `/skill <name> [input]`
+//! Skills invoked by name from chat: `/<name> [input]`, `/skill <name> [input]`
 //! and `/skills`.
 //!
 //! [`parse`] is pure and knows nothing about which skills exist; [`resolve`] and
@@ -9,7 +9,7 @@
 use crate::{schema::Skill, skill::SkillManager};
 
 /// Names the commands themselves use. A skill with one of these names is never invoked by
-/// name, so `/skill`, `/skills` and `/queue` (spec 062) always mean the commands; such a skill is
+/// name, so `/skill`, `/skills` and `/queue` always mean the commands; such a skill is
 /// still reachable as `/skill <name>`.
 pub const RESERVED: [&str; 3] = ["skill", "skills", "queue"];
 

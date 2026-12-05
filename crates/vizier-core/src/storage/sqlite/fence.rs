@@ -1,4 +1,4 @@
-//! `owner_fence` on both backends (`specs/057-fleet-row-ownership/contracts/ownership.md`): the
+//! `owner_fence` on both backends: the
 //! claim, and [`check_fence`], which every fenced write runs in its own transaction.
 
 use anyhow::Result;
@@ -34,7 +34,7 @@ const CLAIM_SINGLE_NODE: &str = "INSERT INTO owner_fence (scope, node, token, le
 
 /// Refuse a write of `scope` unless the fence this process holds for it is still current. Run it
 /// inside the write's own transaction, before the write: on PostgreSQL the row is read
-/// `FOR SHARE`, so a claim waits for the write to commit (research R2). A process that holds no
+/// `FOR SHARE`, so a claim waits for the write to commit. A process that holds no
 /// fence for `scope` (a gateway) is not an owner and is never refused (contract rule 5).
 pub(crate) fn check_fence(conn: &Connection, fences: &Fences, scope: &Scope) -> Result<()> {
     let Some(held) = fences.held(scope) else {

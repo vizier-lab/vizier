@@ -1,4 +1,4 @@
-//! Usage accounting (`specs/018-usage-accounting/`): one recorded event per answered model call,
+//! Usage accounting: one recorded event per answered model call,
 //! and the report the usage page is built from.
 
 use std::collections::BTreeMap;
@@ -9,15 +9,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::schema::metrics::TokenCounts;
 
-/// What a model call was for. Decided once, when the call is recorded (research R4).
+/// What a model call was for. Decided once, when the call is recorded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum UsageActivity {
     Chat,
-    /// A project chat's coding work (`specs/041-project-coding-workspace` FR-016).
+    /// A project chat's coding work.
     Project,
-    /// A Workspace topic (`specs/053-workspace-channel`). Workspaces were removed by spec 064;
+    /// A Workspace topic. Workspaces were removed by spec 064;
     /// kept so usage recorded before still reads (#82).
     Workspace,
     Background,
@@ -26,17 +26,15 @@ pub enum UsageActivity {
     Compaction,
     Vision,
     Other,
-    /// A turn of a consulted agent (`specs/064-consult-agents`).
+    /// A turn of a consulted agent.
     Consultation,
-    /// A media call made outside any conversation to keep an agent's memory or skills indexed
-    /// (`specs/065-media-usage-accounting` FR-003).
+    /// A media call made outside any conversation to keep an agent's memory or skills indexed.
     Indexing,
-    /// A trigger run (`specs/071-triggers`).
+    /// A trigger run.
     Trigger,
-    /// A trigger's triage call (`specs/071-triggers` FR-010).
+    /// A trigger's triage call.
     TriggerTriage,
-    /// A turn in an agent app's conversation, or the app's background work
-    /// (`specs/072-agent-apps` FR-035).
+    /// A turn in an agent app's conversation, or the app's background work.
     App,
 }
 
@@ -96,7 +94,7 @@ impl UsageActivity {
         }
     }
 
-    /// Activities that were not recorded before complete accounting started (FR-019).
+    /// Activities that were not recorded before complete accounting started.
     pub fn missing_before_accounting(&self) -> bool {
         matches!(self, Self::Dreams | Self::Compaction | Self::Vision)
     }
@@ -199,16 +197,16 @@ pub struct UsageEvent {
     pub tokens: TokenCounts,
     pub duration_ms: u64,
     pub legacy: bool,
-    /// `Text` for completions (spec 065).
+    /// `Text` for completions.
     pub kind: UsageKind,
     /// Image only: `<size>` or `<size>/<quality>`.
     pub variant: Option<String>,
     pub units: MediaUnits,
-    /// Some amount was measured rather than reported by the provider (research R4).
+    /// Some amount was measured rather than reported by the provider.
     pub measured: bool,
-    /// The model runs on this machine; priced at zero (FR-010).
+    /// The model runs on this machine; priced at zero.
     pub local: bool,
-    /// The `execute_python` call that made it (research R10).
+    /// The `execute_python` call that made it.
     pub call_id: Option<String>,
 }
 
@@ -243,7 +241,7 @@ pub struct UsageSummary {
     pub failed: FailedTotals,
     /// Set only when the report is narrowed to one activity: its share of all activities' cost.
     pub share_of_all: Option<f64>,
-    /// Set only when the report is narrowed to one kind (spec 065): its share of all kinds' cost
+    /// Set only when the report is narrowed to one kind: its share of all kinds' cost
     /// under the same activity filter.
     pub kind_share_of_all: Option<f64>,
 }
@@ -271,7 +269,7 @@ pub struct DailyUsage {
     pub date: NaiveDate,
     /// Keyed by `UsageActivity` (snake_case).
     pub by_activity: BTreeMap<UsageActivity, DayActivity>,
-    /// Keyed by `UsageKind` (snake_case), for the day's tooltip (spec 065).
+    /// Keyed by `UsageKind` (snake_case), for the day's tooltip.
     pub by_kind: BTreeMap<UsageKind, DayActivity>,
 }
 
@@ -323,7 +321,7 @@ impl Units {
     }
 }
 
-// Another source that prices a model row differently (spec 068 FR-006), priced on the row's own
+// Another source that prices a model row differently, priced on the row's own
 // tokens and units. A plain comment: a doc comment would become the schema's description.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -332,7 +330,7 @@ pub struct PriceAlternative {
     pub cost_usd: f64,
 }
 
-// A catalogue source a report's labels name, with its display name (spec 068).
+// A catalogue source a report's labels name, with its display name.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct SourceSummary {
@@ -352,7 +350,7 @@ pub struct BreakdownRow {
     pub share: Option<f64>,
     pub tokens: u64,
     pub calls: u64,
-    /// The row's media amounts, when it has media calls (spec 065).
+    /// The row's media amounts, when it has media calls.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub units: Option<Units>,
 }
@@ -377,7 +375,7 @@ pub struct ModelRow {
     pub failed_tokens: u64,
     pub priced: bool,
     pub kind: UsageKind,
-    /// Which source or rule priced the row (spec 068): `models_dev`, `openrouter`, `venice`,
+    /// Which source or rule priced the row: `models_dev`, `openrouter`, `venice`,
     /// `curated`, `inference_profile`, `local`, `subscription`, `borrowed`, or `none`. Open: a
     /// new source adds a value, never a schema change.
     pub price_source: String,
@@ -409,7 +407,7 @@ pub struct ConversationRow {
 pub struct UnpricedNote {
     pub tokens: u64,
     pub models: Vec<String>,
-    /// Unpriced media amounts, by kind (spec 065 FR-011).
+    /// Unpriced media amounts, by kind.
     pub units: BTreeMap<UsageKind, Units>,
 }
 
@@ -417,12 +415,12 @@ pub struct UnpricedNote {
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct UsageReport {
     pub range: UsageRange,
-    /// When complete accounting started (R6); ranges before it lack dreams, compaction and
+    /// When complete accounting started; ranges before it lack dreams, compaction and
     /// failed rounds.
     pub accounting_since: Option<DateTime<Local>>,
     pub activity: Option<UsageActivity>,
     pub kind: Option<UsageKind>,
-    /// When media calls started being recorded (spec 065 R8).
+    /// When media calls started being recorded.
     pub media_accounting_since: Option<DateTime<Local>>,
     pub summary: UsageSummary,
     pub previous: Option<PeriodTotals>,
@@ -434,7 +432,7 @@ pub struct UsageReport {
     pub by_place: Vec<BreakdownRow>,
     pub costliest: Vec<ConversationRow>,
     pub unpriced: UnpricedNote,
-    /// The catalogue sources the rows' labels name, for their display names (spec 068).
+    /// The catalogue sources the rows' labels name, for their display names.
     pub sources: Vec<SourceSummary>,
 }
 

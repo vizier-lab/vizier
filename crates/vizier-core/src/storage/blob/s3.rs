@@ -1,5 +1,5 @@
 //! [`BlobStore`] on S3 or an S3-compatible service (MinIO, R2, …), over the shared `reqwest`
-//! client and the SigV4 signer in [`crate::llm::sigv4`] (research R8).
+//! client and the SigV4 signer in [`crate::llm::sigv4`].
 //!
 //! Errors carry the operation, the object key and S3's error code/message — never the secret
 //! key, the session token, the `Authorization` header or the signature.

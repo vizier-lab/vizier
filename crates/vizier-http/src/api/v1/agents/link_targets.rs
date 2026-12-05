@@ -1,4 +1,4 @@
-//! The entity wiki-link name index (spec 066, `contracts/link-targets-endpoint.md`): what
+//! The entity wiki-link name index: what
 //! the WebUI's `[[kind:name]]` rendering checks live/broken against and what the composer
 //! suggests from. One bounded index, one search, one exact resolve; the checks are
 //! `vizier_core::service::link_targets`' — this module extracts and shapes responses.

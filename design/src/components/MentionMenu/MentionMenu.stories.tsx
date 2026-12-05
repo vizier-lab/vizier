@@ -53,7 +53,7 @@ const ENTITIES = [
   { kind: "memory" as const, name: "research/topics/energy", note: "memory" },
 ];
 
-/** Typed "[[" in the composer: the chat agent's artifacts, functions, skills, tasks and memory (specs/066). */
+/** Typed "[[" in the composer: the chat agent's artifacts, functions, skills, tasks and memory. */
 export const EntityLinks: Story = {
   args: {
     label: "Links",

@@ -1,4 +1,4 @@
-//! Row ownership and fencing (`specs/057-fleet-row-ownership/contracts/ownership.md`).
+//! Row ownership and fencing.
 //!
 //! Each **scope** (`agent:{id}` or `control`) has one `owner_fence` row whose `token` the
 //! database raises on every [`FenceStorage::claim`]. A process remembers the fence it obtained in
@@ -64,7 +64,7 @@ pub fn is_ownership_lost(err: &anyhow::Error) -> bool {
 
 /// The fences this process holds, and the lost signal of each scope (data-model.md,
 /// "Process-local state"). Entries are never removed: a scope this process stopped owning keeps
-/// its old token, which is exactly what makes its late writes fail (research R3).
+/// its old token, which is exactly what makes its late writes fail.
 #[derive(Default)]
 pub struct Fences {
     held: Mutex<HashMap<String, Fence>>,

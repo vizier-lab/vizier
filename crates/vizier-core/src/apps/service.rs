@@ -1,4 +1,4 @@
-//! The app service (`specs/072-agent-apps`): the one write path for apps. Rows go through
+//! The app service: the one write path for apps. Rows go through
 //! [`AppStorage`], page HTML to the blob store (`apps/{id}/pages/{sha256}.html`), and data to the
 //! app's own database. Authorization is the caller's: `service::apps` checks the person owns the
 //! app, and the app tools check the turn is the driver's.
@@ -193,7 +193,7 @@ impl Apps {
         self.publish(event);
     }
 
-    /// The count on the app's rail tile (FR-032); `None` clears it. `false` when there is no
+    /// The count on the app's rail tile; `None` clears it. `false` when there is no
     /// such app.
     pub async fn set_badge(&self, app_id: &str, badge: Option<i64>) -> Result<bool> {
         let Some(app) = self.storage.get_app(app_id).await? else {
@@ -499,7 +499,7 @@ impl Apps {
         self.storage.replace_app_schedules(app_id, &schedules).await
     }
 
-    /// Run another saved version. The data is never touched (FR-017).
+    /// Run another saved version. The data is never touched.
     pub async fn run_version(&self, app_id: &str, version: u32) -> Result<bool> {
         let Some(app) = self.storage.get_app(app_id).await? else {
             return Ok(false);
@@ -529,7 +529,7 @@ impl Apps {
         Ok(outcome)
     }
 
-    /// Make another agent the driver, or none (FR-025, FR-012): a new conversation opens with
+    /// Make another agent the driver, or none: a new conversation opens with
     /// it, the earlier driver's stay with that agent, and the data and versions are untouched.
     /// `false` when there is no such app. Whether the owner may use the agent is the caller's
     /// check.
@@ -563,7 +563,7 @@ impl Apps {
     }
 
     /// Delete the app with its versions, data, files and schedules. Its conversations
-    /// stay with their agents (FR-034).
+    /// stay with their agents.
     pub async fn remove(&self, app_id: &str) -> Result<bool> {
         let Some(app) = self.storage.get_app(app_id).await? else {
             return Ok(false);

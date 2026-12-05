@@ -86,8 +86,8 @@ pub async fn api(
     Ok(ApiReply { status, body })
 }
 
-/// The response headers an asset reply forwards (§2). A page frame
-/// (`specs/063-html-generative-ui` research R7a) is sandboxed by its `content-security-policy`, so
+/// The response headers an asset reply forwards. A page frame
+/// is sandboxed by its `content-security-policy`, so
 /// that header must reach the webview with the document.
 pub const ASSET_HEADERS: [&str; 8] = [
     "content-type",
@@ -227,7 +227,7 @@ impl Topics {
     }
 }
 
-/// The inbox streams a window has open, by id (`specs/051-realtime-notifications`). The same
+/// The inbox streams a window has open, by id. The same
 /// frames as `GET /api/v1/inbox/stream`, without a socket: the app opens no port.
 #[derive(Default)]
 pub struct Inboxes {

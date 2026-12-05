@@ -36,12 +36,12 @@ pub struct CatalogueStatus {
     pub refresh: RefreshStatus,
     pub provider_count: usize,
     pub model_count: usize,
-    /// Every catalogue source, in registration order (spec 068 FR-012). The fields above stay
+    /// Every catalogue source, in registration order. The fields above stay
     /// models.dev's, so existing readers keep working.
     pub sources: Vec<SourceStatus>,
 }
 
-// One catalogue source's snapshot and refresh state (spec 068). A plain comment: a doc
+// One catalogue source's snapshot and refresh state. A plain comment: a doc
 // comment would become the schema's description.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -336,7 +336,7 @@ pub struct ModelSummary {
     /// `server` for a local provider's live model the catalogue doesn't have.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
-    /// Custom providers: the fields filled in from the catalogue (FR-024).
+    /// Custom providers: the fields filled in from the catalogue.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub filled_from_catalogue: Option<Vec<String>>,
     /// An inference-profile entry's computed pricing (contracts §5); absent for catalogue
@@ -401,7 +401,7 @@ fn bare(provider: &str, id: &str, context: Option<u64>, origin: &str) -> ModelSu
     }
 }
 
-/// A custom provider's own rows, with what the catalogue fills in marked per field (FR-024).
+/// A custom provider's own rows, with what the catalogue fills in marked per field.
 pub fn custom_models(deps: &VizierDependencies, custom: &CustomProvider) -> Vec<ModelSummary> {
     let prefer = match custom.protocol {
         crate::schema::CustomProtocol::OpenaiCompatible => DialectKind::OpenAiChat,
@@ -506,14 +506,14 @@ impl ModelCapability {
     }
 
     /// Whether this capability may be offered a saved entry. `false` for both media capabilities:
-    /// the ban on an ARN as a media model is the whole point of the list (FR-033a).
+    /// the ban on an ARN as a media model is the whole point of the list.
     pub fn offers_entries(&self) -> bool {
         *self == Self::Chat
     }
 }
 
 /// The origin of a family model the catalogue does not carry as a chat row: the picker still has
-/// to offer it, because it is the only thing this capability can call (FR-033a).
+/// to offer it, because it is the only thing this capability can call.
 const MEDIA_FAMILY_ORIGIN: &str = "family";
 
 /// Which Bedrock ids answer media from a fixed set of foundation-model families.
@@ -523,7 +523,7 @@ fn is_bedrock(id: &ProviderId) -> bool {
 
 /// A media capability's whole offer on a Bedrock connection: the foundation models
 /// `llm::media::bedrock` accepts, documented default first, and nothing else — no ARN entry,
-/// no chat model, so the picker cannot name a model the build would refuse (FR-033a).
+/// no chat model, so the picker cannot name a model the build would refuse.
 fn family_models(id: &ProviderId, capability: ModelCapability) -> Vec<ModelSummary> {
     use crate::llm::media::bedrock::{EmbeddingFamily, ImageFamily};
     let ids: &[&str] = match capability {
@@ -577,11 +577,11 @@ pub async fn models_for(
     if is_bedrock(id) && !capability.offers_entries() {
         // A media capability never sees the entries and never sees a chat model: what it offers is
         // exactly what `llm::media::bedrock` accepts, so an ARN cannot be picked for it and none is
-        // ever substituted (FR-033a).
+        // ever substituted.
         models = family_models(id, capability);
     } else if *id == ProviderId::AMAZON_BEDROCK_SSO {
         // Entries come first: they are the reason the person is here (contracts §5). They are the
-        // connection's own rows, so no AWS call and no second list is involved (FR-034c).
+        // connection's own rows, so no AWS call and no second list is involved.
         let entries: Vec<ModelSummary> = saved_profile_entries(deps)
             .await
             .iter()
@@ -615,7 +615,7 @@ pub struct PricingModel {
 ///
 /// The list is read, never fetched: `Catalogue::models` answers through the D2 alias with
 /// `all = true`, so this is the same row the chat picker already offers — no AWS call, no
-/// session and no second list (FR-034c, SC-020). `all = true` is load-bearing: a person may hold
+/// session and no second list. `all = true` is load-bearing: a person may hold
 /// an inference profile over a deprecated model and must still be able to price it, so a
 /// deprecated id stays in the list and is marked by the caller rather than hidden (contracts
 /// §5a). A blank `q` is no `q` at all, and the rule is the provider list's: a case-insensitive
@@ -684,9 +684,9 @@ impl EntryPricingView {
 /// in their fixed precedence (research D13, FR-034a.1-a.5, FR-034b).
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntryPricing {
-    /// A hand-entered price, used as given: no catalogue lookup happens (FR-034a.4).
+    /// A hand-entered price, used as given: no catalogue lookup happens.
     Explicit(Cost),
-    /// The paired model's cost, re-resolved from the catalogue as it stands now (FR-034a.1).
+    /// The paired model's cost, re-resolved from the catalogue as it stands now.
     /// The id rides along so the response can name the model it was priced from (contracts §4a).
     FromCatalogue { cost: Cost, model: String },
     /// The paired id yields no price. `in_catalogue` says which of the two causes it is — the id
@@ -694,14 +694,14 @@ pub enum EntryPricing {
     /// and carries no cost. The state is the same; the reason must not claim an absence that is
     /// not there.
     NotResolved { model: String, in_catalogue: bool },
-    /// No model was paired, so there is nothing to price from (FR-034a.2).
+    /// No model was paired, so there is nothing to price from.
     NotSet,
-    /// The catalogue carries no Bedrock list at all, so `model` could not be checked (FR-034b).
+    /// The catalogue carries no Bedrock list at all, so `model` could not be checked.
     NoCatalogue,
 }
 
 impl EntryPricing {
-    /// The cost a report adds, or `None` when the entry is unpriced — never zero (FR-034b).
+    /// The cost a report adds, or `None` when the entry is unpriced — never zero.
     pub fn cost(&self) -> Option<&Cost> {
         match self {
             Self::Explicit(cost) | Self::FromCatalogue { cost, .. } => Some(cost),
@@ -769,17 +769,17 @@ impl EntryPricing {
 }
 
 /// An entry's price, in the precedence data-model "profile entry" fixes — the order is
-/// load-bearing, not incidental (research D13):
+/// load-bearing, not incidental:
 ///
 /// 1. `price` is checked **first and short-circuits**, so a hand-entered figure wins over every
-///    absence below and no catalogue lookup happens at all (FR-034a.4).
+///    absence below and no catalogue lookup happens at all.
 /// 2. Catalogue readiness is checked **before `model` is looked at**: with no Bedrock list there
 ///    is nothing to resolve against, so `NoCatalogue` wins over both `NotSet` and `NotResolved`
-///    — neither of their reasons could be acted on, or even be true, there (FR-034b).
+///    — neither of their reasons could be acted on, or even be true, there.
 /// 3. Only then is `model` resolved through the provider alias, and only then is an empty
 ///    `model` a `NotSet` (FR-034a.1-a.3).
 ///
-/// Nothing is ever derived from the ARN (FR-034a, SC-020).
+/// Nothing is ever derived from the ARN.
 pub fn entry_pricing(catalogue: &Catalogue, entry: &ProfileEntry) -> EntryPricing {
     if let Some(price) = entry.price.clone() {
         return EntryPricing::Explicit(price);
@@ -802,7 +802,7 @@ pub fn entry_pricing(catalogue: &Catalogue, entry: &ProfileEntry) -> EntryPricin
     }
 }
 
-/// The name an entry is shown by: its own, or the profile id from its ARN (FR-026).
+/// The name an entry is shown by: its own, or the profile id from its ARN.
 pub fn entry_display_name(entry: &ProfileEntry) -> String {
     match entry.name.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
         Some(name) => name.to_string(),
@@ -952,8 +952,7 @@ pub async fn list_providers(
 
 /// One provider's models for one capability. `capability` is `chat` when absent, so every
 /// existing caller keeps the list it had; an unknown value is refused rather than read as chat,
-/// because a media picker silently handed chat models would offer what the call later refuses
-/// (FR-033a).
+/// because a media picker silently handed chat models would offer what the call later refuses.
 pub async fn list_models(
     deps: &VizierDependencies,
     id: &str,
@@ -1238,7 +1237,7 @@ mod tests {
         // The dropdown relabels too: the same stored id now searches under its new name.
         assert!(pricing_models(&catalogue, Some("new name")).iter().any(|o| o.id == model_id));
 
-        // A hand-entered price outlives a refresh: it wins and no lookup happens (FR-034a.4).
+        // A hand-entered price outlives a refresh: it wins and no lookup happens.
         let hand = Cost { input: 0.5, output: 3.0, cache_read: None, cache_write: None };
         let priced_by_hand = ProfileEntry { price: Some(hand.clone()), ..entry.clone() };
         assert_eq!(entry_pricing(&catalogue, &priced_by_hand), EntryPricing::Explicit(hand));
@@ -1265,7 +1264,7 @@ mod tests {
         let unset = entry_pricing(&seeded, &entry(None, None));
         let gone = entry_pricing(&seeded, &entry(None, Some(gone_id)));
         // No catalogue wins over both absences, for an entry with no model and for one with a
-        // valid model paired — it is checked before `model` is read (FR-034b).
+        // valid model paired — it is checked before `model` is read.
         let absent = entry_pricing(&cold, &entry(None, None));
         let absent_paired = entry_pricing(&cold, &entry(None, Some("amazon.nova-lite-v1:0")));
 
@@ -1291,7 +1290,7 @@ mod tests {
         assert!(not_set_reason.contains(causes[0]));
         assert!(gone_reason.contains(causes[1]));
         assert!(no_catalogue_reason.contains(causes[2]));
-        // The gone case has the stored id inside the reason, so it can be re-picked (FR-034a.3).
+        // The gone case has the stored id inside the reason, so it can be re-picked.
         assert!(gone_reason.contains(gone_id), "{gone_reason}");
         assert!(!not_set_reason.contains(gone_id) && !no_catalogue_reason.contains(gone_id));
         // No two of the three share wording, and each keeps the way out.
@@ -1465,8 +1464,7 @@ mod tests {
         assert!(reason.contains("no model is paired with this ARN"), "{reason}");
         assert!(reason.contains("enter a price by hand"), "{reason}");
 
-        // Limits are the entry's own: unset stays unknown, never the paired model's values
-        // (FR-034a.6, SC-022).
+        // Limits are the entry's own: unset stays unknown, never the paired model's values.
         assert_eq!(models[0].limit.context, None);
         assert_eq!(models[0].caps.tool_call, None);
 

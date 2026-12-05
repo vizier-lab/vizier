@@ -431,7 +431,7 @@ async fn tampered_values_fail_instead_of_disappearing() {
 }
 
 /// The shell-env exception is deliberate: protected at rest, still returned by the authorized
-/// agent configuration read (T034).
+/// agent configuration read.
 #[tokio::test]
 async fn shell_env_is_protected_at_rest_but_visible_in_the_agent_config() {
     let h = file_backed();

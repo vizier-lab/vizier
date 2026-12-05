@@ -1,4 +1,4 @@
-//! Page frames end to end through the real routers (`specs/063-html-generative-ui` research R7a):
+//! Page frames end to end through the real routers:
 //! a person mints a ticket for a page in their own conversation, the ticket opens a frame
 //! document with its own sandboxing policy and the kit's runtime inlined, and nothing else opens
 //! it. Set `UI_FRAME_DUMP=<file>` to write the served document out, for a browser check.

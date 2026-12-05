@@ -1,4 +1,4 @@
-//! What happened to an app, pushed to every view of it (`specs/072-agent-apps` research D10).
+//! What happened to an app, pushed to every view of it.
 //! Carried on `app.{id}.events`; each topic socket of the app relays what concerns its tab.
 
 use serde::{Deserialize, Serialize};

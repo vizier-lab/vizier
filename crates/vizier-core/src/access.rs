@@ -1,4 +1,4 @@
-//! Who may manage an object that belongs to one agent (`specs/027-agent-secrets` research R5).
+//! Who may manage an object that belongs to one agent.
 //!
 //! The rule is the same for integrations and secrets: a system role bypasses it, an
 //! all-agents permission covers every agent, and an owned-agents permission covers the agents
@@ -35,7 +35,7 @@ pub fn can_edit_agent(user: &Principal, config: &AgentConfig) -> bool {
 pub fn can_show_platform_chats(user: &Principal, config: &AgentConfig, platform: &str) -> bool {
     let has = |scope: &str| {
         let wanted = format!("{scope}_agents:show_{platform}_chats");
-        user.permissions.iter().any(|p| *p == wanted)
+        user.permissions.contains(&wanted)
     };
     user.role.is_system
         || has("all")

@@ -1,6 +1,6 @@
-//! `write_tmp`, `append_tmp` and `read_tmp` (`specs/020-scratchpad-tools/contracts/agent-surface.md`):
-//! scratch files private to one conversation. Every outcome but a storage failure is data
-//! (research R8), so an unguarded script survives a missing file or a full scratchpad.
+//! `write_tmp`, `append_tmp` and `read_tmp`:
+//! scratch files private to one conversation. Every outcome but a storage failure is data,
+//! so an unguarded script survives a missing file or a full scratchpad.
 
 use std::sync::Arc;
 
@@ -22,7 +22,7 @@ const SCRATCH_RULES: &str = "A scratch file is plain text, private to this conve
 const INVALID_NAME: &str =
     "Scratch file names are 1–128 characters of letters, digits, '-', '_' and '.'.";
 
-/// 1–128 bytes of `[A-Za-z0-9._-]`, and not `.` or `..` (research R9).
+/// 1–128 bytes of `[A-Za-z0-9._-]`, and not `.` or `..`.
 fn valid_scratch_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_SCRATCH_NAME_BYTES

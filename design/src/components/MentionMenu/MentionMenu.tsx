@@ -20,7 +20,7 @@ export type MentionMenuMember = {
   imageSrc?: string;
 };
 
-/** One entity of the chat's agent (specs/066): what `[[kind:name]]` addresses. */
+/** One entity of the chat's agent: what `[[kind:name]]` addresses. */
 export type MentionMenuEntity = {
   kind: "artifact" | "function" | "skill" | "task" | "memory";
   /** The entity's own name, as the link addresses it. */
@@ -145,7 +145,7 @@ const ENTITY_ICON: Record<MentionMenuEntity["kind"], ComponentProps<typeof Icon>
   memory: "memory",
 };
 
-/** An entity of the chat's agent (specs/066): the kind's icon, the name strong, the note quiet. */
+/** An entity of the chat's agent: the kind's icon, the name strong, the note quiet. */
 function EntityRow({ item, query }: { item: MentionMenuEntity; query: string }) {
   return (
     <>

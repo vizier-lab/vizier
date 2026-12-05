@@ -138,7 +138,7 @@ const lsp = {
 };
 
 /**
- * The language-server item of a project chat (spec 054): the number is the servers that are ready,
+ * The language-server item of a project chat: the number is the servers that are ready,
  * and the dot is the worst state. Off reads `off` instead of a number.
  */
 export const LanguageServers: Story = {

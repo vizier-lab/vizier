@@ -1,4 +1,4 @@
-//! A turn's request as it travels on `agent.{id}.req` (contracts/wire-messages.md).
+//! A turn's request as it travels on `agent.{id}.req`.
 
 use serde::{Deserialize, Serialize};
 use vizier_schema::{BusError, Envelope, Subject};
@@ -289,6 +289,7 @@ pub const KIND_MEMORY_OP_REPLY: &str = "memory_op_reply";
 
 /// The answer to a memory operation. Errors cross as text; the caller rebuilds its own error.
 #[derive(Debug, Serialize, Deserialize)]
+#[allow(clippy::large_enum_variant)]
 pub enum MemoryOpReply {
     Ok(MemoryOpResponse),
     Err { message: String },

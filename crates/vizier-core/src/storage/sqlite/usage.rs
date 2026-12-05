@@ -27,7 +27,7 @@ const INSERT: &str = "INSERT INTO usage_event (agent_id, at, activity, channel, 
      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, \
      ?20, ?21, ?22, ?23, ?24, ?25)";
 
-/// An event is part of a failed turn iff its turn is in `usage_failed_turn` (research R3).
+/// An event is part of a failed turn iff its turn is in `usage_failed_turn`.
 const FAILED: &str = "(e.turn_id IS NOT NULL AND e.turn_id IN \
      (SELECT turn_id FROM usage_failed_turn WHERE agent_id = ?1))";
 
@@ -142,7 +142,7 @@ fn event_from_row(row: &Row, offset: usize) -> sql::Result<UsageEvent> {
     })
 }
 
-/// Called from `delete_agent` on the connection it already holds (FR-008).
+/// Called from `delete_agent` on the connection it already holds.
 pub fn delete_agent(conn: &Connection, agent_id: &str) -> sql::Result<()> {
     conn.execute("DELETE FROM usage_event WHERE agent_id = ?1", [agent_id])?;
     conn.execute(

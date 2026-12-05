@@ -79,8 +79,8 @@ impl VizierTool for FetchWebpage {
 
 fn extract_title(html: &str) -> Option<String> {
     let lower = html.to_lowercase();
-    if let Some(start) = lower.find("<title") {
-        if let Some(tag_end) = lower[start..].find('>') {
+    if let Some(start) = lower.find("<title")
+        && let Some(tag_end) = lower[start..].find('>') {
             let content_start = start + tag_end + 1;
             if let Some(end) = lower[content_start..].find("</title>") {
                 let title = &html[content_start..content_start + end];
@@ -90,6 +90,5 @@ fn extract_title(html: &str) -> Option<String> {
                 }
             }
         }
-    }
     None
 }

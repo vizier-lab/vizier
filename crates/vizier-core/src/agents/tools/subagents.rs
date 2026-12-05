@@ -1,4 +1,4 @@
-//! The `subagents` tools (spec 059, contracts/subagent-tools.md): the main agent hires
+//! The `subagents` tools: the main agent hires
 //! temporary workers, waits for them, answers their questions and stops them; a worker asks its
 //! main agent with `ask_main_agent`. Every refusal is a `status` result, never an exception.
 
@@ -31,7 +31,7 @@ fn invalid(err: VizierError) -> serde_json::Value {
     serde_json::json!({ "status": "invalid_input", "message": err.0 })
 }
 
-/// Shared by the six management tools: offered only below `subagents.max_depth` (FR-018).
+/// Shared by the six management tools: offered only below `subagents.max_depth`.
 fn offered_to_hirer(deps: &VizierDependencies, ctx: &ToolContext) -> bool {
     may_hire(ctx, deps.config.subagents.max_depth)
 }
@@ -79,7 +79,7 @@ impl VizierTool for SpawnSubagentsTool {
         "spawn_subagents".to_string()
     }
 
-    /// Its result comes from a model (spec 061 R7).
+    /// Its result comes from a model.
     fn model_backed() -> bool {
         true
     }

@@ -1,4 +1,4 @@
-//! `platform_link`, `platform_connect_code` and `platform_link_event` (spec 069, data-model.md).
+//! `platform_link`, `platform_connect_code` and `platform_link_event`.
 //!
 //! A code is stored only as a hash. Redeeming deletes its row in the transaction that writes the
 //! link, which is what makes a code work once.

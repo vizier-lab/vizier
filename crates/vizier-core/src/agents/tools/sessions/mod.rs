@@ -1,14 +1,14 @@
-//! The session tools (spec 067): an agent lists its own conversations and wakes one.
+//! The session tools: an agent lists its own conversations and wakes one.
 //!
 //! A wake starts a turn in a conversation of the **calling** agent — the agent that wakes is
 //! the agent that is woken, so neither tool names an agent and the model never has to reason
-//! about which agent owns a conversation (research D9). The two tools are a matched pair:
+//! about which agent owns a conversation. The two tools are a matched pair:
 //! `list_sessions` answers "which of my conversations", `wake_session` answers "in that one".
 //!
 //! A wake is a call, not a record: there is no row, no handle and no state machine. What it does
 //! is dispatch one request into a session — `transport.send_request` already takes any session —
 //! and, when the caller asks to wait, read the reply frames the way the scheduler reads a task
-//! run's (research D11, D12).
+//! run's.
 //!
 //! The conversation reference is the channel's slug, the same string the conversation picker
 //! lists and the WebUI's route carries, so a value taken from a listing is exactly what a wake
@@ -34,7 +34,7 @@ use crate::transport::VizierTransport;
 /// The name the caller's own conversation goes by.
 const CURRENT: &str = "current";
 
-/// Whether a conversation on this channel may be woken (FR-014, FR-015): a WebUI conversation,
+/// Whether a conversation on this channel may be woken: a WebUI conversation,
 /// a project chat, a Discord channel or a Telegram chat, or an app's conversation (spec 072,
 /// only by the app's driver: [`app_refusal`]).
 ///
@@ -64,8 +64,8 @@ fn has_topics(channel: &VizierChannelId) -> bool {
 /// The channel a reference names, if it names one that may be woken.
 ///
 /// This is the **only** place the reference vocabulary is read, so the set of wakeable
-/// conversations is decided by what this parses and not by a second list that could drift
-/// (research D2). A reference to a conversation the machinery owns is refused here too, with the
+/// conversations is decided by what this parses and not by a second list that could drift.
+/// A reference to a conversation the machinery owns is refused here too, with the
 /// reason, rather than as an unknown address.
 ///
 /// The username and the channel id are split at the **first** `__` after the prefix, so a
@@ -148,7 +148,7 @@ fn topic_for(channel: &VizierChannelId, topic_id: Option<String>) -> Option<Stri
 }
 
 /// Why `agent` may not wake this app conversation: only the app's current driver may, and only
-/// in a conversation of the app's owner (spec 072 FR-012b).
+/// in a conversation of the app's owner.
 async fn app_refusal(
     storage: &VizierStorage,
     apps: bool,
@@ -186,7 +186,7 @@ async fn app_refusal(
 pub struct ListSessions {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
-    /// Whether this host offers apps (spec 072); without them none of their conversations show.
+    /// Whether this host offers apps; without them none of their conversations show.
     pub apps: bool,
 }
 
@@ -276,7 +276,7 @@ impl VizierTool for ListSessions {
         let sessions: Vec<SessionEntry> = rows
             .into_iter()
             // Only the conversations a wake would accept: the wakeable channels (FR-014,
-            // FR-015) and this person's own (FR-017).
+            // FR-015) and this person's own.
             .filter(|row| is_wakeable(&row.channel))
             .filter(|row| access::belongs_to_person(&row.channel, &who.principal.username))
             .filter(|row| row.channel.app_id().is_none_or(|id| driven.contains_key(id)))
@@ -314,7 +314,7 @@ pub struct WakeSession {
     pub storage: Arc<VizierStorage>,
     pub agent_id: AgentId,
     pub transport: VizierTransport,
-    /// Whether this host offers apps (spec 072); without them none of their conversations wake.
+    /// Whether this host offers apps; without them none of their conversations wake.
     pub apps: bool,
 }
 
@@ -380,7 +380,7 @@ impl VizierTool for WakeSession {
             Err(refusal) => return Ok(refusal.to_json()),
         };
 
-        // The person's own conversation, and nobody else's (FR-017).
+        // The person's own conversation, and nobody else's.
         let who = match access::person(&self.storage, ctx).await? {
             Ok(who) => who,
             Err(refusal) => return Ok(refusal.to_json()),
@@ -395,7 +395,7 @@ impl VizierTool for WakeSession {
             return Ok(refusal.to_json());
         }
 
-        // The hop limit (FR-020): the same constant the background work uses, and the only
+        // The hop limit: the same constant the background work uses, and the only
         // guard a wake needs — with one agent, the only cycle is a conversation waking
         // another waking the first.
         if ctx.background_depth >= crate::schema::detached::MAX_BACKGROUND_DEPTH {
@@ -456,7 +456,7 @@ impl VizierTool for WakeSession {
     }
 }
 
-/// The conversation a call names, resolved against the calling agent (FR-005, FR-007).
+/// The conversation a call names, resolved against the calling agent.
 fn resolve(
     agent_id: &AgentId,
     args: &WakeSessionArgs,
@@ -466,7 +466,7 @@ fn resolve(
     if target.eq_ignore_ascii_case(CURRENT) {
         // The caller's own conversation. It is wakeable only when its channel is one that
         // may be woken: a scheduled run's own conversation is the machinery's, not the
-        // agent's (FR-015).
+        // agent's.
         if !is_wakeable(&ctx.session.1) {
             return Err(access::Refusal::NotWakeable(format!(
                 "this turn is running in the {} conversation, which the machinery owns",

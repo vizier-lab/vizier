@@ -1,4 +1,4 @@
-//! `@` file suggestions (`specs/041-project-coding-workspace` R15): a 10-second cached walk per
+//! `@` file suggestions: a 10-second cached walk per
 //! folder and a hand-rolled subsequence scorer, small enough to keep at 10,000 files without a
 //! fuzzy-matching dependency.
 

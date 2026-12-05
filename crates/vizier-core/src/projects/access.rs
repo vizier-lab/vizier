@@ -112,7 +112,7 @@ mod tests {
     #[test]
     fn view_alone_is_not_enough() {
         let a = agent("alice");
-        // The owner still needs the project permission (FR-018/FR-019).
+        // The owner still needs the project permission.
         let owner = principal(false, "alice", &["owned_agents:view"]);
         assert!(!can_use(caller(&owner), &a));
         // A shared-to person needs it too.

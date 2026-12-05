@@ -1,4 +1,4 @@
-// The one place an <a> is made for a generated interface (research R12). A link to an address
+// The one place an <a> is made for a generated interface. A link to an address
 // follows the link rules; a link to a conversation file downloads it. An address the rules refuse
 // is drawn as plain text, so a markdown link in a `Text` cannot smuggle a scheme in.
 import type { ReactNode } from 'react'

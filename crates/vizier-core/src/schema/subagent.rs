@@ -1,4 +1,4 @@
-//! Subagents as temporary workers (spec 059): one task done for the main agent, on its own
+//! Subagents as temporary workers: one task done for the main agent, on its own
 //! `Subagent` conversation, recorded as one `subagent` row.
 
 use chrono::{DateTime, Local};
@@ -37,7 +37,7 @@ fn base36_id(prefix: &str) -> String {
     out
 }
 
-/// A consultation's handle (`specs/064-consult-agents`): `c_` plus 8 lowercase base36
+/// A consultation's handle: `c_` plus 8 lowercase base36
 /// characters.
 pub fn new_consultation_id() -> SubagentId {
     base36_id("c_")
@@ -108,7 +108,7 @@ impl SubagentState {
         !matches!(self, Self::Running)
     }
 
-    /// The states whose newest outcome is handed to the main agent (FR-024). `stopped` never
+    /// The states whose newest outcome is handed to the main agent. `stopped` never
     /// is: the main agent stopped it, or the conversation is gone.
     pub fn carries_outcome(&self) -> bool {
         matches!(self, Self::Asking | Self::Answered | Self::Failed | Self::TimedOut)
@@ -123,7 +123,7 @@ pub enum SubagentStopReason {
     ByAgent,
     ConversationDeleted,
     AgentDeleted,
-    /// A consultation whose consulted agent was deleted (spec 064).
+    /// A consultation whose consulted agent was deleted.
     ConsulteeDeleted,
 }
 
@@ -194,7 +194,7 @@ pub struct Subagent {
     pub created_at: DateTime<Local>,
     pub updated_at: DateTime<Local>,
     pub ended_at: Option<DateTime<Local>>,
-    /// Set for a consultation (spec 064): the real agent whose turns do the work. `None` for a
+    /// Set for a consultation: the real agent whose turns do the work. `None` for a
     /// temporary worker, whose turns are the main agent's own.
     #[serde(default)]
     pub consultee_id: Option<AgentId>,
@@ -228,13 +228,13 @@ impl Subagent {
         }
     }
 
-    /// Whether the newest outcome still has to reach the main agent (data-model.md).
+    /// Whether the newest outcome still has to reach the main agent.
     pub fn is_deliverable(&self) -> bool {
         self.carries_outcome() && self.seen_seq.max(self.delivered_seq) < self.outcome_seq
     }
 
     /// Whether this row's state is something the main agent must hear about: its state's rule,
-    /// plus a consultation stopped because its consultee was deleted (spec 064 FR-022), which
+    /// plus a consultation stopped because its consultee was deleted, which
     /// the consulting agent did not cause and must be told.
     pub fn carries_outcome(&self) -> bool {
         self.state.carries_outcome()
@@ -332,7 +332,7 @@ pub fn cut(text: &str, limit: usize) -> (String, bool) {
     }
 }
 
-/// One worker as the subagent tools return it (contracts/subagent-tools.md).
+/// One worker as the subagent tools return it.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct SubagentSummary {
@@ -351,7 +351,7 @@ pub struct SubagentSummary {
     pub ended_at: Option<DateTime<Local>>,
     /// The worker's conversation topic, where its full history stays.
     pub topic: String,
-    /// A consultation's consulted agent (spec 064); `None` for a worker.
+    /// A consultation's consulted agent; `None` for a worker.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consultee: Option<AgentId>,
     /// Follow-ups sent to a consultation after an answer.
@@ -385,13 +385,13 @@ pub struct SubagentBrief {
     pub position: u32,
     pub group_size: u32,
     pub text: String,
-    /// Set when this is a consultation's first request (spec 064): the consultee reads it as
+    /// Set when this is a consultation's first request: the consultee reads it as
     /// `via: consultation`, and who the consulting agent works for.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consultation: Option<ConsultationFrame>,
 }
 
-/// What a consultee is told about the request beyond its text (spec 064 FR-003).
+/// What a consultee is told about the request beyond its text.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ConsultationFrame {
@@ -400,7 +400,7 @@ pub struct ConsultationFrame {
     pub on_behalf_of: Option<String>,
 }
 
-/// Which consultation message a `SubagentReply` is (spec 064 research D4).
+/// Which consultation message a `SubagentReply` is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -417,7 +417,7 @@ pub enum ConsultationReplyKind {
 pub struct SubagentReplyText {
     pub subagent_id: SubagentId,
     pub text: String,
-    /// Set for a consultation (spec 064): a reply to its question, or a follow-up.
+    /// Set for a consultation: a reply to its question, or a follow-up.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consultation: Option<ConsultationReplyKind>,
 }

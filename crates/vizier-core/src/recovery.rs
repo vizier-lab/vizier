@@ -1,4 +1,4 @@
-//! Lease-based recovery (`specs/057-fleet-row-ownership/contracts/recovery.md`): what a new owner
+//! Lease-based recovery: what a new owner
 //! of a scope does with the in-flight work its predecessor left. It replaces the startup sweeps
 //! of `VizierDependencies::new` and `AgentHost::resend_pending_turns`.
 //!
@@ -47,7 +47,7 @@ pub async fn recover_agent(
     let scope = fence.scope.to_string();
 
     // 1. A client call is awaited by the turn that made it, so one still pending died with its
-    //    owner (specs/019-client-tools R16). Deferred calls survive owners as they survive
+    //    owner. Deferred calls survive owners as they survive
     //    restarts.
     match storage.interrupt_expired_client_calls(agent_id, below).await {
         Ok(0) => {}
@@ -58,7 +58,7 @@ pub async fn recover_agent(
         Err(e) => failed("client calls", &scope, &e, &mut recovered),
     }
 
-    // 2. A dialog cannot outlive the process awaiting it (specs/042 research R9).
+    // 2. A dialog cannot outlive the process awaiting it.
     match storage.abandon_open_sensitive_asks(agent_id, below).await {
         Ok(0) => {}
         Ok(count) => tracing::info!(
@@ -68,7 +68,7 @@ pub async fn recover_agent(
         Err(e) => failed("sensitive asks", &scope, &e, &mut recovered),
     }
 
-    // 2b. A page check is awaited by the tool call that drew the version (spec 063), so one still
+    // 2b. A page check is awaited by the tool call that drew the version, so one still
     //     pending died with its owner: it reads `unverified(closed)`.
     match storage.sweep_pending_ui_verifications(&agent_id.to_string(), below).await {
         Ok(0) => {}
@@ -80,7 +80,7 @@ pub async fn recover_agent(
     }
 
     // 3. A session with a turn waiting to resume keeps its scratch files and its thinking mark;
-    //    everything else of this agent is a leftover (specs/020 research R5).
+    //    everything else of this agent is a leftover.
     match storage.sessions_with_pending_turns_of(agent_id).await {
         Ok(keep) => {
             match storage.reset_thinking_except(agent_id, &keep).await {
@@ -104,7 +104,7 @@ pub async fn recover_agent(
     }
 
     // 5. The agent's turns, in the order they were accepted. They are not re-owned here: the owner
-    //    takes each on receipt (research R6), which also drops a duplicate delivery.
+    //    takes each on receipt, which also drops a duplicate delivery.
     match storage.expired_turns(agent_id, below).await {
         Ok(pending) => {
             if !pending.is_empty() {
@@ -131,10 +131,10 @@ pub async fn recover_agent(
         Err(e) => failed("pending turns", &scope, &e, &mut recovered),
     }
 
-    // 6. Detached scripts (spec 058): one left running by the previous owner is interrupted.
+    // 6. Detached scripts: one left running by the previous owner is interrupted.
     deps.detached.recover_agent(&agent_id.to_string(), below).await;
 
-    // 6b. Subagent workers (spec 059): running ones are re-owned and their time limits re-armed;
+    // 6b. Subagent workers: running ones are re-owned and their time limits re-armed;
     //     their turns were re-sent in step 5, and asking ones keep waiting.
     deps.subagents.recover_agent(agent_id, below).await;
 
@@ -149,9 +149,9 @@ pub async fn recover_agent(
     recovered
 }
 
-/// Trigger runs left open by a previous owner of `control` (`specs/071-triggers` research R3): a
+/// Trigger runs left open by a previous owner of `control`: a
 /// run whose conversation has a pending turn is kept (and re-owned) for `triggers::resume`; the
-/// rest close as interrupted, their events retried once or failed (FR-049).
+/// rest close as interrupted, their events retried once or failed.
 async fn recover_trigger_runs(deps: &VizierDependencies, below: u64, scope: &str, recovered: &mut Recovered) {
     use crate::storage::trigger::TriggerStorage;
     let expired = match deps.storage.expired_trigger_runs(below).await {
@@ -176,7 +176,7 @@ async fn recover_trigger_runs(deps: &VizierDependencies, below: u64, scope: &str
                     closed.len()
                 );
             }
-            // Events given up on here are reported as any other failed ones are (FR-049).
+            // Events given up on here are reported as any other failed ones are.
             for run in closed.iter().filter(|run| run.failed_events > 0) {
                 match deps.storage.get_trigger_by_id(&run.run.trigger_id).await {
                     Ok(Some(trigger)) => {

@@ -31,7 +31,7 @@ export type AgentDetailsListProps = {
   counts?: Partial<Record<AgentDetailsPage, ReactNode>>;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** Everything about one agent, as grouped rows (spec 056): the phone's way into the agent's pages. */
+/** Everything about one agent, as grouped rows: the phone's way into the agent's pages. */
 export function AgentDetailsList({ hrefFor, hiddenPages, disabledPages, counts, className, ...rest }: AgentDetailsListProps) {
   const groups = AGENT_DETAILS_GROUPS.map((g) => ({ ...g, rows: g.rows.filter((r) => !hiddenPages?.includes(r.page)) })).filter(
     (g) => g.rows.length,

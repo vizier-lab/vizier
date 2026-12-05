@@ -4,7 +4,7 @@ import { DotLoader } from "../DotLoader/DotLoader";
 import { Waveform } from "../AudioPlayer/Waveform";
 import { cx } from "../../lib/cx";
 
-/** Where a live voice call is (spec 055). */
+/** Where a live voice call is. */
 export type CallState =
   | "connecting"
   | "listening"
@@ -56,7 +56,7 @@ function clock(total: number): string {
 const textButton = "shrink-0 rounded-xs type-ui-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus";
 
 /**
- * A live voice call, as a row in the composer above the text (spec 055): drawn like the voice
+ * A live voice call, as a row in the composer above the text: drawn like the voice
  * recorder's row, so a call and a recording read as one family and the composer deck's lip keeps
  * only the strip. While the call runs: a dot, the state word, the time, the sound as a waveform
  * filling the row, and End. After it ends: the reason, Start again and a close. What the agent does

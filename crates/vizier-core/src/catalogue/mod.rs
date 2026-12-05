@@ -1,4 +1,4 @@
-//! The provider and model catalogue (spec 015, spec 068): an aggregate of peer sources —
+//! The provider and model catalogue: an aggregate of peer sources —
 //! models.dev, providers' own price lists, vizier's price table — each with a build-time seed,
 //! merged into the in-memory view every query reads.
 
@@ -73,7 +73,7 @@ pub const POPULAR: &[&str] = &[
     "chatgpt",
 ];
 
-/// The shared catalogue: an aggregate of peer sources (spec 068). Readers clone the merged
+/// The shared catalogue: an aggregate of peer sources. Readers clone the merged
 /// `Arc`, so a refresh's swap never makes them wait, and an agent keeps the data it was built
 /// with until its next build.
 #[derive(Clone)]
@@ -82,12 +82,12 @@ pub struct Catalogue(Arc<Inner>);
 struct Inner {
     /// models.dev, also held typed: its refresh compares and caches its own data.
     models_dev: Arc<sources::models_dev::ModelsDev>,
-    /// Every source in registration order (`contracts/catalogue-source.md` §2).
+    /// Every source in registration order.
     sources: Vec<Arc<dyn CatalogueSource>>,
     /// The facts of every source, merged once per swap.
     merged: RwLock<Arc<CatalogueData>>,
     refresh: refresh::RefreshState,
-    /// OpenRouter's media model lists (spec 028): the media pickers, not a price source.
+    /// OpenRouter's media model lists: the media pickers, not a price source.
     media: media::MediaCatalogue,
 }
 
@@ -145,7 +145,7 @@ impl Catalogue {
             merged: RwLock::new(Arc::new(merged)),
             refresh: Default::default(),
             // The media lists are seeded at build time, so a fresh or offline install lists
-            // models without a request (spec 028 FR-020).
+            // models without a request.
             media: media::MediaCatalogue::new(seed::load_media_seed()),
         }))
     }
@@ -154,7 +154,7 @@ impl Catalogue {
         &self.0.refresh
     }
 
-    /// OpenRouter's media model lists (spec 028).
+    /// OpenRouter's media model lists.
     pub fn media(&self) -> &media::MediaCatalogue {
         &self.0.media
     }
@@ -205,7 +205,7 @@ impl Catalogue {
         &self.0.sources
     }
 
-    /// How `id` is billed (research R7): a built-in says so. A catalogue provider that runs on
+    /// How `id` is billed: a built-in says so. A catalogue provider that runs on
     /// localhost is local only while no source prices any of its models: a local proxy in front
     /// of a paid service (models.dev's `privatemode-ai`) publishes prices and stays metered.
     /// Anything else is metered.
@@ -235,7 +235,7 @@ impl Catalogue {
         aggregate::price(&ctx, &provider, q)
     }
 
-    /// Every selectable provider: catalogue providers with a dialect vizier speaks (FR-008),
+    /// Every selectable provider: catalogue providers with a dialect vizier speaks,
     /// the built-ins, and `custom`. A custom provider whose id equals a catalogue provider's
     /// hides it (spec edge case).
     pub fn providers(&self, custom: &[CustomProvider]) -> Vec<ProviderListing> {
@@ -305,7 +305,7 @@ impl Catalogue {
     }
 }
 
-/// Start a background check of every source that is due (spec 068 FR-011): models.dev through
+/// Start a background check of every source that is due: models.dev through
 /// its own conditional refresh, every other refreshing source through the shared policy, each
 /// followed by one merge. Returns at once.
 ///
@@ -338,7 +338,7 @@ pub fn maybe_refresh(deps: &crate::dependencies::VizierDependencies) {
 
 /// `POST /catalogue/refresh`: check every source now, ignoring TTLs and backoffs, waiting (up
 /// to 30 s each) for a check already running. Answers with models.dev's result, as before spec
-/// 068; another source's failure is in its own status (`contracts/http-api.md`).
+/// 068; another source's failure is in its own status.
 pub async fn refresh_now(
     deps: &crate::dependencies::VizierDependencies,
 ) -> Result<(), refresh::RefreshError> {
@@ -414,7 +414,7 @@ fn builtin_listing(b: &BuiltinProvider, data: &CatalogueData) -> ProviderListing
         origin: ProviderOrigin::Builtin,
         kind: b.kind,
         dialect: b.dialect,
-        // An aliased built-in lists the models of the provider it serves (FR-030); every other
+        // An aliased built-in lists the models of the provider it serves; every other
         // built-in has none of its own.
         model_count: b
             .model_source
@@ -618,7 +618,7 @@ mod tests {
         }
     }
 
-    /// SC-005 (spec 068): models.dev is a peer, not the base. Without it, every model a
+    /// SC-005: models.dev is a peer, not the base. Without it, every model a
     /// provider's own list carries is still priced and described, by that list.
     #[test]
     fn without_models_dev_the_provider_lists_still_answer() {
@@ -649,7 +649,7 @@ mod tests {
         assert!(checked > 500, "{checked}");
     }
 
-    /// US5 (FR-022, FR-023): a chat model only a provider's own list carries is in that
+    /// US5: a chat model only a provider's own list carries is in that
     /// provider's model list, with that list's limits, raises no "unknown model" warning, and
     /// resolves through models.dev's connection for the provider. A media model never lists.
     #[test]
@@ -703,7 +703,7 @@ mod tests {
     }
 
     /// US1 scenario 2: a model both its provider's own list and models.dev price takes the own
-    /// list's price, and a different models.dev figure is kept as a disagreement (FR-006).
+    /// list's price, and a different models.dev figure is kept as a disagreement.
     #[test]
     fn a_providers_own_list_wins_over_models_dev() {
         let c = Catalogue::standard(seed::load_seed());
@@ -733,7 +733,7 @@ mod tests {
     }
 }
 
-/// A setting that saves but probably isn't what was meant (FR-013, FR-035). Never blocks a
+/// A setting that saves but probably isn't what was meant. Never blocks a
 /// save.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]

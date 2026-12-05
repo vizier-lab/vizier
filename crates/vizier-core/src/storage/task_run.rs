@@ -23,8 +23,7 @@ pub struct InterruptedRun {
 pub trait TaskRunStorage {    /// Open a run. Called before the agent starts, so a run that dies with the
     /// process is still accounted for.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `control`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `control`.
     async fn open_task_run(
         &self,
         agent_id: AgentId,
@@ -35,8 +34,7 @@ pub trait TaskRunStorage {    /// Open a run. Called before the agent starts, so
 
     /// Close it in a terminal state. Nothing re-opens a closed run.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `control`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `control`.
     async fn close_task_run(
         &self,
         id: i64,
@@ -70,7 +68,7 @@ pub trait TaskRunStorage {    /// Open a run. Called before the agent starts, so
     /// a run that died with the previous process.
     async fn interrupt_open_task_runs(&self) -> Result<usize>;
 
-    /// Every `Running` row, for recovery at startup (`specs/023-persist-turn-activity`).
+    /// Every `Running` row, for recovery at startup.
     async fn open_task_runs(&self) -> Result<Vec<TaskRun>>;
 
     /// The startup sweep, leaving the runs in `keep` (by id) open: a pending turn backs them.
@@ -78,7 +76,7 @@ pub trait TaskRunStorage {    /// Open a run. Called before the agent starts, so
     async fn interrupt_open_task_runs_except(&self, keep: &[i64]) -> Result<Vec<InterruptedRun>>;
 
     /// The `Running` rows whose owner is older than `below` (or null): the runs a new owner of
-    /// `control` recovers (`specs/057-fleet-row-ownership`).
+    /// `control` recovers.
     async fn expired_task_runs(&self, below: u64) -> Result<Vec<TaskRun>>;
 
     /// Recovery of `control`: the expired runs not in `keep` become `Interrupted` and every one

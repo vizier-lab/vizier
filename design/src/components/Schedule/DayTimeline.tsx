@@ -42,7 +42,7 @@ export function clusterBlocks(blocks: DayBlock[]): DayBlock[][] {
   return groups;
 }
 
-/** One day as hour rows with blocks at their moment (D53). Blocks mark a moment, never a span. */
+/** One day as hour rows with blocks at their moment. Blocks mark a moment, never a span. */
 export function DayTimeline({
   label,
   fromHour = 7,

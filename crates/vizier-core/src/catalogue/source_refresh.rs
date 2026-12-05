@@ -2,7 +2,7 @@
 //! `catalogue.ttl`, a 1 h backoff after a failure, one check in flight, and a manual refresh
 //! that waits for a running check instead of starting a second one.
 //!
-//! **Only people's reads start a check** (FR-011): the callers are the `/catalogue/*`,
+//! **Only people's reads start a check**: the callers are the `/catalogue/*`,
 //! `/providers` and `/providers/custom` handlers in `service/catalogue.rs`, never agent,
 //! scheduler or dream code.
 

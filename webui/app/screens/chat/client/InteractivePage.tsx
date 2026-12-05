@@ -1,5 +1,5 @@
 // Draws a page the agent wrote (`render_interactive_ui`) inside its reply, sandboxed from the
-// WebUI (specs/019-client-tools research R12).
+// WebUI.
 //
 // The isolation is the iframe's: `sandbox="allow-scripts"` without `allow-same-origin` gives
 // the page an opaque origin (no token, no cookies, no parent DOM), and its CSP blocks every

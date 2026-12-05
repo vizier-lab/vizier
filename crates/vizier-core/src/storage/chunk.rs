@@ -1,5 +1,4 @@
-//! Structure-aware chunking of memory concept documents into passages
-//! (`specs/009-memory-semantic-chunking/contracts/chunker.md`).
+//! Structure-aware chunking of memory concept documents into passages.
 //!
 //! Two pure synchronous passes. [`scan_blocks`] segments the document into atomic markdown
 //! blocks; [`pack_blocks`] packs those blocks into passages under [`ChunkLimits`]. Neither
@@ -14,25 +13,25 @@
 
 use crate::config::ChunkLimits;
 
-/// A passage's coordinates within its document. Never carries text (data-model.md §1).
+/// A passage's coordinates within its document. Never carries text.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PassageSpan {
-    /// 0-based position among the document's passages. The stable address (FR-005).
+    /// 0-based position among the document's passages. The stable address.
     pub ordinal: usize,
-    /// 1-based first line, inclusive (FR-007).
+    /// 1-based first line, inclusive.
     pub line_start: usize,
     /// 1-based last line, inclusive.
     pub line_end: usize,
-    /// Byte offset into the document body, inclusive (FR-007).
+    /// Byte offset into the document body, inclusive.
     pub char_start: usize,
     /// Byte offset, exclusive.
     pub char_end: usize,
-    /// True when this passage is the tail of an indivisible block that had to be split (FR-004).
+    /// True when this passage is the tail of an indivisible block that had to be split.
     pub continues_previous: bool,
 }
 
 /// What pass 1 recognises. Divisibility is a property of the kind: fenced code, tables and block
-/// quotes are indivisible while they fit inside `max_size` (FR-004).
+/// quotes are indivisible while they fit inside `max_size`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BlockKind {
     /// A fenced block, ``` or ~~~, through its matching close. Indivisible.
@@ -293,7 +292,7 @@ struct Open {
 /// Boundary *preference*, strongest first: a heading starts a passage; otherwise a blank-line or
 /// paragraph boundary; otherwise a list-item boundary; otherwise a sentence end; otherwise a hard
 /// byte split. Size bounds are *constraints* that override preference — `min_size` beats the
-/// preference to break (FR-003), so a document with a heading every two lines does not yield
+/// preference to break, so a document with a heading every two lines does not yield
 /// twenty undersized passages.
 pub fn pack_blocks(blocks: &[Block], limits: &ChunkLimits) -> Vec<PassageSpan> {
     let mut open: Option<Open> = None;
@@ -388,7 +387,7 @@ pub fn pack_blocks(blocks: &[Block], limits: &ChunkLimits) -> Vec<PassageSpan> {
 }
 
 /// Divide a block that alone exceeds `max_size`. Parts 2..n set `continues_previous` so a
-/// consumer can tell it did not receive a complete block (FR-004).
+/// consumer can tell it did not receive a complete block.
 ///
 /// The cut points come from the block's kind: a divisible block is cut at sentence ends or line
 /// ends, an indivisible one by byte budget alone. Either way every cut lands on a UTF-8 character
@@ -399,7 +398,7 @@ fn divide_block(block: &Block, limits: &ChunkLimits) -> Vec<Open> {
     // Lines are not re-derived here: a part's line span is approximated by the block's own, which
     // is honest for an indivisible block split mid-line and is corrected per part where cuts land
     // on line boundaries. Callers use char spans to slice; line spans are for a human reading a
-    // result (FR-007).
+    // result.
     while start < block.char_end {
         let remaining = block.char_end - start;
         if remaining <= limits.max_size {
@@ -427,7 +426,7 @@ fn divide_block(block: &Block, limits: &ChunkLimits) -> Vec<Open> {
 }
 
 /// Split `content`'s body into passages. Deterministic, infallible, and free of any embedding
-/// call (research Decision 1b).
+/// call.
 pub fn chunk_markdown(content: &str, limits: &ChunkLimits) -> Vec<PassageSpan> {
     if content.trim().is_empty() {
         return Vec::new();
@@ -496,9 +495,9 @@ fn ceil_boundary(content: &str, mut idx: usize) -> usize {
 }
 
 /// The text a passage is *indexed* as: the document's title and tags, then the enclosing heading
-/// breadcrumb, then the passage body (data-model.md §7). This is what makes a query matching only
+/// breadcrumb, then the passage body. This is what makes a query matching only
 /// a document's title surface that document, now that no whole-document embedding exists to carry
-/// its metadata (FR-006).
+/// its metadata.
 ///
 /// Index text only — never what a search *returns*. A result's `text` is the raw slice, with no
 /// prefix, because the prefix is retrieval scaffolding and would read as part of the memory.
@@ -842,7 +841,7 @@ mod tests {
         );
     }
 
-    // ---- embedded text / breadcrumb (FR-006, data-model.md §7) ----
+    // ---- embedded text / breadcrumb ----
 
     #[test]
     fn embedded_text_carries_title_tags_and_breadcrumb_before_the_body() {

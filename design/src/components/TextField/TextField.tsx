@@ -24,7 +24,7 @@ export type TextFieldProps = {
   locked?: boolean;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "size">;
 
-/** A single-line text input with label and helper (D12). */
+/** A single-line text input with label and helper. */
 export function TextField({
   label,
   helper,

@@ -32,8 +32,7 @@ async fn find_upload(blobs: &dyn BlobStore, file_id: &str) -> Result<BlobMeta> {
 }
 
 /// Read the one file inside `uploads/<file_id>/` and return its name and bytes. Free so both
-/// the `FileManager` and the artifact service (which cannot own each other) can use it
-/// (`specs/035-add-artifacts` R3).
+/// the `FileManager` and the artifact service (which cannot own each other) can use it.
 pub async fn read_upload(blobs: &dyn BlobStore, file_id: &str) -> Result<(String, Vec<u8>)> {
     let meta = find_upload(blobs, file_id).await?;
     let bytes = blobs

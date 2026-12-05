@@ -10,7 +10,7 @@ type Props = {
 }
 
 /**
- * Soft removal (FR-025): the project disappears from the sidebar, but no file and no history
+ * Soft removal: the project disappears from the sidebar, but no file and no history
  * row is deleted, and reopening the same folder restores it.
  */
 export function RemoveProjectDialog({ agentId, project, onClose }: Props) {

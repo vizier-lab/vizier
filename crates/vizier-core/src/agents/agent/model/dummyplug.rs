@@ -36,7 +36,7 @@ impl DummyplugModel {
 
 #[async_trait::async_trait]
 impl CompletionModel for DummyplugModel {
-    /// Dispatch rules, first match wins (research R5). User input errors are replies, never `Err`.
+    /// Dispatch rules, first match wins. User input errors are replies, never `Err`.
     async fn complete(&self, req: CompletionRequest) -> Result<CompletionResponse, LlmError> {
         let messages = &req.messages;
         let tools = &req.tools;
@@ -97,7 +97,7 @@ impl CompletionModel for DummyplugModel {
 }
 
 /// The user's plain text: the channel's frontmatter, the attachments trailer and one surrounding
-/// code fence stripped, then trimmed (research R4).
+/// code fence stripped, then trimmed.
 fn command_text(message: &Message) -> String {
     let Message::User(content) = message else {
         return String::new();
@@ -168,7 +168,7 @@ fn strip_fence(text: &str) -> &str {
     }
 }
 
-/// Echo each tool result, named by the matching call in the last assistant message (R8).
+/// Echo each tool result, named by the matching call in the last assistant message.
 fn reply_tool_results(results: &[Message], history: &[Message]) -> String {
     let calls: Vec<(&str, &str)> = history
         .iter()
@@ -733,7 +733,7 @@ mod tests {
     }
 
     /// The turn-ending notice rides in the definition's description, so the sample request shows
-    /// it with no protocol change (spec 026).
+    /// it with no protocol change.
     #[tokio::test]
     async fn a_turn_ending_notice_shows_in_the_sample_request() {
         let description = crate::agents::tools::with_ends_turn_notice("Draws a page.".into(), true);

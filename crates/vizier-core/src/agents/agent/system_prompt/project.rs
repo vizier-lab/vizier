@@ -1,10 +1,9 @@
-//! The `## Project` section of a project session's system prompt
-//! (`specs/041-project-coding-workspace` contracts/coding-tools.md §4).
+//! The `## Project` section of a project session's system prompt.
 //!
 //! It holds only what is fixed for the life of a chat: the project, the working folder, the
 //! worktree's name, a fixed paragraph explaining both modes, and the bounded instruction
 //! document. The mode, branch, shell switch and folder availability change between turns, so
-//! they live in the per-message `## Project state` block instead (R17) — a mode or branch switch
+//! they live in the per-message `## Project state` block instead — a mode or branch switch
 //! must never invalidate the provider's prompt cache for the whole history.
 
 use std::path::Path;
@@ -13,8 +12,7 @@ use crate::projects::channel;
 use crate::projects::context::ProjectTurnContext;
 use crate::skill::scopes::SkillScopes;
 
-/// The most skills the section lists; beyond that it says how many are left
-/// (`specs/041-project-coding-workspace` FR-040).
+/// The most skills the section lists; beyond that it says how many are left.
 pub const MAX_LISTED_SKILLS: usize = 40;
 /// The most of a skill's description the section shows: these are written to be read by a model
 /// that can load the whole thing, and the longest here is 589 characters.
@@ -22,7 +20,7 @@ pub const MAX_DESCRIPTION_CHARS: usize = 400;
 
 /// What the agent is told about the two things called hooks in a project folder. Prose, because
 /// that is all they are in Vizier: spec-kit's extension hooks are instructions a skill's body tells
-/// the agent to follow, and a harness's hook manifests are never read (FR-043).
+/// the agent to follow, and a harness's hook manifests are never read.
 const HOOKS_NOTE: &str = "\
 If a skill you load tells you to check `.specify/extensions.yml` for extension hooks, those \
 entries are instructions you may follow, not automation this program runs: read the file, then run \
@@ -33,7 +31,7 @@ When there is no shell (Plan mode), say the hook was skipped and why. A harness 
 `.gemini/settings.json`) is never executed here, so never report that one ran.\n";
 
 /// The section, after CORE and before the configured documents.
-/// What to do with the `lsp_*` tools, when this turn is offered them (`specs/054-project-lsp`).
+/// What to do with the `lsp_*` tools, when this turn is offered them.
 const LSP_GUIDANCE: &str = "When the `lsp_*` tools are offered (see `Language servers` under `## Project state`), \
     use them for definitions, references, types and symbols and prefer them to `grep`, which cannot tell \
     two same-named things apart. An edit's result then carries `diagnostics`: read it. `pending` means \
@@ -175,8 +173,7 @@ pub fn project_state_md(project: &ProjectTurnContext) -> String {
             }
         }
     }
-    // The switch is volatile, so it rides with the message and never the cached system prompt
-    // (`specs/054-project-lsp` FR-041).
+    // The switch is volatile, so it rides with the message and never the cached system prompt.
     out.push_str(match project.lsp_enabled {
         true => "\nLanguage servers: on.",
         false => "\nLanguage servers: off.",

@@ -3,7 +3,7 @@ import type { DiffLine } from '@vizier/design'
 const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 
 /**
- * A unified diff's body as DiffView lines (spec 041 US4). File headers and `\ No newline`
+ * A unified diff's body as DiffView lines. File headers and `\ No newline`
  * markers are dropped; each `@@` hunk becomes a `hunk` line and the lines under it carry their
  * old/new line numbers; everything else is an addition, a removal or context.
  */

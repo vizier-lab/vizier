@@ -25,7 +25,7 @@ use super::{
 /// Monty's CPU clock never runs ahead of wall time, so with this grace the agent
 /// loop's own tool timeout always fires first and the turn gets the same
 /// "timed out" error as any other tool; the clock only stops an orphaned spinning
-/// thread, well within one more timeout (FR-021).
+/// thread, well within one more timeout.
 const CPU_CLOCK_GRACE: Duration = Duration::from_millis(500);
 
 /// Sets the flag when the `execute` future is dropped (e.g. by the agent loop's
@@ -55,7 +55,7 @@ pub async fn execute(
 }
 
 /// [`execute`], with `input` bound as the script's `input` global when given — how a custom
-/// tool's script receives its validated arguments (`specs/061-agent-custom-tools` R2).
+/// tool's script receives its validated arguments.
 pub async fn execute_with_input(
     code: &str,
     input: Option<serde_json::Value>,

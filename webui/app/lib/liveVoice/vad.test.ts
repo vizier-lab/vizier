@@ -41,7 +41,7 @@ describe('the energy gate', () => {
     it("ignores the agent's own voice while the reply is audible (FR-026, SC-008)", () => {
         // The gate is doubled while playback runs. 0.02 clears the quiet gate (floor 0.005 × 3 =
         // 0.015) and falls under the raised one (× 2 = 0.03), so the same level is the person in
-        // silence and the agent's own voice over the speakers (FR-026, SC-008).
+        // silence and the agent's own voice over the speakers.
         const inSilence = new EnergyVad()
         expect(inSilence.push(windowOf(0.02), false).voiced).toBe(true)
         const overReply = new EnergyVad()

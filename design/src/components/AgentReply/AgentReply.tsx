@@ -18,7 +18,7 @@ export type AgentReplyProps = {
   onMore?: () => void;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** An agent's reply with its meta row (D45). Copy and ⋯ sit at the end of the meta row and show on hover or focus,
+/** An agent's reply with its meta row. Copy and ⋯ sit at the end of the meta row and show on hover or focus,
  *  so the text keeps the column's full width, as wide as the activity trail above it. */
 export function AgentReply({ children, state = "default", error, reactions, stats, onCopy, onMore, className, ...rest }: AgentReplyProps) {
   return (

@@ -1,4 +1,4 @@
-//! Triggers (`specs/071-triggers/`): an agent's standing rule "when this happens, do this".
+//! Triggers: an agent's standing rule "when this happens, do this".
 //!
 //! A trigger receives **events** from its kind (a webhook request, a monitor's finding). An event
 //! that passes the filter, and triage where it is on, waits for a **run**: one unattended turn on
@@ -11,28 +11,28 @@ use serde::{Deserialize, Serialize};
 
 use crate::schema::{AgentId, Requester};
 
-/// How many waiting events one run takes (FR-007), and how many one triage call judges (FR-044).
+/// How many waiting events one run takes, and how many one triage call judges.
 pub const MAX_EVENTS_PER_RUN: usize = 20;
-/// Important events that may wait for a run (FR-015).
+/// Important events that may wait for a run.
 pub const MAX_WAITING_EVENTS: usize = 100;
-/// Events that may wait for triage (FR-044).
+/// Events that may wait for triage.
 pub const MAX_PENDING_TRIAGE: usize = 500;
-/// Runs an event is given before it is marked failed (FR-049).
+/// Runs an event is given before it is marked failed.
 pub const MAX_EVENT_ATTEMPTS: u32 = 2;
-/// The default run limit per hour (FR-016).
+/// The default run limit per hour.
 pub const DEFAULT_HOURLY_LIMIT: u32 = 20;
-/// The default triage calls per hour (FR-044).
+/// The default triage calls per hour.
 pub const DEFAULT_TRIAGE_CALLS_PER_HOUR: u32 = 200;
-/// The default summary window (FR-050).
+/// The default summary window.
 pub const DEFAULT_SUMMARY_HOURS: u32 = 5;
-/// How long an event's payload is kept (FR-051).
+/// How long an event's payload is kept.
 pub const PAYLOAD_RETENTION_DAYS: i64 = 3;
 /// How long a trigger waits after a run that did not finish, so its retry is not spent at once.
 pub const RETRY_WAIT_SECS: i64 = 300;
-/// The cap on one stored payload, after redaction (FR-009).
+/// The cap on one stored payload, after redaction.
 pub const MAX_STORED_PAYLOAD_BYTES: usize = 256 * 1024;
 
-/// What happens to events that arrive while a run is in progress (FR-015).
+/// What happens to events that arrive while a run is in progress.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -40,7 +40,7 @@ pub enum OverlapPolicy {
     /// They wait, and the next run takes them together.
     #[default]
     Wait,
-    /// They are dropped, before triage (FR-044).
+    /// They are dropped, before triage.
     Drop,
 }
 
@@ -60,7 +60,7 @@ impl OverlapPolicy {
     }
 }
 
-/// What a full queue does with a new event; chosen by the kind (FR-015, research R14).
+/// What a full queue does with a new event; chosen by the kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WhenFull {
     /// The oldest waiting event is dropped. A webhook cannot hold its sender, who was answered.
@@ -69,7 +69,7 @@ pub enum WhenFull {
     RefuseNew,
 }
 
-/// Optional triage by a model the person chose (FR-042).
+/// Optional triage by a model the person chose.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct TriageConfig {
@@ -112,12 +112,12 @@ pub struct Trigger {
     #[cfg_attr(feature = "utoipa", schema(value_type = Object))]
     pub settings: serde_json::Value,
     pub requester: Requester,
-    /// The person results and notices go to (FR-046): a user id, resolved when the trigger is
+    /// The person results and notices go to: a user id, resolved when the trigger is
     /// created. `None` means the agent's owner.
     #[serde(default)]
     pub delivers_to: Option<String>,
     pub is_active: bool,
-    /// Set for every trigger an agent creates, until a person approves it (FR-036).
+    /// Set for every trigger an agent creates, until a person approves it.
     #[serde(default)]
     pub awaiting_approval: bool,
     /// Why the trigger needs a person's attention, such as a removed triage model.
@@ -129,14 +129,14 @@ pub struct Trigger {
     pub secret_held: bool,
     #[serde(default)]
     pub overlap: OverlapPolicy,
-    /// Runs per hour; `None` is no limit (FR-016).
+    /// Runs per hour; `None` is no limit.
     #[serde(default)]
     pub hourly_limit: Option<u32>,
     #[serde(default)]
     pub cooldown_secs: u32,
     #[serde(default)]
     pub triage: Option<TriageConfig>,
-    /// Hours per summary; `None` is off (FR-050).
+    /// Hours per summary; `None` is off.
     #[serde(default)]
     pub summary_hours: Option<u32>,
     #[serde(default)]
@@ -153,7 +153,7 @@ impl Trigger {
     }
 }
 
-/// What became of one event (FR-008).
+/// What became of one event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -211,7 +211,7 @@ pub struct TriggerEvent {
     pub status: EventStatus,
     /// The filter, the triage verdict's reason, or why it was dropped.
     pub reason: Option<String>,
-    /// Triage failed and the event was counted as important (FR-045).
+    /// Triage failed and the event was counted as important.
     pub untriaged: bool,
     /// Events folded into this record (a collapsed drop record counts more than one).
     pub count: i64,
@@ -264,11 +264,11 @@ pub struct TriggerRun {
     pub state: TriggerRunState,
     pub session_key: String,
     pub delivered_at: Option<DateTime<Local>>,
-    /// Set when the run ended with "nothing to report" (FR-050).
+    /// Set when the run ended with "nothing to report".
     pub quiet_note: Option<String>,
 }
 
-/// How an event was received, as the webhook answers its sender (FR-023).
+/// How an event was received, as the webhook answers its sender.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -287,14 +287,14 @@ pub struct Admission {
     pub outcome: AdmitOutcome,
 }
 
-/// One monitor check, run inside the agent's instance (`specs/071-triggers` research R1).
+/// One monitor check, run inside the agent's instance.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MonitorCheck {
     pub trigger_slug: String,
     pub script: String,
     /// The state the script returned last time, bound as `input["state"]`.
     pub state: Option<serde_json::Value>,
-    /// The wall-clock limit (FR-028).
+    /// The wall-clock limit.
     pub timeout_secs: u64,
 }
 

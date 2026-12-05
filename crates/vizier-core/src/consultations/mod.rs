@@ -1,4 +1,4 @@
-//! Consulting other agents (`specs/064-consult-agents`).
+//! Consulting other agents.
 //!
 //! A consultation is a `subagent` row with a consultee: the engine, the state machine, delivery
 //! and recovery are the subagent ones (`agents::subagents`). What is consultation-only lives

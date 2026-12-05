@@ -7,44 +7,34 @@
 > **A digital steward for Your Majesty.**\
 > AI agents that remember who they are, and who you are. Hosted by you.
 
-Vizier is a Rust-based AI agent framework: a single binary that runs multiple concurrent AI agents — each with its own provider, tools, memory, and identity — exposed over Discord, Telegram, and HTTP (REST + WebSocket + a bundled React WebUI). Storage is embedded SQLite; no external services required.
+Vizier runs many AI agents at once, each with its own provider, tools, memory and identity, and lets you reach them over Discord, Telegram, a REST/WebSocket API and a bundled WebUI. It ships as a single Rust binary for servers and as a desktop app. Storage is embedded SQLite, so it needs no external services.
 
-🌐 **Website:** https://www.vizier.rs — landing page, blog and documentation.
-📖 **Docs source:** `docs/src/` — rendered by the `landing/` site at https://www.vizier.rs/docs.
+🌐 **Website and docs:** https://www.vizier.rs (docs source in [`docs/src/`](docs/src/))
 
 ## Features
 
-- **Multi-channel** — Discord, Telegram, REST, WebSocket, WebUI. Each agent gets its own bot token per platform; slash commands for sessions, checkpoints, and aborts.
-- **29 providers** — Ollama, llama.cpp, OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Xiaomi MiMo, Groq, Mistral, xAI, Perplexity, Moonshot, Z.ai, MiniMax, Together, Cohere, Hugging Face, Hyperbolic, Voyage AI, Galadriel, Mira, ChatGPT (OAuth), GitHub Copilot, Azure OpenAI, OpenCode Zen/Go, and any OpenAI-compatible `custom` endpoint.
-- **Open-format memory** — long-term memory is plain markdown on disk, organized into per-agent bundles with a link graph (`[label](concept.md)`, `[[bundle/slug]]`), semantic search via a per-agent embedding model (local fastembed or cloud), and `.zip` export/import.
-- **Tools** — shell (local or Docker sandbox), Brave web/news search, web fetch, HTTP client, cron & one-time scheduler, memory graph tools, skills, session files (PDF/DOCX/XLSX/images), TTS / STT / image generation, parallel sub-tasks, inter-agent consult/delegate, per-agent MCP servers.
-- **Python sandbox & code mode** — opt-in `execute_python` running an in-process, isolated Python interpreter (no files, network or OS; bounded by the agent's tool timeout). With **code mode** on, the agent's tools become functions inside scripts and are hidden from the model, so one script can loop over many tool calls and only its final result enters the context. Deferred: memory ceiling, tool-call cap, output truncation.
-- **Skills** — reusable `SKILL.md` packages with resources and scripts; global or per-agent; installable from a registry, git, or a local path; recommended to the agent by embedding similarity.
-- **Dream cycle** — optional cron-scheduled reflection that extracts insights from recent sessions and consolidates them into memory and the agent's `CORE.md`.
-- **Checkpoints** — automatic context handover when a session nears the model's context window, plus `/checkpoint`, `/lobotomy`, `/abort`.
-- **Multi-user** — JWT + API keys, roles with granular permissions, agent ownership and sharing.
-- **Config-less** — runs with no config file; everything is managed in the WebUI/API.
+- **Channels**: Discord, Telegram, REST, WebSocket and the WebUI, with slash commands for sessions, checkpoints and aborts.
+- **Providers**: every provider in the [models.dev](https://models.dev) catalogue, plus Ollama, llama.cpp, ChatGPT and GitHub Copilot sign-in, AWS Bedrock and your own OpenAI- or Anthropic-compatible endpoints.
+- **Memory**: markdown documents organized into per-agent bundles with a link graph, semantic search, version history, and export/import.
+- **Tools**: the agent works through a sandboxed Python interpreter that calls its tools as functions (shell, web, scheduler, memory, skills, files, voice, images, MCP servers, sub-agents, consulting other agents, and functions it saves for itself).
+- **Skills**: reusable `SKILL.md` packages, global or per agent, installed from a registry, git or a local path.
+- **Dream cycle**: scheduled reflection that turns recent conversations into memory.
+- **Triggers and tasks**: cron and one-time tasks, webhooks and monitors that start agent runs.
+- **Multi-user**: JWT and API keys, roles with granular permissions, agent ownership and sharing.
+- **Config-less**: runs with no config file; everything is managed in the WebUI or the API.
 
-## Quick Start
+## Quick start
 
 ```sh
-# 1. Install
-curl -fsSL https://get.vizier.rs | sh          # or: cargo install vizier / cargo binstall vizier
-
-# 2. (optional) seed a .vizier.yaml
-vizier onboard
-
-# 3. Run
-vizier run                                     # config-less needs VIZIER_JWT_SECRET set
+curl -fsSL https://get.vizier.rs | sh    # or: cargo install vizier / cargo binstall vizier
+VIZIER_JWT_SECRET=$(openssl rand -hex 32) vizier run
 ```
 
-Open `http://localhost:9999`, create the first user, add a provider key under **Settings → Providers**, and create an agent.
+Open http://localhost:9999, create the first user, add a provider under **Settings → Providers**, and create an agent. See [Quick Start](docs/src/server/quick-start.md) and the [CLI reference](docs/src/configuration/cli.md).
 
-### Desktop app
+**Desktop app**: download it from the [latest release](https://github.com/vizier-lab/vizier/releases/latest) (macOS `.dmg`, Linux `.AppImage`, Windows `-setup.exe`). It runs the same engine in a window, signs you in automatically and opens no port by default. The builds are unsigned for now; see [Install the Desktop App](docs/src/app/installation.md).
 
-Prefer a window to a server? Download the desktop app from the [latest release](https://github.com/vizier-lab/vizier/releases/latest): a universal `.dmg` for macOS (11+, Apple Silicon and Intel; unsigned for now, see the [guide](docs/src/app/installation.md) for the **Open Anyway** step) an `.AppImage` for Linux x86_64 and arm64, or a `-setup.exe` installer for Windows 10/11 x64 (unsigned for now, so SmartScreen may ask you to choose **Run anyway**). It runs the same engine in the app, signs you in automatically, opens no port by default, and updates itself.
-
-### Docker
+**Docker**:
 
 ```sh
 docker run -p 9999:9999 -v vizier-data:/data \
@@ -52,216 +42,24 @@ docker run -p 9999:9999 -v vizier-data:/data \
   blinfoldking/vizier
 ```
 
-Images: `blinfoldking/vizier` (Docker Hub, recommended) and `ghcr.io/vizier-lab/vizier` (identical). A sample `docker-compose.yaml` is included.
+Images are `blinfoldking/vizier` and `ghcr.io/vizier-lab/vizier`; a sample `docker-compose.yaml` is included. Environment variables are listed in the [CLI reference](docs/src/configuration/cli.md).
 
-| Env var | Purpose | Default |
-|---|---|---|
-| `VIZIER_CONFIG` | Path to a `.vizier.yaml` to load (env overrides still apply on top) | unset |
-| `VIZIER_DATA_DIR` / `VIZIER_WORKSPACE` | Data directory — mount a volume | `$HOME/.vizier` |
-| `VIZIER_PORT` | HTTP port | `9999` |
-| `VIZIER_STORAGE` | `sqlite` (default) or `postgres` using `VIZIER_DATABASE_URL` | `sqlite` |
-| `VIZIER_OBJECTS` | `local` (default) or `s3` using `VIZIER_S3_*` | `local` |
-| `VIZIER_WORKERS` | Tokio worker threads | `4` |
-| `VIZIER_WS_IDLE_TIMEOUT` | WebSocket idle timeout (s) | `300` |
-| `VIZIER_SHUTDOWN_GRACE` | Maximum graceful shutdown drain (s) | `30` |
-| `VIZIER_JWT_SECRET` | JWT signing secret — **set a strong value** | `vizier-default-secret-change-me` |
-| `VIZIER_EXTRA_ARGS` | Extra CLI args appended to `vizier run` | unset |
-
-Any first argument other than `run` (`shutdown`, `agent ps`, `skill …`) is passed straight through.
-
-### Kubernetes
-
-Each release publishes a matching Helm chart to
-`oci://ghcr.io/vizier-lab/charts/vizier`. It installs one non-root Vizier
-replica with embedded PVC storage by default or external PostgreSQL/S3:
-
-```sh
-helm install vizier oci://ghcr.io/vizier-lab/charts/vizier \
-  --version "$VERSION" --namespace vizier --create-namespace \
-  --set secrets.jwt.name=vizier-runtime \
-  --set secrets.jwt.key=jwt-secret
-```
-
-Create the referenced Secret first. See the
-[Kubernetes deployment guide](docs/src/server/kubernetes.md) for managed
-storage, ingress/WebSockets, upgrades, backups, and removal.
-
-
-## Configuration model
-
-`.vizier.yaml` is optional and small — only `providers` (seed, migrated to storage on first run), `storage`, `channels.http`, and `worker_threads`. Everything else is runtime state managed via the WebUI / HTTP API: providers, users/roles, and all agent configuration (model, tools, shell, MCP servers, embedding, channel tokens, dream schedule). Agents are never defined in YAML.
-
-```yaml
-vizier:
-  providers:
-    ollama: { base_url: "http://localhost:11434" }
-    anthropic: { api_key: "${ANTHROPIC_API_KEY}" }
-  storage: { type: sqlite }
-  channels:
-    http: { port: 9999, jwt_secret: "${VIZIER_JWT_SECRET}" }
-```
-
-Resolution order: `-c <path>` → `$VIZIER_CONFIG` → `./.vizier.yaml` → built-in defaults (workspace `$VIZIER_DATA_DIR` or `~/.vizier`).
-
-## CLI
-
-| Command | Description |
-|---------|-------------|
-| `vizier run [-c <path>] [-d] [--port] [--data-dir] [--storage sqlite\|postgres] [--objects local\|s3] [--workers] [--ws-idle-timeout] [--shutdown-grace]` | Start agents, scheduler, channels, and the API/WebUI (`-d` daemonizes) |
-| `vizier shutdown [-c <path>]` | Stop a running instance via its command socket |
-| `vizier onboard [-p <path>]` | Interactive wizard that writes a seed `.vizier.yaml` |
-| `vizier agent ps` | List running agents and their status |
-| `vizier skill install <slug\|owner/repo\|git-url\|./path> [-a <agent>]` | Install a skill (needs `git`) |
-| `vizier skill list \| uninstall <slug> \| update <slug>` | Manage installed skills |
+**Kubernetes**: each release publishes a Helm chart to `oci://ghcr.io/vizier-lab/charts/vizier`. See the [Kubernetes guide](docs/src/server/kubernetes.md).
 
 ## API
 
-- REST under `/api/v1` — Swagger UI at `/swagger`.
-- `POST /api/v1/agents/{id}/chat` for synchronous chat; `ws://…/api/v1/agents/{id}/channel/{channel}/topic/{topic}/chat?token=<jwt>` for streaming (thinking, tool calls, checkpoints, final message).
-- Auth: `Authorization: Bearer <jwt>` or `Authorization: ApiKey vk_…`.
-
-See `docs/src/api-integration/`.
+REST under `/api/v1` (Swagger UI at `/swagger`) and a streaming WebSocket per conversation. Authenticate with `Authorization: Bearer <jwt>` or `Authorization: ApiKey vk_…`. See [REST API](docs/src/api-integration/rest-api.md); to embed the engine in your own program, see [Building on vizier-core](docs/src/api-integration/building-on-vizier-core.md).
 
 ## Development
 
-New here? [CONTRIBUTING.md](https://github.com/vizier-lab/vizier/blob/master/CONTRIBUTING.md)
-covers setup, the checks a change must pass, commit and pull request conventions, and how the
-project treats `good first issue`. Everyone taking part is expected to follow the
-[Code of Conduct](https://github.com/vizier-lab/vizier/blob/master/CODE_OF_CONDUCT.md).
-
 ```sh
-just install     # submodules, npm install in design/ and webui/, cargo fetch (+ cargo-watch)
-just dev         # cargo watch -s "just run" — hot reload with dev.vizier.yaml
-just run         # cargo run -- run --config dev.vizier.yaml
-just run-d       # same, detached
-just shutdown    # stop the dev instance
-just build       # build the WebUI (npm run build)
-just landing     # the website (landing, blog, docs) on http://localhost:4321
-just landing-build  # build the website
-just release     # cargo build --release
-just docker      # docker-compose down && up -d
-just jaeger      # local Jaeger for traces, UI at http://localhost:16686
-just run-otel    # `just run` exporting traces to it (also dev-otel; jaeger-down to stop)
-
-just test-focus vizier-http dummyplug_provider_tests
-just check
-
-cargo test --workspace   # tests are sparse; most behavior is exercised by running the binary
-cargo clippy --workspace
-cd webui && npm run typecheck
-cd webui && npm run dev   # the WebUI on http://localhost:5173, proxying /api to a running `just run`
-```
-
-### Windows (desktop app only)
-
-The desktop app builds on Windows from PowerShell; the server is Linux, macOS and Docker. Install the prerequisites once (`just` installs none of them), then use the app recipes:
-
-```powershell
-winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-winget install --id Kitware.CMake
-winget install --id LLVM.LLVM
-[Environment]::SetEnvironmentVariable('LIBCLANG_PATH', 'C:\Program Files\LLVM\bin', 'User')
-winget install --id Rustlang.Rustup   # then: rustup default stable-x86_64-pc-windows-msvc
-winget install --id OpenJS.NodeJS     # Node 22+
-winget install --id Casey.Just        # just 1.38+
-```
-
-Open a new terminal, then `just install-app`, `just app-dev`, `just app-build` (installer in `app\target\release\bundle\nsis\`) and `just app-test`. WebView2 ships with Windows 11. More in [Building from Source](docs/src/getting-started/contributing.md#developing-the-desktop-app-on-windows).
-
-### Try the dummyplug integration locally
-
-This branch includes the standalone Node.js dummyplug server as a submodule. To try the branch
-from a clean checkout, install Rust, Node.js 22+, and `just`, then run:
-
-```sh
-git clone --recurse-submodules --branch 030-standalone-dummyplug-server \
-  https://github.com/vizier-lab/vizier.git
+git clone --recurse-submodules https://github.com/vizier-lab/vizier.git
 cd vizier
-just install
+just install   # submodules, npm install in design/ and webui/, cargo fetch
+just run       # the server with dev.vizier.yaml, WebUI on http://localhost:9999
 ```
 
-Start dummyplug and Vizier in separate terminals from the repository root:
-
-```sh
-just dummyplug  # OpenAI-compatible test server on 127.0.0.1:9998
-```
-
-```sh
-just run        # Vizier API and WebUI on http://localhost:9999
-```
-
-On a fresh database, open the Vizier URL and create the first account. Create an agent with the
-**dummyplug (testing)** provider and any model name. The default dummyplug URL is
-`http://127.0.0.1:9998/v1`; no model API key is needed. Send `tools` to list the agent's tools,
-or send a tool name such as `read_core` to see its arguments and an example request.
-
-Run the standalone server tests and Vizier's test-harness tests manually with:
-
-```sh
-just dummyplug-test
-just test-scripts
-```
-
-Tracing and metrics are exported over OpenTelemetry when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; see [Observability](docs/src/configuration/observability.md).
-
-> **Build gotcha:** the website (`landing/`) and the test model (`dummyplug/`) are git submodules; the WebUI (`webui/`) and its component library (`design/`) are folders of this repository. Clone with `--recurse-submodules`, or run `git submodule update --init --recursive`. `build.rs` runs `npm run build` in `webui/` on every `cargo build` if `webui/node_modules/` exists; if `node_modules/` is absent and `webui/build/client/` doesn't exist, the build panics — run `just install` first. `landing/` is not part of the binary build. `legacy/` holds the previous WebUI for reference; it is never built, served or packaged.
-
-### Design library, WebUI and landing
-
-`design/` is the UI component library, with a Storybook catalogue that is the source of truth for the design. `webui/` is the WebUI, built from that library (`"@vizier/design": "file:../design"`). Both are folders of this repository (they were the separate `vizier-lab/design` and `vizier-lab/webui` repositories until 2026-11-25), so a change that spans the server, the WebUI and a component is one pull request. `landing/` is a submodule, [vizier-lab/landing](https://github.com/vizier-lab/landing), the website (Astro + Starlight). It reads `docs/` and links `design/` from this checkout, so docs and design stay in one place.
-
-```sh
-git clone --recurse-submodules https://github.com/vizier-lab/vizier.git   # new clone
-git submodule update --init --recursive                                    # existing clone
-
-cd design && npm install && npm run storybook   # catalogue on http://localhost:6006
-just landing                                   # website on http://localhost:4321
-```
-
-### Project structure
-
-```
-crates/
-  vizier-core/      the engine, as a library (no web framework or CLI)
-    src/
-      runtime.rs        VizierRuntime: starts the engine on a workspace, reports instead of exiting
-      config/           .vizier.yaml schema (providers, storage, http channel, shell & MCP types)
-      dependencies.rs   VizierDependencies: opens storage, runs one-time migrations
-      transport.rs      in-process message bus (flume) tying agents, channels, scheduler together
-      agents/           per-agent process loop, model/provider abstraction, tools, hooks, shell (local/docker), MCP, skills runtime
-      channels/         the Discord (twilight) and Telegram (teloxide) readers
-      scheduler/        cron + one-time tasks, dream cycle
-      sandbox/          sandboxed Python engine (monty): run loop, JSON⇄Python values, tool docs
-      storage/          VizierStorage over SQLite; document store + BundleMemoryStore for markdown memory
-      indexer/          sqlite-vec vector index
-      embedding/ tts/ stt/ image_generation/   per-provider adapters
-      skill/            skill packages: manifest, install (registry/git/local)
-      schema/           shared types (agent config, requests/responses, sessions, history)
-    templates/      CORE.md seed for new agents
-    assets/catalogue/   the bundled model catalogue
-    examples/headless.rs   run the engine with no server
-  vizier-http/      axum: REST, WebSocket, JWT/API-key auth, OpenAPI, the embedded WebUI
-  vizier/           the `vizier` binary: run / shutdown / onboard / skill / agent, the command socket
-  vizier-derive/    #[derive(MarkdownDoc)] for frontmatter+body documents
-webui/              the WebUI (React Router v7 + React 19 + Tailwind v4); built output embedded by vizier-http
-design/             the UI library + Storybook catalogue
-landing/            submodule: vizier-lab/landing, the website (landing page, blog, docs)
-legacy/             the previous WebUI, kept for reference; never built or served
-skills/             skill registry (installed with `vizier skill install <slug>`)
-docs/               documentation source, rendered by landing/ as www.vizier.rs/docs
-specs/              design specs (Spec Kit)
-```
-
-### Extending
-
-Everything is trait-based — implement the trait and register it in the module constructor:
-
-- **Tool**: implement `VizierTool` in `crates/vizier-core/src/agents/tools/<name>.rs`, add it to `default_toolset` or `user_toolset` in `VizierTools::new()`; add to `DREAM_TOOL_NAMES` if the dream cycle should have it.
-- **Channel**: implement `VizierChannel` in `crates/vizier-core/src/channels/` and register its integration kind in `IntegrationKinds::builtin()`.
-- **Provider**: add a variant to `ProviderVariant` + config struct in `crates/vizier-core/src/config/provider.rs`, resolve credentials in `provider_keys.rs`, build the client in `crates/vizier-core/src/agents/agent/model/`.
-- **Storage backend**: implement every `*Storage` trait and `VizierStorageProvider`.
-
-Conventions: `tracing` for logs (never `println!`), `crate::Result` / `VizierError`, conventional commits (`feat:`, `fix:`, …; changelog by `git-cliff`).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the checks a change must pass and the commit and pull request conventions; [Building from Source](docs/src/getting-started/contributing.md) covers the workspace layout, the WebUI, the desktop app (including Windows), testing offline with dummyplug, and releases. Architecture notes for contributors are in [`docs/architecture/`](docs/architecture/README.md). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

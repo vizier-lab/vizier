@@ -75,7 +75,7 @@ export const FromTheLeft: Story = {
   },
 };
 
-/** A phone's bottom sheet (spec 056): the agent switcher and the topic picker. Esc, the scrim and × close it. */
+/** A phone's bottom sheet: the agent switcher and the topic picker. Esc, the scrim and × close it. */
 export const BottomSheet: Story = {
   args: { title: "Switch agent", footer: undefined },
   render: function Render(args) {

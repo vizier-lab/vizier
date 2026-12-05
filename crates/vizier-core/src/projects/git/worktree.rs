@@ -1,5 +1,5 @@
-//! Worktree helpers (`specs/041-project-coding-workspace` R13): the repository metadata that
-//! must change before a worktree is created, without touching any tracked file (FR-026).
+//! Worktree helpers: the repository metadata that
+//! must change before a worktree is created, without touching any tracked file.
 
 use std::path::PathBuf;
 

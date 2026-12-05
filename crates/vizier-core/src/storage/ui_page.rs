@@ -1,8 +1,8 @@
-//! Interactive pages (`specs/063-html-generative-ui/data-model.md`): one `ui_page` row per page an
+//! Interactive pages: one `ui_page` row per page an
 //! agent drew in a conversation, and one `ui_page_version` row per version. The HTML itself is in
 //! the blob store (`ui-pages/{agent}/{page}/{sha256}.html`); rows hold only its metadata.
 //!
-//! Every write that advances a page is fenced on its agent's scope (spec 057), and a new version
+//! Every write that advances a page is fenced on its agent's scope, and a new version
 //! is one guarded increment, so of two edit sets based on the same version exactly one wins. The
 //! page's saved state is the person's data, written by a gateway, and is not fenced.
 
@@ -69,7 +69,7 @@ pub struct UiPageVersionRecord {
     pub origin: VersionOrigin,
     pub base_version: Option<u32>,
     pub edit_count: Option<u32>,
-    /// `{"state": "pending" | "unverified" | "clean" | "problems", ...}` (data-model.md).
+    /// `{"state": "pending" | "unverified" | "clean" | "problems",...}`.
     pub verification: Value,
     /// The `UiPage` history entry that draws this version.
     pub history_uid: Option<String>,

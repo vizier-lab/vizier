@@ -1,8 +1,8 @@
-//! Triggers (`specs/071-triggers/`): start an unattended run when something happens.
+//! Triggers: start an unattended run when something happens.
 //!
 //! Every event goes through one path ([`accept`]): it is recorded, triaged where triage is on, and
 //! waits for a run; [`process`] starts runs within the trigger's limits and [`finish`] closes them
-//! and delivers the reply once. A kind never starts a turn itself (FR-006).
+//! and delivers the reply once. A kind never starts a turn itself.
 
 pub mod access;
 pub(crate) mod delivery;
@@ -43,7 +43,7 @@ pub struct TriggerHub {
     pub kinds: Arc<TriggerKinds>,
     /// The operator's limits.
     pub limits: TriggersConfig,
-    /// Whether this node owns control, set by the runtime; unset means it does (FR-039).
+    /// Whether this node owns control, set by the runtime; unset means it does.
     gate: OnceLock<Arc<dyn Gate>>,
     /// Trigger id → whether another pass was asked for while one was running.
     working: Mutex<HashMap<String, bool>>,
@@ -72,7 +72,7 @@ impl Default for TriggerHub {
     }
 }
 
-/// Deactivate an agent's triggers whose kind came from `addon`, as removing the addon does (FR-005).
+/// Deactivate an agent's triggers whose kind came from `addon`, as removing the addon does.
 pub async fn addon_removed(deps: &VizierDependencies, agent_id: &str, addon: &str) {
     let Ok(triggers) = deps.storage.list_triggers(Some(agent_id)).await else {
         return;
@@ -104,8 +104,8 @@ pub fn run_session(run: &TriggerRun) -> VizierSession {
     )
 }
 
-/// Record one event for `trigger` and set its processing going (FR-006). `monitor_state` is a
-/// monitor's new state, saved only if the event is accepted or ignored (FR-027).
+/// Record one event for `trigger` and set its processing going. `monitor_state` is a
+/// monitor's new state, saved only if the event is accepted or ignored.
 pub async fn accept(
     deps: &VizierDependencies,
     trigger: &Trigger,
@@ -178,7 +178,7 @@ async fn run_in_progress(deps: &VizierDependencies, trigger: &Trigger) -> bool {
         .is_some_and(|run| run.state == TriggerRunState::Running)
 }
 
-/// The payload as stored and shown: the agent's secret values replaced, then capped (FR-009).
+/// The payload as stored and shown: the agent's secret values replaced, then capped.
 fn cap_payload(payload: Value) -> Value {
     let text = payload.to_string();
     if text.len() <= crate::schema::trigger::MAX_STORED_PAYLOAD_BYTES {
@@ -191,7 +191,7 @@ fn cap_payload(payload: Value) -> Value {
     Value::String(format!("{}… [cut: the payload was {} bytes]", &text[..cut], text.len()))
 }
 
-/// The values a payload must never carry into storage or a prompt (FR-009): the trigger's own
+/// The values a payload must never carry into storage or a prompt: the trigger's own
 /// secrets and the agent's stored secret values (8 bytes or longer, as the turn's redactor).
 async fn redact_payload(payload: Value, deps: &VizierDependencies, trigger: &Trigger) -> Value {
     use crate::storage::secret::SecretStorage;
@@ -286,7 +286,7 @@ pub(crate) fn untrusted_fence() -> String {
     format!("~~~~untrusted-{}", &uuid::Uuid::new_v4().simple().to_string()[..12])
 }
 
-/// An event's payload inside `fence`, as the agent is given outside data (FR-012).
+/// An event's payload inside `fence`, as the agent is given outside data.
 pub(crate) fn fenced_payload(event: &TriggerEvent, fence: &str) -> String {
     let payload = event
         .payload
@@ -333,7 +333,7 @@ async fn dispatch(deps: &VizierDependencies, trigger: &Trigger, run: TriggerRun,
         content: VizierRequestContent::Unattended(run_request_text(trigger, &events)),
         metadata: serde_json::json!({}),
         trigger: Some(trigger.slug.clone()),
-        // One hop deep, so work it hands on stays inside the existing limit (FR-017).
+        // One hop deep, so work it hands on stays inside the existing limit.
         background_depth: 1,
         ..Default::default()
     };
@@ -467,7 +467,7 @@ async fn close(deps: VizierDependencies, run: TriggerRun, ended: Ended) {
 }
 
 /// After `control` is claimed: wait for runs a resumed turn carries on, then pick up what waits.
-/// The scheduler calls this before its first tick (research R3).
+/// The scheduler calls this before its first tick.
 pub async fn resume(deps: &VizierDependencies) {
     // Every running run, not only unowned ones: recovery has just re-owned those it kept.
     let runs = match deps.storage.open_trigger_runs().await {
@@ -494,7 +494,7 @@ pub async fn resume(deps: &VizierDependencies) {
 }
 
 /// The scheduler's minute tick: retry what waits (a window may have reopened) and send any
-/// summaries that are due (FR-050).
+/// summaries that are due.
 pub async fn tick(deps: &VizierDependencies) {
     match deps.storage.triggers_with_work().await {
         Ok(ids) => {
@@ -507,7 +507,7 @@ pub async fn tick(deps: &VizierDependencies) {
     delivery::send_due_summaries(deps).await;
 }
 
-/// The daily purge: payloads older than the retention window (FR-051), and delivery ids no longer
+/// The daily purge: payloads older than the retention window, and delivery ids no longer
 /// remembered.
 pub async fn purge(deps: &VizierDependencies) {
     if let Err(e) = deps.storage.purge_deliveries(crate::time::now()).await {

@@ -1,4 +1,4 @@
-//! The stale-read ledger (`specs/041-project-coding-workspace` R8).
+//! The stale-read ledger.
 //!
 //! A file may be edited only after the chat has read it and only while its bytes still match
 //! what was read. The map is in memory — after a restart the agent reads again — and bounded per

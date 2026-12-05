@@ -56,7 +56,7 @@ impl VizierTool for ImageGenerate {
         "image_generate".to_string()
     }
 
-    /// Its result comes from a model (spec 061 R7).
+    /// Its result comes from a model.
     fn model_backed() -> bool {
         true
     }
@@ -161,7 +161,7 @@ async fn load_references(
     Ok(references)
 }
 
-/// The default filename extension for the media type a provider returned (FR-006): an image
+/// The default filename extension for the media type a provider returned: an image
 /// saved as PNG when the provider drew a WebP would open as a broken PNG.
 fn extension_for(mime: &str) -> &'static str {
     // Drop a charset or other parameters before matching.

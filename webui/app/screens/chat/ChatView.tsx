@@ -93,11 +93,11 @@ export type ChatViewProps = {
 
 /**
  * The ordinary conversation: header, messages, composer and everything that rides on them. Every
- * chat surface mounts this one screen, so whatever chat gains, they all gain (spec 072 FR-011).
+ * chat surface mounts this one screen, so whatever chat gains, they all gain.
  */
 export function ChatView({ agentId, channel: channelProp, topicId, projectId, header, onNavigate, chrome, held = false }: ChatViewProps) {
     const navigate = useNavigate()
-    // A project session is the same screen on the project's own channel (spec 040).
+    // A project session is the same screen on the project's own channel.
     const channel = channelProp ?? (projectId ? projectChannel(projectId) : CHANNEL)
     const project = useProjects((s) =>
         projectId ? (s.byAgent[agentId] ?? []).find((p) => p.id === projectId) : undefined
@@ -148,7 +148,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
 
     // The mic needs the agent's Speech-to-Text and "Ask for a spoken reply" its Text-to-Speech;
     // each is offered only once the agent is known to have it.
-    // A live voice call needs the agent's switch plus both halves (spec 055 FR-004): `live_voice`.
+    // A live voice call needs the agent's switch plus both halves: `live_voice`.
     const [voice, setVoice] = useState<{ stt: boolean; tts: boolean; liveVoice: boolean; endOfUtteranceMs?: number }>()
     useEffect(() => {
         let alive = true
@@ -362,7 +362,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
             : undefined
 
     // A direct project URL without the permission shows the refused state, never empty
-    // read-only content (FR-018). Kept after every hook so the hook order never changes.
+    // read-only content. Kept after every hook so the hook order never changes.
     if (projectId && agent && !canUseProjects(agent)) return <ProjectsRefused />
 
     return (

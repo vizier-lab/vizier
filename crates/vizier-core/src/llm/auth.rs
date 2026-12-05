@@ -1,6 +1,6 @@
 //! Turning stored credentials into request auth (contract `provider-layer.md` § Auth). Provider
 //! quirks that are not wire format live here, as `CredentialSource` impls, never as provider
-//! checks inside a dialect (research R5).
+//! checks inside a dialect.
 
 use crate::time::Timestamp;
 use std::sync::Arc;
@@ -64,7 +64,7 @@ pub trait CredentialSource: Send + Sync {
 }
 
 /// Whether `error` is the provider saying the **credentials themselves** are no longer valid —
-/// the one answer a renewal can fix (FR-015).
+/// the one answer a renewal can fix.
 ///
 /// A `401` always is. AWS reports an expired or revoked session token as a `403` whose body names
 /// the fault ([`CREDENTIAL_FAULTS`]), which is why the status alone is not enough; a permission or
@@ -299,7 +299,7 @@ impl CredentialSource for SigV4Credential {
     }
 }
 
-// AWS Bedrock over IAM Identity Center (spec 044).
+// AWS Bedrock over IAM Identity Center.
 
 /// Why a SigV4 signature cannot be computed without the body: the payload hash covers the exact
 /// bytes sent, so an unsigned-body request would be a configuration error, never a request with a
@@ -310,19 +310,18 @@ const SIGV4_BODY_REQUIRED: &str = "SigV4 signing requires the request body; use 
 /// the Bedrock region the signed requests go to. Every field is non-secret.
 #[derive(Debug, Clone)]
 pub struct SsoRoleTarget {
-    /// The profile name the session row is keyed by (FR-009e).
+    /// The profile name the session row is keyed by.
     pub profile: String,
     pub account_id: String,
     pub role_name: String,
-    /// The **Bedrock** region — the SSO region lives with the client (FR-010).
+    /// The **Bedrock** region — the SSO region lives with the client.
     pub region: String,
 }
 
-/// A Bedrock credential whose three halves are derived from an IAM Identity Center session
-/// (FR-002, FR-009d, research D5).
+/// A Bedrock credential whose three halves are derived from an IAM Identity Center session.
 ///
 /// The role credentials live in [`SsoRoleCredential::cache`] — one mutex per connection, and the
-/// lock is what serializes renewal, so concurrent turns collapse into one renewal (FR-014) — and
+/// lock is what serializes renewal, so concurrent turns collapse into one renewal — and
 /// nowhere else: nothing here can be written to disk. Signing is delegated to the same [`SigV4Credential`] the static-keys provider
 /// uses, so the wire behaviour is shared rather than copied.
 pub struct SsoRoleCredential {
@@ -330,7 +329,7 @@ pub struct SsoRoleCredential {
     storage: Arc<dyn SsoSessionStorage + Send + Sync>,
     target: SsoRoleTarget,
     cache: Mutex<Option<RoleCredentials>>,
-    /// Where a session failure is reported, when a surface asked for it (FR-018).
+    /// Where a session failure is reported, when a surface asked for it.
     failures: Option<Arc<SessionFailures>>,
     /// The connection the failure belongs to; only the SSO provider builds this credential.
     provider: ProviderId,
@@ -353,7 +352,7 @@ impl SsoRoleCredential {
     }
 
     /// Report this connection's session failures to `failures`, so agent health and the provider
-    /// row can say why a turn failed until a sign-in clears it (spec 044, FR-018).
+    /// row can say why a turn failed until a sign-in clears it.
     pub fn reporting(mut self, provider: ProviderId, failures: Arc<SessionFailures>) -> Self {
         self.provider = provider;
         self.failures = Some(failures);
@@ -363,7 +362,7 @@ impl SsoRoleCredential {
     /// The role's three halves, from the cache or exactly one renewal.
     ///
     /// The guard is the **first** statement: a turn with a credential that is still more than five
-    /// minutes from expiry ([`needs_renewal`]) makes no request at all (FR-013). Everything past
+    /// minutes from expiry ([`needs_renewal`]) makes no request at all. Everything past
     /// the check runs with the guard held — reading the session, the token half and the portal
     /// call — so N turns that arrive together at an expiry queue behind one renewal and every one
     /// of them signs with its result (FR-014, US3 acceptance 2).
@@ -378,15 +377,15 @@ impl SsoRoleCredential {
         match self.renew_now().await {
             Ok(credentials) => {
                 // A renewal that worked proves the session is live again, whatever a surface last
-                // reported (FR-018). The cache is filled under the same guard, so it cannot be
+                // reported. The cache is filled under the same guard, so it cannot be
                 // stale by the time this returns.
                 self.report(None);
                 *cache = Some(credentials.clone());
                 Ok(credentials)
             }
             Err(error) => {
-                // Only a session failure lands in the registry (FR-016); health keeps naming it
-                // until a sign-in clears it (FR-018).
+                // Only a session failure lands in the registry; health keeps naming it
+                // until a sign-in clears it.
                 self.report(Some(&error));
                 Err(error)
             }
@@ -394,7 +393,7 @@ impl SsoRoleCredential {
     }
 
     /// The renewal itself: the stored session, its token half when that expired, and exactly one
-    /// `GetRoleCredentials` — with the cache guard held by the caller (FR-013, FR-014).
+    /// `GetRoleCredentials` — with the cache guard held by the caller.
     async fn renew_now(&self) -> Result<RoleCredentials, LlmError> {
         let sessions = SsoSessions::new(self.storage.as_ref());
         let session = sessions
@@ -413,7 +412,7 @@ impl SsoRoleCredential {
             .map_err(LlmError::from)
     }
 
-    /// Tell the surfaces, when one was given, what this attempt met (FR-018): a session failure
+    /// Tell the surfaces, when one was given, what this attempt met: a session failure
     /// is recorded, a success clears what an earlier failure left.
     fn report(&self, error: Option<&LlmError>) {
         let Some(failures) = &self.failures else { return };
@@ -470,8 +469,8 @@ impl CredentialSource for SsoRoleCredential {
             .await
     }
 
-    /// A rejection clears the cache, so the retry [`send_signed`] makes renews once and sends once
-    /// (FR-015). `false` when nothing was cached: a retry could not succeed.
+    /// A rejection clears the cache, so the retry [`send_signed`] makes renews once and sends once.
+    /// `false` when nothing was cached: a retry could not succeed.
     async fn invalidate(&self) -> bool {
         self.cache.lock().await.take().is_some()
     }
@@ -943,7 +942,7 @@ mod tests {
                 "session-token-value"
             );
         }
-        // The second call was answered from the cache: zero extra portal requests (FR-013).
+        // The second call was answered from the cache: zero extra portal requests.
         assert_eq!(stub.path_count("/federation/credentials"), 1);
 
         assert!(credential.invalidate().await);
@@ -1057,7 +1056,7 @@ mod tests {
             2,
             "N turns at an expiry make one renewal (FR-014)"
         );
-        // And a turn that finds the fresh cache does not call anything at all (FR-013).
+        // And a turn that finds the fresh cache does not call anything at all.
         assert!(
             signed(&credential, url)
                 .await
@@ -1208,7 +1207,7 @@ mod tests {
         let url = format!("{}/model/arn/converse", stub.base());
 
         // Eight turns race into an empty cache: the per-connection mutex lets one renew and the
-        // rest sign with its result (FR-014).
+        // rest sign with its result.
         let mut handles = Vec::new();
         for _ in 0..8 {
             let credential = credential.clone();
@@ -1461,7 +1460,7 @@ mod tests {
         );
         let printed = format!("{credential:?}");
         assert!(printed.contains("acme-bedrock"));
-        assert!(printed.contains("passwords") == false);
+        assert!(!printed.contains("passwords"));
         assert!(printed.contains("[redacted]") || printed.contains("cached"));
     }
 

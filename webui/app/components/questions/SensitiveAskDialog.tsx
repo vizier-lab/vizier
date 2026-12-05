@@ -9,10 +9,10 @@ export type { SensitiveAsk } from '../../api/frames'
  *
  * The field starts masked, reveals only on an explicit press, never autocompletes and never
  * offers itself to a password manager. Dismissing the dialog — reject, Escape, an outside press or
- * the close control — declines the ask rather than leaving the script waiting (FR-036), which
+ * the close control — declines the ask rather than leaving the script waiting, which
  * `Dialog` already gives by closing on all three.
  *
- * The value is not kept after submit: the dialog reports it once and unmounts (FR-035).
+ * The value is not kept after submit: the dialog reports it once and unmounts.
  */
 export function SensitiveAskDialog({
     ask,
@@ -51,9 +51,9 @@ export function SensitiveAskDialog({
             setError(`The value is ${value.length} bytes; the limit is ${current.max_bytes}.`)
             return
         }
-        // Never trimmed: the value is what the person typed (FR-037).
+        // Never trimmed: the value is what the person typed.
         onAnswer(current.ask_id, value)
-        // And not kept: the field is empty before the dialog has even closed (FR-035).
+        // And not kept: the field is empty before the dialog has even closed.
         setValue('')
         setRevealed(false)
     }
@@ -63,7 +63,7 @@ export function SensitiveAskDialog({
             open
             title={current.label ?? 'A value is needed'}
             onCancel={() => {
-                // Every way of closing declines, so nothing is left waiting (FR-036).
+                // Every way of closing declines, so nothing is left waiting.
                 onAnswer(current.ask_id, null)
                 onClosed?.()
             }}

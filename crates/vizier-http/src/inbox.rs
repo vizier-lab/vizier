@@ -2,7 +2,7 @@
 //!
 //! The WebSocket handler (`GET /api/v1/inbox/stream`) and the desktop app's IPC both drive an
 //! [`InboxConnection`]: it pushes notifications, read state and setup progress to `out` as JSON
-//! frames (`specs/051-realtime-notifications/contracts/inbox-stream.md`) and never reads
+//! frames and never reads
 //! anything from the client. What a person may be told is decided in
 //! `vizier_core::service::inbox`, per delivery, so this file holds no authorization.
 

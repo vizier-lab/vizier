@@ -1,6 +1,6 @@
 import { Notice } from '@vizier/design'
 
-/** The trust disclosure shown before a folder becomes a project (FR-002). */
+/** The trust disclosure shown before a folder becomes a project. */
 export function TrustDisclosure({ folder }: { folder: string }) {
     return (
         <Notice tone="failed" title="This gives the agent your machine" icon="alert">

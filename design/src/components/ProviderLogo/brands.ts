@@ -1,6 +1,6 @@
 /**
  * Provider brand tiles: a letter on the provider's colour. Brand colours are
- * the one exception to "tokens only" (FR-015), and live only in this file.
+ * the one exception to "tokens only", and live only in this file.
  * Unknown providers (custom, local) get the neutral tile.
  */
 export type ProviderBrand = { letters: string; bg: string; fg: string };

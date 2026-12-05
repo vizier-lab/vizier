@@ -20,7 +20,7 @@ import { toast } from '../stores/toasts'
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
 
 /**
- * An agent's functions (spec 061): the tools it saved from its own scripts, grouped by category.
+ * An agent's functions: the tools it saved from its own scripts, grouped by category.
  * The agent makes them; people who can edit the agent switch them off, rename categories, and
  * edit, roll back or delete one from its own page.
  */

@@ -1,4 +1,4 @@
-//! One running engine on one workspace (`specs/037-core-extraction/` research R7, R14).
+//! One running engine on one workspace.
 //!
 //! [`VizierRuntime::start`] opens storage, runs the startup migrations, registers the agents
 //! and spawns the core subsystems the selected [`ServerRoleSet`] owns (agent manager, scheduler,
@@ -58,6 +58,7 @@ impl Gate for AlwaysYes {
 
 /// What [`VizierRuntime::start`] needs.
 #[derive(Clone)]
+#[derive(Default)]
 pub struct RuntimeOptions {
     /// Must name its workspace explicitly: the engine never derives where data lives from the
     /// environment or the home directory.
@@ -68,22 +69,12 @@ pub struct RuntimeOptions {
     /// Asked by the scheduler and the channel readers before they work. `None` is
     /// [`AlwaysYes`]; anything else comes from the host (`vizier-fleet`).
     pub gate: Option<Arc<dyn Gate>>,
-    /// Whether this host offers agent apps (`specs/072-agent-apps`). Only the desktop app sets
+    /// Whether this host offers agent apps. Only the desktop app sets
     /// it; the server never does. It is ignored without the `subapp` feature, and with it the
     /// storage backend must be SQLite.
     pub apps: bool,
 }
 
-impl Default for RuntimeOptions {
-    fn default() -> Self {
-        Self {
-            config: VizierConfig::default(),
-            roles: ServerRoleSet::all(),
-            gate: None,
-            apps: false,
-        }
-    }
-}
 
 impl std::fmt::Debug for RuntimeOptions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -194,21 +185,21 @@ impl VizierRuntime {
         #[allow(unused_mut)]
         let mut deps = VizierDependencies::new(config).await.map_err(err)?;
         // The apps service exists only when the host asked for it, and everything that offers an
-        // app surface looks for it (`specs/072-agent-apps` research D1).
+        // app surface looks for it.
         #[cfg(feature = "subapp")]
         if apps {
             deps.enable_apps().await.map_err(err)?;
         }
         let gate: Arc<dyn Gate> = gate.unwrap_or_else(|| Arc::new(AlwaysYes));
-        // Triage and trigger runs start only where control is held (spec 071 FR-039).
+        // Triage and trigger runs start only where control is held.
         deps.triggers.set_gate(gate.clone());
 
         let (events, _) = broadcast::channel(64);
         let mut subsystems = Subsystems::reporting(events.clone());
 
         // The control scope is claimed and recovered before any agent starts, as the startup sweep
-        // of open task runs was: a run's pending turn must still be pending when it is judged
-        // (`specs/057-fleet-row-ownership` research R5). A single node claims it with no lease.
+        // of open task runs was: a run's pending turn must still be pending when it is judged.
+        // A single node claims it with no lease.
         if roles.contains(ServerRole::Control) {
             use crate::storage::fence::{FenceStorage, Scope};
             let fence = deps
@@ -233,8 +224,8 @@ impl VizierRuntime {
 
         let mut readers = None;
         if roles.contains(ServerRole::Worker) {
-            // Placement decides which agents the local host holds; the host runs only those
-            // (`specs/048-agent-service-seam` contracts/agent-host-placement.md). In a single
+            // Placement decides which agents the local host holds; the host runs only those.
+            // In a single
             // node that is every stored agent, so nothing changes.
             let placement = crate::agents::placement::SingleNodePlacement::new(deps.storage.clone());
             let held = placement.assign().await.map_err(|e| VizierError(e.0))?;
@@ -270,7 +261,7 @@ impl VizierRuntime {
         subsystems.spawn("command handler", async move { transport.run().await });
 
         // Live voice calls are held wherever a chat socket is served, so their idle sweeper runs
-        // whatever the roles (`specs/055-live-voice` FR-029). It ends with `deps`.
+        // whatever the roles. It ends with `deps`.
         deps.live_voice.spawn_sweeper(crate::live_voice::IDLE_SWEEP);
 
         Ok(Self {
@@ -344,13 +335,13 @@ impl VizierRuntime {
     }
 
     /// Stops every subsystem the way a requested exit does: running turns are aborted and
-    /// resume on the next start (`specs/023-persist-turn-activity`). Releases the workspace.
+    /// resume on the next start. Releases the workspace.
     pub async fn shutdown(mut self) -> crate::Result<()> {
         self.subsystems.abort_all();
         if let Some(readers) = &self.readers {
             readers.shutdown().await;
         }
-        // No language server outlives the engine (spec 054, SC-006).
+        // No language server outlives the engine.
         self.deps.lsp.stop_all().await;
         Ok(())
     }

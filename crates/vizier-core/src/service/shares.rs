@@ -1,4 +1,4 @@
-//! Shared chat snapshots (`specs/063-shared-chat`): create and read. The WebUI builds and cleans
+//! Shared chat snapshots: create and read. The WebUI builds and cleans
 //! the snapshot; this layer only checks what is cheap and structural (it parses, the version,
 //! the known top-level keys, sizes, the trail flag, the audience shape), authorizes, and stores
 //! the received text unchanged. It never rewrites a snapshot, and it never logs content, titles
@@ -23,7 +23,7 @@ use crate::{
     },
 };
 
-// ---- limits (research R12). The WebUI twin is `webui/app/lib/share/limits.ts`. ----
+// ---- limits. The WebUI twin is `webui/app/lib/share/limits.ts`. ----
 
 /// The whole request body, and the stored document.
 pub const MAX_BODY_BYTES: usize = 5 * 1024 * 1024;
@@ -42,14 +42,14 @@ pub const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 pub const CREATES_PER_HOUR: usize = 10;
 /// Unknown or refused reads per address per minute.
 pub const MISSES_PER_MINUTE: usize = 60;
-/// People searches per person per minute, and matches per search (FR-012).
+/// People searches per person per minute, and matches per search.
 pub const SEARCHES_PER_MINUTE: usize = 30;
 pub const MAX_PEOPLE_MATCHES: usize = 10;
 /// Raster formats a snapshot may carry (twin of `MEDIA_MIME_ALLOW` in the WebUI).
 const MEDIA_MIME_ALLOW: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 /// Active shares per person.
 pub const MAX_ACTIVE_PER_PERSON: usize = 200;
-/// Live snapshot bytes per person (FR-047). The WebUI twin is `snapshotsBytesPerPerson` in
+/// Live snapshot bytes per person. The WebUI twin is `snapshotsBytesPerPerson` in
 /// `webui/app/lib/share/limits.ts`; this one is enforced server-side, inside the insert
 /// transaction, so two parallel creates cannot both pass it.
 pub const MAX_TOTAL_BYTES: i64 = 250 * 1024 * 1024;
@@ -142,7 +142,7 @@ pub struct CreatedShare {
 }
 
 /// A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
-/// kind is not among them (FR-030): a reader is not told who else can read.
+/// kind is not among them: a reader is not told who else can read.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ShareView {
@@ -208,14 +208,12 @@ fn check_snapshot(
             _ => return Err(invalid("The snapshot title is not a string of at most 120 characters")),
         }
     }
-    if let Some(source) = doc.get("source") {
-        if let Some(name) = source.get("agent_name").and_then(Value::as_str) {
-            if name != agent_name {
+    if let Some(source) = doc.get("source")
+        && let Some(name) = source.get("agent_name").and_then(Value::as_str)
+            && name != agent_name {
                 return Err(invalid("The snapshot agent_name differs from the agent name"));
             }
-        }
-    }
-    // Last-resort backstop, not redaction (FR-051). The message never carries the match.
+    // Last-resort backstop, not redaction. The message never carries the match.
     if let Some(kind) = super::share_guard::find_secret(&doc, title) {
         return Err(ServiceError::Invalid {
             status: 422,
@@ -431,7 +429,7 @@ async fn create_with(
 
     check_snapshot(snapshot_json, req.include_trail, &req.title, &agent_secrets, &agent.name)?;
 
-    // Provenance Check (FR-002, FR-003):
+    // Provenance Check:
     let sessions = s
         .deps()
         .storage
@@ -617,7 +615,7 @@ pub async fn search_people(
 pub struct ShareListItem {
     pub share_id: String,
     /// Withheld (absent) in the administrator's list for a share whose audience does not
-    /// include the administrator (FR-043): the title comes from the conversation.
+    /// include the administrator: the title comes from the conversation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub agent_id: String,
@@ -1173,7 +1171,7 @@ mod service_tests {
         let specific = create(&w.s, &w.owner, &body("dp-a", "specific", Some(named))).await.unwrap().share_id;
 
         let outcome = |r: Result<ShareRead, ServiceError>| match r {
-            Ok(r) => format!("{}", r.cache.cache_control()),
+            Ok(r) => r.cache.cache_control().to_string(),
             Err(e) => format!("{} {}", e.status(), e.message()),
         };
         // public: everyone. signed_in: any session. specific: named and the author.

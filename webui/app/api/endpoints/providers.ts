@@ -11,7 +11,7 @@ export type CredentialField =
     | 'secret_access_key'
     | 'session_token'
     | 'region'
-    // Amazon Bedrock over IAM Identity Center (spec 044): all four are shown in clear.
+    // Amazon Bedrock over IAM Identity Center: all four are shown in clear.
     | 'start_url'
     | 'sso_region'
     | 'role_name'
@@ -106,12 +106,12 @@ export const saveProvider = (
 ) => api.put<ConnectedProvider>(`/providers/${encodeURIComponent(id)}`, creds)
 export const deleteProvider = (id: string, confirm = false) => api.delete<string>(`/providers/${encodeURIComponent(id)}${confirm ? '?confirm=true' : ''}`)
 export const testProvider = (id: string) => api.post<TestResult>(`/providers/${encodeURIComponent(id)}/test`)
-// ---- Amazon Bedrock over IAM Identity Center (spec 044, contracts/provider-credentials-api.md §3)
+// ---- Amazon Bedrock over IAM Identity Center
 
 /** `configured`, `signed-in`, `expired`, or a session row this workspace key cannot read. */
 export type SsoSessionState = 'configured' | 'signed-in' | 'expired' | 'unreadable'
 
-/** Every member is optional: an omitted value falls back to the saved connection (FR-008). */
+/** Every member is optional: an omitted value falls back to the saved connection. */
 export type SignInRequest = { start_url?: string; sso_region?: string; profile?: string }
 
 /** The pending panel: the code to type and where to type it — never the device code. */
@@ -132,7 +132,7 @@ export type SignInProgress =
 export type SignInResponse = SignInStarted | SignInProgress
 
 export type SsoAccount = { account_id: string; account_name: string; email?: string }
-/** `fallback` means the portal listed nothing: offer free text instead of a picker (FR-007). */
+/** `fallback` means the portal listed nothing: offer free text instead of a picker. */
 export type AccountList = { accounts: SsoAccount[]; fallback: boolean }
 export type SsoRole = { role_name: string; account_id: string }
 export type RoleList = { roles: SsoRole[]; fallback: boolean }
@@ -167,7 +167,7 @@ export type EntryPricing =
     | { state: 'not_resolved' | 'not_set' | 'no_catalogue'; flag: string; reason: string; model?: string }
 
 /**
- * Which of an entry's two limits a person typed, per field (FR-034a.7). The server reports it so the
+ * Which of an entry's two limits a person typed, per field. The server reports it so the
  * form can leave a typed number alone instead of letting the paired model fill over it; a field the
  * server filled from the model reads `false`. Response-only: nothing here is ever sent back.
  */

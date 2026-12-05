@@ -1,4 +1,4 @@
-//! What the frame route serves (`specs/072-agent-apps` research D5): a page drawn in a reply and
+//! What the frame route serves: a page drawn in a reply and
 //! an app's page are loaded the same way, from `/api/v1/ui-frames/{ticket}`, so each keeper of
 //! pages answers its own tickets and the route needs no branch on which kind it is.
 

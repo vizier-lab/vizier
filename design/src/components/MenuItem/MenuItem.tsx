@@ -15,7 +15,7 @@ export type MenuItemProps = {
   highlighted?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-/** One row of a Menu (D22). Hover is also the keyboard highlight. */
+/** One row of a Menu. Hover is also the keyboard highlight. */
 export function MenuItem({
   icon,
   label,

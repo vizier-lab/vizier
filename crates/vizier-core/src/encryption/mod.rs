@@ -1,4 +1,4 @@
-//! Encrypted storage of secrets at rest (`specs/031-encrypt-agent-secrets/`).
+//! Encrypted storage of secrets at rest.
 //!
 //! The storage boundary protects individual secret-bearing fields with one workspace key:
 //! agent secret values, provider credentials, custom-provider keys and header values, Discord

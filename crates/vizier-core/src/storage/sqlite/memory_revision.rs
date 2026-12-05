@@ -6,7 +6,7 @@
 //! separate module (`core_revision`); the two share only the value types in
 //! `schema::revision`.
 //!
-//! A memory snapshot is stored as one *canonical* markdown text (research Decision 3): YAML
+//! A memory snapshot is stored as one *canonical* markdown text: YAML
 //! frontmatter holding only the user-authored fields (`title`, `tags`, `attachments`) plus the
 //! body. Bookkeeping fields (`created_at`, `updated_at`, `read_count`, `keywords`, `relations`)
 //! are deliberately excluded so an unchanged save compares equal and a diff only shows what
@@ -199,7 +199,7 @@ fn insert(
 }
 
 /// Lazily seeds seq 1 (`system`/`baseline`) from the document's current canonical text when it
-/// has no history yet (FR-018). A no-op when history already exists or there is no current
+/// has no history yet. A no-op when history already exists or there is no current
 /// document.
 pub(crate) fn ensure_baseline(
     conn: &Connection,
@@ -241,7 +241,7 @@ pub(crate) fn record(
         return Err(anyhow!("cannot record a memory revision for an empty path"));
     }
     // Numbering is read-then-insert: hold the document's key so two writers cannot both pick the
-    // same next number (FR-011).
+    // same next number.
     let tx = conn.transaction()?;
     tx.lock_key(&format!("memory_revision:{agent_id}/{bundle}/{path}"))?;
     ensure_baseline(&tx, agent_id, bundle, path, current_before_save)?;

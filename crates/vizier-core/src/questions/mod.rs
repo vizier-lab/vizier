@@ -1,9 +1,9 @@
-//! Asking the person (`specs/042-agent-asking-question`): the two tools an agent uses when it
+//! Asking the person: the two tools an agent uses when it
 //! needs something from somebody rather than from a tool.
 //!
 //! - [`tool_question::AskQuestion`] asks one or more structured questions and **ends the turn**.
 //!   The answer comes back as the person's next message, so it takes the ordinary history,
-//!   queue and attribution path (research R7).
+//!   queue and attribution path.
 //! - [`tool_sensitive::AskSensitiveInput`] asks for one sensitive value and **does not** end the
 //!   turn: it blocks the calling script, the WebUI shows a masked dialog, and the value is armed
 //!   into the turn's [`crate::secrets::SecretRedactor`] on arrival so every copy that leaves the
@@ -39,19 +39,19 @@ pub use model::{QuestionSet, QuestionSetRecord, QuestionState, SensitiveOutcome}
 pub use surface::{PlatformSurfaces, QuestionSurface, Refusal};
 
 /// What a person did with an open ask. A timeout is not here: it is what the waiter produces when
-/// none of these arrives in time (FR-051).
+/// none of these arrives in time.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AskReply {
-    /// The value, exactly as supplied (FR-037).
+    /// The value, exactly as supplied.
     Value(String),
-    /// The person rejected or dismissed the dialog (FR-050).
+    /// The person rejected or dismissed the dialog.
     Declined,
 }
 
 /// Why an ask could not be opened.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AskError {
-    /// Another ask is already open in this conversation (FR-053).
+    /// Another ask is already open in this conversation.
     Busy,
 }
 
@@ -64,7 +64,7 @@ pub enum AskError {
 pub struct Questions {
     surfaces: PlatformSurfaces,
     waits: Arc<Mutex<HashMap<String, oneshot::Sender<AskReply>>>>,
-    /// The one ask a conversation may have open (FR-053), by ask id.
+    /// The one ask a conversation may have open, by ask id.
     slots: Arc<Mutex<HashMap<VizierSession, String>>>,
     /// Half-made answers to a set a channel shows over several controls, by set id.
     drafts: Arc<Mutex<HashMap<String, press::Draft>>>,
@@ -121,7 +121,7 @@ impl Questions {
     }
 
     /// Deliver what the person did. `false` when no such ask is waiting — already answered,
-    /// declined, timed out, or belonging to another conversation (FR-049).
+    /// declined, timed out, or belonging to another conversation.
     pub fn answer(&self, ask_id: &str, reply: AskReply) -> bool {
         let waiter = self.waits.lock().remove(ask_id);
         let Some(tx) = waiter else {
@@ -140,7 +140,7 @@ impl Questions {
     }
 
     /// Every ask still open in this conversation, oldest-unordered. Used to replay a dialog to a
-    /// socket that has just opened (FR-048).
+    /// socket that has just opened.
     pub fn open_asks(&self, session: &VizierSession) -> Vec<String> {
         self.slots
             .lock()
@@ -150,7 +150,7 @@ impl Questions {
     }
 
     /// Change a set's half-made answer and return what it is afterwards. Held in memory only: a
-    /// restart loses a half-made answer, never the set (FR-025).
+    /// restart loses a half-made answer, never the set.
     pub fn with_draft<R>(&self, set_id: &str, change: impl FnOnce(&mut press::Draft) -> R) -> R {
         let mut drafts = self.drafts.lock();
         change(drafts.entry(set_id.to_string()).or_default())
@@ -183,7 +183,7 @@ impl Questions {
     }
 }
 
-/// The one question set a turn may present (FR-008), and the handle a tool uses to reach the
+/// The one question set a turn may present, and the handle a tool uses to reach the
 /// service.
 ///
 /// Per turn, because the limit is per turn: two turns in the same conversation each get their
@@ -253,7 +253,7 @@ mod tests {
     }
 
     /// The one open ask per conversation: a second one is refused while the first waits, and the
-    /// slot frees the moment the first is resolved (FR-053, FR-052).
+    /// slot frees the moment the first is resolved.
     #[tokio::test]
     async fn one_ask_at_a_time_per_conversation() {
         let questions = Questions::new();
@@ -272,7 +272,7 @@ mod tests {
     }
 
     /// An answer for an ask nobody is waiting on is refused and changes nothing: a late
-    /// submission after a timeout, or a submission from another conversation (FR-049).
+    /// submission after a timeout, or a submission from another conversation.
     #[tokio::test]
     async fn a_late_or_unknown_answer_is_refused() {
         let questions = Questions::new();
@@ -286,7 +286,7 @@ mod tests {
         assert!(questions.open_ask(&session("t"), "ask-2").is_ok());
     }
 
-    /// A decline travels the same way as a value, so the script can branch on either (FR-050).
+    /// A decline travels the same way as a value, so the script can branch on either.
     #[tokio::test]
     async fn a_decline_resolves_the_waiter() {
         let questions = Questions::new();
@@ -295,8 +295,7 @@ mod tests {
         assert_eq!(waiter.await.unwrap(), AskReply::Declined);
     }
 
-    /// The open asks of a conversation, for replaying a dialog to a socket that just opened
-    /// (FR-048).
+    /// The open asks of a conversation, for replaying a dialog to a socket that just opened.
     #[test]
     fn open_asks_are_listed_per_conversation() {
         let questions = Questions::new();
@@ -318,7 +317,7 @@ mod tests {
         assert_eq!(questions.slots.lock().len(), 0);
     }
 
-    /// One set per turn; a refused call does not use it up (FR-008).
+    /// One set per turn; a refused call does not use it up.
     #[test]
     fn a_turn_may_present_one_set() {
         let handle = QuestionsHandle::new(Arc::new(Questions::new()));
@@ -335,7 +334,7 @@ mod tests {
     }
 
     /// A conversation with no channel platform has no surface, which is what makes the call fail
-    /// with a message rather than hang (FR-010, FR-028).
+    /// with a message rather than hang.
     #[test]
     fn a_conversation_without_a_platform_has_no_surface() {
         let questions = Questions::new();

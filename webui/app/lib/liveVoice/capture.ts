@@ -21,7 +21,7 @@ export interface CaptureOptions {
     onChunk(samples: Int16Array): void
     /** Called for every analysis window, so the VAD and the level meter see the same audio. */
     onWindow(samples: Float32Array): void
-    /** The device was taken away, or permission was withdrawn (FR-030). */
+    /** The device was taken away, or permission was withdrawn. */
     onLost(reason: string): void
 }
 
@@ -91,7 +91,7 @@ export async function startCapture(options: CaptureOptions): Promise<Capture> {
     context.onstatechange = () => {
         if (context.state === 'suspended' && open) {
             // A locked screen or an unfocused desktop window suspends the context; the session
-            // ends with a reason rather than looking live (T061).
+            // ends with a reason rather than looking live.
             options.onLost('the audio context was suspended')
         }
     }

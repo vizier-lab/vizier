@@ -27,7 +27,7 @@ type Props = {
     onDone: () => void
     onCancel: () => void
     submitLabel?: string
-    /** The stored session's state while editing a connection that signs in (FR-009b). */
+    /** The stored session's state while editing a connection that signs in. */
     session?: SsoStateView | null
 }
 
@@ -35,7 +35,7 @@ type Props = {
  * What the stored session is doing, in the four states the server distinguishes (FR-009b,
  * FR-034b): the state's label, its sentence, the profile the session is stored under, and — only
  * while it is signed in — when it runs out. Not one field of the session itself: the server sends
- * no token, code or key, and this section could not draw one if it did (FR-035).
+ * no token, code or key, and this section could not draw one if it did.
  */
 export function SessionState({ session, onReSignIn }: { session: SsoStateView; onReSignIn?: () => void }) {
     const { label, detail } = ssoStateText(session.state)
@@ -66,7 +66,7 @@ export function SessionState({ session, onReSignIn }: { session: SsoStateView; o
 /**
  * The provider's own setup steps, rendered from the listing's `guide` rather than from a
  * provider branch. Open for a new connection and collapsed while editing, but always toggleable:
- * a failed save or test must not hide the fix (FR-011a).
+ * a failed save or test must not hide the fix.
  */
 function Guide({ guide, editing }: { guide: ProviderGuide; editing?: boolean }) {
     const [open, setOpen] = useState(!editing)
@@ -156,7 +156,7 @@ export type SignInStep =
 /**
  * Reads one answer to the sign-in call: a fresh code, still waiting, or done. The session carries
  * only the three non-secret fields the contract allows, so a body that grew a token could not
- * reach the screen (FR-009b, FR-035).
+ * reach the screen.
  */
 export function signInStep(answer: SignInResponse): SignInStep {
     if ('user_code' in answer) return { kind: 'started', started: answer }
@@ -186,14 +186,14 @@ export async function startSignIn(
     return signInStep(await call(providerId, request))
 }
 
-/** What a re-sign-in asks for: nothing, so the server falls back to the saved connection (FR-008). */
+/** What a re-sign-in asks for: nothing, so the server falls back to the saved connection. */
 export function reSignInSignIn(providerId: string, call: typeof ssoSignIn = ssoSignIn): Promise<SignInStep> {
     return startSignIn(providerId, {}, call)
 }
 
 /**
  * The form's values as a sign-in request: an empty field is omitted, so the server falls back to
- * the saved connection and an expired session asks for a code and nothing else (FR-008).
+ * the saved connection and an expired session asks for a code and nothing else.
  */
 function signInRequest(values: Partial<Record<CredentialField, string>>): SignInRequest {
     const body: SignInRequest = {}
@@ -208,9 +208,9 @@ function signInRequest(values: Partial<Record<CredentialField, string>>): SignIn
 
 /**
  * The sign-in half of a connection that uses IAM Identity Center: a code and a URL to confirm in
- * a browser on any machine, then the account and role the person is actually entitled to
- * (FR-007, FR-012). Only the code, the URL, the account, the role and the expiry are ever shown —
- * no token, no device code, no secret half (FR-009b, FR-035).
+ * a browser on any machine, then the account and role the person is actually entitled to.
+ * Only the code, the URL, the account, the role and the expiry are ever shown —
+ * no token, no device code, no secret half.
  */
 function SignIn({
     providerId,
@@ -220,7 +220,7 @@ function SignIn({
 }: {
     providerId: string
     values: Partial<Record<CredentialField, string>>
-    /** The chosen pair, kept in the form so saving stores it with the connection (FR-007). */
+    /** The chosen pair, kept in the form so saving stores it with the connection. */
     onPicked: (accountId: string, roleName: string) => void
     /** Bumped by the session card: each new value asks for one code against the saved connection. */
     reSignIn?: number
@@ -262,7 +262,7 @@ function SignIn({
 
     /**
      * Ask for a code. Without a body the form's own fields are sent; with `{}` the server falls
-     * back to the saved connection, which is all a re-sign-in asks for (FR-008).
+     * back to the saved connection, which is all a re-sign-in asks for.
      */
     async function start(body?: SignInRequest) {
         setFailure(undefined)
@@ -399,7 +399,7 @@ function SignIn({
     )
 }
 
-/** Everything the panel draws, and nothing the sign-in call returns besides (FR-035). */
+/** Everything the panel draws, and nothing the sign-in call returns besides. */
 export type SignInPanelState = {
     phase: SignInPhase
     started?: SignInStarted
@@ -416,7 +416,7 @@ export type SignInPanelState = {
 /**
  * The panel itself, drawn from a state rather than from effects: waiting, signed in, denied and
  * the pickers of an answered sign-in. Every state the flow can reach is drawable on its own, so a
- * test can read exactly what reaches the screen (FR-009b, FR-035).
+ * test can read exactly what reaches the screen.
  */
 export function SignInPanel({
     state,

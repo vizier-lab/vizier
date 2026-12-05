@@ -1,6 +1,6 @@
 /**
  * The side chat's one question and answer, as pure data: no store, no storage. The window
- * holds one of these in `useReducer` and drops it when it closes (spec 033, research R8). The
+ * holds one of these in `useReducer` and drops it when it closes. The
  * server also accepts earlier turns and a 32,000-character budget for the clients that keep
  * follow-ups (Discord, Telegram, the API); this window is throwaway and sends neither.
  */
@@ -75,7 +75,7 @@ export function sideChatReducer(state: SideChatState, action: SideChatAction): S
     }
 }
 
-/** What a failed ask shows, from the HTTP status and the server's message (contracts/http-btw.md). */
+/** What a failed ask shows, from the HTTP status and the server's message. */
 export function mapAskError(status: number | undefined, message: string): { message: string; retryable: boolean } {
     if (status === 429) {
         const secs = /(\d+)s/.exec(message)?.[1]

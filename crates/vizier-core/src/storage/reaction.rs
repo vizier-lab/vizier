@@ -31,7 +31,7 @@ pub struct Reactor {
     pub name: Option<String>,
 }
 
-/// Reactions on agent replies (`specs/013-reaction-awareness/data-model.md`), and the links
+/// Reactions on agent replies, and the links
 /// from the platform messages an agent posted to the history entry each one renders.
 #[async_trait::async_trait]
 pub trait ReactionStorage {
@@ -65,7 +65,7 @@ pub trait ReactionStorage {
     /// recover its session for the broadcast.
     async fn get_history_entry(&self, history_uid: &str) -> Result<Option<SessionHistory>>;
 
-    /// The recording of a reply that was spoken in a live voice call (spec 055). The reply's
+    /// The recording of a reply that was spoken in a live voice call. The reply's
     /// history row is never rewritten: every read turns a `Message` with a recording into an
     /// `AudioReply`, as a spoken reply reads. Saving again replaces the recording.
     async fn save_reply_audio(&self, history_uid: &str, audio: &VizierAttachment) -> Result<()>;

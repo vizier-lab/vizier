@@ -16,7 +16,7 @@ pub fn vectors() -> Vec<Vector> {
         v("DELETE", "/providers/custom/nope", None),
         v("POST", "/providers/custom/nope/fetch-models", None),
         // Inference-profile entries (contract `provider-credentials-api.md` §4) and the IAM Identity
-        // Center sign-in (§3), against an id that is not the Bedrock SSO connection: every one is
+        // Center sign-in, against an id that is not the Bedrock SSO connection: every one is
         // refused by the id check before a row is read or a request leaves the process, so this
         // file's "nothing here reaches the network" still holds. The ARN is percent-encoded, as the
         // route takes it in one path segment, and equals the one in the bodies.

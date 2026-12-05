@@ -1,4 +1,4 @@
-//! The result of one workspace-shell command (`specs/040-projects-mode/data-model.md` §5).
+//! The result of one workspace-shell command.
 //!
 //! A non-zero exit code is a successful result: the tool only fails when the project is
 //! unavailable, the shell switch is off, or the working directory escapes the project root.

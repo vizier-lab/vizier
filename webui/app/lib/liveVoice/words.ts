@@ -1,5 +1,5 @@
 /**
- * How a live voice session's state is shown (spec 055 FR-042). `waiting` (the agent working) reads as
+ * How a live voice session's state is shown. `waiting` (the agent working) reads as
  * listening in the pill, and the activity trail shows the work; it is never drawn like `reconnecting`.
  * `off` is no call at all. The words themselves are design's
  * (`callWord`), so the pill and anything that names a state read the same.

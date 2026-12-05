@@ -52,7 +52,7 @@ fn attachments_by_capability(message: Message, m: &ResolvedModel) -> Message {
 }
 
 /// `Some(note)` when the attachment can't go to this model: images unless the model is known
-/// not to see them, PDFs only when it is known to read them, audio never (FR-013).
+/// not to see them, PDFs only when it is known to read them, audio never.
 fn attachment_note(mime: &str, name: Option<&str>, m: &ResolvedModel) -> Option<String> {
     let name = name.unwrap_or("file");
     if mime.starts_with("image/") {

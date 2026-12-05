@@ -1,4 +1,4 @@
-//! Platform account linking (`specs/069-platform-account-linking`).
+//! Platform account linking.
 //!
 //! A person proves that a Discord or Telegram account is theirs: the bot gives that account a
 //! one-time code ([`connect`]), and a signed-in person redeems it. Every request built from a

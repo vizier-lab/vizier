@@ -12,7 +12,7 @@ export type ProgressBarProps = {
   compact?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** Progress with a label, value and detail (D30). */
+/** Progress with a label, value and detail. */
 export function ProgressBar({ label, value, state = "running", detail, compact, className, ...rest }: ProgressBarProps) {
   const indeterminate = value === undefined && state === "running";
   const pct = state === "done" ? 100 : Math.max(0, Math.min(100, value ?? 0));

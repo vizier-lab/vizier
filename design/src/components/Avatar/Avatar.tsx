@@ -26,7 +26,7 @@ const SIZES = {
 // picture, not a surface. A colour scheme with its own colours replaces them, in the same order.
 export const AVATAR_COLORS = ["#059669", "#111114", "#3f3f46", "#6b6b76", "#a1a1aa", "#e4e4e7"];
 
-/** A person: a boring-avatars beam seeded by their name, or their photo (D40). Agents use Sigil. */
+/** A person: a boring-avatars beam seeded by their name, or their photo. Agents use Sigil. */
 export function Avatar({ name, src, size = "md", square, className, style, ...rest }: AvatarProps & HTMLAttributes<HTMLSpanElement>) {
   const { box, px, radius } = SIZES[size];
   const colors = useSchemeColors() ?? AVATAR_COLORS;

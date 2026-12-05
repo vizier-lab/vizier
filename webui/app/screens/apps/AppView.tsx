@@ -49,7 +49,7 @@ export function AppView({ app, topicId, onNavigate }: Props) {
         return () => useTurns.getState().close(driverId, topicId)
     }, [driverId, topicId, channel])
 
-    // The page's tools are offered on this conversation while the app is open (FR-033).
+    // The page's tools are offered on this conversation while the app is open.
     useEffect(() => {
         if (!driverId) return
         const tools = pageTools(app.id)

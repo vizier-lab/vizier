@@ -48,7 +48,7 @@ export const authorShown = (choice: boolean | null, tab: 'link' | 'offline', aud
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
- * The preview for the tab the person is on (FR-046): a link is held to the POST body less its
+ * The preview for the tab the person is on: a link is held to the POST body less its
  * wrapper, an offline file to 20 MB, since it is built in the browser and never sent.
  */
 export const tabPreview = (result: SerializeResult, tab: 'link' | 'offline'): Preview =>
@@ -139,7 +139,7 @@ export const SECRET_REFUSED = 'The server found what looks like a password, key 
 export function createFailure(e: unknown): string {
     if (e instanceof ShareError) return e.message
     if (e instanceof ApiError) {
-        // The server's last-resort backstop (FR-051). It names the kind of secret, never the text.
+        // The server's last-resort backstop. It names the kind of secret, never the text.
         if (e.status === 422 && e.code === SECRET_DETECTED) return SECRET_REFUSED
         if (e.status === 429) return 'Too many shares just now. Try again in a little while.'
         if (e.status === 403) return 'You are not allowed to share this conversation.'
@@ -157,7 +157,7 @@ export async function createShareFor(
     result: SerializeResult,
     origin: string
 ): Promise<{ link: string; share: CreatedShare }> {
-    // No default audience: a public link is never what happens when nothing was chosen (FR-011).
+    // No default audience: a public link is never what happens when nothing was chosen.
     if (!choice.audience) throw new ShareError('audience', 'Choose who can open the link.')
     const share = await createShare(buildCreateRequest(choice, result))
     return { link: linkFor(origin, share), share }

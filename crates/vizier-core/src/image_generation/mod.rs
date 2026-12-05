@@ -15,7 +15,7 @@ use crate::schema::usage::{MediaUnits, UsageKind};
 use crate::usage::record::{MediaMeter, Measured, Reported};
 use crate::Result;
 
-/// A generated image and what the provider said it used (spec 065).
+/// A generated image and what the provider said it used.
 pub struct GeneratedImage {
     pub bytes: Vec<u8>,
     pub mime: String,
@@ -41,7 +41,7 @@ pub trait VizierImageGenModel: Send + Sync {
     ) -> Result<(Vec<u8>, String)>;
 
     /// [`Self::generate`] with the provider's own usage figures; a client that reads them from
-    /// its response overrides this (spec 065 research R3).
+    /// its response overrides this.
     async fn generate_reported(
         &self,
         prompt: &str,

@@ -1,5 +1,5 @@
 /**
- * A conversation's live voice call (`specs/055-live-voice`): the client, its view, and the actions
+ * A conversation's live voice call: the client, its view, and the actions
  * the composer's `CallRow` and its voice button need.
  *
  * The surface is design's: the call is a `CallRow` in the composer above the text, drawn like the
@@ -32,7 +32,7 @@ export const replySeconds = (reply: number[]) => (reply.length * LEVEL_EVERY_MS)
 /**
  * The call's waveforms, apart from the call's view: they change every 60 ms, and only the call row
  * and the spoken reply's card draw them, so they are read there and nothing else re-renders. One
- * call per person at a time (FR-005), so one store per tab.
+ * call per person at a time, so one store per tab.
  */
 export const useCallLevels = create<{
     /** The sound as it is heard, newest last: the microphone, or the reply while it is spoken. */
@@ -55,7 +55,7 @@ const OFF: LiveVoiceView = {
 }
 
 /**
- * Draw one utterance in the thread (spec 055): a voice message the moment its recording is kept,
+ * Draw one utterance in the thread: a voice message the moment its recording is kept,
  * its transcript when recognition has it, and gone again if it was never sent. The stored request
  * replaces the drawn one (`coveredByStored`), so a later read leaves one entry.
  */
@@ -142,8 +142,8 @@ export function useLiveVoice({
         if (!topicId) return
         const bound = (client.current ??= newClient(topicId))
         bindLiveVoice(agentId, topicId, bound, setView)
-        // Leaving the conversation ends the call and releases the microphone (FR-028). The unmount
-        // and the page close below both land in `endLiveVoice`: one leaving path (T090).
+        // Leaving the conversation ends the call and releases the microphone. The unmount
+        // and the page close below both land in `endLiveVoice`: one leaving path.
         return () => {
             endLiveVoice(agentId, topicId, bound, 'left_conversation')
             client.current = null
@@ -162,7 +162,7 @@ export function useLiveVoice({
     }, [view.state, agentId, topicId])
 
     // Closing the tab ends the call with a reason. Only `pagehide`: a hidden window keeps the
-    // microphone (FR-038).
+    // microphone.
     useEffect(() => {
         if (!topicId) return
         const onHide = () => endLiveVoice(agentId, topicId, client.current, 'left_conversation')

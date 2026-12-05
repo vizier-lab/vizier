@@ -42,7 +42,7 @@ function defaultSummary(state: BackgroundWorkState, callCount?: number, delivere
 }
 
 /**
- * One detached script in the Background work panel (spec 058): titled by its intent, collapsed
+ * One detached script in the Background work panel: titled by its intent, collapsed
  * to a line, and expanded to the activity trail's run detail. There is no cancel control: only
  * the agent cancels.
  */

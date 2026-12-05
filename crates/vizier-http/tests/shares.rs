@@ -1,4 +1,4 @@
-//! Shared chat snapshots over the real router (`specs/063-shared-chat/contracts/share-api.md`).
+//! Shared chat snapshots over the real router.
 //!
 //! One runtime, three people: `alice` (owns `agent-a`, holds `owned_agents:share_conversations`),
 //! `bob` (signed in, no share permission) and `root` (system). Requests go through
@@ -72,7 +72,7 @@ async fn env() -> Env {
         ids.push(user.user_id);
     }
     storage.create_agent("agent-a", &agent("A", &ids[0])).await.unwrap();
-    // Provenance (FR-002/FR-003): a share names a conversation that exists and belongs to the
+    // Provenance: a share names a conversation that exists and belongs to the
     // caller, so each person has the topics these tests post against.
     for (username, topic) in [
         ("alice", "t1"),

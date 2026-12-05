@@ -11,7 +11,7 @@ export type JobsPillProps = {
   open?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-/** The count of running background jobs; opens the tray (D60). */
+/** The count of running background jobs; opens the tray. */
 export function JobsPill({ count, compact, open, type = "button", className, ...rest }: JobsPillProps) {
   if (count <= 0) return null;
   const label = `${count} background job${count === 1 ? "" : "s"}`;

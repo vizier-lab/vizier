@@ -22,7 +22,7 @@ type Props = {
 }
 
 /**
- * One inference-profile entry (FR-034a): the ARN, an optional name and limits, the catalogue
+ * One inference-profile entry: the ARN, an optional name and limits, the catalogue
  * model its usage is priced from — through the existing searchable `Picker`, never a new
  * component (rule W1) — and a hand-entered price that wins over the catalogue.
  */
@@ -66,7 +66,7 @@ export function ProfileEntryForm({ providerId, entry, onSaved, onCancel }: Props
     const outputTokens = entryLimit(output)
 
     // What the paired model would fill in, and what it must leave alone: a field holding a number a
-    // person typed is left out, so the helper never promises to overwrite it (FR-034a.7). An entry
+    // person typed is left out, so the helper never promises to overwrite it. An entry
     // saved before the server reported `limits_edited` counts as typed for that reason.
     const limitsEdited = entry?.limits_edited ?? null
     const fill = chosen

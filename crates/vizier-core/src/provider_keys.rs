@@ -9,7 +9,7 @@ use crate::schema::provider::ProviderCredentials;
 use crate::storage::{VizierStorage, provider::ProviderStorage};
 
 
-/// Where a provider's credentials came from, as the providers API reports it (FR-010a).
+/// Where a provider's credentials came from, as the providers API reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CredentialOrigin {
     Saved,

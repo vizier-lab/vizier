@@ -37,7 +37,7 @@ const SIZES = {
   lg: { box: "size-44 rounded-lg", icon: 18 },
 };
 
-/** An icon-only button (D11). Group them with `IconButtonGroup`. */
+/** An icon-only button. Group them with `IconButtonGroup`. */
 export function IconButton({
   icon,
   variant = "secondary",

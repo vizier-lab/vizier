@@ -1,4 +1,4 @@
-//! Triggers end to end (`specs/071-triggers/quickstart.md`): one dummyplug agent, a webhook trigger
+//! Triggers end to end: one dummyplug agent, a webhook trigger
 //! whose events reach the agent through the real runtime, and the result delivered to the person
 //! who set it up and nobody else.
 //!
@@ -328,7 +328,7 @@ async fn a_trigger_run_has_the_agents_tools_but_none_that_manage_triggers() {
     .unwrap();
     assert!(reply.contains("execute_python"), "{reply}");
     // What a script may call on the trigger's conversation: what an ordinary one may, less the
-    // tools that manage triggers (FR-032).
+    // tools that manage triggers.
     let run = describe(&runtime).await;
     for tool in ["nothing_to_report", "schedule_cron_task", "set_secret"] {
         assert!(run.contains(tool), "{tool} is missing from a trigger run: {run}");
@@ -470,7 +470,7 @@ async fn an_agent_creates_a_trigger_only_as_far_as_its_person_may_and_it_waits_f
     assert!(trigger.awaiting_approval && !trigger.is_active);
     assert_eq!(trigger.delivers_to.as_deref(), Some(owner.as_str()));
 
-    // Its unapproved script is not run on the agent's own say (FR-036).
+    // Its unapproved script is not run on the agent's own say.
     let run = |code: &str| {
         serde_json::json!({ "tool": "execute_python", "arguments": { "intent": "x", "code": code } }).to_string()
     };
@@ -644,7 +644,7 @@ async fn a_direct_message_on_any_platform_acts_for_the_linked_person_and_a_group
 }
 
 /// A run whose turn was still pending when vizier stopped is resumed after the restart and closed,
-/// so it never stays `running` and blocks its trigger (research R3).
+/// so it never stays `running` and blocks its trigger.
 #[test]
 fn a_run_resumed_after_a_restart_is_closed_and_the_next_event_runs() {
     use vizier_core::storage::turn::TurnStorage;

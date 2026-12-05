@@ -14,11 +14,11 @@ use crate::{
 #[derive(Clone)]
 pub struct MemoryOpSettings {
     pub chunking: ChunkLimits,
-    /// The size bounds every write through this handler is judged against
-    /// (specs/043-unify-core-and-memory). The identity document is tighter regardless of this
+    /// The size bounds every write through this handler is judged against.
+    /// The identity document is tighter regardless of this
     /// value, because the address decides that.
     pub limits: MemoryLimits,
-    /// Cap on how many passages one document may contribute to a single search (FR-012).
+    /// Cap on how many passages one document may contribute to a single search.
     pub per_document: usize,
 }
 

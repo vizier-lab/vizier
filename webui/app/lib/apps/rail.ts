@@ -1,4 +1,4 @@
-// The rail's two sections of agents and apps (spec 072). The order only orders: what it names that
+// The rail's two sections of agents and apps. The order only orders: what it names that
 // is not visible is ignored, and what it does not name follows in the order given.
 
 export type RailEntry = { kind: 'agent' | 'app'; id: string }

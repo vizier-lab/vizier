@@ -43,13 +43,13 @@ mod side_chat_ledger;
 use side_chat_ledger::LedgerStore;
 
 /// How long an aside's messages stay after its last activity, and how often the sweep and the
-/// ledger look (spec 033).
+/// ledger look.
 const SIDE_CHAT_IDLE: std::time::Duration = std::time::Duration::from_secs(2 * 60);
 const SIDE_CHAT_SWEEP: std::time::Duration = std::time::Duration::from_secs(15);
 const SIDE_CHAT_ENDED: &str = "This side chat has ended — start a new one with /btw.";
 const TELEGRAM_LIMIT: usize = 4096;
 
-/// Who a Telegram message is from, for linking and labelling (spec 069). The person's id, never
+/// Who a Telegram message is from, for linking and labelling. The person's id, never
 /// the chat's: in a group every member shares the chat id.
 fn person_of(user: &teloxide::types::User) -> PlatformPerson {
     PlatformPerson {
@@ -88,9 +88,9 @@ pub struct TelegramChannelReader {
     /// The next update to ask for. Kept across restarts of `run`, so a restart doesn't ask
     /// Telegram again for updates already handled.
     offset: std::sync::Arc<AtomicI64>,
-    /// Pending `/clear_files` two-step confirmations (`specs/035-add-artifacts`).
+    /// Pending `/clear_files` two-step confirmations.
     clear_confirmations: std::sync::Arc<commands::ClearConfirmations>,
-    /// Live `/btw` asides, in memory only (`specs/033-btw-side-chat/`).
+    /// Live `/btw` asides, in memory only.
     side_chats: std::sync::Arc<SideChats<TelegramPosted>>,
     /// Message ids waiting for deletion, so a restart still deletes them.
     ledger: LedgerStore,
@@ -143,7 +143,7 @@ impl TelegramChannelReader {
 #[async_trait::async_trait]
 impl VizierChannel for TelegramChannelReader {
     async fn run(&self) -> Result<()> {
-        // The command menu: set now, then kept in step with the skills (spec 021). A failure
+        // The command menu: set now, then kept in step with the skills. A failure
         // is only logged; a bad token already ends the run through `get_updates`.
         let _commands = commands::watch(self.commands.clone(), {
             let bot = self.bot.clone();
@@ -160,7 +160,7 @@ impl VizierChannel for TelegramChannelReader {
         });
 
         // Announced while this reader runs and dropped with it, so `ask_question` posts through
-        // the bot and reports a failure it can act on (`specs/042-agent-asking-question` R4).
+        // the bot and reports a failure it can act on.
         let question_surface: std::sync::Arc<dyn crate::questions::QuestionSurface> =
             std::sync::Arc::new(questions::TelegramQuestionSurface {
                 bot: self.bot.clone(),
@@ -229,7 +229,7 @@ impl VizierChannel for TelegramChannelReader {
                 .offset(self.offset.load(Ordering::SeqCst) as i32)
                 // Telegram sends `message_reaction` only when asked for it by name.
                 // A question's inline keyboard is pressed through a callback, which Telegram
-                // sends only when asked for it by name (`specs/042-agent-asking-question`).
+                // sends only when asked for it by name.
                 .allowed_updates(vec![
                     AllowedUpdate::Message,
                     AllowedUpdate::EditedMessage,
@@ -287,7 +287,7 @@ impl TelegramChannelReader {
             }
             teloxide::types::UpdateKind::CallbackQuery(query) => {
                 // Answered inside the handler, once the press is understood, so a refusal can be
-                // its text (FR-023).
+                // its text.
                 self.handle_question_press(query.clone()).await;
             }
             _ => return Ok(()),
@@ -298,7 +298,7 @@ impl TelegramChannelReader {
 
     /// A person changed their reactions on a message. Telegram sends the whole old and new
     /// set, so the change is the difference: removals first, so a swap ends on the new emoji.
-    /// Only the agent's own linked replies are recorded, and never a bot's reaction (FR-006).
+    /// Only the agent's own linked replies are recorded, and never a bot's reaction.
     async fn handle_reaction(&self, update: &MessageReactionUpdated) {
         let reactor = match &update.actor {
             MaybeAnonymousUser::User(user) => {
@@ -385,7 +385,7 @@ impl TelegramChannelReader {
         let is_mention = text.starts_with(&format!("@{}", bot_username))
             || text.contains(&format!("@{}", bot_username));
 
-        // `/connect` links this person's account (spec 069). It is never an answer to a question
+        // `/connect` links this person's account. It is never an answer to a question
         // or a turn, so it comes before both.
         if is_command(&text, "connect", &bot_username) {
             self.connect(&msg, &bot_username).await;
@@ -398,7 +398,7 @@ impl TelegramChannelReader {
             return Ok(());
         }
 
-        // `/btw` and replies to a side chat's messages come first (spec 033, R13): before the
+        // `/btw` and replies to a side chat's messages come first: before the
         // attachments are fetched, before every other command, and before `Chat`/`SilentRead`,
         // so nothing of an aside is ever sent to the agent as an ordinary message.
         if let Some(from) = msg.from.as_ref().filter(|user| !user.is_bot) {
@@ -836,7 +836,7 @@ impl TelegramChannelReader {
             .strip_prefix(&format!("/{}", bot_username))
             .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace));
         let addressed = is_mention || by_name.is_some() || is_dm;
-        // `/<skill> …` naming one of this agent's skills runs without a mention (spec 021).
+        // `/<skill> …` naming one of this agent's skills runs without a mention.
         // `/skills` and unknown names still need one, so several bots in a group do not all
         // answer slash text meant for one of them.
         let should_respond = addressed || self.commands.names_skill(&text);
@@ -913,8 +913,8 @@ impl TelegramChannelReader {
     async fn attachments_of(&self, msg: &Message) -> Result<Vec<VizierAttachment>> {
         let mut attachments = vec![];
 
-        if let Some(photo) = msg.photo() {
-            if let Some(photo) = photo.iter().max_by_key(|p| p.width * p.height) {
+        if let Some(photo) = msg.photo()
+            && let Some(photo) = photo.iter().max_by_key(|p| p.width * p.height) {
                 let file_id = photo.file.id.clone();
                 if let Ok(file) = self.bot.get_file(file_id.clone()).await {
                     let url = format!(
@@ -934,7 +934,6 @@ impl TelegramChannelReader {
                     });
                 }
             }
-        }
 
         if let Some(doc) = msg.document() {
             let file_id = doc.file.id.clone();
@@ -970,7 +969,7 @@ impl TelegramChannelReader {
         Some(platform_links::sender::resolve(&*self.deps.storage, person_of(user)).await)
     }
 
-    /// `/connect` (spec 069): a code only in a private chat, where nobody else can read it.
+    /// `/connect`: a code only in a private chat, where nobody else can read it.
     async fn connect(&self, msg: &Message, bot_username: &str) {
         let Some(from) = msg.from.as_ref().filter(|user| !user.is_bot) else {
             return;
@@ -993,7 +992,7 @@ impl TelegramChannelReader {
         }
     }
 
-    /// One `/btw` question, new or a follow-up (`specs/033-btw-side-chat/`). The agent keeps
+    /// One `/btw` question, new or a follow-up. The agent keeps
     /// no record; the person's messages and every reply go on the ledger and are deleted
     /// 2 minutes after the last activity. Nothing is sent to the agent but the one `Btw`
     /// request.

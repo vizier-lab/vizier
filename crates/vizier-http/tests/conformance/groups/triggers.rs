@@ -1,4 +1,4 @@
-//! Triggers (`specs/071-triggers/contracts/http-api.md`). The fixture agents have no triggers, so
+//! Triggers. The fixture agents have no triggers, so
 //! every change is aimed at a trigger that does not exist, or is refused before it is made: the
 //! vectors check who may reach a route without changing state between the harness's two sends.
 use serde_json::json;

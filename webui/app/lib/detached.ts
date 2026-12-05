@@ -19,7 +19,7 @@ const STOPPED: Record<string, string> = {
 }
 
 /**
- * A script's detail as the report the activity trail draws (spec 058): its calls so far while it
+ * A script's detail as the report the activity trail draws: its calls so far while it
  * runs, its own report once it ended, and a limit block when it was stopped with a reason.
  */
 export function detachedReport(detail: DetachedScriptDetail): ExecutionReport {

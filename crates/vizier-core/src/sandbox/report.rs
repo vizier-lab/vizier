@@ -53,10 +53,10 @@ pub struct ToolInvocationRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
     pub duration_ms: u64,
-    /// The dispatched function ends the turn when it succeeds (spec 026).
+    /// The dispatched function ends the turn when it succeeds.
     #[serde(default, skip_serializing_if = "is_false")]
     pub ends_turn: bool,
-    /// The calls a custom tool's script made (`specs/061-agent-custom-tools` FR-016), in order;
+    /// The calls a custom tool's script made, in order;
     /// empty for every other tool.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub calls: Vec<ToolInvocationRecord>,

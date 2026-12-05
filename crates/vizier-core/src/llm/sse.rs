@@ -1,5 +1,5 @@
 //! A whole-body Server-Sent Events parser. Only the ChatGPT backend requires streaming, and
-//! like rig we read the full body and parse it once (research R6): no streaming API.
+//! like rig we read the full body and parse it once: no streaming API.
 
 /// One event: its `event:` name, if any, and its `data:` (multi-line fields joined with `\n`).
 #[derive(Debug, Clone, PartialEq)]

@@ -16,7 +16,7 @@ export type TableHeaderProps = {
   columns: TableColumn[];
 } & HTMLAttributes<HTMLTableSectionElement>;
 
-/** Column labels (D37). Widths come from the table's `<colgroup>`, shared with its rows. */
+/** Column labels. Widths come from the table's `<colgroup>`, shared with its rows. */
 export function TableHeader({ columns, className, ...rest }: TableHeaderProps) {
   return (
     <thead className={cx("bg-sidebar", className)} {...rest}>

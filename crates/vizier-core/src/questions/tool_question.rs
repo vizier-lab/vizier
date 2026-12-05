@@ -88,7 +88,7 @@ impl AskQuestion {
     }
 }
 
-/// The description the agent reads (FR-009). It states the purpose, the types, the limits, that a
+/// The description the agent reads. It states the purpose, the types, the limits, that a
 /// successful call ends the turn, the shape of the answer, and where the tool is unavailable; the
 /// turn-ending notice is appended once by `with_ends_turn_notice`, not here.
 fn description() -> String {
@@ -146,7 +146,7 @@ impl VizierTool for AskQuestion {
     }
 
     /// Offered only where somebody can answer: a chat, voice or client-event turn in a WebUI
-    /// topic, a project chat, or a Discord/Telegram conversation (FR-007, FR-028).
+    /// topic, a project chat, or a Discord/Telegram conversation.
     // WhatsApp has no surface to post a set to, so the agent asks in its reply there.
     fn available(&self, ctx: &ToolContext) -> bool {
         ctx.interactive
@@ -168,7 +168,7 @@ impl VizierTool for AskQuestion {
                     .into(),
             ));
         }
-        // One set per turn (FR-008). A refused call does not use the turn's one up.
+        // One set per turn. A refused call does not use the turn's one up.
         if !ctx.questions.may_ask() {
             return Err(VizierError(format!(
                 "this turn already asked a question set ({}); a turn may present one, so use the \
@@ -178,7 +178,7 @@ impl VizierTool for AskQuestion {
         }
 
         let set = args.into_set();
-        // Everything wrong, at once: the agent gets one round to correct the call (FR-005).
+        // Everything wrong, at once: the agent gets one round to correct the call.
         if let Err(problems) = validate::validate_set(&set) {
             return Err(VizierError(
                 problems
@@ -203,7 +203,7 @@ impl VizierTool for AskQuestion {
         };
 
         // A channel posts through its own reader, and a failed post fails the call so the turn
-        // continues and the agent knows the questions were never shown (FR-010). The WebUI needs
+        // continues and the agent knows the questions were never shown. The WebUI needs
         // no surface: its card is the history entry below.
         let mut record = record;
         if let Some((_, surface)) = self.questions.surface_for(&ctx.session) {
@@ -296,7 +296,7 @@ mod tests {
         .unwrap()
     }
 
-    /// The agent reads this and nothing else, so it has to carry the whole contract (FR-009, FR-066).
+    /// The agent reads this and nothing else, so it has to carry the whole contract.
     #[test]
     fn the_description_states_the_whole_contract() {
         let d = description();
@@ -340,7 +340,7 @@ mod tests {
     }
 
     /// Where nobody can answer the tool is not offered, and a direct call says so and fails — the
-    /// turn continues (FR-007, FR-063).
+    /// turn continues.
     #[tokio::test]
     async fn an_unattended_turn_is_refused_without_ending_it() {
         let (tool, _dir) = tool();
@@ -353,7 +353,7 @@ mod tests {
         assert!(tool.available(&ctx(true)));
     }
 
-    /// A refused set uses up nothing: the turn may correct the call (FR-005, FR-008).
+    /// A refused set uses up nothing: the turn may correct the call.
     #[tokio::test]
     async fn an_invalid_set_is_refused_and_the_turns_one_set_is_kept() {
         let (tool, _dir) = tool();

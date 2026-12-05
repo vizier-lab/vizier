@@ -1,4 +1,4 @@
-//! Detached scripts (`specs/058-detached-tool-calls/`): `execute_python` with `detached: true`
+//! Detached scripts: `execute_python` with `detached: true`
 //! runs the script in its own task while the agent carries on, and delivers its outcome back to
 //! the conversation exactly once.
 //!
@@ -83,7 +83,7 @@ pub fn check_depth(ctx: &ToolContext) -> crate::Result<()> {
     Ok(())
 }
 
-/// Why a launch is refused before any row is written (contracts/detached-flag.md §2).
+/// Why a launch is refused before any row is written.
 pub fn check_launch(ctx: &ToolContext) -> crate::Result<()> {
     if ctx.session.is_scheduled_task()
         || ctx.session.is_trigger_run()
@@ -199,7 +199,7 @@ impl DetachedScripts {
         );
         let inner = self.inner.clone();
         let running = script.clone();
-        // The script's media calls keep the launching call's scope (spec 065 R2).
+        // The script's media calls keep the launching call's scope.
         let media = crate::agents::agent::model::usage::media_scope();
         tokio::spawn(
             crate::agents::agent::model::usage::MEDIA_SCOPE
@@ -270,7 +270,7 @@ impl DetachedScripts {
         }
     }
 
-    /// Recovery when this process claims `agent:{agent_id}` (spec 057): scripts left running
+    /// Recovery when this process claims `agent:{agent_id}`: scripts left running
     /// under an older owner are interrupted; they then read as deliverable.
     pub async fn recover_agent(&self, agent_id: &AgentId, below: u64) {
         match self.inner.storage.interrupt_running_scripts(agent_id, Some(below), None).await {
@@ -283,7 +283,7 @@ impl DetachedScripts {
             Err(e) => tracing::warn!(agent_id, "could not recover detached scripts: {e}"),
         }
         // Poking the conversations with something to deliver is `recovery::recover_agent`'s,
-        // across every delivery source (spec 059 research D9).
+        // across every delivery source.
     }
 
     /// Take this conversation's finished scripts for delivery. Whoever calls first gets them.
@@ -308,7 +308,7 @@ impl DetachedScripts {
     }
 }
 
-/// Detached scripts are one of the two delivery sources (spec 059 research D9).
+/// Detached scripts are one of the two delivery sources.
 #[async_trait::async_trait]
 impl crate::agents::delivery::DeliverySource for DetachedScripts {
     async fn claim(&self, session: &VizierSession) -> Vec<String> {

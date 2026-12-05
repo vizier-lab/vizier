@@ -1,5 +1,4 @@
-//! The `## Reactions` section of the per-request context block
-//! (`specs/013-reaction-awareness/contracts/agent-context.md`).
+//! The `## Reactions` section of the per-request context block.
 //!
 //! Built from the history slice a turn already loaded, so it shows the reaction set as it
 //! stood when the turn began and costs nothing beyond that read. Bounded in size whatever
@@ -29,7 +28,7 @@ pub fn reaction_digest(entries: &[SessionHistory], following: usize) -> Option<S
 }
 
 /// The full section for the context block: heading, the preamble that frames reactions as
-/// feedback rather than messages (FR-010), then `list`.
+/// feedback rather than messages, then `list`.
 pub fn render_reaction_section(list: &str) -> String {
     format!(
         "## Reactions\nPeople reacted to your own earlier messages in this conversation. These \

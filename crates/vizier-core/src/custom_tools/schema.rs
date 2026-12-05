@@ -1,4 +1,4 @@
-//! Input schemas (`specs/061-agent-custom-tools` research R6): a documented JSON Schema subset,
+//! Input schemas: a documented JSON Schema subset,
 //! checked by hand. At save, [`check_schema`] refuses anything outside the subset with the
 //! keyword and its path; at call, [`validate`] reports every mismatch with its path and fills
 //! `default`s before the script runs.
@@ -169,55 +169,47 @@ fn check_value(schema: &Value, value: &mut Value, path: &str, errors: &mut Vec<S
             return;
         }
     }
-    if let Some(options) = schema.get("enum").and_then(Value::as_array) {
-        if !options.contains(value) {
+    if let Some(options) = schema.get("enum").and_then(Value::as_array)
+        && !options.contains(value) {
             let shown: Vec<String> = options.iter().map(Value::to_string).collect();
             errors.push(format!("{path}: must be one of {}", shown.join(", ")));
         }
-    }
-    if let Some(constant) = schema.get("const") {
-        if constant != value {
+    if let Some(constant) = schema.get("const")
+        && constant != value {
             errors.push(format!("{path}: must be {constant}"));
         }
-    }
     if let Some(n) = value.as_f64() {
-        if let Some(min) = schema.get("minimum").and_then(Value::as_f64) {
-            if n < min {
+        if let Some(min) = schema.get("minimum").and_then(Value::as_f64)
+            && n < min {
                 errors.push(format!("{path}: must be at least {min}"));
             }
-        }
-        if let Some(max) = schema.get("maximum").and_then(Value::as_f64) {
-            if n > max {
+        if let Some(max) = schema.get("maximum").and_then(Value::as_f64)
+            && n > max {
                 errors.push(format!("{path}: must be at most {max}"));
             }
-        }
     }
     if let Some(text) = value.as_str() {
         let length = text.chars().count() as u64;
-        if let Some(min) = schema.get("minLength").and_then(Value::as_u64) {
-            if length < min {
+        if let Some(min) = schema.get("minLength").and_then(Value::as_u64)
+            && length < min {
                 errors.push(format!("{path}: must be at least {min} characters"));
             }
-        }
-        if let Some(max) = schema.get("maxLength").and_then(Value::as_u64) {
-            if length > max {
+        if let Some(max) = schema.get("maxLength").and_then(Value::as_u64)
+            && length > max {
                 errors.push(format!("{path}: must be at most {max} characters"));
             }
-        }
     }
     match value {
         Value::Array(items) => {
             let count = items.len() as u64;
-            if let Some(min) = schema.get("minItems").and_then(Value::as_u64) {
-                if count < min {
+            if let Some(min) = schema.get("minItems").and_then(Value::as_u64)
+                && count < min {
                     errors.push(format!("{path}: must have at least {min} items"));
                 }
-            }
-            if let Some(max) = schema.get("maxItems").and_then(Value::as_u64) {
-                if count > max {
+            if let Some(max) = schema.get("maxItems").and_then(Value::as_u64)
+                && count > max {
                     errors.push(format!("{path}: must have at most {max} items"));
                 }
-            }
             if let Some(item_schema) = schema.get("items") {
                 for (index, item) in items.iter_mut().enumerate() {
                     check_value(item_schema, item, &format!("{path}[{index}]"), errors);
@@ -228,11 +220,10 @@ fn check_value(schema: &Value, value: &mut Value, path: &str, errors: &mut Vec<S
             let properties = schema.get("properties").and_then(Value::as_object);
             if let Some(properties) = properties {
                 for (name, child) in properties {
-                    if !map.contains_key(name) {
-                        if let Some(default) = child.get("default") {
+                    if !map.contains_key(name)
+                        && let Some(default) = child.get("default") {
                             map.insert(name.clone(), default.clone());
                         }
-                    }
                 }
             }
             if let Some(required) = schema.get("required").and_then(Value::as_array) {

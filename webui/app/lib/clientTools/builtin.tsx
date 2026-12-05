@@ -1,8 +1,8 @@
-// The WebUI's own client tools, registered through the same API an extension uses
-// (contracts/webui-extension-api.md). Imported once, for its side effect, from `root.tsx`.
+// The WebUI's own client tools, registered through the same API an extension uses.
+// Imported once, for its side effect, from `root.tsx`.
 //
-// The WebUI declares no tools to the agent any more: generative UI is the built-in `ui_render`
-// (spec 063). The two tools below are the ones it replaced, kept `declare: false` so the pages
+// The WebUI declares no tools to the agent any more: generative UI is the built-in `ui_render`.
+// The two tools below are the ones it replaced, kept `declare: false` so the pages
 // they saved still draw, with their state. Tracked for removal with the other legacy shims (#82).
 
 import { ClientCallChip } from '../../screens/chat/ClientCalls'

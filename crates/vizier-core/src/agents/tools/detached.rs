@@ -1,4 +1,4 @@
-//! The agent's view of its background work (spec 058 contracts/detached-flag.md §4):
+//! The agent's view of its background work:
 //! `list_detached_scripts`, `get_detached_script` and `cancel_detached_script`. Each acts on
 //! the calling conversation's scripts only, and answers a refusal as a `status` result.
 

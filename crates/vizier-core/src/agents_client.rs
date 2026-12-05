@@ -1,4 +1,4 @@
-//! The seam between the gateway side and the agents (`specs/048-agent-service-seam`).
+//! The seam between the gateway side and the agents.
 //!
 //! One way to reach an agent: the [`AgentsClient`] trait. `vizier-http` and `core::service`
 //! call it; they never read a running agent's memory. The local implementation reaches the
@@ -65,15 +65,15 @@ impl AgentTurn {
 /// Why an agent could not be reached.
 ///
 /// The two reasons are told apart, because an operator has to be able to tell "the fleet has
-/// not placed this agent yet" from "the worker went away" (FR-013). The reason rides in the
+/// not placed this agent yet" from "the worker went away". The reason rides in the
 /// error, not only in the log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AgentUnavailableReason {
     /// Nobody is subscribed to the agent's subject: the fleet has not placed it yet. The bus
-    /// answers `NoResponders`, so this is known at once and is never a timeout (FR-014).
+    /// answers `NoResponders`, so this is known at once and is never a timeout.
     NoOwner,
     /// A responder existed but the reply never came: the owner went away mid-request. The bus
-    /// answers `Timeout`, so the request ends within its deadline and never hangs (FR-015).
+    /// answers `Timeout`, so the request ends within its deadline and never hangs.
     OwnerLost,
 }
 
@@ -94,13 +94,13 @@ impl std::fmt::Display for AgentUnavailableReason {
 }
 
 /// How long an operation that answers from the agent's *current* state waits for its
-/// owner. A lost owner is noticed within this (FR-015, SC-006): the request ends with
+/// owner. A lost owner is noticed within this: the request ends with
 /// the unavailable error instead of hanging.
 pub const REPLY_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 /// How long an operation that *changes* the agent waits. A build can pull a model, so
 /// this is the deadline the manager's own commands have today; shortening it would
-/// refuse an update that is still on its way (FR-021).
+/// refuse an update that is still on its way.
 pub const CHANGE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// The marker a refusal carries, so the service layer can tell a refusal - the `400` it
@@ -229,7 +229,7 @@ pub trait AgentsClient: Send + Sync {
     /// Ask the agent to rebuild its integration tools, without a restart.
     async fn refresh_integrations(&self, agent_id: &str) -> Result<()>;
 
-    /// Run one monitor check in the agent's instance (`specs/071-triggers` research R1). A
+    /// Run one monitor check in the agent's instance. A
     /// check that cannot reach the agent is a failed check, never an error.
     async fn run_check(
         &self,
@@ -237,8 +237,8 @@ pub trait AgentsClient: Send + Sync {
         check: crate::schema::trigger::MonitorCheck,
     ) -> crate::schema::trigger::CheckOutcome;
 
-    /// Run one function of an app the agent drives, with no turn
-    /// (`specs/072-agent-apps` contracts/agents-client.md). The gateway has already checked
+    /// Run one function of an app the agent drives, with no turn.
+    /// The gateway has already checked
     /// who may ask.
     async fn app_function(&self, agent_id: &str, call: AppCall) -> Result<AppCallOutcome>;
 }
@@ -246,7 +246,7 @@ pub trait AgentsClient: Send + Sync {
 /// The seam's local implementation: it reaches the agent manager over the in-process bus.
 ///
 /// It holds no reference to the agent manager and reads nothing from it, so the path it takes
-/// is the path a networked implementation takes (research R2). The subjects are the ones in
+/// is the path a networked implementation takes. The subjects are the ones in
 /// the contract: `agent.{id}.req` for a turn, `agent.{id}.cmd` for a command about one agent,
 /// and the fleet-wide `agents.cmd` for a create.
 pub struct LocalAgentsClient {
@@ -312,7 +312,7 @@ impl AgentsClient for LocalAgentsClient {
     async fn abort(&self, agent_id: &str, session: &VizierSession) -> Result<()> {
         // The abort is the request that aborts a turn today: a `Command("abort")` on the
         // agent's request subject. No new message kind is needed for it to cross a process
-        // boundary (research R4).
+        // boundary.
         let request = VizierRequest {
             timestamp: crate::time::now(),
             user: "system".into(),
@@ -514,7 +514,7 @@ struct FakeState {
 
 /// A seam that records what it was asked and answers from a script.
 ///
-/// The gateway-side test runs with **no agent host running** (FR-016): this is the second
+/// The gateway-side test runs with **no agent host running**: this is the second
 /// implementation the trait has in this issue, beside the local one.
 #[derive(Clone, Default)]
 pub struct FakeAgentsClient {
@@ -884,7 +884,7 @@ mod tests {
     #[tokio::test]
     async fn a_request_to_an_agent_nobody_owns_fails_at_once() {
         // No owner: the bus answers `NoResponders`, so the failure is known at once and is
-        // never a timeout (FR-014, SC-005).
+        // never a timeout.
         let transport = crate::transport::VizierTransport::new();
         let client = LocalAgentsClient::new(transport);
         let started = std::time::Instant::now();
@@ -904,7 +904,7 @@ mod tests {
     #[tokio::test]
     async fn a_request_whose_owner_never_answers_ends_with_the_owner_lost() {
         // A responder that never answers: the bus times out and the failure says the owner
-        // was lost, and the request never hangs (FR-015, SC-006).
+        // was lost, and the request never hangs.
         let transport = crate::transport::VizierTransport::new();
         let bus = transport.bus().clone();
         let mut sub = bus

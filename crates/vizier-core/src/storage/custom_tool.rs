@@ -1,4 +1,4 @@
-//! An agent's custom tools (`specs/061-agent-custom-tools/data-model.md`): one row per tool,
+//! An agent's custom tools: one row per tool,
 //! immutable versions, agent-owned categories and a log of the lifecycle actions that are not
 //! versions (enable, disable, delete, category edits).
 //!
@@ -103,7 +103,7 @@ pub struct CustomToolDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_description: Option<String>,
     pub script: String,
-    /// The functions the script calls, sorted, derived at save (research R4).
+    /// The functions the script calls, sorted, derived at save.
     pub calls: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sample_input: Option<serde_json::Value>,
@@ -186,6 +186,7 @@ pub struct CustomToolEvent {
 
 /// A save, as the storage transaction saw it.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum SaveOutcome {
     Saved { tool: CustomTool, category_created: bool },
     /// The expected version is not the current one.

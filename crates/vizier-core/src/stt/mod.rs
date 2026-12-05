@@ -12,7 +12,7 @@ use crate::schema::usage::{MediaUnits, UsageKind};
 use crate::usage::record::{MediaMeter, Measured, Reported, wav_duration_ms};
 use crate::Result;
 
-/// A transcript and what the provider said it used (spec 065).
+/// A transcript and what the provider said it used.
 pub struct Transcript {
     pub text: String,
     pub reported: Reported,
@@ -27,7 +27,7 @@ pub trait VizierSttModel: Send + Sync {
         language: Option<&str>,
     ) -> Result<String>;
 
-    /// [`Self::transcribe`] with the provider's own usage figures (spec 065 research R3).
+    /// [`Self::transcribe`] with the provider's own usage figures.
     async fn transcribe_reported(
         &self,
         audio: &[u8],
@@ -99,7 +99,7 @@ impl VizierStt {
                 Arc::new(HuggingFaceStt(media::endpoint(deps, &id, model).await?))
             }
             // OpenRouter is OpenAI-compatible (`POST /audio/transcriptions`, multipart); the
-            // explicit arm keeps it from falling through the catch-all (research R3).
+            // explicit arm keeps it from falling through the catch-all.
             (SttProvider::Openrouter, Some(id)) => {
                 Arc::new(OpenAiStt(media::endpoint(deps, &id, model).await?))
             }

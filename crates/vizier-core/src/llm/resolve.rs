@@ -11,7 +11,7 @@ use super::dialect::DialectKind;
 use crate::catalogue::data::{Capabilities, Cost};
 use crate::config::provider::ProviderId;
 
-/// Where an agent's effective context window came from (R8), shown in agent health.
+/// Where an agent's effective context window came from, shown in agent health.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -42,7 +42,7 @@ pub struct ResolvedModel {
     pub context_source: ContextSource,
     /// The agent's `max_tokens`: always sent when set.
     pub max_tokens: Option<u64>,
-    /// The catalogue's output limit, sent only where the dialect requires a value (R8).
+    /// The catalogue's output limit, sent only where the dialect requires a value.
     pub max_output: Option<u64>,
     pub caps: Capabilities,
     pub cost: Option<Cost>,
@@ -100,7 +100,7 @@ use crate::catalogue::data::{self as catalogue_data, CatalogueModel, Limits, Pro
 use crate::schema::provider::{CustomProtocol, CustomProvider, ProviderCredentials};
 use crate::VizierError;
 
-/// The agent's own values, which win over the catalogue's (FR-012).
+/// The agent's own values, which win over the catalogue's.
 #[derive(Debug, Clone, Default)]
 pub struct ModelOverrides {
     pub context_window: Option<u64>,
@@ -115,7 +115,7 @@ pub struct ResolveContext<'a> {
     pub credentials: Option<ProviderCredentials>,
     pub http: reqwest::Client,
     /// The SSO provider's role credential. Built by the async caller because producing it reads
-    /// the session store (FR-009d); `None` for every other provider and in tests that never reach
+    /// the session store; `None` for every other provider and in tests that never reach
     /// the SSO provider.
     pub sso: Option<BedrockCredential>,
 }
@@ -214,7 +214,7 @@ fn env_non_empty(name: &str) -> Option<String> {
 }
 
 /// The region a Bedrock connection uses: the saved value, then `AWS_REGION`, then
-/// `AWS_DEFAULT_REGION`. Never guessed (FR-003).
+/// `AWS_DEFAULT_REGION`. Never guessed.
 pub(crate) fn bedrock_region(
     id: &ProviderId,
     creds: &ProviderCredentials,
@@ -240,7 +240,7 @@ pub(crate) fn bedrock_region(
 }
 
 /// The access key pair, refusing a bearer token and an incomplete pair with a message that names
-/// what is missing (FR-005).
+/// what is missing.
 pub(crate) fn bedrock_keys(creds: &ProviderCredentials) -> crate::Result<(String, String, Option<String>)> {
     let access = creds.access_key_id.as_deref().filter(|v| !v.is_empty());
     let secret = creds.secret_access_key.as_deref().filter(|v| !v.is_empty());
@@ -275,15 +275,15 @@ pub(crate) fn bedrock_keys(creds: &ProviderCredentials) -> crate::Result<(String
 
 /// The one credential a Bedrock request signs with, whichever Bedrock provider it belongs to:
 /// the static pair for `amazon-bedrock`, the role credentials derived from the stored SSO session
-/// for `amazon-bedrock-sso` (FR-002, FR-009d).
+/// for `amazon-bedrock-sso`.
 #[derive(Clone)]
 pub struct BedrockCredential {
-    /// The Bedrock region requests go to — never the SSO region (FR-010).
+    /// The Bedrock region requests go to — never the SSO region.
     pub region: String,
     pub credential: Arc<dyn CredentialSource>,
 }
 
-/// The credential both chat and media use for a Bedrock provider, from the saved row (FR-002).
+/// The credential both chat and media use for a Bedrock provider, from the saved row.
 ///
 /// This is the one place the static pair and the SSO session differ: everything past it — the
 /// dialect, the signer, the endpoint, the path encoding, the error translation — is shared.
@@ -301,7 +301,7 @@ pub async fn bedrock_role_credentials(
 }
 
 /// [`bedrock_role_credentials`] over credentials already looked up — an unsaved form's values laid
-/// over the stored row, as the Test action has them (FR-012a).
+/// over the stored row, as the Test action has them.
 pub fn bedrock_credentials_from(
     deps: &crate::dependencies::VizierDependencies,
     id: &ProviderId,
@@ -368,7 +368,7 @@ pub fn bedrock_credentials_from(
                 target,
             )
             // A refused credential is reported where health and the provider row read it, and
-            // the next successful sign-in clears it (FR-018).
+            // the next successful sign-in clears it.
             .reporting(id.clone(), deps.sso_failures.clone()),
         ),
     })
@@ -393,7 +393,7 @@ fn resolve_bedrock(
     creds: &ProviderCredentials,
     resolved: ResolvedModel,
 ) -> crate::Result<ResolvedModel> {
-    // The static-credentials arm: the SSO row never reaches this function (FR-002).
+    // The static-credentials arm: the SSO row never reaches this function.
     let region = bedrock_region(&ProviderId::AMAZON_BEDROCK, creds)?;
     let (access_key_id, secret_access_key, session_token) = bedrock_keys(creds)?;
     let credential = super::auth::SigV4Credential::bedrock(
@@ -406,7 +406,7 @@ fn resolve_bedrock(
 }
 
 /// The SSO twin of [`resolve_bedrock`]: identical dialect, endpoint, signer and errors, with only
-/// the credential source replaced (FR-002, FR-003).
+/// the credential source replaced.
 fn resolve_bedrock_sso(
     model: &str,
     credential: BedrockCredential,
@@ -469,8 +469,8 @@ pub fn resolve_with(
             // An inference-profile ARN names a **saved entry**, and the connection's list is the
             // authority — not the ARN grammar (data-model "agent model selection", FR-030). The
             // stored ARN is what goes to the runtime: unchanged, one encoded path segment, with
-            // no foundation-model id substituted for it and no region or account rewritten
-            // (FR-027). A catalogue model id falls through to the catalogue, so both stay
+            // no foundation-model id substituted for it and no region or account rewritten.
+            // A catalogue model id falls through to the catalogue, so both stay
             // selectable on one connection.
             if let Ok(arn) = crate::llm::bedrock::parse_inference_profile_arn(model) {
                 let Some(entry) = creds
@@ -485,8 +485,8 @@ pub fn resolve_with(
                 // FR-028: the entry supplies the limits and capabilities it has, and an unset
                 // field stays `None` — unknown to every consumer (checkpointing, attachments,
                 // tool warnings), never "unsupported". Nothing is inferred from the ARN and
-                // nothing is copied from the catalogue model the entry is priced from
-                // (FR-034a.6, SC-022), which is why `entry` here is the profile entry and not
+                // nothing is copied from the catalogue model the entry is priced from,
+                // which is why `entry` here is the profile entry and not
                 // the catalogue's model of the same name.
                 //
                 // `limits()` is the same function every other provider goes through, so the
@@ -521,7 +521,7 @@ pub fn resolve_with(
         return Err(missing_key(provider, &p.env));
     }
 
-    // Endpoint rules that are data on the provider, not branches in a dialect (research R5).
+    // Endpoint rules that are data on the provider, not branches in a dialect.
     let is_azure_openai = p.npm == "@ai-sdk/azure" && entry.and_then(|m| m.route.as_ref()).and_then(|r| r.api.as_ref()).is_none();
     let resource = creds
         .endpoint
@@ -632,7 +632,7 @@ fn resolve_builtin(
     Ok(resolved)
 }
 
-/// A custom provider's model (FR-024): the operator's row where set, then the first catalogue
+/// A custom provider's model: the operator's row where set, then the first catalogue
 /// model with the same id (preferring a provider of the same protocol), then unknown.
 fn resolve_custom(
     ctx: &ResolveContext,
@@ -671,7 +671,7 @@ fn resolve_custom(
     resolved.max_output = output;
     resolved.max_tokens = overrides.max_tokens;
     resolved.caps = caps;
-    // The same answer a usage report gives (spec 068): the maker's price first, then this
+    // The same answer a usage report gives: the maker's price first, then this
     // protocol's, borrowed from the same model id.
     resolved.cost = ctx
         .catalogue
@@ -708,7 +708,7 @@ pub async fn fill_context_from_provider(resolved: &mut ResolvedModel, http: &req
         DialectKind::Ollama => {
             super::dialect::ollama::show_context(http, &resolved.base_url, &resolved.model).await
         }
-        // Catalogue limits are authoritative; there is no model listing to ask (research R5).
+        // Catalogue limits are authoritative; there is no model listing to ask.
         DialectKind::Bedrock => None,
         _ => {
             let model = super::build(
@@ -773,7 +773,7 @@ pub async fn resolve(
         .await
         .map(|(c, _)| c);
     // The SSO credential reads the session store, so it is produced here and handed to the
-    // synchronous resolver; every other provider carries `None` (FR-009d).
+    // synchronous resolver; every other provider carries `None`.
     let sso = if *provider == ProviderId::AMAZON_BEDROCK_SSO {
         Some(bedrock_credentials_from(
             deps,
@@ -1171,7 +1171,7 @@ mod resolve_tests {
         let r = resolve_with(&context, &id("home"), "own-model", &ModelOverrides::default()).unwrap();
         assert_eq!(r.context_window, None);
     }
-    // ---- Amazon Bedrock (SSO): the saved entry is the model (FR-027, FR-030)
+    // ---- Amazon Bedrock (SSO): the saved entry is the model
 
     const SSO_ARN: &str =
         "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abc123";
@@ -1267,8 +1267,7 @@ mod resolve_tests {
         assert!(error.contains(unknown), "{error}");
 
         // A saved entry still resolves, and so does a catalogue model on the same connection:
-        // the grammar decides which path is taken, the list decides whether the ARN may run
-        // (FR-030).
+        // the grammar decides which path is taken, the list decides whether the ARN may run.
         let context = sso_context(
             &c,
             vec![ProfileEntry {
@@ -1351,7 +1350,7 @@ mod resolve_tests {
             arn: SSO_ARN.into(),
             // Paired with a catalogue model that carries 300 000 context, a 10 000 output limit,
             // tool calling and image input. None of it may be copied onto the entry, and nothing
-            // may be inferred from the ARN (FR-034a.6, SC-022).
+            // may be inferred from the ARN.
             model: Some("amazon.nova-lite-v1:0".into()),
             ..Default::default()
         };
@@ -1374,7 +1373,7 @@ mod resolve_tests {
         assert_eq!(r.cost, None);
     }
 
-    /// T044 (FR-034a.5, FR-034b, SC-021): a price is a fact a report states, never an input to a
+    /// T044: a price is a fact a report states, never an input to a
     /// turn. [`ResolveContext`] carries the catalogue, the connection's credentials and the role
     /// credential — no pricer and no entry price — so an entry with nothing to price from, a
     /// pairing the catalogue has since dropped, and a hand-entered price all build the same

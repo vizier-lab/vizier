@@ -1,4 +1,4 @@
-// The off-screen verifier (specs/063-html-generative-ui contracts/verify-protocol.md, T043).
+// The off-screen verifier.
 // Mounted once by the app shell: each check the server asked this tab for mounts the version in a
 // hidden 1024×768 frame with the page's current state, collects its problems for `observe_ms`
 // (the host reports `unresponsive` when the heartbeat stops for a second), sends

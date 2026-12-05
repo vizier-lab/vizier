@@ -50,15 +50,14 @@ impl DockerShell {
                         );
 
                         while let Some(result) = stream.next().await {
-                            if let Ok(info) = result {
-                                if let Some(status) = info.status {
+                            if let Ok(info) = result
+                                && let Some(status) = info.status {
                                     pb.set_message(format!(
                                         "Pulling '{}': {}",
                                         name.clone(),
                                         status
                                     ));
                                 }
-                            }
                         }
 
                         pb.finish_with_message(format!("Docker image '{}' ready", name.clone()));
@@ -127,7 +126,9 @@ impl DockerShell {
                     ..Default::default()
                 };
 
-                let container_id = docker
+                
+
+                docker
                     .create_container(
                         Some(CreateContainerOptions {
                             name: Some(config.container_name),
@@ -136,13 +137,11 @@ impl DockerShell {
                         create_config,
                     )
                     .await?
-                    .id;
-
-                container_id
+                    .id
             }
         };
 
-        let _ = docker.start_container(&container_id, None).await?;
+        docker.start_container(&container_id, None).await?;
 
         Ok(Self {
             container_id,
@@ -196,6 +195,6 @@ impl ShellProvider for DockerShell {
             }
         }
 
-        Ok(res.iter().map(|s| s.clone()).collect::<Vec<_>>().join("\n"))
+        Ok(res.join("\n"))
     }
 }

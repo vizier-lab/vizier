@@ -35,8 +35,8 @@ pub struct Memory {
 
 pub const DEFAULT_BUNDLE: &str = "default";
 
-/// The reserved bundle every agent has exactly one of, holding the identity document
-/// (specs/043-unify-core-and-memory). It cannot be removed, and no other document may be
+/// The reserved bundle every agent has exactly one of, holding the identity document.
+/// It cannot be removed, and no other document may be
 /// written into it. `core` is a reserved *address*, not a product term: the product-facing
 /// name for the identity stays **Core**, and the bundle/path here are internal.
 pub const CORE_BUNDLE: &str = "core";
@@ -88,8 +88,8 @@ pub struct BundleSummary {
     /// Links from this bundle's documents (to anywhere), for the "Most linked" sort.
     #[serde(default)]
     pub link_count: usize,
-    /// The bundle cannot be deleted, though the documents inside it can
-    /// (specs/043-unify-core-and-memory). Additive: a client that ignores it is unchanged.
+    /// The bundle cannot be deleted, though the documents inside it can.
+    /// Additive: a client that ignores it is unchanged.
     #[serde(default)]
     pub protected: bool,
 }
@@ -136,18 +136,18 @@ pub struct DocumentIndex {
     pub context: String,
     /// Cosine similarity of this hit against the query, `1.0 - distance`. Required by FR-010 so
     /// results can be ranked on how well they actually matched; the value was already being
-    /// computed for the threshold filter and discarded (research Decision 4). `NoopIndexer`
+    /// computed for the threshold filter and discarded. `NoopIndexer`
     /// returns `0.0`, which is never read because it returns no results at all.
     #[serde(default)]
     pub score: f64,
 }
 
 /// One search hit: a passage of a memory document, carrying everything needed to act on it
-/// without searching again (FR-009). Shared by the agent-facing `memory_search` tool, the
+/// without searching again. Shared by the agent-facing `memory_search` tool, the
 /// automatic-context assembly, and the HTTP query endpoint, so one shape serves all three
 /// surfaces rather than three near-identical ones (Principle II).
 ///
-/// `text` is sliced out of the document at query time and never stored (research Decision 3).
+/// `text` is sliced out of the document at query time and never stored.
 #[derive(Debug, Serialize, Deserialize, Clone, schemars::JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct MemoryPassageResult {
@@ -156,15 +156,15 @@ pub struct MemoryPassageResult {
     pub title: String,
     /// 0-based ordinal of this passage within its document; the first ordinal when merged.
     pub ordinal: usize,
-    /// Last ordinal when adjacent passages were merged (FR-011); equals `ordinal` otherwise.
+    /// Last ordinal when adjacent passages were merged; equals `ordinal` otherwise.
     pub ordinal_end: usize,
-    /// 1-based line span within the document (FR-007).
+    /// 1-based line span within the document.
     pub line_start: usize,
     pub line_end: usize,
     pub text: String,
-    /// Relevance of the passage itself, independent of its document (FR-010).
+    /// Relevance of the passage itself, independent of its document.
     pub score: f64,
-    /// Set when the text was cut to fit the automatic-context size budget (FR-028). Always
+    /// Set when the text was cut to fit the automatic-context size budget. Always
     /// `false` for search results, which are not size-capped.
     #[serde(default)]
     pub truncated: bool,
@@ -175,7 +175,7 @@ pub struct Skill {
     pub name: String,
     pub agent_id: Option<AgentId>,
     /// Who wrote it. Optional: the Agent Skills ecosystem does not require the field, and none of
-    /// the spec-kit or impeccable skills carry it (`specs/041-project-coding-workspace` FR-038).
+    /// the spec-kit or impeccable skills carry it.
     #[serde(default)]
     pub author: String,
     pub description: String,

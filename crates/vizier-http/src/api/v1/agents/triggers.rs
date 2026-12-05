@@ -1,4 +1,4 @@
-//! An agent's triggers for people (`specs/071-triggers/contracts/http-api.md`). Authorization and
+//! An agent's triggers for people. Authorization and
 //! validation are in `vizier_core::service::triggers`; these handlers translate.
 
 use axum::{

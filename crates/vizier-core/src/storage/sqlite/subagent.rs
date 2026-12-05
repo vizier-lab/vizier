@@ -149,7 +149,7 @@ fn agent_of(tx: &Connection, id: &str) -> Result<Option<String>> {
 
 /// The agent whose turns do the row's work: the consultee of a consultation, else the main
 /// agent. Transitions the worker's own turn causes (settle, ask) are fenced on it, so a
-/// consultee's host never writes under a scope it does not hold (spec 064 research D3);
+/// consultee's host never writes under a scope it does not hold;
 /// everything the main agent causes is fenced on `agent_of`.
 fn worker_agent_of(tx: &Connection, id: &str) -> Result<Option<String>> {
     Ok(tx

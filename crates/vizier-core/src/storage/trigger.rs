@@ -1,6 +1,6 @@
-//! Trigger storage (`specs/071-triggers/data-model.md`).
+//! Trigger storage.
 //!
-//! Two transactions carry the limits (research R2): [`TriggerStorage::admit_event`] records an
+//! Two transactions carry the limits: [`TriggerStorage::admit_event`] records an
 //! event and enforces the queue caps; [`TriggerStorage::start_trigger_run`] checks overlap, the hourly
 //! limit and the cooldown and moves up to [`MAX_EVENTS_PER_RUN`] waiting events into a new run.
 //! Both are single transactions, so concurrent webhook requests cannot pass a cap twice.
@@ -27,17 +27,17 @@ pub struct NewEvent {
     pub received_at: Timestamp,
     /// Already redacted and capped by the caller.
     pub payload: Option<Value>,
-    /// Recognises a redelivery (FR-024).
+    /// Recognises a redelivery.
     pub delivery_id: Option<String>,
     /// `Ignored` (filter), `Dropped` (overlap drop), `TriagePending` or `Waiting`.
     pub status: EventStatus,
     pub reason: Option<String>,
     pub when_full: WhenFull,
-    /// A monitor's new state, saved only when the event is accepted or ignored (FR-027).
+    /// A monitor's new state, saved only when the event is accepted or ignored.
     pub monitor_state: Option<Value>,
 }
 
-/// One triage verdict (FR-043, FR-045).
+/// One triage verdict.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Verdict {
     pub event_id: i64,
@@ -58,13 +58,13 @@ pub struct StartedRun {
 #[derive(Debug, Clone)]
 pub struct ClosedRun {
     pub run: TriggerRun,
-    /// Events that were given their last try and are now `failed` (FR-049).
+    /// Events that were given their last try and are now `failed`.
     pub failed_events: usize,
     /// Events put back to wait for one more run.
     pub retried_events: usize,
 }
 
-/// What one summary window holds (FR-050).
+/// What one summary window holds.
 #[derive(Debug, Clone, Default)]
 pub struct SummaryItems {
     pub unimportant: Vec<TriggerEvent>,
@@ -138,7 +138,7 @@ pub trait TriggerStorage {
         finished_at: Timestamp,
         quiet_note: Option<String>,
     ) -> Result<Option<ClosedRun>>;
-    /// Records "nothing to report" on the running run of this conversation (FR-050). `false`
+    /// Records "nothing to report" on the running run of this conversation. `false`
     /// when no run of it is running.
     async fn note_quiet_run(&self, session_key: &str, note: &str) -> Result<bool>;
     /// Sets `delivered_at` once; `false` when it was already set (FR-046, at most once).
@@ -185,7 +185,7 @@ pub trait TriggerStorage {
         runs: &[i64],
         at: Timestamp,
     ) -> Result<()>;
-    /// Payloads of events received before `before` are deleted (FR-051).
+    /// Payloads of events received before `before` are deleted.
     async fn purge_event_payloads(&self, before: Timestamp) -> Result<usize>;
     /// Delivery ids no longer remembered at `now` are deleted.
     async fn purge_deliveries(&self, now: Timestamp) -> Result<usize>;

@@ -26,7 +26,7 @@ function etaText(seconds: number | null): string | undefined {
     return `about ${Math.ceil(seconds / 60)} min`
 }
 
-/** Why the agent can't answer right now, or that the connection is down (FR-008). */
+/** Why the agent can't answer right now, or that the connection is down. */
 export function AgentStateBanner({ agentName, health, setup, samples, connection, reconnected, queued, onRetryNow, onReconnect, configHref }: Props) {
     const openNotifications = useNotifications((s) => s.openPanel)
     const lines = []

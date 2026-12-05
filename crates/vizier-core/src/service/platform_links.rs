@@ -18,7 +18,7 @@ use crate::{
 /// How many changes the listing carries.
 const EVENTS_SHOWN: u32 = 20;
 
-/// The one answer for a code that is unknown, expired or used (FR-008).
+/// The one answer for a code that is unknown, expired or used.
 const UNAVAILABLE: &str = "This code has expired or was already used. Send /connect again.";
 
 #[derive(Debug, Clone, Serialize)]

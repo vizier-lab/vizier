@@ -1,4 +1,4 @@
-//! What the five `lsp_*` tools share (`specs/054-project-lsp/contracts/lsp-tools.md`): the
+//! What the five `lsp_*` tools share: the
 //! position input, resolving it to a server and a question, and the status outputs.
 
 use std::path::PathBuf;

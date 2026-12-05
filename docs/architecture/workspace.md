@@ -1,0 +1,29 @@
+# Workspace, crates and CLI
+
+## Workspace layout
+
+A virtual Cargo workspace (`members = ["crates/*"]`, `default-members = ["crates/vizier"]`, so a bare `cargo run`/`cargo build` is the server). Every version string lives in the root `Cargo.toml` (`[workspace.package]` and `[workspace.dependencies]`); a release edits that one file. Dependencies point **one way**:
+
+| Crate | Path | Holds |
+|---|---|---|
+| `vizier-derive` | `crates/vizier-derive/` | derive macros |
+| `vizier-core` | `crates/vizier-core/` | the engine: agents, tools, storage, providers, scheduler, `VizierRuntime`, Discord/Telegram readers. No web framework, CLI or terminal UI (the `policy` CI job checks each crate's *direct* dependencies). Feature flags `channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents utoipa telemetry subapp` (`full` = all, `default = []`; naming scheme and the flag→dependency table in `docs/src/configuration/build-flavours.md`) |
+| `vizier-http` | `crates/vizier-http/` | the axum REST/WebSocket server, JWT/argon2 auth, OpenAPI, the embedded WebUI and integration icons; `serve(&runtime, config)` and `router(..)` |
+| `vizier-schema` | `crates/vizier-schema/` | the Fleet bus contract (#162): validated `Subject`/`SubjectPattern`, a versioned `Envelope` (1 MiB payload limit), the `Messaging`/`Leases`/`SharedState` traits bundled in `Bus` with `Capabilities`, the `InProcess` backend, a backend conformance suite (`conformance::run`), `RoleContract` skeletons and `testing::ScriptedPeer`. **A leaf**: it depends on no workspace crate, broker, web or CLI crate (the `policy` job checks). Docs: `docs/src/fleet/bus-contract.md` |
+| `vizier-fleet` | `crates/vizier-fleet/` | the Fleet roles (epic #159): one struct per role (`gateway-http`, `gateway-grpc`, `worker`, `channels`, `control`) built from the **bus** (first parameter), the config and the storage traits only, each with `needs()` (the bus capabilities it requires; `vizier run` refuses a backend that lacks one), plus `pending(role)` → the sub-issue that wires it. Still skeletons (no behaviour until #166–#170); `testing::Harness` builds one role alone on an in-process bus with embedded storage. Roles never import each other (the `policy` job checks) |
+| `vizier` | `crates/vizier/` | the binary: clap CLI, `--role`, onboarding, the command socket, config-file/workspace resolution, logging and OTLP export, exit codes. Its own `role-*` features (`default = ["role-all"]`) decide which Fleet roles it carries |
+| `vizier-app` | `app/src-tauri/` | the desktop app (spec 038): a Tauri 2 shell that hosts a `VizierRuntime` in-process and serves the WebUI in a window. **Its own Cargo workspace** (`app/Cargo.toml`, own `app/Cargo.lock`, `publish = false`), not a member of the root workspace, so `cargo build --workspace` never needs webkit; its version is bumped with the root one by the release job. Native-code dependency versions must match the root lockfile (CI `policy`) |
+
+`vizier-core` has two public tiers: the stable one (`VizierRuntime`, `config`, `schema`, `auth`, `error`, `transport`, `access`) and a `#[doc(hidden)]` adapter surface that `vizier-http` and `vizier` reach into until the application-service layer replaces it (#102). New engine code goes in `vizier-core`; a new route in `vizier-http`; a new CLI flag in `vizier`. Core never reads `$HOME`, `$VIZIER_CONFIG` or `$VIZIER_DATA_DIR` to decide where data lives and never exits the process: `VizierRuntime::start` takes an explicit workspace and reports a stopped subsystem through `wait`/`events`/`health`, and takes `{workspace}/.runtime/vizier.lock` so a second engine on one workspace is refused. See `specs/037-core-extraction/` and `crates/vizier-core/examples/headless.rs`.
+
+## Build gotcha: `crates/vizier-http/build.rs` runs the WebUI build
+
+`webui/` and `design/` are plain folders of this repository (they were the submodules `vizier-lab/webui` and `vizier-lab/design` until 2026-11-25; their histories were merged in, and imported commits carry an `Imported-from:` trailer that `cliff.toml` skips); `landing/` and `dummyplug/` are still submodules. `legacy/` is the previous WebUI, kept for reference and never built, served or packaged. `crates/vizier-http/build.rs` shells out to `npm run build` in `webui/` on every build of `vizier-http` (so of the server) **if** `webui/node_modules/` exists, then stages `webui/build/client/` (or, in a published crate, the packaged `webui-dist/`) into `$OUT_DIR/webui`, which `rust-embed` embeds. If neither exists, the build panics. `vizier-core` builds without the WebUI. Run `just install` first, or make sure `webui/build/client/` is pre-populated (this is how crates.io publishes work — see `include` in `Cargo.toml`).
+
+## CLI subcommands
+
+- `vizier run [-c <path>] [-d] [--port] [--workspace/--data-dir] [--storage sqlite] [--workers] [--ws-idle-timeout] [--role <role>[,<role>]]` — start agents, scheduler, channels, and the command server. `--role` (or `VIZIER_ROLE`) selects server roles: `all` is the default and the only one that runs until #166–#170 land, and any other is refused with the sub-issue that wires it in (`vizier_fleet::pending`). Works with **no config file** (config-less mode, see below). `sqlite` is the only supported `--storage` value; a deployment still configured with the legacy `filesystem` backend is migrated into sqlite automatically on first startup after upgrading (see `dependencies.rs`'s migrations below) — `--storage filesystem`/`VIZIER_STORAGE=filesystem` on a *new* invocation is rejected outright.
+- `vizier shutdown [-c <path>]`
+- `vizier onboard -p <path>` — interactive wizard that writes a seed `.vizier.yaml`.
+- `vizier skill install|list|uninstall|update`
+- `vizier agent ps` — list running agents. Agents themselves are created/managed at runtime via the WebUI or HTTP API — there's no `agent create` CLI.

@@ -107,7 +107,7 @@ export type SideChatResponse = components['schemas']['BtwResponse']
 export const askSideChat = (agentId: string, body: SideChatRequest, signal?: AbortSignal) =>
     request<SideChatResponse>('POST', `/agents/${agentId}/btw`, body, { signal })
 
-/** One version of an interactive page, as the page route lists it (spec 063). */
+/** One version of an interactive page, as the page route lists it. */
 export interface UiPageVersion {
     version: number
     size: number
@@ -117,7 +117,7 @@ export interface UiPageVersion {
     verification: UiVerification
 }
 
-/** A version's check (spec 063 data-model.md). */
+/** A version's check. */
 export type UiVerification =
     | { state: 'pending' }
     | { state: 'unverified'; reason: 'no_tab' | 'timeout' | 'closed' }

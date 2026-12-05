@@ -1,4 +1,4 @@
-//! The notification inbox (`specs/029-webui-notifications/contracts/notification-api.md`):
+//! The notification inbox:
 //! list, count, read/unread and mark-all. Every operation resolves the caller's visible agents
 //! first, so a revoked agent's rows disappear on the next read and another agent's row is
 //! never returned.
@@ -31,8 +31,7 @@ async fn visible(services: &Services, user: &Principal) -> Vec<String> {
 /// The title a row shows, once per distinct conversation on the page: the conversation's
 /// current title (so a rename shows at once), "New conversation" before one is made, or the
 /// task's own title already on the row. A conversation that belongs to another person yields
-/// neither title nor excerpt, even to someone who can view the agent
-/// (`specs/051-realtime-notifications` FR-023).
+/// neither title nor excerpt, even to someone who can view the agent.
 pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &mut [NotificationItem]) {
     let mut seen: HashMap<VizierSession, Option<String>> = HashMap::new();
     let mut apps: HashMap<String, String> = HashMap::new();
@@ -67,7 +66,7 @@ pub(crate) async fn fill_titles(services: &Services, user: &Principal, items: &m
             (None, Some(_)) => item.title = Some("New conversation".to_string()),
             (None, None) => {}
         }
-        // An app conversation is named by its app first (spec 072 FR-036).
+        // An app conversation is named by its app first.
         if let Some(app_id) = item.source_session.as_ref().and_then(|s| s.1.app_id()) {
             let name = match apps.get(app_id) {
                 Some(name) => name.clone(),

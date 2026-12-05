@@ -1,4 +1,4 @@
-//! The workspace shell (`specs/040-projects-mode/contracts/workspace-shell.md`): the one tool an
+//! The workspace shell: the one tool an
 //! agent can use only inside a project session, whose commands run in the project folder on the
 //! host machine with no sandbox.
 
@@ -56,7 +56,7 @@ impl WorkspaceShell {
 }
 
 /// The chat's `cwd` and the working directory a call asked for, or the refusal. The one path
-/// function every project surface shares (`specs/041-project-coding-workspace` R6).
+/// function every project surface shares.
 fn resolve_workdir(cwd: &Path, workdir: Option<&str>) -> Result<PathBuf, VizierError> {
     let path = crate::projects::path::resolve(
         cwd,
@@ -133,7 +133,7 @@ impl VizierTool for WorkspaceShell {
             .await
             .map_err(|err| VizierError(format!("spawn_failed: {err}")))?;
         // A command may have changed files the servers know nothing about. They are told in the
-        // background, so the result is never delayed (FR-032).
+        // background, so the result is never delayed.
         if project.lsp_enabled {
             project.lsp.notify_changes(&project.project_id, &project.cwd);
         }
@@ -242,7 +242,7 @@ mod tests {
                 .await
                 .unwrap_err();
             // The one shared refusal code is `path_outside_project`; 040's
-            // `workdir_outside_project` is gone (spec 041 R6).
+            // `workdir_outside_project` is gone.
             assert!(err.0.contains("path_outside_project"), "got {err:?}");
         }
     }

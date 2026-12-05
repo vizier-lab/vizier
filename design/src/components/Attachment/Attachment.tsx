@@ -12,7 +12,7 @@ export type AttachmentProps = {
   onRemove?: () => void;
 } & HTMLAttributes<HTMLSpanElement>;
 
-/** A file chip on a message or in the composer (D57). */
+/** A file chip on a message or in the composer. */
 export function Attachment({ name, detail, state = "ready", onRemove, className, ...rest }: AttachmentProps) {
   const failed = state === "failed";
   return (

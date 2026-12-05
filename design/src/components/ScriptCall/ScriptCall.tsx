@@ -17,7 +17,7 @@ export type ScriptCallProps = {
   details?: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A call made from inside a python run, nested under it (D52). */
+/** A call made from inside a python run, nested under it. */
 export function ScriptCall({ name, icon, args, duration, state = "ok", repeat, details, className, ...rest }: ScriptCallProps) {
   const [open, setOpen] = useState(false);
   const failed = state === "failed";

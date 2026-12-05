@@ -1,9 +1,9 @@
-//! The project coding tools (`specs/041-project-coding-workspace`): one registry that decides
+//! The project coding tools: one registry that decides
 //! what a turn is offered, how a script calls it, and what documentation it gets — so a new
 //! tool is one entry, never a `match` on names.
 //!
-//! The tools exist only in a `Project` chat and in a subagent piece launched from one
-//! (FR-007/FR-007a). Access is filtered by the chat's saved mode: Plan offers only reads and
+//! The tools exist only in a `Project` chat and in a subagent piece launched from one.
+//! Access is filtered by the chat's saved mode: Plan offers only reads and
 //! `propose_plan`; Build adds writes and, with the project's shell switch on, commands.
 
 mod edit_file;
@@ -53,7 +53,7 @@ pub enum Access {
 pub struct ProjectToolSpec {
     pub access: Access,
     pub needs_git: bool,
-    /// Offered only while the project's language-server switch is on (spec 054).
+    /// Offered only while the project's language-server switch is on.
     pub needs_lsp: bool,
     pub tool: &'static (dyn VizierToolDyn + Sync),
 }
@@ -112,8 +112,8 @@ fn allowed(spec: &ProjectToolSpec, project: &ProjectTurnContext) -> bool {
     }
 }
 
-/// The project coding tools as a per-turn source (`specs/061-agent-custom-tools` R1): offered
-/// by this turn's saved mode (`specs/041-project-coding-workspace` R10), with the `coding` line
+/// The project coding tools as a per-turn source: offered
+/// by this turn's saved mode, with the `coding` line
 /// whenever a project context exists.
 pub struct ProjectSource;
 
@@ -183,7 +183,7 @@ fn entry(spec: &ProjectToolSpec) -> CatalogueEntry {
 }
 
 /// The coding tools this turn may use. An unavailable folder offers none; the `coding`
-/// category line is still listed by `turn_categories` (contracts/coding-tools.md §1).
+/// category line is still listed by `turn_categories`.
 pub fn offered(project: &ProjectTurnContext) -> Vec<CatalogueEntry> {
     if !project.available {
         return vec![];
@@ -254,7 +254,7 @@ pub(crate) fn cwd(ctx: &ToolContext) -> Result<PathBuf, VizierError> {
     Ok(project.cwd.clone())
 }
 
-/// Record a file the chat has read, so a later edit may use it (R8).
+/// Record a file the chat has read, so a later edit may use it.
 pub(crate) fn record_read(ctx: &ToolContext, file: &Path, bytes: &[u8]) {
     if let Some(project) = &ctx.project {
         project
@@ -274,7 +274,7 @@ pub(crate) fn check_read(ctx: &ToolContext, file: &Path, bytes: &[u8]) -> Result
         .check(&ctx.session.to_slug(), file, bytes)
 }
 
-/// What an edit's result says about the code (`specs/054-project-lsp` Story 1): `None` when the
+/// What an edit's result says about the code: `None` when the
 /// switch is off or no language owns the file, otherwise a `diagnostics` value. It never fails and
 /// never waits more than the 3 s the diagnostics module allows.
 pub(crate) async fn after_write(
@@ -324,7 +324,7 @@ pub(crate) async fn after_write(
 }
 
 /// Begin starting the server for a file the chat just read, so it is usually ready by the first
-/// question or edit (FR-017), and open the document if the server already is. Never waits.
+/// question or edit, and open the document if the server already is. Never waits.
 pub(crate) fn warm_on_read(ctx: &ToolContext, file: &Path, bytes: &[u8]) {
     use crate::projects::lsp::{Availability, target_for};
 

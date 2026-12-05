@@ -11,7 +11,7 @@ export type SubagentWorkerProps = {
   /** Its place in the spawn that hired it: 2 for "2 · …". */
   position: number;
   /**
-   * A consultation's consulted agent (spec 064): its sigil and name, which title the row in place
+   * A consultation's consulted agent: its sigil and name, which title the row in place
    * of "position · task" (the request is under TASK when expanded). Left out for a worker.
    */
   agent?: ReactNode;

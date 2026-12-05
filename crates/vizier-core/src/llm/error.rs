@@ -1,5 +1,5 @@
 //! A typed provider error, so retry classification reads the HTTP status (and `Retry-After`)
-//! instead of guessing from error text (research R6).
+//! instead of guessing from error text.
 
 use std::time::Duration;
 

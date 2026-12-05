@@ -15,7 +15,7 @@
 //! - [`SsoPortal`] — accounts, roles and role credentials for a signed-in session.
 //!
 //! The regions are never interchangeable: every client is built from the connection's **SSO**
-//! region, and the Bedrock region appears only where a request goes to Bedrock (FR-010).
+//! region, and the Bedrock region appears only where a request goes to Bedrock.
 
 
 
@@ -40,8 +40,8 @@ pub use session::{
     state as session_state,
 };
 
-/// Start a sign-in: reuse the stored registration while it is still good, register one otherwise
-/// (§2), then ask for a device code (§3). The returned flow shows the person a code and a URL and
+/// Start a sign-in: reuse the stored registration while it is still good, register one otherwise,
+/// then ask for a device code. The returned flow shows the person a code and a URL and
 /// keeps the device code to itself.
 pub async fn begin_sign_in(
     client: SsoClient,

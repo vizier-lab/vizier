@@ -1,4 +1,4 @@
-//! Triggers over the real router (`specs/071-triggers/contracts/http-api.md`): permissions on the
+//! Triggers over the real router: permissions on the
 //! management routes, the secret shown once, and the public webhook address.
 //!
 //! `alice` owns `agent-a` and may manage its triggers and open public webhooks; `bob` may only see

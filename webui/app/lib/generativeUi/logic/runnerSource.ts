@@ -1,4 +1,4 @@
-// The scripts of the logic sandbox (contracts/logic-sandbox.md): a worker that runs the agent's
+// The scripts of the logic sandbox: a worker that runs the agent's
 // functions, a relay in the sandboxed frame that connects it to the page, and the frame's
 // document. Plain JavaScript in strings, so the code that ships is the code that is tested (a
 // `vm` test runs the worker text), and no bundler helper can leak into the frame.

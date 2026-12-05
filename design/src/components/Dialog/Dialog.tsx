@@ -107,7 +107,7 @@ export function DialogPanel({
 export type DialogProps = DialogPanelProps & { open: boolean };
 
 /**
- * A modal confirmation over a 60% ground scrim (D28). Native `<dialog>`:
+ * A modal confirmation over a 60% ground scrim. Native `<dialog>`:
  * focus moves in, Tab stays inside, Esc cancels. The scrim and panel settle
  * in and animate out before the dialog closes.
  */

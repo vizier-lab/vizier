@@ -67,7 +67,7 @@ export const States: Story = {
 };
 
 /**
- * While the agent works (spec 062): Enter adds the message to the turn in progress, Ctrl+Enter
+ * While the agent works: Enter adds the message to the turn in progress, Ctrl+Enter
  * (Cmd+Enter on macOS) queues it as a new turn. The host shows the shortcut under the box only
  * while busy; there is no hint on a phone, where `/queue` does the same.
  */

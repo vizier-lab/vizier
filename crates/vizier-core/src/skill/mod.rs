@@ -91,7 +91,7 @@ impl SkillManager {
     }
 
     /// A project's own skills: the folder holds them where it lies, in the project, and nothing
-    /// here writes to it (`specs/041-project-coding-workspace` FR-037).
+    /// here writes to it.
     pub fn for_project(skills_dir: &Path) -> Self {
         Self { skills_dir: skills_dir.to_path_buf(), agent_id: None }
     }
@@ -105,8 +105,7 @@ impl SkillManager {
     }
 
     /// [`Self::list_skills`], and the folders it could not read. A skill that fails to parse used
-    /// to be dropped in silence; a bad `SKILL.md` is a person's typo, so it is named instead
-    /// (`specs/041-project-coding-workspace` FR-039).
+    /// to be dropped in silence; a bad `SKILL.md` is a person's typo, so it is named instead.
     pub fn scan(&self) -> crate::Result<SkillScan> {
         let mut scan = SkillScan::default();
 
@@ -302,7 +301,7 @@ mod tests {
     };
 
     /// The skills this repository itself carries, in the Agent Skills layout. They are the reason
-    /// the frontmatter is as wide as it is (`specs/041-project-coding-workspace` FR-038): a real
+    /// the frontmatter is as wide as it is: a real
     /// corpus written by other harnesses is the only honest fixture.
     fn repo_skills() -> Option<PathBuf> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.agents/skills");

@@ -1,4 +1,4 @@
-//! Questions to a server (`contracts/lsp-tools.md`): resolve a file to its server, refuse in a
+//! Questions to a server: resolve a file to its server, refuse in a
 //! way a script can branch on while it is not ready, and turn answers into compact structured
 //! data with no absolute host paths.
 
@@ -13,7 +13,7 @@ use super::sync::SyncError;
 use super::{Availability, target_for};
 use crate::projects::context::ProjectTurnContext;
 
-/// Most items in a result, and the most bytes (FR-023).
+/// Most items in a result, and the most bytes.
 pub const MAX_ITEMS: usize = 50;
 pub const MAX_BYTES: usize = 16 * 1024;
 

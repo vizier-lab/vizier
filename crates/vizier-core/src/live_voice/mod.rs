@@ -1,6 +1,6 @@
-//! Live voice: a spoken conversation with an agent (`specs/055-live-voice`).
+//! Live voice: a spoken conversation with an agent.
 //!
-//! Always compiled: there is no build without it (FR-041), so the only switch is the per-agent
+//! Always compiled: there is no build without it, so the only switch is the per-agent
 //! `live_voice.enabled` setting, off by default. It reuses the existing speech providers
 //! ([`crate::stt`], [`crate::tts`]) and adds no dependency.
 //!

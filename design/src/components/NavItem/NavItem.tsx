@@ -26,7 +26,7 @@ export type NavItemProps = {
   onSelect?: () => void;
 } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "onSelect">;
 
-/** One sidebar destination (D2). Renders a link with `href`, else a button. */
+/** One sidebar destination. Renders a link with `href`, else a button. */
 export function NavItem({ icon, label, active, collapsed, live, count, countLabel, disabled, href, onSelect, className, ...rest }: NavItemProps) {
   const classes = cx(
     "group flex h-31 items-center gap-10 rounded-md text-left transition-colors",

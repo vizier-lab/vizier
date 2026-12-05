@@ -33,7 +33,7 @@ type Props = {
 }
 
 /**
- * One project above Sessions (FR-005): its folder name and availability, then the caller's
+ * One project above Sessions: its folder name and availability, then the caller's
  * sessions always listed — the same rows as the Sessions groups, worktree chats at the top, five
  * of the rest until Show all — each with rename and delete on hover.
  */

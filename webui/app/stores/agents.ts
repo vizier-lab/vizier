@@ -20,7 +20,7 @@ type AgentStore = {
     creating: CreatingAgent[]
     health: Record<string, AgentHealth>
     setups: Record<string, SetupState>
-    /** The last few progress samples per starting agent, for the ETA (research R15). */
+    /** The last few progress samples per starting agent, for the ETA. */
     samples: Record<string, SetupSample[]>
     loaded: boolean
     refresh: () => Promise<void>

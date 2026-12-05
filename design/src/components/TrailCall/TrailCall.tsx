@@ -44,7 +44,7 @@ const DURATION: Record<TrailCallState, string> = {
 };
 
 /**
- * One model call on the trail spine (D51). Lookups read quieter: no result, no time. A call with
+ * One model call on the trail spine. Lookups read quieter: no result, no time. A call with
  * details is a disclosure, folded by default; the spine runs from its dot down to the next call
  * and stops there, so the last call has no line under it.
  */

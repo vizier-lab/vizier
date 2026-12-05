@@ -24,7 +24,7 @@ export type SelectProps<V extends string> = {
   className?: string;
 };
 
-/** A dropdown for short fixed lists (D14). Long or searchable lists use Picker. */
+/** A dropdown for short fixed lists. Long or searchable lists use Picker. */
 export function Select<V extends string>({
   label,
   "aria-label": ariaLabel,

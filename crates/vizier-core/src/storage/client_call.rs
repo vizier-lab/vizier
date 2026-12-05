@@ -1,4 +1,4 @@
-//! The outcome and saved state of client tool calls (`specs/019-client-tools` research R8).
+//! The outcome and saved state of client tool calls.
 //!
 //! A call's history entry is written once, when the call is made; everything that changes
 //! after that lives here, keyed by the entry's uid (which is the call id), and is filled
@@ -15,21 +15,18 @@ use crate::{
 pub trait ClientCallStorage {
     /// Record a call as `pending`, when it is made.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn open_client_call(&self, uid: &str, session: &VizierSession) -> Result<()>;
 
     /// Record how a call ended. Only a `pending` or `deferred` call changes, so a late write
     /// never overrides an outcome already recorded; returns whether this one applied.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn finish_client_call(&self, uid: &str, outcome: &ClientCallOutcome) -> Result<bool>;
 
     /// Replace the call's saved state, whatever its status.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn save_client_call_state(&self, uid: &str, state: &serde_json::Value) -> Result<()>;
 
     /// Startup sweep: a call cannot outlive the process awaiting it, so every `pending` one
@@ -43,10 +40,9 @@ pub trait ClientCallStorage {
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn interrupt_expired_client_calls(&self, agent_id: &str, below: u64) -> Result<usize>;
 
-    /// `pending → deferred`: the call waits for a client to reconnect (research R18).
+    /// `pending → deferred`: the call waits for a client to reconnect.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn defer_client_call(&self, uid: &str) -> Result<bool>;
 
     /// Take the claim on a deferred call: exactly one gateway delivers it at a time.

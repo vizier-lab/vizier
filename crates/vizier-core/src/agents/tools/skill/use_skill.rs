@@ -10,7 +10,7 @@ use crate::skill::scopes::{ScopedSkill, SkillScope};
 use super::scopes;
 
 /// Load a skill's instructions, from whichever scope holds it: the project's own skills first,
-/// then the agent's, then the global ones (`specs/041-project-coding-workspace` FR-036/FR-041).
+/// then the agent's, then the global ones.
 pub struct UseSkill {
     workspace: String,
 }

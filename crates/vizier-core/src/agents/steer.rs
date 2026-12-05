@@ -1,4 +1,4 @@
-//! Steering a running turn (`specs/062-steer-busy-turn`, contracts/steering.md).
+//! Steering a running turn.
 //!
 //! A person's message sent while their conversation's agent is running a turn waits in the
 //! session's queue. The queue is shared between the agent's loop (`agents/process.rs`), which
@@ -15,7 +15,7 @@ use crate::schema::{VizierRequest, VizierRequestContent, VizierSession};
 use crate::skill::invocation::{self, Parsed};
 use crate::transport::ResponseSender;
 
-/// What a waiting message may do (research R3).
+/// What a waiting message may do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     /// Enter the running turn at its next round boundary; run as its own turn if there is none.
@@ -33,7 +33,7 @@ pub struct Queued {
 }
 
 impl Queued {
-    /// A waiting request with its mode decided now, once (FR-011b). `mid_turn` is the engine's to
+    /// A waiting request with its mode decided now, once. `mid_turn` is the engine's to
     /// set, never a sender's.
     pub fn new(
         mut request: VizierRequest,
@@ -88,16 +88,16 @@ impl std::fmt::Debug for SteerInbox {
     }
 }
 
-/// Whether a request sent while its session is busy steers the running turn (research R3).
+/// Whether a request sent while its session is busy steers the running turn.
 /// Only a person's typed message in a conversation with people on it steers; the person can opt
 /// out with `queue`, and commands, skill invocations, voice messages, client events, answers,
-/// workers' messages and transient requests keep their place in the queue (FR-007, FR-008).
+/// workers' messages and transient requests keep their place in the queue.
 pub fn mode(request: &VizierRequest, session: &VizierSession) -> Mode {
     let VizierRequestContent::Chat(text) = &request.content else {
         return Mode::Queue;
     };
     // A spoken message waits for its own turn: its session speaks the reply that comes back on its
-    // own sender, and a steered message's sender only gets `Steered` (spec 055 FR-007).
+    // own sender, and a steered message's sender only gets `Steered`.
     if request.queue
         || request.spoken
         || request.transient

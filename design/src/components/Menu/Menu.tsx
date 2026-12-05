@@ -13,7 +13,7 @@ export type MenuProps = {
 const ITEM = '[role^="menuitem"]:not(:disabled)';
 
 /**
- * A floating list of actions (D21). ↑ ↓ move between items, Home/End jump;
+ * A floating list of actions. ↑ ↓ move between items, Home/End jump;
  * the caller positions it and closes it on Esc or an outside click.
  */
 export function Menu({ search, className, children, onKeyDown, "aria-label": label, ...rest }: MenuProps) {

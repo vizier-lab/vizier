@@ -1,4 +1,4 @@
-// The language-server panel's pure logic (spec 054): how the servers of a project group by
+// The language-server panel's pure logic: how the servers of a project group by
 // language, what the strip item shows, and how an override form reads and writes.
 import type { LspOverride, LspServer, LspSnapshot, LspView } from '../api/endpoints/projects'
 

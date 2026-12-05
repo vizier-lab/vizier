@@ -1,5 +1,5 @@
-//! The shipped catalogue sources (spec 068). Each is one file; [`standard`] is the one place
-//! their registration order is written (`contracts/catalogue-source.md` §2).
+//! The shipped catalogue sources. Each is one file; [`standard`] is the one place
+//! their registration order is written.
 
 use std::sync::Arc;
 

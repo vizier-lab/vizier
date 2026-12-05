@@ -1,4 +1,4 @@
-//! The notification inbox (`specs/029-webui-notifications/contracts/notification-api.md`):
+//! The notification inbox:
 //! list, count, read/unread and mark-all. Every handler resolves the caller's visible agents
 //! first, so a revoked agent's rows disappear on the next read and another agent's row is
 //! never returned.
@@ -41,13 +41,13 @@ pub fn notifications() -> Router<HTTPState> {
         .route("/{id}/read", put(set_read))
 }
 
-/// The live stream (`specs/051-realtime-notifications`), mounted at `/inbox`.
+/// The live stream, mounted at `/inbox`.
 pub fn inbox() -> Router<HTTPState> {
     Router::new().route("/stream", get(stream))
 }
 
 /// How often the server pings. There is no idle deadline: a push-only socket never sends a
-/// frame, so the chat socket's idle timeout would drop every quiet inbox (research R10).
+/// frame, so the chat socket's idle timeout would drop every quiet inbox.
 const PING_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[utoipa::path(

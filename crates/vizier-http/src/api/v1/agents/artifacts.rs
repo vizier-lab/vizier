@@ -1,4 +1,4 @@
-//! The artifact gallery API (`specs/035-add-artifacts`, contracts/artifacts-api.md).
+//! The artifact gallery API.
 //!
 //! Reads (list/detail/content/activity) need artifact **view**; delete needs **manage**. The
 //! checks are `vizier_core::service::artifacts`'; this module extracts, shapes responses and

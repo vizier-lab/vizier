@@ -32,7 +32,7 @@ export type SettingsNavProps = {
   showAdministration?: boolean;
 } & HTMLAttributes<HTMLElement>;
 
-/** The Settings rail (D6). */
+/** The Settings rail. */
 export function SettingsNav({ active, hrefFor, showAdministration = true, className, ...rest }: SettingsNavProps) {
   return (
     <nav aria-label="Settings" className={cx("flex h-full w-256 shrink-0 flex-col gap-4 bg-shell pr-12 pl-0 pt-12", className)} {...rest}>

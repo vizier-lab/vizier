@@ -54,7 +54,7 @@ fn default_ws_idle_timeout_secs() -> u64 {
 /// rather than token-denominated so the chunker stays synchronous and provider-agnostic — no
 /// tokenizer dependency. `target_size` is what the packer aims for, `min_size` is a constraint
 /// that overrides boundary preference, and `max_size` is a hard ceiling except where an
-/// indivisible block is permitted to overflow it (FR-002, FR-003, FR-004, FR-041).
+/// indivisible block is permitted to overflow it.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub struct ChunkLimits {
     #[serde(default = "default_chunk_target_size")]
@@ -90,18 +90,18 @@ impl Default for ChunkLimits {
 /// Size bounds for one memory document's **content** (specs/043-unify-core-and-memory,
 /// FR-016/FR-019/FR-022/FR-023). Both values are denominated in bytes of the markdown body
 /// only — never the serialised file, whose frontmatter carries titles, tags, links and
-/// timestamps the system rewrites (research Decision 2).
+/// timestamps the system rewrites.
 ///
 /// `content_cap` refuses a write; `warn_at` only warns, so a document may legitimately sit
 /// between them. Sits beside [`ChunkLimits`] so it rides the same per-agent config plumbing a
 /// memory write already receives.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub struct MemoryLimits {
-    /// Hard ceiling: content larger than this is refused, never truncated (FR-017).
+    /// Hard ceiling: content larger than this is refused, never truncated.
     #[serde(default = "default_content_cap")]
     pub content_cap: usize,
-    /// Soft limit: content larger than this still writes, and the result carries a warning
-    /// (FR-019). Values above `content_cap` are treated as `content_cap` (no warning band).
+    /// Soft limit: content larger than this still writes, and the result carries a warning.
+    /// Values above `content_cap` are treated as `content_cap` (no warning band).
     #[serde(default = "default_warn_at")]
     pub warn_at: usize,
 }
@@ -125,7 +125,7 @@ impl Default for MemoryLimits {
 
 impl MemoryLimits {
     /// The tighter pair the identity document is held to, because it is paid for on every
-    /// turn (FR-023). Selected by address, not by a second config field (data-model rule 8).
+    /// turn. Selected by address, not by a second config field (data-model rule 8).
     pub fn identity() -> Self {
         Self {
             content_cap: 4096,
@@ -156,12 +156,12 @@ impl MemoryLimits {
 pub struct VizierConfig {
     #[serde(skip)]
     pub workspace: String,
-    /// Removed in spec 015 (FR-028): providers are configured in Settings › Providers or
+    /// Removed in spec 015: providers are configured in Settings › Providers or
     /// through their environment variables. A leftover section is read only to warn about it.
     #[serde(default, skip_serializing)]
     pub providers: Option<serde_yaml::Value>,
     pub storage: StorageConfig,
-    /// Where file bytes live (spec 045); local workspace files unless configured.
+    /// Where file bytes live; local workspace files unless configured.
     #[serde(default)]
     pub objects: ObjectsConfig,
     pub channels: ChannelsConfig,
@@ -170,26 +170,26 @@ pub struct VizierConfig {
     /// The model catalogue's lazy refresh (spec 015, data-model §10).
     #[serde(default)]
     pub catalogue: CatalogueConfig,
-    /// Language servers for project chats (spec 054).
+    /// Language servers for project chats.
     #[serde(default)]
     pub lsp: LspConfig,
-    /// Subagents as temporary workers (spec 059).
+    /// Subagents as temporary workers.
     #[serde(default)]
     pub subagents: SubagentsConfig,
-    /// Triggers (spec 071).
+    /// Triggers.
     #[serde(default)]
     pub triggers: TriggersConfig,
     /// Trusted reverse proxy addresses or CIDRs for forwarded headers.
     #[serde(default)]
     pub trusted_proxies: Vec<String>,
     /// The public address people reach this instance at, e.g. `https://vizier.example.com`
-    /// (no trailing `/`). Read by the `/connect` link (spec 069); also kept for sign-in
+    /// (no trailing `/`). Read by the `/connect` link; also kept for sign-in
     /// redirects and push notifications. Checked by [`base_url::normalize`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
 }
 
-/// Subagents (`specs/059-subagent-workers`).
+/// Subagents.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 pub struct SubagentsConfig {
     /// How deep workers may hire workers. `1`: only the main agent spawns (a worker is at depth
@@ -210,7 +210,7 @@ impl Default for SubagentsConfig {
     }
 }
 
-/// Triggers (`specs/071-triggers` FR-025, FR-029, FR-048): the limits an operator may change.
+/// Triggers: the limits an operator may change.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
 #[serde(default)]
 pub struct TriggersConfig {
@@ -235,7 +235,7 @@ impl Default for TriggersConfig {
     }
 }
 
-/// Language servers in project chats (`specs/054-project-lsp`).
+/// Language servers in project chats.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct LspConfig {
     /// Most servers running at once, instance-wide. The least recently used one stops first.
@@ -332,7 +332,7 @@ impl VizierConfig {
 
         let mut ws = parent_path;
         ws.push(".vizier");
-        let _ = fs::create_dir_all(&ws)?;
+        fs::create_dir_all(&ws)?;
         config.vizier.workspace = ws.to_string_lossy().to_string();
 
         if let Ok(v) = std::env::var("VIZIER_TRUSTED_PROXIES") {
@@ -372,10 +372,10 @@ impl VizierConfig {
 
     pub fn save(&self, path: std::path::PathBuf, addition: String) -> Result<()> {
         if let Some(parent_dir) = path.parent() {
-            let _ = std::fs::create_dir_all(parent_dir)?;
+            std::fs::create_dir_all(parent_dir)?;
         }
 
-        let _ = fs::write(
+        fs::write(
             &path,
             format!(
                 "{}\n\n{addition}",

@@ -1,4 +1,4 @@
-//! The wait after an edit and the answer it produces (R6, `contracts/lsp-tools.md`).
+//! The wait after an edit and the answer it produces.
 //!
 //! The rule that matters: `current` is claimed only when an answer reflects *this* edit and the
 //! server reports no work in progress. Anything else is `pending`, which never means "clean".
@@ -14,9 +14,9 @@ use super::position::{Encoding, column_from_lsp, relative, uri_to_path};
 use super::server::{RequestError, Server};
 use super::sync::{Synced, SyncError};
 
-/// How long a write waits for the answer (FR-028).
+/// How long a write waits for the answer.
 pub const WAIT: Duration = Duration::from_secs(3);
-/// Progress that opens within this long of the save still counts as "running" (R6).
+/// Progress that opens within this long of the save still counts as "running".
 const PROGRESS_GRACE: Duration = Duration::from_millis(300);
 /// Other open documents asked about after a change, at most.
 const OTHER_FILES: usize = 20;
@@ -103,7 +103,7 @@ fn read_line(path: &Path, line0: usize) -> Option<String> {
 }
 
 /// Turn one document's raw diagnostics into items. `None` for a file outside `cwd` or under
-/// `.vizier/`, which is never reported (R11).
+/// `.vizier/`, which is never reported.
 pub fn items_of(
     cwd: &Path,
     uri: &str,
@@ -189,7 +189,7 @@ async fn pull(server: &Server, uri: &str, limit: Duration) -> Option<Vec<Value>>
     }
 }
 
-/// Sync the file the way an edit leaves it, wait up to [`WAIT`], and report (R6).
+/// Sync the file the way an edit leaves it, wait up to [`WAIT`], and report.
 pub async fn wait_after_write(
     server: &Arc<Server>,
     cwd: &Path,

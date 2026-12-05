@@ -1,9 +1,9 @@
 //! `ui_describe_elements` and `ui_examples`: the parts of the page guide an agent reads only when
-//! it needs them (`specs/063-html-generative-ui`). The `ui_render` guide keeps the page model, the
+//! it needs them. The `ui_render` guide keeps the page model, the
 //! rules, the look and the bridge, plus a one-line index of the elements and the examples; these
 //! two return the details, so a page pays for the elements it uses and nothing else.
 //!
-//! Both read markdown that ships with the binary (`assets/ui-kit/ELEMENTS.md`, `EXAMPLES.md`),
+//! Both read markdown that ships with the binary,
 //! split on its `### ` headings, and are offered exactly where `ui_render` is. A name that is not
 //! there is data in the result (`unknown`, `did_you_mean`), never an error.
 

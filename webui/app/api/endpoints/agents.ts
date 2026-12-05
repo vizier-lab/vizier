@@ -93,10 +93,10 @@ export type AgentDetail = {
     tts_settings?: Record<string, unknown> | null
     stt: boolean
     stt_settings?: Record<string, unknown> | null
-    /** On only when the agent's own switch is on and it has both a recogniser and a voice
-     * (spec 055 FR-004). */
+    /** On only when the agent's own switch is on and it has both a recogniser and a voice.
+     * */
     live_voice?: boolean
-    /** Which half is missing when `live_voice` is false (spec 055 FR-004). Absent on a server
+    /** Which half is missing when `live_voice` is false. Absent on a server
      * older than the field, and `null` when the switch is off or nothing is missing — so it is
      * never a readiness signal: read `live_voice` for that. */
     live_voice_missing?: 'recognizer' | 'voice' | null
@@ -145,7 +145,7 @@ export type AgentInput = {
         image_gen?: boolean
         image_gen_settings?: Record<string, unknown> | null
         /**
-         * The live conversation's own switch (spec 055 T041). Absent means "leave it as it is" —
+         * The live conversation's own switch. Absent means "leave it as it is" —
          * the server keeps what is stored — so a page that never showed the switch cannot end a
          * session by saving.
          */

@@ -46,9 +46,9 @@ pub struct BuiltinProvider {
     pub default_base_url: Option<&'static str>,
     /// The catalogue provider whose models this entry serves, when it is the same list under a
     /// second identity. The SSO Bedrock provider is the only one today: it answers with
-    /// `amazon-bedrock`'s models rather than duplicating them (spec 044, FR-030, research D2).
+    /// `amazon-bedrock`'s models rather than duplicating them.
     pub model_source: Option<ProviderId>,
-    /// How its usage is priced before any source is asked (spec 068, research R7).
+    /// How its usage is priced before any source is asked.
     pub billing: Billing,
 }
 
@@ -145,9 +145,9 @@ pub fn builtin(id: &ProviderId) -> Option<&'static BuiltinProvider> {
     builtins().iter().find(|b| &b.id == id)
 }
 
-/// The SSO identity of [`ProviderId::AMAZON_BEDROCK`] (spec 044, FR-001): the same models under a
+/// The SSO identity of [`ProviderId::AMAZON_BEDROCK`]: the same models under a
 /// second id, reached with an IAM Identity Center sign-in instead of an access key pair. Its
-/// `model_source` is what makes the catalogue answer with `amazon-bedrock`'s list (FR-030).
+/// `model_source` is what makes the catalogue answer with `amazon-bedrock`'s list.
 pub fn sso_bedrock() -> BuiltinProvider {
     use CredentialField::*;
     BuiltinProvider {

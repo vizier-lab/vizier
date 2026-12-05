@@ -34,27 +34,27 @@ use crate::{
 ///
 /// A message starts a fresh background chain, so the depth is never the client's to set. Its time is
 /// the server's clock on receipt, on every channel: a client's own value would misorder history and
-/// move the cutoff it is compared with (`specs/052-unify-local-timezone`). The field stays required
+/// move the cutoff it is compared with. The field stays required
 /// on input so existing clients keep working.
 fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest) {
     request.background_depth = 0;
     request.timestamp = vizier_core::time::now();
-    // Only a running turn's round boundary marks a message as read mid-turn (spec 062 R5).
+    // Only a running turn's round boundary marks a message as read mid-turn.
     request.mid_turn = false;
-    // Only a consultation request carries a chain of consulting agents (spec 064 D8).
+    // Only a consultation request carries a chain of consulting agents.
     request.consultation_chain.clear();
-    // Only the trigger service starts a trigger run (spec 071).
+    // Only the trigger service starts a trigger run.
     request.trigger = None;
     request.scheduled_task = None;
-    // Only a live voice session marks a message as spoken (spec 055 FR-011); a typed one never is.
+    // Only a live voice session marks a message as spoken; a typed one never is.
     request.spoken = false;
-    // Only a platform reader says whether a sender is proven (spec 069).
+    // Only a platform reader says whether a sender is proven.
     request.verified = None;
-    // Only an app's chat route says a message came from its page (spec 072).
+    // Only an app's chat route says a message came from its page.
     request.app_origin = None;
 }
 
-/// Whether this caller owns that call (T110, FR-063).
+/// Whether this caller owns that call.
 ///
 /// The name alone is not enough: every API key presents an empty username, so two different keys —
 /// of one person or of two — would look like the same owner and could interrupt and end each
@@ -70,7 +70,7 @@ fn owns_session(
             == principal.method.key_id().map(str::to_string)
 }
 
-/// Whether the key behind this caller has passed its expiry (T110, FR-063).
+/// Whether the key behind this caller has passed its expiry.
 ///
 /// Only an API key can lapse; a person's session has no expiry to pass.
 fn key_lapsed(principal: &vizier_core::auth::Principal) -> bool {
@@ -79,6 +79,1203 @@ fn key_lapsed(principal: &vizier_core::auth::Principal) -> bool {
             expires_at.is_some_and(|at| at <= vizier_core::time::now())
         }
         _ => false,
+    }
+}
+
+pub struct TopicConnection {
+    session: VizierSession,
+    /// The caller and the service layer, kept so every inbound turn re-checks the project
+    /// permission (spec 040 FR-018: revocation applies to the next turn, not the next socket).
+    principal: Principal,
+    services: vizier_core::service::Services,
+    transport: VizierTransport,
+    storage: Arc<vizier_core::storage::VizierStorage>,
+    limits: ClientLimits,
+    connection: Arc<ClientConnection>,
+    /// Where this process finds the socket a request names; the binding holds only its id.
+    connections: vizier_core::agents::client::ClientConnections,
+    /// The shared question service: a submission is validated
+    /// and claimed through it before a turn is queued.
+    questions: Arc<vizier_core::questions::Questions>,
+    client_rx: Option<mpsc::Receiver<serde_json::Value>>,
+    events: Option<broadcast::Receiver<SessionEvent>>,
+    out: flume::Sender<serde_json::Value>,
+    /// This socket's answer to the conversation's page checks (spec 063, contracts/
+    /// verify-protocol.md): subscribed while the socket is open, on WebUI, project and app chats.
+    verifier: Option<vizier_core::ui_pages::verify::VerifyResponder>,
+    /// On an app conversation: the app service, and this tab counted as watching.
+    app: Option<AppSocket>,
+}
+
+struct AppSocket {
+    apps: vizier_core::apps::Apps,
+    app_id: String,
+    _view: vizier_core::apps::ViewGuard,
+}
+
+impl AppSocket {
+    /// The page tools of the running version, while `agent_id` drives the app.
+    async fn page_tools(&self, agent_id: &str) -> Vec<vizier_core::apps::manifest::PageTool> {
+        let Ok(Some(app)) = self.apps.get(&self.app_id).await else {
+            return vec![];
+        };
+        if app.driver_agent_id.as_deref() != Some(agent_id) {
+            return vec![];
+        }
+        match self.apps.manifest(&app, app.current_version).await {
+            Ok(Some(manifest)) => manifest.tools,
+            _ => vec![],
+        }
+    }
+}
+
+/// The engine-to-client half of a [`TopicConnection`]; `run` ends when `out` is dropped.
+pub struct TopicOutbound {
+    session: VizierSession,
+    transport: VizierTransport,
+    storage: Arc<vizier_core::storage::VizierStorage>,
+    limits: ClientLimits,
+    connection: Arc<ClientConnection>,
+    client_rx: mpsc::Receiver<serde_json::Value>,
+    events: broadcast::Receiver<SessionEvent>,
+    out: flume::Sender<serde_json::Value>,
+    /// What happens to the app of an app conversation, relayed to this tab.
+    app_events: Option<(String, broadcast::Receiver<AppEvent>)>,
+}
+
+/// The next event of this socket's app; never resolves for a socket without one.
+async fn next_app_event(
+    events: &mut Option<(String, broadcast::Receiver<AppEvent>)>,
+) -> Option<serde_json::Value> {
+    let Some((app_id, receiver)) = events else {
+        return std::future::pending().await;
+    };
+    loop {
+        match receiver.recv().await {
+            Ok(event) if event.app_id() == app_id.as_str() => return Some(app_frame(event)),
+            Ok(_) => {}
+            // The tab reloads its data on any change, so a missed one is made up by the next.
+            Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                tracing::warn!(app_id = %app_id, "an app socket lagged, {skipped} event(s) dropped");
+            }
+            Err(broadcast::error::RecvError::Closed) => return None,
+        }
+    }
+}
+
+/// An app event as the socket writes it.
+fn app_frame(event: AppEvent) -> serde_json::Value {
+    match event {
+        AppEvent::DataChanged { app_id, tables } => {
+            serde_json::json!({ "app_data_changed": { "app_id": app_id, "tables": tables } })
+        }
+        AppEvent::VersionSaved { app_id, version } => {
+            serde_json::json!({ "app_version_saved": { "app_id": app_id, "version": version } })
+        }
+        AppEvent::DriverChanged { app_id, driver } => {
+            serde_json::json!({ "app_driver_changed": { "app_id": app_id, "driver": driver } })
+        }
+        AppEvent::BadgeChanged { app_id, badge } => {
+            serde_json::json!({ "app_badge": { "app_id": app_id, "badge": badge } })
+        }
+        AppEvent::LockChanged { app_id, locked } => {
+            serde_json::json!({ "app_lock": { "app_id": app_id, "locked": locked } })
+        }
+        AppEvent::DetailsChanged { app_id } => {
+            serde_json::json!({ "app_changed": { "app_id": app_id } })
+        }
+        AppEvent::Removed { app_id } => {
+            serde_json::json!({ "app_removed": { "app_id": app_id } })
+        }
+    }
+}
+
+/// At most ten relative, non-empty mention paths of at most 1,024 bytes each.
+fn validate_mentions(mentions: &[String]) -> Result<(), String> {
+    if mentions.len() > 10 {
+        return Err("at most 10 files can be mentioned in one message".into());
+    }
+    for mention in mentions {
+        if mention.trim().is_empty() {
+            return Err("a mention cannot be empty".into());
+        }
+        if mention.len() > 1024 {
+            return Err("a mention path is too long".into());
+        }
+        if std::path::Path::new(mention).is_absolute() {
+            return Err(format!("mention {mention:?} must be relative to the project folder"));
+        }
+    }
+    Ok(())
+}
+
+impl TopicConnection {
+    pub async fn open(
+        state: &HTTPState,
+        principal: &Principal,
+        agent_id: &str,
+        channel_id: &str,
+        topic_id: &str,
+        out: flume::Sender<serde_json::Value>,
+    ) -> Result<Self, ServiceError> {
+        let services = vizier_core::service::Services::new(state.deps.clone());
+        vizier_core::service::topics::authorize_topic(&services, principal, agent_id, channel_id)
+            .await?;
+
+        let session = VizierSession(
+            agent_id.to_string(),
+            VizierChannelId::from_web(&principal.username, channel_id),
+            Some(topic_id.to_string()),
+        );
+        let limits = ClientLimits {
+            events: state.client_events.clone(),
+            state_saves: state.client_state_saves.clone(),
+        };
+        // The client tool calls' frames, as JSON values: the engine has no socket types.
+        let (client_tx, client_rx) = mpsc::channel::<serde_json::Value>(64);
+        // This connection's end of the client tool calls made to it. Closed with the
+        // connection, which fails every call still waiting on it with `client_disconnected`.
+        let connection = ClientConnection::new(client_tx);
+
+        // Calls deferred while no client was here are this connection's to deliver first.
+        spawn_delivery(&state.storage, &state.transport, &session, &connection, None);
+
+        // A dialog still open survives a reload or a second tab: the asks are replayed from
+        // storage, so nothing about a live ask is held only in the process that asked.
+        if let Ok(asks) = vizier_core::storage::question::SensitiveAskStorage::sensitive_asks(
+            &*state.storage,
+            &session,
+            vizier_core::questions::model::AskState::Open,
+        )
+        .await
+        {
+            for ask in asks {
+                state
+                    .transport
+                    .publish_session_event(vizier_core::transport::SessionEvent {
+                        session: session.clone(),
+                        frame: vizier_core::transport::SessionFrame::SensitiveAsk(ask),
+                    });
+            }
+        }
+
+        // Background job changes, reactions, and the frames of every turn on this session: the
+        // ones a background report woke and the ones a person started from any connection,
+        // this one included. A turn's frames are published only there, so nothing arrives twice.
+        let events = state.transport.subscribe_session_events();
+
+        let app = match (session.1.app_id(), &state.deps.apps) {
+            (Some(app_id), Some(apps)) => Some(AppSocket {
+                apps: apps.clone(),
+                app_id: app_id.to_string(),
+                _view: apps.view(&session, &connection),
+            }),
+            _ => None,
+        };
+
+        // A check is sent to this socket only (the bus request reached it), never published.
+        let verifier = {
+            let out = out.clone();
+            vizier_core::ui_pages::verify::VerifyResponder::start(&state.transport, &session, move |frame| {
+                out.try_send(frame).is_ok()
+            })
+            .await
+        };
+
+        Ok(Self {
+            session,
+            principal: principal.clone(),
+            services,
+            transport: state.transport.clone(),
+            storage: state.storage.clone(),
+            limits,
+            connection,
+            connections: state.deps.client_connections.clone(),
+            questions: state.deps.questions.clone(),
+            client_rx: Some(client_rx),
+            events: Some(events),
+            out,
+            verifier,
+            app,
+        })
+    }
+
+    /// Takes the outbound half; call once, then drive `run()` next to `handle_inbound`.
+    pub fn outbound(&mut self) -> Option<TopicOutbound> {
+        Some(TopicOutbound {
+            session: self.session.clone(),
+            transport: self.transport.clone(),
+            storage: self.storage.clone(),
+            limits: self.limits.clone(),
+            connection: self.connection.clone(),
+            client_rx: self.client_rx.take()?,
+            events: self.events.take()?,
+            out: self.out.clone(),
+            app_events: self.app.as_ref().map(|app| {
+                (app.app_id.clone(), self.transport.subscribe_app_events())
+            }),
+        })
+    }
+
+    pub fn close(&self) {
+        self.connection.close();
+        self.connections.remove(&self.connection.id);
+        if let Some(verifier) = &self.verifier {
+            verifier.close();
+        }
+    }
+
+    /// One live voice action.
+    ///
+    /// Everything here is authorised exactly like a chat message on the same socket: the session
+    /// belongs to the principal that started it, and everybody else is told it is active rather
+    /// than being allowed to end it.
+    pub async fn handle_live_voice(&self, key: &str, frame: serde_json::Value) {
+        use vizier_core::live_voice::frame::{ClientAction, EndReason, LiveVoiceControl, SessionState};
+
+        let Some(action) = ClientAction::parse(key, &frame) else {
+            self.send_live_voice(LiveVoiceControl::Error {
+                kind: EndReason::ProviderFailed,
+                message: "the frame did not match the live voice contract".into(),
+            });
+            return;
+        };
+        let sessions = self.services.deps().live_voice.clone();
+
+        // Every action but `start` needs the session the caller owns.
+        // Who owns this call. The name alone is not enough: every API key presents an empty
+        // username, so two different keys — of the same person or of two people — would look like
+        // the same owner and could interrupt and end each other's session in a shared conversation.
+        // The key id is what separates them, and a person signed in normally has none, so their
+        // session and a key's session can never be confused either way round.
+        let owned = |session: &vizier_core::live_voice::LiveVoiceSession| {
+            owns_session(session, &self.principal)
+        };
+
+        // T110/FR-063: a key past its expiry ends the call it opened. The door already refuses an
+        // expired key — the storage lookup filters them — so what is left is a session opened while
+        // the key was valid and still running when it lapses. Checked when a frame arrives rather
+        // than by a timer, so the call ends at the next frame rather than on the exact second: the
+        // alternative is a timer per session for a rare event, and a client that has gone quiet is
+        // not talking to anyone anyway.
+        if key_lapsed(&self.principal)
+            && let Some(session) = sessions.get(&self.session).filter(|s| owned(s))
+                && session.key_origin().is_some() {
+                    // The same ending the revoke hook uses (T110 round 1): `end_one` cancels the
+                    // running turn before it stops the session. Twice now this path has been the
+                    // one that forgot a step, so it no longer steps at all — it calls the one
+                    // function both endings share.
+                    sessions.end_one(&self.session, &session, EndReason::KeyExpired).await;
+                }
+
+        match action {
+            ClientAction::Start(start) => {
+                // FR-064, first: a key that no longer exists may not start anything.
+                //
+                // `key_lapsed` above reads the principal, and the principal is stamped once when
+                // the socket opens - so a key revoked while this socket stayed open still looks
+                // like a caller here. Without this, revoke then start on the same socket builds a new
+                // call out of a credential that is gone.
+                //
+                // Checked in the `start` arm and not per frame: `key_lapsed` runs on every audio
+                // frame (one every 20 ms) and a storage read there would put the database in the
+                // audio path. A running call whose key is revoked already has its own path -
+                // `end_owned_by_key`, from `delete_api_key`.
+                //
+                // A failed lookup refuses: an unreadable key list is not proof the key is there.
+                if let vizier_core::auth::AuthMethod::ApiKey {
+                    key_id: Some(key_id),
+                    ..
+                } = &self.principal.method
+                {
+                    let still_there = self
+                        .storage
+                        .list_api_keys(&self.principal.user_id)
+                        .await
+                        .map(|keys| keys.iter().any(|key| &key.id == key_id))
+                        .unwrap_or(false);
+                    if !still_there {
+                        // The reason the scoped-key refusal uses: what is gone is the permission,
+                        // not the provider.
+                        self.send_live_voice(LiveVoiceControl::Error {
+                            kind: EndReason::PermissionWithdrawn,
+                            message: "this key is no longer valid, so it cannot start a call"
+                                .into(),
+                        });
+                        return;
+                    }
+                }
+                // T102: the audio description is asked for, not assumed. This runs before the
+                // registry is read or written and before any state changes, so a client asking for
+                // a carrier this release does not speak leaves nothing behind — no session, no
+                // half-open microphone, no state word.
+                //
+                // The kind is `ProviderFailed` for consistency with the other refusals in this
+                // file, all of which are contract violations. It is a poor name for this one; a
+                // dedicated `unsupported_audio` variant is the honest fix and is not added here
+                // without the Lead's word.
+                let description = start.description();
+                if let Err(reason) = description.check() {
+                    self.send_live_voice(LiveVoiceControl::Error {
+                        kind: EndReason::UnsupportedAudio,
+                        message: reason,
+                    });
+                    return;
+                }
+                if let Some(existing) = sessions.get(&self.session) {
+                    if owned(&existing) && !existing.is_stopped() {
+                        // Idempotent: the same person pressing start on a reconnected socket
+                        // re-binds the lane, which is what keeps the session from going silent.
+                        existing.rebind(self.connection.clone());
+                        existing.set_state(SessionState::Listening);
+                        return;
+                    }
+                    self.send_live_voice(LiveVoiceControl::Error {
+                        kind: EndReason::ProviderFailed,
+                        message: "a live voice session is already active on this conversation".into(),
+                    });
+                    return;
+                }
+
+                let config = match self.services.deps().storage.get_agent(&self.session.0).await {
+                    Ok(Some(config)) => config,
+                    _ => {
+                        self.send_live_voice(LiveVoiceControl::Error {
+                            kind: EndReason::AgentChanged,
+                            message: "the agent is not available".into(),
+                        });
+                        return;
+                    }
+                };
+                if !vizier_core::service::agents::live_voice_available(&config) {
+                    // FR-041: an agent that cannot both hear and speak holds no call; the frame is
+                    // ignored and the socket stays open.
+                    return;
+                }
+                let settings = config.tools.live_voice.settings.clone();
+                // A call hears and speaks through the agent's own Speech-to-Text and
+                // Text-to-Speech settings, and logs which ones it runs with.
+                let stt = config.tools.stt.settings.clone();
+                let tts = config.tools.tts.settings.clone();
+                tracing::info!(
+                    agent_id = %self.session.0,
+                    stt_provider = ?stt.provider,
+                    stt_model = stt.model.as_deref().unwrap_or("-"),
+                    tts_provider = ?tts.provider,
+                    tts_model = tts.model.as_deref().unwrap_or("-"),
+                    tts_voice = tts.voice.as_deref().unwrap_or("-"),
+                    "live voice engines chosen for this call"
+                );
+                let engines = match vizier_core::live_voice::CascadeEngines::new(
+                    &stt,
+                    &tts,
+                    self.services.deps(),
+                    &self.services.deps().config.workspace,
+                    &self.session.0,
+                )
+                .await
+                {
+                    Ok(engines) => std::sync::Arc::new(engines)
+                        as std::sync::Arc<dyn vizier_core::live_voice::LiveVoiceEngines>,
+                    Err(e) => {
+                        self.send_live_voice(LiveVoiceControl::Error {
+                            kind: EndReason::ProviderFailed,
+                            message: format!("the speech providers could not start: {e}"),
+                        });
+                        return;
+                    }
+                };
+                // T095-T097: one call per person, across conversations. Starting here
+                // moves the one that is running elsewhere instead of leaving two behind. This runs
+                // after the engines are ready, so a start that cannot begin does not kill a call
+                // that is already working.
+                if let Some(previous) = sessions
+                    .move_owned_elsewhere(
+                        &self.session,
+                        &self.principal.username,
+                        self.principal.method.key_id(),
+                    )
+                    .await
+                {
+                    debug_assert_eq!(previous.state(), SessionState::Ended);
+                }
+                let language = stt.language.clone();
+                let session = sessions
+                    .start(self.session.clone(), || {
+                        vizier_core::live_voice::LiveVoiceSession::new(
+                            self.session.clone(),
+                            self.principal.username.clone(),
+                            language,
+                            settings,
+                            self.connection.clone(),
+                            self.transport.clone(),
+                        )
+                    })
+                    .unwrap_or_else(|existing| existing);
+                session.set_engines(engines);
+                session.set_storage(self.storage.clone());
+                session.set_description(description);
+                // T110: remember which key opened this call, so revoking or lapsing it can end the
+                // call later. `None` for a person signed in through the WebUI or the desktop app.
+                session.set_key_origin(match &self.principal.method {
+                    vizier_core::auth::AuthMethod::ApiKey { key_id, expires_at, .. } => {
+                        Some(vizier_core::live_voice::KeyOrigin {
+                            key_id: key_id.clone().unwrap_or_default(),
+                            expires_at: *expires_at,
+                        })
+                    }
+                    _ => None,
+                });
+                session.set_state(SessionState::Listening);
+            }
+            ClientAction::Audio(audio) => {
+                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
+                    return;
+                };
+                // T015: a little over one chunk (~6.3 KB of base64) is the most a frame may carry.
+                // Anything larger is refused outright rather than buffered, so a client cannot make
+                // the server hold an unbounded utterance one frame at a time.
+                // T102: a chunk that is not in the description the session declared is refused
+                // rather than decoded as if it were. One bad frame is not a reason to take the
+                // microphone away, so the session stays exactly as it was — listening.
+                if let Err(reason) = session.description().accepts(audio.sample_rate, &audio.format)
+                {
+                    self.send_live_voice(LiveVoiceControl::Error {
+                        kind: EndReason::UnsupportedAudio,
+                        message: reason,
+                    });
+                    return;
+                }
+                if audio.base64.len() > vizier_core::live_voice::MAX_AUDIO_FRAME_BASE64 {
+                    self.send_live_voice(LiveVoiceControl::Error {
+                        kind: EndReason::ProviderFailed,
+                        message: "an audio chunk was larger than one chunk of the contract".into(),
+                    });
+                    return;
+                }
+                let pcm = match base64::Engine::decode(
+                    &base64::engine::general_purpose::STANDARD,
+                    &audio.base64,
+                ) {
+                    Ok(pcm) => pcm,
+                    Err(_) => return,
+                };
+                // The cap closes the utterance the way a spoken end would: the same decision runs,
+                // so a long answer cannot leave the session capturing forever.
+                if session.push_audio(&audio.utterance_id, &pcm) == Some(true)
+                    && let vizier_core::live_voice::UtteranceOutcome::Speak(utterance) = session.close_utterance(&audio.utterance_id).await {
+                        self.drive_utterance(session, utterance).await;
+                    }
+            }
+            ClientAction::UtteranceEnd(end) => {
+                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
+                    return;
+                };
+                // The end of the utterance is the interruption (C8, FR-019): the reply stops and
+                // its turn is cancelled only now, because while the person speaks the agent is
+                // meant to keep speaking. A burst too short to be a word cancels nothing
+                // — that decision lives in the session, not here.
+                match session.close_utterance(&end.utterance_id).await {
+                    vizier_core::live_voice::UtteranceOutcome::Unknown => {}
+                    vizier_core::live_voice::UtteranceOutcome::TooShort => {
+                        self.send_live_voice(LiveVoiceControl::Transcript {
+                            utterance_id: end.utterance_id.clone(),
+                            text: String::new(),
+                            submitted: false,
+                        });
+                    }
+                    vizier_core::live_voice::UtteranceOutcome::Speak(utterance) => {
+                        self.drive_utterance(session, utterance).await;
+                    }
+                }
+            }
+            ClientAction::SpeechStart(start) => {
+                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
+                    return;
+                };
+                // The start of speech interrupts nothing (C8): it opens the utterance the audio
+                // that follows belongs to, and the agent keeps talking. The interruption happens
+                // when this utterance ends, in the arm above.
+                session.open_utterance(&start.utterance_id);
+            }
+            ClientAction::Interrupt(interrupt) => {
+                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
+                    return;
+                };
+                // C7 deferred the interrupt *control* to the backlog, so a `button` reason is a
+                // client that has not caught up: it is treated exactly like the spoken
+                // interruption rather than as a third behaviour. `typed` remains, for a surface
+                // that still has a text field: it stops the audio and the session stays live.
+                // With nothing running either costs nothing.
+                let reason = match interrupt.reason {
+                    Some(vizier_core::live_voice::InterruptReason::Typed) => {
+                        vizier_core::live_voice::InterruptReason::Typed
+                    }
+                    _ => vizier_core::live_voice::InterruptReason::BargeIn,
+                };
+                session.abort_turn(reason).await;
+            }
+            ClientAction::Stop => {
+                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
+                    return;
+                };
+                session.end(EndReason::PressedAgain);
+                sessions.remove(&self.session, &session);
+            }
+        }
+    }
+
+    /// Recognise one closed utterance and, if it said anything, drive a spoken turn.
+    async fn drive_utterance(
+        &self,
+        session: std::sync::Arc<vizier_core::live_voice::LiveVoiceSession>,
+        utterance: vizier_core::live_voice::Utterance,
+    ) {
+        use vizier_core::live_voice::frame::{EndReason, LiveVoiceControl};
+
+        // The moment the person finished: what the message is stamped with.
+        let said_at = vizier_core::time::now();
+        if utterance.too_short() {
+            // FR-024: the audio stopped, nothing is submitted, the session listens again.
+            self.send_live_voice(LiveVoiceControl::Transcript {
+                utterance_id: utterance.id.clone(),
+                text: String::new(),
+                submitted: false,
+            });
+            return;
+        }
+        let Some(engines) = session.engines() else {
+            return;
+        };
+        // What was said is kept and shown at once, as a voice message, before recognition has an
+        // answer: the tab draws the recording now and the transcript when it arrives.
+        let audio = match self
+            .transport
+            .send_file_upload(utterance.filename(), utterance.wav())
+            .await
+        {
+            Ok(record) => {
+                self.send_live_voice(LiveVoiceControl::Heard {
+                    utterance_id: utterance.id.clone(),
+                    filename: utterance.filename(),
+                    url: record.url.clone(),
+                });
+                Some(vizier_core::schema::VizierAttachment {
+                    filename: utterance.filename(),
+                    content: vizier_core::schema::VizierAttachmentContent::Local(record.url),
+                })
+            }
+            Err(e) => {
+                // Not kept: the turn still runs, as text.
+                tracing::warn!("live voice utterance audio upload failed: {e}");
+                None
+            }
+        };
+        // The utterance is recorded in the call's conversation.
+        let scope =
+            vizier_core::agents::agent::model::usage::UsageScope::media(Some(session.session.clone()));
+        let text = match vizier_core::agents::agent::model::usage::MEDIA_SCOPE
+            .scope(
+                scope,
+                engines.transcribe(
+                    &utterance.wav(),
+                    &utterance.filename(),
+                    session.language().as_deref(),
+                ),
+            )
+            .await
+        {
+            Ok(text) => text,
+            Err(e) => {
+                self.send_live_voice(LiveVoiceControl::Error {
+                    kind: EndReason::ProviderFailed,
+                    message: format!("recognition failed: {e}"),
+                });
+                return;
+            }
+        };
+        if text.is_empty() {
+            // FR-031: told, nothing submitted, listening again.
+            self.send_live_voice(LiveVoiceControl::Error {
+                kind: EndReason::Unintelligible,
+                message: "that was not intelligible; say it again".into(),
+            });
+            return;
+        }
+        self.send_live_voice(LiveVoiceControl::Transcript {
+            utterance_id: utterance.id.clone(),
+            text: text.clone(),
+            submitted: true,
+        });
+        let engines = engines.clone();
+        tokio::spawn(async move { session.run_turn_with(engines, text, audio, Some(said_at)).await });
+    }
+
+    /// Control frames go to this socket straight away (they are also on the broadcast, which is
+    /// how the other tabs learn about the session).
+    fn send_live_voice(&self, control: vizier_core::live_voice::LiveVoiceControl) {
+        let json = serde_json::json!({ "live_voice": control });
+        if let Err(e) = self.out.try_send(json) {
+            tracing::debug!("live voice control frame not queued: {e}");
+        }
+    }
+
+    pub async fn handle_inbound(&self, frame: serde_json::Value) {
+        let send_frame = |frame: serde_json::Value| {
+            let out = self.out.clone();
+            async move {
+                let _ = out.send_async(frame).await;
+            }
+        };
+
+        // Live voice takes its own branch **before** the frame is stringified below: an audio
+        // chunk is 4.3 KB and arrives ten times a second, and copying it once more per chunk on
+        // the way in is a cost with nothing to show for it.
+        if let Some(key) = vizier_core::live_voice::frame::client_key(&frame) {
+            self.handle_live_voice(key, frame).await;
+            return;
+        }
+        // A scoped key reaches this socket only for live voice (FR-062, `scoped_key_may_reach`):
+        // anything else it sends is refused, so it cannot type to the agent.
+        if matches!(
+            self.principal.method,
+            vizier_core::auth::AuthMethod::ApiKey { scoped: true, .. }
+        ) {
+            send_frame(client_error(
+                "live_voice_only",
+                None,
+                "this key may only be used for live voice",
+            ))
+            .await;
+            return;
+        }
+
+        {
+                        let text_str = frame.to_string();
+                        let frame = Some(frame);
+                        let client_frame = |key: &str| frame.as_ref().and_then(|f| f.get(key)).filter(|p| p.is_object());
+
+                        if let Some(payload) = client_frame("sensitive_input_answer") {
+                            let ask_id = payload.get("ask_id").and_then(|v| v.as_str()).unwrap_or_default();
+                            let reply = if payload.get("decline").and_then(|v| v.as_bool()) == Some(true) {
+                                Some(vizier_core::questions::AskReply::Declined)
+                            } else {
+                                match payload.get("value").and_then(|v| v.as_str()) {
+                                    // Never trimmed or normalised: the value is what the person
+                                    // typed. Only emptiness is refused.
+                                    Some(value) if value.trim().is_empty() => {
+                                        send_frame(client_error(
+                                            "sensitive_value_empty",
+                                            None,
+                                            "a value is required; dismiss the dialog to decline",
+                                        ))
+                                        .await;
+                                        return;
+                                    }
+                                    Some(value) if value.len() > vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES => {
+                                        send_frame(client_error(
+                                            "sensitive_value_too_large",
+                                            None,
+                                            format!(
+                                                "the value is {} bytes; the limit is {}",
+                                                value.len(),
+                                                vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES
+                                            ),
+                                        ))
+                                        .await;
+                                        return;
+                                    }
+                                    Some(value) => Some(vizier_core::questions::AskReply::Value(value.to_string())),
+                                    None => None,
+                                }
+                            };
+                            // Only an ask open in *this* conversation can be answered from this socket: an
+                            // id from another conversation reads as not open (contract §4).
+                            let here = self
+                                .questions
+                                .open_asks(&self.session)
+                                .iter()
+                                .any(|open| open == ask_id);
+                            let answered = here
+                                && reply.is_some_and(|reply| self.questions.answer(ask_id, reply));
+                            if !answered {
+                                send_frame(client_error(
+                                    "sensitive_ask_not_open",
+                                    Some(ask_id),
+                                    "this dialog is no longer open",
+                                ))
+                                .await;
+                            }
+                        } else if let Some(payload) = client_frame("ui_verify_report") {
+                            // A report for no check waiting on this socket is ignored (contract).
+                            if let Some(verifier) = &self.verifier {
+                                verifier.report(payload);
+                            }
+                        } else if let Some(payload) = client_frame("ui_page_state") {
+                            // An app's own page saves its state in the app.
+                            let saved = match &self.app {
+                                Some(app) if payload.get("page_id").and_then(|id| id.as_str()) == Some(app.app_id.as_str()) => {
+                                    app_page_state(&app.apps, &self.transport, &self.session, &self.limits, payload).await
+                                }
+                                _ => ui_page_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await,
+                            };
+                            if let Err(error) = saved {
+                                send_frame(error).await;
+                            }
+                        } else if let Some(payload) = client_frame("client_tool_result") {
+                            if let Err(error) = client_tool_result(&self.connection, payload) {
+                                send_frame(error).await;
+                            }
+                        } else if let Some(payload) = client_frame("client_call_state") {
+                            if let Err(error) = client_call_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await {
+                                send_frame(error).await;
+                            }
+                        } else if let Ok(reaction_msg) = serde_json::from_value::<WebSocketReactionMessage>(frame.clone().unwrap_or_default()) {
+                            let payload = reaction_msg.reaction;
+                            if let Err(message) = webui_reaction(&self.storage, &self.transport, &self.session, &payload).await {
+                                let frame = serde_json::json!({
+                                    "reaction_error": { "message_uid": payload.message_uid, "message": message }
+                                });
+                                send_frame(frame).await;
+                            }
+                        } else if let Ok(request) = serde_json::from_value::<VizierRequest>(frame.clone().unwrap_or_default()) {
+                            // Every refusal from here on refuses this message, and names it by the time
+                            // its sender gave it, so the sender can say it was not sent.
+                            let sent_at = frame.as_ref().and_then(|f| f.get("timestamp")).cloned().unwrap_or_default();
+                            let refuse = |mut error: serde_json::Value| {
+                                error["client_error"]["request_timestamp"] = sent_at.clone();
+                                send_frame(error)
+                            };
+                            let mut request = request.clone();
+                            // A person's message starts a fresh chain; the depth is never
+                            // the client's to set.
+                            stamp_on_receipt(&mut request);
+                            let Some(channel_id) = self.session.1.web_channel_id() else {
+                                if request.model_override.is_some() {
+                                    refuse(client_error(
+                                        "model_override_unsupported",
+                                        None,
+                                        "model override is supported only for WebUI chat channels",
+                                    ))
+                                    .await;
+                                }
+                                return;
+                            };
+                            if request.model_override.is_some() {
+                                // An app's chat is the ordinary chat, picker included.
+                                let supported_channel = self.session.1.app_id().is_some()
+                                    || self
+                                        .session
+                                        .1
+                                        .web_channel_id()
+                                        .is_some_and(|channel| {
+                                            channel == "vizier-webui"
+                                                || vizier_core::projects::channel::is_project_channel(&channel)
+                                        });
+                                let supported_kind = matches!(
+                                    &request.content,
+                                    VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
+                                );
+                                if !supported_channel || !supported_kind {
+                                    refuse(client_error(
+                                        "model_override_unsupported",
+                                        None,
+                                        "model override is supported only for WebUI chat and audio chat",
+                                    ))
+                                    .await;
+                                    return;
+                                }
+                                let principal = match self
+                                    .services
+                                    .resolve(&self.principal.user_id, self.principal.method.clone())
+                                    .await
+                                {
+                                    Ok(principal) => principal,
+                                    Err(error) => {
+                                        refuse(client_error("model_override_forbidden", None, error.message()))
+                                            .await;
+                                        return;
+                                    }
+                                };
+                                if let Err(error) = require(&principal, "model_override") {
+                                    refuse(client_error("model_override_forbidden", None, error.message()))
+                                        .await;
+                                    return;
+                                }
+                                if let Some(choice) = &request.model_override
+                                    && let Err(error) = vizier_core::service::catalogue::validate_chat_model_override(
+                                        self.services.deps(),
+                                        choice,
+                                    )
+                                    .await
+                                {
+                                    refuse(client_error(
+                                        error.code().unwrap_or("model_override_unavailable"),
+                                        None,
+                                        error.message(),
+                                    ))
+                                    .await;
+                                    return;
+                                }
+                            }
+                            // `@` mentions are a project-chat feature; elsewhere the field is
+                            // ignored.
+                            if self.session.1.project_id().is_some() {
+                                if let Err(message) = validate_mentions(&request.mentions) {
+                                    refuse(client_error("invalid_mentions", None, message)).await;
+                                    return;
+                                }
+                            } else {
+                                request.mentions.clear();
+                            }
+
+                            // A project socket re-checks the caller's permission on every turn,
+                            // so a revocation between two frames refuses the next one.
+                            // An app's socket re-checks the app is still the caller's.
+                            if self.session.1.project_id().is_some() || self.session.1.app_id().is_some() {
+                                let current_principal = if request.model_override.is_some() {
+                                    match self.services.resolve(&self.principal.user_id, self.principal.method.clone()).await {
+                                        Ok(principal) => principal,
+                                        Err(error) => {
+                                            refuse(client_error("forbidden", None, error.message())).await;
+                                            return;
+                                        }
+                                    }
+                                } else {
+                                    self.principal.clone()
+                                };
+                                let check = async {
+                                    let config = vizier_core::service::topics::authorize_view(
+                                        &self.services,
+                                        &current_principal,
+                                        &self.session.0,
+                                    )
+                                    .await?;
+                                    vizier_core::service::topics::authorize_project_channel(
+                                        &self.services,
+                                        &current_principal,
+                                        &config,
+                                        &self.session.0,
+                                        &channel_id,
+                                    )
+                                    .await
+                                }
+                                .await;
+                                if let Err(e) = check {
+                                    let code = match (e.status(), self.session.1.app_id()) {
+                                        (404, Some(_)) => "app_not_found",
+                                        (404, None) => "project_not_found",
+                                        _ => "forbidden",
+                                    };
+                                    refuse(client_error(code, None, e.message().to_string()))
+                                        .await;
+                                    return;
+                                }
+                            }
+
+                            // What the client says it can render: checked here, like the tool
+                            // declarations, so a malformed note is refused before a turn starts.
+                            if let Err(error) = check_client_context(&mut request) {
+                                refuse(error).await;
+                                return;
+                            }
+
+                            // An app's conversation takes only its manifest's tools.
+                            if self.session.1.app_id().is_some() {
+                                let tools = match &self.app {
+                                    Some(app) => app.page_tools(&self.session.0).await,
+                                    None => vec![],
+                                };
+                                keep_app_tools(&mut request, &tools);
+                            }
+                            // Refused before anything is sent, so no turn starts.
+                            if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
+                                refuse(error).await;
+                                return;
+                            }
+                            if let VizierRequestContent::ClientEvent(event) = &mut request.content
+                                && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
+                            {
+                                refuse(error).await;
+                                return;
+                            }
+                            // A question answer is claimed before the turn is queued, so a
+                            // second tab finds the set closed instead of starting a duplicate
+                            // turn.
+                            if matches!(request.content, VizierRequestContent::QuestionAnswer(_))
+                            {
+                                let VizierRequestContent::QuestionAnswer(answer) =
+                                    std::mem::take(&mut request.content)
+                                else {
+                                    unreachable!("just matched a question answer")
+                                };
+                                let set_id = answer.set_id.clone();
+                                match vizier_core::questions::submit::submit(
+                                    &self.storage,
+                                    &self.transport,
+                                    &self.questions,
+                                    &self.session,
+                                    answer,
+                                    &self.principal.username,
+                                )
+                                .await
+                                {
+                                    Ok(prepared) => request = answer_turn(&mut request, prepared),
+                                    Err(error) => {
+                                        refuse(question_error(&set_id, &error)).await;
+                                        return;
+                                    }
+                                }
+                            }
+                            if request.attachments.iter().any(|attachment| {
+                                matches!(
+                                    attachment.content,
+                                    VizierAttachmentContent::Artifact { .. }
+                                )
+                            }) {
+                                refuse(client_error(
+                                    "invalid_attachment",
+                                    None,
+                                    "request attachments must be uploads; artifact references are created by the agent",
+                                ))
+                                .await;
+                                return;
+                            }
+                            for attachment in request.attachments.iter_mut() {
+                                match self.transport.send_file_resolve(attachment.clone()).await {
+                                    Ok(content) => {
+                                        match self.transport.send_file_upload(attachment.filename.clone(), content).await {
+                                            Ok(file_record) => {
+                                                attachment.content = VizierAttachmentContent::Local(file_record.url);
+                                            }
+                                            Err(e) => {
+                                                tracing::error!("failed to upload resolved attachment: {}", e);
+                                            }
+                                        }
+                                    }
+                                    Err(e) => {
+                                        tracing::error!("failed to resolve attachment: {}", e);
+                                    }
+                                }
+                            }
+
+                            let not_sent = || client_error("not_sent", None, "the message could not be sent");
+                            let (response_tx, response_rx) = match self.transport.reply_channel().await {
+                                Ok(pair) => pair,
+                                Err(err) => {
+                                    tracing::error!("failed to open a reply channel: {}", err);
+                                    refuse(not_sent()).await;
+                                    return;
+                                }
+                            };
+                            let session = self.session.clone();
+                            if let Err(err) = self.transport.send_request(session.clone(), request, Some(response_tx)).await {
+                                tracing::error!("failed to send request: {}", err);
+                                refuse(not_sent()).await;
+                                return;
+                            }
+
+                            // The turn's frames go to every socket on the session, not to
+                            // this one: a person who leaves the page mid-turn and comes back
+                            // (or has it open in another tab) still sees the rest of it. This
+                            // socket receives them through `session_events` like the others.
+                            let transport = self.transport.clone();
+                            tokio::spawn(async move {
+                                while let Ok(response) = response_rx.recv_async().await {
+                                    // This message was read by the turn already running:
+                                    // that turn's frames are what the page shows,
+                                    // and its stored request moves the waiting row.
+                                    if matches!(
+                                        response.content,
+                                        vizier_core::schema::VizierResponseContent::Steered
+                                    ) {
+                                        continue;
+                                    }
+                                    transport.publish_session_event(SessionEvent {
+                                        session: session.clone(),
+                                        frame: SessionFrame::Response(response),
+                                    });
+                                }
+                            });
+                        } else {
+                            tracing::debug!("unrecognized WebSocket message: {}", &text_str[..text_str.len().min(200)]);
+                        }
+                    
+        }
+    }
+}
+
+impl TopicOutbound {
+    pub async fn run(mut self) {
+        let mut events_open = true;
+        let mut app_open = true;
+        // Audio frames this socket dropped in the current stall episode.
+        let mut dropped: u64 = 0;
+        loop {
+            tokio::select! {
+                Some(frame) = self.client_rx.recv() => {
+                    // The one place a live voice frame may be dropped (`specs/055-live-voice`
+                    // contract §Delivery path): **audio**, and only audio, when this socket is
+                    // behind. Every other frame — `live_voice_state`, `transcript`, `error`,
+                    // `stall`, a reply's `Response` — is written whatever the depth, so a reply's
+                    // text can never be lost to a session that is talking too fast.
+                    //
+                    // `dropped` is this loop's own counter: the session keeps none, so
+                    // there is exactly one number and exactly one report.
+                    let mut write = true;
+                    if vizier_core::live_voice::frame::is_speech_frame(&frame) {
+                        if self.out.len() > vizier_core::live_voice::LIVE_VOICE_SOCKET_BACKLOG {
+                            dropped += 1;
+                            write = false;
+                        } else if dropped > 0 {
+                            self.transport.publish_session_event(SessionEvent {
+                                session: self.session.clone(),
+                                frame: SessionFrame::LiveVoice(
+                                    vizier_core::live_voice::LiveVoiceControl::Stall { dropped },
+                                ),
+                            });
+                            dropped = 0;
+                        }
+                    }
+                    if write && self.out.send_async(frame).await.is_err() {
+                        return;
+                    }
+                }
+            frame = next_app_event(&mut self.app_events), if app_open => {
+                match frame {
+                    Some(frame) => {
+                        if self.out.send_async(frame).await.is_err() { return; }
+                    }
+                    None => app_open = false,
+                }
+            }
+            event = self.events.recv(), if events_open => {
+                match event {
+                    Ok(ev) if ev.session == self.session => {
+                        let json = match ev.frame {
+                            SessionFrame::Response(response) => serde_json::to_value(&response).ok(),
+                            SessionFrame::DetachedScript(script) => {
+                                Some(serde_json::json!({ "detached_script": script }))
+                            }
+                            SessionFrame::Subagent(worker) => {
+                                Some(serde_json::json!({ "subagent": worker }))
+                            }
+                            SessionFrame::Reactions { history_uid, reactions } => Some(
+                                serde_json::json!({
+                                    "reactions": { "message_uid": history_uid, "reactions": reactions }
+                                })
+                            ),
+                            // The declaring socket already has the call itself, sent directly.
+                            SessionFrame::ClientToolCall { connection_id, call } => (connection_id
+                                != self.connection.id)
+                                .then(|| call.wire(false)),
+                            SessionFrame::ClientCallOutcome { call_id, outcome } => Some(
+                                serde_json::json!({
+                                    "client_tool_outcome": { "call_id": call_id, "outcome": outcome }
+                                })
+                            ),
+                            SessionFrame::ClientCallDeferred { call_id } => {
+                                spawn_delivery(&self.storage, &self.transport, &self.session, &self.connection, Some(vec![call_id]));
+                                None
+                            }
+                            SessionFrame::HistoryEntry(entry) => {
+                                Some(serde_json::json!({ "history_entry": entry }))
+                            }
+                            SessionFrame::File(file) => {
+                                Some(serde_json::json!({ "session_file": { "file": file } }))
+                            }
+                            SessionFrame::Title { title } => {
+                                Some(serde_json::json!({ "session_title": { "title": title } }))
+                            }
+                            SessionFrame::ClientCallState { call_id, state } => Some(
+                                serde_json::json!({
+                                    "client_call_state": { "call_id": call_id, "state": state }
+                                })
+                            ),
+                            SessionFrame::QuestionSet { set_id, state, answers, answerer } => {
+                                Some(serde_json::json!({
+                                    "question_set": {
+                                        "set_id": set_id,
+                                        "state": state,
+                                        "answers": answers,
+                                        "answerer": answerer,
+                                    }
+                                }))
+                            }
+                            // The dialog carries the ask and never a value.
+                            SessionFrame::SensitiveAsk(ask) => Some(serde_json::json!({
+                                "sensitive_ask": {
+                                    "ask_id": ask.ask_id,
+                                    "label": ask.label,
+                                    "purpose": ask.purpose,
+                                    // What a person may submit: the redactor's own bounds, so the
+                                    // dialog can warn before submission, not after.
+                                    "protected": true,
+                                    "min_bytes": vizier_core::questions::limits::MIN_SENSITIVE_VALUE_BYTES,
+                                    "max_bytes": vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES,
+                                    "expires_at": ask.requested_at
+                                        + chrono::Duration::from_std(
+                                            vizier_core::questions::limits::ASK_WAIT
+                                        ).unwrap_or_default(),
+                                }
+                            })),
+                            SessionFrame::SensitiveAskClosed { ask_id, outcome } => {
+                                Some(serde_json::json!({
+                                    "sensitive_ask_closed": { "ask_id": ask_id, "outcome": outcome }
+                                }))
+                            }
+                            // Live voice **control** only (`specs/055-live-voice`, contract
+                            // §Delivery path): `state`, `transcript`, `error`, `stall`. Audio is
+                            // never here — `live_voice_speech` is written per connection by the
+                            // session, and the payload type makes sending it here a compile error.
+                            // The same serialiser serves both lanes, so their field names cannot
+                            // drift (`analysis.md` M15).
+                            SessionFrame::LiveVoice(control) => serde_json::to_value(&control)
+                                .ok()
+                                .map(|control| serde_json::json!({ "live_voice": control })),
+                            SessionFrame::UiPageVerified { page_id, version, verification } => {
+                                Some(serde_json::json!({
+                                    "ui_page_verified": {
+                                        "page_id": page_id,
+                                        "version": version,
+                                        "verification": verification,
+                                    }
+                                }))
+                            }
+                            SessionFrame::UiPageState { page_id, state, state_seq } => {
+                                Some(serde_json::json!({
+                                    "ui_page_state": {
+                                        "page_id": page_id,
+                                        "state": state,
+                                        "state_seq": state_seq,
+                                    }
+                                }))
+                            }
+                        };
+                        if let Some(json) = json
+                            && self.out.send_async(json).await.is_err() { return; }
+                    }
+                    // Another session's event, or one this socket does not handle.
+                    Ok(_) => {}
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        // A lagging subscriber cannot be repaired mid-burst, so this arm still
+                        // drops the frames it skipped. What it can no longer drop is live voice
+                        // **audio**: `live_voice_speech` never enters this ring (it is written to
+                        // the owning socket's own queue, contract §Delivery path), so a lost
+                        // `SessionFrame::Response` — the reply text — can never be caused by a
+                        // session talking. The client re-reads the job list on reconnect, so a
+                        // dropped job frame never leaves the tray wrong for good.
+                        tracing::warn!("websocket for {:?} lagged, {} session event(s) dropped", self.session, skipped);
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                        events_open = false;
+                    }
+                }
+            }
+
+                else => return,
+            }
+        }
     }
 }
 
@@ -451,7 +1648,7 @@ mod tests {
             vec![Some(vizier_core::live_voice::frame::EndReason::KeyExpired)],
             "exactly one ending, and its reason is the key's, not a press or a provider"
         );
-        // 3. the turn is no longer running — stopping the session is not enough (FR-063).
+        // 3. the turn is no longer running — stopping the session is not enough.
         // `busy` is private to `vizier-core`, so it is read through the thing it drives:
         // `abort_turn` sends `Command("abort")` only when the flag was set, and clears it in the
         // same swap. Exactly one abort below therefore means the turn was running and is not any
@@ -517,7 +1714,7 @@ mod tests {
     }
 
 
-    // ---- GI-05 (FR-064): a revoked key may not start again on the socket that still holds it ----
+    // ---- GI-05: a revoked key may not start again on the socket that still holds it ----
     //
     // `key_lapsed` above reads the principal, and the principal is stamped once when the socket
     // opens: a key deleted afterwards still looks like a caller to the `start` arm, which only asked
@@ -739,1210 +1936,4 @@ mod tests {
         );
     }
 
-}
-
-pub struct TopicConnection {
-    session: VizierSession,
-    /// The caller and the service layer, kept so every inbound turn re-checks the project
-    /// permission (spec 040 FR-018: revocation applies to the next turn, not the next socket).
-    principal: Principal,
-    services: vizier_core::service::Services,
-    transport: VizierTransport,
-    storage: Arc<vizier_core::storage::VizierStorage>,
-    limits: ClientLimits,
-    connection: Arc<ClientConnection>,
-    /// Where this process finds the socket a request names; the binding holds only its id.
-    connections: vizier_core::agents::client::ClientConnections,
-    /// The shared question service (`specs/042-agent-asking-question`): a submission is validated
-    /// and claimed through it before a turn is queued.
-    questions: Arc<vizier_core::questions::Questions>,
-    client_rx: Option<mpsc::Receiver<serde_json::Value>>,
-    events: Option<broadcast::Receiver<SessionEvent>>,
-    out: flume::Sender<serde_json::Value>,
-    /// This socket's answer to the conversation's page checks (spec 063, contracts/
-    /// verify-protocol.md): subscribed while the socket is open, on WebUI, project and app chats.
-    verifier: Option<vizier_core::ui_pages::verify::VerifyResponder>,
-    /// On an app conversation (spec 072): the app service, and this tab counted as watching.
-    app: Option<AppSocket>,
-}
-
-struct AppSocket {
-    apps: vizier_core::apps::Apps,
-    app_id: String,
-    _view: vizier_core::apps::ViewGuard,
-}
-
-impl AppSocket {
-    /// The page tools of the running version, while `agent_id` drives the app.
-    async fn page_tools(&self, agent_id: &str) -> Vec<vizier_core::apps::manifest::PageTool> {
-        let Ok(Some(app)) = self.apps.get(&self.app_id).await else {
-            return vec![];
-        };
-        if app.driver_agent_id.as_deref() != Some(agent_id) {
-            return vec![];
-        }
-        match self.apps.manifest(&app, app.current_version).await {
-            Ok(Some(manifest)) => manifest.tools,
-            _ => vec![],
-        }
-    }
-}
-
-/// The engine-to-client half of a [`TopicConnection`]; `run` ends when `out` is dropped.
-pub struct TopicOutbound {
-    session: VizierSession,
-    transport: VizierTransport,
-    storage: Arc<vizier_core::storage::VizierStorage>,
-    limits: ClientLimits,
-    connection: Arc<ClientConnection>,
-    client_rx: mpsc::Receiver<serde_json::Value>,
-    events: broadcast::Receiver<SessionEvent>,
-    out: flume::Sender<serde_json::Value>,
-    /// What happens to the app of an app conversation, relayed to this tab.
-    app_events: Option<(String, broadcast::Receiver<AppEvent>)>,
-}
-
-/// The next event of this socket's app; never resolves for a socket without one.
-async fn next_app_event(
-    events: &mut Option<(String, broadcast::Receiver<AppEvent>)>,
-) -> Option<serde_json::Value> {
-    let Some((app_id, receiver)) = events else {
-        return std::future::pending().await;
-    };
-    loop {
-        match receiver.recv().await {
-            Ok(event) if event.app_id() == app_id.as_str() => return Some(app_frame(event)),
-            Ok(_) => {}
-            // The tab reloads its data on any change, so a missed one is made up by the next.
-            Err(broadcast::error::RecvError::Lagged(skipped)) => {
-                tracing::warn!(app_id = %app_id, "an app socket lagged, {skipped} event(s) dropped");
-            }
-            Err(broadcast::error::RecvError::Closed) => return None,
-        }
-    }
-}
-
-/// An app event as the socket writes it (`specs/072-agent-apps/contracts/http.md`).
-fn app_frame(event: AppEvent) -> serde_json::Value {
-    match event {
-        AppEvent::DataChanged { app_id, tables } => {
-            serde_json::json!({ "app_data_changed": { "app_id": app_id, "tables": tables } })
-        }
-        AppEvent::VersionSaved { app_id, version } => {
-            serde_json::json!({ "app_version_saved": { "app_id": app_id, "version": version } })
-        }
-        AppEvent::DriverChanged { app_id, driver } => {
-            serde_json::json!({ "app_driver_changed": { "app_id": app_id, "driver": driver } })
-        }
-        AppEvent::BadgeChanged { app_id, badge } => {
-            serde_json::json!({ "app_badge": { "app_id": app_id, "badge": badge } })
-        }
-        AppEvent::LockChanged { app_id, locked } => {
-            serde_json::json!({ "app_lock": { "app_id": app_id, "locked": locked } })
-        }
-        AppEvent::DetailsChanged { app_id } => {
-            serde_json::json!({ "app_changed": { "app_id": app_id } })
-        }
-        AppEvent::Removed { app_id } => {
-            serde_json::json!({ "app_removed": { "app_id": app_id } })
-        }
-    }
-}
-
-/// At most ten relative, non-empty mention paths of at most 1,024 bytes each.
-fn validate_mentions(mentions: &[String]) -> Result<(), String> {
-    if mentions.len() > 10 {
-        return Err("at most 10 files can be mentioned in one message".into());
-    }
-    for mention in mentions {
-        if mention.trim().is_empty() {
-            return Err("a mention cannot be empty".into());
-        }
-        if mention.len() > 1024 {
-            return Err("a mention path is too long".into());
-        }
-        if std::path::Path::new(mention).is_absolute() {
-            return Err(format!("mention {mention:?} must be relative to the project folder"));
-        }
-    }
-    Ok(())
-}
-
-impl TopicConnection {
-    pub async fn open(
-        state: &HTTPState,
-        principal: &Principal,
-        agent_id: &str,
-        channel_id: &str,
-        topic_id: &str,
-        out: flume::Sender<serde_json::Value>,
-    ) -> Result<Self, ServiceError> {
-        let services = vizier_core::service::Services::new(state.deps.clone());
-        vizier_core::service::topics::authorize_topic(&services, principal, agent_id, channel_id)
-            .await?;
-
-        let session = VizierSession(
-            agent_id.to_string(),
-            VizierChannelId::from_web(&principal.username, channel_id),
-            Some(topic_id.to_string()),
-        );
-        let limits = ClientLimits {
-            events: state.client_events.clone(),
-            state_saves: state.client_state_saves.clone(),
-        };
-        // The client tool calls' frames, as JSON values: the engine has no socket types.
-        let (client_tx, client_rx) = mpsc::channel::<serde_json::Value>(64);
-        // This connection's end of the client tool calls made to it. Closed with the
-        // connection, which fails every call still waiting on it with `client_disconnected`.
-        let connection = ClientConnection::new(client_tx);
-
-        // Calls deferred while no client was here are this connection's to deliver first.
-        spawn_delivery(&state.storage, &state.transport, &session, &connection, None);
-
-        // A dialog still open survives a reload or a second tab: the asks are replayed from
-        // storage, so nothing about a live ask is held only in the process that asked
-        // (`specs/042-agent-asking-question` FR-048).
-        if let Ok(asks) = vizier_core::storage::question::SensitiveAskStorage::sensitive_asks(
-            &*state.storage,
-            &session,
-            vizier_core::questions::model::AskState::Open,
-        )
-        .await
-        {
-            for ask in asks {
-                state
-                    .transport
-                    .publish_session_event(vizier_core::transport::SessionEvent {
-                        session: session.clone(),
-                        frame: vizier_core::transport::SessionFrame::SensitiveAsk(ask),
-                    });
-            }
-        }
-
-        // Background job changes, reactions, and the frames of every turn on this session: the
-        // ones a background report woke and the ones a person started from any connection,
-        // this one included. A turn's frames are published only there, so nothing arrives twice.
-        let events = state.transport.subscribe_session_events();
-
-        let app = match (session.1.app_id(), &state.deps.apps) {
-            (Some(app_id), Some(apps)) => Some(AppSocket {
-                apps: apps.clone(),
-                app_id: app_id.to_string(),
-                _view: apps.view(&session, &connection),
-            }),
-            _ => None,
-        };
-
-        // A check is sent to this socket only (the bus request reached it), never published.
-        let verifier = {
-            let out = out.clone();
-            vizier_core::ui_pages::verify::VerifyResponder::start(&state.transport, &session, move |frame| {
-                out.try_send(frame).is_ok()
-            })
-            .await
-        };
-
-        Ok(Self {
-            session,
-            principal: principal.clone(),
-            services,
-            transport: state.transport.clone(),
-            storage: state.storage.clone(),
-            limits,
-            connection,
-            connections: state.deps.client_connections.clone(),
-            questions: state.deps.questions.clone(),
-            client_rx: Some(client_rx),
-            events: Some(events),
-            out,
-            verifier,
-            app,
-        })
-    }
-
-    /// Takes the outbound half; call once, then drive `run()` next to `handle_inbound`.
-    pub fn outbound(&mut self) -> Option<TopicOutbound> {
-        Some(TopicOutbound {
-            session: self.session.clone(),
-            transport: self.transport.clone(),
-            storage: self.storage.clone(),
-            limits: self.limits.clone(),
-            connection: self.connection.clone(),
-            client_rx: self.client_rx.take()?,
-            events: self.events.take()?,
-            out: self.out.clone(),
-            app_events: self.app.as_ref().map(|app| {
-                (app.app_id.clone(), self.transport.subscribe_app_events())
-            }),
-        })
-    }
-
-    pub fn close(&self) {
-        self.connection.close();
-        self.connections.remove(&self.connection.id);
-        if let Some(verifier) = &self.verifier {
-            verifier.close();
-        }
-    }
-
-    /// One live voice action (`specs/055-live-voice`).
-    ///
-    /// Everything here is authorised exactly like a chat message on the same socket: the session
-    /// belongs to the principal that started it, and everybody else is told it is active rather
-    /// than being allowed to end it (FR-005).
-    pub async fn handle_live_voice(&self, key: &str, frame: serde_json::Value) {
-        use vizier_core::live_voice::frame::{ClientAction, EndReason, LiveVoiceControl, SessionState};
-
-        let Some(action) = ClientAction::parse(key, &frame) else {
-            self.send_live_voice(LiveVoiceControl::Error {
-                kind: EndReason::ProviderFailed,
-                message: "the frame did not match the live voice contract".into(),
-            });
-            return;
-        };
-        let sessions = self.services.deps().live_voice.clone();
-
-        // Every action but `start` needs the session the caller owns.
-        // Who owns this call (T110). The name alone is not enough: every API key presents an empty
-        // username, so two different keys — of the same person or of two people — would look like
-        // the same owner and could interrupt and end each other's session in a shared conversation.
-        // The key id is what separates them, and a person signed in normally has none, so their
-        // session and a key's session can never be confused either way round.
-        let owned = |session: &vizier_core::live_voice::LiveVoiceSession| {
-            owns_session(session, &self.principal)
-        };
-
-        // T110/FR-063: a key past its expiry ends the call it opened. The door already refuses an
-        // expired key — the storage lookup filters them — so what is left is a session opened while
-        // the key was valid and still running when it lapses. Checked when a frame arrives rather
-        // than by a timer, so the call ends at the next frame rather than on the exact second: the
-        // alternative is a timer per session for a rare event, and a client that has gone quiet is
-        // not talking to anyone anyway.
-        if key_lapsed(&self.principal) {
-            if let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) {
-                if session.key_origin().is_some() {
-                    // The same ending the revoke hook uses (T110 round 1): `end_one` cancels the
-                    // running turn before it stops the session. Twice now this path has been the
-                    // one that forgot a step, so it no longer steps at all — it calls the one
-                    // function both endings share.
-                    sessions.end_one(&self.session, &session, EndReason::KeyExpired).await;
-                }
-            }
-        }
-
-        match action {
-            ClientAction::Start(start) => {
-                // FR-064, first: a key that no longer exists may not start anything.
-                //
-                // `key_lapsed` above reads the principal, and the principal is stamped once when
-                // the socket opens - so a key revoked while this socket stayed open still looks
-                // like a caller here. Without this, revoke then start on the same socket builds a new
-                // call out of a credential that is gone.
-                //
-                // Checked in the `start` arm and not per frame: `key_lapsed` runs on every audio
-                // frame (one every 20 ms) and a storage read there would put the database in the
-                // audio path. A running call whose key is revoked already has its own path -
-                // `end_owned_by_key`, from `delete_api_key`.
-                //
-                // A failed lookup refuses: an unreadable key list is not proof the key is there.
-                if let vizier_core::auth::AuthMethod::ApiKey {
-                    key_id: Some(key_id),
-                    ..
-                } = &self.principal.method
-                {
-                    let still_there = self
-                        .storage
-                        .list_api_keys(&self.principal.user_id)
-                        .await
-                        .map(|keys| keys.iter().any(|key| &key.id == key_id))
-                        .unwrap_or(false);
-                    if !still_there {
-                        // The reason the scoped-key refusal uses: what is gone is the permission,
-                        // not the provider.
-                        self.send_live_voice(LiveVoiceControl::Error {
-                            kind: EndReason::PermissionWithdrawn,
-                            message: "this key is no longer valid, so it cannot start a call"
-                                .into(),
-                        });
-                        return;
-                    }
-                }
-                // T102: the audio description is asked for, not assumed. This runs before the
-                // registry is read or written and before any state changes, so a client asking for
-                // a carrier this release does not speak leaves nothing behind — no session, no
-                // half-open microphone, no state word.
-                //
-                // The kind is `ProviderFailed` for consistency with the other refusals in this
-                // file, all of which are contract violations. It is a poor name for this one; a
-                // dedicated `unsupported_audio` variant is the honest fix and is not added here
-                // without the Lead's word.
-                let description = start.description();
-                if let Err(reason) = description.check() {
-                    self.send_live_voice(LiveVoiceControl::Error {
-                        kind: EndReason::UnsupportedAudio,
-                        message: reason,
-                    });
-                    return;
-                }
-                if let Some(existing) = sessions.get(&self.session) {
-                    if owned(&existing) && !existing.is_stopped() {
-                        // Idempotent: the same person pressing start on a reconnected socket
-                        // re-binds the lane, which is what keeps the session from going silent
-                        // (T067).
-                        existing.rebind(self.connection.clone());
-                        existing.set_state(SessionState::Listening);
-                        return;
-                    }
-                    self.send_live_voice(LiveVoiceControl::Error {
-                        kind: EndReason::ProviderFailed,
-                        message: "a live voice session is already active on this conversation".into(),
-                    });
-                    return;
-                }
-
-                let config = match self.services.deps().storage.get_agent(&self.session.0).await {
-                    Ok(Some(config)) => config,
-                    _ => {
-                        self.send_live_voice(LiveVoiceControl::Error {
-                            kind: EndReason::AgentChanged,
-                            message: "the agent is not available".into(),
-                        });
-                        return;
-                    }
-                };
-                if !vizier_core::service::agents::live_voice_available(&config) {
-                    // FR-041: an agent that cannot both hear and speak holds no call; the frame is
-                    // ignored and the socket stays open.
-                    return;
-                }
-                let settings = config.tools.live_voice.settings.clone();
-                // A call hears and speaks through the agent's own Speech-to-Text and
-                // Text-to-Speech settings, and logs which ones it runs with.
-                let stt = config.tools.stt.settings.clone();
-                let tts = config.tools.tts.settings.clone();
-                tracing::info!(
-                    agent_id = %self.session.0,
-                    stt_provider = ?stt.provider,
-                    stt_model = stt.model.as_deref().unwrap_or("-"),
-                    tts_provider = ?tts.provider,
-                    tts_model = tts.model.as_deref().unwrap_or("-"),
-                    tts_voice = tts.voice.as_deref().unwrap_or("-"),
-                    "live voice engines chosen for this call"
-                );
-                let engines = match vizier_core::live_voice::CascadeEngines::new(
-                    &stt,
-                    &tts,
-                    self.services.deps(),
-                    &self.services.deps().config.workspace,
-                    &self.session.0,
-                )
-                .await
-                {
-                    Ok(engines) => std::sync::Arc::new(engines)
-                        as std::sync::Arc<dyn vizier_core::live_voice::LiveVoiceEngines>,
-                    Err(e) => {
-                        self.send_live_voice(LiveVoiceControl::Error {
-                            kind: EndReason::ProviderFailed,
-                            message: format!("the speech providers could not start: {e}"),
-                        });
-                        return;
-                    }
-                };
-                // T095-T097 (FR-005): one call per person, across conversations. Starting here
-                // moves the one that is running elsewhere instead of leaving two behind. This runs
-                // after the engines are ready, so a start that cannot begin does not kill a call
-                // that is already working.
-                if let Some(previous) = sessions
-                    .move_owned_elsewhere(
-                        &self.session,
-                        &self.principal.username,
-                        self.principal.method.key_id(),
-                    )
-                    .await
-                {
-                    debug_assert_eq!(previous.state(), SessionState::Ended);
-                }
-                let language = stt.language.clone();
-                let session = sessions
-                    .start(self.session.clone(), || {
-                        vizier_core::live_voice::LiveVoiceSession::new(
-                            self.session.clone(),
-                            self.principal.username.clone(),
-                            language,
-                            settings,
-                            self.connection.clone(),
-                            self.transport.clone(),
-                        )
-                    })
-                    .unwrap_or_else(|existing| existing);
-                session.set_engines(engines);
-                session.set_storage(self.storage.clone());
-                session.set_description(description);
-                // T110: remember which key opened this call, so revoking or lapsing it can end the
-                // call later. `None` for a person signed in through the WebUI or the desktop app.
-                session.set_key_origin(match &self.principal.method {
-                    vizier_core::auth::AuthMethod::ApiKey { key_id, expires_at, .. } => {
-                        Some(vizier_core::live_voice::KeyOrigin {
-                            key_id: key_id.clone().unwrap_or_default(),
-                            expires_at: *expires_at,
-                        })
-                    }
-                    _ => None,
-                });
-                session.set_state(SessionState::Listening);
-            }
-            ClientAction::Audio(audio) => {
-                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
-                    return;
-                };
-                // T015: a little over one chunk (~6.3 KB of base64) is the most a frame may carry.
-                // Anything larger is refused outright rather than buffered, so a client cannot make
-                // the server hold an unbounded utterance one frame at a time.
-                // T102: a chunk that is not in the description the session declared is refused
-                // rather than decoded as if it were. One bad frame is not a reason to take the
-                // microphone away, so the session stays exactly as it was — listening.
-                if let Err(reason) = session.description().accepts(audio.sample_rate, &audio.format)
-                {
-                    self.send_live_voice(LiveVoiceControl::Error {
-                        kind: EndReason::UnsupportedAudio,
-                        message: reason,
-                    });
-                    return;
-                }
-                if audio.base64.len() > vizier_core::live_voice::MAX_AUDIO_FRAME_BASE64 {
-                    self.send_live_voice(LiveVoiceControl::Error {
-                        kind: EndReason::ProviderFailed,
-                        message: "an audio chunk was larger than one chunk of the contract".into(),
-                    });
-                    return;
-                }
-                let pcm = match base64::Engine::decode(
-                    &base64::engine::general_purpose::STANDARD,
-                    &audio.base64,
-                ) {
-                    Ok(pcm) => pcm,
-                    Err(_) => return,
-                };
-                // The cap closes the utterance the way a spoken end would: the same decision runs,
-                // so a long answer cannot leave the session capturing forever.
-                if session.push_audio(&audio.utterance_id, &pcm) == Some(true) {
-                    match session.close_utterance(&audio.utterance_id).await {
-                        vizier_core::live_voice::UtteranceOutcome::Speak(utterance) => {
-                            self.drive_utterance(session, utterance).await;
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            ClientAction::UtteranceEnd(end) => {
-                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
-                    return;
-                };
-                // The end of the utterance is the interruption (C8, FR-019): the reply stops and
-                // its turn is cancelled only now, because while the person speaks the agent is
-                // meant to keep speaking. A burst too short to be a word cancels nothing
-                // (FR-024) — that decision lives in the session, not here.
-                match session.close_utterance(&end.utterance_id).await {
-                    vizier_core::live_voice::UtteranceOutcome::Unknown => {}
-                    vizier_core::live_voice::UtteranceOutcome::TooShort => {
-                        self.send_live_voice(LiveVoiceControl::Transcript {
-                            utterance_id: end.utterance_id.clone(),
-                            text: String::new(),
-                            submitted: false,
-                        });
-                    }
-                    vizier_core::live_voice::UtteranceOutcome::Speak(utterance) => {
-                        self.drive_utterance(session, utterance).await;
-                    }
-                }
-            }
-            ClientAction::SpeechStart(start) => {
-                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
-                    return;
-                };
-                // The start of speech interrupts nothing (C8): it opens the utterance the audio
-                // that follows belongs to, and the agent keeps talking. The interruption happens
-                // when this utterance ends, in the arm above.
-                session.open_utterance(&start.utterance_id);
-            }
-            ClientAction::Interrupt(interrupt) => {
-                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
-                    return;
-                };
-                // C7 deferred the interrupt *control* to the backlog, so a `button` reason is a
-                // client that has not caught up: it is treated exactly like the spoken
-                // interruption rather than as a third behaviour. `typed` remains, for a surface
-                // that still has a text field: it stops the audio and the session stays live
-                // (FR-025). With nothing running either costs nothing (FR-021).
-                let reason = match interrupt.reason {
-                    Some(vizier_core::live_voice::InterruptReason::Typed) => {
-                        vizier_core::live_voice::InterruptReason::Typed
-                    }
-                    _ => vizier_core::live_voice::InterruptReason::BargeIn,
-                };
-                session.abort_turn(reason).await;
-            }
-            ClientAction::Stop => {
-                let Some(session) = sessions.get(&self.session).filter(|s| owned(s)) else {
-                    return;
-                };
-                session.end(EndReason::PressedAgain);
-                sessions.remove(&self.session, &session);
-            }
-        }
-    }
-
-    /// Recognise one closed utterance and, if it said anything, drive a spoken turn.
-    async fn drive_utterance(
-        &self,
-        session: std::sync::Arc<vizier_core::live_voice::LiveVoiceSession>,
-        utterance: vizier_core::live_voice::Utterance,
-    ) {
-        use vizier_core::live_voice::frame::{EndReason, LiveVoiceControl};
-
-        // The moment the person finished: what the message is stamped with.
-        let said_at = vizier_core::time::now();
-        if utterance.too_short() {
-            // FR-024: the audio stopped, nothing is submitted, the session listens again.
-            self.send_live_voice(LiveVoiceControl::Transcript {
-                utterance_id: utterance.id.clone(),
-                text: String::new(),
-                submitted: false,
-            });
-            return;
-        }
-        let Some(engines) = session.engines() else {
-            return;
-        };
-        // What was said is kept and shown at once, as a voice message, before recognition has an
-        // answer (spec 055): the tab draws the recording now and the transcript when it arrives.
-        let audio = match self
-            .transport
-            .send_file_upload(utterance.filename(), utterance.wav())
-            .await
-        {
-            Ok(record) => {
-                self.send_live_voice(LiveVoiceControl::Heard {
-                    utterance_id: utterance.id.clone(),
-                    filename: utterance.filename(),
-                    url: record.url.clone(),
-                });
-                Some(vizier_core::schema::VizierAttachment {
-                    filename: utterance.filename(),
-                    content: vizier_core::schema::VizierAttachmentContent::Local(record.url),
-                })
-            }
-            Err(e) => {
-                // Not kept: the turn still runs, as text.
-                tracing::warn!("live voice utterance audio upload failed: {e}");
-                None
-            }
-        };
-        // The utterance is recorded in the call's conversation (spec 065 FR-008).
-        let scope =
-            vizier_core::agents::agent::model::usage::UsageScope::media(Some(session.session.clone()));
-        let text = match vizier_core::agents::agent::model::usage::MEDIA_SCOPE
-            .scope(
-                scope,
-                engines.transcribe(
-                    &utterance.wav(),
-                    &utterance.filename(),
-                    session.language().as_deref(),
-                ),
-            )
-            .await
-        {
-            Ok(text) => text,
-            Err(e) => {
-                self.send_live_voice(LiveVoiceControl::Error {
-                    kind: EndReason::ProviderFailed,
-                    message: format!("recognition failed: {e}"),
-                });
-                return;
-            }
-        };
-        if text.is_empty() {
-            // FR-031: told, nothing submitted, listening again.
-            self.send_live_voice(LiveVoiceControl::Error {
-                kind: EndReason::Unintelligible,
-                message: "that was not intelligible; say it again".into(),
-            });
-            return;
-        }
-        self.send_live_voice(LiveVoiceControl::Transcript {
-            utterance_id: utterance.id.clone(),
-            text: text.clone(),
-            submitted: true,
-        });
-        let engines = engines.clone();
-        tokio::spawn(async move { session.run_turn_with(engines, text, audio, Some(said_at)).await });
-    }
-
-    /// Control frames go to this socket straight away (they are also on the broadcast, which is
-    /// how the other tabs learn about the session).
-    fn send_live_voice(&self, control: vizier_core::live_voice::LiveVoiceControl) {
-        let json = serde_json::json!({ "live_voice": control });
-        if let Err(e) = self.out.try_send(json) {
-            tracing::debug!("live voice control frame not queued: {e}");
-        }
-    }
-
-    pub async fn handle_inbound(&self, frame: serde_json::Value) {
-        let send_frame = |frame: serde_json::Value| {
-            let out = self.out.clone();
-            async move {
-                let _ = out.send_async(frame).await;
-            }
-        };
-
-        // Live voice takes its own branch **before** the frame is stringified below: an audio
-        // chunk is 4.3 KB and arrives ten times a second, and copying it once more per chunk on
-        // the way in is a cost with nothing to show for it (`review.md` D5).
-        if let Some(key) = vizier_core::live_voice::frame::client_key(&frame) {
-            self.handle_live_voice(key, frame).await;
-            return;
-        }
-        // A scoped key reaches this socket only for live voice (FR-062, `scoped_key_may_reach`):
-        // anything else it sends is refused, so it cannot type to the agent.
-        if matches!(
-            self.principal.method,
-            vizier_core::auth::AuthMethod::ApiKey { scoped: true, .. }
-        ) {
-            send_frame(client_error(
-                "live_voice_only",
-                None,
-                "this key may only be used for live voice",
-            ))
-            .await;
-            return;
-        }
-
-        {
-                        let text_str = frame.to_string();
-                        let frame = Some(frame);
-                        let client_frame = |key: &str| frame.as_ref().and_then(|f| f.get(key)).filter(|p| p.is_object());
-
-                        if let Some(payload) = client_frame("sensitive_input_answer") {
-                            let ask_id = payload.get("ask_id").and_then(|v| v.as_str()).unwrap_or_default();
-                            let reply = if payload.get("decline").and_then(|v| v.as_bool()) == Some(true) {
-                                Some(vizier_core::questions::AskReply::Declined)
-                            } else {
-                                match payload.get("value").and_then(|v| v.as_str()) {
-                                    // Never trimmed or normalised: the value is what the person
-                                    // typed (spec 042 FR-037). Only emptiness is refused.
-                                    Some(value) if value.trim().is_empty() => {
-                                        send_frame(client_error(
-                                            "sensitive_value_empty",
-                                            None,
-                                            "a value is required; dismiss the dialog to decline",
-                                        ))
-                                        .await;
-                                        return;
-                                    }
-                                    Some(value) if value.len() > vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES => {
-                                        send_frame(client_error(
-                                            "sensitive_value_too_large",
-                                            None,
-                                            format!(
-                                                "the value is {} bytes; the limit is {}",
-                                                value.len(),
-                                                vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES
-                                            ),
-                                        ))
-                                        .await;
-                                        return;
-                                    }
-                                    Some(value) => Some(vizier_core::questions::AskReply::Value(value.to_string())),
-                                    None => None,
-                                }
-                            };
-                            // Only an ask open in *this* conversation can be answered from this socket: an
-                            // id from another conversation reads as not open (contract §4).
-                            let here = self
-                                .questions
-                                .open_asks(&self.session)
-                                .iter()
-                                .any(|open| open == ask_id);
-                            let answered = here
-                                && reply.is_some_and(|reply| self.questions.answer(ask_id, reply));
-                            if !answered {
-                                send_frame(client_error(
-                                    "sensitive_ask_not_open",
-                                    Some(ask_id),
-                                    "this dialog is no longer open",
-                                ))
-                                .await;
-                            }
-                        } else if let Some(payload) = client_frame("ui_verify_report") {
-                            // A report for no check waiting on this socket is ignored (contract).
-                            if let Some(verifier) = &self.verifier {
-                                verifier.report(payload);
-                            }
-                        } else if let Some(payload) = client_frame("ui_page_state") {
-                            // An app's own page saves its state in the app (spec 072).
-                            let saved = match &self.app {
-                                Some(app) if payload.get("page_id").and_then(|id| id.as_str()) == Some(app.app_id.as_str()) => {
-                                    app_page_state(&app.apps, &self.transport, &self.session, &self.limits, payload).await
-                                }
-                                _ => ui_page_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await,
-                            };
-                            if let Err(error) = saved {
-                                send_frame(error).await;
-                            }
-                        } else if let Some(payload) = client_frame("client_tool_result") {
-                            if let Err(error) = client_tool_result(&self.connection, payload) {
-                                send_frame(error).await;
-                            }
-                        } else if let Some(payload) = client_frame("client_call_state") {
-                            if let Err(error) = client_call_state(&self.storage, &self.transport, &self.session, &self.limits, payload).await {
-                                send_frame(error).await;
-                            }
-                        } else if let Ok(reaction_msg) = serde_json::from_value::<WebSocketReactionMessage>(frame.clone().unwrap_or_default()) {
-                            let payload = reaction_msg.reaction;
-                            if let Err(message) = webui_reaction(&self.storage, &self.transport, &self.session, &payload).await {
-                                let frame = serde_json::json!({
-                                    "reaction_error": { "message_uid": payload.message_uid, "message": message }
-                                });
-                                send_frame(frame).await;
-                            }
-                        } else if let Ok(request) = serde_json::from_value::<VizierRequest>(frame.clone().unwrap_or_default()) {
-                            // Every refusal from here on refuses this message, and names it by the time
-                            // its sender gave it, so the sender can say it was not sent.
-                            let sent_at = frame.as_ref().and_then(|f| f.get("timestamp")).cloned().unwrap_or_default();
-                            let refuse = |mut error: serde_json::Value| {
-                                error["client_error"]["request_timestamp"] = sent_at.clone();
-                                send_frame(error)
-                            };
-                            let mut request = request.clone();
-                            // A person's message starts a fresh chain; the depth is never
-                            // the client's to set.
-                            stamp_on_receipt(&mut request);
-                            let Some(channel_id) = self.session.1.web_channel_id() else {
-                                if request.model_override.is_some() {
-                                    refuse(client_error(
-                                        "model_override_unsupported",
-                                        None,
-                                        "model override is supported only for WebUI chat channels",
-                                    ))
-                                    .await;
-                                }
-                                return;
-                            };
-                            if request.model_override.is_some() {
-                                // An app's chat is the ordinary chat, picker included (spec 072).
-                                let supported_channel = self.session.1.app_id().is_some()
-                                    || self
-                                        .session
-                                        .1
-                                        .web_channel_id()
-                                        .is_some_and(|channel| {
-                                            channel == "vizier-webui"
-                                                || vizier_core::projects::channel::is_project_channel(&channel)
-                                        });
-                                let supported_kind = matches!(
-                                    &request.content,
-                                    VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
-                                );
-                                if !supported_channel || !supported_kind {
-                                    refuse(client_error(
-                                        "model_override_unsupported",
-                                        None,
-                                        "model override is supported only for WebUI chat and audio chat",
-                                    ))
-                                    .await;
-                                    return;
-                                }
-                                let principal = match self
-                                    .services
-                                    .resolve(&self.principal.user_id, self.principal.method.clone())
-                                    .await
-                                {
-                                    Ok(principal) => principal,
-                                    Err(error) => {
-                                        refuse(client_error("model_override_forbidden", None, error.message()))
-                                            .await;
-                                        return;
-                                    }
-                                };
-                                if let Err(error) = require(&principal, "model_override") {
-                                    refuse(client_error("model_override_forbidden", None, error.message()))
-                                        .await;
-                                    return;
-                                }
-                                if let Some(choice) = &request.model_override
-                                    && let Err(error) = vizier_core::service::catalogue::validate_chat_model_override(
-                                        self.services.deps(),
-                                        choice,
-                                    )
-                                    .await
-                                {
-                                    refuse(client_error(
-                                        error.code().unwrap_or("model_override_unavailable"),
-                                        None,
-                                        error.message(),
-                                    ))
-                                    .await;
-                                    return;
-                                }
-                            }
-                            // `@` mentions are a project-chat feature; elsewhere the field is
-                            // ignored (contracts/http-api.md §6).
-                            if self.session.1.project_id().is_some() {
-                                if let Err(message) = validate_mentions(&request.mentions) {
-                                    refuse(client_error("invalid_mentions", None, message)).await;
-                                    return;
-                                }
-                            } else {
-                                request.mentions.clear();
-                            }
-
-                            // A project socket re-checks the caller's permission on every turn
-                            // (FR-018), so a revocation between two frames refuses the next one.
-                            // An app's socket re-checks the app is still the caller's.
-                            if self.session.1.project_id().is_some() || self.session.1.app_id().is_some() {
-                                let current_principal = if request.model_override.is_some() {
-                                    match self.services.resolve(&self.principal.user_id, self.principal.method.clone()).await {
-                                        Ok(principal) => principal,
-                                        Err(error) => {
-                                            refuse(client_error("forbidden", None, error.message())).await;
-                                            return;
-                                        }
-                                    }
-                                } else {
-                                    self.principal.clone()
-                                };
-                                let check = async {
-                                    let config = vizier_core::service::topics::authorize_view(
-                                        &self.services,
-                                        &current_principal,
-                                        &self.session.0,
-                                    )
-                                    .await?;
-                                    vizier_core::service::topics::authorize_project_channel(
-                                        &self.services,
-                                        &current_principal,
-                                        &config,
-                                        &self.session.0,
-                                        &channel_id,
-                                    )
-                                    .await
-                                }
-                                .await;
-                                if let Err(e) = check {
-                                    let code = match (e.status(), self.session.1.app_id()) {
-                                        (404, Some(_)) => "app_not_found",
-                                        (404, None) => "project_not_found",
-                                        _ => "forbidden",
-                                    };
-                                    refuse(client_error(code, None, e.message().to_string()))
-                                        .await;
-                                    return;
-                                }
-                            }
-
-                            // What the client says it can render: checked here, like the tool
-                            // declarations, so a malformed note is refused before a turn starts.
-                            if let Err(error) = check_client_context(&mut request) {
-                                refuse(error).await;
-                                return;
-                            }
-
-                            // An app's conversation takes only its manifest's tools (spec 072).
-                            if self.session.1.app_id().is_some() {
-                                let tools = match &self.app {
-                                    Some(app) => app.page_tools(&self.session.0).await,
-                                    None => vec![],
-                                };
-                                keep_app_tools(&mut request, &tools);
-                            }
-                            // Refused before anything is sent, so no turn starts (FR-002).
-                            if let Err(error) = bind_client_tools(&mut request, &self.connection, &self.connections) {
-                                refuse(error).await;
-                                return;
-                            }
-                            if let VizierRequestContent::ClientEvent(event) = &mut request.content
-                                && let Err(error) = check_client_event(&self.storage, &self.session, &self.limits, event).await
-                            {
-                                refuse(error).await;
-                                return;
-                            }
-                            // A question answer is claimed before the turn is queued, so a
-                            // second tab finds the set closed instead of starting a duplicate
-                            // turn (spec 042 FR-017).
-                            if matches!(request.content, VizierRequestContent::QuestionAnswer(_))
-                            {
-                                let VizierRequestContent::QuestionAnswer(answer) =
-                                    std::mem::take(&mut request.content)
-                                else {
-                                    unreachable!("just matched a question answer")
-                                };
-                                let set_id = answer.set_id.clone();
-                                match vizier_core::questions::submit::submit(
-                                    &self.storage,
-                                    &self.transport,
-                                    &self.questions,
-                                    &self.session,
-                                    answer,
-                                    &self.principal.username,
-                                )
-                                .await
-                                {
-                                    Ok(prepared) => request = answer_turn(&mut request, prepared),
-                                    Err(error) => {
-                                        refuse(question_error(&set_id, &error)).await;
-                                        return;
-                                    }
-                                }
-                            }
-                            if request.attachments.iter().any(|attachment| {
-                                matches!(
-                                    attachment.content,
-                                    VizierAttachmentContent::Artifact { .. }
-                                )
-                            }) {
-                                refuse(client_error(
-                                    "invalid_attachment",
-                                    None,
-                                    "request attachments must be uploads; artifact references are created by the agent",
-                                ))
-                                .await;
-                                return;
-                            }
-                            for attachment in request.attachments.iter_mut() {
-                                match self.transport.send_file_resolve(attachment.clone()).await {
-                                    Ok(content) => {
-                                        match self.transport.send_file_upload(attachment.filename.clone(), content).await {
-                                            Ok(file_record) => {
-                                                attachment.content = VizierAttachmentContent::Local(file_record.url);
-                                            }
-                                            Err(e) => {
-                                                tracing::error!("failed to upload resolved attachment: {}", e);
-                                            }
-                                        }
-                                    }
-                                    Err(e) => {
-                                        tracing::error!("failed to resolve attachment: {}", e);
-                                    }
-                                }
-                            }
-
-                            let not_sent = || client_error("not_sent", None, "the message could not be sent");
-                            let (response_tx, response_rx) = match self.transport.reply_channel().await {
-                                Ok(pair) => pair,
-                                Err(err) => {
-                                    tracing::error!("failed to open a reply channel: {}", err);
-                                    refuse(not_sent()).await;
-                                    return;
-                                }
-                            };
-                            let session = self.session.clone();
-                            if let Err(err) = self.transport.send_request(session.clone(), request, Some(response_tx)).await {
-                                tracing::error!("failed to send request: {}", err);
-                                refuse(not_sent()).await;
-                                return;
-                            }
-
-                            // The turn's frames go to every socket on the session, not to
-                            // this one: a person who leaves the page mid-turn and comes back
-                            // (or has it open in another tab) still sees the rest of it. This
-                            // socket receives them through `session_events` like the others.
-                            let transport = self.transport.clone();
-                            tokio::spawn(async move {
-                                while let Ok(response) = response_rx.recv_async().await {
-                                    // This message was read by the turn already running
-                                    // (spec 062): that turn's frames are what the page shows,
-                                    // and its stored request moves the waiting row.
-                                    if matches!(
-                                        response.content,
-                                        vizier_core::schema::VizierResponseContent::Steered
-                                    ) {
-                                        continue;
-                                    }
-                                    transport.publish_session_event(SessionEvent {
-                                        session: session.clone(),
-                                        frame: SessionFrame::Response(response),
-                                    });
-                                }
-                            });
-                        } else {
-                            tracing::debug!("unrecognized WebSocket message: {}", &text_str[..text_str.len().min(200)]);
-                        }
-                    
-        }
-    }
-}
-
-impl TopicOutbound {
-    pub async fn run(mut self) {
-        let mut events_open = true;
-        let mut app_open = true;
-        // Audio frames this socket dropped in the current stall episode (T021, T042).
-        let mut dropped: u64 = 0;
-        loop {
-            tokio::select! {
-                Some(frame) = self.client_rx.recv() => {
-                    // The one place a live voice frame may be dropped (`specs/055-live-voice`
-                    // contract §Delivery path): **audio**, and only audio, when this socket is
-                    // behind. Every other frame — `live_voice_state`, `transcript`, `error`,
-                    // `stall`, a reply's `Response` — is written whatever the depth, so a reply's
-                    // text can never be lost to a session that is talking too fast.
-                    //
-                    // `dropped` is this loop's own counter: the session keeps none (T042), so
-                    // there is exactly one number and exactly one report.
-                    let mut write = true;
-                    if vizier_core::live_voice::frame::is_speech_frame(&frame) {
-                        if self.out.len() > vizier_core::live_voice::LIVE_VOICE_SOCKET_BACKLOG {
-                            dropped += 1;
-                            write = false;
-                        } else if dropped > 0 {
-                            self.transport.publish_session_event(SessionEvent {
-                                session: self.session.clone(),
-                                frame: SessionFrame::LiveVoice(
-                                    vizier_core::live_voice::LiveVoiceControl::Stall { dropped },
-                                ),
-                            });
-                            dropped = 0;
-                        }
-                    }
-                    if write && self.out.send_async(frame).await.is_err() {
-                        return;
-                    }
-                }
-            frame = next_app_event(&mut self.app_events), if app_open => {
-                match frame {
-                    Some(frame) => {
-                        if self.out.send_async(frame).await.is_err() { return; }
-                    }
-                    None => app_open = false,
-                }
-            }
-            event = self.events.recv(), if events_open => {
-                match event {
-                    Ok(ev) if ev.session == self.session => {
-                        let json = match ev.frame {
-                            SessionFrame::Response(response) => serde_json::to_value(&response).ok(),
-                            SessionFrame::DetachedScript(script) => {
-                                Some(serde_json::json!({ "detached_script": script }))
-                            }
-                            SessionFrame::Subagent(worker) => {
-                                Some(serde_json::json!({ "subagent": worker }))
-                            }
-                            SessionFrame::Reactions { history_uid, reactions } => Some(
-                                serde_json::json!({
-                                    "reactions": { "message_uid": history_uid, "reactions": reactions }
-                                })
-                            ),
-                            // The declaring socket already has the call itself, sent directly.
-                            SessionFrame::ClientToolCall { connection_id, call } => (connection_id
-                                != self.connection.id)
-                                .then(|| call.wire(false)),
-                            SessionFrame::ClientCallOutcome { call_id, outcome } => Some(
-                                serde_json::json!({
-                                    "client_tool_outcome": { "call_id": call_id, "outcome": outcome }
-                                })
-                            ),
-                            SessionFrame::ClientCallDeferred { call_id } => {
-                                spawn_delivery(&self.storage, &self.transport, &self.session, &self.connection, Some(vec![call_id]));
-                                None
-                            }
-                            SessionFrame::HistoryEntry(entry) => {
-                                Some(serde_json::json!({ "history_entry": entry }))
-                            }
-                            SessionFrame::File(file) => {
-                                Some(serde_json::json!({ "session_file": { "file": file } }))
-                            }
-                            SessionFrame::Title { title } => {
-                                Some(serde_json::json!({ "session_title": { "title": title } }))
-                            }
-                            SessionFrame::ClientCallState { call_id, state } => Some(
-                                serde_json::json!({
-                                    "client_call_state": { "call_id": call_id, "state": state }
-                                })
-                            ),
-                            SessionFrame::QuestionSet { set_id, state, answers, answerer } => {
-                                Some(serde_json::json!({
-                                    "question_set": {
-                                        "set_id": set_id,
-                                        "state": state,
-                                        "answers": answers,
-                                        "answerer": answerer,
-                                    }
-                                }))
-                            }
-                            // The dialog carries the ask and never a value (spec 042 FR-044).
-                            SessionFrame::SensitiveAsk(ask) => Some(serde_json::json!({
-                                "sensitive_ask": {
-                                    "ask_id": ask.ask_id,
-                                    "label": ask.label,
-                                    "purpose": ask.purpose,
-                                    // What a person may submit: the redactor's own bounds, so the
-                                    // dialog can warn before submission, not after.
-                                    "protected": true,
-                                    "min_bytes": vizier_core::questions::limits::MIN_SENSITIVE_VALUE_BYTES,
-                                    "max_bytes": vizier_core::questions::limits::MAX_SENSITIVE_VALUE_BYTES,
-                                    "expires_at": ask.requested_at
-                                        + chrono::Duration::from_std(
-                                            vizier_core::questions::limits::ASK_WAIT
-                                        ).unwrap_or_default(),
-                                }
-                            })),
-                            SessionFrame::SensitiveAskClosed { ask_id, outcome } => {
-                                Some(serde_json::json!({
-                                    "sensitive_ask_closed": { "ask_id": ask_id, "outcome": outcome }
-                                }))
-                            }
-                            // Live voice **control** only (`specs/055-live-voice`, contract
-                            // §Delivery path): `state`, `transcript`, `error`, `stall`. Audio is
-                            // never here — `live_voice_speech` is written per connection by the
-                            // session, and the payload type makes sending it here a compile error.
-                            // The same serialiser serves both lanes, so their field names cannot
-                            // drift (`analysis.md` M15).
-                            SessionFrame::LiveVoice(control) => serde_json::to_value(&control)
-                                .ok()
-                                .map(|control| serde_json::json!({ "live_voice": control })),
-                            SessionFrame::UiPageVerified { page_id, version, verification } => {
-                                Some(serde_json::json!({
-                                    "ui_page_verified": {
-                                        "page_id": page_id,
-                                        "version": version,
-                                        "verification": verification,
-                                    }
-                                }))
-                            }
-                            SessionFrame::UiPageState { page_id, state, state_seq } => {
-                                Some(serde_json::json!({
-                                    "ui_page_state": {
-                                        "page_id": page_id,
-                                        "state": state,
-                                        "state_seq": state_seq,
-                                    }
-                                }))
-                            }
-                        };
-                        if let Some(json) = json {
-                            if self.out.send_async(json).await.is_err() { return; }
-                        }
-                    }
-                    // Another session's event, or one this socket does not handle.
-                    Ok(_) => {}
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                        // A lagging subscriber cannot be repaired mid-burst, so this arm still
-                        // drops the frames it skipped. What it can no longer drop is live voice
-                        // **audio**: `live_voice_speech` never enters this ring (it is written to
-                        // the owning socket's own queue, contract §Delivery path), so a lost
-                        // `SessionFrame::Response` — the reply text — can never be caused by a
-                        // session talking. The client re-reads the job list on reconnect, so a
-                        // dropped job frame never leaves the tray wrong for good.
-                        tracing::warn!("websocket for {:?} lagged, {} session event(s) dropped", self.session, skipped);
-                    }
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {
-                        events_open = false;
-                    }
-                }
-            }
-
-                else => return,
-            }
-        }
-    }
 }

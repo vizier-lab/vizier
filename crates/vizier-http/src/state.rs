@@ -21,36 +21,29 @@ pub struct HTTPState {
     pub transport: VizierTransport,
     pub storage: Arc<VizierStorage>,
     pub auth: AuthMode,
-    /// The provider and model catalogue (spec 015).
+    /// The provider and model catalogue.
     pub catalogue: vizier_core::catalogue::Catalogue,
     /// For the catalogue and providers APIs, which resolve models and reach providers.
     pub deps: vizier_core::dependencies::VizierDependencies,
-    /// Client events per conversation (`specs/019-client-tools` R15): 10 a minute.
+    /// Client events per conversation: 10 a minute.
     pub client_events: Arc<vizier_core::utils::rate_limit::RateLimiter>,
     /// Saved state per client tool call: 2 a second.
     pub client_state_saves: Arc<vizier_core::utils::rate_limit::RateLimiter>,
     /// One visit write per person a minute. Visits are still recorded, but nothing reads
     /// them since spec 029 removed the overview feed; tracked for #82.
     pub visit_throttle: Arc<vizier_core::utils::rate_limit::RateLimiter>,
-    /// Shares a person may create (`specs/063-shared-chat`): 10 an hour.
+    /// Shares a person may create: 10 an hour.
     pub share_creates: Arc<vizier_core::utils::rate_limit::RateLimiter>,
     /// Refused or unknown share reads per address: 60 a minute.
     pub share_misses: Arc<vizier_core::utils::rate_limit::RateLimiter>,
     /// People searches per person: 30 a minute.
     pub share_searches: Arc<vizier_core::utils::rate_limit::RateLimiter>,
-    /// Attempts at a connect code per person (spec 069): 10 per 10 minutes.
+    /// Attempts at a connect code per person: 10 per 10 minutes.
     pub connect_attempts_user: Arc<vizier_core::utils::rate_limit::RateLimiter>,
     /// The same budget per client address.
     pub connect_attempts_addr: Arc<vizier_core::utils::rate_limit::RateLimiter>,
-    /// In-memory cache for POST /shares idempotency (FR-050/FR-051).
-    pub share_idempotency: Arc<
-        parking_lot::Mutex<
-            std::collections::HashMap<
-                (String, String),
-                (vizier_core::service::shares::CreatedShare, std::time::Instant),
-            >,
-        >,
-    >,
+    /// In-memory cache for POST /shares idempotency.
+    pub share_idempotency: ShareIdempotencyCache,
 }
 
 impl HTTPState {
@@ -64,7 +57,7 @@ impl HTTPState {
     }
 }
 
-/// 10 creates per person per hour (`specs/063-shared-chat` R12).
+/// 10 creates per person per hour.
 pub(crate) fn share_creates_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
     Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
         vizier_core::service::shares::CREATES_PER_HOUR,
@@ -104,13 +97,16 @@ pub(crate) fn share_searches_limiter() -> Arc<vizier_core::utils::rate_limit::Ra
     ))
 }
 
-pub(crate) fn share_idempotency_cache() -> Arc<
+/// Created shares by `(person, idempotency key)`, with when each was made.
+pub type ShareIdempotencyCache = Arc<
     parking_lot::Mutex<
         std::collections::HashMap<
             (String, String),
             (vizier_core::service::shares::CreatedShare, std::time::Instant),
         >,
     >,
-> {
+>;
+
+pub(crate) fn share_idempotency_cache() -> ShareIdempotencyCache {
     Arc::new(parking_lot::Mutex::new(std::collections::HashMap::new()))
 }

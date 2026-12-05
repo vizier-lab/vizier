@@ -28,15 +28,15 @@ pub struct AgentHealthStatus {
     /// The agent's chat platform readers, while it is running (#50).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub channels: Vec<ChannelHealth>,
-    /// What the agent's model resolved to, once it has been built (spec 015, SC-004).
+    /// What the agent's model resolved to, once it has been built.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<AgentModelInfo>,
-    /// Configuration that works but probably isn't what was meant (FR-033).
+    /// Configuration that works but probably isn't what was meant.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
     /// Why the agent's provider is refusing while the agent itself is available: the AWS SSO
-    /// session ended, and signing in again clears it (spec 044, FR-018). Never a token, never a
-    /// key or a model — only the session's own wording (FR-009b).
+    /// session ended, and signing in again clears it. Never a token, never a
+    /// key or a model — only the session's own wording.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_failure: Option<String>,
 }
@@ -143,7 +143,7 @@ impl std::fmt::Display for CommandResponse {
 }
 
 pub enum AgentCommand {
-    /// Run one function of an app in its driver's host, with no turn (spec 072 research D6).
+    /// Run one function of an app in its driver's host, with no turn.
     AppFunction {
         agent_id: String,
         call: AppCall,
@@ -168,8 +168,7 @@ pub enum AgentCommand {
         resp: tokio::sync::oneshot::Sender<Vec<AgentHealthStatus>>,
     },
     /// One agent's health, answered on `agent.{id}.cmd`. The fleet-wide `HealthCheck` is the
-    /// list of every agent the manager holds; this is the one agent the caller named
-    /// (`specs/048-agent-service-seam` contracts/agents-client.md).
+    /// list of every agent the manager holds; this is the one agent the caller named.
     AgentHealth {
         agent_id: String,
         resp: tokio::sync::oneshot::Sender<AgentHealthStatus>,
@@ -319,8 +318,8 @@ pub enum MemoryOpRequest {
         zip_bytes: Vec<u8>,
         origin: RevisionOrigin,
     },
-    // Version history (specs/006-memory-version-history). Reads go through the channel too,
-    // so `memory.rs` keeps one access pattern (research Decision 6).
+    // Version history. Reads go through the channel too,
+    // so `memory.rs` keeps one access pattern.
     ListRevisions {
         bundle: Option<String>,
         path: String,
@@ -351,7 +350,7 @@ pub enum MemoryOpResponse {
     /// A memory that was read or attached, with no write outcome to report.
     Memory(Memory),
     /// The outcome of a write: the stored document plus a **separate** warning when its content
-    /// went over the soft limit (specs/043-unify-core-and-memory, FR-019/FR-020). The warning is
+    /// went over the soft limit. The warning is
     /// never folded into the success message, so the caller cannot read the write as a failure.
     Written {
         memory: Memory,
@@ -359,7 +358,7 @@ pub enum MemoryOpResponse {
         warning: Option<crate::storage::memory_bundle::WriteWarning>,
     },
     MemoryList(Vec<Memory>),
-    /// What a search returns: addressed passages, not whole document bodies (FR-008). Separate
+    /// What a search returns: addressed passages, not whole document bodies. Separate
     /// from `MemoryList` because link traversal and listing still answer in documents.
     PassageList(Vec<crate::schema::MemoryPassageResult>),
     MemoryOption(Option<Memory>),

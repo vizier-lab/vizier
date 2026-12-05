@@ -153,7 +153,7 @@ function PageReply({ page, ctx }: { page: Entry; ctx: PagesContext }) {
     )
 }
 
-/** The error indicator and its list (FR-021): Escape, an outside press or × closes it. */
+/** The error indicator and its list: Escape, an outside press or × closes it. */
 function ProblemsButton({ problems }: { problems: Problem[] }) {
     const [open, setOpen] = useState(false)
     const anchor = useRef<HTMLSpanElement>(null)

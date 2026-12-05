@@ -1,5 +1,5 @@
-//! Usage reports (`specs/018-usage-accounting/`): price grouped usage rows with the catalogue,
-//! and resolve the names and links the usage page shows. Storage groups; this prices (R7).
+//! Usage reports: price grouped usage rows with the catalogue,
+//! and resolve the names and links the usage page shows. Storage groups; this prices.
 
 use crate::time::Timestamp;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -41,15 +41,15 @@ pub mod record;
 #[cfg(test)]
 mod golden_tests;
 
-/// The most expensive conversations the report lists (FR-017).
+/// The most expensive conversations the report lists.
 const COSTLIEST: usize = 10;
 
-/// Prices from the catalogue's sources (spec 068), looked up once per `(provider, model, kind)`
+/// Prices from the catalogue's sources, looked up once per `(provider, model, kind)`
 /// per report.
 pub struct Pricer<'a> {
     catalogue: &'a Catalogue,
     /// The saved inference-profile entries, by `(provider, arn)`, read once per report. An ARN is
-    /// priced from its entry before the catalogue is asked (FR-034, FR-034b; spec 068 FR-020).
+    /// priced from its entry before the catalogue is asked.
     entries: HashMap<(String, String), ProfileEntry>,
     answers: HashMap<(String, String, UsageKind, bool), PriceAnswer>,
     outside: HashMap<String, bool>,
@@ -64,7 +64,7 @@ impl<'a> Pricer<'a> {
     /// — the hand-entered price, then the paired model — before the catalogue is consulted for the
     /// model string, so a report prices an ARN the way the settings row describes it (FR-034,
     /// research D13). An entry with nothing to price from yields the `None` that already means
-    /// unpriced, never zero (FR-034b).
+    /// unpriced, never zero.
     pub fn with_entries(
         catalogue: &'a Catalogue,
         entries: HashMap<(String, String), ProfileEntry>,
@@ -94,7 +94,7 @@ impl<'a> Pricer<'a> {
 
     /// The catalogue's answer for one record shape. An ARN's own entry comes first and decides
     /// alone: explicit price, then the paired model, then unpriced — the order `entry_pricing`
-    /// fixes, so a report and the settings row can never disagree (FR-034, FR-034b).
+    /// fixes, so a report and the settings row can never disagree.
     pub fn answer(
         &mut self,
         kind: UsageKind,
@@ -137,13 +137,13 @@ impl<'a> Pricer<'a> {
         answer
     }
 
-    /// A group's cost, whatever its kind (spec 065 research R6).
+    /// A group's cost, whatever its kind.
     pub fn group_cost(&mut self, g: &UsageGroup) -> Option<f64> {
         self.priced(g.kind, &g.provider, &g.model, g.variant.as_deref(), g.local, &g.units, &g.tokens)
             .0
     }
 
-    /// One record's cost and which source or rule priced it (spec 068). A media call measured on
+    /// One record's cost and which source or rule priced it. A media call measured on
     /// this machine is free whatever its provider; everything else asks the catalogue.
     #[allow(clippy::too_many_arguments)]
     pub fn priced(
@@ -229,7 +229,7 @@ pub async fn saved_entries(storage: &VizierStorage) -> HashMap<(String, String),
 #[derive(Debug, Default, Clone)]
 struct Tally {
     tokens: TokenCounts,
-    /// Media amounts, and embedding tokens, summed (spec 065).
+    /// Media amounts, and embedding tokens, summed.
     media: MediaUnits,
     embedding_tokens: u64,
     has_media: bool,
@@ -374,7 +374,7 @@ pub async fn build_report(
 ) -> Result<UsageReport> {
     let mut pricer = Pricer::with_entries(catalogue, saved_entries(storage).await);
 
-    // One pass for every view (spec 065 SC-005): each sums the groups by its own key and
+    // One pass for every view: each sums the groups by its own key and
     // ignores the rest.
     let activity_groups = storage.usage_groups(&q, UsageGrouping::Detail).await?;
     let all = tally(&mut pricer, &activity_groups);
@@ -719,7 +719,7 @@ fn merge_units(a: Option<&Units>, b: &Units) -> Units {
     }
 }
 
-/// The media records of `call_ids`, priced (spec 065 R10).
+/// The media records of `call_ids`, priced.
 pub async fn media_calls(
     storage: &VizierStorage,
     catalogue: &Catalogue,
@@ -928,7 +928,7 @@ fn money(x: f64) -> String {
     format!("${x:.2}")
 }
 
-/// A plain-language note when failed turns are most of a conversation's spend (R10). A fixed
+/// A plain-language note when failed turns are most of a conversation's spend. A fixed
 /// template over the accounting, never a model call.
 fn insight(t: &Tally, longest_failed_turn: Option<u32>) -> Option<String> {
     if t.failed_turns == 0 || failed_share(t)? < 0.5 {
@@ -959,12 +959,12 @@ enum SlugKind<'a> {
     Http,
     /// A project chat; the id is the project the conversation belongs to.
     Project(&'a str),
-    /// A Workspace topic: the Workspace id (`specs/053-workspace-channel`).
-    /// A removed Workspace (spec 064).
+    /// A Workspace topic: the Workspace id.
+    /// A removed Workspace.
     Workspace,
-    /// A consultation, by the consulting agent (spec 064).
+    /// A consultation, by the consulting agent.
     Consultation(&'a str),
-    /// An agent app's conversation (spec 072); the id is the app.
+    /// An agent app's conversation; the id is the app.
     App(&'a str),
     Discord(&'a str),
     Telegram(&'a str),
@@ -1175,7 +1175,7 @@ async fn task_title(storage: &VizierStorage, agent_id: &str, slug: &str) -> Stri
         .unwrap_or_else(|| slug.to_string())
 }
 
-/// Names come from storage only — no platform lookups on a person's read (R9).
+/// Names come from storage only — no platform lookups on a person's read.
 /// What a Workspace's usage reads as: Workspaces were removed by spec 064, with their names, and
 /// usage recorded in one stays (#82).
 const REMOVED_WORKSPACE: &str = "Workspace (removed)";
@@ -1325,7 +1325,7 @@ async fn conversation_label(
     }
 }
 
-/// Where the WebUI can open a conversation, or why it can't (R10).
+/// Where the WebUI can open a conversation, or why it can't.
 async fn conversation_link(
     storage: &VizierStorage,
     agent_id: &str,
@@ -1354,7 +1354,7 @@ async fn conversation_link(
             None => link(UsageLinkKind::Topic, format!("/apps/{id}")),
         },
         // Opened from the consulted agent's conversation list, which needs edit rights on it;
-        // the usage report links nowhere yet (spec 064 US7).
+        // the usage report links nowhere yet.
         SlugKind::Consultation(_) => none(NoLinkReason::NoWebPage),
         SlugKind::Task(slug) => link(
             UsageLinkKind::TaskRun,
@@ -1734,7 +1734,7 @@ mod tests {
         }
 
         /// T038: a report prices a saved profile by its ARN — the report's own pricer, not the
-        /// catalogue alone (FR-034, FR-034a.1).
+        /// catalogue alone.
         #[tokio::test]
         async fn a_report_prices_a_saved_arns_entry() {
             use crate::schema::{ProviderCredentials, ProviderEntry};
@@ -1773,7 +1773,7 @@ mod tests {
             assert!(r.unpriced.models.is_empty(), "the ARN is priced: {:?}", r.unpriced.models);
         }
 
-        /// T044 (FR-034a.5, FR-034b, SC-021): a missing or stale price still records the turn.
+        /// T044: a missing or stale price still records the turn.
         /// The usage row keeps the provider, the ARN as the model and the tokens, with an absent
         /// cost — never 0, never a fabricated figure — and the report never fails over it.
         #[tokio::test]

@@ -75,7 +75,7 @@ mod tests {
     use crate::agents::hook::{handover::HandoverSenderHook, thinking::ThinkingHook};
 
     /// A detached script outlives the turn that launched it, so its hooks publish into a
-    /// reply whose reader is gone (spec 058 research D3). Every hook must shrug that off.
+    /// reply whose reader is gone. Every hook must shrug that off.
     #[tokio::test]
     async fn hooks_tolerate_a_turn_that_has_ended() {
         let (tx, stream) = crate::transport::standalone_reply_channel().await;

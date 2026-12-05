@@ -1,4 +1,4 @@
-//! Keeping a server in step with the files (R7): full-text `didOpen`/`didChange` whenever the
+//! Keeping a server in step with the files: full-text `didOpen`/`didChange` whenever the
 //! content differs from what it was last sent, at most 256 documents open per server.
 
 use std::collections::HashMap;
@@ -127,7 +127,7 @@ impl Server {
     }
 }
 
-/// More changes than this and the server restarts instead of being told one by one (R7).
+/// More changes than this and the server restarts instead of being told one by one.
 pub const MAX_CHANGES: usize = 5_000;
 /// A snapshot stops growing here; a repository this large is watched approximately.
 const MAX_SNAPSHOT_FILES: usize = 250_000;

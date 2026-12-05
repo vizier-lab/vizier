@@ -1,4 +1,4 @@
-// `/connect#CODE`, the link the bots send (spec 069). It stands outside the app shell: a
+// `/connect#CODE`, the link the bots send. It stands outside the app shell: a
 // signed-out person signs in and comes back here, and nothing is connected until they confirm.
 import { Button, ConnectConfirm, Wordmark, connectConfirmTitle } from '@vizier/design'
 import { useEffect, useState } from 'react'

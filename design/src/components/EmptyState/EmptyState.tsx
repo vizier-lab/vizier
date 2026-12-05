@@ -13,7 +13,7 @@ export type EmptyStateProps = {
   action?: ReactNode;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
-/** What a list shows when it has nothing to show (D29). */
+/** What a list shows when it has nothing to show. */
 export function EmptyState({ kind = "empty", icon, title, message, action, className, ...rest }: EmptyStateProps) {
   const glyph = icon ?? (kind === "error" ? "alert" : kind === "no-results" ? "search" : "circle-check");
   return (

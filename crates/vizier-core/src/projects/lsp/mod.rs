@@ -1,8 +1,8 @@
-//! Language servers for project chats (`specs/054-project-lsp`).
+//! Language servers for project chats.
 //!
 //! [`LspHost`] owns every running server of the instance, keyed `(project, root, language)`. A
 //! server starts the first time something needs it, in a spawned task, and a caller never waits
-//! for it (FR-017). Everything about running servers is in memory.
+//! for it. Everything about running servers is in memory.
 
 pub mod announce;
 pub mod diagnostics;
@@ -121,7 +121,7 @@ struct Entry {
 #[derive(Default)]
 struct State {
     entries: HashMap<Key, Entry>,
-    /// Projects whose switch is off or that are gone (R10): a start for one is refused, so a racing
+    /// Projects whose switch is off or that are gone: a start for one is refused, so a racing
     /// start cannot leave a server behind.
     closed: HashSet<String>,
     next_gen: u64,
@@ -131,7 +131,7 @@ struct State {
 /// changes state or progress. The caller throttles.
 type Listener = announce::Listener;
 
-/// A server unused this long stops (FR-019).
+/// A server unused this long stops.
 const IDLE_AFTER: Duration = Duration::from_secs(600);
 const SWEEP_EVERY: Duration = Duration::from_secs(30);
 

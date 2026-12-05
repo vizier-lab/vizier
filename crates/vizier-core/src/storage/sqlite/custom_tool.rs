@@ -1,4 +1,4 @@
-//! `CustomToolStorage` over the shared SQL connection (`specs/061-agent-custom-tools/data-model.md`):
+//! `CustomToolStorage` over the shared SQL connection:
 //! one implementation for SQLite and PostgreSQL. A save is one transaction that re-checks every
 //! stored-state rule; an emptied category is deleted in the transaction that empties it.
 
@@ -192,6 +192,7 @@ fn load_tool_by_id(conn: &Connection, agent_id: &str, tool_id: &str) -> Result<O
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn event_row(
     conn: &Connection,
     agent_id: &str,
@@ -472,11 +473,10 @@ impl CustomToolStorage for SqlStorage {
             },
             None => None,
         };
-        if let (Some(tool), Some(expected)) = (&existing, expected_seq) {
-            if tool.current_seq != expected {
+        if let (Some(tool), Some(expected)) = (&existing, expected_seq)
+            && tool.current_seq != expected {
                 return Ok(SaveOutcome::OutOfDate { current_seq: tool.current_seq });
             }
-        }
 
         let other: Option<String> = tx
             .query_row(

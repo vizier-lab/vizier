@@ -1,4 +1,4 @@
-//! The agent's custom tools as a per-turn source (`specs/061-agent-custom-tools` R1, R3): one
+//! The agent's custom tools as a per-turn source: one
 //! storage read per script run for the entries, so a tool saved earlier in the turn is callable
 //! from the next script; category lines from the snapshot taken when the turn started.
 
@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// A category's name as a turn shows it: `<name>_custom` while an addon or MCP server of the
-/// agent has the stored name (research R12), the stored name otherwise.
+/// agent has the stored name, the stored name otherwise.
 pub fn shown_category(stored: &str, reserved: &[String]) -> String {
     if reserved.iter().any(|taken| taken == stored) {
         format!("{stored}_{}", naming::CLASH_SUFFIX)

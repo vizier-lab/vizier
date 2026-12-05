@@ -9,7 +9,7 @@ export type DotLoaderProps = {
   label?: string;
 } & HTMLAttributes<HTMLSpanElement>;
 
-/** Three equal dots fading in turn: inline progress (D32). */
+/** Three equal dots fading in turn: inline progress. */
 export function DotLoader({ tone, label, className, ...rest }: DotLoaderProps) {
   return (
     <span

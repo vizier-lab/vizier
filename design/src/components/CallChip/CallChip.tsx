@@ -20,7 +20,7 @@ const STATUS: Record<CallStatus, { dot: string; word: string; text: string }> = 
   interrupted: { dot: "bg-unlit", word: "interrupted", text: "text-muted" },
 };
 
-/** The outcome of a client tool call, inside the reply (D58). */
+/** The outcome of a client tool call, inside the reply. */
 export function CallChip({ status, detail, className, ...rest }: CallChipProps) {
   const s = STATUS[status];
   return (

@@ -58,7 +58,7 @@ pub trait DocumentIndexer {
     ///
     /// Chunking turned one embedding per memory save into one per passage, and for a remote
     /// embedding provider the single-text path means N sequential HTTP round-trips on the default
-    /// write path (research Decision 6). `VizierEmbeddingModel::embed_texts` already exists on
+    /// write path. `VizierEmbeddingModel::embed_texts` already exists on
     /// every provider; this is what makes it reachable from the indexer.
     async fn add_document_indexes(
         &self,

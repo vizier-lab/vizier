@@ -76,8 +76,8 @@ pub struct UserProfile {
 }
 
 impl UserProfile {
-    /// Forget the id and username typed by hand for `platform`, which a proven link replaces
-    /// (spec 069); `false` when there were none. Tracked for removal in #82.
+    /// Forget the id and username typed by hand for `platform`, which a proven link replaces;
+    /// `false` when there were none. Tracked for removal in #82.
     pub fn clear_platform(&mut self, platform: crate::schema::ChannelPlatform) -> bool {
         use crate::schema::ChannelPlatform;
         let (id, username) = match platform {
@@ -105,7 +105,7 @@ pub struct ApiKey {
     /// before it was kept have none.
     #[serde(default)]
     pub prefix: Option<String>,
-    /// Where this key may go (T109, FR-062). `None` is a key made before scopes existed and behaves
+    /// Where this key may go. `None` is a key made before scopes existed and behaves
     /// exactly as it always has. `Some(list)` acts as its owner but reaches only the surfaces the
     /// list names (`vizier_http::auth::middleware::scoped_key_may_reach`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,7 +205,7 @@ mod tests {
     }
 
     /// The permission catalogue is the single list roles, the system role and the WebUI read;
-    /// adding a project permission is a catalogue change, not a migration (spec 040 FR-019).
+    /// adding a project permission is a catalogue change, not a migration.
     #[test]
     fn model_override_is_one_unscoped_permission() {
         assert!(AVAILABLE_PERMISSIONS.contains(&"model_override"));

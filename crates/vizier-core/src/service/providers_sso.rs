@@ -5,7 +5,7 @@
 //! Every operation here is callable **before** a connection is saved: the form supplies the start
 //! URL, SSO region and profile name it is about to save, and the only thing kept between the two
 //! calls is the device flow — in this process's memory, keyed by profile. The device code never
-//! leaves that memory and never appears in a response (FR-009b, FR-035).
+//! leaves that memory and never appears in a response.
 //!
 //! The commands that need a session (accounts, roles, sign-out) fall back to the saved row for
 //! whatever the caller omits, so a saved connection needs no query parameters at all.
@@ -42,15 +42,14 @@ static PENDING: LazyLock<Mutex<HashMap<String, DeviceFlow>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// What the form is about to save for one connection. Every field is optional; an omitted value
-/// falls back to the saved row, so a saved connection starts a re-sign-in with an empty body
-/// (FR-008).
+/// falls back to the saved row, so a saved connection starts a re-sign-in with an empty body.
 #[derive(Debug, Default, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema, utoipa::IntoParams))]
 #[serde(deny_unknown_fields)]
 pub struct SignInRequest {
     pub start_url: Option<String>,
     pub sso_region: Option<String>,
-    /// The profile name the session is stored under (FR-009e).
+    /// The profile name the session is stored under.
     pub profile: Option<String>,
 }
 
@@ -93,7 +92,7 @@ pub struct AccountView {
     pub email: Option<String>,
 }
 
-/// The account list, with the free-text fallback only when the portal listed nothing (FR-007).
+/// The account list, with the free-text fallback only when the portal listed nothing.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct AccountList {
@@ -119,7 +118,7 @@ pub struct RoleList {
 
 /// One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state
 /// after a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the
-/// contract shows — and none of them carries the device code, a token or a secret half (FR-009b).
+/// contract shows — and none of them carries the device code, a token or a secret half.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(untagged)]
@@ -165,7 +164,7 @@ struct ReSignIn {
 }
 
 /// Start a sign-in and answer with the code the person types. Callable before the connection is
-/// saved (FR-012): nothing is written here except the pending flow in memory.
+/// saved: nothing is written here except the pending flow in memory.
 pub async fn start_sign_in(
     deps: &VizierDependencies,
     user: &Principal,
@@ -196,7 +195,7 @@ pub async fn start_sign_in(
 }
 
 /// Poll the pending sign-in once. `Pending` leaves the flow in place for the next call; a
-/// terminal answer consumes it, so one code mints at most one session (§3).
+/// terminal answer consumes it, so one code mints at most one session.
 pub async fn complete_sign_in(
     deps: &VizierDependencies,
     user: &Principal,
@@ -253,7 +252,7 @@ pub async fn complete_sign_in(
 /// The one call the form's **Sign in** button makes (contracts §3): it starts a sign-in when none
 /// is pending for the profile and continues the pending one otherwise, so a poll is the same
 /// request with the same body. The answer says which of the two happened, and the code it shows is
-/// the only thing that leaves this process (FR-009b, FR-012).
+/// the only thing that leaves this process.
 pub async fn sign_in(
     deps: &VizierDependencies,
     user: &Principal,
@@ -345,7 +344,7 @@ pub async fn discover_roles(
     })
 }
 
-/// Sign out inside Vizier: delete the stored session row for the profile (FR-009c). The
+/// Sign out inside Vizier: delete the stored session row for the profile. The
 /// connection, its entries and its agents are untouched, and signing out of a session that is
 /// already gone is not an error.
 pub async fn sign_out(
@@ -399,7 +398,7 @@ async fn signed_in(
 }
 
 /// The stored registration, when the session has one that has not expired: a re-sign-in then
-/// asks only for a code (FR-008). An unreadable row is not a reason to refuse one (FR-009f).
+/// asks only for a code. An unreadable row is not a reason to refuse one.
 async fn stored_registration(
     deps: &VizierDependencies,
     profile: &str,
@@ -489,7 +488,7 @@ fn target(body: &SignInRequest, saved: &ProviderCredentials) -> Result<Target, S
 }
 
 /// What a sign-in starts from, request over saved row, refusing a connection that cannot sign in
-/// at all — and naming the one field that is missing (FR-008, FR-010).
+/// at all — and naming the one field that is missing.
 fn re_sign_in(
     body: &SignInRequest,
     saved: &ProviderCredentials,
@@ -514,7 +513,7 @@ fn re_sign_in(
     }
     Ok(ReSignIn {
         // The account and the role are the connection's, not the request's: that is what makes a
-        // re-sign-in ask for a confirmation code and nothing else (FR-008).
+        // re-sign-in ask for a confirmation code and nothing else.
         account_id: non_empty(saved.account_id.as_ref()).map(str::to_string),
         role_name: non_empty(saved.role_name.as_ref()).map(str::to_string),
         start_url: start_url.to_string(),
@@ -568,7 +567,7 @@ fn valid_account_id(account_id: &str) -> bool {
 ///
 /// The pricing pairing (`model`, `price`) is checked here for shape only and takes no part in the
 /// ARN rules: it never accepts, rejects, rewrites or region-checks an ARN, and it never fills
-/// `context`, `output`, `tool_call` or `image_input` (FR-034a.6, SC-022).
+/// `context`, `output`, `tool_call` or `image_input`.
 pub fn validate_entries(
     entries: &mut [ProfileEntry],
     connection_region: Option<&str>,
@@ -587,8 +586,7 @@ pub fn validate_entries(
     }
 
     // Rule 2: one ARN, one entry. Compared on the parsed value, so the same ARN with different
-    // surrounding whitespace is still the same profile — and the existing entry is left alone
-    // (FR-025).
+    // surrounding whitespace is still the same profile — and the existing entry is left alone.
     for (index, arn) in parsed.iter().enumerate() {
         if parsed[..index].iter().any(|seen| seen.raw == arn.raw) {
             return Err(ServiceError::invalid(format!(
@@ -599,7 +597,7 @@ pub fn validate_entries(
         }
     }
 
-    // Rule 3: the ARN's region is the connection's Bedrock region (FR-024, SC-009).
+    // Rule 3: the ARN's region is the connection's Bedrock region.
     if let Some(region) = connection_region.filter(|region| !region.is_empty()) {
         for arn in &parsed {
             if arn.region != region {
@@ -645,7 +643,7 @@ pub fn validate_entries(
     }
 
     // Normalise what a person pasted: the ARN is stored trimmed — still the ARN they saved, with
-    // no segment rewritten (FR-027) — and an empty name or model means "not set" (FR-026).
+    // no segment rewritten — and an empty name or model means "not set".
     for (entry, arn) in entries.iter_mut().zip(parsed) {
         entry.arn = arn.raw;
         entry.name = entry
@@ -666,13 +664,13 @@ pub fn validate_entries(
 /// that model's `limit.context` and `limit.output` into the entry's two limits, for the ones the
 /// person has not set. One function, run on **writes only**, after [`validate_entries`] — which
 /// trims the model id and normalises the ARN this matches on. Never on a read, never in the model
-/// list, never in the turn path, so no limit can refuse, delay or disable anything (FR-034a.5).
+/// list, never in the turn path, so no limit can refuse, delay or disable anything.
 ///
 /// `base` is the **stored** list, and it is the whole of the provenance question: a submitted
 /// number is the person's when it differs from the stored one, when it arrived on an add, or when
 /// it was already claimed as theirs. Whatever `limits_edited` the caller submitted is discarded
 /// and recomputed here — that is what makes a client echoing back what it displayed a no-op
-/// (contracts §4b rule 1). The capabilities are never touched (FR-034a.6, SC-022).
+/// (contracts §4b rule 1). The capabilities are never touched.
 pub fn fill_limits(
     catalogue: &crate::catalogue::Catalogue,
     base: &[ProfileEntry],
@@ -743,7 +741,7 @@ pub fn fill_limits(
 }
 
 /// A catalogue Bedrock id's charset, checked for shape only: an id that has left the catalogue
-/// must stay savable and be reported as "pricing not resolved" when used (FR-034a.3, FR-034a.5).
+/// must stay savable and be reported as "pricing not resolved" when used.
 fn valid_model_id(model: &str) -> bool {
     let mut bytes = model.bytes();
     let Some(first) = bytes.next() else {
@@ -756,7 +754,7 @@ fn valid_model_id(model: &str) -> bool {
 }
 
 /// A hand-entered cost: finite and non-negative, with no upper bound — a person may know an
-/// enterprise rate the catalogue does not carry (FR-034a.4).
+/// enterprise rate the catalogue does not carry.
 fn valid_price(price: &Cost) -> bool {
     let ok = |value: f64| value.is_finite() && value >= 0.0;
     ok(price.input)
@@ -778,7 +776,7 @@ pub async fn entries(
 }
 
 /// Add one entry. The whole list is validated, so a duplicate is refused with the existing entry
-/// and its name untouched (FR-025).
+/// and its name untouched.
 pub async fn add_entry(
     deps: &VizierDependencies,
     user: &Principal,
@@ -791,14 +789,14 @@ pub async fn add_entry(
     let mut profiles = saved.credentials.profiles.clone();
     profiles.push(entry);
     validate_entries(&mut profiles, saved.credentials.region.as_deref())?;
-    // The pairing is the fill (FR-034a.7), matched against the list as it was stored: an added
+    // The pairing is the fill, matched against the list as it was stored: an added
     // entry has no base row, so every number submitted with it is the person's.
     fill_limits(&deps.catalogue, &saved.credentials.profiles, &mut profiles);
     store_entries(deps, saved, profiles).await
 }
 
 /// Replace the entry saved under `arn`. Editing the ARN itself is a removal of the old profile,
-/// so an agent still pointing at it is named first, exactly as a removal would (FR-029).
+/// so an agent still pointing at it is named first, exactly as a removal would.
 pub async fn update_entry(
     deps: &VizierDependencies,
     user: &Principal,
@@ -824,7 +822,7 @@ pub async fn update_entry(
     profiles[index] = entry;
     validate_entries(&mut profiles, saved.credentials.region.as_deref())?;
     // The stored list is the base, so a pair that changed refreshes the limits the person has not
-    // edited and leaves the others alone (FR-034a.7).
+    // edited and leaves the others alone.
     fill_limits(&deps.catalogue, &saved.credentials.profiles, &mut profiles);
     if profiles[index].arn != previous {
         check_agents_use(deps, &previous, confirm).await?;
@@ -833,7 +831,7 @@ pub async fn update_entry(
 }
 
 /// Remove one entry. An agent that still chats through it is named in a `409` unless the removal
-/// is confirmed — the same shape `usage::check_in_use` gives a provider delete (FR-029).
+/// is confirmed — the same shape `usage::check_in_use` gives a provider delete.
 pub async fn remove_entry(
     deps: &VizierDependencies,
     user: &Principal,
@@ -858,7 +856,7 @@ pub async fn remove_entry(
     check_agents_use(deps, &removed.arn, confirm).await?;
     validate_entries(&mut profiles, saved.credentials.region.as_deref())?;
     // Harmless for a removal, and it completes a fill still pending on a survivor whose pair was
-    // made before the catalogue resolved its id (FR-034a.7 rule 4).
+    // made before the catalogue resolved its id.
     fill_limits(&deps.catalogue, &saved.credentials.profiles, &mut profiles);
     store_entries(deps, saved, profiles).await
 }
@@ -943,8 +941,7 @@ async fn check_agents_use(
     if agents.is_empty() {
         return Ok(());
     }
-    // The same `409` a provider delete gives, word for word apart from what is being removed
-    // (FR-029, FR-040).
+    // The same `409` a provider delete gives, word for word apart from what is being removed.
     Err(usage::in_use_conflict(
         &format!("inference profile {arn}"),
         agents,
@@ -1029,7 +1026,7 @@ mod tests {
         assert_eq!(reuse.role_name.as_deref(), Some("BedrockOperator"));
 
         // The account and the role are not even fields of a sign-in, so nothing can ask for
-        // them again (FR-008).
+        // them again.
         assert!(
             serde_json::from_str::<SignInRequest>(r#"{"account_id":"999999999999"}"#).is_err()
         );
@@ -1196,8 +1193,7 @@ mod tests {
             entries[0].model.as_deref(),
             Some("anthropic.claude-sonnet-4-5-20250929-v1:0")
         );
-        // Validation itself writes no limit: the fill is the separate act that follows it
-        // (FR-034a.7).
+        // Validation itself writes no limit: the fill is the separate act that follows it.
         assert_eq!(entries[0].context, Some(200_000));
         assert_eq!(entries[0].output, Some(64_000));
         assert_eq!(entries[0].tool_call, Some(true));
@@ -1208,7 +1204,7 @@ mod tests {
     #[test]
     fn the_shape_is_judged_before_the_duplicate_which_is_judged_before_the_region() {
         // Three faults at once, one per rule: the ARN's shape is the one reported, in the second
-        // row and after the duplicate (FR-023, FR-025, FR-024).
+        // row and after the duplicate.
         let mut entries = vec![
             profile_entry(ARN_A),
             profile_entry(ARN_A),
@@ -1239,7 +1235,7 @@ mod tests {
             "{error}"
         );
 
-        // Only the region is left, and it names both regions (FR-024, SC-009).
+        // Only the region is left, and it names both regions.
         let mut entries = vec![profile_entry(ARN_A)];
         let error = validate_entries(&mut entries, Some("eu-west-1")).unwrap_err();
         assert_eq!(
@@ -1257,7 +1253,7 @@ mod tests {
     fn every_arn_refusal_names_the_value_and_the_expected_shape() {
         // Rule 1 walks every row before anything else is judged, so each refusal reaches the
         // person through one message: the value they typed (trimmed, quoted) and what an
-        // inference-profile ARN would look like (FR-023, SC-008).
+        // inference-profile ARN would look like.
         for (value, cause) in [
             ("", "an inference profile ARN starts with \"arn:\""),
             (
@@ -1329,7 +1325,7 @@ mod tests {
     #[test]
     fn the_duplicate_is_judged_on_the_parsed_arn_and_the_region_only_after_it() {
         // Rule 2 compares parsed ARNs, so padding differs but the profile does not; the message
-        // names the trimmed ARN and says how to change it (FR-025).
+        // names the trimmed ARN and says how to change it.
         let mut entries = vec![profile_entry(ARN_A), profile_entry(&format!("  {ARN_A}  "))];
         let error = validate_entries(&mut entries, Some("eu-west-1")).unwrap_err();
         assert_eq!(
@@ -1360,7 +1356,7 @@ mod tests {
     #[test]
     fn the_pricing_pairing_is_shape_checked_and_never_touches_the_arn() {
         // A pair from another family and another region, over an ARN that is fine: accepted,
-        // because the pairing prices and never validates or region-checks (FR-034a.6, SC-022).
+        // because the pairing prices and never validates or region-checks.
         let mut entries = vec![ProfileEntry {
             arn: ARN_A.into(),
             model: Some("amazon.nova-lite-v1:0".into()),
@@ -1369,7 +1365,7 @@ mod tests {
         }];
         validate_entries(&mut entries, Some("us-east-1")).unwrap();
         // And validation filled nothing in from the paired model: the limit fill is the
-        // separate act that follows it, never a side effect of the shape check (FR-034a.7).
+        // separate act that follows it, never a side effect of the shape check.
         assert_eq!(entries[0].context, None);
         assert_eq!(entries[0].output, None);
         assert_eq!(entries[0].tool_call, None);
@@ -1384,7 +1380,7 @@ mod tests {
             let error = validate_entries(&mut entries, Some("us-east-1")).unwrap_err();
             assert!(error.message().contains("invalid model id"), "{error}");
         }
-        // An empty selection is "no model paired", not an invalid id (FR-034a.2).
+        // An empty selection is "no model paired", not an invalid id.
         let mut entries = vec![ProfileEntry {
             arn: ARN_A.into(),
             model: Some("   ".into()),
@@ -1393,7 +1389,7 @@ mod tests {
         validate_entries(&mut entries, Some("us-east-1")).unwrap();
         assert_eq!(entries[0].model, None);
 
-        // A price is finite and non-negative, with no upper bound (FR-034a.4).
+        // A price is finite and non-negative, with no upper bound.
         let mut nan = price(f64::NAN, 1.0);
         nan.cache_read = Some(-0.5);
         for bad in [price(-1.0, 1.0), nan, price(1.0, f64::INFINITY)] {
@@ -1412,7 +1408,7 @@ mod tests {
         }];
         validate_entries(&mut entries, Some("us-east-1")).unwrap();
 
-        // The name is 1-100 characters once trimmed; longer is refused (FR-026).
+        // The name is 1-100 characters once trimmed; longer is refused.
         let mut entries = vec![ProfileEntry {
             arn: ARN_A.into(),
             name: Some("a".repeat(101)),
@@ -1541,7 +1537,7 @@ mod tests {
         assert!(left.is_empty(), "the only entry is gone: {left:?}");
     }
 
-    // ---- the limit fill (FR-034a.7, SC-022)
+    // ---- the limit fill
 
     const GROK: &str = "us.xai.grok-4.7";
     const GROK_GLOBAL: &str = "global.xai.grok-4.7";
@@ -1614,7 +1610,7 @@ mod tests {
             "the fill is not the person's number"
         );
 
-        // The global row fills the same two numbers: only its price differs (SC-020).
+        // The global row fills the same two numbers: only its price differs.
         let entries = write(&catalogue, &[], vec![paired(ARN_B, GROK_GLOBAL)]);
         assert_eq!(entries[0].context, Some(500_000));
         assert_eq!(entries[0].output, Some(500_000));
@@ -1779,7 +1775,7 @@ mod tests {
     #[test]
     fn the_fill_never_touches_the_capabilities() {
         // The fixture rows all say `tool_call: true`, so a fill that copied a capability would
-        // show here; SC-022 counts 0 filled (FR-034a.6, FR-028).
+        // show here; SC-022 counts 0 filled.
         let catalogue = limits_catalogue();
         let entries = write(&catalogue, &[], vec![paired(ARN_A, GROK)]);
         assert_eq!(entries[0].tool_call, None);
@@ -1842,12 +1838,12 @@ mod tests {
     fn a_mismatched_pair_is_accepted_and_the_arn_checks_are_unchanged() {
         let catalogue = limits_catalogue();
         // A `global.` id on a us-east-1 ARN, on purpose: accepted, filled from the row, and the ARN
-        // is not rewritten (FR-034a.6).
+        // is not rewritten.
         let entries = write(&catalogue, &[], vec![paired(ARN_A, GROK_GLOBAL)]);
         assert_eq!(entries[0].arn, ARN_A);
         assert_eq!(entries[0].context, Some(500_000));
 
-        // The region check still reads the ARN alone, and the pair takes no part in it (FR-024).
+        // The region check still reads the ARN alone, and the pair takes no part in it.
         let mut entries = vec![paired(ARN_A, NOVA)];
         let error = validate_entries(&mut entries, Some("eu-west-1")).unwrap_err();
         assert_eq!(

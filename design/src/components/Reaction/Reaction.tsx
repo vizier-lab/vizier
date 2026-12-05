@@ -9,7 +9,7 @@ export type ReactionProps = {
   mine?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-/** One reaction on an agent reply (D55). */
+/** One reaction on an agent reply. */
 export function Reaction({ emoji, count, mine, type = "button", className, ...rest }: ReactionProps) {
   return (
     <button

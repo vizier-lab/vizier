@@ -38,13 +38,13 @@ impl VizierSession {
         matches!(self.1, VizierChannelId::Task(..))
     }
 
-    /// A trigger run (`specs/071-triggers`). Like [`Self::is_scheduled_task`], the framing is
+    /// A trigger run. Like [`Self::is_scheduled_task`], the framing is
     /// selected on the channel, never on the request content kind.
     pub fn is_trigger_run(&self) -> bool {
         matches!(self.1, VizierChannelId::Trigger(..))
     }
 
-    /// The Channel-breakdown key of the usage page (`specs/018-usage-accounting/` R9): one per
+    /// The Channel-breakdown key of the usage page: one per
     /// Discord channel, Telegram chat and WebUI topic; every run of one task together; dreams and
     /// background work each as one place.
     pub fn usage_place(&self) -> String {
@@ -92,27 +92,27 @@ pub enum VizierChannelId {
     DiscordChanel(u64),
     TelegramChannel(i64),
     HTTP(String, String),
-    /// A project chat (`specs/041-project-coding-workspace` R1): the person's username, then
+    /// A project chat: the person's username, then
     /// the project id. The web wire form (`project__<id>`) is unchanged from 040.
     Project(String, String),
-    /// A Workspace topic (`specs/053-workspace-channel`). Workspaces were removed by spec 064;
+    /// A Workspace topic. Workspaces were removed by spec 064;
     /// the variant is never constructed and stays only so stored rows that name it still parse
     /// (#82).
     Workspace(String),
-    /// A consultation (`specs/064-consult-agents`): the consulted agent's own conversation for
+    /// A consultation: the consulted agent's own conversation for
     /// one consultation, holding the consulting agent's id. The topic is the consultation's.
     Consultation(String),
     /// The time stays UTC when serialized: the channel's JSON is a text key in several tables, so
     /// its form must not depend on the instance's zone.
     Task(String, #[serde(serialize_with = "crate::time::serialize_utc")] DateTime<Local>),
-    /// One run of a trigger (`specs/071-triggers`): the trigger's slug and when the run started.
+    /// One run of a trigger: the trigger's slug and when the run started.
     /// The time stays UTC when serialized, as a task's does.
     Trigger(String, #[serde(serialize_with = "crate::time::serialize_utc")] DateTime<Local>),
     InterAgent(Vec<String>),
     System,
     Subagent,
     Dream(Box<VizierSession>, DreamStage),
-    /// A conversation of an agent app (`specs/072-agent-apps` research D2): the owner's
+    /// A conversation of an agent app: the owner's
     /// username, then the app id. The session's agent is the app's driver. Always part of the
     /// type; only an apps-enabled host ever runs one.
     App(String, String),
@@ -121,8 +121,8 @@ pub enum VizierChannelId {
 }
 
 impl VizierChannelId {
-    /// The channel a web client means by `channel_id`, for the signed-in `username`
-    /// (`specs/041-project-coding-workspace` contracts/channel-and-migration.md §2). One
+    /// The channel a web client means by `channel_id`, for the signed-in `username`.
+    /// One
     /// constructor, so no call site has to remember the project carve-out.
     pub fn from_web(username: &str, channel_id: &str) -> Self {
         if let Some(app_id) = app_channel_app_id(channel_id) {

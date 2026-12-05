@@ -1,5 +1,5 @@
-//! People: sign-in checks, the current user, password changes, and user management
-//! (`specs/038-desktop-app-edition`, US2). Messages are the HTTP API's, word for word.
+//! People: sign-in checks, the current user, password changes, and user management.
+//! Messages are the HTTP API's, word for word.
 
 use crate::{
     access,
@@ -74,7 +74,7 @@ pub async fn current(services: &Services, principal: &Principal) -> CurrentUser 
 
 /// Changes the caller's own password. Needs `settings:password`. The desktop app's window is
 /// already the owner of the workspace and its files, so it may leave `current_password` empty:
-/// that is how a forgotten password is replaced (research R10). Any other caller, a browser
+/// that is how a forgotten password is replaced. Any other caller, a browser
 /// signed in over web access included, must give the current one.
 pub async fn change_password(
     services: &Services,
@@ -216,7 +216,7 @@ pub async fn delete(services: &Services, principal: &Principal, user_id: &str) -
         return Err(bad("Cannot delete system user"));
     }
     // `delete_user` also removes the person's shares and their place in other audiences, in
-    // the same transaction (FR-045).
+    // the same transaction.
     storage
         .delete_user(user_id)
         .await

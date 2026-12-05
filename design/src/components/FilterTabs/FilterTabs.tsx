@@ -10,7 +10,7 @@ export type FilterTabsProps<V extends string> = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
- * A segmented filter over one list (D17), or a mode switch when the options
+ * A segmented filter over one list, or a mode switch when the options
  * have no counts (Rich/Markdown/Split, Local/Docker, 7 days/30 days/Custom).
  */
 export function FilterTabs<V extends string>({ options, value, onChange, className, ...rest }: FilterTabsProps<V>) {

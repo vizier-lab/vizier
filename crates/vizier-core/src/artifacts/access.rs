@@ -1,4 +1,4 @@
-//! The four artifact permissions (`specs/035-add-artifacts` R11).
+//! The four artifact permissions.
 //!
 //! `all_agents`/`owned_agents` × `view_artifacts`/`manage_artifacts`. `manage` implies `view`,
 //! `owned` requires ownership and the system role bypasses. These permissions only gate the

@@ -1,4 +1,4 @@
-//! `ui_render`'s argument rules (contracts/ui-render-tool.md) and where it is offered (R9).
+//! `ui_render`'s argument rules and where it is offered.
 
 use super::*;
 
@@ -79,7 +79,7 @@ fn the_guide_is_offered_and_names_the_codes() {
     }
 }
 
-/// Spec 063 US6 (T067): offered in WebUI and project chats only, and never detached.
+/// Spec 063 US6: offered in WebUI and project chats only, and never detached.
 #[test]
 fn offered_only_where_a_page_can_be_shown() {
     use crate::schema::{DreamStage, VizierChannelId as C, VizierSession};

@@ -1,4 +1,4 @@
-//! Detached scripts of a WebUI topic, for people (spec 058 contracts/http-and-frames.md).
+//! Detached scripts of a WebUI topic, for people.
 //! Read-only: only the agent cancels in this feature. Authorization follows the topic routes:
 //! the session is built from the caller's own username, and a script is visible only when it
 //! was launched from that very session; any other id is a 404, so a caller cannot tell it

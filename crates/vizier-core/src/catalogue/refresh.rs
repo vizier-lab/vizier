@@ -27,7 +27,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 
 #[derive(Default)]
 pub struct RefreshState {
-    /// The shared policy (spec 068): TTL, the 1 h backoff, one check in flight.
+    /// The shared policy: TTL, the 1 h backoff, one check in flight.
     pub refresh: SourceRefresh,
     logos_in_flight: Mutex<HashSet<String>>,
     fallback_logo: Mutex<Option<Vec<u8>>>,

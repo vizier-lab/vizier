@@ -394,8 +394,8 @@ pub async fn update(
     Ok((integration, affected))
 }
 
-/// Delete it, or, for a legacy row linked to several agents, unlink it from `from_agent` only
-/// (FR-023). Returns the agents affected.
+/// Delete it, or, for a legacy row linked to several agents, unlink it from `from_agent` only.
+/// Returns the agents affected.
 pub async fn delete(
     deps: &VizierDependencies,
     actor: &Actor<'_>,
@@ -439,7 +439,7 @@ pub async fn delete(
         )
         .await;
     publish(&deps.transport, &integration, affected.clone());
-    // Triggers of a kind this addon contributed stop with it, and are kept (spec 071 FR-005).
+    // Triggers of a kind this addon contributed stop with it, and are kept.
     for agent_id in &affected {
         crate::triggers::addon_removed(deps, agent_id, &integration.kind).await;
     }

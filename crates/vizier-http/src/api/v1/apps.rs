@@ -1,6 +1,6 @@
-//! Agent apps (`specs/072-agent-apps/contracts/http.md`). The rules live in
+//! Agent apps. The rules live in
 //! `vizier_core::service::apps`. The routes are mounted only when the runtime runs with apps on;
-//! otherwise every path under `/apps` is a `404` (SC-009).
+//! otherwise every path under `/apps` is a `404`.
 
 use axum::{
     Extension, Json, Router,

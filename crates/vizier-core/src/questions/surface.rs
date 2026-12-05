@@ -1,9 +1,9 @@
-//! How one channel presents a set, and the per-platform registry of surfaces (research R4).
+//! How one channel presents a set, and the per-platform registry of surfaces.
 //!
 //! Core never names Discord or Telegram: a channel reader implements [`QuestionSurface`] and
 //! registers it while it runs, and `ask_question` resolves the surface for the conversation's
 //! platform and awaits it. That is why a set whose platform post failed can fail the tool call
-//! and keep the turn running (FR-010) instead of disappearing into a best-effort frame.
+//! and keep the turn running instead of disappearing into a best-effort frame.
 //!
 //! The WebUI needs no surface: its presentation is the history entry plus the frame
 //! `record_step` already publishes.
@@ -16,7 +16,7 @@ use parking_lot::RwLock;
 use crate::questions::model::{Controls, QuestionSetRecord};
 use crate::schema::ChannelPlatform;
 
-/// Why a press or a submission was refused, in words a person reads (FR-024).
+/// Why a press or a submission was refused, in words a person reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// Another person, or another tab, answered it first.
@@ -48,7 +48,7 @@ impl Refusal {
     }
 }
 
-/// One channel's way of showing a set (contracts/channel-controls.md).
+/// One channel's way of showing a set.
 ///
 /// Every method is fallible: a platform call that fails becomes an error `ask_question` hands
 /// back to the agent, never a silent no-op.
@@ -60,8 +60,8 @@ pub trait QuestionSurface: Send + Sync {
     /// Post the set and say where it went.
     async fn present(&self, set: &QuestionSetRecord) -> anyhow::Result<Controls>;
 
-    /// The set closed: strip its controls, or edit its messages into a record of the answers
-    /// (FR-024). A failure is logged by the caller and changes nothing else.
+    /// The set closed: strip its controls, or edit its messages into a record of the answers.
+    /// A failure is logged by the caller and changes nothing else.
     async fn close(&self, set: &QuestionSetRecord, controls: &Controls) -> anyhow::Result<()>;
 
     /// Tell one person, quietly, why their press did nothing.

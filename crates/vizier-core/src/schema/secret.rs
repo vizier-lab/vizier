@@ -1,4 +1,4 @@
-//! An agent's secret change log (`specs/027-agent-secrets/data-model.md` §2–3): who created,
+//! An agent's secret change log: who created,
 //! replaced or deleted which secret name, and when — never a value.
 
 use chrono::{DateTime, Local};

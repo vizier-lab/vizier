@@ -15,7 +15,7 @@ export type AgentSwitcherProps = {
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
 /**
- * The current agent at the top of the sidebar (D4). It opens the agent
+ * The current agent at the top of the sidebar. It opens the agent
  * Picker: pass it as the Picker's `trigger`, which sets aria-expanded.
  */
 export function AgentSwitcher({ agentId, name, state, detail, collapsed, type = "button", className, ...rest }: AgentSwitcherProps) {

@@ -121,7 +121,7 @@ export default function SettingsProviders() {
                         else {
                             const s = summaryOf(row.provider.id)
                             // The state comes from the row being edited, so replacing credentials shows
-                            // what the stored session is doing without another call (FR-009b).
+                            // what the stored session is doing without another call.
                             if (s) setConnecting({ provider: s, editing: true, session: ssoStateOf(row.provider) })
                         }
                     }}

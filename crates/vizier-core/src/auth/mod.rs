@@ -18,8 +18,8 @@ pub enum AuthMethod {
     /// An API key: a programmatic caller.
     ///
     /// `scoped` says the key was made with a capability list, so it reaches only the surfaces the
-    /// list names; its permissions are still its owner's (T109, FR-062). `key_id` and `expires_at` are how a session that key
-    /// opened can be found again when the key is revoked or lapses (T110, FR-063) — without them
+    /// list names; its permissions are still its owner's. `key_id` and `expires_at` are how a session that key
+    /// opened can be found again when the key is revoked or lapses — without them
     /// the server would have to guess, or query storage on every frame. It lives here rather than
     /// on [`Principal`] because all of it is a property of the credential, not of the person.
     ApiKey {
@@ -38,7 +38,7 @@ pub enum AuthMethod {
 
 impl AuthMethod {
     /// The API key this caller used, if any. Two keys of the same person must never be mistaken for
-    /// one another when a session is owned (T110).
+    /// one another when a session is owned.
     pub fn key_id(&self) -> Option<&str> {
         match self {
             AuthMethod::ApiKey { key_id, .. } => key_id.as_deref(),

@@ -211,8 +211,8 @@ async fn a_tool_already_on_the_call_chain_is_refused_when_called() {
     assert!(message.contains("a: cycle a → b → a"), "{message}");
 }
 
-/// `SANDBOX.md` changes only when a category gains its first enabled tool or loses its last
-/// (SC-007, SC-010): a save into an existing category leaves the lines as they were, and a
+/// `SANDBOX.md` changes only when a category gains its first enabled tool or loses its last:
+/// a save into an existing category leaves the lines as they were, and a
 /// switched-off tool is in no listing.
 #[tokio::test]
 async fn the_prompt_lines_change_only_with_a_category() {
@@ -286,7 +286,7 @@ async fn a_dream_save_is_authored_by_the_cycle_and_never_sample_run() {
 }
 
 /// A tool attached after a custom tool was saved keeps its name: the custom tool is not offered
-/// and reads as needing attention until it is renamed (FR-011).
+/// and reads as needing attention until it is renamed.
 #[tokio::test]
 async fn a_tool_attached_later_wins_the_name_and_the_custom_tool_needs_attention() {
     use crate::storage::custom_tool::{

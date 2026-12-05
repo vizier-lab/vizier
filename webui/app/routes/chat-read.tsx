@@ -24,7 +24,7 @@ function labelOf(channel: string): { platform: 'Discord' | 'Telegram' | 'WhatsAp
 /**
  * A Discord or Telegram conversation, opened from the picker: its history, with no composer.
  * The agent answers there, on the platform; this page only lets you read it. A consultation
- * another agent sent (spec 064) opens here too, by its topic: only that agent writes in it.
+ * another agent sent opens here too, by its topic: only that agent writes in it.
  */
 export default function ChatRead() {
     const { agentId = '' } = useParams()

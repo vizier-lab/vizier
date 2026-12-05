@@ -22,7 +22,7 @@ use crate::llm::auth::{CopilotExchange, CredentialSource, KeyStyle, StaticKey};
 use crate::VizierError;
 
 /// The API root each curated media provider is called at (contract `provider-layer.md` §
-/// Media). Media providers stay curated (FR-016), so this is a table, not catalogue data.
+/// Media). Media providers stay curated, so this is a table, not catalogue data.
 pub fn media_base_url(id: &ProviderId) -> &'static str {
     match id.as_str() {
         "openai" => "https://api.openai.com/v1",
@@ -43,7 +43,7 @@ pub fn media_base_url(id: &ProviderId) -> &'static str {
     }
 }
 
-/// The image's real type from its magic bytes; never a default guess (FR-030).
+/// The image's real type from its magic bytes; never a default guess.
 pub(crate) fn sniff_image(bytes: &[u8]) -> Option<&'static str> {
     if bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
         Some("image/png")
@@ -93,7 +93,7 @@ pub async fn endpoint(
     if *id == ProviderId::AMAZON_BEDROCK || *id == ProviderId::AMAZON_BEDROCK_SSO {
         // One saved connection serves embeddings and images with the same region rules as chat
         // (research R6/R7). The credential comes from the shared helper, so the static pair and
-        // the SSO session differ in exactly one place (FR-002, FR-009d).
+        // the SSO session differ in exactly one place.
         let bedrock = crate::llm::resolve::bedrock_role_credentials(deps, id, None).await?;
         return Ok(Endpoint {
             http: deps.http.clone(),

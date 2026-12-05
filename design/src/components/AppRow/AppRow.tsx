@@ -15,7 +15,7 @@ export type AppRowProps = {
   count?: number;
 } & Omit<ListItemProps, "title" | "subtitle" | "leading" | "trailing">;
 
-/** An agent app in the phone's lists (spec 072), shaped like an `AgentRow` beside it. */
+/** An agent app in the phone's lists, shaped like an `AgentRow` beside it. */
 export function AppRow({ name, icon, detail, noDriver, count, ...rest }: AppRowProps) {
   const known = iconNames.includes(icon as IconName);
   return (

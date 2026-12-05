@@ -2,8 +2,8 @@
 //!
 //! One module because the model is shared by everything that touches a set: the tool that asks,
 //! the validator, both channel surfaces, the text form, the storage layer and the WebUI's
-//! generated schema. The JSON names here are the wire contract
-//! (`contracts/agent-tools.md`, `contracts/questions-wire.md`), so they are part of the public
+//! generated schema. The JSON names here are the wire contract,
+//! so they are part of the public
 //! surface of the feature and renaming one is a breaking change.
 
 use chrono::{DateTime, Local};
@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::schema::VizierSession;
 
-/// What kind of answer a question wants (FR-003).
+/// What kind of answer a question wants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -66,7 +66,7 @@ impl AnswerValue {
     }
 }
 
-/// One choice a `choice` or `multi_choice` question offers (FR-003).
+/// One choice a `choice` or `multi_choice` question offers.
 ///
 /// Named `ChoiceOption` rather than `Option` so it does not shadow the prelude's `Option` in
 /// every signature that mentions both.
@@ -82,7 +82,7 @@ pub struct ChoiceOption {
     pub description: Option<String>,
 }
 
-/// One question in a set (FR-002, FR-003).
+/// One question in a set.
 ///
 /// The type-specific fields are flat, as the wire contract states them, and
 /// [`crate::questions::validate`] is the one place that decides which apply to which type: a
@@ -166,7 +166,7 @@ impl Question {
 }
 
 
-/// What the agent asks: the tool's whole input, and the set as it is stored (FR-002).
+/// What the agent asks: the tool's whole input, and the set as it is stored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct QuestionSet {
@@ -236,7 +236,7 @@ impl Answer {
     }
 }
 
-/// Where a set stands (data-model.md §1).
+/// Where a set stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -247,7 +247,7 @@ pub enum QuestionState {
     Answered,
     /// Dismissed by the person, with no answers.
     Declined,
-    /// The script that asked failed after asking, so the set was taken away (FR-010).
+    /// The script that asked failed after asking, so the set was taken away.
     Withdrawn,
 }
 
@@ -279,7 +279,7 @@ impl QuestionState {
     }
 }
 
-/// Where one platform message presents a set, so it can be edited or stripped later (FR-024).
+/// Where one platform message presents a set, so it can be edited or stripped later.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ControlMessage {
@@ -287,8 +287,8 @@ pub struct ControlMessage {
     pub chat_id: String,
     /// The platform's message id.
     pub message_id: String,
-    /// Which question this message presents, when the platform needs one message per question
-    /// (FR-029); `None` when one message holds the whole set.
+    /// Which question this message presents, when the platform needs one message per question;
+    /// `None` when one message holds the whole set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub question: Option<usize>,
 }
@@ -302,7 +302,7 @@ pub struct Controls {
     pub messages: Vec<ControlMessage>,
 }
 
-/// A stored question set: the ask, plus everything that changes after it (`data-model.md` §1).
+/// A stored question set: the ask, plus everything that changes after it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct QuestionSetRecord {
     /// The set's id, which is also its history entry's uid.
@@ -329,7 +329,7 @@ pub struct QuestionSetRecord {
 }
 
 
-/// Where a sensitive ask stands (data-model.md §7).
+/// Where a sensitive ask stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -373,12 +373,11 @@ impl AskState {
     }
 }
 
-/// A stored sensitive ask. It holds **no value**: only that one was wanted, and what came of it
-/// (FR-044, FR-054).
+/// A stored sensitive ask. It holds **no value**: only that one was wanted, and what came of it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SensitiveAskRecord {
     pub ask_id: String,
-    /// The agent's own reason, shown to the person. Not secret (FR-034).
+    /// The agent's own reason, shown to the person. Not secret.
     pub purpose: String,
     /// The field's name, e.g. "GitHub token".
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -390,7 +389,7 @@ pub struct SensitiveAskRecord {
     pub closed_at: Option<DateTime<Local>>,
 }
 
-/// How a submission of two races ended (data-model.md §1).
+/// How a submission of two races ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Claim {
     /// This submission took the set; the answer is recorded.
@@ -405,11 +404,10 @@ impl Claim {
     }
 }
 
-/// What the running script receives from `ask_sensitive_input` (data-model.md §8).
+/// What the running script receives from `ask_sensitive_input`.
 ///
 /// The value lives only in this struct, only until the script has it. `Debug` is implemented by
-/// hand to leave it out, so a stray `{:?}` in a log line or a panic message cannot print it
-/// (FR-041).
+/// hand to leave it out, so a stray `{:?}` in a log line or a panic message cannot print it.
 #[derive(Clone, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(tag = "status", rename_all = "snake_case")]
@@ -418,12 +416,12 @@ pub enum SensitiveOutcome {
     Provided {
         value: String,
         /// `false` when the value is too short for the redactor to arm, so it could not be
-        /// scrubbed from the report (FR-043).
+        /// scrubbed from the report.
         protected: bool,
     },
-    /// The person rejected the dialog or dismissed it (FR-050).
+    /// The person rejected the dialog or dismissed it.
     Declined,
-    /// Nobody answered before the wait limit (FR-051).
+    /// Nobody answered before the wait limit.
     Timeout,
 }
 
@@ -451,7 +449,7 @@ impl std::fmt::Debug for SensitiveOutcome {
     }
 }
 
-/// What `ask_question` returns to the script (contracts/agent-tools.md §1).
+/// What `ask_question` returns to the script.
 ///
 /// It says what was asked and nothing else: the answers arrive as the person's next turn.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -492,7 +490,7 @@ pub struct AskedQuestion {
     pub kind: QuestionType,
 }
 
-/// The person's answer, carried as a turn of its own (`contracts/questions-wire.md` §7).
+/// The person's answer, carried as a turn of its own.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct QuestionAnswer {
@@ -508,7 +506,7 @@ pub struct QuestionAnswer {
     /// Who submitted it, as the surface identifies them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answerer: Option<String>,
-    /// The person dismissed the set instead of answering it (FR-014).
+    /// The person dismissed the set instead of answering it.
     #[serde(default)]
     pub declined: bool,
 }
@@ -677,7 +675,7 @@ mod tests {
     }
 
     /// The value must never be printable by accident: a log line or a panic message carrying
-    /// `{:?}` of the outcome shows the marker instead (FR-041).
+    /// `{:?}` of the outcome shows the marker instead.
     #[test]
     fn the_outcome_never_prints_its_value() {
         let outcome = SensitiveOutcome::Provided {

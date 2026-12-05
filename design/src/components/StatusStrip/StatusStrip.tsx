@@ -159,7 +159,7 @@ export type StatusStripProps = {
 };
 
 /**
- * The chat's status strip (D62): a row of counts under the composer. Each item opens
+ * The chat's status strip: a row of counts under the composer. Each item opens
  * its own panel above the strip, and the open item reads pressed. Every section is
  * always drawn, so a chat that has nothing yet still shows what it does not have.
  * The strip fills the box it is given, and the panel matches that box's width.

@@ -73,7 +73,7 @@ function download(a: VizierAttachment, src: string) {
 }
 
 /**
- * A live voice reply still being spoken (spec 055): the player waits for its recording, the
+ * A live voice reply still being spoken: the player waits for its recording, the
  * transcript is already readable. The stored recording replaces it with a real player.
  */
 /** A spoken message's transcript, parsed: the agent speaks the same markdown it would have written. */

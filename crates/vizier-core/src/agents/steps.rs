@@ -1,4 +1,4 @@
-//! The steps of a turn, recorded as they happen (`specs/023-persist-turn-activity`).
+//! The steps of a turn, recorded as they happen.
 //!
 //! `record_step` saves one history entry and pushes it to whoever watches the session, so a
 //! page opened mid-turn reads the same trail as one that watched it live. `seal_open_calls`
@@ -87,7 +87,7 @@ pub async fn record_step(
             Some(uid)
         }
         // A newer owner holds this agent: the write was refused whole, and the watch on the
-        // scope is what stops the agent here (specs/057 research R4). Not an error to log.
+        // scope is what stops the agent here. Not an error to log.
         Err(e) if crate::storage::fence::is_ownership_lost(&e) => {
             tracing::debug!(agent_id = %session.0, "a turn step was refused: {e}");
             None
@@ -124,7 +124,7 @@ pub async fn seal_open_calls(
 
     let start = match request_uid {
         Some(uid) => entries.iter().position(|e| e.uid == uid),
-        // A detached script's delivery (spec 058) and a message read mid-turn (spec 062) are
+        // A detached script's delivery and a message read mid-turn are
         // saved mid-turn as a `Request`, so the turn starts at the last request that opens one;
         // a turn a delivery woke has only deliveries since the last person's request, and
         // starting earlier only scans calls that are already answered.
@@ -179,7 +179,7 @@ impl StepRecorder {
 
     /// Saves the entries of `message` and returns the uids they were saved under, in entry
     /// order; a save that failed contributes none. A tool result's uid is the id a pruning
-    /// placeholder names (spec 060).
+    /// placeholder names.
     pub async fn record(
         &mut self,
         storage: &VizierStorage,
@@ -242,14 +242,12 @@ mod tests {
 
     #[test]
     fn recording_message_by_message_equals_converting_the_whole_delta() {
-        let delta = vec![
-            Message::Assistant(vec![AssistantPart::Text("narration".into()), call("a"), call("b")]),
+        let delta = [Message::Assistant(vec![AssistantPart::Text("narration".into()), call("a"), call("b")]),
             Message::tool_result("a".to_string(), "ra".to_string()),
             Message::tool_result("b".to_string(), "rb".to_string()),
             Message::Assistant(vec![call("c")]),
             Message::tool_result("c".to_string(), "rc".to_string()),
-            Message::assistant_text("done".to_string()),
-        ];
+            Message::assistant_text("done".to_string())];
         let body = &delta[..delta.len() - 1];
         let one_by_one: Vec<_> = body
             .iter()

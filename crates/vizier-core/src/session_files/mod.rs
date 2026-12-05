@@ -1,4 +1,4 @@
-//! The transient session-file tier's one service (`specs/035-add-artifacts` R8).
+//! The transient session-file tier's one service.
 //!
 //! Clear, conversation deletion and agent deletion all share these rules: refuse while a turn is
 //! active, delete records before blobs, and remove an upload directory only when no other

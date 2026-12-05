@@ -1,4 +1,4 @@
-//! The one-time plaintext-to-protected conversion (`contracts/migration.md`).
+//! The one-time plaintext-to-protected conversion.
 //!
 //! It runs inside `VizierDependencies::new`, after the storage-shape migrations and before the
 //! main storage (and therefore any agent, channel reader or scheduler) exists. It is idempotent:
@@ -431,14 +431,14 @@ mod tests {
         let (storage, dir) = harness();
         seed_plaintext(&storage);
         on_raw(&storage, |conn| {
-            let counts = migrate_secrets_to_encrypted(&conn, &cipher(), &*paths()).unwrap();
+            let counts = migrate_secrets_to_encrypted(conn, &cipher(), &*paths()).unwrap();
             assert_eq!(counts.agent_secret, 2);
             assert_eq!(counts.provider_config, 1);
             assert_eq!(counts.custom_provider, 1);
             assert_eq!(counts.integration, 4);
             assert_eq!(counts.agent_config, 1);
             assert_eq!(counts.global_config, 1);
-            assert!(marker_present(&conn).unwrap());
+            assert!(marker_present(conn).unwrap());
         });
 
         assert!(

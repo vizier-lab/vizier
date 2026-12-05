@@ -12,7 +12,7 @@ use crate::schema::usage::{MediaUnits, UsageKind};
 use crate::usage::record::{MediaMeter, Measured, Reported, pcm_duration_ms, wav_duration_ms};
 use crate::{Result, VizierError};
 
-/// Synthesized speech and what the provider said it used (spec 065).
+/// Synthesized speech and what the provider said it used.
 pub struct Speech {
     pub audio: Vec<u8>,
     pub reported: Reported,
@@ -22,7 +22,7 @@ pub struct Speech {
 pub trait VizierTtsModel: Send + Sync {
     async fn generate_speech(&self, text: &str, voice: &str, speed: f32) -> Result<Vec<u8>>;
 
-    /// [`Self::generate_speech`] with the provider's own usage figures (spec 065 research R3).
+    /// [`Self::generate_speech`] with the provider's own usage figures.
     async fn generate_speech_reported(&self, text: &str, voice: &str, speed: f32) -> Result<Speech> {
         Ok(Speech {
             audio: self.generate_speech(text, voice, speed).await?,

@@ -15,7 +15,7 @@ export type TableProps = {
   dense?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A card holding a header, rows and a footer (D36). Widths are set once, for header and rows. */
+/** A card holding a header, rows and a footer. Widths are set once, for header and rows. */
 export function Table({ label, columns, children, footer, dense, className, ...rest }: TableProps) {
   // Fixed widths for the columns that have one; the flexible one takes the rest and truncates, so a
   // long title can't stretch the table past its card. A narrow screen scrolls the table sideways.

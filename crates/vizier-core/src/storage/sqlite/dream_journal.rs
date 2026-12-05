@@ -222,10 +222,10 @@ impl DreamJournalStorage for SqlStorage {
                 continue;
             };
             // Classification follows the **bundle the change lives in**, not the table it was
-            // written to (FR-031). After the unification there is one place identity changes
+            // written to. After the unification there is one place identity changes
             // are recorded, so the separate `core_revision` query that used to supply these
             // rows has nothing left to read and is gone: implementing FR-031 meant deleting a
-            // query and adding a predicate, not adding a mechanism (research Decision 8).
+            // query and adding a predicate, not adding a mechanism.
             let kind = revision_kind(&bundle, deleted, previous_deleted);
             out.push(DreamRevision {
                 kind,

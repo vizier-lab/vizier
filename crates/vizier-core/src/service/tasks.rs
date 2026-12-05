@@ -1,4 +1,4 @@
-//! Scheduled tasks and their runs (`specs/011-task-completion-reports/`).
+//! Scheduled tasks and their runs.
 //!
 //! Every operation first checks that the agent exists and the caller may view it. The list is
 //! returned whole; paging and filtering it is the adapter's business.
@@ -86,7 +86,7 @@ pub struct TaskRunResponse {
 }
 
 impl TaskRunResponse {
-    /// Without the response text — the listing shape (FR-014, FR-020).
+    /// Without the response text — the listing shape.
     pub fn summary(run: &TaskRun) -> Self {
         Self {
             run_id: run.ran_at,

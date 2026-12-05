@@ -116,7 +116,7 @@ pub fn postgres_store() -> Option<crate::storage::sql::SqlStore> {
 }
 
 /// Two PostgreSQL stores (two pools) on **one** fresh, migrated schema: two nodes sharing one
-/// database, for the two-owner tests (`specs/057-fleet-row-ownership` research R11). `None`
+/// database, for the two-owner tests. `None`
 /// when `VIZIER_TEST_DATABASE_URL` is not set.
 pub fn postgres_store_pair() -> Option<(crate::storage::sql::SqlStore, crate::storage::sql::SqlStore)>
 {

@@ -23,8 +23,8 @@ pub struct SessionHistory {
     /// loop, so sharing a millisecond is the normal case.
     ///
     /// Assigned by the storage layer on insert and never by a caller. `None` means the entry
-    /// was recorded before the column existed; such entries are not retroactively ordered
-    /// (`specs/010-webui-reasoning-display`, FR-006/FR-007). It lives on the row rather than
+    /// was recorded before the column existed; such entries are not retroactively ordered.
+    /// It lives on the row rather than
     /// inside the serialized `data` blob, so reads read it from the column.
     #[serde(default)]
     pub seq: Option<i64>,
@@ -32,6 +32,7 @@ pub struct SessionHistory {
 
 #[derive(Debug, Serialize, Deserialize, Clone, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[allow(clippy::large_enum_variant)]
 pub enum SessionHistoryContent {
     Request(VizierRequest),
     Response(VizierResponse),
@@ -47,8 +48,8 @@ pub enum SessionHistoryContent {
     },
     Checkpoint(Option<String>),
     Command(String),
-    /// A call the agent made to a tool the person's client declared
-    /// (`specs/019-client-tools`), saved when it is made. The entry's uid is the call id.
+    /// A call the agent made to a tool the person's client declared,
+    /// saved when it is made. The entry's uid is the call id.
     /// `outcome` and `state` change after the insert, so they live in `client_tool_call`
     /// and are filled in on every read, never written into the stored blob.
     ClientToolCall {
@@ -61,14 +62,14 @@ pub enum SessionHistoryContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         state: Option<serde_json::Value>,
     },
-    /// Memory passages the agent was given or went looking for during a turn
-    /// (`specs/024-webui-rewrite`, FR-018e). No longer written: kept so rows saved before can
+    /// Memory passages the agent was given or went looking for during a turn.
+    /// No longer written: kept so rows saved before can
     /// still be read (#82). Never part of the model's input.
     Recall {
         origin: RecallOrigin,
         passages: Vec<RecalledPassage>,
     },
-    /// A question set the agent asked (`specs/042-agent-asking-question`), saved when it is
+    /// A question set the agent asked, saved when it is
     /// presented. Its uid **is** the set id. `state`, `answers` and `answerer` change after the
     /// insert, so they live in `question_set` and are filled in on every read, exactly as
     /// `ClientToolCall`'s `outcome` and `state` are.
@@ -89,7 +90,7 @@ pub enum SessionHistoryContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         answerer: Option<String>,
     },
-    /// A version of an interactive page the agent drew (`specs/063-html-generative-ui`), saved
+    /// A version of an interactive page the agent drew, saved
     /// when the version is created; the WebUI draws the page from it. `verification` changes
     /// after the insert, so it lives in `ui_page_version` and is filled in on every read, as
     /// `ClientToolCall`'s outcome is. Never part of the model's input: the tool's result is.
@@ -100,8 +101,8 @@ pub enum SessionHistoryContent {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         verification: Option<serde_json::Value>,
     },
-    /// An ask for a sensitive value (`specs/042-agent-asking-question`). Says that one was
-    /// requested, why, and what came of it — **never the value** (FR-044, FR-054). Its `state` is
+    /// An ask for a sensitive value. Says that one was
+    /// requested, why, and what came of it — **never the value**. Its `state` is
     /// filled at read time from `sensitive_ask`.
     SensitiveAsk {
         ask_id: String,
@@ -113,8 +114,8 @@ pub enum SessionHistoryContent {
 }
 
 impl SessionHistoryContent {
-    /// Every attachment this entry carries, whether on a request, a reply or an audio reply
-    /// (`specs/035-add-artifacts`): one helper for reference writing and availability filling.
+    /// Every attachment this entry carries, whether on a request, a reply or an audio reply:
+    /// one helper for reference writing and availability filling.
     pub fn attachments(&self) -> Vec<&crate::schema::VizierAttachment> {
         match self {
             Self::Request(request) => request.attachments.iter().collect(),
@@ -267,7 +268,7 @@ pub fn messages_to_history_entries(messages: &[Message]) -> Vec<SessionHistoryCo
                 // Collected before anything is pushed, because the narration entry has to
                 // land *before* the tool calls it accompanies: `history_entries_to_messages`
                 // merges narration into the assistant message its tool calls flush as, and
-                // it can only merge text it has already seen (FR-011).
+                // it can only merge text it has already seen.
                 let mut text_parts = Vec::new();
                 let mut calls = Vec::new();
 
@@ -335,7 +336,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
     let mut held: Vec<Message> = Vec::new();
     // The last message came from a request saved at a round boundary (a delivery, or a message
     // read mid-turn, spec 062). The live turn sent everything that arrived at one boundary as one
-    // user message, so the replay joins them the same way (research R6).
+    // user message, so the replay joins them the same way.
     let mut after_boundary_request = false;
 
     for entry in entries {
@@ -390,7 +391,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
                 // carrying a text block alongside its tool_use blocks, and replay has to
                 // reconstruct that: pushing it on its own would emit either two consecutive
                 // assistant messages or a message between a tool call and its result, both
-                // of which providers reject (FR-012).
+                // of which providers reject.
                 flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
 
                 // Saved before blank narration was dropped: it says nothing to the model either.
@@ -413,7 +414,7 @@ pub fn history_entries_to_messages(entries: &[SessionHistory]) -> Vec<Message> {
             }
             SessionHistoryContent::ToolResult { call_id, content } => {
                 flush_pending_tool_calls(&mut pending_text, &mut pending_tool_calls, &mut messages);
-                // The uid is what a pruning placeholder names (spec 060).
+                // The uid is what a pruning placeholder names.
                 messages.push(Message::ToolResult {
                     call_id: call_id.clone(),
                     content: vec![Part::Text(content.clone())],
@@ -1275,7 +1276,7 @@ mod tests {
     }
 
     /// A saved client tool call never reaches the model: a turn replays exactly as it did
-    /// without one, wherever in the turn the call sits (specs/019-client-tools R8).
+    /// without one, wherever in the turn the call sits.
     #[test]
     fn a_client_tool_call_replays_as_if_it_were_not_there() {
         let request = entry(SessionHistoryContent::Request(VizierRequest {
@@ -1387,7 +1388,7 @@ mod tests {
         assert_eq!(calls.len(), results.len());
     }
 
-    /// A detached script that finished mid-turn is saved after its round's results (spec 058),
+    /// A detached script that finished mid-turn is saved after its round's results,
     /// and replays at that point: call, result, delivery, call, result, reply.
     #[test]
     fn a_mid_turn_delivery_replays_between_rounds() {

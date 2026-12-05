@@ -1,6 +1,6 @@
-//! Detached scripts (spec 058): one `detached_script` row per detached `execute_python` run.
+//! Detached scripts: one `detached_script` row per detached `execute_python` run.
 //!
-//! Every write that advances a script is fenced on its agent's scope (spec 057), and every
+//! Every write that advances a script is fenced on its agent's scope, and every
 //! transition out of `running` is one guarded update, so of two racing causes exactly one wins.
 
 use anyhow::Result;

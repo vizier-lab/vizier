@@ -95,7 +95,7 @@ describe('the provider setup guide', () => {
     })
 })
 
-/** What must never reach a screen (FR-035), on any body this contract or a later one carries. */
+/** What must never reach a screen, on any body this contract or a later one carries. */
 const SECRETS = {
     device_code: 'DEVICE-CODE-4c1f',
     access_token: 'ACCESS-TOKEN-9a2b',
@@ -131,7 +131,7 @@ function drawSignIn(state: Partial<SignInPanelState> = {}) {
     return renderToString(<SignInPanel state={full} onStart={() => {}} onPick={() => {}} />)
 }
 
-/** No token, code or secret reaches the HTML, by value or by field name (FR-009b, FR-035). */
+/** No token, code or secret reaches the HTML, by value or by field name. */
 function expectNoSecrets(html: string) {
     for (const [field, value] of Object.entries(SECRETS)) {
         expect(html).not.toContain(value)
@@ -147,7 +147,7 @@ describe('the sign-in panel', () => {
             kind: 'pending',
             expires_at: STARTED.expires_at,
         })
-        // The approved answer is narrowed to the three fields the contract may show (FR-035).
+        // The approved answer is narrowed to the three fields the contract may show.
         const step = signInStep(ANSWER)
         expect(step.kind).toBe('signed-in')
         if (step.kind !== 'signed-in') return
@@ -226,7 +226,7 @@ describe('the sign-in panel', () => {
         expectNoSecrets(html)
     })
 })
-// ---- Asking again against the saved connection (spec 044, FR-008)
+// ---- Asking again against the saved connection
 
 describe('the re-sign-in', () => {
     it('sends an empty body, so the server falls back to the saved connection', async () => {
@@ -260,7 +260,7 @@ describe('the sign-in form', () => {
     })
 })
 
-// ---- What the stored session is doing (spec 044, FR-009b, FR-034b, SC-021)
+// ---- What the stored session is doing
 
 /** Each state's label and the words that tell it apart, as a person reads them on the form. */
 const SESSION_TEXT = [

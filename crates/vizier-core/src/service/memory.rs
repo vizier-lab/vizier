@@ -1,5 +1,5 @@
 //! An agent's memory: concept documents, bundles, graph, search and version
-//! history (spec 038, US2). Operations go through the agent's memory-op channel on the
+//! history. Operations go through the agent's memory-op channel on the
 //! transport, as the HTTP handlers did.
 
 use chrono::{DateTime, Local};
@@ -41,7 +41,7 @@ pub struct UpdateMemoryRequest {
     pub tags: Vec<String>,
     /// The revision this edit started from, when the client knows it. When the document has
     /// moved on, the save is refused with `409 stale_revision` and the newer content instead of
-    /// overwriting it (FR-028). Optional and additive: a client that omits it keeps the old
+    /// overwriting it. Optional and additive: a client that omits it keeps the old
     /// last-write-wins behaviour.
     #[serde(default)]
     pub base_seq: Option<i64>,
@@ -136,7 +136,7 @@ pub struct CreateMemoryResponse {
     pub tags: Vec<String>,
     pub relations: Vec<String>,
     /// Present only when the content went over the soft limit. Additive: a client that ignores
-    /// it behaves exactly as before (contracts/http-api.md).
+    /// it behaves exactly as before.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<String>,
 }
@@ -150,7 +150,7 @@ pub struct UpdateMemoryResponse {
     pub message: String,
     pub tags: Vec<String>,
     pub relations: Vec<String>,
-    /// Present only when the content went over the soft limit (contracts/http-api.md).
+    /// Present only when the content went over the soft limit.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<String>,
 }
@@ -241,15 +241,12 @@ pub(crate) fn op_error(msg: String) -> ServiceError {
     let lower = msg.to_lowercase();
     // The stable prefixes fixed by `contracts/storage-behaviour.md`. Matched on the prefix
     // rather than the prose so the wording can change without the status changing with it.
-    if msg.starts_with("memory too large:") {
-        ServiceError::Invalid { status: 422, message: msg, code: None }
-    } else if msg.starts_with("the core bundle holds only") {
+    if msg.starts_with("memory too large:") || msg.starts_with("the core bundle holds only") {
         ServiceError::Invalid { status: 422, message: msg, code: None }
     } else if msg.starts_with("bundle 'core' is reserved")
         || msg.starts_with("the core bundle cannot receive")
+        || lower.contains("already exists")
     {
-        ServiceError::Conflict { message: msg, code: None, data: None }
-    } else if lower.contains("already exists") {
         ServiceError::Conflict { message: msg, code: None, data: None }
     } else if lower.contains("malformed") || lower.contains("archive") {
         ServiceError::Invalid { status: 400, message: msg, code: None }
@@ -387,7 +384,7 @@ pub async fn update(
 ) -> Result<UpdateMemoryResponse, ServiceError> {
     require_agent(s, who, agent_id).await?;
     // A stale save is refused before anything is written, showing the newer content — the
-    // behaviour the removed Core page carried, so it must not be lost with it (FR-028, FR-029).
+    // behaviour the removed Core page carried, so it must not be lost with it.
     if let Some(base) = body.base_seq
         && let Ok(page) = s
             .deps()

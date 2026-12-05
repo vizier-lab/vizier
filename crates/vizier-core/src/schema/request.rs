@@ -57,7 +57,7 @@ pub enum VizierRequestContent {
     /// history; never sent any more. Its text is rendered from the stored JSON. Tracked for
     /// removal in #82.
     BackgroundReport(serde_json::Value),
-    /// Background delivery for this conversation: finished detached scripts (spec 058) and
+    /// Background delivery for this conversation: finished detached scripts and
     /// subagent outcomes (spec 059, `agents::delivery`). Sent empty as a poke; whoever handles
     /// it claims from every source and, only if it got something, runs a turn whose request
     /// carries the rendered sections (`[Background work finished] …`, `[Subagent update] …`).
@@ -65,26 +65,26 @@ pub enum VizierRequestContent {
     /// kept because it is stored in history and read by the WebUI.
     DetachedDelivery(String),
     /// A message a client sent on the person's behalf, such as a click inside a page the
-    /// agent drew (`specs/019-client-tools`). It starts a turn like `Chat`.
+    /// agent drew. It starts a turn like `Chat`.
     ClientEvent(ClientEvent),
-    /// An off-the-record `/btw` question (`specs/033-btw-side-chat`): the agent answers it
+    /// An off-the-record `/btw` question: the agent answers it
     /// from the conversation's context, but nothing above, about or around it is saved.
     /// Dispatched beside `checkpoint`/`lobotomy`, never through `handle_request`.
     Btw(SideChat),
-    /// A person's answer to a question set (`specs/042-agent-asking-question`). It starts a turn
-    /// like `Chat`: same history, same queue, same attribution, no bypass (FR-015).
+    /// A person's answer to a question set. It starts a turn
+    /// like `Chat`: same history, same queue, same attribution, no bypass.
     QuestionAnswer(crate::questions::model::QuestionAnswer),
-    /// A worker's task from its main agent (spec 059): the first request of a `Subagent`
+    /// A worker's task from its main agent: the first request of a `Subagent`
     /// conversation. It starts a turn like `Chat`, framed as a worker's.
     SubagentTask(crate::schema::SubagentBrief),
-    /// The main agent's answer to a worker's `ask_main_agent` question (spec 059). It continues
+    /// The main agent's answer to a worker's `ask_main_agent` question. It continues
     /// the worker's conversation like `Chat`.
     SubagentReply(crate::schema::SubagentReplyText),
-    /// A turn the agent started in this conversation itself (spec 067). It starts a turn like
+    /// A turn the agent started in this conversation itself. It starts a turn like
     /// `Chat`: same history, same queue, same attribution — but the agent is the one that asked,
     /// and nobody is waiting on the answer.
     Woken(String),
-    /// A schedule of an app asking its driver to act (spec 072), in the schedule's own
+    /// A schedule of an app asking its driver to act, in the schedule's own
     /// conversation. It starts a turn like `Woken`.
     AppScheduled(AppScheduledAsk),
 }
@@ -134,7 +134,7 @@ pub struct ClientEvent {
     pub data: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_call_id: Option<String>,
-    /// The agent page it came from (spec 063 FR-028): the person acted on a page, so the agent
+    /// The agent page it came from: the person acted on a page, so the agent
     /// knows which one and which version. Exclusive with `source_call_id`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<PageSource>,
@@ -219,7 +219,7 @@ impl Display for VizierRequestContent {
             Self::SubagentReply(reply) => f.write_str(&reply.text),
             // The work the woken turn was given, and nothing else: the framing that says
             // what kind of turn this is rides the context block, so the request's own text
-            // stays exactly what the agent wrote (spec 067).
+            // stays exactly what the agent wrote.
             Self::Woken(instruction) => f.write_str(instruction),
             Self::AppScheduled(ask) => f.write_str(&ask.instruction),
             // The readable summary, then the answers as data the agent can read without
@@ -249,7 +249,7 @@ pub enum VizierAttachmentContent {
     Base64(String),
     Url(String),
     Local(String),
-    /// An artifact by identity (`specs/035-add-artifacts`). The bytes are resolved through an
+    /// An artifact by identity. The bytes are resolved through an
     /// [`AttachmentResolver`]; `available` is read-time only and never stored.
     Artifact {
         agent_id: String,
@@ -266,8 +266,8 @@ pub struct VizierAttachment {
     pub content: VizierAttachmentContent,
 }
 
-/// Reads the bytes behind stored attachments: uploads (`/api/v1/files/<id>`) and artifacts
-/// (`specs/035-add-artifacts` R3). Both live in the [`crate::storage::blob::BlobStore`].
+/// Reads the bytes behind stored attachments: uploads (`/api/v1/files/<id>`) and artifacts.
+/// Both live in the [`crate::storage::blob::BlobStore`].
 #[async_trait::async_trait]
 pub trait AttachmentResolver: Send + Sync {
     /// The bytes of upload `file_id`.
@@ -297,7 +297,7 @@ impl AttachmentResolver for NoopAttachmentResolver {
 
 impl VizierAttachment {
     /// The attachment as a message part. Whether the model gets it, or a note saying it was
-    /// attached, is decided by capability in `llm::prepare` (FR-013).
+    /// attached, is decided by capability in `llm::prepare`.
     pub async fn to_part(&self, resolver: &dyn AttachmentResolver) -> Result<Part> {
         let mime = get_mime_type(&self.filename);
         let data = match &self.content {
@@ -360,11 +360,11 @@ pub struct VizierRequest {
     pub attachments: Vec<VizierAttachment>,
     #[serde(default)]
     pub expect_audio_reply: Option<bool>,
-    /// The request came from speech in a live voice session (`specs/055-live-voice` FR-011).
+    /// The request came from speech in a live voice session.
     ///
     /// `#[serde(default)]` so a stored request from before this feature loads as `false`, and a
     /// typed turn is unchanged: the only thing it changes is the note the turn is given about how
-    /// its answer will be heard (FR-017). It is never set by the client — the session sets it.
+    /// its answer will be heard. It is never set by the client — the session sets it.
     #[serde(default)]
     pub spoken: bool,
     /// The slug of the task this request is a scheduled run of.
@@ -375,7 +375,7 @@ pub struct VizierRequest {
     /// site, so no interactive turn's frontmatter changes.
     #[serde(default)]
     pub scheduled_task: Option<String>,
-    /// The slug of the trigger this request is a run of (`specs/071-triggers`). Set by the
+    /// The slug of the trigger this request is a run of. Set by the
     /// trigger service and by nothing else; cleared from client input on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
@@ -385,41 +385,41 @@ pub struct VizierRequest {
     /// turn that launched the job and must still count as one level deeper.
     #[serde(default)]
     pub background_depth: u8,
-    /// How many subagent hops led to this turn (spec 059): 0 for the main agent, the hiring
+    /// How many subagent hops led to this turn: 0 for the main agent, the hiring
     /// context's depth + 1 for a worker. The subagent management tools are offered only below
     /// `subagents.max_depth`. Independent of `background_depth`.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub subagent_depth: u8,
-    /// The consulting agents above this turn, oldest first (`specs/064-consult-agents` D8):
+    /// The consulting agents above this turn, oldest first:
     /// empty for anything a person or the scheduler started, the consulting turn's chain plus
     /// the consulting agent for a consultation. Its length is the consultation depth, which
     /// offers the consultation tools only below `MAX_CONSULTATION_DEPTH`; a target already in
     /// it is refused. Serialised with the durable turn row; never taken from a client.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub consultation_chain: Vec<crate::schema::AgentId>,
-    /// The project a subagent piece works in (`specs/041-project-coding-workspace` R11),
+    /// The project a subagent piece works in,
     /// copied from the launching turn by `BackgroundJobs::dispatch_piece`. It is serialised
     /// with the durable turn row, so a resumed piece keeps the folder and mode it started
     /// with; clients cannot send it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project_scope: Option<crate::schema::ProjectScope>,
-    /// Files and folders a project chat's message mentions (FR-018). Their contents are
+    /// Files and folders a project chat's message mentions. Their contents are
     /// resolved when the turn starts and never stored.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub mentions: Vec<String>,
     /// The person chose to run this message as a turn of its own after the running one rather
-    /// than steer the running turn (`specs/062-steer-busy-turn` R3): Ctrl/Cmd+Enter in the
+    /// than steer the running turn: Ctrl/Cmd+Enter in the
     /// WebUI, or `/queue` on any channel (stripped on receipt). Rides the journal row, so the
     /// choice survives a restart. Ignored while the agent is idle.
     #[serde(default, skip_serializing_if = "is_false")]
     pub queue: bool,
-    /// Engine-only: this request was read by a turn already running, at a round boundary
-    /// (`specs/062-steer-busy-turn` R5). Set only by the boundary's save; cleared from client
+    /// Engine-only: this request was read by a turn already running, at a round boundary.
+    /// Set only by the boundary's save; cleared from client
     /// input on receipt and before a request is queued. A `mid_turn` request never opens a turn.
     #[serde(default, skip_serializing_if = "is_false")]
     pub mid_turn: bool,
-    /// Whether the sender is a Vizier user proven by a linked platform account
-    /// (`specs/069-platform-account-linking`). Set only by `platform_links::sender::stamp`, so it
+    /// Whether the sender is a Vizier user proven by a linked platform account.
+    /// Set only by `platform_links::sender::stamp`, so it
     /// is `None` for every request that did not come from a Discord or Telegram person, and for
     /// requests stored before that feature. Cleared from client input on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -435,7 +435,7 @@ pub struct VizierRequest {
     /// a resumed turn rebuilds the same block.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub client_context: Vec<String>,
-    /// The app whose page sent this message on the person's behalf (spec 072 FR-021a). Set
+    /// The app whose page sent this message on the person's behalf. Set
     /// only by the app's chat route, journaled, and cleared from client input on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_origin: Option<AppOrigin>,
@@ -451,14 +451,14 @@ pub struct VizierRequest {
     #[schemars(skip)]
     #[cfg_attr(feature = "utoipa", schema(ignore))]
     pub trace: crate::telemetry::RequestTrace,
-    /// The detached script whose sub-agent turn this is (spec 058), so a script that turn
+    /// The detached script whose sub-agent turn this is, so a script that turn
     /// launches records its parent. Set only by `spawn_subagents` inside a detached script;
     /// in-process only and never accepted from a client.
     #[serde(skip)]
     #[schemars(skip)]
     #[cfg_attr(feature = "utoipa", schema(ignore))]
     pub parent_detached_id: Option<String>,
-    /// Tools the sending client offers for this one turn (`specs/019-client-tools`). Read
+    /// Tools the sending client offers for this one turn. Read
     /// off the WebSocket frame and moved into `client` once checked, so they never reach a
     /// stored request.
     #[serde(default, skip_serializing)]
@@ -516,7 +516,7 @@ impl VizierRequest {
         if self.transient {
             return false;
         }
-        // The `detached_script` rows are the durable part of a delivery (spec 058).
+        // The `detached_script` rows are the durable part of a delivery.
         if matches!(self.content, VizierRequestContent::DetachedDelivery(_)) {
             return false;
         }
@@ -528,7 +528,7 @@ impl VizierRequest {
     }
 
     /// Whether this request starts a turn of its own in the record. A delivery saved at a round
-    /// boundary (spec 058) and a message read mid-turn (spec 062) are steps of the turn that
+    /// boundary and a message read mid-turn are steps of the turn that
     /// read them, so every search for "where this turn started" skips them.
     pub fn opens_turn(&self) -> bool {
         !(self.mid_turn || matches!(self.content, VizierRequestContent::DetachedDelivery(_)))
@@ -549,7 +549,7 @@ impl VizierRequest {
     }
 
     /// When the message arrived, in the instance's local time to the second. The server stamps
-    /// `timestamp` on receipt, so this is the one time a message has (`specs/052-unify-local-timezone`).
+    /// `timestamp` on receipt, so this is the one time a message has.
     pub fn sent_at(&self) -> String {
         self.timestamp.to_rfc3339_opts(chrono::SecondsFormat::Secs, false)
     }
@@ -589,7 +589,7 @@ impl VizierRequest {
             }))?);
         }
 
-        // A trigger run (spec 071): started by a trigger on behalf of the person who set it up.
+        // A trigger run: started by a trigger on behalf of the person who set it up.
         if let Some(trigger) = &self.trigger {
             return Ok(serde_yaml::to_string(&json!({
                 "sender": "trigger",
@@ -612,10 +612,10 @@ impl VizierRequest {
             }))?);
         }
 
-        // A worker's task and the main agent's reply to it (spec 059): sent by the main agent,
+        // A worker's task and the main agent's reply to it: sent by the main agent,
         // so `sender` is its id, and `via` says the reader is a worker, not a conversation.
         match &self.content {
-            // A consultation (spec 064): sent by the consulting agent, read by a real agent
+            // A consultation: sent by the consulting agent, read by a real agent
             // that answers as itself.
             VizierRequestContent::SubagentTask(brief) if brief.consultation.is_some() => {
                 let frame = brief.consultation.as_ref();
@@ -664,7 +664,7 @@ impl VizierRequest {
             _ => {}
         }
 
-        // A woken turn (spec 067): the agent started it itself, in a conversation of its own.
+        // A woken turn: the agent started it itself, in a conversation of its own.
         // `sender` is that agent's id — the request's `user` — and `via` says the request is
         // not from the person.
         if let VizierRequestContent::Woken(_) = &self.content {
@@ -676,7 +676,7 @@ impl VizierRequest {
             return Ok(serde_yaml::to_string(&frontmatter)?);
         }
 
-        // An app's schedule (spec 072): nobody typed it and nobody is waiting.
+        // An app's schedule: nobody typed it and nobody is waiting.
         if let VizierRequestContent::AppScheduled(ask) = &self.content {
             let mut frontmatter = serde_json::Map::new();
             frontmatter.insert("sender".into(), json!("scheduler"));
@@ -718,8 +718,7 @@ impl VizierRequest {
         }
 
         // A question answer is still the person's reply, so `sender` stays theirs; `via` and the
-        // set say it answered the agent's questions rather than being typed
-        // (`specs/042-agent-asking-question` FR-062).
+        // set say it answered the agent's questions rather than being typed.
         if let VizierRequestContent::QuestionAnswer(answer) = &self.content {
             let mut frontmatter = serde_json::Map::new();
             frontmatter.insert("sender".into(), json!(self.user));
@@ -768,6 +767,21 @@ impl VizierRequest {
         }
         Ok(Message::User(contents))
     }
+}
+
+/// The text of a pre-058 background report, from its stored JSON: one paragraph per entry.
+fn legacy_report_text(report: &serde_json::Value) -> String {
+    let mut out = String::from("[Background report]");
+    for entry in report.get("entries").and_then(|e| e.as_array()).into_iter().flatten() {
+        let prompt = entry.get("prompt").and_then(|v| v.as_str()).unwrap_or_default();
+        let state = entry.get("state").and_then(|v| v.as_str()).unwrap_or_default();
+        let text = entry.get("text").and_then(|v| v.as_str()).unwrap_or_default();
+        out.push_str(&format!("
+
+{prompt} ({state})
+{text}"));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1258,7 +1272,7 @@ mod tests {
     }
 
     /// The person stays the sender of a client event; `via` and `source_call` say where it
-    /// came from (specs/019-client-tools R10).
+    /// came from.
     #[test]
     fn a_client_event_is_the_persons_message_via_the_client() {
         let frontmatter = client_event(Some("call-1"), None)
@@ -1510,19 +1524,4 @@ mod tests {
             assert!(!frontmatter.contains("verified"), "{frontmatter}");
         }
     }
-}
-
-/// The text of a pre-058 background report, from its stored JSON: one paragraph per entry.
-fn legacy_report_text(report: &serde_json::Value) -> String {
-    let mut out = String::from("[Background report]");
-    for entry in report.get("entries").and_then(|e| e.as_array()).into_iter().flatten() {
-        let prompt = entry.get("prompt").and_then(|v| v.as_str()).unwrap_or_default();
-        let state = entry.get("state").and_then(|v| v.as_str()).unwrap_or_default();
-        let text = entry.get("text").and_then(|v| v.as_str()).unwrap_or_default();
-        out.push_str(&format!("
-
-{prompt} ({state})
-{text}"));
-    }
-    out
 }

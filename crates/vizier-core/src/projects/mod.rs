@@ -1,4 +1,4 @@
-//! Projects (`specs/040-projects-mode`): a host folder mounted to exactly one agent.
+//! Projects: a host folder mounted to exactly one agent.
 //!
 //! - [`channel`] owns the `project__<id>` session identity.
 //! - [`access`] is the permission matrix.

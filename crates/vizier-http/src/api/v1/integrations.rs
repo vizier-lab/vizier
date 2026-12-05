@@ -1,4 +1,4 @@
-//! Integration-level routes (`specs/016-integrations-section/contracts/http-api.md`): edit and
+//! Integration-level routes: edit and
 //! delete an integration independent of any agent, and the kinds catalogue. The agent-scoped
 //! routes the pages use are in `agents/integrations.rs`; both share the response helpers here.
 //! The rules and views are in `vizier_core::service::integrations`.

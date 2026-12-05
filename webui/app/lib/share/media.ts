@@ -1,4 +1,4 @@
-// Images of a conversation, made safe to embed (research R3): raster allow-list by content (not by the
+// Images of a conversation, made safe to embed: raster allow-list by content (not by the
 // name or the claimed type), metadata dropped, big images re-encoded once, anything else a labelled
 // placeholder. The output is the snapshot's `media` map and the name -> key rewrite for specs.
 import type { SessionFileRecord } from '../../api/frames'

@@ -1,6 +1,6 @@
 import { Notice } from '@vizier/design'
 
-/** Without a run limit nothing bounds what reaches people (FR-016). */
+/** Without a run limit nothing bounds what reaches people. */
 export function NoLimitWarning({ limit }: { limit: number | null }) {
     if (limit !== null) return null
     return (

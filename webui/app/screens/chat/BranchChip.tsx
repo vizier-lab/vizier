@@ -13,7 +13,7 @@ type Props = { agentId: string; projectId: string; topicId: string }
 /** Past this many branches the menu gets a filter field (the design Menu's own rule). */
 const SEARCH_FROM = 8
 
-/** The chat header's branch and change count, with the branch switcher (spec 041 US4). */
+/** The chat header's branch and change count, with the branch switcher. */
 export function BranchChip({ agentId, projectId, topicId }: Props) {
     const summary = useProjects((s) => s.git[`${projectKey(agentId, projectId)}/${topicId}`])
     const refreshGit = useProjects((s) => s.refreshGit)

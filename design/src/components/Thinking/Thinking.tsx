@@ -6,7 +6,7 @@ export type ThinkingProps = {
   children: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A turn in progress with nothing to show yet (D47): the line, then three equal dots, the last one live. */
+/** A turn in progress with nothing to show yet: the line, then three equal dots, the last one live. */
 export function Thinking({ className, children, ...rest }: ThinkingProps) {
   return (
     <div role="status" className={cx("flex items-center gap-8", className)} {...rest}>

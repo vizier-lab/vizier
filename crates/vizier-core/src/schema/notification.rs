@@ -1,4 +1,4 @@
-//! The notification inbox (`specs/029-webui-notifications/data-model.md`): one row per notable
+//! The notification inbox: one row per notable
 //! event, stored once and filtered by agent visibility at read. Read state is per person, and
 //! unread is the absence of a read row.
 
@@ -17,21 +17,21 @@ pub enum NotificationCategory {
     AgentSetupReady,
     TaskRun,
     DreamCycle,
-    /// A detached script finished (spec 058): one row per final, non-cancelled script.
+    /// A detached script finished: one row per final, non-cancelled script.
     BackgroundWork,
     Integration,
     /// A WebUI conversation's reply. Addressed to the person whose conversation it is
     /// (`audience_user_id`), not to everyone who can see the agent.
     ChatReply,
-    /// A trigger run's delivered reply (`specs/071-triggers` FR-046), addressed to the person who
+    /// A trigger run's delivered reply, addressed to the person who
     /// set the trigger up.
     TriggerResult,
-    /// A notice about a trigger itself: drops, failures, triage failing, a summary (FR-047, FR-050).
+    /// A notice about a trigger itself: drops, failures, triage failing, a summary.
     TriggerNotice,
-    /// The agent driving one of the person's apps was deleted (spec 072). Addressed to the
+    /// The agent driving one of the person's apps was deleted. Addressed to the
     /// app's owner, and shown to them although its agent is gone.
     AppDriverLost,
-    /// A schedule of one of the person's apps started failing: once per episode (spec 072).
+    /// A schedule of one of the person's apps started failing: once per episode.
     AppScheduleFailed,
 }
 
@@ -154,7 +154,7 @@ pub struct NotificationDraft {
     /// A short plain-text excerpt (`notifications::excerpt`). Never tool arguments, tool
     /// results or reasoning.
     pub excerpt: Option<String>,
-    /// The Workspace a message was written in (spec 053).
+    /// The Workspace a message was written in.
     pub workspace_id: Option<String>,
     /// Who wrote it: a person's user id or an agent's id. Its author never sees the row.
     pub author: Option<String>,

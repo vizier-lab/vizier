@@ -13,7 +13,7 @@ export type SectionHeadingProps = {
   level?: 2 | 3;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A list's heading on a phone (spec 056): the label, and the + that adds to the list on its side. */
+/** A list's heading on a phone: the label, and the + that adds to the list on its side. */
 export function SectionHeading({ label, onAdd, addLabel, level = 2, className, ...rest }: SectionHeadingProps) {
   const H = `h${level}` as const;
   return (

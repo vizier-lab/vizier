@@ -11,7 +11,7 @@ export type SearchFieldProps = {
   count?: ReactNode;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type">;
 
-/** Search over a list (D15). Clear shows once there is text; Esc also clears. */
+/** Search over a list. Clear shows once there is text; Esc also clears. */
 export function SearchField({ value, onValueChange, count, className, disabled, onKeyDown, ...rest }: SearchFieldProps) {
   const ref = useRef<HTMLInputElement>(null);
   return (

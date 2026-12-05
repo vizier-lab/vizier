@@ -1,4 +1,4 @@
-//! Parsers for git's machine formats (`specs/041-project-coding-workspace` R12), kept pure so
+//! Parsers for git's machine formats, kept pure so
 //! fixtures recorded from real repositories cover renames, conflicts, detached heads, spaces
 //! and non-ASCII paths without spawning git in the tests.
 

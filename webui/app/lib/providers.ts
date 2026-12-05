@@ -35,8 +35,7 @@ export const PLAIN_FIELDS: CredentialField[] = [
     'account_id',
     'access_key_id',
     'region',
-    // The Identity Center connection details are addresses and names, never material
-    // (spec 044, contracts/provider-credentials-api.md §1).
+    // The Identity Center connection details are addresses and names, never material.
     'start_url',
     'sso_region',
     'role_name',
@@ -50,12 +49,12 @@ export function usageText(used: UsedBy, models: number): string {
     return agents === 0 ? (models ? `not used yet · ${m}` : 'not used yet') : `${agents} agent${agents === 1 ? '' : 's'} · ${m}`
 }
 
-// ---- The saved SSO session (spec 044, FR-009b, FR-034b)
+// ---- The saved SSO session
 //
 // Four states, each with its own label and its own sentence, in one exhaustive record: a fifth
 // state the API grows is a compile error here rather than a nameless row. Nothing in these words
 // comes from the session itself — the server never sends it, so this module could not print a
-// token, a code or a key even if it tried (FR-035).
+// token, a code or a key even if it tried.
 
 /** What a row and the form say about a connection's stored session. */
 export type SsoStateView = { state: SsoSessionState; profile?: string | null; expires_at?: string | null }
@@ -95,7 +94,7 @@ export function credentialText(p: ConnectedProvider): string {
     const where = p.endpoint ?? p.base_url
     const parts: string[] = []
     // The session's state leads the credential part, so the row reads differently per state and
-    // still says nothing the session holds (FR-009b).
+    // still says nothing the session holds.
     if (p.sso_state) parts.push(ssoStateText(p.sso_state).label)
     if (p.has_access_token) parts.push(p.account_id ? `Signed in as ${p.account_id}` : 'Signed in')
     else if (p.has_secret_access_key) parts.push(p.source?.startsWith('env:') ? `Keys from ${p.source.slice(4)}` : 'Saved keys')
@@ -117,14 +116,14 @@ export function inUseMessage(agents: { name: string; features: string[] }[]): st
     return agents.map((a) => `${a.name} (${a.features.join(', ')})`).join(', ')
 }
 
-// ---- Inference-profile entries (spec 044, FR-034a, SC-021)
+// ---- Inference-profile entries
 //
 // The entry's wire shape and calls live in `api/endpoints/providers.ts`; everything the settings row
 // makes of them lives here, so the form and the drawer share one shape, one phrase and one wording
 // (rule W5). The reason a price is missing is the server's, rendered verbatim: this module never
-// invents wording and never substitutes a fallback for an absence it was not given (SC-021).
+// invents wording and never substitutes a fallback for an absence it was not given.
 
-/** The connection that carries inference-profile entries (spec 044, FR-022). */
+/** The connection that carries inference-profile entries. */
 export const SSO_PROVIDER = 'amazon-bedrock-sso'
 
 /** Catalogue rows that may price an entry: the ARN entries the same list carries are not models (contracts §5a). */
@@ -166,7 +165,7 @@ export function draftPrice(input: string, output: string, kept?: EntryPrice | nu
 }
 
 /**
- * What the paired model would fill in for an entry (FR-034a.7). A field a person typed is left out
+ * What the paired model would fill in for an entry. A field a person typed is left out
  * entirely, so a caller cannot overwrite it by accident; every other field is present, and `null`
  * means the model does not state that limit. The form reads this to say what saving will do.
  */
@@ -197,7 +196,7 @@ export function limitProvenance(value: number | null | undefined, typed?: boolea
 /**
  * What one limit field's helper says. These four are the form's whole vocabulary for a limit: a typed
  * number is kept, a filled one says where it came from, an empty one says what saving will fill in —
- * with the number, so nobody has to guess — or that nothing is known (FR-028, FR-034a.7).
+ * with the number, so nobody has to guess — or that nothing is known.
  */
 export function limitHint(state: LimitProvenance | 'invalid', offered?: number | null, pairedName?: string | null): string {
     if (state === 'invalid') return 'Use a whole number of tokens.'
@@ -208,7 +207,7 @@ export function limitHint(state: LimitProvenance | 'invalid', offered?: number |
 }
 
 /**
- * An entry's limits as one phrase; an unset one is unknown, never "unsupported" (FR-028). The figures
+ * An entry's limits as one phrase; an unset one is unknown, never "unsupported". The figures
  * are the stored ones, unchanged; where the server reported their provenance each carries it, so a
  * number the model filled is never read as a hand-entered one.
  */

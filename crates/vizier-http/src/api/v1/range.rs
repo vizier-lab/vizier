@@ -1,4 +1,4 @@
-//! The one HTTP `Range` parser (`specs/035-add-artifacts` T029), shared by session-file and
+//! The one HTTP `Range` parser, shared by session-file and
 //! artifact content downloads, and the one streamed body for both.
 
 use axum::{

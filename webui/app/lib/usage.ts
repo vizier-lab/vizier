@@ -43,7 +43,7 @@ export function formatUnits(units?: Units | null): string | undefined {
     return parts.length ? parts.join(' · ') : undefined
 }
 
-/** What a price note can say about a row besides its source (spec 068). */
+/** What a price note can say about a row besides its source. */
 export interface PriceContext {
     borrowedFrom?: string | null
     alternatives?: PriceAlternative[]
@@ -61,7 +61,7 @@ export function isFree(source?: PriceSource): boolean {
 }
 
 /**
- * Where a price came from, as the line under a model row (`contracts/webui.md`): a rule's own
+ * Where a price came from, as the line under a model row: a rule's own
  * words, or the source's name, then what the first disagreeing source says.
  */
 export function priceNote(source?: PriceSource, ctx: PriceContext = {}): string | undefined {

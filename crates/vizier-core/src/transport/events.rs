@@ -20,6 +20,7 @@ pub const KIND_INTEGRATION_CHANGED: &str = "integration_changed";
 pub const KIND_INBOX_EVENT: &str = "inbox_event";
 pub const KIND_APP_EVENT: &str = "app_event";
 
+#[allow(clippy::large_enum_variant)]
 pub(super) enum Outgoing {
     Session(SessionEvent),
     Integration(IntegrationChanged),

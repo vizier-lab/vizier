@@ -16,7 +16,7 @@ type Props = {
     onDeleted: (topic: string) => void
 }
 
-/** Delete a worktree chat and its folder, saying what is lost (spec 041 US3). */
+/** Delete a worktree chat and its folder, saying what is lost. */
 export function DeleteWorktreeDialog({ agentId, projectId, worktree, onClose, onDeleted }: Props) {
     const refreshWorktrees = useProjects((s) => s.refreshWorktrees)
     const [detail, setDetail] = useState<WorktreeDetail | null>(null)

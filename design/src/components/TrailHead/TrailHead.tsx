@@ -15,7 +15,7 @@ export type TrailHeadProps = {
   plain?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title">;
 
-/** The summary line of an activity trail (D50); it opens and closes the trail. */
+/** The summary line of an activity trail; it opens and closes the trail. */
 export function TrailHead({ state, title, counts, expanded = true, plain, type = "button", className, ...rest }: TrailHeadProps) {
   return (
     <button

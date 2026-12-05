@@ -19,7 +19,7 @@ export function filterModels(models: MediaModelSummary[], query: string): MediaM
 
 /**
  * The `Use “…”` row for an id that is not in the list, so a model that is missing (retired,
- * newly released, or an unreadable list) can still be chosen (FR-021).
+ * newly released, or an unreadable list) can still be chosen.
  */
 export function typedModel(query: string, models: MediaModelSummary[]): ModelRow | undefined {
     const id = query.trim()
@@ -65,7 +65,7 @@ export function selectedModel(
 
 /**
  * The documented default: the one the listing marks, or — before the list has loaded — the
- * local defaults map's id, shown as `Default · <id>` (FR-011).
+ * local defaults map's id, shown as `Default · <id>`.
  */
 export function defaultModelOf(
     models: MediaModelSummary[] | undefined,

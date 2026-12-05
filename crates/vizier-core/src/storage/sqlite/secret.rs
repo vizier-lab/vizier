@@ -1,4 +1,4 @@
-//! `SecretStorage` over SQLite (`specs/027-agent-secrets/data-model.md` §1–2, §5): a set or
+//! `SecretStorage` over SQLite: a set or
 //! delete is one transaction with its event row, `created_at` survives a replace, and the
 //! only read that returns a value is `get_agent_secret`.
 

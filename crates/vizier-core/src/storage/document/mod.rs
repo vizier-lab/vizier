@@ -6,8 +6,8 @@ use bytes::Bytes;
 
 use crate::storage::blob::{BlobKey, BlobStore, LocalBlobStore};
 
-/// Where memory document *bytes* lived before memory moved into the database
-/// (specs/070-memory-in-database). Only the one-time startup migrations read it (#82).
+/// Where memory document *bytes* lived before memory moved into the database.
+/// Only the one-time startup migrations read it (#82).
 ///
 /// Keyed by a path-like string (e.g. `andy/notes.md`, `default/friends/bred.md`).
 #[async_trait::async_trait]

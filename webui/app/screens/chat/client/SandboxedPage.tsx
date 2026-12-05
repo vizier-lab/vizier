@@ -1,4 +1,4 @@
-// The one host of an agent page's frame (specs/063-html-generative-ui research R7, R7a): in a
+// The one host of an agent page's frame: in a
 // reply, full screen, and (in verify mode) off-screen while a new version is checked.
 //
 // The frame is not built here. It is a document of its own, served at a ticket URL
@@ -21,7 +21,7 @@ const INITIAL_HEIGHT = 120
 /** The shortest a page's frame gets in a reply, so a page that reports no height stays visible. */
 const MIN_HEIGHT = 48
 
-/** What an app's frame has that a page in a reply does not (spec 072 contracts/frame-protocol.md). */
+/** What an app's frame has that a page in a reply does not. */
 export type AppHost = {
     appId: string
     /** The ticket of a version of the app; it replaces the conversation's page ticket. */
@@ -104,7 +104,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
             .then((ticket) => {
                 if (cancelled) return
                 // Marked before the frame loads, so a version that freezes the tab is paused
-                // after the reload (FR-016a); unmarked once it has beaten a few times.
+                // after the reload; unmarked once it has beaten a few times.
                 beats.current = 0
                 markMounting(pageId, version, topicKey(agentId, topicId))
                 setSrc(transport.frameUrl(ticket.path))
@@ -307,7 +307,7 @@ export function SandboxedPage(props: SandboxedPageProps) {
             latest.current.mode === 'verify'
                 ? undefined
                 : latest.current.app?.tools.attach((call) => post('tool.call', call))
-        // Silence after the page said it runs is a hang (FR-016a): its main thread is stuck. Only
+        // Silence after the page said it runs is a hang: its main thread is stuck. Only
         // while it is on screen in a visible tab (or being checked): a browser throttles the
         // timers of a frame out of view, which would read as a hang.
         const watchdog = setInterval(() => {

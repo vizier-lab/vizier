@@ -1,9 +1,9 @@
-//! The public webhook address (`specs/071-triggers/contracts/http-api.md`): outside
+//! The public webhook address: outside
 //! `require_auth`, authenticated by the trigger's own secret.
 //!
 //! An unknown trigger, an inactive one, a pull kind, a wrong secret and a bad signature all get the
-//! same `404`, and misses are rate limited per address (FR-021). The sender is answered at once; the
-//! run happens later (FR-023). Neither the address nor its secret is logged.
+//! same `404`, and misses are rate limited per address. The sender is answered at once; the
+//! run happens later. Neither the address nor its secret is logged.
 
 use std::net::SocketAddr;
 
@@ -128,7 +128,7 @@ async fn handle(
         path_secret,
         received_at: vizier_core::time::now(),
     };
-    // Over what axum reads at all: only a sender known without the body is told so (FR-022).
+    // Over what axum reads at all: only a sender known without the body is told so.
     if unread {
         if !kind.authenticates_without_body(&trigger, &request) {
             return miss();

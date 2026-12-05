@@ -1,4 +1,4 @@
-//! Who may manage an agent's secrets (`specs/027-agent-secrets` research R5, FR-014): every
+//! Who may manage an agent's secrets: every
 //! agent with `all_agents:secret`, the agents they own with `owned_agents:secret`, and the
 //! system role as always. There is no read-only secret permission — seeing a name is managing
 //! it.

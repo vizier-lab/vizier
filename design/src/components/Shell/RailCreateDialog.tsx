@@ -12,7 +12,7 @@ export type RailCreateDialogProps = {
 };
 
 /**
- * What the rail's "+" offers when there is more than one thing to make (spec 072): a dialog with
+ * What the rail's "+" offers when there is more than one thing to make: a dialog with
  * one row per choice.
  */
 export function RailCreateDialog({ open, label, choices, onClose }: RailCreateDialogProps) {

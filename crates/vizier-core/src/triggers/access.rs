@@ -1,4 +1,4 @@
-//! Who may do what with triggers (`specs/071-triggers` FR-038, research R8).
+//! Who may do what with triggers.
 //!
 //! Three permissions, each for every agent or only for agents the person owns. Being able to view
 //! an agent, or having it shared with you, grants none of them: a monitor runs code with the
@@ -12,7 +12,7 @@ pub const MANAGE_ALL: &str = "all_agents:manage_triggers";
 pub const MANAGE_OWNED: &str = "owned_agents:manage_triggers";
 pub const PUBLIC_WEBHOOKS_ALL: &str = "all_agents:public_webhooks";
 pub const PUBLIC_WEBHOOKS_OWNED: &str = "owned_agents:public_webhooks";
-/// The existing permission to choose a model, which also picks a triage model (FR-042).
+/// The existing permission to choose a model, which also picks a triage model.
 pub const CHOOSE_MODEL: &str = "model_override";
 
 pub const ALL: [&str; 6] =

@@ -17,7 +17,7 @@ export const api = {
 
 export type SortOrder = 'asc' | 'desc'
 
-/** The opt-in list query (spec 024, R7). `limit` present switches the server to a `Page`. */
+/** The opt-in list query. `limit` present switches the server to a `Page`. */
 export type ListQuery = {
     q?: string
     filter?: string

@@ -49,7 +49,7 @@ export const providerModels = (id: string) => api.get<ModelSummary[]>(`/catalogu
 /** Every provider the catalogue lists, for the "Add a provider" grid. */
 export const allProviders = () => api.get<ProviderSummary[]>('/catalogue/providers')
 
-/** One of OpenRouter's media model capabilities (spec 028). */
+/** One of OpenRouter's media model capabilities. */
 export type MediaCapability = 'speech' | 'transcription' | 'image'
 
 /** One entry in a capability's list: the model plus whether it is the documented default. */

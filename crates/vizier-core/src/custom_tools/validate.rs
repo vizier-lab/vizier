@@ -55,7 +55,7 @@ pub fn validate_definition(
                 .with("name", definition.name.as_str()),
         );
     } else if known.is_some_and(|known| known.contains(&definition.name)) {
-        // Custom tools have no prefix (spec 061 FR-011): a name any other tool has is refused.
+        // Custom tools have no prefix: a name any other tool has is refused.
         problems.push(
             Problem::new(
                 "name_taken",
@@ -130,14 +130,13 @@ pub fn validate_definition(
         );
     }
 
-    if let Some(sample) = &definition.sample_input {
-        if let Err(errors) = schema::validate(&definition.input_schema, sample) {
+    if let Some(sample) = &definition.sample_input
+        && let Err(errors) = schema::validate(&definition.input_schema, sample) {
             checked.problems.push(
                 Problem::new("sample_invalid", format!("sample_input does not match the schema: {}", errors.join("; ")))
                     .with("errors", errors),
             );
         }
-    }
     checked
 }
 
@@ -226,8 +225,7 @@ pub fn missing(calls: &[String], known: Option<&HashSet<String>>, tools: &[Custo
     )
 }
 
-/// Whether a tool's calls reach a model-backed tool, directly or through other custom tools
-/// (research R7).
+/// Whether a tool's calls reach a model-backed tool, directly or through other custom tools.
 pub fn model_backed(calls: &[String], model_backed: &HashSet<String>, tools: &[CustomTool]) -> bool {
     let mut stack: Vec<String> = calls.to_vec();
     let mut seen = HashSet::new();

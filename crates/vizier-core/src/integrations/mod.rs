@@ -1,4 +1,4 @@
-//! Integrations (specs/016-integrations-section): channel connections, addons and MCP servers,
+//! Integrations: channel connections, addons and MCP servers,
 //! stored once and attached to agents. Kind-specific behaviour lives behind
 //! [`kind::IntegrationKind`]; this module holds the registry, the per-agent integration tool
 //! layer and the shared helpers.
@@ -95,7 +95,7 @@ impl crate::encryption::IntegrationSecretPaths for IntegrationKinds {
 }
 
 /// Addon errors by integration id, written by addon tools (an auth failure) and cleared on
-/// their next success (research R9).
+/// their next success.
 #[derive(Clone, Default)]
 pub struct IntegrationHealth(Arc<RwLock<HashMap<String, String>>>);
 
@@ -132,8 +132,8 @@ struct Entry {
     contribution: Contribution,
 }
 
-/// The swappable half of an agent's tools: what its attached integrations contribute
-/// (research R2). Rebuilt on every integration change, carrying over unchanged contributions —
+/// The swappable half of an agent's tools: what its attached integrations contribute.
+/// Rebuilt on every integration change, carrying over unchanged contributions —
 /// and with them their `McpServer` connections — from the previous one.
 #[derive(Clone, Default)]
 pub struct IntegrationTools {
@@ -141,8 +141,8 @@ pub struct IntegrationTools {
     pub native: VizierToolSet,
     pub addons: BTreeMap<String, AddonTools>,
     pub mcp: HashMap<String, Arc<McpServer>>,
-    /// The agent's self-management tools, present only while a family is granted
-    /// (specs/017-agent-self-integrations research R5). Rebuilt on every refresh; cheap.
+    /// The agent's self-management tools, present only while a family is granted.
+    /// Rebuilt on every refresh; cheap.
     pub self_management: VizierToolSet,
 }
 

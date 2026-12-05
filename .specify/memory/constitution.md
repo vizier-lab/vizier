@@ -258,10 +258,11 @@ instead of each module reinventing its own convention.
 ## Governance
 
 This constitution supersedes ad hoc practice and prior informal convention
-for anything it explicitly addresses. `CLAUDE.md` remains the authoritative
-day-to-day guidance for architecture and conventions; where the two
-conflict, this constitution's Core Principles take precedence and
-`CLAUDE.md` MUST be updated to match rather than silently diverge.
+for anything it explicitly addresses. `CLAUDE.md` and the notes it points to
+in `docs/architecture/` remain the authoritative day-to-day guidance for
+architecture and conventions; where they conflict with this constitution,
+its Core Principles take precedence and those files MUST be updated to match
+rather than silently diverge.
 
 **Amendments**: proposed via a pull request that edits this file directly,
 describing the principle(s) touched and the reasoning. Amendments MUST

@@ -1,5 +1,4 @@
-//! One WebSocket connection's side of the client tool calls made to it
-//! (specs/019-client-tools research R2).
+//! One WebSocket connection's side of the client tool calls made to it.
 //!
 //! A call's frame is written straight to the socket, never through the session-event
 //! broadcast, which may drop frames when a subscriber lags. Answers are looked up in this

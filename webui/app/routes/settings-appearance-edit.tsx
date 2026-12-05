@@ -30,7 +30,7 @@ function copyOf(source: Scheme, takenNames: string[]): Scheme {
 function Editor({ initial, isNew, showing }: { initial: Scheme; isNew: boolean; showing: Appearance }) {
     const navigate = useNavigate()
     const { presets, customs, saveCustom } = useAppearance()
-    // Nothing here touches the store or the page until it is saved (FR-014).
+    // Nothing here touches the store or the page until it is saved.
     const [draft, setDraft] = useState(initial)
     const [appearance, setAppearance] = useState<Appearance>(initial[showing] ? showing : initial.light ? 'light' : 'dark')
     const [nameError, setNameError] = useState<string | null>(null)

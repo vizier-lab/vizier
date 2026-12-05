@@ -36,15 +36,14 @@ pub struct RouterBridge {
     /// Told the records so far after every nested call (a detached script's progress).
     progress: Option<super::ProgressFn>,
     /// The media scope of the call that built the bridge: the sandbox runs nested calls on its
-    /// own thread, where the task-local is gone, so each call is put back under it (spec 065 R2).
+    /// own thread, where the task-local is gone, so each call is put back under it.
     media: crate::agents::agent::model::usage::UsageScope,
 }
 
 impl RouterBridge {
     pub fn new(router: ToolRouter, mut ctx: ToolContext, tool_timeout: Duration) -> Self {
         let (cancelled, _) = watch::channel(false);
-        // The authoring tools check names against, and sample-run with, this router
-        // (`specs/061-agent-custom-tools` R9).
+        // The authoring tools check names against, and sample-run with, this router.
         ctx.custom.script_router = Some(router.clone());
         Self {
             media: crate::agents::agent::model::usage::media_scope(),
@@ -231,7 +230,7 @@ impl SandboxBridge for RouterBridge {
         };
 
         // The script keeps the real result and error; every copy that leaves the turn is
-        // scrubbed first (`specs/027-agent-secrets` research R4).
+        // scrubbed first.
         self.ctx.secret_redactor.json(&mut arguments);
         let logged_error = result
             .as_ref()
@@ -372,8 +371,8 @@ mod tests {
     }
 
     /// A value handed to a nested tool call reaches the tool whole, and leaves nowhere else:
-    /// not in the recorded arguments, the recorded error, or the error the script catches
-    /// (FR-042). The script keeps the real result, because it is the one holding the value.
+    /// not in the recorded arguments, the recorded error, or the error the script catches.
+    /// The script keeps the real result, because it is the one holding the value.
     #[tokio::test]
     async fn a_value_passed_to_a_nested_call_is_scrubbed_from_every_copy() {
         let bridge = bridge();

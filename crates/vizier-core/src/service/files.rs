@@ -1,4 +1,4 @@
-//! Session file uploads and downloads (spec 038 US2). Multipart/base64 parsing and Range
+//! Session file uploads and downloads. Multipart/base64 parsing and Range
 //! handling are the adapter's; the service validates, stores and locates.
 
 use base64::Engine;

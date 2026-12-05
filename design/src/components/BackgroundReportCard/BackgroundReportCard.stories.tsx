@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-/** Detached scripts that finished while the agent was idle (spec 058): one trail row per
+/** Detached scripts that finished while the agent was idle: one trail row per
  * script, opening like an `execute_python` row, in place of a link. */
 export const DetachedDelivery: Story = {
   args: {

@@ -1,4 +1,4 @@
-//! The inbox stream (`specs/051-realtime-notifications`): `hello` first, a `notification` with
+//! The inbox stream: `hello` first, a `notification` with
 //! counts, read state across a person's sockets, nothing for someone who cannot see the agent,
 //! and a socket that stays open past the chat socket's idle timeout.
 //!

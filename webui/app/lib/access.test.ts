@@ -73,7 +73,7 @@ test('a project is managed by its owner or the whole-workspace permission', () =
     useSession.setState({ user: person(['all_agents:projects']) })
     assert.equal(canManageProject({ owner_id: 'user-2' }), true)
     useSession.setState({ user: person([]) })
-    // The owner keeps management rights without the whole-workspace permission (FR-022).
+    // The owner keeps management rights without the whole-workspace permission.
     assert.equal(canManageProject({ owner_id: 'user-1' }), true)
     assert.equal(canManageProject({ owner_id: 'user-2' }), false)
 })

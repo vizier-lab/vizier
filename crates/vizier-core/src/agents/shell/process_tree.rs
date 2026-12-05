@@ -1,4 +1,4 @@
-//! Killing a timed-out command's whole process tree (`specs/040-projects-mode/contracts/workspace-shell.md`).
+//! Killing a timed-out command's whole process tree.
 //!
 //! The platform-specific parts live here and nowhere else (Principle IV): on Unix the child is
 //! started in its own process group and the group is signalled, so grandchildren die with it;
@@ -51,7 +51,7 @@ pub async fn kill(child: &mut Child) {
 }
 
 /// Make a child die with this process, so a crashed or killed Vizier leaves no language server
-/// behind (R9). Linux asks the kernel (`PR_SET_PDEATHSIG`), Windows puts the child in a job object
+/// behind. Linux asks the kernel (`PR_SET_PDEATHSIG`), Windows puts the child in a job object
 /// that kills it when the last handle closes, and macOS has no such signal, so a server there
 /// relies on exiting when its stdin closes.
 #[cfg(target_os = "linux")]

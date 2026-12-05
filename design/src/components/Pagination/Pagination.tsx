@@ -25,7 +25,7 @@ export function pageWindow(page: number, count: number): (number | "gap")[] {
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 
-/** Under every paginated list (D39). The arrow that leads nowhere is disabled. */
+/** Under every paginated list. The arrow that leads nowhere is disabled. */
 export function Pagination({ page, pageCount, total, perPage, onPageChange, compact, className, ...rest }: PaginationProps) {
   const from = total === 0 ? 0 : (page - 1) * perPage + 1;
   const to = Math.min(total, page * perPage);

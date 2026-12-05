@@ -5,7 +5,7 @@ use crate::{
     schema::{VizierRequest, VizierResponse, VizierResponseContent, VizierSession},
 };
 
-/// Logs the shape of a turn, never its payload (`specs/027-agent-secrets` T025): a tool's
+/// Logs the shape of a turn, never its payload: a tool's
 /// arguments or response can carry a credential, and this hook sees them before anything
 /// redacts. Requests and responses (the person's own words and the agent's reply) stay.
 pub struct DebugHook(pub VizierSession);

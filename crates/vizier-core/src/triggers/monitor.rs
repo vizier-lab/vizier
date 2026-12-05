@@ -26,14 +26,14 @@ use crate::{
     storage::trigger::{MonitorRecord, TriggerStorage},
 };
 
-/// The longest a check may run, whatever the interval (FR-028).
+/// The longest a check may run, whatever the interval.
 pub const MAX_CHECK_SECS: u64 = 30;
-/// The largest state a script may keep (FR-026).
+/// The largest state a script may keep.
 pub const MAX_STATE_BYTES: usize = 64 * 1024;
 
 #[derive(Default)]
 pub struct MonitorKind {
-    /// The operator's limits (FR-025).
+    /// The operator's limits.
     pub limits: TriggersConfig,
 }
 
@@ -90,12 +90,12 @@ impl TriggerKind for MonitorKind {
     }
 }
 
-/// The check limit: the shorter of the interval and 30 seconds (FR-028).
+/// The check limit: the shorter of the interval and 30 seconds.
 pub fn check_timeout_secs(settings: &Value, limits: &TriggersConfig) -> u64 {
     interval_secs(settings, limits).min(MAX_CHECK_SECS)
 }
 
-/// What a check's value means (FR-026).
+/// What a check's value means.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Finding {
     /// Nothing happened; the state stays.
@@ -129,7 +129,7 @@ pub fn read_finding(value: Option<Value>) -> Result<Finding, String> {
 }
 
 /// The wait after `failures` consecutive failed checks: the longer of the interval and a delay
-/// doubling from 2 s to 5 min (FR-029).
+/// doubling from 2 s to 5 min.
 pub fn backoff(interval: u64, failures: u32) -> Duration {
     let doubling = Duration::from_secs(2)
         .saturating_mul(1u32 << failures.saturating_sub(1).min(16))
@@ -158,7 +158,7 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
     let outcome = deps.agents.run_check(&trigger.agent_id, check).await;
     let now = crate::time::now();
     // An agent that is down says nothing about the script: the check is tried again later and
-    // counts towards no limit (FR-029).
+    // counts towards no limit.
     if outcome.unavailable {
         let wait = interval.max(60) as i64;
         let saved = MonitorRecord {
@@ -215,7 +215,7 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
                 Finding::Fire { payload, state } => {
                     let intake = Intake::Fire { payload, delivery_id: None };
                     // The state is saved by the admission itself, and only if the event is
-                    // accepted (FR-027): a refused event leaves it, so the next check reports again.
+                    // accepted: a refused event leaves it, so the next check reports again.
                     if let Err(e) = super::accept(deps, trigger, intake, Some(state)).await {
                         tracing::warn!(trigger = %trigger.slug, "could not record a monitor event: {e:#}");
                     }
@@ -238,7 +238,7 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
     outcome
 }
 
-/// Clear a monitor's failure, as editing or reactivating it does (FR-029).
+/// Clear a monitor's failure, as editing or reactivating it does.
 pub async fn reset(deps: &VizierDependencies, trigger_id: &str) {
     if let Ok(mut record) = deps.storage.monitor_record(trigger_id).await {
         record.failures = 0;
@@ -249,8 +249,8 @@ pub async fn reset(deps: &VizierDependencies, trigger_id: &str) {
     }
 }
 
-/// The one source for every monitor (research R10): each second, start the checks that are due,
-/// only while this node owns control (FR-039). Never returns.
+/// The one source for every monitor: each second, start the checks that are due,
+/// only while this node owns control. Never returns.
 pub async fn run_source(deps: VizierDependencies, gate: Arc<dyn Gate>) {
     let running = Arc::new(Running::default());
     let mut triggers: Vec<Trigger> = vec![];

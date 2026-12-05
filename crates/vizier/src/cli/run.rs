@@ -13,7 +13,7 @@ use vizier_core::{
     server_role::{ServerRole, ServerRoleSet},
 };
 
-/// `filesystem` is intentionally not a valid value here (research.md §10, FR-025). An operator
+/// `filesystem` is intentionally not a valid value here. An operator
 /// still passing `--storage filesystem` gets clap's own "invalid value" error rather than
 /// silently falling back or crashing deep in startup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]

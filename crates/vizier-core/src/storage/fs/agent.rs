@@ -21,7 +21,7 @@ impl AgentStorage for FileSystemStorage {
         for entry in std::fs::read_dir(&dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().map_or(false, |e| e == "json") {
+            if path.extension().is_some_and(|e| e == "json") {
                 let raw = std::fs::read_to_string(&path)?;
                 if let Ok(config) = serde_json::from_str::<AgentConfig>(&raw) {
                     let agent_id = path

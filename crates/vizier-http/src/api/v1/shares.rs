@@ -1,4 +1,4 @@
-//! Shared chat snapshots (`specs/063-shared-chat/contracts/share-api.md`). Authorization,
+//! Shared chat snapshots. Authorization,
 //! validation and storage are in `vizier_core::service::shares`; these handlers translate, set
 //! the response headers of the contract, and hand the stored text to the client without
 //! parsing it into a value.
@@ -65,16 +65,14 @@ pub(crate) fn is_trusted_peer(peer: &IpAddr, trusted: &[String]) -> bool {
         if trimmed.is_empty() {
             continue;
         }
-        if let Ok(ip) = trimmed.parse::<IpAddr>() {
-            if &ip == peer {
+        if let Ok(ip) = trimmed.parse::<IpAddr>()
+            && &ip == peer {
                 return true;
             }
-        }
-        if let Ok(net) = trimmed.parse::<ipnet::IpNet>() {
-            if net.contains(peer) {
+        if let Ok(net) = trimmed.parse::<ipnet::IpNet>()
+            && net.contains(peer) {
                 return true;
             }
-        }
     }
     false
 }
@@ -143,7 +141,7 @@ pub async fn search_people(
     Extension(user): Extension<Principal>,
     axum::extract::Query(query): axum::extract::Query<PeopleQuery>,
 ) -> Response {
-    // 30 searches a minute per person (FR-012).
+    // 30 searches a minute per person.
     if !state.share_searches.check(&user.user_id) {
         let wait = state
             .share_searches

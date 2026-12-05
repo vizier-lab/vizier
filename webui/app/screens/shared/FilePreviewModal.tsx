@@ -64,7 +64,7 @@ type Props = {
     onClose: () => void
 }
 
-/** One preview for every file the WebUI keeps: CSV as a sortable table, text, markdown, images, PDFs (FR-018f). */
+/** One preview for every file the WebUI keeps: CSV as a sortable table, text, markdown, images, PDFs. */
 export function FilePreviewModal({ files, index, onIndex, onClose }: Props) {
     const file = files[index]
     const type = kind(file)

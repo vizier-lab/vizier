@@ -1,4 +1,4 @@
-//! The app manifest (`specs/072-agent-apps/contracts/manifest.md`): what a version of an app
+//! The app manifest: what a version of an app
 //! is besides its page. The driver changes it only through keyed operations
 //! ([`ManifestPatch`]), never as one blob, so a stale driver cannot drop a migration.
 
@@ -117,7 +117,7 @@ impl PageTool {
 pub const PAGE_TOOL_CATEGORY: &str = "app";
 
 /// `tools` as the client tools of a request, with their one category: what a message typed in the
-/// app's chat and one its page sends both carry (FR-033). Nothing at all for no tools.
+/// app's chat and one its page sends both carry. Nothing at all for no tools.
 pub fn page_tool_declarations<'a>(
     tools: impl IntoIterator<Item = &'a PageTool>,
 ) -> (Vec<ClientToolDeclaration>, Vec<ClientCategoryDeclaration>) {
@@ -185,12 +185,12 @@ pub struct Manifest {
     /// The version's page blob; reserved for more pages later.
     #[serde(default = "entry")]
     pub entry: String,
-    /// Append-only across versions (FR-018a).
+    /// Append-only across versions.
     #[serde(default)]
     pub migrations: Vec<Migration>,
     #[serde(default)]
     pub functions: Vec<AppFunction>,
-    /// The functions the page may ask to run (FR-029).
+    /// The functions the page may ask to run.
     #[serde(default)]
     pub page_callable: Vec<String>,
     #[serde(default)]

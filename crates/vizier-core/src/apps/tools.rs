@@ -1,4 +1,4 @@
-//! The driver's app tools (`specs/072-agent-apps/contracts/app-tools.md`). Every refusal is a
+//! The driver's app tools. Every refusal is a
 //! `status` result, never an error, so a script can read it and fix what it is told.
 
 use std::collections::HashSet;
@@ -28,7 +28,7 @@ use crate::{
     },
 };
 
-/// The guide `describe_tool_function("app_edit")` returns (research D7).
+/// The guide `describe_tool_function("app_edit")` returns.
 pub const GUIDE: &str = include_str!("../../assets/app-kit/GUIDE.md");
 
 fn internal(error: impl std::fmt::Display) -> VizierError {

@@ -141,14 +141,12 @@ impl SessionFileStorage for FileSystemStorage {
                 }
                 let mut files = tokio::fs::read_dir(topic.path()).await?;
                 while let Some(file) = files.next_entry().await? {
-                    if file.path().extension().and_then(|e| e.to_str()) == Some("json") {
-                        if let Ok(bytes) = tokio::fs::read(file.path()).await {
-                            if let Ok(record) = serde_json::from_slice::<SessionFileRecord>(&bytes)
+                    if file.path().extension().and_then(|e| e.to_str()) == Some("json")
+                        && let Ok(bytes) = tokio::fs::read(file.path()).await
+                            && let Ok(record) = serde_json::from_slice::<SessionFileRecord>(&bytes)
                             {
                                 records.push(record);
                             }
-                        }
-                    }
                 }
             }
         }
@@ -164,15 +162,12 @@ impl SessionFileStorage for FileSystemStorage {
                 let path = entry.path();
                 if path.is_dir() {
                     walk(&path, file_id, count);
-                } else if path.extension().and_then(|e| e.to_str()) == Some("json") {
-                    if let Ok(bytes) = std::fs::read(&path) {
-                        if let Ok(record) = serde_json::from_slice::<SessionFileRecord>(&bytes) {
-                            if record.file_id == file_id {
+                } else if path.extension().and_then(|e| e.to_str()) == Some("json")
+                    && let Ok(bytes) = std::fs::read(&path)
+                        && let Ok(record) = serde_json::from_slice::<SessionFileRecord>(&bytes)
+                            && record.file_id == file_id {
                                 *count += 1;
                             }
-                        }
-                    }
-                }
             }
         }
         let agents = PathBuf::from(&self.workspace).join("agents");

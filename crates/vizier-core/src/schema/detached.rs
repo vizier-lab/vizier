@@ -1,4 +1,4 @@
-//! Detached scripts (spec 058): an `execute_python` run with `detached: true`, which runs in
+//! Detached scripts: an `execute_python` run with `detached: true`, which runs in
 //! its own task while the agent continues and is delivered back to its conversation once.
 
 use chrono::{DateTime, Local};

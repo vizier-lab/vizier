@@ -7,7 +7,7 @@ import { NO_PROJECTS, projectKey, useProjects } from '../../stores/projects'
 import { OpenProjectDialog } from './OpenProjectDialog'
 import { ProjectRow } from './ProjectRow'
 
-/** Whether the sidebar's section is shown at all (FR-005): a permitted viewer with projects. */
+/** Whether the sidebar's section is shown at all: a permitted viewer with projects. */
 export function projectsSectionVisible(
     agent: { owner_id?: string } | undefined,
     projects: unknown[]
@@ -16,7 +16,7 @@ export function projectsSectionVisible(
 }
 
 /**
- * The Projects section above Sessions in the agent sidebar (FR-005): hidden when the person
+ * The Projects section above Sessions in the agent sidebar: hidden when the person
  * lacks a project permission or the agent has no projects. Only the desktop app can create one.
  */
 export function ProjectsSection({ agentId }: { agentId: string }) {
@@ -94,7 +94,7 @@ export function OpenProjectButton({ agentId }: { agentId: string }) {
     )
 }
 
-/** The standard refused state for a direct project URL (FR-018). */
+/** The standard refused state for a direct project URL. */
 export function ProjectsRefused() {
     return (
         <div className="mx-auto flex max-w-3xl flex-col items-center gap-8 px-24 py-48 text-center">

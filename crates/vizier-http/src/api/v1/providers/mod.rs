@@ -40,10 +40,10 @@ pub fn providers() -> Router<HTTPState> {
         .route("/{id}/test", post(test_provider))
         // The connection's inference-profile entries (contracts §4): the whole list is writable
         // through `PUT /{id}` too, and these touch one entry at a time. The ARN is in the path and
-        // in every row of every response, so it can always be verified (FR-022, FR-026).
+        // in every row of every response, so it can always be verified.
         .route("/{id}/profiles", get(list_entries).post(add_entry))
         .route("/{id}/profiles/{*arn}", put(update_entry).delete(remove_entry))
-        // Amazon Bedrock over IAM Identity Center (`contracts/provider-credentials-api.md` §3):
+        // Amazon Bedrock over IAM Identity Center:
         // the sign-in, the pickers that follow it, and signing out inside Vizier.
         .route("/{id}/sso/sign-in", post(sso_sign_in))
         .route("/{id}/sso/accounts", get(sso_accounts))
@@ -294,7 +294,7 @@ pub(crate) async fn remove_entry(
 }
 
 /// The whole list on success; on a failure the error envelope, keeping a `409`'s affected agents
-/// in `data` (FR-029) — the same answer shape as a provider delete.
+/// in `data` — the same answer shape as a provider delete.
 fn entries_response(
     result: Result<Vec<ProfileEntryResponse>, ServiceError>,
 ) -> models::response::Response<serde_json::Value> {
@@ -308,7 +308,7 @@ fn entries_response(
 }
 
 /// `confirm=true` removes or re-points an entry even though an agent still uses its ARN — the same
-/// shape `DELETE /providers/{id}` gives a provider delete (FR-029).
+/// shape `DELETE /providers/{id}` gives a provider delete.
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct EntryDeleteQuery {
     #[serde(default)]
@@ -668,7 +668,7 @@ mod dummyplug_provider_tests {
         assert_eq!(data.sso_region.as_deref(), Some("us-east-1"));
         assert_eq!(data.role_name.as_deref(), Some("BedrockOperator"));
         assert_eq!(data.sso_profile.as_deref(), Some("acme-bedrock"));
-        // The Bedrock region defaults from the SSO region when only that one is given (FR-010).
+        // The Bedrock region defaults from the SSO region when only that one is given.
         assert_eq!(data.region.as_deref(), Some("us-east-1"));
         assert_eq!(data.sso_state, Some(SsoSessionState::Configured));
         assert!(!data.has_sso_session);
@@ -802,7 +802,7 @@ mod dummyplug_provider_tests {
         assert_eq!(rows.len(), 2);
         assert!(rows.iter().all(|row| row.arn.starts_with("arn:aws:bedrock:")));
         assert_eq!(rows[1].pricing.state, "not_set");
-        assert_eq!(rows[1].pricing.flag.as_deref(), Some("pricing not set"));
+        assert_eq!(rows[1].pricing.flag, Some("pricing not set"));
         assert!(rows[1].pricing.reason.as_deref().is_some_and(|r| !r.is_empty()));
 
         // Replacing the entry answers with the whole list and keeps the ARN.

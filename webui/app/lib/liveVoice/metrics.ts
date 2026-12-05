@@ -6,7 +6,7 @@
  * from the arrival of a frame would measure the network's answer rather than what the person
  * hears.
  *
- * - `firstAudibleMs` (SC-001): utterance close → the reply's first sample actually audible. The
+ * - `firstAudibleMs`: utterance close → the reply's first sample actually audible. The
  *   second half of that span comes from `player.ts`, which knows when the buffer starts and what
  *   the audio context's own latency is; it cannot be measured from here.
  * - `silenceMs` (SC-002, the client's leg): how long stopping the audio took, measured around
@@ -27,7 +27,7 @@
 export const LIVE_VOICE_RING = 200
 
 export interface TurnSample {
-    /** Utterance close → the reply's first audible sample, in ms (SC-001). */
+    /** Utterance close → the reply's first audible sample, in ms. */
     firstAudibleMs: number
     /** Utterance close → the audio stopped, in ms (SC-002, client leg). */
     silenceMs: number

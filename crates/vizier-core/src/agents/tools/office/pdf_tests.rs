@@ -19,7 +19,7 @@ fn read(bytes: &[u8], start: Option<usize>, limit: Option<usize>, max: Option<us
     pdf::to_markdown(bytes, start, limit, max, None).unwrap()
 }
 
-// ---- reading (US1) ----
+// ---- reading ----
 
 #[test]
 fn a_pdf_reads_as_markdown_with_its_list_and_table() {
@@ -104,7 +104,7 @@ fn a_page_past_the_end_names_the_page_count() {
     assert!(e.contains("30 pages"), "{e}");
 }
 
-// ---- rendering (US2) ----
+// ---- rendering ----
 
 fn png_size(png: &[u8]) -> (u32, u32) {
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
@@ -144,7 +144,7 @@ fn the_scale_is_held_to_its_range() {
     assert!(pdf::render_page(&fixture!("table.pdf"), 1, Some(50.0)).is_ok());
 }
 
-// ---- writing from HTML (US3) ----
+// ---- writing from HTML ----
 
 const INVOICE: &str = "<html><head><style>table{border-collapse:collapse}td,th{border:1px solid #333}\
     tr.total{background:#fde68a}</style></head><body><h1>Invoice 42</h1>\
@@ -216,7 +216,7 @@ fn html_that_is_empty_or_too_large_is_a_readable_error() {
     assert!(e.contains("5 MB"), "{e}");
 }
 
-// ---- Word to PDF (US4) ----
+// ---- Word to PDF ----
 
 #[test]
 fn a_word_document_converts_with_its_structure() {
@@ -404,7 +404,7 @@ async fn converting_a_word_file_leaves_it_untouched() {
     assert!(txt.contains("read_document_file"), "{txt}");
 }
 
-// ---- every pair of formats (FR-015, SC-007) ----
+// ---- every pair of formats ----
 
 #[tokio::test]
 async fn a_file_of_the_wrong_format_always_names_the_right_reader() {

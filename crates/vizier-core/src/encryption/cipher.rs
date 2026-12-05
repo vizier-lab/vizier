@@ -1,4 +1,4 @@
-//! The workspace cipher (`specs/031-encrypt-agent-secrets/contracts/encryption.md` §3–4): one
+//! The workspace cipher: one
 //! ChaCha20-Poly1305 key, a fresh random nonce per value, and a self-describing envelope
 //! `enc:v1:<key-id>:<base64url(nonce ‖ ciphertext ‖ tag)>`.
 //!

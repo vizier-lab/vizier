@@ -26,7 +26,7 @@ export const List: Story = {
   ),
 };
 
-/** The phone's agent switcher (spec 056): the current agent marked, a details button on each row, no chevron. */
+/** The phone's agent switcher: the current agent marked, a details button on each row, no chevron. */
 export const Switcher: Story = {
   render: () => (
     <div className="flex flex-col gap-2">

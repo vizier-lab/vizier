@@ -1,5 +1,5 @@
 //! Topics: a person's conversations with one agent on a channel — history, files, listing,
-//! detail and deletion (spec 038, US2). Moved from `vizier-http`'s `agents/channel.rs`; the
+//! detail and deletion. Moved from `vizier-http`'s `agents/channel.rs`; the
 //! live connection (`TopicConnection`) stays in `vizier-http`.
 
 
@@ -30,7 +30,7 @@ pub struct TopicEntry {
     pub agent_id: String,
     pub channel: String,
     pub is_thinking: bool,
-    /// Detached scripts launched from this topic that are still running (spec 058).
+    /// Detached scripts launched from this topic that are still running.
     pub running_scripts: usize,
 }
 
@@ -77,7 +77,7 @@ pub fn readable_channel(username: &str, channel_id: &str) -> (VizierChannelId, b
     if channel_id.eq_ignore_ascii_case("SUBAGENT") {
         return (VizierChannelId::Subagent, false);
     }
-    // A consultation another agent sent this one (spec 064 US7), by its topic.
+    // A consultation another agent sent this one, by its topic.
     if let Some(from) = channel_id.strip_prefix("consultation__").filter(|f| !f.is_empty()) {
         return (VizierChannelId::Consultation(from.to_string()), false);
     }
@@ -164,8 +164,8 @@ pub async fn authorize_project_channel(
     Ok(())
 }
 
-/// An app conversation (spec 072) is its app owner's alone, and exists only where apps are on.
-/// The conversations of a removed app stay readable as the caller's own (FR-034).
+/// An app conversation is its app owner's alone, and exists only where apps are on.
+/// The conversations of a removed app stay readable as the caller's own.
 async fn authorize_app_channel(
     s: &Services,
     who: &Principal,
@@ -198,7 +198,7 @@ pub async fn authorize_topic(
     {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
-    // A consultation is read by the consulted agent's editors only (spec 064 FR-014).
+    // A consultation is read by the consulted agent's editors only.
     if channel_id.starts_with("consultation__") && !can_edit_agent(who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
@@ -548,12 +548,12 @@ pub async fn delete(
     if files.has_active_turn(&session).await {
         return Err(conflict(TURN_ACTIVE));
     }
-    // Its detached scripts stop and go (spec 058). A script another process runs stops at its
+    // Its detached scripts stop and go. A script another process runs stops at its
     // next progress write, when it finds its row gone.
     s.deps().detached.delete_session(&session).await;
-    // Its interactive pages go, with their HTML (spec 063).
+    // Its interactive pages go, with their HTML.
     s.deps().ui_pages.delete_session(&session).await;
-    // Its workers stop and go, with their own conversations (spec 059 FR-017c).
+    // Its workers stop and go, with their own conversations.
     let workers = s.deps().subagents.delete_session(&session).await;
     crate::agents::subagents::delete_worker_conversations(files, workers).await;
     match files.delete_conversation(&session).await {

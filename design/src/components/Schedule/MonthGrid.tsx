@@ -29,7 +29,7 @@ export type MonthGridProps = {
   onOpenMore?: (key: string, anchor: HTMLElement) => void;
 };
 
-/** A month as weeks of day cells with their chips (D52). The caller decides how many chips fit. */
+/** A month as weeks of day cells with their chips. The caller decides how many chips fit. */
 export function MonthGrid({ label, weekdays, weeks, onOpenDay, onOpenMore }: MonthGridProps) {
   return (
     <div role="group" aria-label={label} className="overflow-hidden rounded-xl border border-border bg-surface">

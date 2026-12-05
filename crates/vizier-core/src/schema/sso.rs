@@ -4,7 +4,7 @@
 //!
 //! [`SsoSessionSecret`] is what `bedrock_sso_session.data` holds, wrapped in a
 //! [`SecretCipher`](crate::encryption::SecretCipher) envelope whose AAD binds it to its profile.
-//! It deliberately does **not** derive `Serialize` (research D8): the only way to turn it into
+//! It deliberately does **not** derive `Serialize`: the only way to turn it into
 //! bytes is [`SsoSessionSecret::to_json`], called from exactly one place
 //! (`encryption::fields::protect_sso_session`), so no generic serialiser — no API response, no
 //! log line, no span — can emit a token by accident. [`SsoSession`] is the projection that *is*
@@ -25,17 +25,16 @@ pub enum SsoSessionState {
     SignedIn,
     /// No session row (or no usable refresh token) although the connection says signed in.
     Expired,
-    /// A session row exists but this workspace key cannot read it (FR-009f).
+    /// A session row exists but this workspace key cannot read it.
     Unreadable,
 }
 
 /// The session as an API response or the settings row may show it: profile, start URL, both
-/// regions, account, role, expiry and state — never a token, a client secret or a device code
-/// (FR-009b, FR-035).
+/// regions, account, role, expiry and state — never a token, a client secret or a device code.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct SsoSession {
-    /// The non-secret handle the stored row is keyed by (FR-009e).
+    /// The non-secret handle the stored row is keyed by.
     pub profile: String,
     pub start_url: String,
     /// The Identity Center instance's region.
@@ -72,8 +71,7 @@ pub struct SsoSessionSecret {
     pub client_secret_expires_at: Option<DateTime<Local>>,
     /// For diagnostics and for ordering the compare-and-swap write.
     pub issued_at: DateTime<Local>,
-    /// Incremented by the store on every successful write; the compare-and-swap key
-    /// (research D5, FR-014).
+    /// Incremented by the store on every successful write; the compare-and-swap key.
     #[serde(default)]
     pub revision: u64,
 }
@@ -97,8 +95,8 @@ impl std::fmt::Debug for SsoSessionSecret {
 impl SsoSessionSecret {
     /// The exact JSON that `encryption::fields::protect_sso_session` encrypts.
     ///
-    /// Built field by field instead of derived, because `Serialize` must not exist on this type
-    /// (research D8): a hand-written producer is the one place that can emit the payload, and
+    /// Built field by field instead of derived, because `Serialize` must not exist on this type:
+    /// a hand-written producer is the one place that can emit the payload, and
     /// the round-trip test in `storage::sqlite::sso_session` keeps it in step with the
     /// `Deserialize` side.
     pub fn to_json(&self) -> String {

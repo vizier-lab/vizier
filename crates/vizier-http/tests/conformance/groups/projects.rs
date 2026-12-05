@@ -1,4 +1,4 @@
-//! Project routes (`specs/040-projects-mode/contracts/http-api.md`).
+//! Project routes.
 //!
 //! `POST /agents/{agent_id}/projects` has no vector here on purpose: creation is desktop-only, so
 //! the network router always answers `403 desktop_only` while the desktop dispatcher succeeds or
@@ -23,7 +23,7 @@ pub fn vectors() -> Vec<Vector> {
         v("DELETE", "/agents/agent-a/projects/p3xY9aQ2mZ", None),
         v("GET", "/agents/agent-a/projects/p3xY9aQ2mZ/sessions", None),
         v("POST", "/agents/agent-a/projects/p3xY9aQ2mZ/sessions", None),
-        // 041: mode, file suggestions, git and worktrees (contracts/http-api.md). The fixture
+        // 041: mode, file suggestions, git and worktrees. The fixture
         // has no project row, so these pin the authorization/not-found envelope; the handlers'
         // own service tests cover the happy paths.
         v(

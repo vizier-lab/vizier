@@ -1,4 +1,4 @@
-//! `vizier storage migrate` (spec 045, contracts/configuration-and-cli.md): copy a stopped
+//! `vizier storage migrate`: copy a stopped
 //! SQLite + local-files workspace into the configured PostgreSQL database and file store.
 //!
 //! The source is opened read-only and never changed. The destination schema is created by the
@@ -259,6 +259,7 @@ fn ensure_migration_table(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::large_enum_variant)]
 enum Start {
     Refused(String),
     Run {
@@ -597,7 +598,7 @@ fn copy_vectors(
             let tx = conn.transaction()?;
             for (_, context, path, bytes) in &batch {
                 let floats: Vec<f64> = bytes
-                    .chunks_exact(4)
+                    .as_chunks::<4>().0.iter()
                     .map(|c| f64::from(f32::from_le_bytes([c[0], c[1], c[2], c[3]])))
                     .collect();
                 tx.execute(
@@ -668,7 +669,7 @@ async fn copy_blobs(
         report.blobs.bytes += size;
         report.blobs.verified += 1;
         cursor.blob = Some(key.as_str().to_string());
-        if report.blobs.count % 50 == 0 {
+        if report.blobs.count.is_multiple_of(50) {
             save(&store.lock()?, id, cursor, report)?;
         }
     }
@@ -755,7 +756,7 @@ mod tests {
         assert!(schema_mismatch(&old).unwrap().is_some());
     }
 
-    /// Memory moved into the database (spec 070): the offline copy takes it with the table.
+    /// Memory moved into the database: the offline copy takes it with the table.
     #[test]
     fn memory_content_is_a_copied_column() {
         let conn = SqlStorage::expected_schema().unwrap();

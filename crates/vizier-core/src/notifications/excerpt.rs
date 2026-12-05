@@ -1,5 +1,4 @@
-//! A short plain-text excerpt of what a notification is about
-//! (`specs/051-realtime-notifications` research R7).
+//! A short plain-text excerpt of what a notification is about.
 //!
 //! Built from text that has already been through saving, so anything the secret redactor
 //! scrubbed is already `[redacted]` here. Only a reply's own words can appear: never tool

@@ -1,4 +1,4 @@
-//! SQLite implementation of the artifact metadata store (`specs/035-add-artifacts`).
+//! SQLite implementation of the artifact metadata store.
 
 use crate::time::Timestamp;
 use crate::storage::sql::{
@@ -98,8 +98,8 @@ fn filter_conditions(filters: &ArtifactFilters, cursor: bool) -> (String, Vec<Bo
         p.push(Box::new(to_ms(to)));
         sql.push_str(&format!(" AND updated_at <= ?{}", p.len()));
     }
-    if cursor {
-        if let Some(c) = &filters.cursor {
+    if cursor
+        && let Some(c) = &filters.cursor {
             p.push(Box::new(c.at_ms));
             let at = p.len();
             p.push(Box::new(c.at_ms));
@@ -110,7 +110,6 @@ fn filter_conditions(filters: &ArtifactFilters, cursor: bool) -> (String, Vec<Bo
                 " AND (updated_at < ?{at} OR (updated_at = ?{at2} AND id < ?{id}))"
             ));
         }
-    }
     (sql, p)
 }
 

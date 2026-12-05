@@ -1,4 +1,4 @@
-//! Agent-scoped project routes (`specs/040-projects-mode/contracts/http-api.md`): list, open,
+//! Agent-scoped project routes: list, open,
 //! detail, rename/shell switch, soft removal and the caller's sessions. Authorization and
 //! validation are in `vizier_core::service::projects`; these handlers only translate.
 

@@ -13,7 +13,7 @@ export type PageHeaderProps = {
   size?: "app" | "settings";
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
 
-/** A page's title, meta line and actions (D7). */
+/** A page's title, meta line and actions. */
 export function PageHeader({ title, meta, description, actions, size = "app", className, ...rest }: PageHeaderProps) {
   return (
     <header className={cx("flex flex-wrap items-start justify-between gap-x-24 gap-y-12", className)} {...rest}>

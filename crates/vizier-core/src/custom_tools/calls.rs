@@ -1,4 +1,4 @@
-//! The functions a script calls (`specs/061-agent-custom-tools` research R4): parsed with the
+//! The functions a script calls: parsed with the
 //! same Python parser the sandbox's engine is built on, so strings, comments and attribute
 //! calls never count. A call is a `Call` whose function is a bare name the script does not
 //! bind itself (assignment, `def`, `class`, a parameter, an import, a loop or `with` target) and

@@ -1,8 +1,8 @@
-//! One utterance's audio, and the WAV a recogniser is handed (`specs/055-live-voice` T028).
+//! One utterance's audio, and the WAV a recogniser is handed.
 //!
 //! The 44-byte header is written by hand rather than with `hound`, which sits behind
 //! `provider-media`: using it would couple this flag to that one for four constants and twelve
-//! integers (`review.md` D7).
+//! integers.
 
 use crate::live_voice::frame::{CHUNK_BYTES, SAMPLE_RATE};
 
@@ -20,7 +20,7 @@ pub struct Utterance {
 }
 
 impl Utterance {
-    /// A new utterance, capped at `max_seconds` of audio (FR-010).
+    /// A new utterance, capped at `max_seconds` of audio.
     pub fn new(id: impl Into<String>, max_seconds: u32) -> Self {
         Self {
             id: id.into(),
@@ -37,7 +37,7 @@ impl Utterance {
         let take = bytes.len().min(room * 2) / 2;
         self.pcm.extend(
             bytes
-                .chunks_exact(2)
+                .as_chunks::<2>().0.iter()
                 .take(take)
                 .map(|pair| i16::from_le_bytes([pair[0], pair[1]])),
         );
@@ -61,7 +61,7 @@ impl Utterance {
         (self.pcm.len() as u64 * 1000 / SAMPLE_RATE as u64) as u32
     }
 
-    /// Too short to be worth a recogniser call (FR-024).
+    /// Too short to be worth a recogniser call.
     pub fn too_short(&self) -> bool {
         self.duration_ms() < MIN_UTTERANCE_MS
     }
@@ -149,7 +149,7 @@ mod tests {
         assert!(!u.too_short());
     }
 
-    /// A cough is not a question (FR-024).
+    /// A cough is not a question.
     #[test]
     fn a_short_burst_is_too_short() {
         let mut u = Utterance::new("u-1", 60);
@@ -160,7 +160,7 @@ mod tests {
         assert!(!ok.too_short(), "exactly the threshold is long enough");
     }
 
-    /// The cap is enforced where the samples arrive, and says so once (FR-010).
+    /// The cap is enforced where the samples arrive, and says so once.
     #[test]
     fn the_cap_stops_the_utterance() {
         let mut u = Utterance::new("u-1", 1);

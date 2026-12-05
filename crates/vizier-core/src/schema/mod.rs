@@ -18,13 +18,13 @@ pub mod revision;
 pub mod secret;
 mod session;
 pub mod session_file;
-/// Subagents as temporary workers (spec 059).
+/// Subagents as temporary workers.
 pub mod subagent;
-/// The Bedrock SSO session: the non-secret view and the encrypted payload (spec 044).
+/// The Bedrock SSO session: the non-secret view and the encrypted payload.
 pub mod sso;
 mod storage;
 mod task;
-/// Triggers (spec 071).
+/// Triggers.
 pub mod trigger;
 pub mod usage;
 

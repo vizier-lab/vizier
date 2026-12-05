@@ -10,7 +10,7 @@ export type CheckpointDividerProps = {
   open?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-/** Marks where the context was reset (D48). With a handover it opens the summary. */
+/** Marks where the context was reset. With a handover it opens the summary. */
 export function CheckpointDivider({ detail, kind = "checkpoint", open, className, type = "button", ...rest }: CheckpointDividerProps) {
   const label = detail
     ? `Checkpoint · ${detail}`

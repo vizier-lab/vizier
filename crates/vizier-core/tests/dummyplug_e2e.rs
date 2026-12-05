@@ -1,6 +1,6 @@
 //! The in-process dummyplug harness (`specs/037-core-extraction/` T008/T015, research R11): one
 //! agent on the `dummyplug` provider in a temp workspace, driven through the transport the way
-//! a channel drives it, through `VizierRuntime` only (T033), checked against `specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`.
+//! a channel drives it, through `VizierRuntime` only, checked against `specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`.
 //!
 //! `dummyplug` is the Node server in the `dummyplug` submodule, reached over HTTP like any
 //! OpenAI-compatible provider. The harness starts it on a free port and points the provider's
@@ -260,7 +260,7 @@ async fn dummyplug_agent_answers_through_the_runtime() {
     let context = chat(transport, &session, "context").await;
     assert!(context.starts_with("# Context"), "{context}");
 
-    // One engine per workspace: a second start is refused while this one runs (R14).
+    // One engine per workspace: a second start is refused while this one runs.
     let second = VizierRuntime::start(RuntimeOptions {
         config,
         ..Default::default()
@@ -268,7 +268,7 @@ async fn dummyplug_agent_answers_through_the_runtime() {
     let error = second.err().expect("a second runtime on the same workspace is refused");
     assert!(error.to_string().contains("already in use"), "{error}");
 
-    // A subsystem that stops is reported, and the process keeps running (SC-008).
+    // A subsystem that stops is reported, and the process keeps running.
     assert!(runtime.stop_subsystem_for_test("scheduler"));
     let exit = tokio::time::timeout(TURN_TIMEOUT, runtime.wait()).await.unwrap();
     assert_eq!(
@@ -469,7 +469,7 @@ async fn a_project_session_can_run_the_workspace_shell() {
         VizierChannelId::Project("e2e".into(), "p3xY9aQ2mZ".into()),
         Some("project-1".into()),
     );
-    // The shell is a Build-mode tool; a new project chat starts in Plan (spec 041 FR-009).
+    // The shell is a Build-mode tool; a new project chat starts in Plan.
     runtime
         .deps()
         .storage
@@ -1293,7 +1293,7 @@ async fn an_agent_update_interrupts_its_scripts_and_a_delete_forgets_them() {
     runtime.shutdown().await.unwrap();
 }
 
-/// The `- <call_id> <record> <size>` lines of a dummyplug `pruned` reply (§7).
+/// The `- <call_id> <record> <size>` lines of a dummyplug `pruned` reply.
 fn pruned_lines(reply: &str) -> Vec<(String, String)> {
     reply
         .lines()
@@ -1568,7 +1568,7 @@ async fn custom_tools_are_saved_and_called_through_the_agent_loop() {
 // --- spec 062: steering a busy turn (quickstart E1–E6) -------------------------------------------
 
 /// A run request dummyplug answers with an `execute_python` call after `delay_ms`: the window in
-/// which a test sends a second message while the turn is busy (contracts/dummyplug-steer.md).
+/// which a test sends a second message while the turn is busy.
 fn slow_tool(delay_ms: u64) -> String {
     serde_json::json!({
         "tool": "execute_python",
@@ -1852,7 +1852,7 @@ async fn abort_drops_a_waiting_message() {
 }
 
 /// E6: vizier stops mid-turn with a message waiting; the next start resumes the turn and reads
-/// the message exactly once (FR-003, SC-002). An in-process agent update is not used here: a
+/// the message exactly once. An in-process agent update is not used here: a
 /// turn cut off before its first step is not resumed by an update today, steering or not.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_restart_mid_turn_reads_the_message_exactly_once() {
@@ -1970,7 +1970,7 @@ async fn ui_pages_are_drawn_versioned_and_refused_through_the_loop() {
     runtime.shutdown().await.unwrap();
 }
 
-// --- Consultations (spec 064) ------------------------------------------------------------------
+// --- Consultations ------------------------------------------------------------------
 
 /// Create `id`, owned by `owner` (a user id) or by nobody, on the dummyplug provider.
 async fn create_agent(runtime: &VizierRuntime, id: &str, owner: Option<&str>) {
@@ -1989,7 +1989,7 @@ async fn create_agent(runtime: &VizierRuntime, id: &str, owner: Option<&str>) {
 }
 
 /// The harness plus `beta`, owned by the person `e2e` who talks to `plug`, and `gamma`, owned by
-/// nobody, so `e2e` may consult `beta` and not `gamma` (spec 064 FR-010).
+/// nobody, so `e2e` may consult `beta` and not `gamma`.
 async fn consultation_harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempDir)> {
     let (dummyplug, runtime, dir) = detached_harness().await?;
     let storage = &runtime.deps().storage;
@@ -2184,7 +2184,7 @@ async fn a_consultation_asks_back_follows_up_stops_and_outlives_its_consultee_on
     runtime.shutdown().await.unwrap();
 }
 
-/// Quickstart §2.2 and §2.3 (spec 064 US6): aborting the asking turn does not stop its
+/// Quickstart §2.2 and §2.3: aborting the asking turn does not stop its
 /// consultation, and a consulted agent restarted mid-work resumes it; the answer arrives once.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_consultation_outlives_an_abort_and_a_consultee_restart() {
@@ -2224,7 +2224,7 @@ async fn a_consultation_outlives_an_abort_and_a_consultee_restart() {
     runtime.shutdown().await.unwrap();
 }
 
-/// Quickstart §7.1 (spec 064 FR-022): deleting the asking conversation removes its
+/// Quickstart §7.1: deleting the asking conversation removes its
 /// consultations and the consulted agent's copy of each.
 #[tokio::test(flavor = "multi_thread")]
 async fn deleting_the_asking_conversation_removes_the_consultees_copy() {
@@ -2249,7 +2249,7 @@ wait_consultations(ids=[x['id'] for x in r['consultations']])",
     runtime.shutdown().await.unwrap();
 }
 
-/// A worker's turn survives its agent being updated (spec 059 FR-017a). Found by spec 064: the
+/// A worker's turn survives its agent being updated. Found by spec 064: the
 /// next instance took the handed-on turn for a duplicate delivery and dropped it, because the row
 /// already carried the process's fence; `hand_on_queued` now releases the claim first.
 #[tokio::test(flavor = "multi_thread")]
@@ -2339,7 +2339,7 @@ async fn usage(runtime: &VizierRuntime, kind: Option<UsageKind>, grouping: Usage
     runtime.deps().storage.usage_groups(&q, grouping).await.unwrap()
 }
 
-/// Quickstart steps 1–6 (spec 065): indexing at start, then an image, speech, a transcription
+/// Quickstart steps 1–6: indexing at start, then an image, speech, a transcription
 /// and memory embeddings in one conversation, each recorded under its kind, unit and activity.
 #[tokio::test(flavor = "multi_thread")]
 async fn media_usage_is_recorded_for_every_kind() {
@@ -2912,7 +2912,7 @@ async fn memory_moves_into_the_database_and_works_through_the_agent() {
     runtime.shutdown().await.unwrap();
 }
 
-// --- Agent apps (spec 072) ---------------------------------------------------------------------
+// --- Agent apps ---------------------------------------------------------------------
 
 #[cfg(feature = "subapp")]
 mod apps {
@@ -3095,7 +3095,7 @@ mod apps {
         )
         .await;
         assert!(count.contains("rows [[1, 1]]"), "{count}");
-        // A change made after the roll back still builds on the latest version (FR-015).
+        // A change made after the roll back still builds on the latest version.
         let latest = script_in(&runtime, &session, "print(app_read(part='page')['page'])").await;
         assert!(latest.contains("My habits"), "reading defaults to the latest: {latest}");
         let behind = script_in(
@@ -3454,7 +3454,7 @@ app_edit(base_version=0, name="Tracker", icon="list", page="<p>log</p>", manifes
     assert!(reply.contains("ok"), "{reply}");
     assert_eq!(deps.storage.get_app(&app.id).await.unwrap().unwrap().badge, Some(3));
 
-    // Every model call here was the app's work, in the chat or on its schedule (FR-035). Usage
+    // Every model call here was the app's work, in the chat or on its schedule. Usage
     // is written off the call's path, so wait for the schedules' rows.
     let place = format!("app:{}", app.id);
     let counted = |sql: &'static str| {

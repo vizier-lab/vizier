@@ -15,7 +15,7 @@ export type BannerProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
 /**
- * A persistent page-level condition (D26). Reconnected shows for 4 s, then
+ * A persistent page-level condition. Reconnected shows for 4 s, then
  * the caller removes it. Also used inline in chat for a lost connection.
  *
  * The offline tone says what is unavailable: the title names the condition and the

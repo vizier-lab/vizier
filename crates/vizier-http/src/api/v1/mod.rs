@@ -53,7 +53,7 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             put(auth::update_my_profile)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
-        // Connected Discord and Telegram accounts (spec 069), the caller's own only.
+        // Connected Discord and Telegram accounts, the caller's own only.
         .route(
             "/auth/users/me/connections",
             get(connections::list)
@@ -241,7 +241,7 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         .route("/files/{file_id}", get(files::download_file))
-        // Webhook triggers (spec 071): public, the trigger's own secret is the proof. The body
+        // Webhook triggers: public, the trigger's own secret is the proof. The body
         // limit is above the kind's own cap, so size is refused only after authentication.
         .route(
             "/hooks/{trigger_id}",
@@ -256,11 +256,11 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             get(agents::triggers::kinds)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
-        // A page frame: public, its ticket is the proof (spec 063 research R7a).
+        // A page frame: public, its ticket is the proof.
         .route("/ui-frames/{ticket}", get(agents::ui_pages::ui_frame))
-        // Agent apps (spec 072): real routes only where the host turned apps on.
+        // Agent apps: real routes only where the host turned apps on.
         .merge(apps::apps_routes(state.clone()))
-        // Shared chat snapshots (spec 063). Creating needs a session and is capped at 5 MiB
+        // Shared chat snapshots. Creating needs a session and is capped at 5 MiB
         // here, the innermost body limit, which beats the router-wide `disable()`; reading is
         // open to anyone, with a session only when there is one.
         .route(

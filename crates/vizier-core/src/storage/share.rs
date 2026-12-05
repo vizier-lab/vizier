@@ -1,4 +1,4 @@
-//! Shared chat snapshots (`specs/063-shared-chat/data-model.md`): a frozen, read-only copy of one
+//! Shared chat snapshots: a frozen, read-only copy of one
 //! conversation, who may open it, and the revoked state. Storage is unaware of permissions; the
 //! service layer owns them. The snapshot text is stored and returned byte for byte.
 
@@ -33,7 +33,7 @@ pub enum Access {
 /// How a response may be cached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CachePolicy {
-    /// Anyone gets the same body: a shared cache may keep it for five minutes (R7).
+    /// Anyone gets the same body: a shared cache may keep it for five minutes.
     Shared,
     /// Depends on who asks: never kept.
     Private,
@@ -83,7 +83,7 @@ impl Audience {
             (_, None) => Access::NeedSignIn,
             (Self::SignedIn, Some(_)) => Access::Allowed,
             (Self::Specific, Some(who)) => {
-                if named.iter().any(|id| *id == who.user_id) {
+                if named.contains(&who.user_id) {
                     Access::Allowed
                 } else {
                     Access::Denied
@@ -151,29 +151,24 @@ impl ShareCursor {
         if s.is_empty() {
             return None;
         }
-        if let Some((ts_str, id)) = s.split_once(':') {
-            if let Ok(ts) = ts_str.parse::<i64>() {
+        if let Some((ts_str, id)) = s.split_once(':')
+            && let Ok(ts) = ts_str.parse::<i64>() {
                 return Some(Self::new(ts, id));
             }
-        }
         if let Ok(cursor) = serde_json::from_str::<Self>(s) {
             return Some(cursor);
         }
         use base64::Engine;
-        if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(s) {
-            if let Ok(decoded) = String::from_utf8(bytes) {
-                if let Some(cursor) = Self::parse(&decoded) {
+        if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(s)
+            && let Ok(decoded) = String::from_utf8(bytes)
+                && let Some(cursor) = Self::parse(&decoded) {
                     return Some(cursor);
                 }
-            }
-        }
-        if let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(s) {
-            if let Ok(decoded) = String::from_utf8(bytes) {
-                if let Some(cursor) = Self::parse(&decoded) {
+        if let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(s)
+            && let Ok(decoded) = String::from_utf8(bytes)
+                && let Some(cursor) = Self::parse(&decoded) {
                     return Some(cursor);
                 }
-            }
-        }
         if let Ok(ts) = s.parse::<i64>() {
             return Some(Self::new(ts, String::new()));
         }
@@ -209,7 +204,7 @@ pub enum InsertOutcome {
     IdTaken,
     /// The author already has the maximum of active shares.
     CapReached,
-    /// The author's live snapshots plus this one would exceed the byte budget (FR-047).
+    /// The author's live snapshots plus this one would exceed the byte budget.
     QuotaExceeded,
 }
 

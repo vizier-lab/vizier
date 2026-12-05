@@ -1,6 +1,6 @@
 //! Media golden fixtures recorded from rig 0.39: each of our media clients is pointed at a
 //! local server replaying rig's canned response, and must send the request rig sent and return
-//! what rig returned. Embedding vectors must be equal element for element (FR-020).
+//! what rig returned. Embedding vectors must be equal element for element.
 //!
 //! Documented differences: Gemini's key goes in the `x-goog-api-key` header rather than
 //! `?key=` (so it never lands in a URL or a log); and Hugging Face requests go to

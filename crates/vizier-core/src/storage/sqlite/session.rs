@@ -120,9 +120,9 @@ impl SessionStorage for SqlStorage {
         // Per channel: topics by when they began.
         let mut channels: BTreeMap<String, Vec<(i64, i64, String)>> = BTreeMap::new();
         for (channel, topic, first, last) in spans {
-            // Project chats are listed by their project, never by the regular session list
-            // (FR-014): the new slug is `project__<user>__<id>`.
-            // A removed Workspace's leftovers are no one's chats (spec 064); consultations are
+            // Project chats are listed by their project, never by the regular session list:
+            // the new slug is `project__<user>__<id>`.
+            // A removed Workspace's leftovers are no one's chats; consultations are
             // listed, and the service shows them only to the consulted agent's editors.
             if is_non_user_channel(&channel)
                 || channel.starts_with(crate::projects::channel::PREFIX)
@@ -355,7 +355,7 @@ impl SessionStorage for SqlStorage {
             params![agent_id, channel.to_slug(), topic],
         )?;
 
-        // Its detached scripts go with it (spec 058). Their tasks are stopped by
+        // Its detached scripts go with it. Their tasks are stopped by
         // `DetachedScripts::delete_session` before this runs.
         let session_channel = serde_json::to_string(&channel)?;
         conn.execute(
@@ -379,7 +379,7 @@ impl SessionStorage for SqlStorage {
              AND topic IS NOT DISTINCT FROM ?3",
             params![agent_id, channel.to_slug(), topic],
         )?;
-        // Its interactive pages and their versions (spec 063). Their HTML blobs are removed by
+        // Its interactive pages and their versions. Their HTML blobs are removed by
         // `UiPages::delete_session_blobs`, which the conversation's deletion calls first.
         super::ui_page::delete_session_pages(
             &conn,
@@ -392,7 +392,7 @@ impl SessionStorage for SqlStorage {
             "DELETE FROM scratch_file WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
             params![agent_id, channel.to_slug(), topic],
         )?;
-        // Its saved mode goes with the topic (`specs/041-project-coding-workspace` §2).
+        // Its saved mode goes with the topic.
         conn.execute(
             "DELETE FROM project_chat WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
             params![agent_id, channel.to_slug(), topic],
@@ -425,7 +425,7 @@ impl SessionStorage for SqlStorage {
         )?;
 
         // Its transient session-file records and message artifact references go with it; the
-        // upload blobs are removed by `SessionFiles` after this commit (`specs/035-add-artifacts`).
+        // upload blobs are removed by `SessionFiles` after this commit.
         let session_slug = format!("{}__{}__{}", agent_id, channel.to_slug(), topic);
         conn.execute(
             "DELETE FROM session_file WHERE agent_id = ?1 AND session_slug = ?2",
@@ -622,7 +622,7 @@ mod tests {
             })
             .collect();
         // A WebUI topic is a row of its own (topic 2 moved last, then Discord, then topic 1 at
-        // 200), and so is each of an app's conversations (spec 072).
+        // 200), and so is each of an app's conversations.
         assert_eq!(
             shown,
             vec![

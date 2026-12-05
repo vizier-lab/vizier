@@ -1,4 +1,4 @@
-// Removes the directory part of absolute and home paths, keeping the base name (FR-012).
+// Removes the directory part of absolute and home paths, keeping the base name.
 // Workspace-relative paths (`src/main.rs`) and URLs are left alone.
 import { outsideData } from './redact'
 import type { Removals } from './schema'

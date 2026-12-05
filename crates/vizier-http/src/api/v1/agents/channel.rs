@@ -431,7 +431,7 @@ pub async fn chat(
     ws.on_upgrade(move |socket| handle_socket(socket, topic, ws_idle_timeout_secs, out_rx))
 }
 
-/// The limits on what a client may send (`specs/019-client-tools` research R15), shared by
+/// The limits on what a client may send, shared by
 /// every socket so they hold across a person's tabs.
 #[derive(Clone)]
 pub struct ClientLimits {
@@ -441,7 +441,7 @@ pub struct ClientLimits {
     pub state_saves: std::sync::Arc<RateLimiter>,
 }
 
-/// Deliver deferred calls to this socket in the background (research R18), so a slow answer
+/// Deliver deferred calls to this socket in the background, so a slow answer
 /// never holds up the socket's own loop.
 pub(crate) fn spawn_delivery(
     storage: &std::sync::Arc<vizier_core::storage::VizierStorage>,
@@ -501,7 +501,7 @@ pub(crate) fn client_error(
 /// A refused answer to a question set (`specs/042-agent-asking-question` contracts/questions-wire.md
 /// §2): the usual `client_error`, plus the set it concerns and — for an invalid answer — the first
 /// question to blame and the rule it broke, so a client can put the message on that question and
-/// keep what the person typed (FR-012).
+/// keep what the person typed.
 pub(crate) fn question_error(
     set_id: &str,
     error: &vizier_core::questions::submit::SubmitError,
@@ -646,7 +646,7 @@ pub(crate) async fn client_call_state(
     Ok(())
 }
 
-/// A page's state from its frame (spec 063 contracts/verify-protocol.md, FR-027): one value per
+/// A page's state from its frame: one value per
 /// page, shared by every version, with the checks and the rate of `client_call_state`. Refused
 /// for a page outside this conversation. Every socket on the conversation gets the new state.
 pub(crate) async fn ui_page_state(
@@ -704,7 +704,7 @@ pub(crate) async fn ui_page_state(
     Ok(())
 }
 
-/// The state of an app's own page (spec 072): one value per app, kept in the app database, with
+/// The state of an app's own page: one value per app, kept in the app database, with
 /// the checks and the rate of a page's state. The socket was opened by the app's owner.
 pub(crate) async fn app_page_state(
     apps: &vizier_core::apps::Apps,
@@ -791,7 +791,7 @@ pub(crate) async fn check_client_event(
     // has that version; a page and a source call never come together.
     if let Some(page) = &event.page {
         use vizier_core::storage::{app::AppStorage, ui_page::UiPageStorage};
-        // An app conversation's page is the app itself (spec 072).
+        // An app conversation's page is the app itself.
         let here = if session.1.app_id() == Some(page.page_id.as_str()) {
             matches!(
                 storage.get_app(&page.page_id).await,
@@ -1041,7 +1041,7 @@ mod question_answer_client_tests {
 
     fn declaration() -> ClientToolDeclaration {
         serde_json::from_value(serde_json::json!({
-            // Not `ui/render`: that retired declaration is dropped (spec 063).
+            // Not `ui/render`: that retired declaration is dropped.
             "name": "pick_color",
             "category": "palette",
             "description": "Asks the person for a colour.",

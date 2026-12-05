@@ -1,4 +1,4 @@
-//! The one trait every trigger kind implements (`specs/071-triggers/contracts/trigger-kind.md`).
+//! The one trait every trigger kind implements.
 //! Nothing outside a kind branches on a kind id: the webhook route calls [`TriggerKind::receive`],
 //! the service asks [`TriggerKind::when_full`], and the listing builds the settings form.
 
@@ -89,7 +89,7 @@ pub trait TriggerKind: Send + Sync {
     }
 
     /// Whether a request shows it comes from this trigger's sender, judged without its body:
-    /// what may be told about a body too large to read (FR-022).
+    /// what may be told about a body too large to read.
     fn authenticates_without_body(&self, _trigger: &Trigger, _request: &PushRequest) -> bool {
         false
     }
@@ -99,7 +99,7 @@ pub trait TriggerKind: Send + Sync {
         false
     }
 
-    /// What a full queue does with a new event (FR-015).
+    /// What a full queue does with a new event.
     fn when_full(&self) -> WhenFull {
         WhenFull::DropOldest
     }
@@ -117,7 +117,7 @@ impl TriggerKinds {
         Self { kinds, addons: Default::default() }
     }
 
-    /// The built-in kinds plus every kind an integration kind contributes, the addon way (FR-004).
+    /// The built-in kinds plus every kind an integration kind contributes, the addon way.
     pub fn with_addons(
         integrations: &crate::integrations::IntegrationKinds,
         limits: &TriggersConfig,
@@ -143,12 +143,12 @@ impl TriggerKinds {
         self.kinds.push(kind);
     }
 
-    /// The addon a kind needs on the agent, if it came from one (FR-005).
+    /// The addon a kind needs on the agent, if it came from one.
     pub fn addon_of(&self, kind: &str) -> Option<&str> {
         self.addons.get(kind).map(String::as_str)
     }
 
-    /// The kinds that ship: `webhook` and `monitor` (FR-004).
+    /// The kinds that ship: `webhook` and `monitor`.
     pub fn builtin() -> Self {
         Self::builtin_with(&TriggersConfig::default())
     }

@@ -1,4 +1,4 @@
-//! The artifact content store (`specs/035-add-artifacts`, contracts/artifact-storage.md §2).
+//! The artifact content store.
 //!
 //! Keys: `artifacts/<agent_id>/<artifact_id>/content.v<n>` in the [`BlobStore`] (locally,
 //! exactly the old `<workspace>/artifacts/...` files). A new version is always a new key and a

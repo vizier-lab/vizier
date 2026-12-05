@@ -1,4 +1,4 @@
-//! Interactive pages of a topic (`specs/063-html-generative-ui` contracts/http.md). Both routes
+//! Interactive pages of a topic. Both routes
 //! are reads, so every vector is state-free. No page exists in the fixture, so these pin the
 //! refusals: another person's agent, a missing agent, and an unknown page or version.
 use crate::common::{Vector, v};

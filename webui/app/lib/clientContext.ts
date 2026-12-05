@@ -26,7 +26,7 @@ export function withClientExtras(frame: object, topic?: string): object {
     const declared = declaredClientTools(topic)
     return {
         ...frame,
-        // A page of this conversation that froze the tab is told to the agent (spec 063 FR-016a).
+        // A page of this conversation that froze the tab is told to the agent.
         client_context: topic ? [...CLIENT_CONTEXT, ...pausedNotes(topic)] : CLIENT_CONTEXT,
         ...(declared.client_tools.length ? declared : {}),
     }

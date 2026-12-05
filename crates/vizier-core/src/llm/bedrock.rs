@@ -86,7 +86,7 @@ pub fn valid_region(region: &str) -> bool {
         })
 }
 
-/// Which of AWS's two inference-profile resource types an ARN names (research D11).
+/// Which of AWS's two inference-profile resource types an ARN names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProfileResource {
     /// `inference-profile`: the system-defined profile AWS maintains.
@@ -105,7 +105,7 @@ impl ProfileResource {
     }
 }
 
-/// The partitions an inference profile may live in (FR-023).
+/// The partitions an inference profile may live in.
 pub const ARN_PARTITIONS: [&str; 5] = ["aws", "aws-cn", "aws-us-gov", "aws-iso", "aws-iso-b"];
 
 /// A value that parsed as
@@ -121,14 +121,13 @@ pub struct InferenceProfileArn {
     pub account: String,
     /// Which of the two resource types the ARN names.
     pub resource: ProfileResource,
-    /// The profile identifier, used as an entry's display name when none was given (FR-026).
+    /// The profile identifier, used as an entry's display name when none was given.
     pub id: String,
-    /// The value trimmed once: what is sent to the runtime, unchanged (FR-027).
+    /// The value trimmed once: what is sent to the runtime, unchanged.
     pub raw: String,
 }
 
-/// Why a value is not an inference-profile ARN; every message names the expected shape
-/// (FR-023, SC-008).
+/// Why a value is not an inference-profile ARN; every message names the expected shape.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ArnError {
     /// The literal `arn:` prefix is missing (a console URL, a bare model id).
@@ -185,7 +184,7 @@ impl std::fmt::Display for ArnError {
 
 impl std::error::Error for ArnError {}
 
-/// Parse an inference-profile ARN. Pure: no AWS call and no credential (research D11).
+/// Parse an inference-profile ARN. Pure: no AWS call and no credential.
 ///
 /// The value is trimmed once, so a copy out of the console's table is accepted; an internal
 /// space still fails its segment rule. Both resource types are accepted on equal footing and
@@ -252,7 +251,7 @@ pub fn count_foundation_models(body: &Value) -> Result<usize, LlmError> {
         })
 }
 
-/// The connection test (research R8): a signed control-plane listing, no model access needed and
+/// The connection test: a signed control-plane listing, no model access needed and
 /// no tokens spent. One attempt; the caller applies the timeout.
 pub async fn list_foundation_models(
     client: &reqwest::Client,
@@ -372,7 +371,7 @@ mod tests {
         }
     }
 
-    // ---- Inference-profile ARNs (FR-023, FR-024, SC-008) ----
+    // ---- Inference-profile ARNs ----
 
     /// SC-008: both AWS resource types, in all five partitions, parse on equal footing and each
     /// segment is returned as it was written.
@@ -435,7 +434,7 @@ mod tests {
         assert_eq!(arn.id, "abc123");
     }
 
-    /// Every refusal names the expected shape (FR-023, SC-008): a foundation-model ARN, another
+    /// Every refusal names the expected shape: a foundation-model ARN, another
     /// service's ARN, a bare model id, a truncated ARN, a console URL, and padding inside a
     /// segment.
     #[test]

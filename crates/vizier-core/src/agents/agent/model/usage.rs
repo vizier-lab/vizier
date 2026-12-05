@@ -1,5 +1,5 @@
-//! What a model call is for, so `VizierModel` can record it (`specs/018-usage-accounting/` R1),
-//! and the guard that marks a turn failed when it ends without an answer (R3).
+//! What a model call is for, so `VizierModel` can record it,
+//! and the guard that marks a turn failed when it ends without an answer.
 
 use std::sync::Arc;
 
@@ -18,9 +18,9 @@ pub enum UsagePurpose {
     Handover,
     /// `read_image` on a vision model.
     Vision,
-    /// An image, speech, transcription or embedding call (`specs/065-media-usage-accounting`).
+    /// An image, speech, transcription or embedding call.
     Media,
-    /// A trigger's triage call (`specs/071-triggers` FR-010).
+    /// A trigger's triage call.
     Triage,
 }
 
@@ -32,7 +32,7 @@ impl TurnId {
         Self(uuid::Uuid::new_v4().to_string())
     }
 
-    /// The id of one call of an app's function that no turn makes (spec 072).
+    /// The id of one call of an app's function that no turn makes.
     pub fn app_function() -> Self {
         Self(format!("app-fn:{}", uuid::Uuid::new_v4()))
     }
@@ -62,13 +62,13 @@ pub struct UsageScope {
     pub purpose: UsagePurpose,
     pub turn: Option<TurnId>,
     pub round: Option<u32>,
-    /// The `execute_python` call a media call was made from (spec 065 R10).
+    /// The `execute_python` call a media call was made from.
     pub call_id: Option<String>,
 }
 
 tokio::task_local! {
     /// The scope an embedding reads when its caller cannot pass one: the memory and skill
-    /// indexes are reached through storage, which has no session on the path (spec 065 R2).
+    /// indexes are reached through storage, which has no session on the path.
     /// Set around each tool call a script makes, the turn's automatic recall and dream stages.
     pub static MEDIA_SCOPE: UsageScope;
 }
@@ -151,7 +151,7 @@ impl UsageScope {
 
 /// Held for the length of a turn. Dropped without [`TurnGuard::succeeded`] — an error, the prompt
 /// timeout, or the task being aborted, which drops the future — it records the turn as failed,
-/// so the rounds already answered count as spent on a failed turn (FR-004).
+/// so the rounds already answered count as spent on a failed turn.
 pub struct TurnGuard {
     turn: TurnId,
     agent_id: AgentId,

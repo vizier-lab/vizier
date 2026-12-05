@@ -1,4 +1,4 @@
-/** `@` mention parsing for project chats (spec 041 US5). */
+/** `@` mention parsing for project chats. */
 
 /** The `@` token being typed at the end of the input, or null. */
 export function mentionQuery(value: string): { start: number; query: string } | null {

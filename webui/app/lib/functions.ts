@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
 import type { FunctionAttention, FunctionAuthor, FunctionProblem } from '../api/endpoints/functions'
 
-// How an agent's functions read on the page (spec 061). Pure, so the rules are tested.
+// How an agent's functions read on the page. Pure, so the rules are tested.
 
 /** People read the agent's name where the agent itself reads "you". */
 export function authorLabel(author: FunctionAuthor | null | undefined, agentName = 'the agent'): string {

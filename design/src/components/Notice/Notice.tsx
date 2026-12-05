@@ -27,7 +27,7 @@ const TONES: Record<NoticeTone, { box: string; title: string; icon: IconName; to
 
 const DOT: Record<NoticeTone, string> = { failed: "bg-failed", retrying: "bg-retrying", info: "bg-muted" };
 
-/** An inline message with tone, title, message and actions (D25). */
+/** An inline message with tone, title, message and actions. */
 export function Notice({ tone = "info", title, actions, compact, icon, marker = "icon", className, children, ...rest }: NoticeProps) {
   const t = TONES[tone];
   if (compact) {

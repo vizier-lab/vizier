@@ -1,4 +1,4 @@
-//! Where user bytes live (`specs/045-pluggable-storage`, contracts/blob-store.md): uploads,
+//! Where user bytes live: uploads,
 //! artifact versions and memory documents all go through one [`BlobStore`]. [`LocalBlobStore`]
 //! keeps today's on-disk layout under the workspace; [`S3BlobStore`] puts the same keys in a
 //! bucket.
@@ -19,7 +19,7 @@ use futures::Stream;
 pub use local::LocalBlobStore;
 pub use s3::{S3BlobStore, S3Config, S3Credentials};
 
-/// Open the configured file store (spec 045): the workspace directory (default) or an
+/// Open the configured file store: the workspace directory (default) or an
 /// S3-compatible bucket, checked with a probe object before anything is stored. Errors name the
 /// bucket and the HTTP status or S3 code, never a credential.
 pub async fn open(config: &crate::config::VizierConfig) -> Result<std::sync::Arc<dyn BlobStore>> {
@@ -177,7 +177,7 @@ pub struct BlobMeta {
     pub modified: Option<Timestamp>,
 }
 
-/// The one byte store (contracts/blob-store.md).
+/// The one byte store.
 #[async_trait::async_trait]
 pub trait BlobStore: Send + Sync {
     /// Store `bytes` at `key`, replacing any object there. Readers see the old or the new

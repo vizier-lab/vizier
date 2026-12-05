@@ -77,7 +77,7 @@ fn tidy(problem: &Value) -> Value {
     Value::Object(out)
 }
 
-/// A reply as a verification outcome (data-model.md).
+/// A reply as a verification outcome.
 pub fn outcome(reply: &VerifyReply) -> Value {
     if reply.closed {
         return json!({ "state": "unverified", "reason": "closed" });
@@ -132,7 +132,7 @@ pub async fn verify(transport: &VizierTransport, session: &VizierSession, page_i
 
 type Pending = Arc<Mutex<HashMap<String, oneshot::Sender<VerifyReply>>>>;
 
-/// One chat socket's answer to its conversation's verify requests (contracts/verify-protocol.md):
+/// One chat socket's answer to its conversation's verify requests:
 /// while it lives, it is subscribed on [`subject`], hands each request to its tab through `ask`
 /// and replies with the tab's report. Dropping or closing it unsubscribes and answers every
 /// request still waiting on it with `closed`, so a request never hangs on a socket that left.
@@ -149,7 +149,7 @@ impl VerifyResponder {
     where
         F: Fn(Value) -> bool + Send + Sync + 'static,
     {
-        // An app's open tab checks its new versions the same way (spec 072).
+        // An app's open tab checks its new versions the same way.
         if !matches!(
             session.1,
             VizierChannelId::HTTP(..) | VizierChannelId::Project(..) | VizierChannelId::App(..)

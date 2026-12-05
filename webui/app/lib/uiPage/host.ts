@@ -1,4 +1,4 @@
-// The host side of an agent page's frame (specs/063-html-generative-ui contracts/bridge.md): the
+// The host side of an agent page's frame: the
 // rules a page cannot get around, because they are enforced out here. The frame's own runtime
 // is `app/kit/runtime.ts`; both speak `{ vz: 1, type, ... }`.
 
@@ -110,7 +110,7 @@ export function parseFrameMessage(data: unknown): FrameMessage | null {
             return typeof data.id === 'number' && typeof data.name === 'string' && data.name
                 ? { type: 'fn', id: data.id, name: clip(data.name, 64), input: data.input ?? {} }
                 : null
-        // An app page's own database (spec 072). The server holds the limits and the rules.
+        // An app page's own database. The server holds the limits and the rules.
         case 'db.query':
         case 'db.exec':
             if (typeof data.id !== 'number' || typeof data.sql !== 'string') return null
@@ -175,7 +175,7 @@ export class StateCoalescer {
     }
 }
 
-/** Every theme token's current value, for the frame to apply (FR-022, FR-023). */
+/** Every theme token's current value, for the frame to apply. */
 export function themeTokens(style: Pick<CSSStyleDeclaration, 'getPropertyValue'>): Record<string, string> {
     const tokens: Record<string, string> = {}
     for (const name of ROLE_VARS) {

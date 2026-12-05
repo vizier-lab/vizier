@@ -64,6 +64,12 @@ impl VizierSessionHooks {
     }
 }
 
+impl Default for VizierSessionHooks {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait::async_trait]
 impl VizierSessionHook for VizierSessionHooks {
     async fn on_request(&self, req: VizierRequest) -> Result<VizierRequest> {

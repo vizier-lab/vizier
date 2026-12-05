@@ -1,4 +1,4 @@
-//! The agent side of `/btw` (`specs/033-btw-side-chat/contracts/agent-side-chat.md`):
+//! The agent side of `/btw`:
 //! one tool-less completion beside the host conversation. The prompt prefix is what the
 //! next host turn would see — the same system prompts, the checkpoint handover, the host
 //! history replayed through `history_entries_to_messages` — then the exchange's earlier
@@ -82,13 +82,13 @@ impl VizierAgent {
         // One round, bounded by the agent's `prompt_timeout`: the same deadline the host
         // conversation's completion races against. Tool definitions stay (providers reject
         // a history holding tool calls when no tools are), but `tool_choice: none` asks for
-        // text (research R5).
+        // text.
         let now = Instant::now();
         let prompt_timeout = *self.config.prompt_timeout;
         let response = self
             .model
             .complete_until(
-                // The host turn's pruned prefix, so an aside shares its cache (spec 060).
+                // The host turn's pruned prefix, so an aside shares its cache.
                 pruned_completion_request(&messages, &message, &snapshot.tools().await?, true).0,
                 Some(now + prompt_timeout),
                 &UsageScope::turn(Some(session.clone()), &TurnId::new(), 1),
@@ -115,8 +115,7 @@ impl VizierAgent {
         };
 
         // A call the model still made (some providers ignore `tool_choice: none`) is
-        // dropped; when nothing textual is left the answer is the fixed no-tools notice
-        // (research R5).
+        // dropped; when nothing textual is left the answer is the fixed no-tools notice.
         let text = text_of(&response.content);
         let content = if text.trim().is_empty() {
             SIDE_CHAT_NO_TOOLS.to_string()

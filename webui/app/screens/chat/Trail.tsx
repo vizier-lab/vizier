@@ -33,7 +33,7 @@ const Tools = createContext<ToolContext>(EMPTY_CONTEXT)
 const AgentOf = createContext<string | undefined>(undefined)
 
 /**
- * The media calls one script made, with their cost (spec 065 Story 4). Mounted only when the
+ * The media calls one script made, with their cost. Mounted only when the
  * step is opened, so it is asked for then; nothing is drawn when the step made none, or when the
  * usage cannot be read.
  */
@@ -336,7 +336,7 @@ type Props = {
     turnRunning?: boolean
 }
 
-/** The agent's working: live while it runs, folding to a summary row when it answers (FR-008b). */
+/** The agent's working: live while it runs, folding to a summary row when it answers. */
 export function Trail({
     trail,
     live,

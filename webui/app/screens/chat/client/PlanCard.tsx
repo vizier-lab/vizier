@@ -13,7 +13,7 @@ type Props = {
     agentId?: string
 }
 
-/** A `propose_plan` call drawn in the reply: the plan and its one action (spec 041 US2). */
+/** A `propose_plan` call drawn in the reply: the plan and its one action. */
 export function PlanCard({ plan, actionable, building, onBuild, agentId }: Props) {
     return (
         <LibraryPlanCard

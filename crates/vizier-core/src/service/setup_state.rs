@@ -12,8 +12,8 @@ use crate::{
 /// Every setup in progress, plus recently finished ones, of the agents `user` can view.
 ///
 /// The setups this process holds come from its own board, which is the live progress. The
-/// setups of agents another node holds come from the published views
-/// (`specs/048-agent-service-seam` contracts/shared-state-views.md). In one node the board
+/// setups of agents another node holds come from the published views.
+/// In one node the board
 /// holds everything, so what is shown is exactly what it was before.
 pub async fn states(services: &Services, user: &Principal) -> Result<SetupStates, ServiceError> {
     let deps = services.deps();
@@ -45,7 +45,7 @@ pub async fn states(services: &Services, user: &Principal) -> Result<SetupStates
 /// Whether `user` may see the setup of `agent_id`: the agents they can view, and for an agent
 /// still being created (not stored yet) its owner and whoever may view every agent.
 ///
-/// The one rule behind both `states` and the inbox stream (`specs/051-realtime-notifications`),
+/// The one rule behind both `states` and the inbox stream,
 /// so a setup shown by polling and one pushed live can never disagree.
 pub fn can_see_setup(
     user: &Principal,

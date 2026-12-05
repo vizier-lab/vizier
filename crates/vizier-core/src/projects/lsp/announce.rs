@@ -1,5 +1,5 @@
 //! Telling watchers that a project's servers changed: one `InboxEvent::ProjectLsp` per change,
-//! with progress coalesced to one per 250 ms per project (`contracts/http-api.md`).
+//! with progress coalesced to one per 250 ms per project.
 
 use std::collections::HashMap;
 use std::sync::Arc;

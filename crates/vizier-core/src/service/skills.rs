@@ -1,4 +1,4 @@
-//! Skills, global and per agent (spec 038 US2). The skill files live under the workspace; an
+//! Skills, global and per agent. The skill files live under the workspace; an
 //! agent's own skills need the person to be able to view the agent.
 
 use chrono::{DateTime, Local};
@@ -86,7 +86,7 @@ pub struct UpdateSkill {
     pub base_hash: Option<String>,
 }
 
-/// A skill a person can invoke by name on the agent (spec 021): no content.
+/// A skill a person can invoke by name on the agent: no content.
 #[derive(Debug, Serialize, Clone)]
 pub struct AvailableSkill {
     pub name: String,

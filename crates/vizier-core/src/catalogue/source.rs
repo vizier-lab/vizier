@@ -1,4 +1,4 @@
-//! The catalogue-source seam (spec 068, `contracts/catalogue-source.md`). The catalogue is an
+//! The catalogue-source seam. The catalogue is an
 //! aggregate of peer sources: models.dev is one of them, with no special place. A new source
 //! is one implementation of [`CatalogueSource`] plus one line in [`super::Catalogue::standard`].
 
@@ -58,7 +58,7 @@ pub enum Authority {
     None,
 }
 
-/// How vizier connects to a provider (FR-002): kept apart from what its models cost.
+/// How vizier connects to a provider: kept apart from what its models cost.
 #[derive(Debug, Clone)]
 pub struct ProviderConnection {
     pub name: String,
@@ -105,7 +105,7 @@ impl SourceProvider {
     }
 }
 
-/// One source's snapshot, already mapped onto vizier's ids (FR-003).
+/// One source's snapshot, already mapped onto vizier's ids.
 #[derive(Debug, Clone)]
 pub struct SourceData {
     pub origin: SnapshotOrigin,

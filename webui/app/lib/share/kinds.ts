@@ -1,4 +1,4 @@
-// What of a saved conversation may leave, as one table (research R2). A kind that is not listed is
+// What of a saved conversation may leave, as one table. A kind that is not listed is
 // excluded, so adding a history variant can never leak by default.
 //   trail-off : in the snapshot whether or not the person switched the activity trail on
 //   trail-on  : in the snapshot only with the trail on (cleaned)

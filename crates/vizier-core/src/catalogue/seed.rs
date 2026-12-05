@@ -12,7 +12,7 @@ use super::data::{CatalogueData, SnapshotOrigin, parse};
 
 const SEED_GZ: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/catalogue.json.gz"));
 const SEED_META: &[u8] = include_bytes!("../../assets/catalogue/meta.json");
-/// OpenRouter's media model lists (spec 028), refreshed by `just catalogue-update`.
+/// OpenRouter's media model lists, refreshed by `just catalogue-update`.
 const MEDIA_SEED: &str = include_str!("../../assets/catalogue/openrouter_media.json");
 
 #[derive(RustEmbed)]
@@ -79,7 +79,7 @@ pub fn seed_no_logo(id: &str) -> bool {
     NO_LOGO.contains(id)
 }
 
-/// The committed OpenRouter media seed (`specs/028-openrouter-media-provider`), small enough to
+/// The committed OpenRouter media seed, small enough to
 /// embed as it is. `build.rs` validates its JSON; here a logically broken seed (wrong schema, a
 /// bad timestamp) logs and yields empty lists, leaving typed ids and the documented defaults
 /// usable (data-model §4).

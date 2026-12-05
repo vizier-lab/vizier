@@ -1,5 +1,5 @@
-//! A small sliding-window limiter for client events and saved state
-//! (`specs/019-client-tools` research R15). It lives on `HTTPState`, so a limit holds across
+//! A small sliding-window limiter for client events and saved state.
+//! It lives on `HTTPState`, so a limit holds across
 //! every socket a person has open. The `VizierDependencies.side_chat_limits` instance is
 //! shared with the chat platform readers the same way (`specs/033-btw-side-chat`
 //! research R9), which is what makes one limit hold per platform identity across channels.

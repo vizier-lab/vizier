@@ -1,10 +1,9 @@
-//! The question sets an agent asked, and what became of them
-//! (`specs/042-agent-asking-question` research R3).
+//! The question sets an agent asked, and what became of them.
 //!
 //! The set is written once, when it is presented; only its state, answer and controls change
 //! afterwards. That split is why the history entry carries the ask and this table carries the
 //! answer: the entry is filled from here on every read, so a reload, a second tab and a restart
-//! all show the same card without anything being rewritten (FR-016).
+//! all show the same card without anything being rewritten.
 //!
 //! The claim is the one place a race is decided: two tabs, two channels and a dismissal all go
 //! through it, and exactly one of them changes a row.
@@ -24,7 +23,7 @@ pub trait QuestionStorage {
 
     /// Record the answers, if the set is still `pending` in this conversation. `AlreadyClosed`
     /// means somebody else got there first, or the script withdrew it: nothing was written and no
-    /// turn should start (FR-017).
+    /// turn should start.
     async fn claim_question_set(
         &self,
         set_id: &str,
@@ -33,7 +32,7 @@ pub trait QuestionStorage {
         answerer: &str,
     ) -> Result<Claim>;
 
-    /// Close the set as dismissed, if it is still `pending` in this conversation (FR-014).
+    /// Close the set as dismissed, if it is still `pending` in this conversation.
     async fn decline_question_set(
         &self,
         set_id: &str,
@@ -41,17 +40,17 @@ pub trait QuestionStorage {
         answerer: &str,
     ) -> Result<Claim>;
 
-    /// Take the set away: the script that asked then failed, so it must not stay answerable
-    /// (FR-010). A set already answered keeps its answer.
+    /// Take the set away: the script that asked then failed, so it must not stay answerable.
+    /// A set already answered keeps its answer.
     async fn withdraw_question_set(&self, set_id: &str) -> Result<bool>;
 
-    /// Remember where the platform posted it, so it can be edited or stripped later (FR-024).
+    /// Remember where the platform posted it, so it can be edited or stripped later.
     async fn set_question_controls(&self, set_id: &str, controls: &Controls) -> Result<()>;
 
     /// One set by id.
     async fn get_question_set(&self, set_id: &str) -> Result<Option<QuestionSetRecord>>;
 
-    /// One set by the short reference a platform control carries (FR-025).
+    /// One set by the short reference a platform control carries.
     async fn question_set_by_short_id(&self, short_id: &str) -> Result<Option<QuestionSetRecord>>;
 
     /// The sets of one conversation still open, oldest first. Used to replay a pending card to a
@@ -114,25 +113,23 @@ impl QuestionStorage for VizierStorage {
     }
 }
 
-/// The sensitive asks of one conversation (`specs/042-agent-asking-question` research R9).
+/// The sensitive asks of one conversation.
 ///
-/// A row records that a value was asked for and what came of it, never the value (FR-044). It is
+/// A row records that a value was asked for and what came of it, never the value. It is
 /// what the transcript shows and what a socket replays when it opens, so a dialog survives a
 /// reload without the value ever existing anywhere but in the running tool.
 #[async_trait::async_trait]
 pub trait SensitiveAskStorage {
     /// Record an ask as `open`, when the dialog goes up.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn open_sensitive_ask(&self, record: &crate::questions::model::SensitiveAskRecord)
     -> Result<()>;
 
     /// Close an open ask with `state`. Only an `open` row changes, so a late submission after a
-    /// timeout cannot reopen or rewrite one (FR-049). Returns whether this call closed it.
+    /// timeout cannot reopen or rewrite one. Returns whether this call closed it.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn close_sensitive_ask(
         &self,
         ask_id: &str,
@@ -152,7 +149,7 @@ pub trait SensitiveAskStorage {
         state: crate::questions::model::AskState,
     ) -> Result<Vec<crate::questions::model::SensitiveAskRecord>>;
 
-    /// Every open ask in the database: startup has no conversation to scope to (research R9).
+    /// Every open ask in the database: startup has no conversation to scope to.
     async fn open_sensitive_asks_all(&self) -> Result<Vec<crate::questions::model::SensitiveAskRecord>>;
 
     /// Recovery of `agent:{agent_id}`: its `open` asks whose owner is older than `below` (or null)

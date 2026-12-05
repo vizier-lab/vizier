@@ -1,4 +1,4 @@
-//! The text form a set falls back to when native controls cannot hold it (FR-027).
+//! The text form a set falls back to when native controls cannot hold it.
 //!
 //! One message, one submission: a list of the questions with their ids, then one `key: value`
 //! line per question in the reply. The grammar is here, apart from any platform, so both readers
@@ -242,7 +242,7 @@ mod tests {
         }
     }
 
-    /// The message names every question, its id, its options and which are required (FR-027).
+    /// The message names every question, its id, its options and which are required.
     #[test]
     fn the_text_form_loses_nothing() {
         let text = render(&set(), "7f3a91c2");

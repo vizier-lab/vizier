@@ -36,7 +36,7 @@ pub trait DreamJournalStorage {
         stage: Option<DreamStage>,
     ) -> Result<Vec<DreamJournalEntry>>;
 
-    /// Journal entries since `since`, oldest first, without their text (spec 024).
+    /// Journal entries since `since`, oldest first, without their text.
     async fn list_dream_entry_stubs(
         &self,
         _agent_id: AgentId,
@@ -45,7 +45,7 @@ pub trait DreamJournalStorage {
         Ok(Vec::new())
     }
 
-    /// Every CORE and memory revision a dream made since `since`, oldest first (spec 024).
+    /// Every CORE and memory revision a dream made since `since`, oldest first.
     async fn list_dream_revisions(
         &self,
         _agent_id: AgentId,

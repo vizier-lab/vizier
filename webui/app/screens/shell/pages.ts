@@ -30,7 +30,7 @@ export function pageOf(pathname: string): AgentPage | undefined {
 
 /**
  * The shell has four shapes: no column (Home and the New agent modal), the agent's column,
- * Settings', or an app, which draws its own two panels (spec 072).
+ * Settings', or an app, which draws its own two panels.
  */
 export type ShellView = 'bare' | 'agent' | 'settings' | 'app'
 

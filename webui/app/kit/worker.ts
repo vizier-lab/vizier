@@ -1,4 +1,4 @@
-// `vizier.worker` (specs/063-html-generative-ui contracts/bridge.md, FR-016a): a page's heavy
+// `vizier.worker`: a page's heavy
 // work on its own thread, with a time limit, so a long computation never stalls the page (or,
 // where the frame shares it, the WebUI's thread). Part of the frame runtime (`runtime.ts`).
 
@@ -7,7 +7,7 @@ const WORKER_TIMEOUT_MAX_MS = 60_000
 
 type WorkerSource = ((input: unknown) => unknown) | string
 
-/** `vizier.worker`: heavy work on its own thread, with a time limit (research R7). */
+/** `vizier.worker`: heavy work on its own thread, with a time limit. */
 export function makeWorker(source: WorkerSource) {
     let body: string
     if (typeof source === 'function') {

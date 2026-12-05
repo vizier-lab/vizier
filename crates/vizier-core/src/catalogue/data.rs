@@ -62,11 +62,11 @@ pub struct CatalogueProvider {
     pub env: Vec<String>,
     /// Base URL; may contain `${VAR}`.
     pub api: Option<String>,
-    /// The AI SDK package, used as the protocol hint (research R2).
+    /// The AI SDK package, used as the protocol hint.
     pub npm: String,
     pub doc: Option<String>,
     pub models: BTreeMap<String, CatalogueModel>,
-    /// `None`: no dialect vizier speaks, so the provider is hidden from pickers (FR-008).
+    /// `None`: no dialect vizier speaks, so the provider is hidden from pickers.
     pub dialect: Option<DialectKind>,
     pub kind: ProviderKind,
 }
@@ -85,13 +85,12 @@ pub struct CatalogueModel {
     /// The `canonical_model_id` prefix, for the model's logo.
     pub lab: Option<String>,
     pub route: Option<RouteOverride>,
-    /// What the model produces (spec 068): `Text` for chat models; media models never appear
+    /// What the model produces: `Text` for chat models; media models never appear
     /// in a chat picker. `None` when no source says.
     pub kind: Option<crate::schema::usage::UsageKind>,
 }
 
-/// What a model can do. Absence is "unknown", never "false", and unknown counts as supported
-/// (FR-013).
+/// What a model can do. Absence is "unknown", never "false", and unknown counts as supported.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct Capabilities {
@@ -343,7 +342,7 @@ fn to_model(key: String, m: RawModel) -> CatalogueModel {
     }
 }
 
-/// The `npm` hint → dialect map (research R2). A `shape` of `responses` or `completions`
+/// The `npm` hint → dialect map. A `shape` of `responses` or `completions`
 /// overrides it.
 pub fn dialect_for_npm(npm: &str, shape: Option<&str>) -> Option<DialectKind> {
     let by_npm = match npm {
@@ -392,7 +391,7 @@ pub fn dialect_for(
     Some((dialect, api))
 }
 
-/// Default base URLs for supported providers the catalogue gives no `api` (research R3).
+/// Default base URLs for supported providers the catalogue gives no `api`.
 /// These follow the AI SDK `baseURL` convention the catalogue's own `api` values use.
 pub fn default_base_url(id: &ProviderId) -> Option<&'static str> {
     Some(match id.as_str() {

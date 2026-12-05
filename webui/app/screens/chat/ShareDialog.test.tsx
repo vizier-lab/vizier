@@ -49,7 +49,7 @@ describe('the dialog text', () => {
         expect(html).toContain(MEDIA_HELP)
         expect(MEDIA_HELP).toMatch(/smaller/)
         // Three switches (the trail, the pictures, the author's name), all off until the person turns one on
-        // or the audience turns the name on for them (FR-007).
+        // or the audience turns the name on for them.
         expect(html.match(/role="switch"/g)).toHaveLength(3)
         expect(html.match(/aria-checked="false"/g)).toHaveLength(3)
     })

@@ -1,5 +1,5 @@
 // Draws one saved `ui_render` call inside its reply: the spec is the call's arguments, the page
-// state is the call's saved state (specs/026-generative-ui-terminal-tools). It is the host of
+// state is the call's saved state. It is the host of
 // json-render's `Renderer`, with our catalogue's registry, our `$computed` functions and the two
 // actions json-render lacks.
 import { IconButton, InteractivePage as Frame, Notice } from '@vizier/design'

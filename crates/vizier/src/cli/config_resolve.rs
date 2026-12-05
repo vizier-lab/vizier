@@ -1,4 +1,4 @@
-//! Where the server's config and workspace come from (`specs/037-core-extraction/` R7). The
+//! Where the server's config and workspace come from. The
 //! engine takes a config with an explicit workspace; deciding which file and which directory
 //! is the binary's job.
 

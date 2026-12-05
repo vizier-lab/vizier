@@ -58,7 +58,7 @@ pub trait TurnToolSource: Send + Sync {
 }
 
 /// Every source, in catalogue and category-line order: client, project, custom, and the app's
-/// (`specs/072-agent-apps`) in a build that carries apps.
+/// in a build that carries apps.
 pub fn sources() -> Vec<&'static dyn TurnToolSource> {
     vec![
         &crate::agents::client::ClientSource,

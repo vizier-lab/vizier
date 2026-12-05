@@ -1,6 +1,6 @@
 // Checks what the agent sent to `ui_render` and, when it is wrong, says everything that is
 // wrong in one message, with JSON paths, the valid options and the nearest names (contracts/
-// generative-ui-tools.md §5). Runs in the tool handler, where the catalogue lives (research R4).
+// generative-ui-tools.md §5). Runs in the tool handler, where the catalogue lives.
 import { autoFixSpec, validateSpec, type Spec } from '@json-render/core'
 import { ACTION_NAMES, catalog, COMPONENT_NAMES, type ComponentDef } from './catalog/index'
 import { FUNCTION_NAMES } from './functions'
@@ -387,7 +387,7 @@ export function validateUi(args: unknown, ctx: ValidateContext = {}): Validated 
     return { ok: true, spec, title: String(title), fixed }
 }
 
-/** The error the agent reads (contracts/generative-ui-tools.md §5): every problem, capped, never the spec. */
+/** The error the agent reads: every problem, capped, never the spec. */
 export function formatIssues(issues: Issue[]): string {
     const shown = issues.slice(0, LIMITS.maxIssuesShown)
     const lines = shown.map((issue, i) => `${i + 1}. ${issue.path ? `${issue.path}: ` : ''}${issue.message}`)

@@ -1,17 +1,17 @@
-//! One table of numbers, so a limit is stated once and read everywhere (research R12).
+//! One table of numbers, so a limit is stated once and read everywhere.
 //!
-//! A refusal names the limit it broke (FR-005, FR-060), the tool descriptions quote these values,
+//! A refusal names the limit it broke, the tool descriptions quote these values,
 //! and the WebUI imports them through the generated schema rather than re-deriving them. Nothing
 //! here is a tuning knob: each value is set by a platform's own budget or by what keeps one card
 //! answerable in one submission.
 
 use std::time::Duration;
 
-/// Most questions one set may carry. Answered together, in one submission (FR-004): ten is the
+/// Most questions one set may carry. Answered together, in one submission: ten is the
 /// most that stays a readable card on a phone.
 pub const MAX_QUESTIONS: usize = 10;
 
-/// Most options one choice question may offer. Discord's select menu holds 25 (FR-022), and it is
+/// Most options one choice question may offer. Discord's select menu holds 25, and it is
 /// the smallest of the platform ceilings, so it bounds the model.
 pub const MAX_OPTIONS: usize = 25;
 
@@ -46,39 +46,39 @@ pub const MAX_DESCRIPTION_BYTES: usize = 1_000;
 /// Longest a set's own submit or dismiss label may be, in bytes.
 pub const MAX_ACTION_LABEL_BYTES: usize = 100;
 
-/// Most bytes one serialised question set may take (FR-060).
+/// Most bytes one serialised question set may take.
 pub const MAX_SET_PAYLOAD_BYTES: usize = 64 * 1024;
 
-/// Most bytes one serialised answer may take (FR-060). The same budget as a client event's data.
+/// Most bytes one serialised answer may take. The same budget as a client event's data.
 pub const MAX_ANSWER_PAYLOAD_BYTES: usize = 64 * 1024;
 
 /// How long a platform control id may be. Telegram's `callback_data` stops at 64 bytes and is the
 /// smaller of the two platforms, so the short reference plus a question index and an option index
-/// must fit inside it (contracts/channel-controls.md §1).
+/// must fit inside it.
 pub const MAX_CONTROL_ID_BYTES: usize = 64;
 
 /// How long the reference a control carries is. Eight characters of a uuid's hex keep collisions
 /// vanishingly rare while leaving room for the rest of the control id.
 pub const SHORT_ID_BYTES: usize = 8;
 
-/// How long the sensitive-input ask waits for a person before handing the script a timeout
-/// (FR-051). A person is present; a script still has its own budget.
+/// How long the sensitive-input ask waits for a person before handing the script a timeout.
+/// A person is present; a script still has its own budget.
 pub const ASK_WAIT: Duration = Duration::from_secs(120);
 
 /// Shortest a sensitive value may be. Re-exported from the redactor rather than restated, so a
-/// value is either protectable or explicitly flagged as not (FR-056).
+/// value is either protectable or explicitly flagged as not.
 pub const MIN_SENSITIVE_VALUE_BYTES: usize = crate::secrets::MIN_VALUE_BYTES;
 
-/// Longest a sensitive value may be. The redactor's own maximum (FR-056).
+/// Longest a sensitive value may be. The redactor's own maximum.
 pub const MAX_SENSITIVE_VALUE_BYTES: usize = crate::secrets::MAX_VALUE_BYTES;
 
 /// Longest a sensitive ask's stated purpose may be, in bytes.
 pub const MAX_ASK_PURPOSE_BYTES: usize = 1_000;
 
-/// Most question sets one turn may present (FR-008).
+/// Most question sets one turn may present.
 pub const MAX_SETS_PER_TURN: usize = 1;
 
-/// Most asks one conversation may have open at once (FR-053).
+/// Most asks one conversation may have open at once.
 pub const MAX_OPEN_ASKS_PER_CONVERSATION: usize = 1;
 
 #[cfg(test)]
@@ -138,7 +138,7 @@ mod tests {
         );
     }
 
-    /// The sensitive tool reuses the redaction bounds rather than inventing its own (FR-056).
+    /// The sensitive tool reuses the redaction bounds rather than inventing its own.
     #[test]
     fn the_sensitive_value_bounds_are_the_redaction_bounds() {
         assert_eq!(MIN_VALUE_BYTES, 8);

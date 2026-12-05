@@ -1,4 +1,4 @@
-//! The built-in table of languages (`data-model.md` §3). One row per language: which files it
+//! The built-in table of languages. One row per language: which files it
 //! owns, which server answers for it, and how its root is found. Nothing branches on a language
 //! id: a difference between servers is a field here or a negotiated capability (Principle II).
 

@@ -30,7 +30,7 @@ export type StatusPanelProps = {
 export const StatusPanelInDeck = createContext(false);
 
 /**
- * The panel a status-strip item opens (D62): a title, a search, filters, a scrolling
+ * The panel a status-strip item opens: a title, a search, filters, a scrolling
  * list and a footer, floating above the strip. It closes on its x, on Escape and on a
  * press outside it.
  */

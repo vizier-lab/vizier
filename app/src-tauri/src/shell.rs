@@ -119,7 +119,7 @@ fn topic_close(id: u64, shell: State<'_, Shell>) {
     shell.topics.close(id);
 }
 
-/// Opens the inbox stream (`specs/051-realtime-notifications`): notifications, read state and
+/// Opens the inbox stream: notifications, read state and
 /// setup progress as the frames `GET /api/v1/inbox/stream` pushes, the `hello` first.
 #[tauri::command]
 async fn inbox_open(frames: Channel<Value>, shell: State<'_, Shell>) -> Result<Value, Value> {
@@ -233,7 +233,7 @@ async fn desktop_open_workspace(path: Option<String>, app: AppHandle, shell: Sta
     Ok(())
 }
 
-/// The native folder picker, for opening a folder as a project (spec 040). A read-only dialog:
+/// The native folder picker, for opening a folder as a project. A read-only dialog:
 /// creation itself stays a normal authenticated API call, so this never touches the engine.
 #[tauri::command]
 async fn desktop_pick_folder(app: AppHandle) -> Result<Option<String>, CommandError> {
@@ -317,7 +317,7 @@ async fn open_file(path: String, filename: String, app: AppHandle, shell: State<
 #[tauri::command]
 fn notify(title: String, body: String, href: String, app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
     // Desktop platforms do not report a click on a notification, so remember it and open the
-    // notifications panel when the window next gains focus (research R11).
+    // notifications panel when the window next gains focus.
     let _ = href;
     shell.nav.note_notification();
     app.notification().builder().title(title).body(body).show().map_err(|e| e.to_string())
@@ -445,7 +445,7 @@ pub fn run() {
                 handle_urls(&h, urls.iter().map(String::as_str));
             });
 
-            // The main window is built here, not in tauri.conf.json, to guard navigation (FR-013).
+            // The main window is built here, not in tauri.conf.json, to guard navigation.
             let navigation_opener = handle.clone();
             let new_window_opener = handle.clone();
             let dev_url = app.config().build.dev_url.as_ref().map(|u| u.to_string());

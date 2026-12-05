@@ -1,4 +1,4 @@
-//! The document an agent page runs in (`specs/063-html-generative-ui` research R7a, R8).
+//! The document an agent page runs in.
 //!
 //! A page is not handed to the browser as `srcdoc`: a `srcdoc` document inherits the CSP of the
 //! page that embeds it, and the desktop app's CSP allows no inline script. It is served from
@@ -15,7 +15,7 @@ use serde::Deserialize;
 
 /// The frame's policy. Scripts may run inline or from `blob:` (the library loader and
 /// `vizier.worker` make blob URLs); nothing may be fetched; images, audio and video may come from
-/// any `https` address (spec FR-015a). `sandbox allow-scripts` gives the document an opaque
+/// any `https` address. `sandbox allow-scripts` gives the document an opaque
 /// origin whatever the embedding element says.
 pub const FRAME_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' blob:; \
      style-src 'unsafe-inline'; img-src data: blob: https:; media-src data: blob: https:; \

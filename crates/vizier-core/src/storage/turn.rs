@@ -1,4 +1,4 @@
-//! Accepted work that has not finished (`specs/023-persist-turn-activity`): one `session_turn`
+//! Accepted work that has not finished: one `session_turn`
 //! row per request from `send_request` until its turn ends, so a restart can pick it up again.
 
 use anyhow::Result;
@@ -28,33 +28,28 @@ pub trait TurnStorage {
 
     /// The turn has begun to run.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn start_turn(&self, id: i64) -> Result<()>;
 
     /// The history uid of the turn's saved `Request` entry.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn set_turn_request_uid(&self, id: i64, uid: &str) -> Result<()>;
 
     /// A resume of the turn is about to run, with `steps` entries after its request. Returns
     /// the new count of resumes without progress: reset to 1 when `steps` grew since the last.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn note_resume(&self, id: i64, steps: usize) -> Result<u32>;
 
     /// The turn ended in any way: delete its row.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn finish_turn(&self, id: i64) -> Result<()>;
 
     /// Delete every row of a session (an abort).
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn cancel_session_turns(&self, session: &VizierSession) -> Result<usize>;
 
     /// An agent's rows, in the order they were accepted.
@@ -63,7 +58,7 @@ pub trait TurnStorage {
     /// Every session that has a row, for the startup clean-up.
     async fn sessions_with_pending_turns(&self) -> Result<Vec<VizierSession>>;
 
-    /// The sessions of one agent that have a row (`specs/057-fleet-row-ownership`).
+    /// The sessions of one agent that have a row.
     async fn sessions_with_pending_turns_of(&self, agent_id: &str) -> Result<Vec<VizierSession>>;
 
     /// An agent's rows whose owner is older than `below`, in the order they were accepted: the
@@ -76,8 +71,7 @@ pub trait TurnStorage {
     /// a row already taken, which the caller drops. `true` when this process holds no fence for
     /// the agent. Keeps `resume_count`/`steps_at_resume`.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn claim_turn_on_receipt(&self, id: i64) -> Result<bool>;
     /// The owner hands a row it already took to its own next instance (an agent update or
     /// restart, `hand_on_queued`): the claim is released so that instance takes it on receipt.
@@ -86,15 +80,14 @@ pub trait TurnStorage {
     ///
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn release_turn_claim(&self, id: i64) -> Result<()>;
-    /// Messages a running turn read at a round boundary (`specs/062-steer-busy-turn` R2): in
+    /// Messages a running turn read at a round boundary: in
     /// **one** transaction, each item's journal row is deleted if it is still `queued`, and only
     /// then is the request saved to the session's history with `mid_turn` set. An item whose row
     /// is gone (an `/abort` got there first) is skipped; an item without a row (not journaled) is
     /// saved. Returns what was saved, in order, so a message is never both read and run, and never
     /// lost, whatever stops the process.
     ///
-    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`
-    /// (specs/057 contracts/ownership.md).
+    /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn steer_turns(
         &self,
         session: &VizierSession,

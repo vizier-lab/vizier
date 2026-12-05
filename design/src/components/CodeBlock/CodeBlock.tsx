@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 
 /**
  * What a token is, not what colour it is. The block maps a tone to a token of its own, so the
- * highlighter decides meaning and the design system decides palette (FR-015).
+ * highlighter decides meaning and the design system decides palette.
  */
 export type CodeTone = "keyword" | "string" | "number" | "comment" | "function" | "punctuation";
 
@@ -38,7 +38,7 @@ export type CodeBlockProps = {
 } & HTMLAttributes<HTMLDivElement>;
 
 /**
- * Fenced code with its language and a copy button (D41). Lines wrap instead of scrolling: an
+ * Fenced code with its language and a copy button. Lines wrap instead of scrolling: an
  * agent's one-line script is common, and a horizontal scrollbar hides most of it (the activity
  * trail is where that hurt). The grid's code column is `minmax(0, 1fr)` so one unbroken token
  * can still shrink, and `break-words` breaks it rather than overflow.

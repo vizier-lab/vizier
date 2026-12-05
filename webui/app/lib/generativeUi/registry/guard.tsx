@@ -1,5 +1,5 @@
 // A component that throws while drawing shows an inline chip for itself only; the rest of the
-// interface keeps working (contracts/generative-ui-tools.md §6).
+// interface keeps working.
 import type { ComponentRegistry, ComponentRenderProps } from '@json-render/react'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 

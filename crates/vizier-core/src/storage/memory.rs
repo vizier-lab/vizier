@@ -27,7 +27,7 @@ pub trait MemoryStorage {
     /// document at that path is overwritten in place.
     ///
     /// `origin` describes who/what is saving; every successful write appends a
-    /// `memory_revision` entry (specs/006-memory-version-history).
+    /// `memory_revision` entry.
     #[allow(clippy::too_many_arguments)]
     async fn write_memory(
         &self,
@@ -45,7 +45,7 @@ pub trait MemoryStorage {
     ) -> Result<WrittenMemory>;
 
     /// Seed `core/soul` from `legacy` (the pre-change identity record) or the embedded
-    /// template, once, with the cap bypassed (specs/043-unify-core-and-memory, FR-002/FR-003).
+    /// template, once, with the cap bypassed.
     /// Idempotent: a document already present means nothing to do. Returns whether it wrote.
     async fn seed_identity(
         &self,
@@ -55,9 +55,9 @@ pub trait MemoryStorage {
         limits: &ChunkLimits,
     ) -> Result<bool>;
 
-    /// Semantic search over **passages**, not whole documents (FR-008). Returns short addressed
+    /// Semantic search over **passages**, not whole documents. Returns short addressed
     /// slices of matching memories, ranked by each passage's own relevance independently of which
-    /// document it belongs to (FR-010); the whole document is reached afterwards by its address
+    /// document it belongs to; the whole document is reached afterwards by its address
     /// through `get_memory_detail`. `bundle: None` searches across all of the agent's bundles.
     ///
     /// `limits` is needed because a document with no stored passages is chunked on the fly rather
@@ -80,7 +80,7 @@ pub trait MemoryStorage {
     /// Returns `(converted, failed)`.
     ///
     /// Resumable by construction — absence of rows is the only progress marker, so an interrupted
-    /// run simply has fewer documents left to do and no state to reconcile (FR-040).
+    /// run simply has fewer documents left to do and no state to reconcile.
     async fn reconcile_agent_passages(
         &self,
         agent_id: &str,
@@ -183,7 +183,7 @@ pub trait MemoryStorage {
         limits: &ChunkLimits,
     ) -> Result<ImportReport>;
 
-    // ---- version history (specs/006-memory-version-history) ----
+    // ---- version history ----
 
     /// Newest-first. Lazily seeds the baseline revision when the document exists but has no
     /// history yet. `bundle: None` means the agent's default bundle.

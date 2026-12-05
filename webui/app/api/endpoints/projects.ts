@@ -9,7 +9,7 @@ export type Project = {
     folder: string
     available: boolean
     shell_enabled: boolean
-    /** Language servers for this project's chats (spec 054). */
+    /** Language servers for this project's chats. */
     lsp_enabled: boolean
     owner_id: string
     is_owner: boolean
@@ -24,7 +24,7 @@ export type ProjectSessionRow = {
     is_thinking: boolean
     /** Unix milliseconds; null for a brand-new empty session. */
     last_activity: number | null
-    /** The chat's saved Plan/Build mode (spec 041). */
+    /** The chat's saved Plan/Build mode. */
     mode?: 'plan' | 'build'
     worktree?: { id: string; name: string; branch: string; available: boolean } | null
 }
@@ -33,7 +33,7 @@ export type ProjectSessionRow = {
 export type ProjectDetail = Project & {
     instructions_present: boolean
     instructions_truncated: boolean
-    /** Worktree folders that stay on disk when the project is removed (spec 041 FR-033). */
+    /** Worktree folders that stay on disk when the project is removed. */
     worktree_count?: number
 }
 
@@ -164,7 +164,7 @@ export type ProjectSkill = {
     folder: string
 }
 
-/** The skills this project chat's folder carries, for the composer's `/` menu (spec 041 FR-035). */
+/** The skills this project chat's folder carries, for the composer's `/` menu. */
 export const listProjectSkills = (agentId: string, projectId: string, topic?: string) => {
     const suffix = topic ? `?topic=${encodeURIComponent(topic)}` : ''
     return api.get<ProjectSkill[]>(
@@ -234,7 +234,7 @@ export const deleteWorktree = (
 }
 
 
-// ------------------------------------------------------------------ language servers (spec 054)
+// ------------------------------------------------------------------ language servers
 
 export type LspState = 'starting' | 'ready' | 'missing' | 'failed'
 

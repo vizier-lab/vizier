@@ -1,4 +1,4 @@
-//! An agent's custom tools over HTTP (`specs/061-agent-custom-tools/contracts/http-api.md`).
+//! An agent's custom tools over HTTP.
 //! People inspect, edit and govern; agents create, so there is no create or run route. The rules
 //! live in `vizier_core::service::custom_tools`; refusals use the standard envelope, with the
 //! agent tools' `problems` list in `data` for a `422 invalid`.

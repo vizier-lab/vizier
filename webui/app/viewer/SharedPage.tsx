@@ -1,4 +1,4 @@
-// One HTML page in a shared copy (spec 063): the document the agent drew, in a frame of its own.
+// One HTML page in a shared copy: the document the agent drew, in a frame of its own.
 //
 // The frame is `srcdoc`, so the link and the exported file need no server, and it is `sandbox`
 // without `allow-same-origin`: an opaque origin that cannot reach this window's storage, cookies or

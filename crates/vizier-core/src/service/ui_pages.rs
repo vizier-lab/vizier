@@ -1,4 +1,4 @@
-//! Interactive pages of a WebUI topic, for people (`specs/063-html-generative-ui` contracts/http.md).
+//! Interactive pages of a WebUI topic, for people.
 //! Read-only: pages are made by the agent and go with their conversation. Authorization follows
 //! the topic routes: the session is built from the caller's own username, and a page is visible
 //! only when it was made in that very session; any other id is a 404, so a caller cannot tell it

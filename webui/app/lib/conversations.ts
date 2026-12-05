@@ -46,8 +46,8 @@ export function isCurrentConversation(c: ConversationItem, here: { topic?: strin
 }
 
 /**
- * Where a conversation opens: a WebUI topic in the chat; an app's beside the app (spec 072); a
- * Discord or Telegram one read-only; a consultation (spec 064) read-only too, at its newest
+ * Where a conversation opens: a WebUI topic in the chat; an app's beside the app; a
+ * Discord or Telegram one read-only; a consultation read-only too, at its newest
  * consultation.
  */
 export function conversationHref(agentId: string, c: ConversationItem): string {
@@ -55,8 +55,8 @@ export function conversationHref(agentId: string, c: ConversationItem): string {
     if (c.kind === 'app') {
         const appId = encodeURIComponent(appOf(c.channel))
         const topic = encodeURIComponent(c.latest_topic)
-        // The conversations of a removed app (FR-034), or of an app this agent drives no longer
-        // (FR-012), stay with the agent, in its ordinary chat.
+        // The conversations of a removed app, or of an app this agent drives no longer,
+        // stay with the agent, in its ordinary chat.
         return c.removed || c.former ? `/${agentId}/chat/${topic}?channel=${appChannel(appId)}` : `/apps/${appId}/${topic}`
     }
     const read = `/${agentId}/chat/read?channel=${encodeURIComponent(c.channel)}`

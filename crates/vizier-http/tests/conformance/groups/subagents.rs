@@ -1,4 +1,4 @@
-//! The workers a topic hired (spec 059 US7). Every route is a read, so every vector is
+//! The workers a topic hired. Every route is a read, so every vector is
 //! state-free.
 use crate::common::{Vector, v};
 

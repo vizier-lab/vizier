@@ -1,9 +1,9 @@
-//! The live voice wire types (`specs/055-live-voice/contracts/live-voice-frames.md`).
+//! The live voice wire types.
 //!
 //! Two families, deliberately separate types so the compiler holds the lane: [`LiveVoiceControl`]
 //! is the only thing a `SessionFrame` may carry, and [`LiveVoiceSpeech`] is the only thing that may
 //! travel the per-connection lane. Publishing audio as a session event is therefore a type error
-//! rather than a review rule (`review.md` D9, D17).
+//! rather than a review rule.
 
 use serde::{Deserialize, Serialize};
 
@@ -60,7 +60,7 @@ impl SessionState {
         }
     }
 
-    /// Whether the session is over; every terminal state carries a reason (FR-028, SC-009).
+    /// Whether the session is over; every terminal state carries a reason.
     pub fn is_terminal(self) -> bool {
         matches!(self, Self::Ended | Self::Failed)
     }
@@ -85,16 +85,16 @@ pub enum EndReason {
     NoVoice,
     ProviderFailed,
     Unintelligible,
-    /// The client asked for audio this release cannot carry (T102). Its own reason, not a provider
+    /// The client asked for audio this release cannot carry. Its own reason, not a provider
     /// failure: nothing was wrong with the recogniser or the voice, the declared description was.
     UnsupportedAudio,
-    /// The API key that opened this session was deleted (T110, FR-063). The call ends because the
+    /// The API key that opened this session was deleted. The call ends because the
     /// credential behind it is gone — the contract promises this within a second of the revocation.
     KeyRevoked,
-    /// The API key that opened this session lapsed while the call was running (T110, FR-063).
+    /// The API key that opened this session lapsed while the call was running.
     KeyExpired,
-    /// The same person started a call somewhere else, and one session is all they may have
-    /// (T096, FR-051). Its own reason: the socket is still open and the person did not switch
+    /// The same person started a call somewhere else, and one session is all they may have.
+    /// Its own reason: the socket is still open and the person did not switch
     /// anything off — the call simply went with them.
     Moved,
 }
@@ -127,7 +127,7 @@ impl EndReason {
 /// A control frame: the only family that may ride the session broadcast.
 ///
 /// A handful per turn, which the 1024-event ring never notices, and it is how a second tab on the
-/// conversation is told a session is active (FR-005) without a per-socket replay log.
+/// conversation is told a session is active without a per-socket replay log.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LiveVoiceControl {
@@ -140,7 +140,7 @@ pub enum LiveVoiceControl {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         reason: Option<EndReason>,
     },
-    /// One utterance was heard and its recording kept (spec 055): the tab draws it as a voice
+    /// One utterance was heard and its recording kept: the tab draws it as a voice
     /// message straight away, and the `transcript` frame for the same utterance fills in its text.
     Heard {
         utterance_id: String,
@@ -148,15 +148,15 @@ pub enum LiveVoiceControl {
         filename: String,
         url: String,
     },
-    /// One utterance's outcome. `submitted: false` with empty `text` is the too-short case
-    /// (FR-024): the audio stopped and nothing was sent.
+    /// One utterance's outcome. `submitted: false` with empty `text` is the too-short case:
+    /// the audio stopped and nothing was sent.
     Transcript {
         utterance_id: String,
         text: String,
         submitted: bool,
     },
     /// A failure the person must see. A `state` frame always follows, so the state word has one
-    /// source of truth (FR-032, SC-009).
+    /// source of truth.
     Error { kind: EndReason, message: String },
     /// The one report of a socket that fell behind: how many audio frames this episode dropped.
     /// Carries no generation and changes no state (contract, `stall`).
@@ -219,7 +219,7 @@ pub fn is_speech_frame(frame: &serde_json::Value) -> bool {
 }
 
 /// The six action keys a client may send. Used as a cheap discriminator before the frame is
-/// copied or parsed (`review.md` D5).
+/// copied or parsed.
 pub const CLIENT_KEYS: [&str; 6] = [
     "live_voice_start",
     "live_voice_audio",
@@ -234,7 +234,7 @@ pub fn client_key(frame: &serde_json::Value) -> Option<&'static str> {
     CLIENT_KEYS.iter().copied().find(|key| frame.get(*key).is_some())
 }
 
-/// The audio a client says it is about to send (T102, `contracts/live-voice-frames.md`).
+/// The audio a client says it is about to send.
 ///
 /// The release carries one description — 16 kHz, mono, 100 ms, PCM16 — and this is how a client
 /// asks for it instead of the server assuming it. A client that says nothing gets the default,
@@ -458,7 +458,7 @@ mod tests {
     }
 
     /// The type split: a control frame cannot deserialise into a speech frame, which is what stops
-    /// audio being published as a session event (`review.md` D17).
+    /// audio being published as a session event.
     #[test]
     fn a_control_frame_is_not_a_speech_frame() {
         let control = serde_json::to_value(LiveVoiceControl::Stall { dropped: 1 }).unwrap();
@@ -470,7 +470,7 @@ mod tests {
     fn one_chunk_is_a_hundred_milliseconds() {
         assert_eq!(CHUNK_SAMPLES, 1600);
         assert_eq!(CHUNK_BYTES, 3200);
-        assert!(CHUNK_BASE64 >= 4264 && CHUNK_BASE64 < 4272);
+        const { assert!(CHUNK_BASE64 >= 4264 && CHUNK_BASE64 < 4272) };
     }
 
     #[test]
@@ -548,7 +548,7 @@ mod tests {
 
     /// T102: the refusal has its own reason. `provider_failed` sends a client author to the
     /// credentials when the bug is a wrong number in their own start frame, and this vocabulary is
-    /// public (FR-058).
+    /// public.
     #[test]
     fn a_carrier_the_server_cannot_carry_is_its_own_reason() {
         assert_eq!(EndReason::UnsupportedAudio.as_str(), "unsupported_audio");

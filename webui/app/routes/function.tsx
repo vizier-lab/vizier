@@ -28,7 +28,7 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.mes
 
 type View = 'script' | 'input' | 'changes'
 
-/** One function (spec 061): its script and input, with what it calls and its history beside it.
+/** One function: its script and input, with what it calls and its history beside it.
  * People who can manage the agent's functions switch, edit, roll back and delete it. */
 export default function FunctionPage() {
     const { agentId = '', name = '' } = useParams()

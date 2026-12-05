@@ -1,4 +1,4 @@
-//! An agent's custom tools for people (`specs/061-agent-custom-tools/contracts/http-api.md`): see
+//! An agent's custom tools for people: see
 //! them grouped by category, read a version, edit, switch off, delete, roll back and rename a
 //! category. Authorization lives here: view is `can_view_agent`, every change
 //! `custom_tools::access::can_manage` (`all_agents:manage_functions` / `owned_agents:manage_functions`),
@@ -397,7 +397,7 @@ pub async fn update_category(
         .update_category(&env, name, body.description.as_deref(), body.new_name.as_deref())
         .await
         .map_err(internal)?;
-    // A taken name is a conflict for people (contracts/http-api.md).
+    // A taken name is a conflict for people.
     if result["problems"][0]["code"] == "category_name_taken" {
         return Err(ServiceError::Conflict {
             message: result["problems"][0]["message"].as_str().unwrap_or("name taken").to_string(),

@@ -142,7 +142,7 @@ describe('the entry form helpers', () => {
     })
 })
 
-// ---- The saved session's four states (spec 044, FR-009b, FR-034b)
+// ---- The saved session's four states
 
 const STATES: SsoSessionState[] = ['configured', 'signed-in', 'expired', 'unreadable']
 
@@ -189,7 +189,7 @@ describe('the saved session state', () => {
         const text = credentialText({ ...SSO_ROW, sso_state: 'expired' })
         expect(text.startsWith('Session expired')).toBe(true)
         expect(text).toContain('us-east-1')
-        // A row without a session state reads exactly as it did before (FR-034b).
+        // A row without a session state reads exactly as it did before.
         expect(credentialText({ ...SSO_ROW, sso_state: undefined })).toBe('us-east-1')
     })
 })

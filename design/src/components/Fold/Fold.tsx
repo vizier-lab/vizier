@@ -6,7 +6,7 @@ export type FoldProps = {
   label: string;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
-/** The folded middle of a long trail (D54); it opens in place. */
+/** The folded middle of a long trail; it opens in place. */
 export function Fold({ label, type = "button", className, ...rest }: FoldProps) {
   return (
     <li className="relative flex min-h-28 items-center gap-10 not-last:after:absolute not-last:after:top-20 not-last:after:-bottom-8 not-last:after:left-6 not-last:after:w-px not-last:after:bg-border-strong not-last:after:content-['']">

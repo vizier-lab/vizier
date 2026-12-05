@@ -1,4 +1,4 @@
-//! An app's page in a frame (`specs/072-agent-apps/contracts/frame-protocol.md`): the same host
+//! An app's page in a frame: the same host
 //! and kit as a page in a reply, with the app's own abilities.
 
 use anyhow::Result;

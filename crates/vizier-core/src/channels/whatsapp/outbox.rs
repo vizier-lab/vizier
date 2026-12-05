@@ -54,7 +54,7 @@ impl Outbox for ClientOutbox {
     /// An image arrives as a picture; everything else as a document, under its own name.
     async fn file(&self, chat: &str, filename: &str, bytes: Vec<u8>) -> anyhow::Result<()> {
         let to = jid(chat)?;
-        let mime = get_mime_type(&filename.to_string()).to_string();
+        let mime = get_mime_type(filename).to_string();
         let image = matches!(mime.as_str(), "image/jpeg" | "image/png");
         let kind = if image {
             MediaType::Image
@@ -67,10 +67,10 @@ impl Outbox for ClientOutbox {
             message.image_message = MessageField::some(wa::message::ImageMessage {
                 url: Some(up.url),
                 direct_path: Some(up.direct_path),
-                media_key: Some(up.media_key.to_vec().into()),
+                media_key: Some(up.media_key.to_vec()),
                 media_key_timestamp: Some(up.media_key_timestamp),
-                file_sha256: Some(up.file_sha256.to_vec().into()),
-                file_enc_sha256: Some(up.file_enc_sha256.to_vec().into()),
+                file_sha256: Some(up.file_sha256.to_vec()),
+                file_enc_sha256: Some(up.file_enc_sha256.to_vec()),
                 file_length: Some(up.file_length),
                 mimetype: Some(mime),
                 ..Default::default()
@@ -79,10 +79,10 @@ impl Outbox for ClientOutbox {
             message.document_message = MessageField::some(wa::message::DocumentMessage {
                 url: Some(up.url),
                 direct_path: Some(up.direct_path),
-                media_key: Some(up.media_key.to_vec().into()),
+                media_key: Some(up.media_key.to_vec()),
                 media_key_timestamp: Some(up.media_key_timestamp),
-                file_sha256: Some(up.file_sha256.to_vec().into()),
-                file_enc_sha256: Some(up.file_enc_sha256.to_vec().into()),
+                file_sha256: Some(up.file_sha256.to_vec()),
+                file_enc_sha256: Some(up.file_enc_sha256.to_vec()),
                 file_length: Some(up.file_length),
                 mimetype: Some(mime),
                 file_name: Some(filename.to_string()),
@@ -267,8 +267,8 @@ mod tests {
         for frame in frames {
             renderer.frame(frame, &mut typing).await;
         }
-        let sent = fake.0.lock().clone();
-        sent
+        
+        fake.0.lock().clone()
     }
 
     #[tokio::test]

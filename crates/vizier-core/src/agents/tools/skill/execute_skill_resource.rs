@@ -69,7 +69,7 @@ impl VizierTool for ExecuteSkillResource {
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // In a project chat this tool would run a repository's script on the host with no cwd, no
         // mode gate and no bound. `workspace_shell` has all three, so this is where the refusal
-        // goes (`specs/041-project-coding-workspace` FR-042).
+        // goes.
         if let Some(project) = &ctx.project
             && project.available
         {

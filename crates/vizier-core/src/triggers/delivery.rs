@@ -1,4 +1,4 @@
-//! Who gets a trigger's results and notices, and how (`specs/071-triggers` FR-046, FR-047, FR-050).
+//! Who gets a trigger's results and notices, and how.
 
 use crate::{
     access::Caller,
@@ -26,7 +26,7 @@ pub async fn recipient(deps: &VizierDependencies, trigger: &Trigger) -> Option<S
     agent.owner_id.clone()
 }
 
-/// Deliver a run's reply, at most once (FR-046).
+/// Deliver a run's reply, at most once.
 pub(super) async fn deliver(deps: &VizierDependencies, trigger: &Trigger, run: &TriggerRun, reply: &str) {
     match deps.storage.claim_delivery(run.id, crate::time::now()).await {
         Ok(true) => {}
@@ -54,7 +54,7 @@ pub(super) async fn deliver(deps: &VizierDependencies, trigger: &Trigger, run: &
         .await;
 }
 
-/// A notice about the trigger itself, at most once per hour for each cause (FR-047).
+/// A notice about the trigger itself, at most once per hour for each cause.
 pub(super) async fn notice(
     deps: &VizierDependencies,
     trigger: &Trigger,
@@ -83,7 +83,7 @@ pub(super) async fn notice(
         .await;
 }
 
-/// Tell the setter that events are given up on after their last run (FR-049).
+/// Tell the setter that events are given up on after their last run.
 pub(crate) async fn events_failed(deps: &VizierDependencies, trigger: &Trigger, count: usize) {
     notice(
         deps,
@@ -96,7 +96,7 @@ pub(crate) async fn events_failed(deps: &VizierDependencies, trigger: &Trigger, 
     .await;
 }
 
-/// Send each trigger's summary when its window has passed (FR-050). Built without a model.
+/// Send each trigger's summary when its window has passed. Built without a model.
 pub(super) async fn send_due_summaries(deps: &VizierDependencies) {
     let triggers = match deps.storage.list_triggers(None).await {
         Ok(triggers) => triggers,

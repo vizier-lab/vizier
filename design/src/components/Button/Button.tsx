@@ -56,7 +56,7 @@ const SIZES: Record<ButtonSize, { box: string; withIcon: string; icon: number; s
   lg: { box: "h-48 gap-8 rounded-md px-20", withIcon: "pl-16", icon: 17, strong: "type-heading", medium: "type-heading" },
 };
 
-/** The button (D10). */
+/** The button. */
 export function Button({
   variant = "secondary",
   size = "md",

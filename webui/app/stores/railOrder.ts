@@ -1,4 +1,4 @@
-// The order of the rail's two sections, the agents and the apps (spec 072 Story 7), kept in this
+// The order of the rail's two sections, the agents and the apps, kept in this
 // browser as the agents' order always was.
 
 import { create } from 'zustand'

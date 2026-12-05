@@ -1,4 +1,4 @@
-//! Last-resort backstop for `POST /shares` (FR-051): refuse a snapshot whose text holds a
+//! Last-resort backstop for `POST /shares`: refuse a snapshot whose text holds a
 //! secret that can be told with near certainty. This is NOT redaction and does not promise a
 //! clean snapshot; the client removes what it can find and the person reviews the rest. Only
 //! PEM private-key blocks and vendor-prefixed tokens are matched. Generic `password=` /

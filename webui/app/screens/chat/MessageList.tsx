@@ -51,11 +51,11 @@ import { PlanCard } from './client/PlanCard'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark } from '../../lib/prompts'
 
 type Props = {
-    /** A live voice call is running here (spec 055): its newest spoken reply draws as a waiting player. */
+    /** A live voice call is running here: its newest spoken reply draws as a waiting player. */
     liveCall?: boolean
     /** The call is speaking the newest reply now, so the reply's card plays along. */
     liveSpeaking?: boolean
-    /** The conversation, so a delivered script's row can read its record (spec 058). */
+    /** The conversation, so a delivered script's row can read its record. */
     topicId?: string
     state: TopicState
     /** `live`: the agent is up (live or running), which lights its sigil's dot. */
@@ -79,13 +79,13 @@ type Props = {
     onReact: (uid: string, emoji: string, action: 'added' | 'removed') => void
     /** The notice under the last reply when the turn ended in an error. */
     error?: ReactNode
-    /** Client tool calls a turn made, drawn inside its reply (T056). */
+    /** Client tool calls a turn made, drawn inside its reply. */
     clientCalls?: (turn: Turn, running: boolean) => ReactNode
-    /** The question sets the turn asked, drawn after its reply text (spec 042). */
+    /** The question sets the turn asked, drawn after its reply text. */
     questions?: (turn: Turn) => ReactNode
-    /** The page versions the turn drew, drawn as its reply (spec 063). */
+    /** The page versions the turn drew, drawn as its reply. */
     pages?: (turn: Turn) => ReactNode
-    /** A plan card's Build this plan action (spec 041 US2). */
+    /** A plan card's Build this plan action. */
     onBuildPlan?: (plan: { title: string; steps: string[] }) => void
     /** Build was pressed and the chat is switching mode. */
     buildingPlan?: boolean
@@ -137,12 +137,12 @@ function inParts(turn: Turn) {
 export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
-    // The apps' names, for the mark on a message an app's page sent (spec 072).
+    // The apps' names, for the mark on a message an app's page sent.
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
     const prices = usePrices()
 
-    // Entity wiki links on the page (spec 066): the store's index answers what it can, one
+    // Entity wiki links on the page: the store's index answers what it can, one
     // batched resolve settles the rest, and a target that is gone draws broken instead of
     // navigating nowhere. Unresolved renders optimistically live.
     const linkTargetsLoaded = useLinkTargets((s) => s.loaded[agent.id])
@@ -225,7 +225,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     const running = state.phase !== 'idle'
     // The deliveries that started a turn of their own, while the agent was idle.
     const wakers = new Set(turns.flatMap((t) => (t.request ? [t.request.uid] : [])))
-    // Messages a running turn read mid-turn (spec 062): drawn inside that turn, between its parts.
+    // Messages a running turn read mid-turn: drawn inside that turn, between its parts.
     const steered = new Set(turns.flatMap((t) => t.blocks.flatMap((b) => (b.kind === 'steer' ? [b.id] : []))))
 
     const sentBy = (appId: string | undefined) => {
@@ -410,8 +410,8 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         if (c.Request) {
             const content = c.Request.content
             if ('woken' in content || 'app_scheduled' in content) {
-                // The agent started this turn in this conversation itself (spec 067), or an
-                // app's schedule did (spec 072). It is not the person's message, so it is drawn
+                // The agent started this turn in this conversation itself, or an
+                // app's schedule did. It is not the person's message, so it is drawn
                 // as the agent's own card — the work it was given, above the trail of what it
                 // did.
                 arrive(
@@ -432,7 +432,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 // Delivered mid-turn, it is a step of that turn's trail (`groupHistory`); only a
                 // delivery that woke an idle agent is drawn here, as the card its turn answers.
                 if (!wakers.has(e.uid)) continue
-                // One delivery may carry finished scripts and worker updates (spec 059).
+                // One delivery may carry finished scripts and worker updates.
                 const parts = splitDelivery(content.detached_delivery)
                 const scripts = parseDelivery(parts.scripts)
                 const workers = parts.workers

@@ -47,7 +47,7 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
             params![agent_id],
         )?;
     }
-    // Its triggers and everything they recorded (`specs/071-triggers`).
+    // Its triggers and everything they recorded.
     for table in ["trigger_delivery", "trigger_triage_call", "trigger_monitor"] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE trigger_id IN (SELECT id FROM agent_trigger WHERE agent_id = ?1)"),
@@ -234,10 +234,10 @@ impl AgentStorage for SqlStorage {
             "DELETE FROM agent_core WHERE agent_id = ?1",
             params![agent_id],
         )?;
-        // History dies with the agent (FR-019): both revision tables are keyed by agent_id.
+        // History dies with the agent: both revision tables are keyed by agent_id.
         core_revision::delete_agent(&conn, agent_id)?;
         memory_revision::delete_agent(&conn, agent_id)?;
-        // Usage dies with the agent, and only with it (spec 018 FR-008).
+        // Usage dies with the agent, and only with it.
         super::usage::delete_agent(&conn, agent_id)?;
         // Its bots go with it, and its attachments to shared integrations
         // (`IntegrationStorage::delete_agent_integrations`), on the connection already held.
@@ -252,43 +252,43 @@ impl AgentStorage for SqlStorage {
             "DELETE FROM scratch_file WHERE agent_id = ?1",
             params![agent_id],
         )?;
-        // Its detached scripts (spec 058); their tasks were stopped with the instance.
+        // Its detached scripts; their tasks were stopped with the instance.
         conn.execute(
             "DELETE FROM detached_script WHERE agent_id = ?1",
             params![agent_id],
         )?;
-        // Secret values and their change log never outlive their agent (spec 027 FR-005).
+        // Secret values and their change log never outlive their agent.
         super::secret::delete_agent_secrets(&conn, agent_id)?;
-        // Its interactive pages and their versions (spec 063); the blobs go by prefix.
+        // Its interactive pages and their versions; the blobs go by prefix.
         super::ui_page::delete_agent_pages(&conn, agent_id)?;
-        // Its custom tools, versions, categories and their log (spec 061).
+        // Its custom tools, versions, categories and their log.
         super::delete_agent_custom_tools(&conn, agent_id)?;
-        // Its notifications go with it; their read rows cascade (spec 029).
+        // Its notifications go with it; their read rows cascade.
         super::notification::delete_agent_notifications(&conn, agent_id)?;
-        // The apps it drives stay, with no driver (spec 072 FR-027).
+        // The apps it drives stay, with no driver.
         #[cfg(feature = "subapp")]
         if conn.backend() == crate::storage::sql::Backend::Sqlite {
             super::app::release_driver(&conn, agent_id)?;
         }
-        // Its projects go with it, before the config row they belong to (spec 040).
+        // Its projects go with it, before the config row they belong to.
         super::project::delete_agent_projects(&conn, agent_id)?;
         conn.execute(
             "DELETE FROM session_turn WHERE agent_id = ?1",
             params![agent_id],
         )?;
-        // Its ownership fence (spec 057): a re-created agent of the same id starts a new scope,
+        // Its ownership fence: a re-created agent of the same id starts a new scope,
         // so this process also forgets the fence it held, which no row would match any more.
         conn.execute(
             "DELETE FROM owner_fence WHERE scope = ?1",
             params![format!("agent:{agent_id}")],
         )?;
-        // Its Telegram side-chat deletion ledger (spec 033): message ids only, but still its own.
+        // Its Telegram side-chat deletion ledger: message ids only, but still its own.
         conn.execute(
             "DELETE FROM state WHERE key = ?1",
             params![format!("side_chat_pending__{agent_id}")],
         )?;
-        // Its transient session-file records and permanent artifact metadata go with it
-        // (`specs/035-add-artifacts`); blobs and content files are removed after the commit by
+        // Its transient session-file records and permanent artifact metadata go with it;
+        // blobs and content files are removed after the commit by
         // `SessionFiles` and `Artifacts`.
         conn.execute(
             "DELETE FROM session_file WHERE agent_id = ?1",
@@ -320,7 +320,7 @@ impl AgentStorage for SqlStorage {
         Ok(())
     }
 
-    /// **Deprecated** (specs/043-unify-core-and-memory, FR-034): identity is the memory
+    /// **Deprecated**: identity is the memory
     /// document `core/soul`. This answers from the legacy sources only, for the spawn-time
     /// seed and for the removal tracked in issue #82.
     async fn get_agent_core(&self, agent_id: &str) -> Result<Option<String>> {
@@ -333,12 +333,12 @@ impl AgentStorage for SqlStorage {
         Ok(self.get_agent(agent_id).await?.and_then(|c| c.core))
     }
 
-    /// **Deprecated** (specs/043-unify-core-and-memory, FR-034). Kept for the filesystem
+    /// **Deprecated**. Kept for the filesystem
     /// migration, which still carries a legacy CORE into the legacy table; nothing else writes
     /// it. Identity saves go through `write_memory` at `core/soul`.
     ///
     /// Upserts the CORE and appends a `core_revision` entry in one transaction, so a save and
-    /// its history entry either both land or neither does (research Decision 8).
+    /// its history entry either both land or neither does.
     async fn set_agent_core(
         &self,
         agent_id: &str,
@@ -371,7 +371,7 @@ impl AgentStorage for SqlStorage {
         limit: usize,
     ) -> Result<PaginatedCoreRevisions> {
         let conn = self.conn.lock()?;
-        // A CORE that pre-dates history gets its baseline on first listing (FR-018), so the
+        // A CORE that pre-dates history gets its baseline on first listing, so the
         // list is never empty for an agent that has a CORE.
         let current: Option<String> = conn
             .query_row(

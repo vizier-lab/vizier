@@ -1,4 +1,4 @@
-//! Long-lived projects (`specs/040-projects-mode/data-model.md` §2): the folder an agent works
+//! Long-lived projects: the folder an agent works
 //! in, the shell switch, the owner and the soft-removed state. Storage is deliberately unaware
 //! of permissions and session identity; the service layer owns both.
 
@@ -27,7 +27,7 @@ pub trait ProjectStorage {
 
     async fn set_project_shell(&self, project_id: &str, enabled: bool) -> Result<()>;
 
-    /// The language-server switch (`specs/054-project-lsp`).
+    /// The language-server switch.
     async fn set_project_lsp(&self, project_id: &str, enabled: bool) -> Result<()>;
 
     /// A project's server overrides, by language id.
@@ -61,7 +61,7 @@ pub trait ProjectStorage {
     /// How many sessions the project has, across every owner (the sidebar's project row).
     async fn project_session_count(&self, agent_id: &str, project_id: &str) -> Result<usize>;
 
-    /// A chat's saved mode; no row means `Plan` (FR-009).
+    /// A chat's saved mode; no row means `Plan`.
     async fn project_chat_mode(
         &self,
         agent_id: &str,
@@ -98,7 +98,7 @@ pub trait ProjectStorage {
 
     async fn delete_worktree(&self, id: &str) -> Result<()>;
 
-    /// Whether a turn is pending in the project's main folder (R14): any project chat of this
+    /// Whether a turn is pending in the project's main folder: any project chat of this
     /// agent that is not bound to a worktree.
     async fn project_has_main_turn(&self, agent_id: &str, project_id: &str) -> Result<bool>;
 }

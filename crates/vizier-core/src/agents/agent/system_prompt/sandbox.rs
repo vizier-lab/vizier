@@ -115,8 +115,8 @@ mod tests {
         categories
     }
 
-    /// Client categories follow the agent's own, labelled, in declaration order
-    /// (contracts/agent-surface.md), and the same declaration gives the same prompt (SC-007).
+    /// Client categories follow the agent's own, labelled, in declaration order,
+    /// and the same declaration gives the same prompt.
     #[test]
     fn client_categories_are_listed_after_the_agents_and_labelled() {
         let base = [category("memory", "Search, read, write and organise long-term memory")];
@@ -129,12 +129,12 @@ mod tests {
         ), "{md}");
         assert_eq!(md, sandbox_md(&with_client(&base), "30s"));
         // Without a client the prompt is what it was.
-        assert_eq!(sandbox_md(&base, "30s"), sandbox_md(&base.to_vec(), "30s"));
+        assert_eq!(sandbox_md(&base, "30s"), sandbox_md(base.as_ref(), "30s"));
         assert!(!sandbox_md(&base, "30s").contains("provided by the person's client"));
     }
 
     /// The standing instructions list categories only: a tool that ends the turn is told
-    /// apart in its own description, never here (spec 026 FR-009).
+    /// apart in its own description, never here.
     #[test]
     fn a_turn_ending_tool_does_not_change_the_standing_instructions() {
         let base = [category("memory", "Search, read, write and organise long-term memory")];

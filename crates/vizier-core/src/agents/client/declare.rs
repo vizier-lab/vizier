@@ -1,5 +1,5 @@
 //! Client tool declarations, as a WebSocket client sends them on a request, and the shape
-//! check that runs before the request reaches the agent (specs/019-client-tools research R3).
+//! check that runs before the request reaches the agent.
 //!
 //! "Valid JSON Schema" is checked structurally: the crate tree has no JSON Schema validator,
 //! and MCP schemas are already handed to the model unvalidated. Arguments the model sends are
@@ -37,10 +37,10 @@ pub struct ClientToolDeclaration {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout_secs: Option<u64>,
     /// A call made while the declaring connection is gone is kept and delivered when a client
-    /// next opens the conversation, instead of failing (research R18).
+    /// next opens the conversation, instead of failing.
     #[serde(default)]
     pub deferrable: bool,
-    /// A successful call is the turn's final answer (spec 026). Only a boolean deserialises, so
+    /// A successful call is the turn's final answer. Only a boolean deserialises, so
     /// a wrong type fails the whole request like any other malformed field.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub ends_turn: bool,
@@ -111,7 +111,7 @@ fn schema_size(schema: &serde_json::Value) -> usize {
     serde_json::to_string(schema).map(|s| s.len()).unwrap_or(usize::MAX)
 }
 
-/// Client declarations a stale WebUI tab may still send (spec 063): the generative UI client
+/// Client declarations a stale WebUI tab may still send: the generative UI client
 /// tools `ui/components` and `ui/render`, now the built-in `ui_render`. Declared as they were,
 /// `render` would be renamed `ui_client_render` beside the built-in, so they are dropped.
 /// Tracked for removal with the other legacy shims (#82).
@@ -292,7 +292,7 @@ mod tests {
     #[test]
     fn a_good_declaration_passes_and_defaults_to_the_client_category() {
         let t = tool("pick_color");
-        assert_eq!(validate(&[t.clone()], &[]), Ok(()));
+        assert_eq!(validate(std::slice::from_ref(&t), &[]), Ok(()));
         assert_eq!(t.category(), "client");
         assert_eq!(t.timeout(), std::time::Duration::from_secs(60));
     }

@@ -92,9 +92,9 @@ pub struct SourceSignals {
 ///
 /// The similarity input used to be `assign_ranks(&unique, |m| m.slug.clone())` — **alphabetical
 /// order by slug**, at `W_SIMILARITY = 2.0`, double every other signal. So the strongest input to
-/// memory recall was the alphabet (research Decision 4). Passage-level ranking could not be built
+/// memory recall was the alphabet. Passage-level ranking could not be built
 /// on that, so this is a repair as much as a change, and it alters recall ordering for every
-/// existing query independently of chunking (SC-002).
+/// existing query independently of chunking.
 ///
 /// `candidates` pairs each passage with its source document's signals. Deduplication by
 /// `(bundle, path, ordinal)` happens here, because over-fetching can return the same passage

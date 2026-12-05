@@ -1,4 +1,4 @@
-//! The backend conformance suite (contracts/conformance-suite.md).
+//! The backend conformance suite.
 //!
 //! `run(make_backend)` builds a fresh [`Bus`] per check and reports each named check. A backend
 //! crate runs it from its own test; the in-process backend runs it in this crate's tests.

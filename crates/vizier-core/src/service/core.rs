@@ -1,13 +1,13 @@
 //! An agent's CORE document: read, save (with a stale-revision guard), version history and
 //! rollback.
 //!
-//! **Deprecated** (specs/043-unify-core-and-memory, FR-034). Identity is the memory document
+//! **Deprecated**. Identity is the memory document
 //! `core/soul` now, and the memory endpoints are where it is read and written. This module is
 //! kept working, with its response shapes unchanged, because removing it is a separate
 //! decision that has not been taken.
 //!
 //! It is a **projection**, not a second store: every operation here goes through the memory
-//! operations for that one document (FR-035). A projection cannot disagree with its source, so
+//! operations for that one document. A projection cannot disagree with its source, so
 //! the deprecated surface and the memory surfaces can never hold different identity — which is
 //! what SC-013 measures. `seq` is the `memory_revision` ordinal of `core/soul`, so a client
 //! that stores it and sends it back as `base_seq` still gets the stale-revision conflict it

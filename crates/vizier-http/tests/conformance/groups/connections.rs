@@ -1,4 +1,4 @@
-//! Platform account linking (`specs/069-platform-account-linking/contracts/http-connections.md`).
+//! Platform account linking.
 //!
 //! Vectors must not change state (each is sent twice), so no code here can be redeemed and every
 //! delete finds nothing. The full flow is in `tests/platform_links.rs`.

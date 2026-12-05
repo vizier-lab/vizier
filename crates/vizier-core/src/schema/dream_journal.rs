@@ -82,9 +82,9 @@ pub struct DreamCycle {
     /// Did this cycle change the agent's identity? Recomputed from `core_changes` so the flag
     /// and the count can never disagree.
     pub core: bool,
-    /// How many identity changes: any revision whose **bundle** is the reserved one
-    /// (specs/043-unify-core-and-memory, FR-031/FR-033). Excluded from
-    /// written/revised/removed — an identity change is not also a memory change (FR-032).
+    /// How many identity changes: any revision whose **bundle** is the reserved one.
+    /// Excluded from
+    /// written/revised/removed — an identity change is not also a memory change.
     #[serde(default)]
     pub core_changes: u32,
     /// At most [`MAX_CHANGES`]; `more` counts the rest.
@@ -126,8 +126,8 @@ pub const LEGACY_WINDOW_SLACK: Duration = Duration::minutes(1);
 /// A revision's kind: a CORE revision is `Core`; a memory revision that deleted the document is
 /// `Removed`; one with no earlier revision, or whose earlier one was a deletion, is `Wrote`;
 /// anything else `Revised`. `previous_deleted` is `None` when there is no earlier revision.
-/// The kind of one memory revision, given the **bundle it lives in**
-/// (specs/043-unify-core-and-memory, FR-031). Classification follows bundle membership, not
+/// The kind of one memory revision, given the **bundle it lives in**.
+/// Classification follows bundle membership, not
 /// the table the row was written to: an agent that adds `core/values` gets an identity change
 /// for it, with no special case for the document that happens to be the soul.
 ///
@@ -207,7 +207,7 @@ pub fn tally(mut all: Vec<DreamChange>) -> Tally {
     let count = |k| all.iter().filter(|c| c.kind == k).count() as u32;
     let (written, revised, removed) = (count(ChangeKind::Wrote), count(ChangeKind::Revised), count(ChangeKind::Removed));
     // Identity changes are counted on their own and never among the memories: a revision of
-    // the identity document is not also a memory revision for counting purposes (FR-032).
+    // the identity document is not also a memory revision for counting purposes.
     let core_changes = count(ChangeKind::Core);
     let more = all.len().saturating_sub(MAX_CHANGES) as u32;
     all.truncate(MAX_CHANGES);

@@ -1,4 +1,4 @@
-//! A bot's command list on its platform (spec 021): the platform's built-in commands, then
+//! A bot's command list on its platform: the platform's built-in commands, then
 //! `/skill` and `/skills`, then one command per skill the agent can invoke.
 //!
 //! [`build`] is pure: it applies one platform's naming rules and limits. [`CommandSync`]
@@ -23,7 +23,7 @@ const RESYNC_EVERY: Duration = Duration::from_secs(60);
 pub const CLEAR_CONFIRM_TTL: Duration = Duration::from_secs(60);
 
 /// Pending `/clear-files` confirmations, one per conversation, expiring after
-/// [`CLEAR_CONFIRM_TTL`] (`specs/035-add-artifacts` contracts/session-files.md §5). Both channel
+/// [`CLEAR_CONFIRM_TTL`]. Both channel
 /// readers use the same two-step flow; the WebUI sends the confirmed DELETE directly.
 pub struct ClearConfirmations {
     pending: parking_lot::Mutex<HashMap<String, Instant>>,
@@ -53,10 +53,7 @@ impl ClearConfirmations {
     pub fn take(&self, session: &VizierSession) -> bool {
         let key = session.to_slug();
         let mut pending = self.pending.lock();
-        match pending.remove(&key) {
-            Some(at) if at.elapsed() <= CLEAR_CONFIRM_TTL => true,
-            _ => false,
-        }
+        matches!(pending.remove(&key), Some(at) if at.elapsed() <= CLEAR_CONFIRM_TTL)
     }
 
     pub fn cancel(&self, session: &VizierSession) {

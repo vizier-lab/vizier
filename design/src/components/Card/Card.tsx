@@ -13,7 +13,7 @@ export type CardProps = {
   level?: 2 | 3 | 4;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
 
-/** A surface panel with a heading and description; content goes in children (D34). */
+/** A surface panel with a heading and description; content goes in children. */
 export function Card({ title, description, headerTrailing, tone = "default", level = 2, className, children, ...rest }: CardProps) {
   const H = `h${level}` as const;
   return (

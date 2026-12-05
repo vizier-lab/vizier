@@ -1,4 +1,4 @@
-// The language-server panel a project chat's status strip opens (spec 054), drawn from
+// The language-server panel a project chat's status strip opens, drawn from
 // `specs/054-project-lsp/mockups/lsp-status-popup.html`. There is deliberately no text about
 // running code here or in the open-project dialog: that is covered in the docs, by decision.
 import { Button, EmptyState, Notice, Select, StatusPanel, Switch, TextField, TextLink } from '@vizier/design'

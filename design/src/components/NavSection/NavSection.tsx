@@ -9,7 +9,7 @@ export type NavSectionProps = {
   children?: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A sidebar group heading (D3), with the items it heads. */
+/** A sidebar group heading, with the items it heads. */
 export function NavSection({ label, collapsed, children, className, ...rest }: NavSectionProps) {
   return (
     <div role="group" aria-label={label} className={cx("flex flex-col", className)} {...rest}>

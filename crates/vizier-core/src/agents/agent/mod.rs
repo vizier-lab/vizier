@@ -114,12 +114,12 @@ impl VizierAgent {
 
         // Create STT instance if enabled (shared between auto-transcription and stt_transcribe tool).
         // A factory failure is fatal: an enabled capability with no usable credential or provider
-        // must be reported (spec 028 FR-009), never silently disabled.
+        // must be reported, never silently disabled.
         let stt = if agent_config.tools.stt.enabled {
             Some(Arc::new(
                 VizierStt::new(
                     &agent_config.tools.stt.settings,
-                    &deps,
+                    deps,
                     &workspace,
                     &agent_id,
                 )
@@ -137,7 +137,7 @@ impl VizierAgent {
             Some(Arc::new(
                 VizierTts::new(
                     &agent_config.tools.tts.settings,
-                    &deps,
+                    deps,
                     &deps.config.workspace,
                     &agent_id,
                 )
@@ -153,7 +153,7 @@ impl VizierAgent {
         // Create image generation instance if enabled (used by image_generate tool)
         let image_gen = if agent_config.tools.image_gen.enabled {
             Some(Arc::new(
-                VizierImageGen::new(&agent_config.tools.image_gen.settings, &deps, &agent_id)
+                VizierImageGen::new(&agent_config.tools.image_gen.settings, deps, &agent_id)
                     .await
                     .map_err(|e| {
                         VizierError(format!("image generation is enabled but cannot start: {e}"))
@@ -216,7 +216,7 @@ impl VizierAgent {
         })
     }
 
-    /// Test-only (`specs/033-btw-side-chat` T011): swap the agent's model for a scripted one
+    /// Test-only: swap the agent's model for a scripted one
     /// so `run_btw` can be driven without a network or the dummyplug protocol.
     #[cfg(test)]
     pub(crate) fn swap_model_for_test(&mut self, model: VizierModel) {
@@ -257,7 +257,7 @@ impl VizierAgent {
         layer
     }
 
-    /// What an app's function, called with no turn, needs from its driver (spec 072).
+    /// What an app's function, called with no turn, needs from its driver.
     #[cfg(feature = "subapp")]
     pub(crate) fn dependencies(&self) -> &VizierDependencies {
         &self.deps
@@ -321,7 +321,7 @@ impl VizierAgent {
     }
 
     /// Publish what the agent can call, for the gateway to check a person's edits and an app's
-    /// requirements against without asking a turn (specs 061 and 072).
+    /// requirements against without asking a turn.
     pub async fn publish_tool_names(&self) {
         let router = self.tools.load().router.clone();
         let names = crate::custom_tools::ToolNames::of_router(&router).await;
@@ -375,9 +375,9 @@ impl VizierAgent {
         self.publish_tool_names().await;
     }
 
-    /// Run one monitor check (`specs/071-triggers` research R1): the script with its saved state
+    /// Run one monitor check: the script with its saved state
     /// bound as `input`, through this instance's tools, with no model call. The catalogue keeps
-    /// model-backed and turn-ending tools out of a check (FR-028); the wall clock is the check's
+    /// model-backed and turn-ending tools out of a check; the wall clock is the check's
     /// own limit, since the sandbox's counts CPU time only.
     pub async fn run_check(&self, check: crate::schema::trigger::MonitorCheck) -> crate::schema::trigger::CheckOutcome {
         use crate::schema::trigger::CheckOutcome;
@@ -436,7 +436,7 @@ impl VizierAgent {
         }
     }
 
-    /// This agent's view of each integration attached to it (research R9).
+    /// This agent's view of each integration attached to it.
     pub async fn integration_status(&self) -> HashMap<String, IntegrationStatus> {
         let snapshot = self.tools.load_full();
         let integrations = self
@@ -528,7 +528,7 @@ impl VizierAgent {
             });
         let speed = self.config.tools.tts.settings.speed.unwrap_or(1.0);
 
-        // The turn's task carries its conversation as the media scope (spec 065 R2).
+        // The turn's task carries its conversation as the media scope.
         let scope = crate::agents::agent::model::usage::media_scope();
         match tts.generate_speech(&text, &voice, speed, &scope).await {
             Ok(audio_bytes) => {
@@ -564,20 +564,18 @@ impl VizierAgent {
         }
     }
 
-    /// The agent's identity, rendered as an addressed memory block
-    /// (specs/043-unify-core-and-memory, FR-006, FR-009).
+    /// The agent's identity, rendered as an addressed memory block.
     ///
     /// Built from the document alone — no timestamp, no `updated_at`, no per-turn anything — so
     /// the wrapper is byte-identical across consecutive turns and the prompt prefix carrying it
-    /// stays cacheable (FR-007, SC-002).
+    /// stays cacheable.
     ///
     /// Read per turn rather than cached at construction, so a write to the document shows up on
     /// the next turn without a restart.
     ///
     /// A removed or absent document renders the embedded template plus a note naming the
-    /// address, never an empty block: an agent must never see a turn with no identity
-    /// (FR-008, SC-003), and the note is how it learns it can write itself back
-    /// (research Decision 10).
+    /// address, never an empty block: an agent must never see a turn with no identity,
+    /// and the note is how it learns it can write itself back.
     async fn identity_block(&self) -> String {
         let stored = self
             .storage
@@ -594,7 +592,7 @@ impl VizierAgent {
     }
 
     /// The owner's `OWNER.md`, read afresh every turn so linking or unlinking a platform
-    /// account applies without a restart (spec 069). `None` for an agent with no owner.
+    /// account applies without a restart. `None` for an agent with no owner.
     async fn owner_block(&self) -> Option<String> {
         let owner_id = self.config.owner_id.as_deref()?;
         let user = self.storage.get_user_by_id(owner_id).await.ok().flatten()?;
@@ -648,7 +646,7 @@ impl VizierAgent {
             .collect()
     }
 
-    /// For a consultation (spec 064), the consulting agent's name and id, named by its own
+    /// For a consultation, the consulting agent's name and id, named by its own
     /// section of the prompt. An agent deleted meanwhile is named by its id.
     async fn consulting_agent(&self, session: &VizierSession) -> Option<(String, String)> {
         let crate::schema::VizierChannelId::Consultation(from) = &session.1 else {
@@ -661,6 +659,7 @@ impl VizierAgent {
         Some((name, from.clone()))
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub async fn chat(
         &self,
         req: VizierRequest,
@@ -740,7 +739,7 @@ impl VizierAgent {
             vizier.subagent.position = tracing::field::Empty,
         );
         record_channel(&span, &session.1);
-        // A worker's turn (spec 059): which worker, and its place in its group.
+        // A worker's turn: which worker, and its place in its group.
         match &req.content {
             VizierRequestContent::SubagentTask(brief) => {
                 span.record("vizier.subagent.id", brief.subagent_id.as_str());
@@ -755,6 +754,7 @@ impl VizierAgent {
         span
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn chat_turn(
         &self,
         req: VizierRequest,
@@ -775,7 +775,7 @@ impl VizierAgent {
 
         // A turn that was running when vizier went down carries on from its last step: the
         // request is the one already saved, and a call the stop cut off is sealed, never run
-        // again (`specs/023-persist-turn-activity`).
+        // again.
         let mut resume_steps: Option<Vec<SessionHistory>> = None;
         let mut resumed_request_uid: Option<String> = None;
         if turn.resumed
@@ -922,16 +922,16 @@ impl VizierAgent {
         // The project belongs to this turn only: resolved once, shared by the prompt prefix and
         // the workspace shell. Every non-project session resolves to `None`.
         let project = crate::projects::context::for_turn(&self.deps, &session, &req).await;
-        // The app of an app conversation this agent drives (spec 072), resolved once too.
+        // The app of an app conversation this agent drives, resolved once too.
         let app = crate::apps::turn_context(&self.deps, &session).await;
         if let Some(app) = &app {
             let span = tracing::Span::current();
             span.record("vizier.app.version", app.app.current_version);
         }
         // Whether anybody can answer this turn, decided from the request kind and the
-        // conversation before anything is offered (`specs/042-agent-asking-question` R2). It is
+        // conversation before anything is offered. It is
         // built before the client tools because naming them reads the turn's catalogue, and the
-        // catalogue is what the availability rule filters (R1).
+        // catalogue is what the availability rule filters.
         let mut ctx = ToolContext {
             direct_message: crate::agents::tools::DirectMessage::of(&req),
             loaded_images: Default::default(),
@@ -951,9 +951,9 @@ impl VizierAgent {
             app: app.clone(),
             detached: false,
             // A sub-agent turn a detached script started: a script it detaches records that
-            // script as its parent (spec 058).
+            // script as its parent.
             parent_detached_id: req.parent_detached_id.clone(),
-            // The agent's custom tools (spec 061): offered to every script this turn runs, with
+            // The agent's custom tools: offered to every script this turn runs, with
             // the category lines snapshotted now so `SANDBOX.md` stays the same for the turn.
             custom: crate::custom_tools::CustomTurn {
                 tools: Some(self.deps.custom_tools.clone()),
@@ -963,7 +963,7 @@ impl VizierAgent {
                 ..Default::default()
             },
         };
-        // What the gateway checks a person's custom tool edit against (spec 061 R8), kept fresh
+        // What the gateway checks a person's custom tool edit against, kept fresh
         // off the turn's path.
         {
             let router = tools.router.clone();
@@ -976,7 +976,7 @@ impl VizierAgent {
         }
 
         // The tools the person's client declared for this turn, if its connection is still
-        // open now that the turn has started (specs/019-client-tools R4). They are named
+        // open now that the turn has started. They are named
         // against this snapshot's catalogue, and the client is told the names before the
         // model runs. Taken off the request so nothing downstream holds the connection.
         // The binding only names the connection; one that is not on this node, or has closed,
@@ -1045,7 +1045,7 @@ impl VizierAgent {
                 ) {
                     // The voice message and its transcript are ready now; whoever watches the
                     // session shouldn't wait for the turn to end to see them. A delivery that
-                    // woke the agent (spec 058) has no page that sent it, so it is pushed too,
+                    // woke the agent has no page that sent it, so it is pushed too,
                     // or its card would appear only on a reload.
                     crate::agents::steps::record_step(
                         &self.storage,
@@ -1073,8 +1073,8 @@ impl VizierAgent {
             tracing::warn!(agent_id = %session.0, "could not note a turn's request entry: {e}");
         }
 
-        if let VizierRequestContent::SilentRead(_) = req.content {
-            if initiative_factor > self.config.silent_read_initiative_chance {
+        if let VizierRequestContent::SilentRead(_) = req.content
+            && initiative_factor > self.config.silent_read_initiative_chance {
                 return Ok(VizierResponse {
                     timestamp: crate::time::now(),
                     content: VizierResponseContent::Empty,
@@ -1082,12 +1082,11 @@ impl VizierAgent {
                     ..Default::default()
                 });
             }
-        }
 
         let original_history_len = history.len();
 
         // An invoked skill: history keeps what the person typed (`/release-notes v1.2`), the
-        // model is sent only the input, with the skill itself in the context block (spec 021).
+        // model is sent only the input, with the skill itself in the context block.
         let mut message = match &invoked {
             Some(invoked) => {
                 let mut model_req = req.clone();
@@ -1134,7 +1133,7 @@ impl VizierAgent {
             mentions.as_deref(),
             spoken_note,
         );
-        // The woken framing (spec 067) rides the context block too: that block is a separate
+        // The woken framing rides the context block too: that block is a separate
         // part of the user message, so the request's own text stays exactly what the agent
         // wrote — which is what a script reads and what the offline harness parses.
         let context = match woken_note(&req.content) {
@@ -1190,7 +1189,7 @@ impl VizierAgent {
                 )
                 .await;
 
-                return Err(err.into());
+                return Err(err);
             }
         };
 
@@ -1453,6 +1452,7 @@ impl VizierAgent {
         parts
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn prompt_with(
         &self,
         model: &VizierModel,
@@ -1476,7 +1476,7 @@ impl VizierAgent {
         (anyhow::Error, Vec<Message>),
     > {
         // Every return but the answered one drops this, marking the turn's answered rounds as
-        // spent on a failed turn (spec 018 FR-004); an aborted task drops it too.
+        // spent on a failed turn; an aborted task drops it too.
         let guard = model.guard();
         let mut history = history.clone();
         let mut full_history = history.clone();
@@ -1558,7 +1558,7 @@ impl VizierAgent {
             let (completion, pruned) =
                 pruned_completion_request(&history, &message, &tools, wrapping_up);
             // The span ends with the last request's numbers: pruning is one-way, so that is
-            // the turn's state (spec 060 FR-017).
+            // the turn's state.
             tracing::Span::current()
                 .record("vizier.prune.outputs", pruned.pruned as u64)
                 .record("vizier.prune.tokens_removed", pruned.tokens_removed);
@@ -1663,7 +1663,7 @@ impl VizierAgent {
             let mut tool_responses: Vec<Message> = vec![];
             let mut pending_images: Vec<Part> = vec![];
             // Set when a script this round finished and a turn-ending function succeeded in
-            // it (spec 026): the round's results are the turn's last step.
+            // it: the round's results are the turn's last step.
             let mut round_ended_by: Option<String> = None;
             for (call_id, call_name, call_arguments) in tool_calls.iter().filter_map(|item| {
                 if let AssistantPart::ToolCall {
@@ -1693,7 +1693,7 @@ impl VizierAgent {
                 let mut ctx_clone = ctx.clone();
                 ctx_clone.deadline = Some(tokio::time::Instant::now() + *self.config.tools.timeout);
                 let traced_args = args.clone();
-                // What this call's media calls are recorded under (spec 065 R2, R10).
+                // What this call's media calls are recorded under.
                 let media = UsageScope::turn(Some(ctx.session.clone()), guard.turn(), turn_depth as u32)
                     .for_media(Some(call_id.to_string()));
                 let mut tool_res = match traced_tool_call(
@@ -1738,8 +1738,7 @@ impl VizierAgent {
                     for attachment in &tool_res.attachments {
                         if let Ok(content) =
                             self.transport.send_file_resolve(attachment.clone()).await
-                        {
-                            if let Ok(file_record) = self
+                            && let Ok(file_record) = self
                                 .transport
                                 .send_file_upload(attachment.filename.clone(), content)
                                 .await
@@ -1759,16 +1758,14 @@ impl VizierAgent {
                                     stored_files.push(saved.filename);
                                 }
                             }
-                        }
                     }
                     tool_res.attachments.clear();
-                    if !stored_files.is_empty() {
-                        if let VizierResponseContent::ToolResponse { response } =
+                    if !stored_files.is_empty()
+                        && let VizierResponseContent::ToolResponse { response } =
                             &mut tool_res.content
                         {
                             note_stored_files(response, &stored_files);
                         }
-                    }
                 }
 
                 if let VizierResponseContent::ToolResponse { response } = &tool_res.content
@@ -1778,7 +1775,7 @@ impl VizierAgent {
                 }
 
                 // A script that asked a question and then failed takes its questions with it: the
-                // set must not stay answerable for a call the agent was told failed (FR-010). The
+                // set must not stay answerable for a call the agent was told failed. The
                 // turn then continues with the script's error, which is why this runs here rather
                 // than in the tool.
                 if let VizierResponseContent::ToolResponse { response } = &tool_res.content
@@ -1796,7 +1793,7 @@ impl VizierAgent {
                     })?;
                 // Saved the moment it exists, so the trail shows the call finished even if
                 // the next one runs for minutes. The uid it is saved under goes on the
-                // message, as replay puts it there, so pruning names the same id (spec 060).
+                // message, as replay puts it there, so pruning names the same id.
                 if let Some(recorder) = steps.as_deref_mut() {
                     let uids = recorder
                         .record(&self.storage, &self.transport, &response_content)
@@ -1845,7 +1842,7 @@ impl VizierAgent {
             // after the round's results and before the next completion, as one user message.
             // The claim is the exactly-once guard: a waiting wake-up poke then finds nothing.
             //
-            // Messages the person sent while this round ran come right after it (spec 062), in
+            // Messages the person sent while this round ran come right after it, in
             // the same user message, so the model reads everything that arrived before its next
             // step. The delivery is saved first and the messages after it, which is the order a
             // replay rebuilds (`history_entries_to_messages`).
@@ -1951,8 +1948,8 @@ impl VizierAgent {
     }
 
 
-    /// Take a set away and tell whoever is watching, when the script that asked it failed
-    /// (`specs/042-agent-asking-question` FR-010). Best effort: a failure here is logged and
+    /// Take a set away and tell whoever is watching, when the script that asked it failed.
+    /// Best effort: a failure here is logged and
     /// changes nothing about the turn, which is already continuing with the script's error.
     async fn withdraw_question_set(&self, ctx: &ToolContext, set_id: &str) {
         use crate::storage::question::QuestionStorage;
@@ -1987,6 +1984,7 @@ impl VizierAgent {
     /// Called only where no tool call is waiting for its result, so the rebuilt history never
     /// starts a tool exchange halfway (#63). If the handover can't be generated the turn carries
     /// on with its full context and tries again after the next completion (#47).
+    #[allow(clippy::too_many_arguments)]
     async fn maybe_checkpoint(
         &self,
         model: &VizierModel,
@@ -2229,8 +2227,8 @@ impl VizierAgent {
             req = hooks.on_request(req).await?;
         }
 
-        // The only sessions this dream may read session files from or promote from
-        // (`specs/035-add-artifacts` R16): extraction's inner source, consolidation's list.
+        // The only sessions this dream may read session files from or promote from:
+        // extraction's inner source, consolidation's list.
         let dream_sources: Vec<VizierSession> = match &session.1 {
             crate::schema::VizierChannelId::Dream(
                 source,
@@ -2247,7 +2245,7 @@ impl VizierAgent {
             _ => vec![],
         };
 
-        // The cycle a dream-made custom tool is authored by (spec 061 R14).
+        // The cycle a dream-made custom tool is authored by.
         let dream_cycle = Some(
             req.metadata
                 .get("dream_cycle_id")
@@ -2282,7 +2280,7 @@ impl VizierAgent {
         };
 
         // Prepare system prompts (same as chat), listing only the categories the dream's scripts
-        // can reach. A dream never resolves project context (FR-014).
+        // can reach. A dream never resolves project context.
         let mut history = self
             .prepare_system_prompts(
                 &turn_categories(&snapshot.categories, &snapshot.router, &ctx),
@@ -2336,6 +2334,7 @@ impl VizierAgent {
         Ok(response)
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn dream_prompt(
         &self,
         snapshot: &VizierTools,
@@ -2495,8 +2494,7 @@ impl VizierAgent {
                         for attachment in &tool_res.attachments {
                             if let Ok(content) =
                                 self.transport.send_file_resolve(attachment.clone()).await
-                            {
-                                if let Ok(file_record) = self
+                                && let Ok(file_record) = self
                                     .transport
                                     .send_file_upload(attachment.filename.clone(), content)
                                     .await
@@ -2516,16 +2514,14 @@ impl VizierAgent {
                                         stored_files.push(saved.filename);
                                     }
                                 }
-                            }
                         }
                         tool_res.attachments.clear();
-                        if !stored_files.is_empty() {
-                            if let VizierResponseContent::ToolResponse { response } =
+                        if !stored_files.is_empty()
+                            && let VizierResponseContent::ToolResponse { response } =
                                 &mut tool_res.content
                             {
                                 note_stored_files(response, &stored_files);
                             }
-                        }
                     }
 
                     tool_responses.push(
@@ -2592,7 +2588,7 @@ impl VizierAgent {
     }
 }
 
-/// The checkpoint handover as a system message (`specs/033-btw-side-chat` research R6).
+/// The checkpoint handover as a system message.
 /// Extracted from `chat_turn` so the side chat replays it without the wording drifting;
 /// `chat_turn` and `VizierAgent::side_chat` share this one.
 fn checkpoint_context(handover: String) -> Message {
@@ -2644,7 +2640,7 @@ fn completion_request(
     request_from(messages_for_model(history), message, tools, answer_only)
 }
 
-/// [`completion_request`] with old tool outputs pruned from `history` (spec 060). The current
+/// [`completion_request`] with old tool outputs pruned from `history`. The current
 /// `message` is the newest round, never pruned, so it is not walked. Every turn that can reach
 /// `recall_history` uses this; the dream cycle, which cannot, uses [`completion_request`].
 fn pruned_completion_request(
@@ -2672,7 +2668,7 @@ fn request_from(
     }
 }
 
-/// The note a spoken turn is given (`specs/055-live-voice` FR-017).
+/// The note a spoken turn is given.
 ///
 /// FR-017 as decided on 2026-11-08: short by default, longer only when the question genuinely
 /// needs it, and **the agent decides** — there is no user-facing switch, mode or setting. The
@@ -2714,7 +2710,7 @@ fn text_of_last_reply(messages: &[Message]) -> String {
 
 /// The turn-ending function whose result closes `messages`, if their trailing tool results are
 /// a report of a script in which one succeeded. This is how a resumed turn knows its last
-/// round already ended it (spec 026).
+/// round already ended it.
 fn ending_tool_in(messages: &[Message]) -> Option<String> {
     messages
         .iter()
@@ -2839,7 +2835,7 @@ pub async fn generate_handover_with_model(
     reactions: Option<&str>,
     scope: &UsageScope,
 ) -> Result<Option<String>> {
-    // The pruned view (spec 060): compaction triggers on its size, so the full one may not
+    // The pruned view: compaction triggers on its size, so the full one may not
     // fit the window the handover runs in.
     let (mut summary_history, _) = prune_for_model(&messages_for_model(history));
 
@@ -3381,19 +3377,19 @@ struct PromptParts {
     owner: Option<String>,
     identity: String,
     project: Option<String>,
-    /// An app conversation's section (spec 072); `None` otherwise.
+    /// An app conversation's section; `None` otherwise.
     app: Option<String>,
     documents: Vec<String>,
-    /// A consultation's consulting agent, `(name, id)` (spec 064); `None` otherwise.
+    /// A consultation's consulting agent, `(name, id)`; `None` otherwise.
     consulting: Option<(String, String)>,
 }
 
 /// The system messages of a turn, in order. Pure, so both layouts are pinned by tests.
 ///
-/// A subagent worker (spec 059) is the same agent told it is a temporary worker for it: selected
+/// A subagent worker is the same agent told it is a temporary worker for it: selected
 /// on the session's channel, like the scheduled-run framing, never on the request kind. The
 /// conversational doctrine and the agent's own system prompt (its persona) are not a worker's,
-/// and its identity and owner are presented as its employer's (contracts/worker-turn.md).
+/// and its identity and owner are presented as its employer's.
 fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<String> {
     let PromptParts {
         name,
@@ -3429,7 +3425,7 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
     ];
     res.extend(owner);
     res.push(identity);
-    // After the identity block and before configured documents (FR-015/FR-016): project
+    // After the identity block and before configured documents: project
     // identity is stable across a project session's turns, and no other session kind gets it.
     res.extend(project);
     res.extend(app);
@@ -3442,7 +3438,7 @@ fn system_prompt_layout(parts: PromptParts, session: &VizierSession) -> Vec<Stri
     if session.is_trigger_run() {
         res.push(trigger_run_md());
     }
-    // A consultation (spec 064 D6): the consulted agent keeps its own layout, told last who is
+    // A consultation: the consulted agent keeps its own layout, told last who is
     // asking, so its cacheable prefix matches its other turns.
     if let (crate::schema::VizierChannelId::Consultation(_), Some((name, id))) =
         (&session.1, consulting)

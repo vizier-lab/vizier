@@ -1,11 +1,11 @@
-//! Client tools (`specs/019-client-tools`): tools a WebSocket client declares on a request,
+//! Client tools: tools a WebSocket client declares on a request,
 //! offered to that one turn's scripts and answered by the client that declared them.
 //!
 //! The declaration rides on the request ([`ClientBinding`], research R1), is resolved against
 //! the agent's catalogue at turn start ([`ClientTools::resolve`], R4) and reaches scripts
-//! through `ToolContext.client` rather than the router (R5). Each call is saved to history
+//! through `ToolContext.client` rather than the router. Each call is saved to history
 //! when it is made, its history uid being the call id, and goes straight to the declaring
-//! connection (R2, R7).
+//! connection.
 
 use std::{sync::Arc, time::Duration};
 
@@ -29,7 +29,7 @@ use crate::{
 
 pub mod connection;
 
-/// The person's client tools as a per-turn source (`specs/061-agent-custom-tools` R1): offered
+/// The person's client tools as a per-turn source: offered
 /// only while `ToolContext.client` is set, answered by the declaring connection.
 pub struct ClientSource;
 
@@ -174,7 +174,7 @@ impl ClientConnections {
     }
 }
 
-/// One call as the protocol's `client_tool_call` frame carries it (§3).
+/// One call as the protocol's `client_tool_call` frame carries it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ClientCallFrame {
     pub call_id: String,
@@ -329,7 +329,7 @@ impl ClientTools {
             .map(|entry| &entry.declaration)
     }
 
-    /// The `client_tools_resolved` frame (§2).
+    /// The `client_tools_resolved` frame.
     pub fn resolved_frame(&self) -> serde_json::Value {
         let tools: Vec<serde_json::Value> = self
             .entries
@@ -354,7 +354,7 @@ impl ClientTools {
         self.connection.send(self.resolved_frame());
     }
 
-    /// Call `name` on the client and wait for its answer (research R7). A disconnect, a
+    /// Call `name` on the client and wait for its answer. A disconnect, a
     /// timeout or the client's own error comes back as `Err`, which a script can catch; if
     /// the call is dropped first (the turn aborted, the script's time ran out), it is
     /// recorded as cancelled and the client told.
@@ -473,7 +473,7 @@ impl ClientTools {
         pending.done = true;
 
         // A deferrable tool's call outlives the connection that should have answered it: it
-        // waits for a client to reconnect (research R18), and the script is told so.
+        // waits for a client to reconnect, and the script is told so.
         if outcome == ClientCallOutcome::Disconnected && entry.declaration.deferrable {
             self.defer(&call_id).await;
             let response = serde_json::json!({
@@ -550,7 +550,7 @@ impl ClientTools {
 /// waiting for an answer is never taken over.
 const CLAIM_TIMEOUT: chrono::Duration = chrono::Duration::seconds(120);
 
-/// Deliver one deferred call to `connection` and record its answer (research R18). Does
+/// Deliver one deferred call to `connection` and record its answer. Does
 /// nothing if another gateway is delivering it, or it is no longer a deferred call of
 /// `session`. A connection that closes before answering leaves it deferred for the next one.
 pub async fn deliver_deferred(
@@ -560,7 +560,7 @@ pub async fn deliver_deferred(
     connection: &ClientConnection,
     call_id: &str,
 ) {
-    // The claim is a lease on the stored row (`specs/048-agent-service-seam` research R7):
+    // The claim is a lease on the stored row:
     // one conditional update, so exactly one gateway's statement changes the row and
     // exactly one of them delivers the call.
     let claimant = connection.id.clone();
@@ -1146,7 +1146,7 @@ mod tests {
         ));
         assert_eq!(
             s.storage.deferred_client_calls(&session()).await.unwrap(),
-            [call_id.clone()]
+            std::slice::from_ref(&call_id)
         );
 
         // A connection that drops before answering leaves it deferred.
@@ -1280,7 +1280,7 @@ mod tests {
     }
 
     /// The 2 KB limit is on the author's own text: the notice vizier adds afterwards does not
-    /// make a description that just fit a refusal (spec 026 FR-009).
+    /// make a description that just fit a refusal.
     #[test]
     fn a_description_at_the_limit_is_accepted_and_still_gets_the_notice() {
         let tool = ClientToolDeclaration {
@@ -1288,7 +1288,7 @@ mod tests {
             ends_turn: true,
             ..declaration("render", Some("ui"))
         };
-        assert_eq!(declare::validate(&[tool.clone()], &[]), Ok(()));
+        assert_eq!(declare::validate(std::slice::from_ref(&tool), &[]), Ok(()));
         let s = setup(vec![tool], vec![]);
         let described = &s.tools.catalogue()[0].definition.description;
         assert!(described.len() > 2048);

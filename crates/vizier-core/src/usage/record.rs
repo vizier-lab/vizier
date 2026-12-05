@@ -1,5 +1,4 @@
-//! Writing usage records off the call's path, and the meter the media handles record through
-//! (`specs/065-media-usage-accounting/` research R1, R4).
+//! Writing usage records off the call's path, and the meter the media handles record through.
 
 use std::sync::Arc;
 
@@ -12,7 +11,7 @@ use crate::{
     storage::{VizierStorage, usage::UsageStorage},
 };
 
-/// Write `event` in a spawned task: a failure is logged and never reaches the call (FR-007).
+/// Write `event` in a spawned task: a failure is logged and never reaches the call.
 pub fn spawn_record(storage: Arc<VizierStorage>, event: UsageEvent) {
     // A record made while the runtime shuts down has nowhere to go; losing it is fine.
     let Ok(handle) = tokio::runtime::Handle::try_current() else {
@@ -26,7 +25,7 @@ pub fn spawn_record(storage: Arc<VizierStorage>, event: UsageEvent) {
     });
 }
 
-/// What a provider's response said it used (research R3). Every field is optional: a client that
+/// What a provider's response said it used. Every field is optional: a client that
 /// finds nothing leaves it unset and the meter measures instead.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Reported {
@@ -39,7 +38,7 @@ pub struct Reported {
 }
 
 impl Reported {
-    /// What an OpenAI-shaped response's `usage` object says (research R3): `prompt_tokens` or
+    /// What an OpenAI-shaped response's `usage` object says: `prompt_tokens` or
     /// `input_tokens` (embeddings, images, transcription), `output_tokens`, and a transcription's
     /// `seconds` (`type: duration`). Missing fields stay unset.
     pub fn from_openai_usage(body: &serde_json::Value) -> Self {
@@ -111,7 +110,7 @@ impl MediaMeter {
 }
 
 /// The record for one answered media request: reported figures win, measured ones fill the gaps,
-/// and `measured` says whether any gap was filled (research R4).
+/// and `measured` says whether any gap was filled.
 fn media_event(
     meter: &MediaMeter,
     scope: &UsageScope,
@@ -216,7 +215,7 @@ pub fn pcm_duration_ms(len: usize, rate: u32) -> u64 {
     len as u64 / 2 * 1000 / rate as u64
 }
 
-/// About four bytes a token, the estimate the prune rule uses too (spec 060).
+/// About four bytes a token, the estimate the prune rule uses too.
 pub fn estimate_tokens<S: AsRef<str>>(texts: &[S]) -> u64 {
     texts
         .iter()

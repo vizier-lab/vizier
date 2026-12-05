@@ -1,4 +1,4 @@
-//! Triggers for people (`specs/071-triggers/contracts/http-api.md`): create, read, change,
+//! Triggers for people: create, read, change,
 //! approve, delete, and read what happened. Authorization lives here (`triggers::access`), never in
 //! a handler.
 
@@ -36,7 +36,7 @@ pub struct TriggerResponse {
     /// The address a webhook receives requests at, relative to the server.
     pub address_path: Option<String>,
     /// A monitor's last check, last error and next check, so a quiet monitor is told apart from a
-    /// broken one (US5).
+    /// broken one.
     pub monitor: Option<MonitorHealth>,
     /// The newest run, if it ever ran.
     pub latest_run: Option<TriggerRun>,
@@ -67,7 +67,7 @@ pub struct MonitorHealth {
     pub failed_at: Option<chrono::DateTime<chrono::Local>>,
 }
 
-/// What creating a trigger, or replacing its secret, returns: the secret, this once (FR-020).
+/// What creating a trigger, or replacing its secret, returns: the secret, this once.
 #[derive(Debug, Serialize, Clone)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct CreatedTrigger {
@@ -213,7 +213,7 @@ async fn find(s: &Services, agent_id: &str, slug: &str) -> Result<Trigger, Servi
         .ok_or_else(|| ServiceError::NotFound(format!("trigger {slug} not found")))
 }
 
-/// A kind an addon contributed is usable only while the addon is on the agent (FR-005).
+/// A kind an addon contributed is usable only while the addon is on the agent.
 pub(crate) async fn addon_present(deps: &VizierDependencies, agent_id: &str, kind: &str) -> Result<(), ServiceError> {
     use crate::storage::integration::IntegrationStorage;
     let Some(addon) = deps.triggers.kinds.addon_of(kind) else {
@@ -269,7 +269,7 @@ pub(crate) fn check(kind: &dyn TriggerKind, trigger: &Trigger) -> Result<(), Ser
     Ok(())
 }
 
-/// A person saves triage only with a model (FR-042). One an agent made may wait for its model
+/// A person saves triage only with a model. One an agent made may wait for its model
 /// until it is approved.
 fn require_triage_model(trigger: &Trigger) -> Result<(), ServiceError> {
     if !trigger.awaiting_approval && trigger.triage.as_ref().is_some_and(|t| t.model().is_none()) {
@@ -458,13 +458,13 @@ pub async fn update(
         });
     }
     deps.storage.save_trigger(&trigger).await.map_err(internal)?;
-    // Editing or reactivating a monitor clears its failure (FR-029).
+    // Editing or reactivating a monitor clears its failure.
     crate::triggers::monitor::reset(deps, &trigger.id).await;
     crate::triggers::kick(deps, &trigger.id);
     Ok(respond_full(deps, trigger).await)
 }
 
-/// Run a monitor's check now and say what it returned, without firing or saving state (FR-035).
+/// Run a monitor's check now and say what it returned, without firing or saving state.
 /// The tool calls the script makes really happen.
 pub async fn test(
     s: &Services,
@@ -502,7 +502,7 @@ pub(crate) async fn test_trigger(
     Ok(outcome)
 }
 
-/// Approve a trigger an agent made (FR-036), choosing its triage model when it has triage. The
+/// Approve a trigger an agent made, choosing its triage model when it has triage. The
 /// agent never saw a webhook's secret, so the first approval of one it created sets a fresh secret
 /// and shows it to the person approving, this once. Approving a later change keeps the secret, so a
 /// webhook already wired up keeps working.

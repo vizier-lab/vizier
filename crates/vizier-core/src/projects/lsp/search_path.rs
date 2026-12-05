@@ -1,4 +1,4 @@
-//! Finding a server binary, and the environment it runs with (R4, R11).
+//! Finding a server binary, and the environment it runs with.
 //!
 //! A GUI app gets a minimal `PATH`, so a lookup that misses reads the login shell's `PATH` once
 //! and adds the usual tool folders. A lookup never searches the project folder: a binary a

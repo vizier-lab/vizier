@@ -1,4 +1,4 @@
-//! The workers a WebUI topic hired (spec 059 US7). Read-only: only the agent stops a worker in
+//! The workers a WebUI topic hired. Read-only: only the agent stops a worker in
 //! this feature. The rules live in `vizier_core::service::subagents`.
 
 use axum::{

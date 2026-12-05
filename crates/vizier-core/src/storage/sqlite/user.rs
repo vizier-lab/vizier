@@ -128,7 +128,7 @@ impl UserStorage for SqlStorage {
 
     async fn delete_user(&self, user_id: &str) -> Result<()> {
         let conn = self.conn.lock()?;
-        // One transaction (FR-045): the person's shares go, they leave other shares'
+        // One transaction: the person's shares go, they leave other shares'
         // audiences, and the account goes, or nothing changes.
         let tx = conn.unchecked_transaction()?;
         conn.execute(

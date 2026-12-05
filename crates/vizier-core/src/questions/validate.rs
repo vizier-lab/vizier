@@ -1,12 +1,12 @@
-//! The rules a set and an answer are checked against (FR-005, FR-012).
+//! The rules a set and an answer are checked against.
 //!
 //! One module because both sides of a round trip have to agree: the same limits decide what the
 //! agent may ask and what a person may submit, and a divergence is a set that can be shown but
 //! never answered.
 //!
 //! A refusal collects **every** problem rather than the first, because the agent gets one round to
-//! correct its call and a message naming one fault at a time would cost one round per fault
-//! (FR-005). Each problem names the question it belongs to and a stable `rule` key, so a surface
+//! correct its call and a message naming one fault at a time would cost one round per fault.
+//! Each problem names the question it belongs to and a stable `rule` key, so a surface
 //! can attach it to the field it came from and a test can assert on the rule rather than on prose.
 
 use crate::questions::limits;
@@ -62,7 +62,7 @@ impl std::fmt::Display for Problem {
     }
 }
 
-/// Every way this set is unusable, or `Ok` when it may be shown (FR-005).
+/// Every way this set is unusable, or `Ok` when it may be shown.
 pub fn validate_set(set: &QuestionSet) -> Result<(), Vec<Problem>> {
     let mut problems: Vec<Problem> = Vec::new();
 
@@ -130,7 +130,7 @@ pub fn validate_set(set: &QuestionSet) -> Result<(), Vec<Problem>> {
     }
 
     // The sum of limits that each hold on their own can still be more than a card, a history
-    // entry and a platform message can carry (FR-004).
+    // entry and a platform message can carry.
     if let Ok(encoded) = serde_json::to_vec(set)
         && encoded.len() > limits::MAX_SET_PAYLOAD_BYTES
     {
@@ -425,7 +425,7 @@ fn is_valid_id(id: &str) -> bool {
     chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
-/// Every way this answer is not acceptable for `set`, or `Ok` when it may be submitted (FR-012).
+/// Every way this answer is not acceptable for `set`, or `Ok` when it may be submitted.
 pub fn validate_answer(set: &QuestionSet, answers: &[Answer]) -> Result<(), Vec<Problem>> {
     let mut problems: Vec<Problem> = Vec::new();
     if let Ok(encoded) = serde_json::to_vec(answers)
@@ -700,7 +700,7 @@ mod tests {
     }
 
 
-    // ---- the set (FR-005) -------------------------------------------------------------
+    // ---- the set -------------------------------------------------------------
 
     /// A well-formed set is accepted; the happy path must not be made expensive by the rules.
     #[test]
@@ -715,7 +715,7 @@ mod tests {
     }
 
     /// Every problem is reported at once: the agent gets one round to fix the call, and a message
-    /// naming one fault at a time would cost a round per fault (FR-005).
+    /// naming one fault at a time would cost a round per fault.
     #[test]
     fn every_problem_is_reported_together() {
         let mut broken = choice("db", &["postgres", "postgres"]);
@@ -853,7 +853,7 @@ mod tests {
         );
     }
 
-    // ---- the answer (FR-012) ----------------------------------------------------------
+    // ---- the answer ----------------------------------------------------------
 
     /// A value that was never offered, too few selections, and a happy path, all against the
     /// same set so the rules cannot drift apart.
@@ -1012,7 +1012,7 @@ mod tests {
         );
     }
 
-    /// A choose-several answer: values distinct, inside the bounds, all offered (US2, T028).
+    /// A choose-several answer: values distinct, inside the bounds, all offered.
     #[test]
     fn a_choose_several_answer_is_checked_for_distinct_values_and_bounds() {
         let set = set_of(vec![multi("f", &["a", "b", "c"], Some(1), Some(2))]);

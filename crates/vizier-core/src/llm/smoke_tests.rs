@@ -1,4 +1,4 @@
-//! Live-provider smoke tests (T095): one text turn, one tool call and its result through
+//! Live-provider smoke tests: one text turn, one tool call and its result through
 //! `llm::build`, per dialect. `#[ignore]`d, and each skips itself when its key isn't set:
 //!
 //! ```sh
@@ -88,7 +88,7 @@ async fn smoke(id: &str, needs_key: bool, system: &str) -> Option<Vec<super::Usa
         })
         .collect();
     assert!(said.to_lowercase().contains("pong"), "{id}: unexpected reply {said:?}");
-    usages.push(text.usage.clone());
+    usages.push(text.usage);
 
     // 2. A tool call.
     let mut messages = vec![
@@ -113,7 +113,7 @@ async fn smoke(id: &str, needs_key: bool, system: &str) -> Option<Vec<super::Usa
         })
         .unwrap_or_else(|| panic!("{id}: no tool call in {:?}", call.content));
     assert_eq!(name, "get_weather");
-    usages.push(call.usage.clone());
+    usages.push(call.usage);
 
     // 3. Its result, answered in text.
     messages.push(Message::Assistant(call.content));
@@ -136,7 +136,7 @@ async fn smoke(id: &str, needs_key: bool, system: &str) -> Option<Vec<super::Usa
         })
         .collect();
     assert!(said.contains("21"), "{id}: the answer ignores the tool result: {said:?}");
-    usages.push(answer.usage.clone());
+    usages.push(answer.usage);
     eprintln!("{id}: ok, usage {usages:?}");
     Some(usages)
 }

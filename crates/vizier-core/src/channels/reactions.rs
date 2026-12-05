@@ -1,5 +1,4 @@
-//! The one ingest path for reactions, shared by every channel
-//! (`specs/013-reaction-awareness/research.md` Decision 6).
+//! The one ingest path for reactions, shared by every channel.
 //!
 //! A channel only translates its native event into a [`ReactionChange`] and filters out its
 //! own bots; resolving the target, checking it is an agent reply, storing the change and

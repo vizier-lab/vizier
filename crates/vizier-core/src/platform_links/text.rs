@@ -1,4 +1,4 @@
-//! Every reply the bots send for `/connect` (contracts/bot-connect.md).
+//! Every reply the bots send for `/connect`.
 
 use crate::{platform_links::connect::ConnectReply, schema::ChannelPlatform};
 

@@ -1,4 +1,4 @@
-//! The one seam a session reaches its speech providers through (`specs/055-live-voice` FR-036).
+//! The one seam a session reaches its speech providers through.
 //!
 //! One trait, so a session is written once and the tests fake one implementation instead of two
 //! providers. The cascade implementation is the only one that ships: recognise the clip, then
@@ -15,7 +15,7 @@ use crate::tts::VizierTts;
 /// What a session needs from speech: hear a clip, say a sentence.
 #[async_trait::async_trait]
 pub trait LiveVoiceEngines: Send + Sync {
-    /// The clip as text. An empty string is "nothing intelligible", not an error (FR-031).
+    /// The clip as text. An empty string is "nothing intelligible", not an error.
     async fn transcribe(&self, wav: &[u8], filename: &str, language: Option<&str>)
     -> Result<String>;
     /// The sentence as audio, in whatever container the provider returns.
@@ -61,7 +61,7 @@ impl LiveVoiceEngines for CascadeEngines {
         filename: &str,
         language: Option<&str>,
     ) -> Result<String> {
-        // The caller scopes the call to its conversation (spec 065 FR-008).
+        // The caller scopes the call to its conversation.
         let scope = crate::agents::agent::model::usage::media_scope();
         let text = self.stt.transcribe(wav, filename, language, &scope).await?;
         Ok(text.trim().to_string())

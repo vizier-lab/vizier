@@ -569,7 +569,7 @@ impl AppDatabase {
     }
 
     /// Apply the migrations of `all` not yet applied, in one open transaction, for the app
-    /// version `version`. `all` must start with every applied migration unchanged (FR-018a).
+    /// version `version`. `all` must start with every applied migration unchanged.
     pub fn begin_migration(
         &self,
         all: &[Migration],

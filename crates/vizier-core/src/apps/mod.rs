@@ -1,9 +1,9 @@
-//! Agent apps (`specs/072-agent-apps`): person-owned apps on the rail, driven by an agent the
+//! Agent apps: person-owned apps on the rail, driven by an agent the
 //! person chooses, each with its own page, data, functions, schedules and conversations.
 //!
 //! The data shapes ([`manifest`], [`turn`], [`events`], [`limits`]) are in every build, so no
 //! shared type changes shape with a flag. Everything that does something is behind `subapp`, and
-//! runs only when the host also sets [`crate::runtime::RuntimeOptions::apps`] (research D1).
+//! runs only when the host also sets [`crate::runtime::RuntimeOptions::apps`].
 
 pub mod events;
 pub mod limits;
@@ -64,8 +64,8 @@ pub(crate) async fn tick(deps: &VizierDependencies, now: crate::time::Timestamp)
     let _ = (deps, now);
 }
 
-/// Run one call of an app function that no turn makes, with the driver's running instance
-/// (research D6); refused where apps are off or the driver isn't running.
+/// Run one call of an app function that no turn makes, with the driver's running instance;
+/// refused where apps are off or the driver isn't running.
 pub(crate) async fn run_function(
     deps: &VizierDependencies,
     agent: Option<Arc<crate::agents::agent::VizierAgent>>,
@@ -108,8 +108,7 @@ pub async fn driven_by(deps: &VizierDependencies, agent_id: &str) -> Vec<crate::
     vec![]
 }
 
-/// The agent that drove `apps` was deleted: their open views and their owners are told
-/// (spec 072 Story 5).
+/// The agent that drove `apps` was deleted: their open views and their owners are told.
 pub async fn driver_lost(
     deps: &VizierDependencies,
     apps: Vec<crate::storage::app::AppRecord>,

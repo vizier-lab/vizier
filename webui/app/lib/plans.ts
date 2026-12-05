@@ -1,7 +1,7 @@
 import type { Turn } from '../api/frames'
 import { turnEvents } from './trail'
 
-/** A plan proposed by `propose_plan` in a Plan-mode project chat (spec 041 US2). */
+/** A plan proposed by `propose_plan` in a Plan-mode project chat. */
 export type Plan = {
     title: string
     summary?: string

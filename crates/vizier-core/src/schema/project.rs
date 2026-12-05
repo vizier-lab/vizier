@@ -1,4 +1,4 @@
-//! Projects (`specs/040-projects-mode/data-model.md`): a host folder mounted to exactly one
+//! Projects: a host folder mounted to exactly one
 //! agent, and the derived session row its sidebar lists.
 
 use std::path::PathBuf;
@@ -36,7 +36,7 @@ pub struct Project {
     /// The `user_id` of the person who opened it.
     pub owner_id: String,
     pub shell_enabled: bool,
-    /// Language servers for this project's chats (`specs/054-project-lsp`). Existing projects
+    /// Language servers for this project's chats. Existing projects
     /// read off; a newly opened one is on unless the request says otherwise.
     #[serde(default)]
     pub lsp_enabled: bool,
@@ -59,7 +59,7 @@ impl Project {
     }
 }
 
-/// What a project chat may do (`specs/041-project-coding-workspace` FR-009): Plan is read-only,
+/// What a project chat may do: Plan is read-only,
 /// Build may change files and, with the shell switch on, run commands. No row means `Plan`.
 #[derive(
     Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema,
@@ -141,7 +141,7 @@ impl From<&Worktree> for WorktreeRef {
     }
 }
 
-/// The project a subagent piece works in, copied from the launching turn (FR-007a). Set only
+/// The project a subagent piece works in, copied from the launching turn. Set only
 /// by `BackgroundJobs::dispatch_piece`, never by a client.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -169,7 +169,7 @@ pub struct ProjectSessionRow {
     pub worktree: Option<WorktreeRef>,
 }
 
-/// A person's choice of server for one language in one project (`data-model.md` §2).
+/// A person's choice of server for one language in one project.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ServerOverride {
@@ -203,7 +203,7 @@ pub struct LspCapacity {
     pub max: usize,
 }
 
-/// What the status strip and its popup show (`data-model.md` §6).
+/// What the status strip and its popup show.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct LspStatusSnapshot {

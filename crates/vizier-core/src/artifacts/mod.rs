@@ -1,4 +1,4 @@
-//! The artifact service (`specs/035-add-artifacts`): promote, replace, list, detail, delete,
+//! The artifact service: promote, replace, list, detail, delete,
 //! content and the one resolver that turns an artifact identity into bytes.
 //!
 //! Metadata, references and events go through [`crate::storage::artifact::ArtifactStorage`];
@@ -73,7 +73,7 @@ pub struct Artifacts {
     paths: ArtifactPaths,
     file_manager: FileManager,
     /// Serialises promote/replace/delete. Writes are rare; one lock avoids per-artifact
-    /// bookkeeping (contracts/artifact-storage.md §7).
+    /// bookkeeping.
     mutations: tokio::sync::Mutex<()>,
 }
 
@@ -350,8 +350,8 @@ impl Artifacts {
             }
         };
         for name in versions {
-            if name != current {
-                if let Err(e) = self.paths.delete_version(agent_id, artifact_id, &name).await {
+            if name != current
+                && let Err(e) = self.paths.delete_version(agent_id, artifact_id, &name).await {
                     tracing::warn!(
                         agent_id,
                         artifact_id,
@@ -359,7 +359,6 @@ impl Artifacts {
                         "failed to remove an old artifact version: {e}"
                     );
                 }
-            }
         }
     }
 

@@ -1,6 +1,6 @@
 //! Home's data (`specs/024-webui-rewrite/contracts/http-api.md` § Overview): the counts for the
 //! greeting and the "Last 24 hours" dot grid. Everything is limited to the agents the signed-in
-//! person can see. The old feed panel and its `/feed` endpoint are gone (spec 029); the inbox is
+//! person can see. The old feed panel and its `/feed` endpoint are gone; the inbox is
 //! `/api/v1/notifications`.
 
 use axum::{

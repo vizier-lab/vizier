@@ -1,5 +1,5 @@
-//! Which agents use a provider (FR-010b), whether a local or custom provider answers
-//! (FR-010c), and the one cheap call behind "Test connection".
+//! Which agents use a provider, whether a local or custom provider answers,
+//! and the one cheap call behind "Test connection".
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
@@ -168,7 +168,7 @@ pub struct TestResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub model: Option<String>,
     /// The marker of one billable inference call. Set only when the test really invoked a model —
-    /// the SSO test spends exactly one call (FR-012a, SC-018) — and never by a listing or a
+    /// the SSO test spends exactly one call — and never by a listing or a
     /// failure, which spend nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub billing: Option<String>,
@@ -248,14 +248,14 @@ pub async fn check(deps: &VizierDependencies, mut resolved: ResolvedModel) -> Te
         };
     }
     // The SSO provider's test is a real invoke (contract `media-and-test.md` §1, FR-012a),
-    // never the foundation-model listing (FR-012b): only an invoke proves the role may reach
+    // never the foundation-model listing: only an invoke proves the role may reach
     // *this* model or profile, which is the one thing the person is asking. `amazon-bedrock`'s
     // own behaviour (the listing below) is untouched.
     if resolved.provider == ProviderId::AMAZON_BEDROCK_SSO {
         return check_sso(deps, resolved).await;
     }
     // Bedrock verifies the key pair and region with a signed control-plane listing, which
-    // needs no model access and spends no tokens (research R8).
+    // needs no model access and spends no tokens.
     if resolved.dialect == DialectKind::Bedrock {
         let timeout = Duration::from_secs(15);
         return match tokio::time::timeout(
@@ -298,7 +298,7 @@ pub async fn check(deps: &VizierDependencies, mut resolved: ResolvedModel) -> Te
     }
 }
 
-/// The one refusal a test without a target gives, before any AWS request (SC-018).
+/// The one refusal a test without a target gives, before any AWS request.
 pub(crate) const NEEDS_MODEL: &str =
     "the test needs a model or inference profile to invoke; choose one first";
 
@@ -308,7 +308,7 @@ pub(crate) const NEEDS_MODEL: &str =
 async fn check_sso(deps: &VizierDependencies, resolved: ResolvedModel) -> TestResult {
     let target = resolved.model.clone();
     if target.trim().is_empty() {
-        // No target, no request: the answer is the refusal itself (SC-018).
+        // No target, no request: the answer is the refusal itself.
         return TestResult {
             ok: false,
             model: None,
@@ -458,14 +458,14 @@ pub async fn resolve_for_test(
     if *provider == ProviderId::AMAZON_BEDROCK_SSO {
         let merged = credentials.clone().unwrap_or_default();
         // The role credential is built from the values on the form laid over the saved row, so
-        // the test proves the connection the person is looking at (FR-012a). It reads the session
+        // the test proves the connection the person is looking at. It reads the session
         // store itself, so this hook needs no second lookup of its own.
         sso = Some(crate::llm::resolve::bedrock_credentials_from(
             deps, provider, &merged, None,
         )?);
         // An inference-profile ARN that is not saved yet is still the target of the test:
-        // `resolve_with` refuses an unknown ARN as a profile that is not on the connection
-        // (FR-030), which is the right answer for a turn and the wrong one here. The ARN is
+        // `resolve_with` refuses an unknown ARN as a profile that is not on the connection,
+        // which is the right answer for a turn and the wrong one here. The ARN is
         // invoked exactly as given, with the same credentials and with no entry's limits, so AWS
         // gets to answer 200, 403 or 404 — the answer the test exists to fetch.
         if let Ok(arn) = crate::llm::bedrock::parse_inference_profile_arn(model)
@@ -538,7 +538,7 @@ pub struct InUse {
 }
 
 /// The one `409` a provider delete and an inference-profile entry removal share: the agents
-/// that would lose `what`, and how to go on anyway (FR-029, FR-040). `data` carries the same
+/// that would lose `what`, and how to go on anyway. `data` carries the same
 /// [`InUse`] the WebUI already reads, so a caller's wire shape does not change.
 pub(crate) fn in_use_conflict(
     what: &str,
@@ -923,7 +923,7 @@ mod tests {
     }
 
     /// Nothing is saved yet, so this only succeeds because the role credential is built from the
-    /// values in the request body: the proof that `sso` is connected before a save (FR-012a).
+    /// values in the request body: the proof that `sso` is connected before a save.
     #[tokio::test]
     async fn the_pre_save_resolve_uses_the_credentials_in_the_body() {
         let (deps, _dir) = deps().await;

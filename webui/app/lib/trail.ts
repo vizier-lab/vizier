@@ -29,7 +29,7 @@ import { splitDelivery } from './subagents'
 // response.
 const REPORT_KEYS = ['ok', 'stdout', 'tool_calls', 'duration_ms'] as const
 
-/** The handle a detached `execute_python` returns in place of a report (spec 058), if it is one. */
+/** The handle a detached `execute_python` returns in place of a report, if it is one. */
 export function parseDetachedHandle(value: unknown): string | null {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
@@ -51,7 +51,7 @@ const asArgs = (value: unknown): Record<string, unknown> =>
 
 // The tools that launch a background job, and the job id their result quotes.
 // Keep `paralel_subtasks` so saved history still renders as a job launch.
-// `delegate_agent` is retired (spec 053) and stays so saved history keeps its job link (#82).
+// `delegate_agent` is retired and stays so saved history keeps its job link (#82).
 const JOB_LAUNCHING_TOOLS = new Set(['paralel_subtasks', 'background_subagents', 'delegate_agent'])
 const JOB_ID = /\bb-[0-9a-f]{6}\b/
 
@@ -102,7 +102,7 @@ function historyEvent(entry: ChatMessage): TrailEvent | null {
   return { kind: 'tool', id: entry.uid, name: call.name, args }
 }
 
-// The server's stop notices (contracts/websocket-and-replies.md §3).
+// The server's stop notices.
 const STOP_NOTICE = /^(Stopped|Interrupted):/
 
 /**
@@ -195,11 +195,11 @@ export function groupHistory(entries: ChatMessage[]): Turn[] {
 
     if (content.Request !== undefined) {
       // A detached script that finished while a turn ran is delivered at a round boundary
-      // (spec 058) and saved as a request, but it is a step of that turn, not a new one:
+      // and saved as a request, but it is a step of that turn, not a new one:
       // splitting there left the work before it with no reply and no place in the
       // conversation. Only a delivery that woke an idle agent starts a turn of its own.
       const delivered = content.Request.content
-      // A message the person sent while this turn ran, read at a round boundary (spec 062): it
+      // A message the person sent while this turn ran, read at a round boundary: it
       // splits the turn's trail, so the work before it and after it are two parts of one turn
       // with one reply. Only a chat splits; anything else read mid-turn stays out of the bubble.
       if (open && content.Request.mid_turn && 'chat' in delivered) {
@@ -253,14 +253,14 @@ export function groupHistory(entries: ChatMessage[]): Turn[] {
     }
 
     // A question set belongs to the reply it ended the turn with: the card is drawn in the turn's
-    // bubble, after the text the agent wrote beside it (spec 042).
+    // bubble, after the text the agent wrote beside it.
     if (content.QuestionSet) {
       if (!open) open = newTurn(entry.uid)
       open.questions.push(entry)
       continue
     }
 
-    // A page version belongs to the reply the turn ends with, like a question set (spec 063).
+    // A page version belongs to the reply the turn ends with, like a question set.
     if (content.UiPage) {
       if (!open) open = newTurn(entry.uid)
       open.pages.push(entry)
@@ -351,7 +351,7 @@ export function openTurn(turns: Turn[]): Turn | undefined {
  * twice (pushed, then read back) is shown once.
  */
 /**
- * Turns in the order their messages were sent (spec 055). The thread used to keep the order things
+ * Turns in the order their messages were sent. The thread used to keep the order things
  * arrived in, so a spoken message, stored only once it was recognised and its turn began, could land
  * below a reply sent after it. Each turn moves whole, with its trail and reply. A turn with no
  * message (a task, a dream) keeps its place after the turn before it. The sort is stable.
@@ -401,7 +401,7 @@ export function clientCallView(entry: ChatMessage): ClientCallView {
 
 // The live side of client tool calls. A call arrives as a frame and becomes the same
 // `ClientToolCall` entry history would hold, keyed by its call id, so `groupHistory` places
-// it in its turn exactly as it will after a reload (specs/019-client-tools R11).
+// it in its turn exactly as it will after a reload.
 
 /** Adds a streamed call as a history entry; a second copy of the same call is ignored. */
 export function appendClientCall(

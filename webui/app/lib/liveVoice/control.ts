@@ -1,10 +1,9 @@
 /**
- * The one live voice client per open conversation, and the seam the socket hands frames to
- * (`specs/055-live-voice`).
+ * The one live voice client per open conversation, and the seam the socket hands frames to.
  *
  * The socket belongs to the conversation store, and the controls belong to the composer; this
  * module is what connects them without either importing the other. One entry per (agent,
- * conversation), which is also what the server keys its registry on (FR-005).
+ * conversation), which is also what the server keys its registry on.
  */
 
 import { topicKey, useConnection } from '../../stores/connection'
@@ -34,8 +33,8 @@ export function bindLiveVoice(
 }
 
 /**
- * Leaving by any means — an unmount, a hidden page, a closed tab — ends the session through here
- * (T090, FR-028/FR-045). Two jobs, in this order: the client lets go of the microphone and the
+ * Leaving by any means — an unmount, a hidden page, a closed tab — ends the session through here.
+ * Two jobs, in this order: the client lets go of the microphone and the
  * audio context through its own one release path, and the entry goes, so a frame that was already
  * on the wire has nowhere to land.
  *
@@ -65,7 +64,7 @@ export function forwardLiveVoiceFrame(agentId: string, topicId: string, raw: unk
     return true
 }
 
-/** The socket dropped or came back: the session must say so rather than look live (FR-033). */
+/** The socket dropped or came back: the session must say so rather than look live. */
 export function forwardLiveVoiceState(
     agentId: string,
     topicId: string,
@@ -76,7 +75,7 @@ export function forwardLiveVoiceState(
 
 /**
  * Hand the socket's state to this conversation's call, for as long as the caller keeps the
- * subscription (FR-033).
+ * subscription.
  *
  * `forwardLiveVoiceState` existed and nobody called it: the transport does publish
  * `reconnecting`/`offline`/`open` into the connection store, but the call never listened, so
@@ -105,7 +104,7 @@ export function followLiveVoiceConnection(agentId: string, topicId: string): () 
     })
 }
 
-/** The person typed a message: the audio stops, the session stays live (FR-025). */
+/** The person typed a message: the audio stops, the session stays live. */
 export function forwardLiveVoiceTyped(agentId: string, topicId: string): void {
     entries.get(key(agentId, topicId))?.client.onTyped()
 }

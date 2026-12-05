@@ -2,13 +2,13 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// Where relational data and vectors live (spec 045). The connection URL itself is never part of
+/// Where relational data and vectors live. The connection URL itself is never part of
 /// the configuration: it is read from the environment variable `url_env` names, so it cannot end
 /// up in a config file, a `Debug` print or a CLI argument.
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum StorageConfig {
-    /// No longer a selectable runtime backend (research.md §10, FR-025) — this variant survives
+    /// No longer a selectable runtime backend — this variant survives
     /// only so an existing `.vizier.yaml`/`VIZIER_STORAGE=filesystem` from before this feature
     /// still parses, so `VizierDependencies::new` can detect it and run the one-time migration
     /// into sqlite. It is never used to construct a live storage backend; `--storage filesystem`
@@ -47,7 +47,7 @@ fn default_pool_size() -> u32 {
     8
 }
 
-/// Where file bytes live: uploads, artifacts and memory documents (spec 045). Credentials are
+/// Where file bytes live: uploads, artifacts and memory documents. Credentials are
 /// never part of the configuration (environment only, see `storage::blob::s3::S3Credentials`).
 #[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]

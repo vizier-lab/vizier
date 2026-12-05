@@ -1,4 +1,4 @@
-//! Integrations (specs/016-integrations-section, specs/017-agent-self-integrations): channel
+//! Integrations: channel
 //! connections, addon configurations and MCP servers. Each belongs to exactly one agent.
 
 use chrono::{DateTime, Local};
@@ -66,7 +66,7 @@ impl Integration {
         }
     }
 
-    /// Left over from 016's many-to-many attachments (FR-023): only all-agents managers may
+    /// Left over from 016's many-to-many attachments: only all-agents managers may
     /// change it, and agents never see it in their self-management tools.
     pub fn is_legacy(&self) -> bool {
         self.agents.len() != 1
@@ -118,7 +118,7 @@ impl IntegrationStatus {
     }
 }
 
-/// Published after an integration write commits (contracts/runtime.md). Carries no settings:
+/// Published after an integration write commits. Carries no settings:
 /// subscribers re-read storage. A self-management grant change publishes one with an empty
 /// `integration_id`, so the agent recomposes its tools like for any other change.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,7 +129,7 @@ pub struct IntegrationChanged {
     pub agents: Vec<AgentId>,
 }
 
-/// One integration family an agent may manage itself (research R1). A row means the switch is on.
+/// One integration family an agent may manage itself. A row means the switch is on.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct IntegrationGrant {
@@ -182,7 +182,7 @@ impl EventAction {
     }
 }
 
-/// One recorded change to an agent's integrations or grants (research R6). `fields` names the
+/// One recorded change to an agent's integrations or grants. `fields` names the
 /// settings that changed, never their values.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]

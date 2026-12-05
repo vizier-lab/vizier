@@ -128,6 +128,7 @@ impl Zone {
     }
 
     /// A zone by name, ignoring case; `None` text is the instance's zone.
+    #[allow(clippy::result_large_err)]
     fn named(text: Option<&str>) -> Result<Self, TimeResult> {
         let Some(text) = text.map(str::trim).filter(|t| !t.is_empty()) else {
             return Ok(Self::instance());

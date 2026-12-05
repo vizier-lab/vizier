@@ -1,4 +1,4 @@
-//! The conversation picker's list (spec 024, FR-018e). The rules live in
+//! The conversation picker's list. The rules live in
 //! `vizier_core::service::conversations`.
 
 use axum::{

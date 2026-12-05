@@ -24,15 +24,15 @@ pub const MAX_MIGRATIONS: usize = 500;
 /// The largest manifest JSON, in bytes.
 pub const MAX_MANIFEST_BYTES: usize = 256 * 1024;
 
-/// The largest app database file, in bytes (FR-019).
+/// The largest app database file, in bytes.
 pub const MAX_DATABASE_BYTES: u64 = 256 * 1024 * 1024;
-/// The most bytes of files one app keeps (FR-019).
+/// The most bytes of files one app keeps.
 pub const MAX_FILES_BYTES: u64 = 256 * 1024 * 1024;
 /// The largest single file an app takes.
 pub const MAX_APP_FILE_BYTES: u64 = 25 * 1024 * 1024;
 /// Messages an app's page may send to its chat in a minute.
 pub const PAGE_SENDS_PER_MINUTE: usize = 20;
-/// How soon after the person's press or key a page may send (FR-021a).
+/// How soon after the person's press or key a page may send.
 pub const GESTURE_WINDOW: Duration = Duration::from_secs(10);
 /// The longest message a page may send, in characters.
 pub const MAX_SEND_CHARS: usize = 4_000;

@@ -3,8 +3,8 @@ use crate::{
     storage::{platform_link::PlatformLink, user::UserProfile},
 };
 
-/// The owner as the agent knows them. Platform accounts appear only when the owner proved them
-/// (spec 069); ids typed by hand are never printed, so a stranger cannot pass as the owner.
+/// The owner as the agent knows them. Platform accounts appear only when the owner proved them;
+/// ids typed by hand are never printed, so a stranger cannot pass as the owner.
 pub fn owner_md(username: &str, profile: Option<&UserProfile>, links: &[PlatformLink]) -> String {
     let mut parts = vec![format!("vizier_username: {username:?}")];
 

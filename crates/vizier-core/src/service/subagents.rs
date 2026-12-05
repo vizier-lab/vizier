@@ -1,4 +1,4 @@
-//! The workers a WebUI topic hired, for people (spec 059 US7). Read-only: only the agent stops a
+//! The workers a WebUI topic hired, for people. Read-only: only the agent stops a
 //! worker in this feature. Authorization follows the detached-script routes: the hiring session
 //! is built from the caller's own username, and a worker is visible only when it was hired from
 //! that very session; any other id is a 404, so a caller cannot tell it exists.

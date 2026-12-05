@@ -115,7 +115,7 @@ fn untriaged(events: &[TriggerEvent]) -> Vec<Verdict> {
         .collect()
 }
 
-/// Why a trigger whose triage model is gone needs attention (FR-042).
+/// Why a trigger whose triage model is gone needs attention.
 const MODEL_GONE: &str = "its triage model is not available";
 
 /// Mark or unmark a trigger whose triage model cannot be used, telling the setter when it is
@@ -211,7 +211,7 @@ async fn judge(
 }
 
 /// Verdicts from the model's answer. Every event the answer does not judge, in a well-formed way,
-/// is important and not triaged (FR-045).
+/// is important and not triaged.
 pub(super) fn verdicts_from(answer: &str, events: &[TriggerEvent]) -> Vec<Verdict> {
     let parsed: Vec<Value> = answer
         .find('[')

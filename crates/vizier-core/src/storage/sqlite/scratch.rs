@@ -10,7 +10,7 @@ use crate::{
     },
 };
 
-/// `(agent_id, channel, topic)`, with a missing topic stored as `''` (research R2).
+/// `(agent_id, channel, topic)`, with a missing topic stored as `''`.
 fn key(session: &VizierSession) -> (&str, String, &str) {
     (
         &session.0,
@@ -29,7 +29,7 @@ fn names(conn: &Connection, session: &VizierSession) -> sql::Result<Vec<String>>
 }
 
 /// Write or append in one transaction, refusing before any change when a limit would be
-/// passed (research R3). An append extends the stored content in SQL, never reading it here.
+/// passed. An append extends the stored content in SQL, never reading it here.
 fn save(
     conn: &Connection,
     session: &VizierSession,

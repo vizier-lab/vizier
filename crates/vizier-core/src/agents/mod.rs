@@ -56,7 +56,7 @@ const RECOVERY_RETRY_MAX: Duration = Duration::from_secs(300);
 const VIEW_REFRESH: Duration = Duration::from_secs(5);
 
 /// How often the host republishes what its agents can call, inside the hour that view is good
-/// for, so an idle agent is still checked against an app's requirements (spec 072).
+/// for, so an idle agent is still checked against an app's requirements.
 const NAMES_REFRESH: Duration = Duration::from_millis(
     crate::agents::views::TOOL_NAMES_TTL_MS as u64 / 2,
 );
@@ -117,8 +117,8 @@ enum BuildKind {
 
 /// The agent host: it builds and runs **only** the agents it was told to hold.
 ///
-/// Which agents those are is placement's decision, not the host's
-/// (`specs/048-agent-service-seam` contracts/agent-host-placement.md). The host keeps the
+/// Which agents those are is placement's decision, not the host's.
+/// The host keeps the
 /// supervisors, the running instances, the builds and the resumption of pending turns.
 pub struct AgentHost {
     deps: VizierDependencies,
@@ -133,14 +133,14 @@ pub struct AgentHost {
     building: HashSet<AgentId>,
     /// The agents this host holds, and the subscription that carries their commands. A
     /// command reaches exactly one handler because only the owner subscribes to
-    /// `agent.{id}.cmd` (`specs/048-agent-service-seam` contracts/agents-client.md, rule 2).
+    /// `agent.{id}.cmd`.
     scoped: HashMap<AgentId, JoinHandle<()>>,
     /// Where the scoped subscriptions hand the commands they read.
     scoped_tx: mpsc::UnboundedSender<AgentCommand>,
     /// The commands the scoped subscriptions read, handled on the command loop like the
     /// fleet-wide ones.
     scoped_rx: mpsc::UnboundedReceiver<AgentCommand>,
-    /// The node this host claims its agents under (`specs/057-fleet-row-ownership`).
+    /// The node this host claims its agents under.
     node: String,
     /// Where each agent's ownership watcher reports that a newer owner has taken it.
     lost_tx: mpsc::UnboundedSender<AgentId>,
@@ -252,7 +252,7 @@ impl AgentHost {
     }
 
     /// An incomplete recovery pass is repeated in the background with the supervisor's backoff,
-    /// until it is complete. A repeat does nothing twice (contracts/recovery.md).
+    /// until it is complete. A repeat does nothing twice.
     fn retry_recovery(&mut self, agent_id: &AgentId, fence: Fence) {
         let (deps, id) = (self.deps.clone(), agent_id.clone());
         let retry = tokio::spawn(async move {
@@ -367,8 +367,8 @@ impl AgentHost {
 
     pub async fn run(&mut self) -> Result<()> {
         let mut integration_changes = self.deps.transport.subscribe_integration_changes();
-        // A published view is good for ten seconds, so the host refreshes them before that
-        // (contracts/shared-state-views.md, rule 3). Without the refresh an idle agent's
+        // A published view is good for ten seconds, so the host refreshes them before that.
+        // Without the refresh an idle agent's
         // view would expire and the WebUI would show it as unknown.
         let mut refresh = tokio::time::interval(VIEW_REFRESH);
         refresh.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -672,13 +672,13 @@ impl AgentHost {
             return AgentCommandResult::Error(format!("failed to persist agent: {}", e));
         }
 
-        // A new agent's identity is seeded as the memory document `core/soul` when it starts
-        // (specs/043-unify-core-and-memory). Writing the legacy `agent_core` row here would
+        // A new agent's identity is seeded as the memory document `core/soul` when it starts.
+        // Writing the legacy `agent_core` row here would
         // give every new agent a "carried over from the identity record" provenance line
         // describing a record that never held anything of its own.
 
         // No addon is seeded here: a new agent starts with no integrations and the Office
-        // addon is installed from its Addons page like any other (specs/036-office-addon R12).
+        // addon is installed from its Addons page like any other.
 
         let recv = self.deps.transport.register_agent(agent_id.clone()).await;
         // The new agent is held from here on, so its own command subject is answered by
@@ -696,7 +696,7 @@ impl AgentHost {
         let summary = self.summary(&agent_id, &config).await;
         self.start(agent_id.clone(), config, recv, Some(built));
         // Reads the integrations left behind by an earlier agent of the same id: the process
-        // did not exist yet when any such change was announced (specs/036-office-addon R13).
+        // did not exist yet when any such change was announced.
         self.refresh_integrations(&agent_id);
         AgentCommandResult::Ok(summary)
     }
@@ -793,7 +793,7 @@ impl AgentHost {
             .await
             .unwrap_or_default();
         // Collect the transient files before the storage delete drops their rows, so their
-        // blobs can be removed afterwards (`specs/035-add-artifacts` R9).
+        // blobs can be removed afterwards.
         let files = self
             .deps
             .session_files
@@ -842,7 +842,7 @@ impl AgentHost {
             }
         }
 
-        // The apps it drives outlive it (spec 072): read them, and its name, while they are
+        // The apps it drives outlive it: read them, and its name, while they are
         // still its.
         let driven = crate::apps::driven_by(&self.deps, agent_id).await;
         let name = match self.deps.storage.get_agent(agent_id).await {
@@ -890,11 +890,10 @@ impl AgentHost {
         // accepted from old clients and no longer changes anything (#82).
         let _ = delete_workspace;
         let workspace = agent_workspace(&self.deps.config.workspace, agent_id);
-        if workspace.exists() {
-            if let Err(e) = std::fs::remove_dir_all(&workspace) {
+        if workspace.exists()
+            && let Err(e) = std::fs::remove_dir_all(&workspace) {
                 tracing::warn!("failed to delete workspace for '{}': {}", agent_id, e);
             }
-        }
 
         AgentCommandResult::Ok(AgentSummary {
             agent_id: agent_id.to_string(),

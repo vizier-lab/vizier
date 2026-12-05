@@ -17,7 +17,7 @@ use vizier_core::{
 
 // Deprecated: identity is the memory document `core/soul` (specs/043-unify-core-and-memory,
 // FR-034). Every operation here is a projection over that one document, so it cannot disagree
-// with the memory endpoints (FR-035). Removal is tracked in issue #82; it is deferred, not
+// with the memory endpoints. Removal is tracked in issue #82; it is deferred, not
 // cancelled.
 
 pub use vizier_core::service::core::{
@@ -38,7 +38,7 @@ fn services(state: &HTTPState) -> Services {
 }
 
 /// **Deprecated.** Read the identity document at `GET /agents/{agent_id}/memory/doc/core/soul`
-/// instead; this is a projection over that same document (specs/043-unify-core-and-memory).
+/// instead; this is a projection over that same document.
 #[utoipa::path(
     get,
     path = "/agents/{agent_id}/core",

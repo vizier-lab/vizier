@@ -1,5 +1,5 @@
 /**
- * The client side of a live voice session (`specs/055-live-voice` FR-006, FR-019, FR-020, FR-042).
+ * The client side of a live voice session.
  *
  * A small state machine plus the loop that feeds it: chunks out, frames in, states rendered. All
  * the DOM lives in `capture.ts` and `player.ts`, and both are injected, so every transition here is
@@ -41,7 +41,7 @@ export interface LiveVoiceView {
     transcript: string
     /** A failure or ending reason to show until dismissed. */
     notice: string | null
-    /** Whether the microphone is open, including an unfocused window (FR-038). */
+    /** Whether the microphone is open, including an unfocused window. */
     micOpen: boolean
 }
 
@@ -56,7 +56,7 @@ export interface LiveVoiceView {
  */
 export const CONNECTING_DEADLINE_MS = 30_000
 
-/** One utterance, as the thread draws it (spec 055). */
+/** One utterance, as the thread draws it. */
 export type UtteranceEvent =
     | { kind: 'heard'; id: string; filename: string; url: string }
     | { kind: 'transcribed'; id: string; text: string }
@@ -75,7 +75,7 @@ export interface LiveVoiceDeps {
     /** Render. Called on every change. */
     onView(view: LiveVoiceView): void
     /**
-     * What happened to one utterance, for the thread (spec 055): `heard` as soon as its recording
+     * What happened to one utterance, for the thread: `heard` as soon as its recording
      * is kept, then `transcribed` with the text, or `dropped` when nothing was sent.
      */
     onUtterance?(event: UtteranceEvent): void
@@ -97,7 +97,7 @@ export interface LiveVoiceDeps {
  * a transition that is not here is a bug, not a shortcut.
  */
 /**
- * How long a dropped session may stay `reconnecting` before it ends (FR-033).
+ * How long a dropped session may stay `reconnecting` before it ends.
  *
  * During the window the microphone stays open, because the session is still alive; past it the
  * session ends and everything is released, rather than hanging on a socket that never came back.
@@ -159,13 +159,13 @@ export class LiveVoiceClient {
     private utteranceId = 0
     private seq = 0
     private generation = 0
-    /** When this turn was accepted: the elapsed counter starts here, per turn (FR-042). */
+    /** When this turn was accepted: the elapsed counter starts here, per turn. */
     private thinkingStartedAt = 0
     /** When the session started, for the clock the row shows. */
     private startedAt = 0
     /**
-     * Whether a reply is audible. It raises the VAD's gate so the agent does not hear itself
-     * (FR-026), and its end is what the end of the utterance silences (C8): the reply keeps
+     * Whether a reply is audible. It raises the VAD's gate so the agent does not hear itself,
+     * and its end is what the end of the utterance silences (C8): the reply keeps
      * playing while the person speaks.
      */
     private replyAudible = false
@@ -191,7 +191,7 @@ export class LiveVoiceClient {
     /** The timer that ends a session whose socket never came back. */
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null
     /**
-     * The turn waiting for its first audible sample (T076). Set when the utterance closes and
+     * The turn waiting for its first audible sample. Set when the utterance closes and
      * cleared by the first segment that follows it, so a reply's second segment cannot overwrite
      * the sample its first one produced.
      */
@@ -223,7 +223,7 @@ export class LiveVoiceClient {
         this.released = false
         this.startedAt = this.now()
         this.view.elapsedMs = 0
-        // Nothing from the last visit is remembered (T063): an old reason, a stale transcript or a
+        // Nothing from the last visit is remembered: an old reason, a stale transcript or a
         // leftover notice would greet the person as if it were news about this session. The
         // transcript was named here but not cleared, so a new call opened showing what the previous
         // one heard (F4).
@@ -270,7 +270,7 @@ export class LiveVoiceClient {
         }
     }
 
-    /** The one interrupt control: stop the audio, tell the server, stay live (FR-020, SC-003). */
+    /** The one interrupt control: stop the audio, tell the server, stay live. */
     interrupt(reason: 'button' | 'typed' = 'button'): void {
         if (this.state === 'off' || this.state === 'ended' || this.state === 'failed') return
         this.stopAudio()
@@ -280,7 +280,7 @@ export class LiveVoiceClient {
 
     /** End the session and release the microphone. Safe to call twice. */
     stop(reason: 'pressed_again' | 'left_conversation' = 'pressed_again'): void {
-        // One ending, one frame. A hidden page and then an unmount both call this (T090); the
+        // One ending, one frame. A hidden page and then an unmount both call this; the
         // second call must not tell the server to end a session it already ended.
         if (this.state === 'off' || this.released) return
         this.deps.send(stopFrame())
@@ -342,7 +342,7 @@ export class LiveVoiceClient {
             case 'error':
                 this.view.notice = frame.message
                 // A recording that could not be understood, or whose recognition failed, was never
-                // sent: its bubble goes (FR-031).
+                // sent: its bubble goes.
                 if (this.lastHeard && (frame.kind === 'unintelligible' || frame.kind === 'provider_failed')) {
                     this.deps.onUtterance?.({ kind: 'dropped', id: this.lastHeard })
                 }
@@ -381,7 +381,7 @@ export class LiveVoiceClient {
         }
     }
 
-    /** The socket dropped: say reconnecting, stop the audio, keep the session (FR-033). */
+    /** The socket dropped: say reconnecting, stop the audio, keep the session. */
 
     onSocketState(state: 'open' | 'connecting' | 'reconnecting' | 'offline'): void {
         if (this.state === 'off' || this.state === 'ended' || this.state === 'failed') return
@@ -393,7 +393,7 @@ export class LiveVoiceClient {
                 this.mutedGeneration = -1
                 this.move('listening')
                 // An idempotent start re-binds the server's lane to this new socket, which is what
-                // keeps the session from going silent after a reconnect (T067). Nothing else is
+                // keeps the session from going silent after a reconnect. Nothing else is
                 // re-sent: an utterance that was open when the socket dropped is dropped with it,
                 // and a chunk or a `speech_start` from before the drop would be a duplicate the
                 // server has no way to place.
@@ -446,7 +446,7 @@ export class LiveVoiceClient {
         this.endIfStillDropped()
     }
 
-    /** The person typed a message: the audio stops, the session stays live (FR-025). */
+    /** The person typed a message: the audio stops, the session stays live. */
     onTyped(): void {
         if (this.state === 'speaking' || this.state === 'waiting') this.interrupt('typed')
     }
@@ -531,10 +531,10 @@ export class LiveVoiceClient {
             }
             // The end of the utterance is the interruption, and it has to be felt on this tick:
             // the audio stops locally *before* the frame leaves, so the person hears silence
-            // immediately rather than after a round trip (FR-019, SC-002). The server then
+            // immediately rather than after a round trip. The server then
             // cancels the turn and answers with the state word.
             //
-            // Both latency marks start here, and only here (T076): the utterance closing is the
+            // Both latency marks start here, and only here: the utterance closing is the
             // event SC-001 and SC-002 time from, not the server's answer arriving. When the
             // recorder is off this is one boolean read and no allocation.
             const marking = liveVoiceMetricsEnabled()
@@ -552,7 +552,7 @@ export class LiveVoiceClient {
     }
 
     /**
-     * The reply's first audible sample closes the turn's latency sample (T076, SC-001).
+     * The reply's first audible sample closes the turn's latency sample.
      *
      * The player says how long until this segment is heard; the wait since the utterance closed
      * comes from this client's clock. Adding them is the whole measurement — and the mark is
@@ -594,7 +594,7 @@ export class LiveVoiceClient {
         // The level is the microphone's, and the microphone is gone: `ended` must not leave the
         // bar standing at whatever the last window happened to be.
         this.view.level = 0
-        // The clock stops where it stood rather than snapping back to zero (T062): the row's time
+        // The clock stops where it stood rather than snapping back to zero: the row's time
         // is the record of the session that just ran, and `0:00` next to `Ended` says the opposite
         // of what happened. `startedAt = 0` is what stops it advancing; `start()` zeroes the value
         // for the next session, so a frozen number can never leak forward.
@@ -736,7 +736,7 @@ export class LiveVoiceClient {
     }
 }
 
-/** One wording per ending, so a person reads why rather than a code (SC-009). */
+/** One wording per ending, so a person reads why rather than a code. */
 /** A reason in a few words: the call row shows it beside Start again. */
 export function humanReason(reason: EndReason): string {
     switch (reason) {

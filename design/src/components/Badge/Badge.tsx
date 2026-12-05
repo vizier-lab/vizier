@@ -16,7 +16,7 @@ const TONES: Record<BadgeTone, string> = {
   retrying: "bg-retrying-bg text-retrying",
 };
 
-/** A small mono tag (D23): roles, tags and keywords, `built-in`, `granted`, versions. */
+/** A small mono tag: roles, tags and keywords, `built-in`, `granted`, versions. */
 export function Badge({ tone = "neutral", className, ...rest }: BadgeProps) {
   return (
     <span

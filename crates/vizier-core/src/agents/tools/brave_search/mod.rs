@@ -50,7 +50,7 @@ pub struct BraveSearch<T: SearchType> {
     api_key: String,
     safesearch: bool,
     /// Where an auth failure is recorded, so the addon's status shows it, and cleared on the
-    /// next success (research R9).
+    /// next success.
     health: Option<(IntegrationHealth, String)>,
 }
 
@@ -73,7 +73,7 @@ pub struct BraveSearchArgs {
     pub page: u32,
 }
 
-const SEARCH_URL: &'static str = r"https://api.search.brave.com/res/v1/web/search";
+const SEARCH_URL: &str = r"https://api.search.brave.com/res/v1/web/search";
 const PAGE_SIZE: u32 = 10;
 
 #[async_trait::async_trait]

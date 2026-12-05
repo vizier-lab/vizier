@@ -32,7 +32,7 @@ fn embed_catalogue_seed() {
         .unwrap_or_else(|e| panic!("cannot write {}: {e}", out.display()));
 }
 
-/// Validate the committed OpenRouter media seed (spec 028, research R8). It is embedded as-is by
+/// Validate the committed OpenRouter media seed. It is embedded as-is by
 /// `src/catalogue/seed.rs` (small enough not to gzip), so only its syntax is checked here: a
 /// malformed file should fail the build early, while a logically empty one is still tolerated
 /// at runtime.
@@ -48,7 +48,7 @@ fn validate_media_seed() {
     }
 }
 
-/// Validate the committed provider price lists (spec 068, `contracts/seeds.md`): embedded as-is
+/// Validate the committed provider price lists: embedded as-is
 /// by `src/catalogue/sources/{openrouter,venice}.rs`, so a malformed file fails the build here.
 fn validate_provider_lists() {
     for name in ["openrouter_models.json", "venice.json"] {

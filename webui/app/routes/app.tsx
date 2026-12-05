@@ -5,7 +5,7 @@ import { AppView } from '../screens/apps/AppView'
 import { useApps } from '../stores/apps'
 import { useCapabilities } from '../stores/capabilities'
 
-/** One of the person's apps, on one of its conversations (spec 072). */
+/** One of the person's apps, on one of its conversations. */
 export default function AppRoute() {
     const { appId = '', topicId } = useParams()
     const navigate = useNavigate()

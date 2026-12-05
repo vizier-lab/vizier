@@ -14,9 +14,9 @@ use crate::{
     schema::Trigger,
 };
 
-/// The largest body accepted (FR-022).
+/// The largest body accepted.
 pub const MAX_BODY_BYTES: usize = 256 * 1024;
-/// The default timestamp tolerance (FR-019).
+/// The default timestamp tolerance.
 pub const DEFAULT_TOLERANCE_SECS: i64 = 300;
 
 pub struct WebhookKind;

@@ -96,10 +96,10 @@ impl VizierScheduler {
     pub async fn run(&mut self) -> Result<()> {
         if self.gate.may_run() {
             self.recover().await;
-            // Trigger runs a resumed turn carries on, then whatever waits (spec 071 R3).
+            // Trigger runs a resumed turn carries on, then whatever waits.
             crate::triggers::resume(&self.deps).await;
         }
-        // Every monitor's checks (spec 071 research R10): one source, asking the same gate.
+        // Every monitor's checks: one source, asking the same gate.
         tokio::spawn(crate::triggers::monitor::run_source(self.deps.clone(), self.gate.clone()));
         let mut schedules: HashMap<(Timestamp, String), Task> = HashMap::new();
         let mut interval = tokio::time::interval(Duration::from_mins(1));
@@ -119,15 +119,15 @@ impl VizierScheduler {
                     if let Err(e) = self.tick_tasks(&mut schedules).await {
                         tracing::error!("Task scheduler error: {}", e);
                     }
-                    // Trigger events waiting for a window, and summaries due (spec 071).
+                    // Trigger events waiting for a window, and summaries due.
                     crate::triggers::tick(&self.deps).await;
                     // Dream cron scheduling
                     if let Err(e) = self.dream_scheduler.tick().await {
                         tracing::error!("Dream scheduler error: {}", e);
                     }
-                    // The apps' schedules (spec 072); each run is its own task.
+                    // The apps' schedules; each run is its own task.
                     crate::apps::tick(&self.deps, crate::time::now()).await;
-                    // Notification retention (spec 029): once a day from this tick.
+                    // Notification retention: once a day from this tick.
                     if crate::time::now() - last_purge >= chrono::Duration::days(1) {
                         last_purge = crate::time::now();
                         let cutoff = crate::time::now()
@@ -138,7 +138,7 @@ impl VizierScheduler {
                             Ok(purged) => tracing::info!("purged {} notification(s) past retention", purged),
                             Err(e) => tracing::warn!("failed to purge old notifications: {}", e),
                         }
-                        // Connect codes nobody redeemed (spec 069).
+                        // Connect codes nobody redeemed.
                         let now_ms = crate::time::now().timestamp_millis();
                         if let Err(e) = self.deps.storage.purge_expired_connect_codes(now_ms).await {
                             tracing::warn!("failed to purge expired connect codes: {}", e);
@@ -169,7 +169,7 @@ impl VizierScheduler {
     /// The same predicate `DreamScheduler` uses to recognise the end of a turn, and the one every
     /// other reader of a turn's frames uses (`VizierResponse::ends_turn`). It includes `Error`,
     /// because a turn that failed the way a scheduled task fails on an ended session is over: the
-    /// run closes on that frame instead of waiting for a channel that may never close (FR-017).
+    /// run closes on that frame instead of waiting for a channel that may never close.
     fn is_final_response(response: &VizierResponse) -> bool {
         response.ends_turn()
     }
@@ -183,8 +183,8 @@ impl VizierScheduler {
     /// restart. The row survives both, and the startup sweep is what keeps a row left open
     /// by a stopped process from blocking the task forever.
     ///
-    /// A run resumed after a restart keeps its `running` row until `recover` closes it
-    /// (`specs/023-persist-turn-activity`), so this is also what stops `tick_tasks` from
+    /// A run resumed after a restart keeps its `running` row until `recover` closes it,
+    /// so this is also what stops `tick_tasks` from
     /// firing a missed schedule on top of it: the task runs once, not twice.
     async fn is_running(&self, task: &Task) -> bool {
         match self

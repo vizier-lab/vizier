@@ -128,7 +128,7 @@ fn same_cost(a: &Cost, b: &Cost) -> bool {
         && close_opt(a.cache_write, b.cache_write)
 }
 
-/// Equal when every rate both have matches within 1e-9 (research R8): a source that lists
+/// Equal when every rate both have matches within 1e-9: a source that lists
 /// fewer rates does not disagree with one that lists more.
 impl PartialEq for Price {
     fn eq(&self, other: &Self) -> bool {
@@ -154,13 +154,13 @@ impl PartialEq for Price {
 /// What the aggregate says about one `(provider, model, kind)`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PriceAnswer {
-    /// `None`: unpriced, never 0 (FR-017).
+    /// `None`: unpriced, never 0.
     pub price: Option<Price>,
     /// A source id or a rule label (`local`, `subscription`, `borrowed`, `none`).
     pub source: SourceId,
     /// The provider a `borrowed` price came from.
     pub borrowed_from: Option<ProviderId>,
-    /// Up to three later sources whose price differs (FR-006).
+    /// Up to three later sources whose price differs.
     pub alternatives: Vec<(SourceId, Price)>,
 }
 

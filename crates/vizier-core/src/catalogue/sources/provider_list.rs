@@ -1,4 +1,4 @@
-//! A provider's own published price list as a catalogue source (spec 068): authoritative for
+//! A provider's own published price list as a catalogue source: authoritative for
 //! that one provider only (`Authority::Own`), with a build-time seed, a cached refresh in
 //! `catalogue_source_snapshot`, and the shared refresh policy. OpenRouter and Venice each supply
 //! only how to fetch their list and how to read it.
@@ -40,7 +40,7 @@ pub struct ProviderList {
 
 impl ProviderList {
     /// A list from its committed seed. A seed that does not parse (a build bug) logs and starts
-    /// empty; every other source still answers (FR-014).
+    /// empty; every other source still answers.
     pub fn new(
         id: SourceId,
         name: &'static str,

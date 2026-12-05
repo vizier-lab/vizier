@@ -133,8 +133,7 @@ impl Default for Entry {
 }
 
 /// At most one progress event per agent in this window: `download_file` reports per MiB, which
-/// is many a second on a fast link, and a person needs a few a second
-/// (`specs/051-realtime-notifications` research R6).
+/// is many a second on a fast link, and a person needs a few a second.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
 
 /// What the board has told the inbox stream, so progress can be throttled and a setup that
@@ -163,8 +162,7 @@ impl Feed {
 /// The board is also the **publisher** of the setup view: it owns the state, so it is the
 /// one place that writes a copy for the gateways that are not in this process
 /// (`specs/048-agent-service-seam` contracts/shared-state-views.md, "The setup board is
-/// the publisher"), and of the live events the inbox stream pushes
-/// (`specs/051-realtime-notifications`).
+/// the publisher"), and of the live events the inbox stream pushes.
 #[derive(Clone, Default)]
 pub struct SetupBoard {
     entries: Arc<RwLock<HashMap<String, Entry>>>,

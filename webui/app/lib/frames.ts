@@ -2,7 +2,7 @@
 // topic's page needs comes out of it, and nothing in it touches the network or the clock, so
 // it is unit-tested without a browser.
 //
-// The running trail is built from `history_entry` frames merged by uid (spec 023), never from
+// The running trail is built from `history_entry` frames merged by uid, never from
 // `thinking`/`tool_choice`: those only set the live label. That is what lets a page reopened
 // mid-turn, or a second tab, draw the same trail as the tab that sent the message.
 
@@ -38,12 +38,12 @@ export interface QueuedMessage {
     spoken?: boolean
     /** When it was sent, to pair it with the stored request that ends the wait. */
     sentAt?: string
-    /** Sent to run as a new turn (Ctrl/Cmd+Enter or `/queue`) rather than into the turn in progress (spec 062). */
+    /** Sent to run as a new turn (Ctrl/Cmd+Enter or `/queue`) rather than into the turn in progress. */
     queue?: boolean
 }
 
 /** The text the server stores for a message sent as typed: `/queue` is read as the queue flag and
- * removed on receipt (spec 062), so that is what a waiting row is matched against. */
+ * removed on receipt, so that is what a waiting row is matched against. */
 export function storedText(text: string): string {
     const match = /^\s*\/queue(?:@\S+)?(?:\s+([\s\S]*))?$/i.exec(text)
     return match ? (match[1] ?? '').trim() : text
@@ -69,7 +69,7 @@ export interface TopicState {
     queued: QueuedMessage[]
     /** Detached scripts of the topic by id; a final one stays for the panel's Done tab. */
     scripts: Record<string, DetachedScriptSnapshot>
-    /** Workers the topic hired, by id (spec 059); a final one stays for the panel. */
+    /** Workers the topic hired, by id; a final one stays for the panel. */
     workers: Record<string, SubagentSnapshot>
     /** Newest first. */
     files: SessionFileRecord[]
@@ -89,7 +89,7 @@ export interface TopicState {
     asks: Record<string, SensitiveAsk>
     /** The latest refusal of an answer to each question set, so its card names the question. */
     refusals: Record<string, QuestionRefusal>
-    /** Pages' state saved in another tab, by page id, newest seq kept (spec 063). */
+    /** Pages' state saved in another tab, by page id, newest seq kept. */
     pageStates: Record<string, { state: unknown; seq: number }>
 }
 
@@ -497,7 +497,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
             return {
                 ...state,
                 // The agent is working on it from here, as after a typed send: the activity trail,
-                // not the call row, says so (spec 055). A turn already running keeps its phase.
+                // not the call row, says so. A turn already running keeps its phase.
                 phase: state.phase === 'idle' ? 'thinking' : state.phase,
                 error: null,
                 entries: mergeEntries(state.entries, [entry]),

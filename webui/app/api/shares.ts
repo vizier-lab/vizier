@@ -28,7 +28,7 @@ export interface CreatedShare {
 
 export interface ShareListItem {
     share_id: string
-    /** Absent for a share the administrator is not in the audience of (FR-043): it cannot be opened either. */
+    /** Absent for a share the administrator is not in the audience of: it cannot be opened either. */
     title?: string
     agent_id: string
     agent_name: string
@@ -124,7 +124,7 @@ export const liveSharesOf = (items: ShareListItem[], agentId: string, topicId: s
 const PAGE = 100
 const MAX_PAGES = 5
 
-/** The person's live shares of this conversation, for the "this chat is shared" mark (FR-038). Reads the existing list, newest first, a few pages at most. */
+/** The person's live shares of this conversation, for the "this chat is shared" mark. Reads the existing list, newest first, a few pages at most. */
 export async function sharesOfConversation(agentId: string, topicId: string, signal?: AbortSignal): Promise<ShareListItem[]> {
     const found: ShareListItem[] = []
     let before: number | undefined

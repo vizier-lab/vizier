@@ -35,7 +35,7 @@ const SELECT_OPTIONS: usize = 25;
 const BUTTONS_PER_ROW: usize = 5;
 
 /// Escape what Discord would otherwise render as markup, so an answer or a prompt reads as the
-/// text it is (FR-059). Mentions are separately switched off on every message this posts.
+/// text it is. Mentions are separately switched off on every message this posts.
 pub fn plain(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -80,7 +80,7 @@ pub fn body(set: &QuestionSetRecord) -> String {
 
 /// The controls for a set, or `None` when Discord cannot hold it natively and it must be posted
 /// as the text form instead: too many questions for one message, an option list over 25, or a
-/// body over the message limit. Falling back loses nothing (FR-027, FR-029).
+/// body over the message limit. Falling back loses nothing.
 pub fn rows(set: &QuestionSetRecord) -> Option<Vec<Component>> {
     if set.set.questions.len() > QUESTION_ROWS || body(set).chars().count() > MESSAGE_LIMIT {
         return None;
@@ -163,7 +163,7 @@ pub fn rows(set: &QuestionSetRecord) -> Option<Vec<Component>> {
         };
         rows.push(row);
     }
-    // The set as a whole can always be dismissed (FR-014); a set of several questions is
+    // The set as a whole can always be dismissed; a set of several questions is
     // submitted when the person says so, not only when the last one is answered.
     let mut closing = Vec::new();
     if set.set.questions.len() > 1 {
@@ -310,7 +310,7 @@ impl QuestionSurface for DiscordQuestionSurface {
         let mentions = no_mentions();
         // The first message becomes the record; the others of a long text form are removed
         // components-wise and say they were answered. A press on any is impossible, not merely
-        // refused (FR-024).
+        // refused.
         for (position, control) in controls.messages.iter().enumerate() {
             let channel = Id::<ChannelMarker>::new_checked(control.chat_id.parse()?)
                 .ok_or_else(|| anyhow::anyhow!("bad channel id"))?;
@@ -445,7 +445,7 @@ mod tests {
         ids
     }
 
-    /// Every control id parses, carries the set's reference, and fits both platforms (FR-025).
+    /// Every control id parses, carries the set's reference, and fits both platforms.
     #[test]
     fn every_control_resolves_to_the_set_and_fits() {
         let set = record(vec![
@@ -528,7 +528,7 @@ mod tests {
             .all(|c| c.chars().count() <= MESSAGE_LIMIT));
     }
 
-    /// Answers are shown as text: markup is escaped and a mention cannot form (FR-059).
+    /// Answers are shown as text: markup is escaped and a mention cannot form.
     #[test]
     fn a_closed_record_shows_answers_as_plain_text() {
         let mut set = record(vec![question("a", QuestionType::Text, 0)]);

@@ -1,4 +1,4 @@
-//! Venice's own price list (spec 068, `contracts/seeds.md`): `GET /api/v1/models?type=text|
+//! Venice's own price list: `GET /api/v1/models?type=text|
 //! image|tts`, public. Authoritative for `venice` only. The list states no units; Venice's
 //! pricing page gives text per 1M tokens, images per image and speech per 1M characters, and the
 //! committed seed's `venice-sd35` ($0.01 an image) matches the figure spec 065 copied from it.

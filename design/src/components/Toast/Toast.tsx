@@ -34,7 +34,7 @@ const TONES: Record<ToastTone, { edge: string; title: string; icon: IconName; to
 };
 
 /**
- * A transient confirmation or failure, with a close button (D27).
+ * A transient confirmation or failure, with a close button.
  *
  * The toast carries its own entrance and exit, and `layout` so the ones below
  * it glide up when one is dismissed. Wrap the toasts in `Presence` so the

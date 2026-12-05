@@ -1,4 +1,4 @@
-//! The language-server host against the scriptable `fake_lsp` example (`specs/054-project-lsp`).
+//! The language-server host against the scriptable `fake_lsp` example.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};

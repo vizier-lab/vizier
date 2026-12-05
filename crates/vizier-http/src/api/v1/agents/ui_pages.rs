@@ -1,4 +1,4 @@
-//! Interactive pages of a WebUI topic (`specs/063-html-generative-ui` contracts/http.md).
+//! Interactive pages of a WebUI topic.
 //! Read-only: pages are made by the agent. The rules live in `vizier_core::service::ui_pages`.
 
 use axum::{
@@ -140,7 +140,7 @@ pub async fn get_ui_frame_ticket(
     }
 }
 
-/// A page frame (`specs/063-html-generative-ui` research R7a): public, because the ticket is the
+/// A page frame: public, because the ticket is the
 /// proof. The document is built here with the kit inlined and served with its own policy.
 #[utoipa::path(
     get,

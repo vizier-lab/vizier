@@ -1,4 +1,4 @@
-//! Who may use an app and who may drive it (`specs/072-agent-apps` FR-002, FR-025, FR-026):
+//! Who may use an app and who may drive it:
 //! an app is its owner's alone, and only an agent the owner may chat with drives it.
 
 use crate::{

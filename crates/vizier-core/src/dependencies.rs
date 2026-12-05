@@ -60,30 +60,30 @@ pub struct VizierDependencies {
     /// Where uploads and artifact versions live (`specs/045-pluggable-storage`
     /// contracts/blob-store.md).
     pub blobs: Arc<dyn crate::storage::blob::BlobStore>,
-    /// Permanent artifacts (`specs/035-add-artifacts`): metadata in SQLite, content in `blobs`,
+    /// Permanent artifacts: metadata in SQLite, content in `blobs`,
     /// and the one resolver for artifact attachment bytes.
     pub artifacts: Arc<crate::artifacts::Artifacts>,
     /// The transient session-file tier's one clear/delete service.
     pub session_files: Arc<crate::session_files::SessionFiles>,
-    /// Subagents as temporary workers (spec 059).
+    /// Subagents as temporary workers.
     pub subagents: crate::agents::subagents::Subagents,
-    /// Detached `execute_python` scripts (spec 058).
+    /// Detached `execute_python` scripts.
     pub detached: crate::agents::detached::DetachedScripts,
-    /// Agent custom tools (spec 061): the one write path for agents, dreams and people.
+    /// Agent custom tools: the one write path for agents, dreams and people.
     pub custom_tools: crate::custom_tools::CustomTools,
-    /// Interactive pages (spec 063): versions' HTML in `blobs`, metadata in storage.
+    /// Interactive pages: versions' HTML in `blobs`, metadata in storage.
     pub ui_pages: crate::ui_pages::UiPages,
-    /// Agent apps (spec 072), only when the host turned them on (the desktop app).
+    /// Agent apps, only when the host turned them on (the desktop app).
     #[cfg(feature = "subapp")]
     pub apps: Option<crate::apps::Apps>,
     /// Every background delivery source (detached scripts, subagent workers), claimed together
-    /// at the three delivery sites (spec 059 research D9).
+    /// at the three delivery sites.
     pub deliveries: crate::agents::delivery::Deliveries,
     /// The one HTTP client every model provider request goes through (`llm::http`).
     pub http: reqwest::Client,
-    /// The provider and model catalogue (spec 015).
+    /// The provider and model catalogue.
     pub catalogue: crate::catalogue::Catalogue,
-    /// Every integration kind (spec 016).
+    /// Every integration kind.
     pub integration_kinds: Arc<crate::integrations::IntegrationKinds>,
     /// Addon errors, written by addon tools and read for status.
     pub integration_health: crate::integrations::IntegrationHealth,
@@ -99,31 +99,31 @@ pub struct VizierDependencies {
     pub sso_failures: Arc<crate::llm::sso::SessionFailures>,
     /// Live agent setup/build progress (model downloads included), read by the WebUI.
     pub setup: crate::setup::SetupBoard,
-    /// The notification inbox (spec 029).
+    /// The notification inbox.
     pub notifications: crate::notifications::Notifications,
-    /// The side-chat rate limit (`specs/033-btw-side-chat` research R9): 5 asks per 60 s per
+    /// The side-chat rate limit: 5 asks per 60 s per
     /// platform identity, shared by the HTTP handler and the Discord/Telegram readers.
     pub side_chat_limits: Arc<crate::utils::rate_limit::RateLimiter>,
-    /// How often one platform account may ask for a connect code (spec 069).
+    /// How often one platform account may ask for a connect code.
     pub connect_issues: Arc<crate::utils::rate_limit::RateLimiter>,
     /// The stale-read guard for project coding tools (`specs/041-project-coding-workspace`
     /// R8): `(session slug, path) → sha256` of what the chat last read or wrote.
     pub project_ledger: Arc<crate::projects::ledger::ProjectReadLedger>,
-    /// Language servers for project chats (`specs/054-project-lsp`), one per (project, root,
+    /// Language servers for project chats, one per (project, root,
     /// language), started on first use and bounded by `lsp.max_servers`.
     pub lsp: crate::projects::lsp::LspHost,
-    /// Asking the person (`specs/042-agent-asking-question`): each channel's question surfaces and
+    /// Asking the person: each channel's question surfaces and
     /// the sensitive-input asks waiting on somebody. Process-wide, because a surface outlives a
     /// turn and an ask is answered by a socket that is not running one.
     pub questions: Arc<crate::questions::Questions>,
     /// The client sockets this process owns, by connection id (a request names one, never holds it).
     pub client_connections: crate::agents::client::ClientConnections,
-    /// Live voice calls (`specs/055-live-voice`), one per conversation; `VizierRuntime::start`
+    /// Live voice calls, one per conversation; `VizierRuntime::start`
     /// runs its idle sweeper.
     pub live_voice: Arc<crate::live_voice::LiveVoiceSessions>,
-    /// Triggers (`specs/071-triggers`): the kinds, and which triggers are being worked on.
+    /// Triggers: the kinds, and which triggers are being worked on.
     pub triggers: Arc<crate::triggers::TriggerHub>,
-    /// The one way the gateway side reaches an agent (`specs/048-agent-service-seam`).
+    /// The one way the gateway side reaches an agent.
     ///
     /// The service layer and the HTTP adapter call this instead of reading a running agent's
     /// memory. The local implementation reaches the agent manager over the bus; a networked
@@ -177,7 +177,7 @@ impl VizierDependencies {
 
         // The workspace key must exist and match before anything can write a secret. Loading it
         // here also means a missing/wrong/malformed key fails before the filesystem import adds
-        // any plaintext (specs/031-encrypt-agent-secrets contracts/migration.md §1).
+        // any plaintext.
         let cipher = crate::encryption::load_or_generate(
             &config.workspace,
             &sql.lock()?,
@@ -189,10 +189,10 @@ impl VizierDependencies {
 
         // Deployments that were previously on the `filesystem` backend keep their memories on
         // disk as flat files and every other entity as loose files too; both are folded into
-        // the sole sqlite backend by the two migrations below before anything else runs
-        // (contracts/migration.md). `StorageConfig::Filesystem` survives purely so an old
+        // the sole sqlite backend by the two migrations below before anything else runs.
+        // `StorageConfig::Filesystem` survives purely so an old
         // `.vizier.yaml`/env var naming it can still be parsed and detected here — it is never
-        // used to select a live backend (research.md §10, FR-025).
+        // used to select a live backend.
         if matches!(config.storage, StorageConfig::Filesystem) {
             tracing::warn!(
                 "the 'filesystem' storage backend is no longer supported at runtime; this deployment's data is being migrated into the embedded sqlite database. Update your config to sqlite (or drop --storage/VIZIER_STORAGE) going forward."
@@ -220,7 +220,7 @@ impl VizierDependencies {
         Self::warn_about_yaml_providers(&config, &catalogue);
 
         // One-time plaintext conversion, before the main storage exists. No agent, channel
-        // reader or scheduler can read a value mid-conversion (FR-017).
+        // reader or scheduler can read a value mid-conversion.
         if on_sqlite {
             Self::on_sqlite(&sql, |c| {
                 crate::encryption::migrate::migrate_secrets_to_encrypted(c, &cipher, &*secret_paths)
@@ -244,8 +244,7 @@ impl VizierDependencies {
         Self::migrate_task_requester(&sql).await?;
         Self::migrate_one_time_tasks_to_local(&storage).await?;
         // 040 stored project chats as `HTTP(user, "project__<id>")`; move every stored slug
-        // and serialised channel to the `Project` variant before agents start
-        // (`specs/041-project-coding-workspace` FR-015).
+        // and serialised channel to the `Project` variant before agents start.
         if on_sqlite {
             Self::on_sqlite(&sql, crate::projects::migrate::migrate_project_channels)?;
         }
@@ -274,15 +273,15 @@ impl VizierDependencies {
         // touches the network.
         catalogue
             .swap(crate::catalogue::cache::newest(&storage, (*catalogue.models_dev()).clone()).await);
-        // Every other source's stored snapshot, newer-only; then one merge (spec 068).
+        // Every other source's stored snapshot, newer-only; then one merge.
         catalogue.load_cached(&storage).await;
         // The cached OpenRouter media lists, also newer-only, and their stored last failures.
-        // Never touches the network (spec 028 FR-019/SC-011).
+        // Never touches the network.
         catalogue.load_media_cache(&storage).await;
 
         let storage = Arc::new(storage);
         // Artifacts and session files are constructed once; the file manager gets the artifact
-        // resolver installed after construction because the two cannot own each other (R3).
+        // resolver installed after construction because the two cannot own each other.
         let artifacts = Arc::new(crate::artifacts::Artifacts::new(
             storage.clone(),
             file_manager.clone(),
@@ -343,7 +342,7 @@ impl VizierDependencies {
         }
 
         // The seam reaches the agent manager over the bus, so the local path is the same
-        // path a networked implementation takes (research R2). Built before the transport
+        // path a networked implementation takes. Built before the transport
         // is moved into the struct.
         let agents: Arc<dyn crate::agents_client::AgentsClient> =
             Arc::new(crate::agents_client::LocalAgentsClient::new(transport.clone()));
@@ -413,14 +412,14 @@ impl VizierDependencies {
             )),
             agents,
         };
-        // Server changes reach the inbox stream (spec 054).
+        // Server changes reach the inbox stream.
         deps.lsp
             .set_listener(crate::projects::lsp::announce::listener(deps.transport.clone()));
         deps.seed_tool_addons().await;
         Ok(deps)
     }
 
-    /// Turn agent apps on (`specs/072-agent-apps` research D1): build the service and finish
+    /// Turn agent apps on: build the service and finish
     /// what the last process left. Called once at startup, only by an apps-enabled host.
     #[cfg(feature = "subapp")]
     pub async fn enable_apps(&mut self) -> Result<()> {
@@ -519,7 +518,7 @@ impl VizierDependencies {
     /// When complete usage accounting started, set once [`Self::migrate_reply_usage`] has finished.
     pub const USAGE_ACCOUNTING_SINCE: &'static str = "usage.accounting_since";
 
-    /// When media calls started being recorded (`specs/065-media-usage-accounting` R8). Set once,
+    /// When media calls started being recorded. Set once,
     /// at the first start with media accounting; days before it lack media spend (#82).
     pub const USAGE_MEDIA_ACCOUNTING_SINCE: &'static str = "usage.media_accounting_since";
 
@@ -538,7 +537,7 @@ impl VizierDependencies {
         }
     }
 
-    /// Spec 018 (research R6): copy the usage every saved reply recorded into `usage_event`, so
+    /// Spec 018: copy the usage every saved reply recorded into `usage_event`, so
     /// totals from before the upgrade are unchanged. Runs once; the state key it sets is also
     /// what tells the usage page where complete accounting starts.
     async fn migrate_reply_usage(storage: &VizierStorage, sql: &SqlStore) -> Result<()> {
@@ -659,7 +658,7 @@ impl VizierDependencies {
         }
     }
 
-    /// Part A (contracts/migration.md): every existing memory, regardless of source backend,
+    /// Part A: every existing memory, regardless of source backend,
     /// becomes a concept document in its owning agent's default bundle. Runs for every
     /// deployment (a fresh sqlite install with no legacy `memory` rows, or one already
     /// migrated, is a no-op).
@@ -903,7 +902,7 @@ impl VizierDependencies {
         Ok(())
     }
 
-    /// Set once every agent's memory has been moved from files into the database (spec 070).
+    /// Set once every agent's memory has been moved from files into the database.
     pub const MEMORY_IN_DATABASE: &'static str = "migration.memory_in_database_v1";
 
     /// Spec 070: memory moved from files (the workspace or the bucket) into the database. Every
@@ -1078,7 +1077,7 @@ impl VizierDependencies {
         }
     }
 
-    /// Part B (contracts/migration.md, FR-025): for a deployment that was on `--storage
+    /// Part B: for a deployment that was on `--storage
     /// filesystem`, copy every non-memory entity it holds into `SqlStorage` via each side's
     /// already-existing trait methods. A no-op for anything else.
     async fn migrate_filesystem_backend_to_sqlite(
@@ -1397,8 +1396,7 @@ impl VizierDependencies {
 
         Ok(())
     }
-    /// Every stored task's `user: "x"` becomes `requester: {"user": "x"}`
-    /// (`specs/011-task-completion-reports/data-model.md`).
+    /// Every stored task's `user: "x"` becomes `requester: {"user": "x"}`.
     ///
     /// This works on the raw `task.data` blob rather than through `TaskStorage`, because a
     /// row still carrying `user` no longer deserializes into `Task` at all — and
@@ -1412,7 +1410,7 @@ impl VizierDependencies {
     /// Set once every one-time task has been rewritten in local time.
     pub const ONE_TIME_TASK_LOCAL: &'static str = "migration.one_time_task_local_v1";
 
-    /// Set once every Workspace's data has been removed (spec 064).
+    /// Set once every Workspace's data has been removed.
     pub const WORKSPACES_DROPPED: &'static str = "migration.drop_workspaces_v1";
 
     /// The Workspace tables, children first.
@@ -1605,7 +1603,7 @@ impl VizierDependencies {
 }
 
 /// The usage event a saved reply carried, for [`VizierDependencies::migrate_reply_usage`]: its
-/// totals as one row, `legacy`, with no turn, round or served model (research R6).
+/// totals as one row, `legacy`, with no turn, round or served model.
 fn reply_usage_event(history: &SessionHistory) -> Option<crate::schema::usage::UsageEvent> {
     use crate::schema::{VizierResponseContent, metrics::TokenCounts};
 

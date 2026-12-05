@@ -19,13 +19,13 @@ use crate::{
     storage::VizierStorage,
 };
 
-/// How deep consultations may chain (FR-015): `1`, so an agent a person or a scheduled run is
+/// How deep consultations may chain: `1`, so an agent a person or a scheduled run is
 /// using may consult, and a consulted agent is offered only `ask_consulting_agent`. A constant,
 /// not a setting: nothing needs a longer chain yet. Raising it lets consulted agents consult
 /// further; the chain rule (`in_chain`) still refuses a loop.
 pub const MAX_CONSULTATION_DEPTH: usize = 1;
 
-/// Whether the consultation tools are offered in this turn (FR-011, FR-011a, FR-015, FR-016):
+/// Whether the consultation tools are offered in this turn:
 /// below [`MAX_CONSULTATION_DEPTH`], not inside a subagent worker, not in a dream, and not in a
 /// Discord or Telegram conversation or anything started from one (a detached script runs in its
 /// conversation's session, so the same test covers it).
@@ -44,7 +44,7 @@ fn may_consult_up_to(ctx: &ToolContext, max_depth: usize) -> bool {
         && ctx.session.1.platform().is_none()
 }
 
-/// Why a consultation was refused, as data the agent can act on (FR-009).
+/// Why a consultation was refused, as data the agent can act on.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
     /// No such agent, or the person may not use it: one answer for both.
@@ -105,7 +105,7 @@ impl Consulter {
     }
 }
 
-/// Whose access decides in this turn (D5): the person in a web or project chat; for a
+/// Whose access decides in this turn: the person in a web or project chat; for a
 /// consultation consulting further, the person the first one was made for; otherwise the
 /// consulting agent's owner.
 pub async fn consulter(
@@ -156,7 +156,7 @@ pub async fn consulter(
     }))
 }
 
-/// Whether `agent_id` may be consulted from this turn for `consulter` (FR-010, FR-015).
+/// Whether `agent_id` may be consulted from this turn for `consulter`.
 pub async fn consultable(
     storage: &VizierStorage,
     ctx: &ToolContext,
@@ -180,7 +180,7 @@ pub async fn consultable(
     })
 }
 
-/// Every agent this turn may consult for `consulter`, by id (FR-012): never the caller, never
+/// Every agent this turn may consult for `consulter`, by id: never the caller, never
 /// one in the chain.
 pub async fn consultable_agents(
     storage: &VizierStorage,

@@ -5,7 +5,7 @@ export type RadioProps = {
   label: ReactNode;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
 
-/** One of a few options shown together (D20). Group radios with the same `name`. */
+/** One of a few options shown together. Group radios with the same `name`. */
 export function Radio({ label, className, disabled, ...rest }: RadioProps) {
   return (
     <label className={cx("inline-flex items-center gap-8 type-ui text-fg", disabled && "opacity-40", className)}>

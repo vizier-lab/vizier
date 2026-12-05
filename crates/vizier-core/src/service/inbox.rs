@@ -1,4 +1,4 @@
-//! The inbox stream's decisions (`specs/051-realtime-notifications/contracts/inbox-stream.md`):
+//! The inbox stream's decisions:
 //! what a person is told when they connect, and which bus events they are told about.
 //!
 //! The stream is a thin adapter (WebSocket or desktop IPC); everything that decides who may
@@ -48,9 +48,9 @@ pub enum InboxFrame {
     SetupCleared { agent_id: String },
     /// What the client holds may be out of date: reload the first page and the counts.
     Resync,
-    /// One of the person's apps changed its driver or its tile's count (spec 072).
+    /// One of the person's apps changed its driver or its tile's count.
     App { event: crate::apps::events::AppEvent },
-    /// One project's language servers changed (`specs/054-project-lsp`).
+    /// One project's language servers changed.
     Lsp {
         project_id: String,
         snapshot: crate::schema::LspStatusSnapshot,
@@ -90,7 +90,7 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
     let mine = |user: &str| user == principal.user_id;
     match event {
         InboxEvent::Created { item, audience, source_session, author } => {
-            // An app's lost driver outlives its agent, for the app's owner (spec 072).
+            // An app's lost driver outlives its agent, for the app's owner.
             let outlives = item.category == crate::schema::NotificationCategory::AppDriverLost
                 && audience.is_some();
             let visible = (can_view(&item.agent_id) || outlives)

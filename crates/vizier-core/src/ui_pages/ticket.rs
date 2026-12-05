@@ -1,4 +1,4 @@
-//! Frame tickets (`specs/063-html-generative-ui` research R7a): a page frame is loaded from
+//! Frame tickets: a page frame is loaded from
 //! `/api/v1/ui-frames/{ticket}`, a URL that carries no credential of the person. The page's own
 //! script can read its URL, and `https` images give it a way out, so the URL must grant nothing
 //! beyond the one version it shows.

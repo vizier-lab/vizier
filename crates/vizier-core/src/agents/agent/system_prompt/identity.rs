@@ -1,18 +1,17 @@
 use crate::constant::CORE_MD;
 use crate::schema::{CORE_BUNDLE, SOUL_PATH};
 
-/// The identity section of the system prompt: the agent's own memory, addressed
-/// (specs/043-unify-core-and-memory, FR-006, FR-009).
+/// The identity section of the system prompt: the agent's own memory, addressed.
 ///
 /// Built from the document **alone**. No timestamp, no `updated_at`, no per-turn data — so the
 /// block is byte-identical across consecutive turns and the prompt prefix carrying it stays
-/// cacheable (FR-007, SC-002). That is the whole reason this is a pure function of the stored
+/// cacheable. That is the whole reason this is a pure function of the stored
 /// text rather than a method that could reach for anything else.
 ///
 /// `stored` is the document's content, or `None` when nothing is there. An absent or blank
 /// document renders the embedded template plus a note naming the address, never an empty
-/// block: an agent must never see a turn with no identity (FR-008, SC-003), and the note is
-/// how it learns it can write itself back (research Decision 10).
+/// block: an agent must never see a turn with no identity, and the note is
+/// how it learns it can write itself back.
 pub fn identity_md(stored: Option<&str>) -> String {
     let address = format!(r#"<memory bundle="{CORE_BUNDLE}" path="{SOUL_PATH}">"#);
 
@@ -73,7 +72,7 @@ mod tests {
 
     #[test]
     fn the_default_identity_still_names_the_address_it_can_be_written_to() {
-        // The discovery fix for the tool that used to be called `read_core` (FR-010).
+        // The discovery fix for the tool that used to be called `read_core`.
         let block = identity_md(None);
         assert!(block.contains("core/soul"));
         assert!(block.contains("memory_write"));

@@ -32,7 +32,7 @@ const SPOKEN: Record<StepState, string> = {
   error: "needs fixing",
 };
 
-/** One step of a Stepper (D9). Render inside an `<ol>`. */
+/** One step of a Stepper. Render inside an `<ol>`. */
 export function Step({ number, label, state = "upcoming", className, ...rest }: StepProps) {
   return (
     <li

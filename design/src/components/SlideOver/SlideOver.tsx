@@ -52,7 +52,7 @@ export function SlideOverPanel({ title, footer, onClose, children, titleId, side
 
 export type SlideOverProps = SlideOverPanelProps & { open: boolean };
 
-/** A side panel over the page, full height (D35), or a bottom sheet on a phone. Esc closes it; the panel slides with its scrim. */
+/** A side panel over the page, full height, or a bottom sheet on a phone. Esc closes it; the panel slides with its scrim. */
 export function SlideOver({ open, side = "right", onClose, ...panel }: SlideOverProps) {
   const titleId = useId();
   const { ref, onExitComplete } = useNativeDialog(open);

@@ -1,4 +1,4 @@
-//! Stale-owner tests (`specs/057-fleet-row-ownership` US2, SC-002): once B claims a scope, every
+//! Stale-owner tests: once B claims a scope, every
 //! fenced write of A is refused whole, and the same write by B succeeds. Each test runs on SQLite
 //! and, through `postgres_tests!`, on two pools sharing one PostgreSQL schema.
 
@@ -310,7 +310,7 @@ async fn stale_detached_script_write_refused() {
     assert_eq!(n.b.interrupt_running_scripts("x", None, None).await.unwrap().len(), 1);
 }
 
-/// A consultation of `y` by `x` (spec 064).
+/// A consultation of `y` by `x`.
 fn consultation(id: &str) -> crate::schema::Subagent {
     let mut row = worker(id);
     row.consultee_id = Some("y".into());
@@ -544,7 +544,7 @@ async fn unfenced_writer_unaffected() {
     assert!(id > 0);
 }
 
-/// PostgreSQL only: a claim waits for a fenced write in progress (research R2).
+/// PostgreSQL only: a claim waits for a fenced write in progress.
 #[test]
 fn claim_waits_for_inflight_write() {
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -762,7 +762,7 @@ async fn stale_ui_page_write_refused() {
     assert_eq!(n.b.sweep_pending_ui_verifications("x", 0).await.unwrap(), 0);
 }
 
-/// Triggers (`specs/071-triggers` T006): every write that advances events and runs is `control`'s.
+/// Triggers: every write that advances events and runs is `control`'s.
 #[tokio::test]
 async fn stale_trigger_write_refused() {
     use crate::schema::{EventStatus, OverlapPolicy, Requester, Trigger, TriggerRunState, WhenFull};

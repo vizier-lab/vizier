@@ -8,8 +8,8 @@ import { useNav } from '../../stores/nav'
 import { appDetail, useRailList } from './useRailList'
 
 /**
- * The phone's agent switcher (spec 056), a bottom sheet from the agent's name in the top bar: the
- * agents, then the person's apps (spec 072), each in the rail's order among them. Each agent row
+ * The phone's agent switcher, a bottom sheet from the agent's name in the top bar: the
+ * agents, then the person's apps, each in the rail's order among them. Each agent row
  * has its own details button, which opens that agent's details without switching the chat
  * first. Creating an agent is Home's job, not this.
  */

@@ -1,9 +1,9 @@
-//! Agent apps (`specs/072-agent-apps/data-model.md`): the app rows, their versions and
+//! Agent apps: the app rows, their versions and
 //! schedules. The page HTML and app files are in the blob store, and each app's own
 //! data is a separate SQLite file (`crate::apps::database`); neither is reached from here.
 //!
 //! Apps run only on the desktop, whose backend is always SQLite, so there is no PostgreSQL
-//! migration for these tables (research D3).
+//! migration for these tables.
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -30,7 +30,7 @@ pub struct AppRecord {
     pub last_topic: String,
     /// The count on the app's rail tile.
     pub badge: Option<i64>,
-    /// Whether the driver may change the app's definition (FR-017a).
+    /// Whether the driver may change the app's definition.
     pub locked: bool,
     pub locked_at: Option<i64>,
     /// Cached sizes, for limits and the owner's view.
@@ -42,7 +42,7 @@ pub struct AppRecord {
 }
 
 impl AppRecord {
-    /// An app with no saved version yet (research D14).
+    /// An app with no saved version yet.
     pub fn is_draft(&self) -> bool {
         self.current_version == 0
     }
@@ -56,7 +56,7 @@ pub struct AppVersionRecord {
     /// Hex sha256 of the page HTML, which names its blob.
     pub page_sha256: String,
     pub page_size: u64,
-    /// The manifest as JSON (`contracts/manifest.md`).
+    /// The manifest as JSON.
     pub manifest: String,
     pub base_version: Option<u32>,
     /// `driver:{agent_id}` or `page:{page_id}`.

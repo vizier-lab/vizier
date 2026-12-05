@@ -1,5 +1,4 @@
-//! T014, T015: the live voice frames, their contract shape, and the inbound guard
-//! (`specs/055-live-voice`).
+//! T014, T015: the live voice frames, their contract shape, and the inbound guard.
 //!
 //! What these tests can prove without a socket: the wire shape the client and the server agree on,
 //! and the sizes the inbound guard is written against. One case does need a connection, and has
@@ -37,7 +36,7 @@ fn a_control_frame_has_the_contract_shape() {
 }
 
 /// The too-short outcome is `submitted: false` with no text, which is what the client renders as
-/// "that was too short" rather than as a message (FR-024).
+/// "that was too short" rather than as a message.
 #[test]
 fn an_empty_transcript_is_the_too_short_outcome() {
     let frame = LiveVoiceControl::Transcript {
@@ -63,7 +62,7 @@ fn a_stall_frame_is_its_own_type() {
 }
 
 /// The two families cannot be mistaken for one another: a control frame does not parse as audio,
-/// which is what keeps `live_voice_speech` out of the broadcast at the type level (D9, D17).
+/// which is what keeps `live_voice_speech` out of the broadcast at the type level.
 #[test]
 fn audio_and_control_are_different_types() {
     let control = serde_json::to_value(LiveVoiceControl::Stall { dropped: 1 }).unwrap();
@@ -91,8 +90,8 @@ fn one_chunk_is_what_the_inbound_guard_is_written_against() {
 
     // The bound is one chunk plus half of another — "a little over one chunk", as T015 asks — and
     // it is deliberately not two chunks.
-    assert!(MAX_AUDIO_FRAME_BASE64 > CHUNK_BASE64);
-    assert!(MAX_AUDIO_FRAME_BASE64 < CHUNK_BASE64 * 2);
+    const { assert!(MAX_AUDIO_FRAME_BASE64 > CHUNK_BASE64) };
+    const { assert!(MAX_AUDIO_FRAME_BASE64 < CHUNK_BASE64 * 2) };
     assert_eq!(MAX_AUDIO_FRAME_BASE64, 6_402);
 
     // The guard compares the payload's length, so the edge cases are lengths rather than encodings
@@ -157,7 +156,7 @@ fn the_six_client_actions_are_recognised() {
 }
 
 /// The interrupt reason is part of the contract: the button and a typed message are different
-/// events even though they stop the same audio (FR-020, FR-025).
+/// events even though they stop the same audio.
 #[test]
 fn the_interrupt_reason_is_carried() {
     for (wire, expected) in [
@@ -175,7 +174,7 @@ fn the_interrupt_reason_is_carried() {
     }
 }
 
-/// T014 (FR-041): the one switch that is left — the agent's own `live_voice.enabled`, off by
+/// T014: the one switch that is left — the agent's own `live_voice.enabled`, off by
 /// default — is the one that has to hold. With it off, `live_voice_start` is ignored: no
 /// `live_voice` frame reaches the socket, and the connection keeps answering everything else.
 ///

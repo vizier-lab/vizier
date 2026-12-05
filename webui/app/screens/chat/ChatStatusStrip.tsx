@@ -41,9 +41,9 @@ import { ConfirmDialog } from '../shared/ConfirmDialog'
 type Props = {
   agentId: string
   topicId: string
-  /** The topic's detached scripts (spec 058). */
+  /** The topic's detached scripts. */
   scripts: DetachedScriptSnapshot[]
-  /** The workers the topic hired (spec 059): their own item and panel, apart from Background work. */
+  /** The workers the topic hired: their own item and panel, apart from Background work. */
   workers: SubagentSnapshot[]
   /** The agent's name, for "Waiting for <name>". */
   agentName: string
@@ -54,7 +54,7 @@ type Props = {
   onFilesCleared: () => void
   /** A project chat's uncommitted changes: the count joins the strip, and the item opens the changes dialog. */
   changes?: { count: number; open: () => void }
-  /** A project chat's language servers (spec 054): the item opens the panel. Other chats have none. */
+  /** A project chat's language servers: the item opens the panel. Other chats have none. */
   lsp?: { projectId: string; enabled: boolean }
   /** At the right end of the deck's header: the model picker. */
   trailing?: ReactNode
@@ -68,7 +68,7 @@ type Props = {
 /**
  * One detached script in the Background work panel: collapsed to a line, expanded to the
  * activity trail's run detail. The detail is read on first expand and again whenever a frame
- * says the script changed. No cancel control: only the agent cancels (spec 058).
+ * says the script changed. No cancel control: only the agent cancels.
  */
 function WorkEntry({
   agentId,
@@ -115,7 +115,7 @@ function WorkEntry({
 }
 
 /**
- * The chat's status strip (D62) on the composer's back panel: the counts of what the agent is
+ * The chat's status strip on the composer's back panel: the counts of what the agent is
  * still working on and what it left in the conversation. Each count grows the back panel into
  * its sheet, with the strip as the sheet's header; a project's changes open their own dialog.
  */
@@ -147,7 +147,7 @@ export function ChatStatusStrip({
 
   const running = scripts.filter((s) => s.state === 'running')
   const counts = workCounts(scripts)
-  // One list from the server: temporary workers and consultations of other agents (spec 064).
+  // One list from the server: temporary workers and consultations of other agents.
   const hired = useMemo(() => workers.filter((w) => !isConsultation(w)), [workers])
   const consulted = useMemo(() => workers.filter(isConsultation), [workers])
   const atWork = workerStrip(hired)

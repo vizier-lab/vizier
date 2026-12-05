@@ -1,4 +1,4 @@
-//! The artifact gallery (`specs/035-add-artifacts`, contracts/artifacts-api.md).
+//! The artifact gallery.
 //!
 //! Reads (list/detail/content/activity) need artifact **view**; delete needs **manage**. Both
 //! come from [`crate::artifacts::access`], on top of being able to see the agent.

@@ -85,7 +85,7 @@ type Props = {
 
 /**
  * The top of a conversation: its title opens the conversation picker, which also starts a fresh one.
- * On a phone (spec 056) the bar carries the agent, which switches agent from its name and opens its
+ * On a phone the bar carries the agent, which switches agent from its name and opens its
  * details from the side, and the conversation is a second row that opens the topics as a sheet.
  */
 export function ConversationHeader({

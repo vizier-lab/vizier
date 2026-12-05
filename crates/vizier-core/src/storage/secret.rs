@@ -1,4 +1,4 @@
-//! An agent's secret store (`specs/027-agent-secrets/data-model.md` §4–5): named values owned
+//! An agent's secret store: named values owned
 //! by exactly one agent, plus an append-only change log that never holds a value.
 //!
 //! `get_agent_secret` is the only method that returns a value. Everything a list or set call

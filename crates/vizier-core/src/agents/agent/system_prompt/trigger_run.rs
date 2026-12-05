@@ -1,4 +1,4 @@
-//! What the agent is told in a trigger run (`specs/071-triggers` FR-012).
+//! What the agent is told in a trigger run.
 //!
 //! Constant, like the scheduled-run framing: which trigger fired, who asked for it and the events
 //! themselves are in the request, so the prompt prefix stays reusable between runs. Selected on

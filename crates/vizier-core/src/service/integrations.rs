@@ -171,7 +171,7 @@ pub struct AgentRef {
     pub name: String,
 }
 
-/// The other agents a legacy integration (FR-023) is still linked to.
+/// The other agents a legacy integration is still linked to.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct LegacyLinked {
@@ -326,7 +326,7 @@ pub struct IntegrationRemoved {
     pub affected_agents: Vec<AgentId>,
 }
 
-/// Delete it, or unlink a legacy integration from this agent only (FR-023).
+/// Delete it, or unlink a legacy integration from this agent only.
 pub async fn remove(
     s: &Services,
     who: &Principal,

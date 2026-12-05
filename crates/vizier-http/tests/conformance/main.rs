@@ -1,4 +1,4 @@
-//! Parity between the network router and the desktop dispatcher, route by route (FR-009).
+//! Parity between the network router and the desktop dispatcher, route by route.
 //!
 //! Every vector is sent through both with the same person; the status and the JSON envelope
 //! must match. With `CONFORMANCE_RECORD=1` the responses are written to

@@ -96,7 +96,7 @@ const PROJECTS = [
   { name: "design", folder: "design", available: false, shell: false, sessions: [] },
 ];
 
-/** The Projects section a person sees above Sessions (spec 040): rows, folder, availability, sessions. */
+/** The Projects section a person sees above Sessions: rows, folder, availability, sessions. */
 function ProjectsAboveSessions() {
   return (
     <section aria-label="Projects" className="flex flex-col gap-8">

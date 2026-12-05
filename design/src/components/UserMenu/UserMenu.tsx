@@ -16,7 +16,7 @@ export type UserMenuProps = {
   onSignOut: () => void;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** The signed-in person at the foot of the sidebar, with sign out (D5). */
+/** The signed-in person at the foot of the sidebar, with sign out. */
 export function UserMenu({ name, role, avatarSrc, collapsed, onOpenProfile, onSignOut, className, ...rest }: UserMenuProps) {
   return (
     <div

@@ -11,7 +11,7 @@ import { toast } from '../stores/toasts'
 const FORM = 'function-edit'
 const NEW_CATEGORY = '__new__'
 
-/** A person's edit of a function (spec 061): saved as a new version they author. No sample run;
+/** A person's edit of a function: saved as a new version they author. No sample run;
  * every problem is reported at once. */
 export default function FunctionEditPage() {
     const { agentId = '', name: routeName = '' } = useParams()

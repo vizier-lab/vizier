@@ -1,12 +1,12 @@
 /**
- * Gapless playback of the reply's segments (`specs/055-live-voice` FR-022, SC-002).
+ * Gapless playback of the reply's segments.
  *
  * One `AudioContext`, one ordered queue, each buffer scheduled on the context clock so a segment
  * starts where the last ended. `stop()` closes every source in under 50 ms — that is the leg of
  * SC-002 the client owns, and it is why the audio stops before the server is told anything.
  */
 
-/** When a queued segment will be heard, from the moment it was handed over (T076, SC-001). */
+/** When a queued segment will be heard, from the moment it was handed over. */
 export interface Queued {
     /**
      * Milliseconds from this call until the first sample reaches the speaker: the wait for its

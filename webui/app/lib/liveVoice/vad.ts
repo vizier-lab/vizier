@@ -1,6 +1,5 @@
 /**
- * The energy gate that decides when the person started and stopped speaking
- * (`specs/055-live-voice` FR-009, FR-010, FR-026).
+ * The energy gate that decides when the person started and stopped speaking.
  *
  * No model, no wasm: a 20 ms window of RMS over an adaptive noise floor. It is enough to close an
  * utterance, and it is honest about what it cannot do — it has no notion of *who* is speaking, so
@@ -23,7 +22,7 @@ export const WINDOW_SAMPLES = 320
  */
 export const HANGOVER_MS = 1400
 /**
- * How much voice opens an utterance (spec 055). One loud 20 ms window used to be enough, so a click,
+ * How much voice opens an utterance. One loud 20 ms window used to be enough, so a click,
  * a cough or a tail of the reply from the speakers opened one; a word lasts longer than this.
  */
 export const ONSET_MS = 240
@@ -100,7 +99,7 @@ export class EnergyVad {
 
     /**
      * How long the current utterance has been voiced. A continuous state rather than a one-shot
-     * signal, which is what reply ducking (T047) reads: it needs to know the person is speaking
+     * signal, which is what reply ducking reads: it needs to know the person is speaking
      * *now*, not that they crossed a threshold once.
      */
     get voicedFor(): number {
@@ -118,7 +117,7 @@ export class EnergyVad {
 
     /**
      * Feed one 20 ms window. `replyAudible` raises the gate while the agent is talking, so its own
-     * voice from the speakers is not mistaken for the person's (FR-026, SC-008).
+     * voice from the speakers is not mistaken for the person's.
      */
     push(samples: Float32Array, replyAudible: boolean): VadDecision {
         const rms = rootMeanSquare(samples)

@@ -1,4 +1,4 @@
-//! Key resolution and validation (`contracts/encryption.md` §2, §5): the operator's environment
+//! Key resolution and validation: the operator's environment
 //! value, an explicit key file, or the generated `{workspace}/.runtime/encryption.key`.
 //!
 //! Every path fails closed. A missing explicit source is an error, never a reason to generate;

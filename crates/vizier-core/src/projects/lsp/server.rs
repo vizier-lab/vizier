@@ -1,7 +1,7 @@
 //! One language-server process: spawn, handshake, requests, progress, readiness and stop.
 //!
 //! Everything a server tells us arrives on one reader task. Requests are answered by id through a
-//! pending map, so a stuck server delays only the calls waiting on it (FR-036).
+//! pending map, so a stuck server delays only the calls waiting on it.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -23,7 +23,7 @@ use crate::agents::shell::process_tree;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a server may take to answer `initialize` (jdtls is slow).
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(120);
-/// Quiet time after the last progress before a server counts as ready (R8).
+/// Quiet time after the last progress before a server counts as ready.
 const QUIET: Duration = Duration::from_secs(1);
 const STDERR_CAP: usize = 8 * 1024;
 
@@ -129,7 +129,7 @@ impl Drop for InFlight<'_> {
     }
 }
 
-/// Does startup output say the program is not installed (R3)?
+/// Does startup output say the program is not installed?
 pub fn looks_not_installed(stderr: &str) -> bool {
     let lower = stderr.to_ascii_lowercase();
     [
@@ -425,7 +425,7 @@ impl Server {
                 };
                 if quiet {
                     // The state of the files when the server became ready, to tell later what a
-                    // command changed (R7).
+                    // command changed.
                     s.take_snapshot(&s.spec.root).await;
                     s.ready.send_replace(true);
                     s.changed();
@@ -435,7 +435,7 @@ impl Server {
         });
     }
 
-    /// Ready: initialised and quiet for a second (R8). One way: later indexing shows in
+    /// Ready: initialised and quiet for a second. One way: later indexing shows in
     /// [`Server::busy_detail`] but does not make a ready server starting again.
     pub fn is_ready(&self) -> bool {
         *self.ready.borrow()

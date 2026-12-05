@@ -10,5 +10,5 @@ conversation's last reply belong to this side chat. You can't use tools here —
 do something that needs one (searching memory, running code, reading files, contacting \
 anything), say you can't in a side chat and suggest asking in the conversation instead.";
 
-/// The reply when the model offered only a tool call (research R5).
+/// The reply when the model offered only a tool call.
 pub const SIDE_CHAT_NO_TOOLS: &str = "I can't use tools in a side chat. Ask me in the conversation if you'd like me to do that.";

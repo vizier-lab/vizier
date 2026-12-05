@@ -1,4 +1,4 @@
-//! An agent's secrets over HTTP (`specs/027-agent-secrets/contracts/http-api.md`): list, create
+//! An agent's secrets over HTTP: list, create
 //! or replace, delete, and the change log. Every read is a person managing the agent's store
 //! (`vizier_core::service::secrets`); no response carries a value — only the server-computed mask.
 

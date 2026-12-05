@@ -46,7 +46,7 @@ impl AskSensitiveInput {
     }
 }
 
-/// The description the agent reads (FR-040). It says where the value goes, that the agent will not
+/// The description the agent reads. It says where the value goes, that the agent will not
 /// see it, that the call does not end the turn, and — plainly — what the guarantee does not cover.
 fn description() -> String {
     format!(
@@ -90,13 +90,13 @@ impl VizierTool for AskSensitiveInput {
         "ask_sensitive_input".into()
     }
 
-    /// Never: the script waits for the value inside the same turn (FR-033).
+    /// Never: the script waits for the value inside the same turn.
     fn ends_turn() -> bool {
         false
     }
 
     /// Only where a masked input can be shown to the person: a WebUI topic or a project chat, in
-    /// a turn somebody is waiting on (FR-046, FR-055).
+    /// a turn somebody is waiting on.
     fn available(&self, ctx: &ToolContext) -> bool {
         ctx.interactive && ctx.session.1.web_user().is_some()
     }
@@ -225,8 +225,7 @@ mod tests {
         }
     }
 
-    /// What the agent reads has to say where the value goes and what the guarantee does not cover
-    /// (FR-040, FR-057, FR-058).
+    /// What the agent reads has to say where the value goes and what the guarantee does not cover.
     #[test]
     fn the_description_states_the_guarantee_and_its_limits() {
         let d = description();
@@ -244,12 +243,12 @@ mod tests {
             // the length limits
             &format!("{} to {} bytes", MIN_VALUE_BYTES, MAX_VALUE_BYTES),
             "`protected: false`",
-            // exact-string only, and what is outside it (FR-057)
+            // exact-string only, and what is outside it
             "exact-string only",
             "base64",
             "a hash",
             "a file, memory, a scratch file, an artifact, an outbound body",
-            // a person can still type it into a message (FR-058)
+            // a person can still type it into a message
             "ordinary message",
             "rather than in prose",
             // availability
@@ -270,7 +269,7 @@ mod tests {
         }
     }
 
-    /// It is a plain tool: the turn goes on while the person decides (FR-033).
+    /// It is a plain tool: the turn goes on while the person decides.
     #[test]
     fn the_call_does_not_end_the_turn_and_sits_beside_the_secret_tools() {
         assert!(!AskSensitiveInput::ends_turn());
@@ -278,8 +277,7 @@ mod tests {
         assert_eq!(AskSensitiveInput::name(), "ask_sensitive_input");
     }
 
-    /// Offered in the WebUI and in a project chat while somebody is waiting, and nowhere else
-    /// (FR-046, SC-017).
+    /// Offered in the WebUI and in a project chat while somebody is waiting, and nowhere else.
     #[test]
     fn it_is_offered_only_where_a_masked_input_can_be_shown() {
         let (tool, _dir) = tool();
@@ -297,8 +295,7 @@ mod tests {
         assert!(!tool.available(&ctx(VizierChannelId::Subagent, false)));
     }
 
-    /// A direct call where the tool is not offered says why and fails the call, not the turn
-    /// (FR-047).
+    /// A direct call where the tool is not offered says why and fails the call, not the turn.
     #[tokio::test]
     async fn a_call_where_it_is_not_offered_names_the_reason() {
         let (tool, _dir) = tool();

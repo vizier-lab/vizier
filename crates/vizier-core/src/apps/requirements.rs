@@ -1,4 +1,4 @@
-//! Whether an agent can drive all of an app (`specs/072-agent-apps` research D8, FR-023, FR-024):
+//! Whether an agent can drive all of an app:
 //! what the manifest's functions call plus what it declares, held against what the agent has.
 //! [`check`] is pure; [`facts`] gathers what it reads.
 
@@ -295,7 +295,7 @@ fn lacking(requirement: &Requirement, need: &Need, agent: &AgentFacts) -> Option
 }
 
 /// Hold `agent` against everything the app needs. Exact either way: nothing it has is reported
-/// missing, and nothing it lacks is left out (SC-005).
+/// missing, and nothing it lacks is left out.
 pub fn check(manifest: &Manifest, agent: &AgentFacts, names: &Names) -> Report {
     let mut met = vec![];
     let mut gaps = vec![];

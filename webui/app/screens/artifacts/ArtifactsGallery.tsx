@@ -153,7 +153,7 @@ export function ArtifactsGallery() {
         }
     }
 
-    // An entity wiki link lands here as `?artifact=<name>` (specs/066): open that artifact
+    // An entity wiki link lands here as `?artifact=<name>`: open that artifact
     // once the gallery has its list, looking it up by name when it is not on the first page.
     const [searchParams, setSearchParams] = useSearchParams()
     const deepLink = searchParams.get('artifact')

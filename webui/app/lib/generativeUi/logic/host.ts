@@ -1,5 +1,5 @@
 // The host side of the logic sandbox: one runner per interface, calls one at a time in order,
-// each held to 250 ms (contracts/logic-sandbox.md §3). The frame itself is behind `Transport`, so
+// each held to 250 ms. The frame itself is behind `Transport`, so
 // the queue and the limits are tested without a browser.
 import { RUNNER_DOCUMENT } from './runnerSource'
 

@@ -1,4 +1,4 @@
-// Connecting a Discord or Telegram account with a one-time code (spec 069). Pure: the screens
+// Connecting a Discord or Telegram account with a one-time code. Pure: the screens
 // are in `screens/settings/ConnectPanel.tsx` and `routes/connect.tsx`.
 import type { Platform } from '../api/endpoints/connections'
 import type { VizierRequestMessage } from '../api/frames'

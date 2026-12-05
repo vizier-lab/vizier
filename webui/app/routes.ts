@@ -20,7 +20,7 @@ export default [
             index('routes/home.tsx'),
             route('agents/new', 'routes/agent-new.tsx'),
 
-            // An agent app (spec 072), on one of its conversations.
+            // An agent app, on one of its conversations.
             route('apps/:appId', 'routes/app.tsx', { id: 'app-latest' }),
             route('apps/:appId/:topicId', 'routes/app.tsx', { id: 'app' }),
 
@@ -55,7 +55,7 @@ export default [
             route(':agentId/integrations/addons', 'routes/integrations-addons.tsx'),
             route(':agentId/integrations/mcp', 'routes/integrations-mcp.tsx'),
             route(':agentId/settings', 'routes/redirect-agent-settings.tsx'),
-            // The phone's way into an agent's pages (spec 056); a wide screen goes to config.
+            // The phone's way into an agent's pages; a wide screen goes to config.
             route(':agentId/details', 'routes/agent-details.tsx'),
 
             layout('layouts/SettingsLayout.tsx', [

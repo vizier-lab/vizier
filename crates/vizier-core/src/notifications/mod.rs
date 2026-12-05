@@ -1,7 +1,7 @@
-//! The notification inbox (`specs/029-webui-notifications/`). One creation path: every notable
+//! The notification inbox. One creation path: every notable
 //! event calls [`Notifications`] at the moment it completes, with a deterministic `event_key`
 //! so a retried transition stores nothing twice. Discord and Telegram activity creates no
-//! notification (`specs/051-realtime-notifications`).
+//! notification.
 //!
 //! Writing a notification is always best-effort: a failure is logged and never fails the task
 //! run, dream, background job, integration write or turn that caused it.
@@ -113,7 +113,7 @@ impl Notifications {
     // Sources
     // -----------------------------------------------------------------------------------------
 
-    /// A trigger run's reply, addressed to one person (`specs/071-triggers` FR-046). The reply
+    /// A trigger run's reply, addressed to one person. The reply
     /// itself is the excerpt; the run page holds the whole of it.
     #[allow(clippy::too_many_arguments)]
     pub async fn trigger_result(
@@ -143,7 +143,7 @@ impl Notifications {
         self.record(draft).await;
     }
 
-    /// A notice about a trigger itself, at most one per `key` (FR-047). The caller builds `key` so
+    /// A notice about a trigger itself, at most one per `key`. The caller builds `key` so
     /// a repeat within the same hour is the same row.
     #[allow(clippy::too_many_arguments)]
     pub async fn trigger_notice(
@@ -235,9 +235,9 @@ impl Notifications {
         .await;
     }
 
-    /// One notification per final, non-cancelled detached script (spec 058). Discord and
+    /// One notification per final, non-cancelled detached script. Discord and
     /// Telegram conversations get none, as for every agent-side event, and neither does a
-    /// consultation: its consulting agent is the one told (spec 064).
+    /// consultation: its consulting agent is the one told.
     pub async fn detached_finished(&self, script: &crate::schema::DetachedScript) {
         let origin = &script.session;
         if origin.1.platform().is_some()
@@ -327,7 +327,7 @@ impl Notifications {
     }
 
     /// Where a row about a conversation leads. One whose app was removed opens as an ordinary
-    /// chat with its agent (spec 072 FR-034).
+    /// chat with its agent.
     async fn href_of(&self, session: &VizierSession) -> String {
         // A conversation of a removed app, or of an agent that drives the app no longer, opens
         // in that agent's chat.
@@ -413,7 +413,7 @@ impl Notifications {
         self.record(row).await;
     }
 
-    /// A schedule of an app started failing: the owner is told once per episode (FR-031).
+    /// A schedule of an app started failing: the owner is told once per episode.
     pub async fn app_schedule_failed(
         &self,
         app: &crate::storage::app::AppRecord,
@@ -515,6 +515,24 @@ fn draft(
         excerpt: None,
         workspace_id: None,
         author: None,
+    }
+}
+
+/// The WebUI route of one conversation: a project chat opens its project route.
+fn conversation_href(session: &VizierSession) -> String {
+    // An app conversation opens in the app, on that conversation.
+    if let Some(app_id) = session.1.app_id() {
+        return match &session.2 {
+            Some(topic) => format!("/apps/{app_id}/{topic}"),
+            None => format!("/apps/{app_id}"),
+        };
+    }
+    match (&session.2, session.1.project_id()) {
+        (Some(topic), Some(project_id)) => {
+            format!("/{}/projects/{}/chat/{}", session.0, project_id, topic)
+        }
+        (Some(topic), None) => format!("/{}/chat/{}", session.0, topic),
+        (None, _) => text::chat_href(&session.0),
     }
 }
 
@@ -905,23 +923,5 @@ mod tests {
                 .unwrap(),
             1
         );
-    }
-}
-
-/// The WebUI route of one conversation: a project chat opens its project route.
-fn conversation_href(session: &VizierSession) -> String {
-    // An app conversation opens in the app, on that conversation (spec 072 FR-036).
-    if let Some(app_id) = session.1.app_id() {
-        return match &session.2 {
-            Some(topic) => format!("/apps/{app_id}/{topic}"),
-            None => format!("/apps/{app_id}"),
-        };
-    }
-    match (&session.2, session.1.project_id()) {
-        (Some(topic), Some(project_id)) => {
-            format!("/{}/projects/{}/chat/{}", session.0, project_id, topic)
-        }
-        (Some(topic), None) => format!("/{}/chat/{}", session.0, topic),
-        (None, _) => text::chat_href(&session.0),
     }
 }

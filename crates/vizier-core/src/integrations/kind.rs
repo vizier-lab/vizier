@@ -1,4 +1,4 @@
-//! The one trait every integration kind implements (research R4). Tool build, reader start,
+//! The one trait every integration kind implements. Tool build, reader start,
 //! redaction and the Addons catalogue all go through it; none of them branch on a kind id.
 
 use std::sync::Arc;
@@ -138,7 +138,7 @@ pub trait IntegrationKind: Send + Sync {
     /// The `integration.kind` value: `discord`, `telegram`, `brave_search`, `mcp`.
     fn id(&self) -> &'static str;
 
-    /// The trigger kinds this addon contributes (`specs/071-triggers` FR-004, FR-005), each named
+    /// The trigger kinds this addon contributes, each named
     /// `<addon id>_<name>`. Usable only on agents that have the addon. Default: none.
     fn trigger_kinds(&self) -> Vec<Arc<dyn crate::triggers::TriggerKind>> {
         vec![]
@@ -271,7 +271,7 @@ pub trait IntegrationKind: Send + Sync {
     }
 
     /// The names of one of this connection's conversations (a Discord channel id, a Telegram
-    /// chat id), looked up live on the platform for the usage page (spec 018). `None` for
+    /// chat id), looked up live on the platform for the usage page. `None` for
     /// kinds without conversations; the future yields `None` when the lookup fails.
     fn conversation_names(&self, _integration: &Integration, _chat_id: &str) -> Option<NamesFuture> {
         None

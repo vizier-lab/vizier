@@ -1,4 +1,4 @@
-// The tools an app's page answers (spec 072 Story 9): the driver calls one, the open page's
+// The tools an app's page answers: the driver calls one, the open page's
 // handler runs it. The frame says which names it handles; anything else is answered at once.
 
 import type { ClientToolDefinition } from '../clientTools'

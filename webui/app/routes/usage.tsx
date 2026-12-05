@@ -211,7 +211,7 @@ export default function Usage() {
                                 ? priceNote(model.price_source, { borrowedFrom: model.borrowed_from, alternatives: model.price_alternatives, sources: report.sources })
                                 : undefined
                             const title = model ? alternativesTitle(model.price_alternatives, report.sources) : undefined
-                            // A row's media amount in its own unit, beside its detail (spec 065).
+                            // A row's media amount in its own unit, beside its detail.
                             const second = [r.detail, model?.kind && model.kind !== 'text' ? KIND_LABEL[model.kind] : null, formatUnits(r.units), note]
                                 .filter(Boolean)
                                 .join(' · ')

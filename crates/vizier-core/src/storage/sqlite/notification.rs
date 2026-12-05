@@ -29,7 +29,7 @@ fn marks(agents: &[String]) -> String {
 
 /// Which rows an agent list admits, as a condition on the table named by `prefix` (`n.` or
 /// empty): those of the listed agents, and the ones that outlive their agent. A deleted driver's
-/// app (spec 072) still tells its owner, whom the row's audience limits it to.
+/// app still tells its owner, whom the row's audience limits it to.
 fn admitted(prefix: &str, agents: &[String]) -> String {
     let marks = if agents.is_empty() { "NULL".to_string() } else { marks(agents) };
     format!(

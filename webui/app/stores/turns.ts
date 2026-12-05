@@ -50,13 +50,13 @@ type TurnStore = {
         spoken?: boolean,
         mentions?: string[],
         modelOverride?: ModelOverride | null,
-        /** Run as a new turn after the one in progress instead of steering it (spec 062). */
+        /** Run as a new turn after the one in progress instead of steering it. */
         queue?: boolean
     ) => void
     sendAudio: (agentId: string, topicId: string, attachment: object, modelOverride?: ModelOverride | null) => void
     /** A person's turn from a client tool's drawing (`sourceCallId`) or from an agent page (`page`, spec 063). */
     clientEvent: (agentId: string, topicId: string, text: string, data?: unknown, sourceCallId?: string, page?: { page_id: string; version: number }) => void
-    /** Save an agent page's state (spec 063 FR-027): one value per page, shared by its versions. */
+    /** Save an agent page's state: one value per page, shared by its versions. */
     savePageState: (agentId: string, topicId: string, pageId: string, state: unknown) => void
     saveClientState: (agentId: string, topicId: string, callId: string, state: unknown) => void
     /** Submit (or dismiss) a question set the agent asked: one ordinary request, claimed once on the server. */
@@ -81,7 +81,7 @@ type TurnStore = {
 
 let nextId = 1
 
-/** The channel each open topic lives on: the WebUI's own, or `project__<id>` (spec 040). */
+/** The channel each open topic lives on: the WebUI's own, or `project__<id>`. */
 const channels = new Map<string, string>()
 
 const channelOf = (agentId: string, topicId: string) =>
@@ -99,7 +99,7 @@ const left = new Map<string, { queued: QueuedMessage[]; held: Set<string> }>()
 
 const leftKey = (key: string, channel: string) => `${channel}/${key}`
 
-/** The app a conversation belongs to, when it is an app's (spec 072). */
+/** The app a conversation belongs to, when it is an app's. */
 const appOf = (agentId: string, topicId: string) => {
     const channel = channelOf(agentId, topicId)
     return channel.startsWith(APP_PREFIX) ? channel.slice(APP_PREFIX.length) : null
@@ -279,12 +279,12 @@ export const useTurns = create<TurnStore>()((set, get) => {
                             saveState: (state) => get().saveClientState(agentId, topicId, call.call_id, state),
                         }).then((answer) => send({ client_tool_result: { call_id: call.call_id, ...answer } }))
                     }
-                    // A new page version to check off-screen (spec 063): the verifier runs it.
+                    // A new page version to check off-screen: the verifier runs it.
                     if (frame.kind === 'ui_verify') {
                         useUiVerify.getState().add({ ...frame, agentId, topicId, channel: channelOf(agentId, topicId) })
                         return
                     }
-                    // About the app itself, not this conversation (spec 072).
+                    // About the app itself, not this conversation.
                     if (frame.kind === 'app') {
                         useApps.getState().onEvent(frame.event)
                         return

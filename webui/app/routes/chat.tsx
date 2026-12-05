@@ -13,7 +13,7 @@ export default function Chat() {
     const { agentId = '', topicId, projectId } = useParams()
     const navigate = useNavigate()
     const userId = useSession((s) => s.user?.user_id)
-    // `?channel=app__<id>`: a conversation an app left with this agent (spec 072).
+    // `?channel=app__<id>`: a conversation an app left with this agent.
     const [search] = useSearchParams()
     const outside = projectId ? null : outsideApp(search)
 

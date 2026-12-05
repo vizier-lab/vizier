@@ -1,4 +1,4 @@
-//! An app's functions (`specs/072-agent-apps` research D6): saved scripts of the app that run
+//! An app's functions: saved scripts of the app that run
 //! with its driver's tools. A script in the app's chat calls them like any tool; the page and
 //! the app's schedules call them in the driver's host with no turn ([`call_in_host`]).
 
@@ -158,7 +158,7 @@ fn refused(status: &str, reason: impl Into<String>) -> AppCallOutcome {
 
 /// One call with no turn, in the host of the agent that drives the app: the page's, or a
 /// schedule's. Nothing is written to any conversation. The gateway has checked who may ask;
-/// this re-checks what only the host knows (contracts/agents-client.md).
+/// this re-checks what only the host knows.
 pub(crate) async fn call_in_host(agent: Arc<VizierAgent>, call: AppCall) -> AppCallOutcome {
     let deps = agent.dependencies();
     let Some(apps) = deps.apps.clone() else {
@@ -213,7 +213,7 @@ pub(crate) async fn call_in_host(agent: Arc<VizierAgent>, call: AppCall) -> AppC
     let timeout = agent
         .tool_timeout()
         .min(Duration::from_millis(call.deadline_ms.max(1)));
-    // Model calls the function's tools make are the app's usage (FR-035).
+    // Model calls the function's tools make are the app's usage.
     let turn = usage::TurnId::app_function();
     let scope = usage::UsageScope::turn(Some(session), &turn, 0);
     tracing::info!(agent_id = agent.agent_id(), app_id = %call.app_id, function = %function.name, "app function called");

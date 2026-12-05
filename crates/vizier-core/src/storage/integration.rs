@@ -11,7 +11,7 @@ use crate::{
 /// [`IntegrationConflict::code`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum IntegrationConflict {
-    /// Another connection of the same platform already uses this bot token (FR-009).
+    /// Another connection of the same platform already uses this bot token.
     TokenInUse { integration_id: String, name: String },
     /// The agent already has a connection for this platform.
     PlatformInUseOnAgent { integration_id: String, name: String },
@@ -87,7 +87,7 @@ pub trait IntegrationStorage {
     /// Records `event` for every agent it was linked to. Returns those agents.
     async fn delete_integration(&self, id: &str, event: &EventDraft) -> Result<Vec<AgentId>>;
 
-    /// Remove one agent's link to a legacy integration linked to several (FR-023). Refused
+    /// Remove one agent's link to a legacy integration linked to several. Refused
     /// for an integration linked to fewer than two agents: delete it instead.
     async fn unlink(&self, id: &str, agent_id: &str, event: &EventDraft) -> Result<Vec<AgentId>>;
 

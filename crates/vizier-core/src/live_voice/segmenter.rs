@@ -1,4 +1,4 @@
-//! Reply text into speakable segments (`specs/055-live-voice` T031, FR-013, FR-014).
+//! Reply text into speakable segments.
 //!
 //! The reply arrives whole (the engine does not stream tokens, `llm/sse.rs`), so the first segment
 //! is cut at the first sentence end after roughly [`FIRST_BOUNDARY_CHARS`] characters: that is what
@@ -22,7 +22,7 @@ pub const NOTICE: &str = "The details are on your screen.";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
     pub text: String,
-    /// The reply's last segment, so the client knows to return to `listening` (FR-015).
+    /// The reply's last segment, so the client knows to return to `listening`.
     pub last: bool,
 }
 
@@ -45,7 +45,7 @@ pub fn segment(text: &str) -> Vec<Segment> {
             continue;
         }
         // A segment never grows past the cap: the word that would overflow it starts the next
-        // one instead, so a cut always falls between words (FR-013).
+        // one instead, so a cut always falls between words.
         let grows = current.chars().count() + 1 + word.chars().count();
         if !current.is_empty() && grows > MAX_SEGMENT_CHARS {
             parts.push(std::mem::take(&mut current));
@@ -69,7 +69,7 @@ pub fn segment(text: &str) -> Vec<Segment> {
     }
 
     // One notice for the whole reply, not one per block: a voice that says "the details are on
-    // your screen" three times is worse than saying it once (FR-014).
+    // your screen" three times is worse than saying it once.
     if skipped {
         parts.push(NOTICE.to_string());
     }

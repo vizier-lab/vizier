@@ -145,7 +145,7 @@ pub struct ChangePasswordRequest {
 pub struct CreateApiKeyRequest {
     pub name: String,
     pub expires_in_days: Option<i64>,
-    /// Where the key may go (T109, FR-062). Absent, the default and what the API keys page sends,
+    /// Where the key may go. Absent, the default and what the API keys page sends,
     /// makes a key that reaches everything its owner can, as every key did before scopes existed.
     /// `["live_voice"]` makes a key that acts as its owner but reaches only the chat socket, for
     /// live voice frames: the key a third-party voice client is handed. Unknown names are refused.

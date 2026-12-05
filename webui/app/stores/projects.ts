@@ -43,7 +43,7 @@ type ProjectsStore = {
     refreshGit: (agentId: string, projectId: string, topic: string) => Promise<void>
     /** The project is gone: drop it and its sessions. */
     forget: (agentId: string, projectId: string) => void
-    /** Language servers per project id (spec 054), kept live by the inbox stream. */
+    /** Language servers per project id, kept live by the inbox stream. */
     lsp: Record<string, LspView>
     loadLsp: (agentId: string, projectId: string) => Promise<void>
     /** A pushed snapshot: it replaces the status and keeps what only a read carries. */

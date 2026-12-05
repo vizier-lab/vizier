@@ -1,4 +1,4 @@
-//! `TriggerStorage` over the shared SQL layer (`specs/071-triggers/data-model.md`).
+//! `TriggerStorage` over the shared SQL layer.
 //!
 //! The table is `agent_trigger`, not `trigger`, which is a keyword in both SQL dialects.
 
@@ -173,7 +173,7 @@ fn count(conn: &Connection, sql: &str, args: &[&dyn ToSql]) -> Result<i64> {
     Ok(conn.query_row(sql, params_from_iter(args.iter()), |row| row.get(0))?)
 }
 
-/// Records a drop or a refusal, folding it into a recent one of the same kind (FR-008).
+/// Records a drop or a refusal, folding it into a recent one of the same kind.
 fn collapse_into(
     conn: &Connection,
     event: &NewEvent,
@@ -219,7 +219,7 @@ fn insert_event(
     )?)
 }
 
-/// Makes room in a full queue, or says the new event must be refused (FR-015).
+/// Makes room in a full queue, or says the new event must be refused.
 /// Returns `false` when the new event is refused.
 fn make_room(
     conn: &Connection,
@@ -617,7 +617,7 @@ impl TriggerStorage for SqlStorage {
                 return Ok(None);
             }
         }
-        // After a run that did not finish, the next one waits (FR-049).
+        // After a run that did not finish, the next one waits.
         let unfinished = tx
             .query_all(
                 "SELECT state, finished_at FROM trigger_run WHERE trigger_id = ?1 \

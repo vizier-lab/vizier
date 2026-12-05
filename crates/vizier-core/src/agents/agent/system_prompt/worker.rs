@@ -52,7 +52,7 @@ Attachments and tool outputs are kept as session files (category `files`)."#,
     )
 }
 
-/// The main agent's identity block, presented as the employer's (FR-004). `identity` is the
+/// The main agent's identity block, presented as the employer's. `identity` is the
 /// block `identity_md` renders, embedded unchanged.
 pub fn employer_identity_md(name: &str, identity: &str) -> String {
     format!(
@@ -61,7 +61,7 @@ pub fn employer_identity_md(name: &str, identity: &str) -> String {
     )
 }
 
-/// The owner profile, presented as the person the main agent serves (FR-004). `owner` is the
+/// The owner profile, presented as the person the main agent serves. `owner` is the
 /// text `owner_md` renders, embedded unchanged.
 pub fn served_owner_md(name: &str, owner: &str) -> String {
     format!(

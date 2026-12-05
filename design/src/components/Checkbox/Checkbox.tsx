@@ -7,7 +7,7 @@ export type CheckboxProps = {
   label?: ReactNode;
 } & Omit<InputHTMLAttributes<HTMLInputElement>, "type">;
 
-/** A checkbox, for choices saved with a button (D19). */
+/** A checkbox, for choices saved with a button. */
 export function Checkbox({ label, className, disabled, ...rest }: CheckboxProps) {
   const box = (
     <span className="relative inline-flex size-16 shrink-0">

@@ -23,7 +23,7 @@ const DEFAULT_IMAGE_SIZE: (u32, u32) = (1024, 1024);
 
 /// An inference-profile ARN is a chat model: it names a routing resource, never an embedding or
 /// image foundation model, so it is refused **before** the family check — no request is built and
-/// no vector or file can be written from a call that could not have produced one (FR-033a).
+/// no vector or file can be written from a call that could not have produced one.
 ///
 /// Both resource types are refused identically, because `parse_inference_profile_arn` is the whole
 /// test: a message that named only the application form would leave a system-defined profile's
@@ -77,13 +77,13 @@ impl EmbeddingFamily {
          (cohere.embed-english-v3, cohere.embed-multilingual-v3)"
     }
 
-    /// The same families as bare model ids, for the ARN refusal (FR-033a).
+    /// The same families as bare model ids, for the ARN refusal.
     pub const MODELS: &'static str = "amazon.titan-embed-text-v2:0, \
          amazon.titan-embed-text-v1, cohere.embed-english-v3, cohere.embed-multilingual-v3";
 
     /// Every foundation model this capability accepts, in the order a picker shows them: the
     /// documented default first. The embedding picker offers exactly these and never an ARN,
-    /// because an ARN is a chat model and no embedding can be derived from one (FR-033a).
+    /// because an ARN is a chat model and no embedding can be derived from one.
     pub const ALL: [&'static str; 4] = [
         DEFAULT_EMBEDDING_MODEL,
         "amazon.titan-embed-text-v1",
@@ -117,7 +117,7 @@ impl BedrockEmbeddings {
     }
 
     /// The provider's own refusal (an unsupported family, a model the account does not have) is
-    /// passed through with only the capability prefixed, never reinterpreted (FR-033b).
+    /// passed through with only the capability prefixed, never reinterpreted.
     async fn invoke(&self, body: &Value) -> anyhow::Result<Value> {
         let response = self
             .endpoint
@@ -230,10 +230,10 @@ impl ImageFamily {
          (amazon.titan-image-generator-v2:0)"
     }
 
-    /// The same families as bare model ids, for the ARN refusal (FR-033a).
+    /// The same families as bare model ids, for the ARN refusal.
     pub const MODELS: &'static str = "amazon.nova-canvas-v1:0, amazon.titan-image-generator-v2:0";
 
-    /// Every foundation model this capability accepts, documented default first (FR-033a).
+    /// Every foundation model this capability accepts, documented default first.
     pub const ALL: [&'static str; 2] = [DEFAULT_IMAGE_MODEL, "amazon.titan-image-generator-v2:0"];
 }
 
@@ -679,7 +679,7 @@ mod tests {
     /// The ended session exactly as the real `SsoRoleCredential` reports it: the `SsoError` text
     /// through `to_llm_error`, which is `LlmError::Config` — chat renders that message unchanged
     /// (`LlmError`'s `Display` for `Config` adds nothing), so this text *is* chat's explanation of
-    /// the same cause (FR-016).
+    /// the same cause.
     fn ended_session() -> crate::llm::error::LlmError {
         crate::llm::sso::error::SsoError::SessionExpired.to_llm_error()
     }

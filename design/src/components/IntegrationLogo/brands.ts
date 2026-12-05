@@ -1,7 +1,7 @@
 /**
  * Integration logos: the tile colour and glyph of each integration kind, from
  * vizier's assets/integrations/*.svg (64-unit grid, 14-unit corner). Brand
- * colours are the one exception to "tokens only" (FR-015) and live only here.
+ * colours are the one exception to "tokens only" and live only here.
  */
 
 export type IntegrationBrand = {

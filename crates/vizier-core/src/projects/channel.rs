@@ -1,4 +1,4 @@
-//! The project channel namespace (`specs/040-projects-mode/contracts/session-and-permissions.md`).
+//! The project channel namespace.
 //!
 //! A project session is an ordinary HTTP session whose channel id is `project__<project_id>`.
 //! This module is the only implementation of that shape: the prefix, building, parsing and the

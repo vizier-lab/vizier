@@ -1,4 +1,4 @@
-//! The `## Woken turn` section (spec 067).
+//! The `## Woken turn` section.
 //!
 //! A wake starts a turn in a conversation the agent already has. The turn must know three
 //! things it cannot read off the request alone: that it started this turn itself, that the

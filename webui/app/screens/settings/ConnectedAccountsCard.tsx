@@ -16,7 +16,7 @@ const PLATFORMS: Platform[] = ['discord', 'telegram', 'whatsapp']
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : undefined)
 
-/** Settings › Profile: the chat platform accounts proven to be this person's (spec 069). */
+/** Settings › Profile: the chat platform accounts proven to be this person's. */
 export function ConnectedAccountsCard() {
     const [connections, setConnections] = useState<Connections>()
     const [problem, setProblem] = useState<string>()

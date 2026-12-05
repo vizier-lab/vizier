@@ -1,5 +1,4 @@
-//! Field-level protection for every secret-bearing surface
-//! (`specs/031-encrypt-agent-secrets/data-model.md` §2, §4).
+//! Field-level protection for every secret-bearing surface.
 //!
 //! Every helper both encrypts and decrypts its shape, and both storage and the one-time
 //! migration call these helpers, so the AAD layout has exactly one implementation. Non-secret
@@ -267,9 +266,9 @@ fn sso_session_aad(profile: &str) -> String {
     format!("vizier:bedrock-sso:v1\x1fsession\x1f{profile}")
 }
 
-/// Why a session envelope cannot be opened, in the words the contract fixes
-/// (`contracts/provider-credentials-api.md` §6). Never carries the profile's contents, and says
-/// outright that nothing was deleted (SC-019).
+/// Why a session envelope cannot be opened, in the words the contract fixes.
+/// Never carries the profile's contents, and says
+/// outright that nothing was deleted.
 fn sso_session_error(profile: &str, failure: CipherFailure) -> anyhow::Error {
     match failure {
         // No workspace key at all, or one that is not the writer's: both are "the key", which is
@@ -286,19 +285,19 @@ fn sso_session_error(profile: &str, failure: CipherFailure) -> anyhow::Error {
     }
 }
 
-/// Wrap one session payload in a [`SecretCipher`] envelope bound to `profile` (FR-009a).
+/// Wrap one session payload in a [`SecretCipher`] envelope bound to `profile`.
 ///
 /// `json` is the output of [`SsoSessionSecret::to_json`](crate::schema::SsoSessionSecret::to_json)
-/// — the secret type has no `Serialize`, so this is the only way a payload gets here (FR-009b).
+/// — the secret type has no `Serialize`, so this is the only way a payload gets here.
 pub fn protect_sso_session(cipher: &SecretCipher, profile: &str, json: &str) -> Result<String> {
-    Ok(cipher.encrypt(json, &sso_session_aad(profile))?)
+    cipher.encrypt(json, &sso_session_aad(profile))
 }
 
-/// Open one session envelope written for `profile` (FR-009a).
+/// Open one session envelope written for `profile`.
 ///
 /// Fail-closed: a missing key, a different key, a tampered payload or an envelope copied from
 /// another profile all return an error naming the profile and offering a re-sign-in, and none
-/// of them deletes or rewrites the row (FR-009f, SC-019).
+/// of them deletes or rewrites the row.
 pub fn decrypt_sso_session(cipher: &SecretCipher, profile: &str, stored: &str) -> Result<String> {
     cipher
         .decrypt(stored, &sso_session_aad(profile))
@@ -610,7 +609,7 @@ fn decrypt_whole_settings(cipher: &SecretCipher, id: &str, settings: &Value) -> 
 
 // ---------------------------------------------------------------- triggers
 
-/// Seal a trigger's settings as one envelope (`specs/071-triggers` research R7). Settings are
+/// Seal a trigger's settings as one envelope. Settings are
 /// never queried in SQL, and the kind that knows which fields are secret lives above storage, so
 /// the whole object is protected and each kind masks its own fields in responses.
 pub fn protect_trigger_settings(cipher: &SecretCipher, id: &str, settings: &Value) -> Result<String> {

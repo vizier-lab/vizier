@@ -10,7 +10,7 @@ export type TableRowProps = {
   onSelect?: () => void;
 } & Omit<HTMLAttributes<HTMLTableRowElement>, "onSelect">;
 
-/** One row (D38). Keep cell order and widths in step with TableHeader. */
+/** One row. Keep cell order and widths in step with TableHeader. */
 export function TableRow({ cells, endAligned = [], selected, onSelect, className, onKeyDown, ...rest }: TableRowProps) {
   const interactive = !!onSelect;
   return (

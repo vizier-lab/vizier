@@ -56,11 +56,12 @@ pub struct SessionEvent {
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[allow(clippy::large_enum_variant)]
 pub enum SessionFrame {
     Response(VizierResponse),
-    /// A detached script changed (spec 058): launched, made a call, ended or was cancelled.
+    /// A detached script changed: launched, made a call, ended or was cancelled.
     DetachedScript(crate::schema::DetachedScriptSnapshot),
-    /// A worker of this conversation changed (spec 059): spawned, asked, replied to, settled,
+    /// A worker of this conversation changed: spawned, asked, replied to, settled,
     /// stopped. Published on the **hiring** conversation; a wake-up, the row is the truth.
     Subagent(crate::schema::SubagentSnapshot),
     /// The full current reaction set of one message, after any change to it.
@@ -68,7 +69,7 @@ pub enum SessionFrame {
         history_uid: String,
         reactions: Vec<ReactionEntry>,
     },
-    /// The display copy of a client tool call (`specs/019-client-tools`), for every socket on
+    /// The display copy of a client tool call, for every socket on
     /// the session but `connection_id`, which got the call itself directly.
     ClientToolCall {
         connection_id: String,
@@ -81,7 +82,7 @@ pub enum SessionFrame {
     },
     /// A deferrable tool's call was deferred: any socket open on the session may deliver it.
     ClientCallDeferred { call_id: String },
-    /// One step of a running turn, saved as it happened (`specs/023-persist-turn-activity`),
+    /// One step of a running turn, saved as it happened,
     /// in the shape `GET …/history` returns so a client can merge it by uid.
     HistoryEntry(crate::schema::SessionHistory),
     /// A file saved to the session: from a tool, or attached to a request.
@@ -93,7 +94,7 @@ pub enum SessionFrame {
         call_id: String,
         state: serde_json::Value,
     },
-    /// A question set's state changed (`specs/042-agent-asking-question`): it was answered,
+    /// A question set's state changed: it was answered,
     /// declined or withdrawn. The entry itself is filled from storage on the next read, so this
     /// frame is what makes an open card close without a reload.
     QuestionSet {
@@ -102,7 +103,7 @@ pub enum SessionFrame {
         answers: Option<Vec<crate::questions::model::Answer>>,
         answerer: Option<String>,
     },
-    /// A sensitive-input dialog opening (`specs/042-agent-asking-question`). Sent to every socket
+    /// A sensitive-input dialog opening. Sent to every socket
     /// on the conversation and replayed on open, so a second tab or a reload shows the same
     /// dialog; it carries the ask and never a value.
     SensitiveAsk(crate::questions::model::SensitiveAskRecord),
@@ -111,19 +112,19 @@ pub enum SessionFrame {
         ask_id: String,
         outcome: crate::questions::model::AskState,
     },
-    /// A live voice **control** frame (`specs/055-live-voice`): `state`, `transcript`, `error` or
+    /// A live voice **control** frame: `state`, `transcript`, `error` or
     /// `stall`. Audio is deliberately not here — `LiveVoiceSpeech` travels the owner's own
     /// connection, and this variant's payload type is what makes publishing audio as a session
     /// event a compile error rather than a review rule.
     LiveVoice(crate::live_voice::LiveVoiceControl),
-    /// A page version's check finished (`specs/063-html-generative-ui` R6): its outcome, for
+    /// A page version's check finished: its outcome, for
     /// every tab that draws it.
     UiPageVerified {
         page_id: String,
         version: u32,
         verification: serde_json::Value,
     },
-    /// A page's newly saved state (`specs/063-html-generative-ui` R12), for every tab that
+    /// A page's newly saved state, for every tab that
     /// draws the page, the saver's included as its confirmation.
     UiPageState {
         page_id: String,
@@ -132,13 +133,14 @@ pub enum SessionFrame {
     },
 }
 
-/// Something the inbox stream (`specs/051-realtime-notifications`) turns into a frame for the
+/// Something the inbox stream turns into a frame for the
 /// people who may see it. It travels the bus on `inbox.events` and is never sent to a client
 /// as it is: each gateway decides per delivery who gets what, from the audience facts carried
 /// here.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[allow(clippy::large_enum_variant)]
 pub enum InboxEvent {
-    /// Something about one of a person's apps that their rail shows (spec 072).
+    /// Something about one of a person's apps that their rail shows.
     App {
         user_id: String,
         event: crate::apps::events::AppEvent,
@@ -171,7 +173,7 @@ pub enum InboxEvent {
         user: Option<String>,
         agent_id: Option<String>,
     },
-    /// A project's language servers changed (`specs/054-project-lsp`). Delivered to people who
+    /// A project's language servers changed. Delivered to people who
     /// can use the project; the snapshot holds no override values.
     ProjectLsp {
         agent_id: String,
@@ -238,7 +240,7 @@ pub struct VizierTransport {
 
     app_events: tokio::sync::broadcast::Sender<crate::apps::events::AppEvent>,
 
-    /// Where durable requests are journaled (`specs/023-persist-turn-activity`). `None` for
+    /// Where durable requests are journaled. `None` for
     /// a transport nothing restarts around, such as the tests'.
     journal: Option<JournalHandle>,
 }
@@ -308,7 +310,7 @@ impl VizierTransport {
     }
 
     #[doc(hidden)]
-    /// Publish an app event on `app.{id}.events` (`specs/072-agent-apps`).
+    /// Publish an app event on `app.{id}.events`.
     pub fn publish_app_event(&self, ev: crate::apps::events::AppEvent) {
         match self.pump() {
             Some(outbox) => {
@@ -353,7 +355,7 @@ impl VizierTransport {
     }
 
     #[doc(hidden)]
-    /// Announce a committed integration write (contracts/runtime.md). Subscribers re-read
+    /// Announce a committed integration write. Subscribers re-read
     /// storage, so a lost event costs nothing once the next one, or a `Lagged`, arrives.
     pub fn publish_integration_change(&self, ev: IntegrationChanged) {
         match self.pump() {

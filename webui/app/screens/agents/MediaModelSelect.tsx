@@ -20,7 +20,7 @@ const trigger =
     'flex h-40 w-full items-center gap-8 rounded-md border border-border-strong bg-ground pr-10 pl-12 text-left type-body text-fg hover:border-border-hover focus-visible:border-live focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40'
 
 /**
- * A searchable OpenRouter media model picker (spec 028, FR-016/FR-021): the documented default
+ * A searchable OpenRouter media model picker: the documented default
  * first, the capability's models with readable names and ids, and a typed-id row for anything
  * missing. Opening it is what fetches the list; a refresh only replaces the options and never
  * touches the chosen value.

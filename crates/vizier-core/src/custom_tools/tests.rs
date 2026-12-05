@@ -224,7 +224,7 @@ async fn categories_rename_move_and_clean_up() {
     assert_eq!(tools.list("dp-a", None, None, true).await.unwrap()["categories"].as_array().unwrap().len(), 1);
 }
 
-/// No prefix (FR-011): a name any tool of the agent has, a builtin, a sandbox tool or a retired
+/// No prefix: a name any tool of the agent has, a builtin, a sandbox tool or a retired
 /// name is refused on save.
 #[tokio::test]
 async fn a_name_another_tool_has_is_refused_on_save() {

@@ -1,4 +1,4 @@
-// Removes credentials from text before it leaves (FR-011). Pattern table, one marker `[removed: <what>]`.
+// Removes credentials from text before it leaves. Pattern table, one marker `[removed: <what>]`.
 // The goal is no false positive on ordinary conversation (git SHAs, UUIDs, base64 images, the word
 // "token") and no miss on a key split across lines or sitting inside a JSON string. Pure functions.
 import type { Removals } from './schema'

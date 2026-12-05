@@ -15,7 +15,7 @@ export type MediaModelsState = {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /**
- * One OpenRouter media capability's models (spec 028, research R11). It lives at the
+ * One OpenRouter media capability's models. It lives at the
  * `ToolsFields` level and is shared by its model and voice pickers, so opening both makes one
  * request. It never touches the form's value: a refresh only replaces the options.
  */

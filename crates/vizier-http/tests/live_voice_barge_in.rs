@@ -192,7 +192,7 @@ async fn a_segment_from_the_old_generation_is_dropped() {
     h.session.abort_turn(InterruptReason::BargeIn).await;
 
     // Every speech frame carries the generation it belongs to, so a segment from the old one is
-    // stale by the time it would be written (FR-022).
+    // stale by the time it would be written.
     let stale = vizier_core::live_voice::LiveVoiceSpeech::new(old, 0, &[0u8; 32], false);
     assert!(
         stale.generation < h.session.generation(),

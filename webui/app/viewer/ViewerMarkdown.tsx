@@ -27,7 +27,7 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
     img: ({ node: _n, alt }) => <span className="type-small text-faint">[image{alt ? `: ${alt}` : ''}]</span>,
     pre: ({ children }) => <>{children}</>,
     // The page's title is its one `h1`; a message's headings sit one level below it, so a
-    // conversation never draws a second first-level heading or jumps a level (T078).
+    // conversation never draws a second first-level heading or jumps a level.
     h1: ({ node: _n, children }) => <h2>{children}</h2>,
     h2: ({ node: _n, children }) => <h3>{children}</h3>,
     code: ({ className, children }) => {

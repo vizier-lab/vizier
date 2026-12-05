@@ -380,7 +380,7 @@ impl UserStorage for FileSystemStorage {
         Ok(store
             .keys
             .into_iter()
-            .find(|k| k.key_hash == key_hash && k.expires_at.map_or(true, |exp| exp > crate::time::now())))
+            .find(|k| k.key_hash == key_hash && k.expires_at.is_none_or(|exp| exp > crate::time::now())))
     }
 
     async fn list_api_keys(&self, user_id: &str) -> Result<Vec<ApiKey>> {

@@ -11,7 +11,7 @@ export type AgentHeaderProps = {
   live?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** The head of an agent's turn: sigil, name, time (D44). */
+/** The head of an agent's turn: sigil, name, time. */
 export function AgentHeader({ agentId, name, time, live, className, ...rest }: AgentHeaderProps) {
   return (
     <div className={cx("flex items-center gap-8", className)} {...rest}>

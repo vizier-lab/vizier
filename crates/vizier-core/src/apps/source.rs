@@ -1,6 +1,6 @@
-//! The app tools as a per-turn source (`specs/072-agent-apps/contracts/app-tools.md`): offered
+//! The app tools as a per-turn source: offered
 //! only while the turn works on an app ([`ToolContext::app`]), so never in another conversation,
-//! a scheduled task, a dream, Discord or Telegram (FR-014).
+//! a scheduled task, a dream, Discord or Telegram.
 
 use std::collections::HashSet;
 
@@ -33,7 +33,7 @@ impl AppSource {
 }
 
 /// The app tools this turn may use. A locked app, or a context that may not change the app,
-/// has no `app_edit` at all (FR-017a), so it is absent from the catalogue and a script's reach.
+/// has no `app_edit` at all, so it is absent from the catalogue and a script's reach.
 fn offered(app: &AppTurnContext, known: HashSet<String>) -> Vec<Box<dyn VizierToolDyn + Send + Sync>> {
     let mut tools: Vec<Box<dyn VizierToolDyn + Send + Sync>> = vec![Box::new(AppRead)];
     if app.can_edit && !app.app.locked {

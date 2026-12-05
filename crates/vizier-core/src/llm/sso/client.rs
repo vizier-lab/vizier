@@ -1,15 +1,15 @@
 //! The wire half of the device flow: one-time client registration, device authorization and
 //! token creation, straight from `contracts/bedrock-sso-wire.md` §1–§3, over
 //! [`VizierDependencies.http`](crate::VizierDependencies) — no `aws-sdk-*`, no CLI, no file under
-//! `~/.aws` (FR-006, research D4).
+//! `~/.aws`.
 //!
 //! Every endpoint derives from the **SSO region** (the Identity Center instance's), never from
-//! the Bedrock region: they are not interchangeable (FR-010). [`SsoEndpoints::at`] is the one
-//! override, for the loopback stub the tests use (research D9).
+//! the Bedrock region: they are not interchangeable. [`SsoEndpoints::at`] is the one
+//! override, for the loopback stub the tests use.
 //!
 //! The poll loop is a state machine — pending, slow down, approved, denied, expired, already
 //! used — bounded by the code's own life minus a five-second guard and by a ten-minute ceiling,
-//! so a sign-in can never hang (SC-002). A confirmed flow refuses to be confirmed twice
+//! so a sign-in can never hang. A confirmed flow refuses to be confirmed twice
 //! ([`SsoError::AlreadyConfirmed`]): the second call cannot mint a second session from one code.
 
 use crate::time::Timestamp;
@@ -29,17 +29,17 @@ const REFRESH_GRANT: &str = "refresh_token";
 /// A pending code's last seconds are unusable: stop polling this long before it dies, so a late
 /// approval is reported as an expiry rather than as a session that cannot refresh.
 const CODE_GUARD: ChronoDuration = ChronoDuration::seconds(5);
-/// The overall ceiling on one pending sign-in, whatever `expiresIn` claims (§3).
+/// The overall ceiling on one pending sign-in, whatever `expiresIn` claims.
 const FLOW_CEILING: ChronoDuration = ChronoDuration::minutes(10);
-/// `slow_down` adds this much to the interval (§3).
+/// `slow_down` adds this much to the interval.
 const SLOW_DOWN_STEP: Duration = Duration::from_secs(5);
 /// A registration is re-made this long before its secret dies, so a sign-in never starts on a
-/// client that expires mid-flow (§2).
+/// client that expires mid-flow.
 const REGISTRATION_GUARD: ChronoDuration = ChronoDuration::minutes(5);
 /// How long to wait when the endpoint omits `interval` (RFC 8628's default).
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(5);
 
-/// The two hosts one SSO region offers, derived once (§1).
+/// The two hosts one SSO region offers, derived once.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SsoEndpoints {
     /// `https://oidc.{sso_region}.amazonaws.com` — registration, device authorization, tokens.
@@ -50,7 +50,7 @@ pub struct SsoEndpoints {
 
 impl SsoEndpoints {
     /// The real endpoints of one SSO region. Both come from `sso_region`, never from the Bedrock
-    /// region (FR-010).
+    /// region.
     pub fn for_sso_region(sso_region: &str) -> Self {
         Self {
             oidc: format!("https://oidc.{sso_region}.amazonaws.com"),
@@ -58,7 +58,7 @@ impl SsoEndpoints {
         }
     }
 
-    /// One loopback origin serving both halves — the stub server's form (research D9). Test-only
+    /// One loopback origin serving both halves — the stub server's form. Test-only
     /// in practice, but not `cfg(test)`: the flow needs an address it did not derive.
     pub fn at(base: &str) -> Self {
         let base = base.trim_end_matches('/').to_string();
@@ -69,8 +69,8 @@ impl SsoEndpoints {
     }
 }
 
-/// One registered OIDC client for a profile (§2). Stored in the session envelope, reused on every
-/// re-sign-in until its secret is near expiry (FR-009b).
+/// One registered OIDC client for a profile. Stored in the session envelope, reused on every
+/// re-sign-in until its secret is near expiry.
 #[derive(Clone, PartialEq, Eq)]
 pub struct ClientRegistration {
     pub client_id: String,
@@ -81,7 +81,7 @@ pub struct ClientRegistration {
 
 impl ClientRegistration {
     /// Whether this registration may still start a sign-in at `now`: not expiring, or expiring
-    /// later than the guard window (§2).
+    /// later than the guard window.
     pub fn is_reusable(&self, now: Timestamp) -> bool {
         match self.expires_at {
             None => true,
@@ -100,8 +100,8 @@ impl fmt::Debug for ClientRegistration {
     }
 }
 
-/// What the person is shown while the code is pending (§3): the user code, both verification
-/// URIs and the expiry — **never** the device code (FR-009b, FR-035).
+/// What the person is shown while the code is pending: the user code, both verification
+/// URIs and the expiry — **never** the device code.
 #[derive(Clone, PartialEq, Eq)]
 pub struct DeviceAuthorization {
     /// Stays in the process: printed by nobody, returned by nobody (contracts §7).
@@ -134,8 +134,8 @@ impl fmt::Debug for DeviceAuthorization {
     }
 }
 
-/// One token response (§3, §5). `Debug` is redacted: the access and refresh tokens are the
-/// session's secret half (FR-009b).
+/// One token response. `Debug` is redacted: the access and refresh tokens are the
+/// session's secret half.
 #[derive(Clone, PartialEq, Eq)]
 pub struct TokenSet {
     pub access_token: String,
@@ -282,7 +282,7 @@ impl SsoClient {
         }
     }
 
-    /// The stub-server form: every endpoint at `base` (research D9).
+    /// The stub-server form: every endpoint at `base`.
     pub fn at(http: reqwest::Client, base: &str) -> Self {
         Self {
             http,
@@ -300,7 +300,7 @@ impl SsoClient {
         &self.endpoints
     }
 
-    /// One unavailable-endpoint error, with the region named (FR-010).
+    /// One unavailable-endpoint error, with the region named.
     pub(crate) fn unavailable(&self, reason: impl Into<String>) -> SsoError {
         SsoError::Unavailable {
             region: self.region.clone(),
@@ -310,7 +310,7 @@ impl SsoClient {
 
     /// Nothing is sent with a hole in it. An empty required value is a caller's bug, reported here
     /// with the field named, rather than as a body AWS answers `400` to without saying which field.
-    /// Only the field's name appears — never its value (FR-035).
+    /// Only the field's name appears — never its value.
     fn require_non_empty(&self, field: &str, value: &str) -> Result<(), SsoError> {
         if value.trim().is_empty() {
             return Err(self.unavailable(format!(
@@ -320,7 +320,7 @@ impl SsoClient {
         Ok(())
     }
 
-    /// Send, retrying exactly once on a transport failure or a 5xx (§3, §2). Returns the status
+    /// Send, retrying exactly once on a transport failure or a 5xx. Returns the status
     /// and body so each caller applies its own table; a repeated failure is returned as the
     /// status it was, or as `Unavailable`.
     pub(crate) async fn send_with_retry<F>(
@@ -420,7 +420,7 @@ impl SsoClient {
             .send_with_retry(&url, |url| self.http.post(url).json(&payload))
             .await?;
         if status != 200 {
-            // A wrong region or an unreachable endpoint lands here (§2).
+            // A wrong region or an unreachable endpoint lands here.
             let detail = redact_error_body(&body);
             return Err(self.unavailable(format!(
                 "the client registration answered HTTP {status}: {detail}"
@@ -456,7 +456,7 @@ impl SsoClient {
         self.require_non_empty("client secret", &registration.client_secret)?;
         self.require_non_empty("start url", start_url)?;
         let url = format!("{}/device_authorization", self.endpoints.oidc);
-        // rest-json with camelCase keys: the endpoint reads `clientId`, not `client_id` (§3).
+        // rest-json with camelCase keys: the endpoint reads `clientId`, not `client_id`.
         let payload = serde_json::json!({
             "clientId": registration.client_id.as_str(),
             "clientSecret": registration.client_secret.as_str(),
@@ -474,7 +474,7 @@ impl SsoClient {
         let wire: DeviceAuthorizationWire = serde_json::from_str(&body).map_err(|_| {
             self.unavailable("the device authorization answered an unexpected shape")
         })?;
-        // The device code stays in the process; only the user code is worth a log line (FR-035).
+        // The device code stays in the process; only the user code is worth a log line.
         tracing::debug!(
             region = %self.region,
             user_code = %wire.user_code,
@@ -503,7 +503,7 @@ impl SsoClient {
         self.require_non_empty("client secret", &registration.client_secret)?;
         self.require_non_empty("device code", device_code)?;
         let url = format!("{}/token", self.endpoints.oidc);
-        // rest-json with camelCase keys: `grantType`/`deviceCode`, not the form spelling (§3).
+        // rest-json with camelCase keys: `grantType`/`deviceCode`, not the form spelling.
         let payload = serde_json::json!({
             "clientId": registration.client_id.as_str(),
             "clientSecret": registration.client_secret.as_str(),
@@ -526,7 +526,7 @@ impl SsoClient {
         self.require_non_empty("client secret", &registration.client_secret)?;
         self.require_non_empty("refresh token", refresh_token)?;
         let url = format!("{}/token", self.endpoints.oidc);
-        // The same rest-json body as the device grant, with the refresh token named (§5).
+        // The same rest-json body as the device grant, with the refresh token named.
         let payload = serde_json::json!({
             "clientId": registration.client_id.as_str(),
             "clientSecret": registration.client_secret.as_str(),
@@ -563,7 +563,7 @@ impl SsoClient {
                 Ok(wire) => wire,
                 Err(_) => {
                     // A refusal AWS did not shape as `{"error": …}`: keep what it did say, minus
-                    // anything that looks like a token, so the cause is not lost (FR-035).
+                    // anything that looks like a token, so the cause is not lost.
                     let detail = redact_error_body(body);
                     return Err(self.unavailable(format!(
                         "the token endpoint answered HTTP {status}: {detail}"
@@ -616,7 +616,7 @@ impl SsoClient {
     }
 }
 
-/// A sign-in in progress: one device code, one interval, one deadline (§3).
+/// A sign-in in progress: one device code, one interval, one deadline.
 ///
 /// Built by [`super::begin_sign_in`] so the client registration is made once and reused. The
 /// person's code and URIs are readable; the device code is not.
@@ -653,7 +653,7 @@ impl DeviceFlow {
         })
     }
 
-    /// The code the person types (`FR-012`).
+    /// The code the person types.
     pub fn user_code(&self) -> &str {
         &self.authorization.user_code
     }
@@ -673,7 +673,7 @@ impl DeviceFlow {
         self.authorization.expires_at
     }
 
-    /// The registration this flow polls with; the session envelope keeps it (§2).
+    /// The registration this flow polls with; the session envelope keeps it.
     pub fn registration(&self) -> &ClientRegistration {
         &self.registration
     }
@@ -684,7 +684,7 @@ impl DeviceFlow {
     }
 
     /// Poll until the person answers or the code's life runs out. Never hangs: the loop checks
-    /// the deadline before every poll, and each answer is its own error (§3, SC-002).
+    /// the deadline before every poll, and each answer is its own error.
     ///
     /// A second call after a success returns [`SsoError::AlreadyConfirmed`]: one code mints one
     /// session.
@@ -701,7 +701,7 @@ impl DeviceFlow {
     /// until they reach a browser: `Some(tokens)` means approved, `None` means not yet (the
     /// request answers `202 pending` and the next call polls again).
     ///
-    /// The same table as [`DeviceFlow::complete`] (§3): a denial and an expired or already-used
+    /// The same table as [`DeviceFlow::complete`]: a denial and an expired or already-used
     /// code are terminal, `slow_down` only grows the interval.
     pub async fn poll_once(&mut self) -> Result<Option<TokenSet>, SsoError> {
         if self.confirmed {
@@ -800,7 +800,7 @@ mod tests {
     }
 
     /// What a caller does with a confirmed code: persist the session under the profile. Every
-    /// failure below returns from `complete` first, so nothing is written (T019).
+    /// failure below returns from `complete` first, so nothing is written.
     async fn sign_in(
         flow: &mut DeviceFlow,
         sessions: &SsoSessions<'_, MemSessions>,
@@ -1038,7 +1038,7 @@ mod tests {
         assert!(sent.get("start_url").is_none(), "{body}");
     }
 
-    /// The same body rule on the refresh grant (§5).
+    /// The same body rule on the refresh grant.
     #[tokio::test]
     async fn the_refresh_grant_is_json_with_camel_case_keys() {
         let stub = Stub::start_replies(vec![(

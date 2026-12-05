@@ -2,7 +2,7 @@
 //! writing new `.xlsx` workbooks.
 //!
 //! Pure functions on bytes: no storage, no `ToolContext`, so the format logic is unit-testable
-//! on its own (spec `036-office-addon`, FR-004 and FR-030). The typed read never calculates formulas: a
+//! on its own. The typed read never calculates formulas: a
 //! formula cell is the value the spreadsheet application last saved, optionally together with
 //! its formula text. Only the CSV read calculates, and only on request, through `formula.rs`.
 
@@ -317,7 +317,7 @@ fn select_sheets(book: &Book, sheet: Option<&str>) -> Result<Vec<String>, Vizier
     }
 }
 
-/// Read a workbook as typed cells (FR-004). `info` returns only each sheet's name, data area
+/// Read a workbook as typed cells. `info` returns only each sheet's name, data area
 /// and size. `formulas` shows each formula cell as `{value, formula}`.
 pub fn read_workbook(
     bytes: &[u8],
@@ -451,7 +451,7 @@ fn csv_text(data: &Data) -> String {
 /// How many cells a note names before it says "and N more".
 const MAX_NAMED_CELLS: usize = 20;
 
-/// Read a workbook as CSV text (FR-030), every sheet by default. With `executed_formula` false
+/// Read a workbook as CSV text, every sheet by default. With `executed_formula` false
 /// a formula cell is its formula text. With it true a formula cell is the result of calculating
 /// it (`formula::calculate`, research R10). A cell the engine cannot calculate, a file it cannot
 /// read and a legacy `.xls` (never calculated) show the value the file saved, and `note` says so.
@@ -622,8 +622,8 @@ const MAX_WIDTH: f64 = 60.0;
 /// A new `.xlsx` workbook from named sheets of rows.
 ///
 /// Every string goes through the string API, never `write_formula`, so text that begins with
-/// `=`, `+`, `-` or `@` stays text and opening the file never runs content taken from elsewhere
-/// (FR-028). The first row of a sheet is bold and frozen; columns are as wide as their content.
+/// `=`, `+`, `-` or `@` stays text and opening the file never runs content taken from elsewhere.
+/// The first row of a sheet is bold and frozen; columns are as wide as their content.
 pub fn write_workbook(sheets: &[SheetInput]) -> Result<Vec<u8>, VizierError> {
     if sheets.is_empty() {
         return Err(VizierError("A workbook needs at least one sheet.".into()));

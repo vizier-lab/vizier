@@ -1,8 +1,8 @@
-//! Agent custom tools (`specs/061-agent-custom-tools`): an agent saves a Python script that
+//! Agent custom tools: an agent saves a Python script that
 //! composes its tools as a named, versioned tool of its own, then calls it from any script as
 //! `<name>(...)`, by the name it was saved under.
 //!
-//! [`CustomTools`] is the one write path for the agent, its dreams and people (research R11):
+//! [`CustomTools`] is the one write path for the agent, its dreams and people:
 //! every save is validated here and written through [`CustomToolStorage`] in one transaction.
 //! Agent-facing results are the `status` values of contracts/agent-tools.md §2; refusals are
 //! data, never errors.
@@ -52,7 +52,7 @@ impl Problem {
     }
 }
 
-/// The per-turn custom tool state on [`ToolContext`] (research R3, R5, R9). Default: nothing
+/// The per-turn custom tool state on [`ToolContext`]. Default: nothing
 /// offered, which is what dreams, handovers and titling get.
 #[derive(Clone, Default)]
 pub struct CustomTurn {
@@ -76,8 +76,7 @@ pub struct CustomTurn {
 pub struct ToolNames {
     pub names: Vec<String>,
     pub model_backed: Vec<String>,
-    /// The category each name is listed under, which an app's requirement check reads
-    /// (spec 072).
+    /// The category each name is listed under, which an app's requirement check reads.
     #[serde(default)]
     pub categories: std::collections::BTreeMap<String, String>,
 }
@@ -157,7 +156,7 @@ pub async fn router_names(router: &ToolRouter, ctx: &ToolContext) -> ToolNames {
     ToolNames { names, ..published }
 }
 
-/// What `create_custom_tool` takes (contracts/agent-tools.md §2).
+/// What `create_custom_tool` takes.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct CreateInput {
     #[schemars(description = "The tool's name: lower-case letters, digits and _, and not the name of any tool you already have. You call it by this name.")]
@@ -252,7 +251,7 @@ impl CustomTools {
 
     /// The category lines a turn starting now shows: categories with at least one enabled
     /// tool, by name with `custom` last, each shown `<name>_custom` while it clashes with an
-    /// addon or MCP server of `router` (research R12).
+    /// addon or MCP server of `router`.
     pub async fn turn_categories(&self, agent_id: &str, router: &ToolRouter) -> Vec<CategorySummary> {
         let categories = match self.storage.list_custom_tool_categories(agent_id).await {
             Ok(categories) => categories,
@@ -303,6 +302,7 @@ impl CustomTools {
 
     /// Validate, sample-run when asked and possible, and save. Shared by create, update and
     /// rollback; `editing` is the tool being changed.
+    #[allow(clippy::too_many_arguments)]
     async fn save(
         &self,
         env: &Env<'_>,
@@ -337,9 +337,9 @@ impl CustomTools {
                 .with("category", definition.category.as_str()),
             );
         }
-        if let Some(tool) = editing {
-            if !env.actor.is_person() {
-                if tool.name != definition.name {
+        if let Some(tool) = editing
+            && !env.actor.is_person()
+                && tool.name != definition.name {
                     let callers = validate::callers(&tool.name, &tools);
                     if !callers.is_empty() {
                         return Ok((
@@ -352,8 +352,6 @@ impl CustomTools {
                         ));
                     }
                 }
-            }
-        }
         if !problems.is_empty() {
             return Ok((invalid(problems), None));
         }
@@ -466,11 +464,10 @@ impl CustomTools {
                 input.reason,
             )
             .await?;
-        if let Some(renamed_to) = renamed_to {
-            if result["status"] == "created" {
+        if let Some(renamed_to) = renamed_to
+            && result["status"] == "created" {
                 result["category_renamed_to"] = json!(renamed_to);
             }
-        }
         Ok(result)
     }
 
@@ -513,11 +510,10 @@ impl CustomTools {
                 input.reason,
             )
             .await?;
-        if let Some(renamed_to) = renamed_to {
-            if result["status"] == "updated" {
+        if let Some(renamed_to) = renamed_to
+            && result["status"] == "updated" {
                 result["category_renamed_to"] = json!(renamed_to);
             }
-        }
         Ok(result)
     }
 
@@ -601,11 +597,10 @@ impl CustomTools {
         let Some(tool) = self.storage.get_custom_tool(&env.agent_id, name).await? else {
             return Ok(not_found(name));
         };
-        if enabled {
-            if let Some(refusal) = Self::person_disabled(env, &tool) {
+        if enabled
+            && let Some(refusal) = Self::person_disabled(env, &tool) {
                 return Ok(refusal);
             }
-        }
         if tool.enabled == enabled {
             return Ok(status(if enabled { "enabled" } else { "disabled" }));
         }

@@ -56,7 +56,7 @@ export function requestSpoken(content: VizierRequestContent): Spoken | null {
 export const isBackgroundReport = (c: VizierRequestContent): c is Extract<VizierRequestContent, { background_report: unknown }> =>
     'background_report' in c
 
-/** Finished detached scripts, delivered to the agent (spec 058). */
+/** Finished detached scripts, delivered to the agent. */
 export const isDetachedDelivery = (c: VizierRequestContent): c is Extract<VizierRequestContent, { detached_delivery: string }> =>
     'detached_delivery' in c
 

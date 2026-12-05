@@ -13,7 +13,7 @@ export type SegmentProps = {
 /** The strip's id, so the selected pill slides from option to option. */
 export const SegmentGroupId = createContext<string | null>(null);
 
-/** One option of FilterTabs (D16). */
+/** One option of FilterTabs. */
 export function Segment({ selected, count, tone, type = "button", className, children, ...rest }: SegmentProps) {
   const groupId = useContext(SegmentGroupId);
   const moving = selected && groupId !== null;

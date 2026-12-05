@@ -1,4 +1,4 @@
-// The runtime every agent page starts with (specs/063-html-generative-ui contracts/bridge.md).
+// The runtime every agent page starts with.
 //
 // Inlined by the server into the frame document before the page's own scripts
 // (vizier-http/src/ui_frame.rs), so `window.vizier` exists when they run. It talks to the host
@@ -25,7 +25,7 @@ type Boot = {
     pageId: string
     version: number
     state: unknown
-    /** Present only in an app's frame (spec 072 contracts/frame-protocol.md). */
+    /** Present only in an app's frame. */
     app?: { id: string; abilities: string[]; conversation: string }
 }
 

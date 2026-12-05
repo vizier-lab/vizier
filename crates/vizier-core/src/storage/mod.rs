@@ -97,7 +97,7 @@ pub mod whatsapp;
 pub mod fs;
 pub mod sqlite;
 
-/// Open the configured database (spec 045): the embedded SQLite file (default, and for a legacy
+/// Open the configured database: the embedded SQLite file (default, and for a legacy
 /// `filesystem` config that is about to be migrated into it) or PostgreSQL. PostgreSQL's URL comes
 /// from the environment variable the config names; its schema is brought up to date here.
 /// Errors are the fixed, credential-free messages of `contracts/configuration-and-cli.md`.

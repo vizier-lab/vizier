@@ -218,8 +218,8 @@ pub(crate) async fn run_script(
     };
 
     // The script got the real values; everything that leaves this point — the log line,
-    // the returned report, its history entry and the model's copy — is scrubbed first
-    // (`specs/027-agent-secrets`). A turn that handled no secret pays one empty check.
+    // the returned report, its history entry and the model's copy — is scrubbed first.
+    // A turn that handled no secret pays one empty check.
     ctx.secret_redactor.report(&mut report);
 
     span.in_scope(|| match &report.error {
@@ -326,7 +326,7 @@ mod tests {
 
     /// The whole chain of US5: a script asks for a value, the person supplies it, the script uses
     /// it byte for byte, and no copy that leaves the turn carries it — not the report the model
-    /// reads, not what the next turn is built from (SC-014, SC-015, SC-022, FR-041).
+    /// reads, not what the next turn is built from.
     #[tokio::test]
     async fn a_supplied_value_reaches_the_script_and_no_copy_that_leaves_the_turn() {
         let conn = rusqlite::Connection::open_in_memory().unwrap();

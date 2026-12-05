@@ -69,7 +69,7 @@ impl axum::response::IntoResponse for AuthError {
     }
 }
 
-/// Whether a **scoped** API key may make this request (`specs/055-live-voice` FR-062).
+/// Whether a **scoped** API key may make this request.
 ///
 /// A scoped key acts as its owner, so every agent and permission check reads the owner's role
 /// exactly as for an unscoped key. What the scope limits is *where* the key may go: a key scoped to
@@ -185,11 +185,10 @@ async fn principal_from_credentials(
 
             // A person using the WebUI is "here"; a script with an API key is not. A failed write
             // is logged and never fails the request.
-            if state.visit_throttle.check(&claims.sub) {
-                if let Err(e) = state.storage.record_visit(&claims.sub, vizier_core::time::now()).await {
+            if state.visit_throttle.check(&claims.sub)
+                && let Err(e) = state.storage.record_visit(&claims.sub, vizier_core::time::now()).await {
                     tracing::warn!("couldn't record a visit for {}: {e}", claims.sub);
                 }
-            }
 
             Principal {
                 user_id: claims.sub,
@@ -216,7 +215,7 @@ async fn principal_from_credentials(
                 .await;
 
             // Get the user associated with this API key
-            let (role, permissions) = resolve_user_role(&state, &api_key.user_id).await?;
+            let (role, permissions) = resolve_user_role(state, &api_key.user_id).await?;
             // T109/FR-062: a scoped key reaches only what its scope names. The path is the full
             // one: this middleware runs inside nested routers, which see a shortened URI.
             let scoped = api_key.capabilities.is_some();
@@ -279,7 +278,7 @@ pub async fn require_auth(
     Ok(next.run(request).await)
 }
 
-/// For a route anyone may open but whose answer depends on who asks (`specs/063-shared-chat`):
+/// For a route anyone may open but whose answer depends on who asks:
 /// inserts an `Option<Principal>` and never rejects. No credentials, a bad or expired token and
 /// an unknown key are all "no session"; the desktop app is always its one person.
 pub async fn optional_auth(

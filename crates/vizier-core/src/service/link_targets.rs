@@ -1,6 +1,6 @@
-//! Read-only name index for the WebUI's `[[kind:name]]` entity wiki links (spec 066):
+//! Read-only name index for the WebUI's `[[kind:name]]` entity wiki links:
 //! what the renderer checks live/broken against and what the composer suggests from.
-//! Names only, capped where a kind can grow (contracts/link-targets-endpoint.md), and
+//! Names only, capped where a kind can grow, and
 //! composed from the existing per-kind services rather than new queries.
 
 use crate::auth::Principal;
@@ -45,7 +45,7 @@ pub struct TaskTarget {
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct SkillTarget {
     pub slug: String,
-    /// `agent` or `global` — the workspace scopes only (research R4).
+    /// `agent` or `global` — the workspace scopes only.
     pub scope: String,
 }
 
@@ -348,7 +348,7 @@ pub async fn resolve(
                     }
                 }
             }
-            // An unknown kind is inert (contracts/link-grammar.md), not an error.
+            // An unknown kind is inert, not an error.
             _ => false,
         };
         out.insert(key, exists);

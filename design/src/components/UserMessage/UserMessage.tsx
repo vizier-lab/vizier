@@ -21,7 +21,7 @@ export type UserMessageProps = {
   avatarSrc?: string;
   /** The skill it invoked: shown as a chip above the text. */
   skill?: string;
-  /** An app's page sent it for the person (spec 072): "from <app>" under the bubble. */
+  /** An app's page sent it for the person: "from <app>" under the bubble. */
   from?: { name: string; icon?: string | null };
   /** Attachment chips above the text. */
   attachments?: ReactNode;
@@ -40,7 +40,7 @@ function queuedLabel(queued: NonNullable<UserMessageProps["queued"]>) {
   return queued.mode === "queue" ? "Queued · runs after this turn" : "Waiting for the agent";
 }
 
-/** A person's message, right-aligned: a meta row (time, name, avatar) above its container (D43). */
+/** A person's message, right-aligned: a meta row (time, name, avatar) above its container. */
 export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill, from, attachments, queued, side = "right", mentioned, className, children, ...rest }: UserMessageProps) {
   const left = side === "left";
   const tag = sender === "connected" ? (

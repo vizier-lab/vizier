@@ -1,4 +1,4 @@
-//! Artifact metadata storage (`specs/035-add-artifacts`, contracts/artifact-storage.md).
+//! Artifact metadata storage.
 //!
 //! Metadata, references and events are in SQLite; the bytes are on disk. Every mutation takes
 //! the event it records so the row change and its event share one transaction.

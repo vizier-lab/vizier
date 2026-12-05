@@ -1,5 +1,5 @@
 //! Agents: list, detail, create/update/delete, restart, health, ping, sharing, usage, chat and
-//! side chat (spec 038, US2). Moved from `vizier-http`'s `agents/mod.rs`; messages and statuses
+//! side chat. Moved from `vizier-http`'s `agents/mod.rs`; messages and statuses
 //! are the handlers' own.
 
 use chrono::{DateTime, Local};
@@ -71,10 +71,10 @@ pub struct AgentDetail {
     pub tts_settings: Option<TtsToolSettings>,
     pub stt: bool,
     pub stt_settings: Option<SttToolSettings>,
-    /// Whether this agent can hold a live voice conversation (FR-004): the switch is on **and**
+    /// Whether this agent can hold a live voice conversation: the switch is on **and**
     /// it has a usable recogniser and voice. Additive: an older client ignores it.
     pub live_voice: bool,
-    /// Which half of a session is missing, named only while the switch is on (FR-004).
+    /// Which half of a session is missing, named only while the switch is on.
     ///
     /// `null` when the switch is off, and when nothing is missing. The pill is drawn for every
     /// agent whose switch is off — the default — and naming a machine there would send a person to
@@ -138,7 +138,7 @@ pub struct CreateAgentRequest {
     pub indexer: Option<IndexerConfig>,
 }
 
-/// The live voice block a person may send when saving an agent (T041, FR-003).
+/// The live voice block a person may send when saving an agent.
 ///
 /// Without this the session could never be turned on: `into_config` used to hard-code
 /// `enabled: false`, so every API call was ignored and `agent_detail` reported `live_voice: false`
@@ -191,7 +191,7 @@ pub struct CreateAgentTools {
     pub image_gen: Option<bool>,
     #[serde(default)]
     pub image_gen_settings: Option<ImageGenToolSettings>,
-    /// Its own switch, and never turned on by the speech tools (FR-003). `None` on an update means
+    /// Its own switch, and never turned on by the speech tools. `None` on an update means
     /// "leave it as it is", which is what keeps saving an agent from silently ending the session.
     #[serde(default)]
     pub live_voice: Option<LiveVoiceInput>,
@@ -249,7 +249,7 @@ impl CreateAgentRequest {
                     enabled: tools.stt.unwrap_or(false),
                     settings: tools.stt_settings.unwrap_or_default(),
                 },
-                // Its own switch, and never turned on by the speech tools (FR-003). A body that
+                // Its own switch, and never turned on by the speech tools. A body that
                 // does not mention it leaves the session off, which is the behaviour every agent
                 // had before T041.
                 live_voice: tools
@@ -440,8 +440,7 @@ pub async fn list(
     let agents = deps.storage.list_agents().await.map_err(internal)?;
     // Only what the listing needs: skipped without a `limit`, which has always been just names.
     let (last_active, live, failed) = if paged {
-        // The agents' health comes from the published views, not from the manager's memory
-        // (`specs/048-agent-service-seam` contracts/shared-state-views.md).
+        // The agents' health comes from the published views, not from the manager's memory.
         let failed: std::collections::HashSet<String> = failed_agents(deps).await;
         (
             deps.storage.last_activity_by_agent().await.unwrap_or_default(),
@@ -487,24 +486,24 @@ pub async fn list(
     Ok(res)
 }
 
-/// Whether this agent can hear: its Speech-to-Text is switched on (FR-004).
+/// Whether this agent can hear: its Speech-to-Text is switched on.
 pub fn has_recogniser(config: &AgentConfig) -> bool {
     config.tools.stt.enabled
 }
 
-/// Whether this agent can speak: its Text-to-Speech is switched on (FR-004).
+/// Whether this agent can speak: its Text-to-Speech is switched on.
 pub fn has_voice(config: &AgentConfig) -> bool {
     config.tools.tts.enabled
 }
 
-/// Whether this agent offers a live voice call (spec 055). There is no switch of its own: an agent
+/// Whether this agent offers a live voice call. There is no switch of its own: an agent
 /// that can both hear and speak can hold a call. `tools.live_voice` keeps the call's timings; its
 /// `enabled` flag is no longer read (#82).
 pub fn live_voice_available(config: &AgentConfig) -> bool {
     has_recogniser(config) && has_voice(config)
 }
 
-/// Which half a live voice call still needs, the recogniser first (FR-004).
+/// Which half a live voice call still needs, the recogniser first.
 pub fn live_voice_missing(config: &AgentConfig) -> Option<&'static str> {
     if !has_recogniser(config) {
         return Some("recognizer");
@@ -641,7 +640,7 @@ async fn saved_with_warnings(s: &Services, config: &AgentConfig, summary: AgentS
 
 fn check_embedding(body: &CreateAgentRequest) -> Result<(), ServiceError> {
     if let Some(emb) = &body.embedding {
-        // Bedrock's empty model selects the documented Titan V2 default (FR-020); every other
+        // Bedrock's empty model selects the documented Titan V2 default; every other
         // remote provider needs an explicit model.
         if emb.model.trim().is_empty() && emb.provider != EmbeddingProvider::Bedrock {
             return Err(ServiceError::invalid("embedding.model is required"));
@@ -702,7 +701,7 @@ pub async fn update(
 
     // Whether the body said anything about live voice, read before `into_config` consumes it.
     // `None` must mean "leave it alone": the agent form does not send the block today, and a save
-    // that silently ended a running session would be a bug the person could not see (T041).
+    // that silently ended a running session would be a bug the person could not see.
     let live_voice = body
         .tools
         .as_ref()
@@ -939,7 +938,7 @@ pub async fn usage_conversation(
 /// The most call ids one `GET …/usage/calls` may name.
 pub const MAX_USAGE_CALL_IDS: usize = 50;
 
-/// The media records a chat step's `execute_python` calls made, priced (spec 065 R10).
+/// The media records a chat step's `execute_python` calls made, priced.
 pub async fn usage_calls(
     s: &Services,
     _who: &Principal,
@@ -1103,8 +1102,7 @@ pub async fn chat(
     );
 
     // A request attachment is a person's upload. Artifact references are created only by the
-    // agent/tool response path, so a client cannot ask agent A to read agent B's artifact by id
-    // (`specs/035-add-artifacts` T060).
+    // agent/tool response path, so a client cannot ask agent A to read agent B's artifact by id.
     if body.attachments.as_ref().is_some_and(|list| {
         list.iter().any(|attachment| {
             matches!(
@@ -1173,7 +1171,7 @@ pub async fn chat(
     }
 
     let timeout_duration = *config.prompt_timeout;
-    // The same send-and-await loop the side chat's `ask` uses (research R10), mapped to
+    // The same send-and-await loop the side chat's `ask` uses, mapped to
     // agent_chat's responses.
     match crate::channels::side_chat::await_reply(response_rx, timeout_duration).await {
         Ok(SideChatOutcome::Answered(reply)) => Ok(ChatResponse {

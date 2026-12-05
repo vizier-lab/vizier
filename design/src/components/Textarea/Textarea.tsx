@@ -14,7 +14,7 @@ export type TextareaProps = {
   rows?: number;
 } & TextareaHTMLAttributes<HTMLTextAreaElement>;
 
-/** Multi-line text input with an optional counter (D13). */
+/** Multi-line text input with an optional counter. */
 export function Textarea({
   label,
   helper,

@@ -3,8 +3,8 @@ import type { QuestionAnswerPayload, QuestionRefusal, Turn } from '../../api/fra
 import { QuestionCard } from '../../components/questions/QuestionCard'
 
 /**
- * The question sets of one turn, drawn as cards after the text the agent wrote with them
- * (`specs/042-agent-asking-question`). A card is the stored history entry: its state arrives
+ * The question sets of one turn, drawn as cards after the text the agent wrote with them.
+ * A card is the stored history entry: its state arrives
  * filled by the server, so it is the same after a reload, in a second tab and after a restart.
  */
 export function renderQuestions(

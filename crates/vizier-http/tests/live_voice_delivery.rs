@@ -75,8 +75,8 @@ async fn two_thousand_audio_frames_never_evict_a_pending_reply() {
             refused += 1;
         }
     }
-    // The queue filled and the rest was refused — which is a dropped audio frame, not an ending
-    // (`review.md` D10): the connection is still open.
+    // The queue filled and the rest was refused — which is a dropped audio frame, not an ending:
+    // the connection is still open.
     assert_eq!(accepted, 64, "the queue holds exactly its own capacity");
     assert_eq!(refused, 2_000 - 64);
     assert!(connection.is_open(), "a full queue is not a closed socket");
@@ -113,7 +113,7 @@ async fn a_socket_that_keeps_up_loses_nothing() {
                 let frame =
                     serde_json::json!({ "live_voice": LiveVoiceSpeech::new(1, seq, &[0u8; 32], true) });
                 // Backpressure, not a drop: `false` while open is retried here, which is what the
-                // session must not do for audio — it counts and moves on (T042).
+                // session must not do for audio — it counts and moves on.
                 while !connection.send(frame.clone()) {
                     tokio::task::yield_now().await;
                 }

@@ -1,4 +1,4 @@
-//! Detached scripts of a topic (spec 058 contracts/http-and-frames.md). Both routes are
+//! Detached scripts of a topic. Both routes are
 //! reads, so every vector is state-free.
 use crate::common::{Vector, v};
 

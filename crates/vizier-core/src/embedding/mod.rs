@@ -27,19 +27,19 @@ pub trait VizierEmbeddingModel {
     async fn embed_text(&self, text: &str) -> Result<Vec<f64>>;
     async fn embed_texts(&self, documents: Vec<String>) -> Result<Vec<Vec<f64>>>;
 
-    /// [`Self::embed_text`] with the provider's own usage figures (spec 065 research R3).
+    /// [`Self::embed_text`] with the provider's own usage figures.
     async fn embed_text_reported(&self, text: &str) -> Result<(Vec<f64>, Reported)> {
         Ok((self.embed_text(text).await?, Reported::default()))
     }
 
-    /// [`Self::embed_texts`] with the provider's own usage figures (spec 065 research R3).
+    /// [`Self::embed_texts`] with the provider's own usage figures.
     async fn embed_texts_reported(&self, documents: Vec<String>) -> Result<(Vec<Vec<f64>>, Reported)> {
         Ok((self.embed_texts(documents).await?, Reported::default()))
     }
 }
 
 /// An agent's embedding model. Every request it answers is recorded with the ambient
-/// [`media_scope`] (spec 065 R2): the indexes reach it through storage, with no session.
+/// [`media_scope`]: the indexes reach it through storage, with no session.
 pub struct VizierEmbedder {
     model: Arc<Box<dyn VizierEmbeddingModel + Sync + Send + 'static>>,
     meter: Option<MediaMeter>,

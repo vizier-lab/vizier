@@ -432,7 +432,7 @@ async fn the_page_reads_and_writes_its_data_without_a_model() {
     let (_, body) = w.ana("POST", &path, Some(json!({ "sql": "SELECT count(*) FROM habit" }))).await;
     assert_eq!(body["data"]["rows"], json!([[1]]));
 
-    // The owner sees the tables and takes the whole database with them (FR-018b).
+    // The owner sees the tables and takes the whole database with them.
     let (status, body) = w.ana("GET", &format!("/apps/{id}/db/tables"), None).await;
     assert_eq!((status, &body["data"]), (200, &json!([{ "name": "habit", "rows": 1 }])), "{body}");
     let download = format!("/apps/{id}/db/download");

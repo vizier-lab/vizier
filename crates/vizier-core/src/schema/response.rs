@@ -30,7 +30,7 @@ pub struct VizierResponseStats {
     /// The turn ended because this turn-ending tool succeeded, not because the model answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_by_tool: Option<String>,
-    /// The provider and model that answered, for the usage view's cost estimate (FR-021).
+    /// The provider and model that answered, for the usage view's cost estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "utoipa", schema(value_type = Option<String>))]
     pub provider: Option<crate::config::provider::ProviderId>,
@@ -48,8 +48,7 @@ pub struct VizierResponse {
     /// after the save, so it is never part of the stored `data`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_uid: Option<String>,
-    /// The turn was interrupted by a restart and carried on afterwards
-    /// (`specs/023-persist-turn-activity`).
+    /// The turn was interrupted by a restart and carried on afterwards.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub resumed: bool,
 }
@@ -143,7 +142,7 @@ pub enum VizierResponseContent {
     Empty,
     Abort,
     /// Sent once on a waiting message's own sender when a running turn read it at a round
-    /// boundary (`specs/062-steer-busy-turn` R7): that message has no turn of its own, and the
+    /// boundary: that message has no turn of its own, and the
     /// running turn's reply answers it. Renderers end quietly on it.
     Steered,
     Checkpoint {
@@ -157,7 +156,7 @@ impl VizierResponse {
     /// Every path that consumes a turn's frames reads this one predicate — a scheduled task, a
     /// dream cycle, a chat-platform renderer — because a failure **is** the end of a turn: without
     /// [`VizierResponseContent::Error`] among them a scheduled task would keep waiting for a
-    /// frame that will never come (FR-017). `Abort` and `Empty` are turns that produced nothing,
+    /// frame that will never come. `Abort` and `Empty` are turns that produced nothing,
     /// and `Message`/`AudioReply` are turns that answered.
     pub fn ends_turn(&self) -> bool {
         matches!(
@@ -205,7 +204,7 @@ mod tests {
 
     /// A failure ends a turn exactly like an answer: the scheduler, the dream cycle and the chat
     /// renderers all read this one predicate, so a frame they disagreed about would be a turn that
-    /// never ends (FR-017).
+    /// never ends.
     #[test]
     fn a_turn_ends_on_an_answer_a_failure_or_a_stop() {
         let frame = |content| VizierResponse {

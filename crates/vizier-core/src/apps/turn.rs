@@ -1,4 +1,4 @@
-//! What a turn in an app's conversation knows about the app (`specs/072-agent-apps` research D7):
+//! What a turn in an app's conversation knows about the app:
 //! built once per turn and shared by the app tools and the `## App state` context section.
 
 use schemars::JsonSchema;

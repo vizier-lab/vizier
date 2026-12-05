@@ -1,8 +1,7 @@
-//! Which host owns which agent (`specs/048-agent-service-seam`).
+//! Which host owns which agent.
 //!
 //! Placement is the control side of the split: it decides, and the agent host obeys. The
-//! host never reads the agent list itself - it is told what to hold
-//! (`specs/048-agent-service-seam` contracts/agent-host-placement.md).
+//! host never reads the agent list itself - it is told what to hold.
 
 use async_trait::async_trait;
 
@@ -12,7 +11,7 @@ use crate::schema::AgentId;
 /// The host that owns an agent.
 ///
 /// The node is **never** exposed to a gateway: the seam addresses the agent and nothing
-/// else (FR-007). The gateway never learns which node holds an agent.
+/// else. The gateway never learns which node holds an agent.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OwnerRef {
     node: String,
@@ -40,7 +39,7 @@ pub struct PlacedAgent {
 /// Decides which host owns which agent.
 ///
 /// The only component that may answer "which node owns this agent", and it answers only to
-/// the control role - never to a gateway (FR-007).
+/// the control role - never to a gateway.
 #[async_trait]
 pub trait Placement: Send + Sync {
     /// The agents this node's host should hold, and who holds each.
@@ -49,8 +48,8 @@ pub trait Placement: Send + Sync {
 
 /// The one node's placement: every stored agent belongs to the one local host.
 ///
-/// This is what a single node does today, so a single node behaves exactly as before
-/// (FR-005). The lease-backed placement arrives with the worker and control roles
+/// This is what a single node does today, so a single node behaves exactly as before.
+/// The lease-backed placement arrives with the worker and control roles
 /// (#166, #168).
 pub struct SingleNodePlacement {
     storage: std::sync::Arc<crate::storage::VizierStorage>,

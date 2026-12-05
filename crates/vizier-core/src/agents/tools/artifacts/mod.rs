@@ -1,4 +1,4 @@
-//! Artifact tools (`specs/035-add-artifacts`, contracts/agent-tools-and-memory.md §1).
+//! Artifact tools.
 //!
 //! `promote_artifact`, `update_artifact`, `list_artifacts`, `load_artifact_as_session_file` and
 //! `delete_artifact` live in the existing **Files** category. A dream may use promote/list (and
@@ -18,7 +18,7 @@ use crate::storage::artifact::ArtifactStorage;
 use crate::storage::session_file::SessionFileStorage;
 
 /// Resolve the conversation a tool reads a session file from: the current one in an ordinary
-/// turn, or one of `ToolContext.dream_sources` in a dream (`specs/035-add-artifacts` R16).
+/// turn, or one of `ToolContext.dream_sources` in a dream.
 pub fn resolve_source_session(
     ctx: &ToolContext,
     source_session: Option<&str>,

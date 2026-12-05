@@ -21,8 +21,8 @@ use crate::schema::VizierChannelId;
 const NOTICE_LIMIT: usize = 200;
 
 impl TelegramChannelReader {
-    /// A press on a question's inline keyboard (FR-026). Always answers the callback, so the
-    /// person never sees a spinner that times out (FR-023); a refusal is the answer's text.
+    /// A press on a question's inline keyboard. Always answers the callback, so the
+    /// person never sees a spinner that times out; a refusal is the answer's text.
     pub(super) async fn handle_question_press(&self, query: CallbackQuery) {
         let notice = self.process_question_press(&query).await;
         let mut answer = self.bot.answer_callback_query(query.id.clone());
@@ -40,8 +40,7 @@ impl TelegramChannelReader {
         let message = query.message.as_ref()?;
         let chat = VizierChannelId::TelegramChannel(message.chat().id.0);
 
-        // A set belongs to the chat it was asked in: a press anywhere else reads as missing
-        // (FR-018).
+        // A set belongs to the chat it was asked in: a press anywhere else reads as missing.
         let record = crate::storage::question::QuestionStorage::question_set_by_short_id(
             &*self.deps.storage,
             &pressed.short_id,

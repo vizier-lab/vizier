@@ -8,7 +8,7 @@ import { useNotifications } from '../../stores/notifications'
 import { useSession } from '../../stores/session'
 
 /**
- * The phone's menu (spec 056): the app, not the agent. Home, Chat, Settings and Theme, and the
+ * The phone's menu: the app, not the agent. Home, Chat, Settings and Theme, and the
  * person at the foot. Everything about one agent is on its details page, reached from the top bar.
  */
 export function MobileNavDrawer() {

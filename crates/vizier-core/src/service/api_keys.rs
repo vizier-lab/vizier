@@ -29,7 +29,7 @@ pub fn hash(api_key: &str) -> String {
         .collect()
 }
 
-/// The capabilities a key may be scoped to (`specs/055-live-voice` FR-062).
+/// The capabilities a key may be scoped to.
 ///
 /// One name, not `live_voice:start` / `live_voice:speak`: nothing needs that split yet, and adding
 /// a finer name later is cheaper than withdrawing one a third party already holds.

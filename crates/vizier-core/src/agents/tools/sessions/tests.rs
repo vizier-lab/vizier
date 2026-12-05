@@ -140,7 +140,7 @@ fn every_refusal_is_data_with_a_status() {
 }
 
 /// Neither tool names an agent: the calling agent is injected by the system, so the model never
-/// has to name one (spec 067 research D9).
+/// has to name one.
 #[test]
 fn neither_tool_takes_an_agent_id() {
     for schema in [
@@ -297,7 +297,7 @@ fn the_four_wakeable_channels_parse() {
 }
 
 /// The machinery's own conversations are not wakeable, and the parser is the only place that
-/// decides it — so there is no second list that could drift (research D2). Each is refused with
+/// decides it — so there is no second list that could drift. Each is refused with
 /// the reason, not as an unknown address.
 #[test]
 fn the_machinerys_own_conversations_are_refused() {
@@ -355,7 +355,7 @@ fn a_channel_id_containing_a_double_underscore_survives() {
     );
 }
 
-/// The reference a listing hands out is the one a wake takes (FR-004).
+/// The reference a listing hands out is the one a wake takes.
 #[test]
 fn a_slug_round_trips_through_the_parser() {
     for channel in [
@@ -424,7 +424,7 @@ fn the_parser_and_the_wakeable_set_agree() {
     }
 }
 
-/// An app conversation is addressed like any other, split at the app id (spec 072). Whether the
+/// An app conversation is addressed like any other, split at the app id. Whether the
 /// caller is its driver is checked against storage when the wake runs.
 #[test]
 fn an_app_conversation_is_a_wakeable_address() {

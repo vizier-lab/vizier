@@ -58,10 +58,10 @@ const BUNDLE_FIELD_DESC: &str = "Bundle name. Bundles are named containers for r
 /// Relevance floor for the agent-facing `memory_search` tool.
 ///
 /// Was **0.1**, against the automatic-context path's 0.5 — a 5x disagreement between two callers
-/// of one index, which is itself evidence neither was set deliberately (research Decision 10). At
+/// of one index, which is itself evidence neither was set deliberately. At
 /// 0.1 the filter is a no-op: nearly any passage clears a cosine similarity of 0.1 against nearly
 /// any query, so the only thing bounding a search was its result limit, and the "empty result when
-/// nothing qualifies" contract (FR-014) could essentially never fire.
+/// nothing qualifies" contract could essentially never fire.
 ///
 /// **0.20, measured** against a real index rather than guessed (quickstart Step 3 / task T052).
 /// Searching a 14-passage document with fastembed `all-MiniLM-L6-v2`, scores separated cleanly:
@@ -89,15 +89,15 @@ pub const SEARCH_THRESHOLD: f64 = 0.20;
 #[derive(Clone)]
 pub struct RecallSettings {
     pub chunking: crate::config::ChunkLimits,
-    /// The size bounds a `memory_write` is judged against (specs/043-unify-core-and-memory).
+    /// The size bounds a `memory_write` is judged against.
     pub limits: crate::config::MemoryLimits,
-    /// Results returned by one `memory_search` call (FR-013).
+    /// Results returned by one `memory_search` call.
     pub search_limit: usize,
-    /// Relevance floor for `memory_search` (FR-013). Deliberately looser than the
+    /// Relevance floor for `memory_search`. Deliberately looser than the
     /// automatic-context threshold: a deliberate search should surface weaker matches than an
     /// unasked-for injection does.
     pub search_threshold: f64,
-    /// How many passages one document may contribute to one search (FR-012).
+    /// How many passages one document may contribute to one search.
     pub per_document: usize,
 }
 
@@ -328,8 +328,7 @@ impl VizierTool for MemorySearch {
             .map_err(|err| VizierError(err.to_string()))?;
 
         // A read is recorded once per source document, not once per passage — the count measures
-        // how often a memory gets used, and one search returning three of its passages is one use
-        // (FR-016).
+        // how often a memory gets used, and one search returning three of its passages is one use.
         let mut counted = std::collections::HashSet::new();
         for hit in &res {
             if counted.insert((hit.bundle.clone(), hit.path.clone())) {
@@ -786,11 +785,10 @@ impl VizierTool for MemoryGraphTool {
             .nodes
             .into_iter()
             .filter(|n| {
-                if let Some(ref tags) = args.tags {
-                    if !tags.is_empty() {
+                if let Some(ref tags) = args.tags
+                    && !tags.is_empty() {
                         return tags.iter().any(|t| n.tags.contains(t));
                     }
-                }
                 true
             })
             .map(|n| MemoryGraphNodeOutput {

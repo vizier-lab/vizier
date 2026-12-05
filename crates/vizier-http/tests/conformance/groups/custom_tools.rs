@@ -1,4 +1,4 @@
-//! Custom tools (`specs/061-agent-custom-tools/contracts/http-api.md`). The fixture agents have no
+//! Custom tools. The fixture agents have no
 //! custom tools, so every change is aimed at a tool or category that does not exist: the
 //! vectors check who may reach a route (view, edit, or `404`) without changing state between
 //! the harness's two sends.

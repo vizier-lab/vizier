@@ -21,7 +21,7 @@ const SIDES = {
 };
 
 /**
- * A short label on hover or keyboard focus (D33). Ink on ground: light-on-dark
+ * A short label on hover or keyboard focus. Ink on ground: light-on-dark
  * in light mode, dark-on-light in dark mode. Esc hides it.
  */
 export function Tooltip({ label, shortcut, detail, side = "top", children }: TooltipProps) {

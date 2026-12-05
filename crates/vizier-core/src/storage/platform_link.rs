@@ -1,5 +1,5 @@
 //! Proven links between a platform account (Discord, Telegram) and a Vizier user, the codes that
-//! prove them and the history of changes (spec 069, data-model.md).
+//! prove them and the history of changes.
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -69,7 +69,7 @@ pub enum RedeemOutcome {
         link: PlatformLink,
         previous: PlatformLink,
     },
-    /// Unknown, expired or already used. One answer for all three (FR-008).
+    /// Unknown, expired or already used. One answer for all three.
     Unavailable,
     /// The platform account belongs to another Vizier user. Nothing changed, and the code stays.
     LinkedElsewhere,
@@ -77,7 +77,7 @@ pub enum RedeemOutcome {
 
 #[async_trait::async_trait]
 pub trait PlatformLinkStorage {
-    /// Store the hash of a new code for `person`, voiding any earlier one (FR-004).
+    /// Store the hash of a new code for `person`, voiding any earlier one.
     async fn issue_connect_code(
         &self,
         person: &PlatformPerson,

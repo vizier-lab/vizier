@@ -122,10 +122,10 @@ async fn handle(
     // A 2xx the script prepared must only be earned: the OIDC endpoints are rest-json with
     // camelCase keys, which is exactly the mistake the old stub let through (044). A scripted
     // refusal is answered as written — the retry and `authorization_pending` tests rely on it.
-    if method == Method::POST {
-        if let Some((status, _)) = &reply {
-            if (200..300).contains(status) {
-                if let Some(problem) = wire_problem(&path, &content_type, &body) {
+    if method == Method::POST
+        && let Some((status, _)) = &reply
+            && (200..300).contains(status)
+                && let Some(problem) = wire_problem(&path, &content_type, &body) {
                     return (
                         StatusCode::BAD_REQUEST,
                         [(axum::http::header::CONTENT_TYPE, "application/json")],
@@ -137,9 +137,6 @@ async fn handle(
                     )
                         .into_response();
                 }
-            }
-        }
-    }
     match reply {
         Some((status, body)) => (
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
@@ -365,7 +362,7 @@ impl MemSessions {
         self.len() == 0
     }
 
-    /// Make reads of `profile` fail as a wrong workspace key would (FR-009f).
+    /// Make reads of `profile` fail as a wrong workspace key would.
     pub fn mark_unreadable(&self, profile: &str) {
         self.unreadable.lock().unwrap().push(profile.to_string());
     }

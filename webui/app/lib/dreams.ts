@@ -8,7 +8,7 @@ export function nightHint(n: DreamNight): string {
     const day = new Date(`${n.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     if (!n.cycle_id) return `${day} · no dream`
     const parts = [day, `${n.memories} memor${n.memories === 1 ? 'y' : 'ies'}`]
-    // Identity changes are reported on their own and are not part of `memories` (FR-032).
+    // Identity changes are reported on their own and are not part of `memories`.
     if (n.core_changes) parts.push(`${n.core_changes} identity`)
     else if (n.core) parts.push('identity')
     if (n.state === 'running') parts.push('running')
@@ -34,7 +34,7 @@ export function cycleWhen(c: Pick<DreamCycle, 'started_at' | 'ended_at' | 'state
 /**
  * Where a change leads: the document in Memory. An identity change opens the document it
  * touched — the reserved bundle's own document, or whatever else an agent put there, because
- * identity is classified by the bundle the change lives in (FR-031).
+ * identity is classified by the bundle the change lives in.
  */
 export function changeHref(agentId: string, c: DreamChange): string {
     if (c.kind === 'core') return docHref(agentId, c.bundle ?? 'core', c.path ?? 'soul')

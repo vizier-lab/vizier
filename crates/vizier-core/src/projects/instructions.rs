@@ -1,4 +1,4 @@
-//! The project instruction document (`specs/040-projects-mode/data-model.md` §3): `AGENTS.md`
+//! The project instruction document: `AGENTS.md`
 //! first, then `CLAUDE.md`, from the project root only, UTF-8 lossy, capped at
 //! [`INSTRUCTIONS_CAP_BYTES`] on a character boundary. A missing or unreadable file is harmless.
 

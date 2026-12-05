@@ -45,7 +45,7 @@ export function QuestionCard({
     const cardError = refusal && !refusal.questionId ? refusal.message : null
 
     // After a refused submission focus goes to the first problem, so a keyboard-only person lands
-    // on what to fix instead of having to look for it (FR-064).
+    // on what to fix instead of having to look for it.
     const firstProblem = set.questions.find((q) => shownErrors[q.id])?.id
     useEffect(() => {
         if (!firstProblem) return

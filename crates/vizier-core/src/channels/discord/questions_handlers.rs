@@ -54,7 +54,7 @@ fn selected(values: &[String]) -> Vec<usize> {
 }
 
 impl Handler {
-    /// Acknowledge a component interaction inside Discord's deadline, before any work (FR-023).
+    /// Acknowledge a component interaction inside Discord's deadline, before any work.
     async fn acknowledge(&self, interaction: &Interaction) {
         let response = InteractionResponse {
             kind: InteractionResponseType::DeferredUpdateMessage,
@@ -74,7 +74,7 @@ impl Handler {
         }
     }
 
-    /// A short private notice for a press that changed nothing (FR-024). Sent as a follow-up to
+    /// A short private notice for a press that changed nothing. Sent as a follow-up to
     /// the acknowledgement, so only the person who pressed sees it.
     async fn notice(&self, interaction: &Interaction, message: String) {
         let message: String = message.chars().take(1900).collect();
@@ -91,8 +91,7 @@ impl Handler {
     }
 
     /// The set a control's short reference names, if it belongs to this agent and to the channel
-    /// the press came from. A press in any other channel reads as a set that is not there
-    /// (FR-018).
+    /// the press came from. A press in any other channel reads as a set that is not there.
     async fn set_for_press(&self, interaction: &Interaction, short_id: &str) -> Option<QuestionSetRecord> {
         let record = crate::storage::question::QuestionStorage::question_set_by_short_id(
             &*self.deps.storage,
@@ -210,7 +209,7 @@ impl Handler {
         }
     }
 
-    /// Open Discord's text entry for one free-text question (FR-022). The prompt rides on the
+    /// Open Discord's text entry for one free-text question. The prompt rides on the
     /// modal's `Label`; the input's own `label` field is deprecated, so it is left unset.
     #[allow(deprecated)]
     async fn open_text_modal(&self, interaction: &Interaction, record: &QuestionSetRecord, index: usize) {

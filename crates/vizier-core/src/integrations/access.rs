@@ -1,10 +1,10 @@
-//! Who may see and change an integration (specs/017-agent-self-integrations research R3). Every
+//! Who may see and change an integration. Every
 //! handler and agent tool asks here and nowhere else.
 //!
 //! Integrations belong to one agent each. Who may manage them follows only from which agents a
 //! person may manage: every agent with `all_agents:integrations:manage`, the agents they own
 //! with `owned_agents:integrations:manage`. Who created an integration grants nothing. Legacy
-//! rows linked to several agents (FR-023) are for all-agents managers only.
+//! rows linked to several agents are for all-agents managers only.
 
 use std::collections::HashMap;
 

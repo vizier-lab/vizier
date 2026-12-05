@@ -271,8 +271,7 @@ fn wav_from_pcm16(pcm: Vec<u8>, rate: u32) -> Vec<u8> {
 }
 
 /// The speech request body. `speed` is sent only when it is not the neutral 1.0: a model
-/// without speed control may reject the field, and an unset speed must never become one
-/// (research R5).
+/// without speed control may reject the field, and an unset speed must never become one.
 fn speech_body(
     model: &str,
     text: &str,
@@ -349,7 +348,7 @@ fn parse_size(size: Option<&str>) -> (u32, u32) {
         .unwrap_or(DEFAULT_SIZE)
 }
 
-/// The path and body for one image request, from the factory-set API variant (research R4).
+/// The path and body for one image request, from the factory-set API variant.
 ///
 /// A request carrying reference images becomes an edit: `/images/edits` for OpenAI and xAI,
 /// and the same `/images` call with `input_references` for OpenRouter. With no references the

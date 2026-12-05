@@ -86,7 +86,7 @@ pub mod transport;
 // Adapter surface: used by the HTTP adapter and the binary, unstable.
 #[doc(hidden)]
 pub mod agents;
-/// Agent apps (`specs/072-agent-apps`): desktop only; what runs them is behind `subapp`.
+/// Agent apps: desktop only; what runs them is behind `subapp`.
 #[doc(hidden)]
 pub mod apps;
 #[doc(hidden)]
@@ -105,11 +105,11 @@ pub mod dependencies;
 pub mod integrations;
 #[doc(hidden)]
 pub mod llm;
-/// Live voice (`specs/055-live-voice`): a spoken conversation with an agent. Always compiled; the
-/// switch is the per-agent `live_voice.enabled` setting, off by default (FR-041).
+/// Live voice: a spoken conversation with an agent. Always compiled; the
+/// switch is the per-agent `live_voice.enabled` setting, off by default.
 pub mod live_voice;
 pub(crate) mod notifications;
-/// Platform account linking (`specs/069-platform-account-linking`): who a Discord or Telegram
+/// Platform account linking: who a Discord or Telegram
 /// sender is, proven by a one-time code.
 #[doc(hidden)]
 pub mod platform_links;
@@ -121,7 +121,7 @@ pub(crate) mod provider_migration;
 pub mod questions;
 pub(crate) mod scheduler;
 pub(crate) mod secrets;
-/// Triggers (`specs/071-triggers`): start an unattended run when something happens.
+/// Triggers: start an unattended run when something happens.
 #[doc(hidden)]
 pub mod triggers;
 #[doc(hidden)]

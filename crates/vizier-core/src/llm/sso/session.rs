@@ -1,10 +1,9 @@
-//! The stored session the flow leaves behind: persist, load, expiry and the compare-and-swap write
-//! (FR-009, FR-014, `contracts/bedrock-sso-wire.md` §5).
+//! The stored session the flow leaves behind: persist, load, expiry and the compare-and-swap write.
 //!
 //! The encryption is not re-implemented here: [`SsoSessionStorage`] takes and returns the plain
 //! [`SsoSessionSecret`] and owns the envelope through
 //! [`protect_sso_session`](crate::encryption::fields::protect_sso_session), so the AAD is bound to
-//! the profile in exactly one place (FR-009a). This layer adds what the flow needs on top of that
+//! the profile in exactly one place. This layer adds what the flow needs on top of that
 //! port: one value type for "what is now stored", the conflict rule of §5, the five-minute renewal
 //! threshold, and [`SsoSessions::renew`] — the one definition of what a renewal costs on the wire.
 
@@ -57,13 +56,13 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
     ///
     /// A row that exists but cannot be opened is [`SsoError::SessionUnreadable`], never `None`:
     /// reporting "signed out" for a key problem would hide the one action that fixes it, and the
-    /// row is left where it is (FR-009f, SC-019).
+    /// row is left where it is.
     pub async fn load(&self, profile: &str) -> Result<Option<SsoSessionSecret>, SsoError> {
         match self.storage.get_sso_session(profile).await {
             Ok(session) => Ok(session),
             Err(error) => {
                 // The cause is a cipher or storage fault about an *envelope*; the payload never
-                // reaches a log line (FR-035).
+                // reaches a log line.
                 tracing::warn!(profile, error = %error, "the stored sso session cannot be read");
                 Err(SsoError::SessionUnreadable {
                     profile: profile.to_string(),
@@ -73,12 +72,12 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
     }
 
     /// The session a completed sign-in produces: the tokens plus the registration that minted
-    /// them (§2, §3). The store owns the revision number.
+    /// them. The store owns the revision number.
     ///
     /// A re-sign-in replaces the row a previous session left (FR-008: an expired session asks
     /// for a code and nothing else). A row this workspace key cannot open is replaced too: the
     /// person just completed a new sign-in, so the new session is the one that can be used, and
-    /// the connection itself is untouched (FR-009f).
+    /// the connection itself is untouched.
     pub async fn store_sign_in(
         &self,
         profile: &str,
@@ -109,7 +108,7 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
     /// `/token` when it has expired, and write the renewal back with the compare-and-swap of §5.
     ///
     /// No refresh token, or a refresh the endpoint refuses, is [`SsoError::SessionExpired`]
-    /// (FR-016) — the one cause a person acts on by signing in again.
+    /// — the one cause a person acts on by signing in again.
     pub async fn access_token(
         &self,
         client: &SsoClient,
@@ -162,7 +161,7 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
     /// The token half is [`SsoSessions::access_token`], so a refreshed access token is written back
     /// with the compare-and-swap of §5 rather than kept in memory. Whether a renewal is needed at
     /// all is [`needs_renewal`], and the serialization of concurrent callers is the connection's
-    /// credential (FR-014), not this layer.
+    /// credential, not this layer.
     pub async fn renew(
         &self,
         client: &SsoClient,
@@ -177,7 +176,7 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
             .await
     }
 
-    /// Write a renewed `secret`: only while the row is still at `expected_revision` (§5).
+    /// Write a renewed `secret`: only while the row is still at `expected_revision`.
     pub async fn store_renewal(
         &self,
         profile: &str,
@@ -187,7 +186,7 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
         self.write(profile, secret, Some(expected_revision)).await
     }
 
-    /// Remove the row. Signing out of a session that is already gone is not an error (FR-009c).
+    /// Remove the row. Signing out of a session that is already gone is not an error.
     pub async fn delete(&self, profile: &str) -> Result<(), SsoError> {
         self.storage
             .delete_sso_session(profile)
@@ -200,7 +199,7 @@ impl<'a, S: SsoSessionStorage + ?Sized> SsoSessions<'a, S> {
             })
     }
 
-    /// The one compare-and-swap (§5). `expected` is `None` for a create.
+    /// The one compare-and-swap. `expected` is `None` for a create.
     async fn write(
         &self,
         profile: &str,
@@ -262,7 +261,7 @@ pub fn has_expired(session: &SsoSessionSecret, now: Timestamp) -> bool {
 pub const RENEW_BEFORE: chrono::TimeDelta = chrono::TimeDelta::minutes(5);
 
 /// Whether cached role credentials must be renewed at `now` — the single definition of the
-/// five-minute threshold (FR-013, FR-009d).
+/// five-minute threshold.
 pub fn needs_renewal(credentials: &RoleCredentials, now: Timestamp) -> bool {
     credentials.expires_at - RENEW_BEFORE <= now
 }
@@ -406,7 +405,7 @@ mod tests {
                 profile: PROFILE.to_string()
             }
         );
-        // Nothing was deleted (SC-019).
+        // Nothing was deleted.
         assert_eq!(storage.len(), 1);
     }
 

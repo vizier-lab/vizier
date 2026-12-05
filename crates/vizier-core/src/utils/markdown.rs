@@ -11,7 +11,7 @@ pub fn read_content(path: PathBuf) -> Result<String, VizierError> {
         return Ok(res);
     }
 
-    Ok(std::fs::read_to_string(path).map_err(|err| VizierError(err.to_string()))?)
+    std::fs::read_to_string(path).map_err(|err| VizierError(err.to_string()))
 }
 
 pub fn read_markdown<T: DeserializeOwned + Clone>(
@@ -69,7 +69,7 @@ pub fn write_markdown<T: Serialize>(
     let frontmatter =
         serde_yaml::to_string(frontmatter).map_err(|err| VizierError(err.to_string()))?;
 
-    let _ = std::fs::write(path, format!("---\n{}---\n{}", frontmatter, content))
+    std::fs::write(path, format!("---\n{}---\n{}", frontmatter, content))
         .map_err(|err| VizierError(err.to_string()))?;
 
     Ok(())

@@ -1,4 +1,4 @@
-//! The backend-neutral SQL layer (spec 045, contracts/sql-layer.md).
+//! The backend-neutral SQL layer.
 //!
 //! Every storage trait has one implementation, written against [`Connection`]. Its surface is the
 //! subset of `rusqlite` the storage code already used (`execute`, `query_row`, `prepare` +
@@ -490,8 +490,8 @@ pub trait Dialect: Send + Sync {
     fn next_sequence_value(&self, table: &str, column: &str) -> String;
     /// Appended to the `SELECT` of `owner_fence` in a fenced write: `" FOR SHARE"` on PostgreSQL,
     /// so a claim of the scope (an `UPDATE` of that row) waits for every fenced write already in
-    /// progress and none commits after the claim that superseded it
-    /// (`specs/057-fleet-row-ownership` research R2). Empty on SQLite, where `BEGIN IMMEDIATE`
+    /// progress and none commits after the claim that superseded it.
+    /// Empty on SQLite, where `BEGIN IMMEDIATE`
     /// already serialises every writer.
     fn share_lock_suffix(&self) -> &'static str;
 }

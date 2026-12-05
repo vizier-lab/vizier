@@ -122,7 +122,7 @@ export const ProjectOpen: Story = { args, render: () => <Demo project initial="l
 export const SideChat: Story = { args, render: () => <Demo aside /> };
 
 /**
- * Live voice (spec 055): with nothing typed, Send shows the voice icon. A call is a row in the
+ * Live voice: with nothing typed, Send shows the voice icon. A call is a row in the
  * composer above the text, drawn like the recorder, and never opens the deck; the lip keeps only
  * the strip. End puts the row in its ended form.
  */

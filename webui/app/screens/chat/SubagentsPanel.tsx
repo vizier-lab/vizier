@@ -20,7 +20,7 @@ import { Markdown } from '../shared/Markdown'
 /** How often an expanded, unfinished worker's steps are read again: its turns stream elsewhere. */
 const POLL_MS = 2000
 
-/** Which rows a panel draws: temporary workers (spec 059) or consultations of other agents (spec 064). */
+/** Which rows a panel draws: temporary workers or consultations of other agents. */
 export type PanelKind = 'workers' | 'consultations'
 
 const WORDS: Record<PanelKind, { title: string; search: string; empty: string; message: (agent: string) => string; failed: string }> = {
@@ -54,7 +54,7 @@ function ConsultedAgent({ agentId }: { agentId: string }) {
 /**
  * One worker or consultation in its panel: collapsed to a line, expanded to its task, its steps
  * drawn with the chat's own activity trail (read from its own conversation) and its result. No
- * stop or reply control: only the agent manages them (specs 059, 064).
+ * stop or reply control: only the agent manages them.
  */
 function WorkerEntry({
     agentId,
@@ -143,7 +143,7 @@ function WorkerEntry({
 /**
  * The Subagents panel (spec 059 Story 7, frame "059 · A"): the conversation's workers, grouped by
  * the spawn that hired them. Read-only, and separate from Background work (detached scripts). With
- * `kind="consultations"` it is the Consultations panel (spec 064): the agents consulted, each row
+ * `kind="consultations"` it is the Consultations panel: the agents consulted, each row
  * led by the consulted agent.
  */
 export function SubagentsPanel({

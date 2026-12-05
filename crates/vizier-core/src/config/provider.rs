@@ -34,7 +34,7 @@ impl ProviderId {
     pub const AZURE: ProviderId = ProviderId::new_static("azure");
     pub const AMAZON_BEDROCK: ProviderId = ProviderId::new_static("amazon-bedrock");
     /// The same models as [`ProviderId::AMAZON_BEDROCK`], reached with an IAM Identity Center
-    /// sign-in instead of a static key pair (spec 044, research D1). Shown as
+    /// sign-in instead of a static key pair. Shown as
     /// [`AMAZON_BEDROCK_SSO_NAME`], which the catalogue entry and the session wording both read.
     pub const AMAZON_BEDROCK_SSO: ProviderId = ProviderId::new_static("amazon-bedrock-sso");
 

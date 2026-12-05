@@ -100,7 +100,7 @@ impl SecretRedactor {
         self.calls(&mut report.tool_calls);
     }
 
-    /// Nested records too: a custom tool's own calls ride on its record (spec 061).
+    /// Nested records too: a custom tool's own calls ride on its record.
     fn calls(&self, calls: &mut [crate::sandbox::ToolInvocationRecord]) {
         for call in calls {
             self.json(&mut call.arguments);

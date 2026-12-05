@@ -1,6 +1,6 @@
-//! Agent apps (`specs/072-agent-apps/contracts/http.md`). The harness runs a server runtime,
-//! where apps are off, so every one of them is the same `404` for everyone on both transports
-//! (SC-009). The routes with apps on are covered by `tests/apps.rs`.
+//! Agent apps. The harness runs a server runtime,
+//! where apps are off, so every one of them is the same `404` for everyone on both transports.
+//! The routes with apps on are covered by `tests/apps.rs`.
 
 use crate::common::{Vector, v};
 use serde_json::json;

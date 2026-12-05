@@ -137,7 +137,7 @@ import {
 } from "lucide-react";
 
 /**
- * The icon vocabulary: design name → Lucide icon (research R6). This table is
+ * The icon vocabulary: design name → Lucide icon. This table is
  * the only place the mapping is written. Names are the design's own ("core",
  * "memory"), not Lucide's, so swapping a glyph never touches a component.
  */
@@ -235,7 +235,7 @@ export const icons = {
   "volume-2": Volume2,
   // Found in the final checks: Telegram in the conversation picker
   "paper-plane": Send,
-  // The phone shell (spec 056): the agent details button beside the agent in the top bar
+  // The phone shell: the agent details button beside the agent in the top bar
   "sliders": SlidersHorizontal,
   // The activity trail's call icons: built-in tool categories and guessed topics
   "notebook-pen": NotebookPen,
@@ -262,12 +262,12 @@ export const icons = {
   "plane": Plane,
   "lightbulb": Lightbulb,
   "app-window": AppWindow,
-  // Glyphs an app's tile may use (spec 072): the driver picks one by name
+  // Glyphs an app's tile may use: the driver picks one by name
   "square-check": SquareCheck,
   "book": Book,
   "git-pull-request": GitPullRequest,
   "wallet": Wallet,
-  // More shapes for an app's tile: money, health, work and the rest (spec 072)
+  // More shapes for an app's tile: money, health, work and the rest
   "chart-line": ChartLine,
   "pie-chart": PieChart,
   "gauge": Gauge,
@@ -284,7 +284,7 @@ export const icons = {
   "utensils": Utensils,
   "sprout": Sprout,
   "graduation-cap": GraduationCap,
-  // Live voice (spec 055): the composer's Talk button and the call pill
+  // Live voice: the composer's Talk button and the call pill
   "audio-lines": AudioLines,
 } satisfies Record<string, LucideIcon>;
 

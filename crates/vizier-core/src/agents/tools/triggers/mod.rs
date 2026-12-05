@@ -1,6 +1,6 @@
-//! The trigger tools (`specs/071-triggers/contracts/agent-tools.md`), category `triggers`, the
+//! The trigger tools, category `triggers`, the
 //! 26th. `nothing_to_report` is offered only in a trigger run; the tools that read and manage
-//! triggers are never offered there (FR-032).
+//! triggers are never offered there.
 
 use std::sync::Arc;
 
@@ -15,7 +15,7 @@ use crate::{
 
 pub const NOTHING_TO_REPORT: &str = "nothing_to_report";
 
-/// Ends a trigger run with nothing to deliver (FR-050).
+/// Ends a trigger run with nothing to deliver.
 pub struct NothingToReport {
     pub storage: Arc<VizierStorage>,
 }
@@ -85,7 +85,7 @@ use crate::{
     triggers::access as perms,
 };
 
-/// The person a turn acts for, whose trigger permissions bound what the agent may do (FR-041).
+/// The person a turn acts for, whose trigger permissions bound what the agent may do.
 pub struct Person {
     pub user_id: String,
     pub username: String,
@@ -101,7 +101,7 @@ impl Person {
 
 /// Whether the trigger tools are offered here: never in a trigger run, a worker, a consultation
 /// or anywhere on a chat platform but a direct message, whichever the platform; in a dream only
-/// the run readers (FR-032, FR-034, FR-041).
+/// the run readers.
 fn may_manage_here(ctx: &ToolContext) -> bool {
     ctx.subagent_depth == 0
         && !ctx.session.is_trigger_run()
@@ -216,7 +216,7 @@ macro_rules! trigger_tool {
     };
 }
 
-/// The run readers are offered in dreams too (FR-033); in a dream the agent reads its own.
+/// The run readers are offered in dreams too; in a dream the agent reads its own.
 fn may_read_runs(ctx: &ToolContext) -> bool {
     may_manage_here(ctx) || ctx.in_dream()
 }
@@ -314,7 +314,7 @@ impl CreateTrigger {
             needs_attention: None,
             secret_held: false,
             overlap: OverlapPolicy::Wait,
-            // An agent may lower the limit, never raise or switch it off (FR-016).
+            // An agent may lower the limit, never raise or switch it off.
             hourly_limit: Some(limit.clamp(1, crate::schema::trigger::DEFAULT_HOURLY_LIMIT)),
             cooldown_secs: 0,
             triage: args.triage_criteria.clone().filter(|c| !c.trim().is_empty()).map(|criteria| TriageConfig {
@@ -519,7 +519,7 @@ fn framed(events: Vec<crate::schema::TriggerEvent>) -> Vec<Value> {
         .collect()
 }
 
-/// Tell the agent's owner an agent-made trigger needs approval (FR-036).
+/// Tell the agent's owner an agent-made trigger needs approval.
 async fn notify_owner(deps: &VizierDependencies, trigger: &Trigger, what: &str) {
     let owner = deps.storage.get_agent(&trigger.agent_id).await.ok().flatten().and_then(|c| c.owner_id);
     let Some(owner) = owner else {

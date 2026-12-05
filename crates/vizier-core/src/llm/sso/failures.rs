@@ -1,10 +1,10 @@
-//! The session failures a surface reports until a sign-in clears them (FR-018).
+//! The session failures a surface reports until a sign-in clears them.
 //!
 //! An ended session is not an agent crash. The turn that meets it fails with the session's own
-//! wording (FR-016), the agent stays available, and its health keeps naming the cause until a new
-//! sign-in succeeds (FR-018). What is kept here is that one sentence per connection, in memory:
+//! wording, the agent stays available, and its health keeps naming the cause until a new
+//! sign-in succeeds. What is kept here is that one sentence per connection, in memory:
 //! it describes what this process just saw, never a stored state, and it carries no token — only
-//! the message [`SsoError`](super::SsoError) already renders without one (FR-009b, FR-035).
+//! the message [`SsoError`](super::SsoError) already renders without one.
 
 use std::collections::HashMap;
 
@@ -26,7 +26,7 @@ pub struct SessionFailures {
 impl SessionFailures {
     /// Record `message` as what `provider` is currently in, and say whether it was recorded.
     ///
-    /// Only a session failure is recorded (FR-016): a wrong key, a wrong region or a wrong model
+    /// Only a session failure is recorded: a wrong key, a wrong region or a wrong model
     /// must never make an agent look like a session problem, so the caller cannot store one here
     /// by accident.
     pub fn record(&self, provider: &ProviderId, message: &str) -> bool {

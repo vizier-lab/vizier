@@ -1,4 +1,4 @@
-//! FR-021 (spec 068): every figure the pre-068 pricer gave from the committed seeds is unchanged,
+//! FR-021: every figure the pre-068 pricer gave from the committed seeds is unchanged,
 //! unless a more authoritative source now answers. The deliberate changes are listed, with the
 //! source that now wins, in `fr021_exceptions.txt`; this test fails on any change not listed and
 //! on any listed line that no longer happens.
@@ -97,7 +97,7 @@ fn fr021_every_old_figure_is_unchanged_or_explained() {
             _ => false,
         };
         // Newly priced where nothing priced before, by a rule or by borrowing, is the point of
-        // spec 068 (US2, US4); only a figure that existed and moved must be explained.
+        // spec 068; only a figure that existed and moved must be explained.
         let newly_covered = old.is_none()
             && matches!(source.as_str(), "borrowed" | "local" | "subscription");
         // A provider's own list now answering for that provider is the more authoritative
