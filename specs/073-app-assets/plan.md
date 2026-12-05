@@ -1,4 +1,4 @@
-# Implementation Plan: App Assets
+# Implementation Plan: App Assets and Staged Edits
 
 **Branch**: `073-app-assets` | **Date**: 2026-12-05 | **Spec**: [spec.md](spec.md)
 
@@ -6,7 +6,7 @@
 
 ## Summary
 
-Give each app version **assets**: files besides its page that the page loads by relative address, so an app can be a small web project using any library or media. A version's assets are a map in its manifest (`path → sha256, media type, size`), with bytes stored once per app under `apps/{id}/assets/{sha256}`. The driver changes them through `app_edit` (write, find/replace edit, promote a session file, remove), all in one atomic version, and reads one at a time through `app_read`. They are served from `GET /ui-frames/{ticket}/{*path}` through a new `FrameSource::open_asset` default method, with range support, open CORS for the sandbox's opaque origin, and a per-frame policy scoped to the frame's own prefix. On desktop the app frame moves to a new `vizier-app://` scheme that serves nothing but app frames. Reply pages are unchanged.
+Give each app version **assets**: files besides its page that the page loads by relative address, so an app can be a small web project using any library or media. A version's assets are a map in its manifest (`path → sha256, media type, size`), with bytes stored once per app under `apps/{id}/assets/{sha256}`. `app_edit` is retired and split into small tools that **stage** one kind of change each (`app_write`, `app_patch`, `app_promote`, `app_remove`, `app_manifest`, `app_migrate`, `app_details`) into one persisted staged change per app (`app_staged` table); `app_save` turns it into one version through the existing save path, and `app_discard` drops it. The page is the file `index.html` (stored as today). `app_read` reads the staged state, one file by path, the file list and the staged summary. Files are served from `GET /ui-frames/{ticket}/{*path}` through a new `FrameSource::open_asset` default method, with range support, open CORS for the sandbox's opaque origin, and a per-frame policy scoped to the frame's own prefix. On desktop the app frame moves to a new `vizier-app://` scheme that serves nothing but app frames. Reply pages are unchanged.
 
 ## Technical Context
 
@@ -14,7 +14,7 @@ Give each app version **assets**: files besides its page that the page loads by 
 
 **Primary Dependencies**: existing only: `mime_guess`, `sha2`, `axum`, `tauri` 2 (custom URI scheme), the blob store's streaming API
 
-**Storage**: SQLite (`app_version.manifest` JSON, no schema change); the blob store under `apps/{app_id}/assets/`
+**Storage**: SQLite (`app_version.manifest` JSON for the file map; one new table `app_staged`); the blob store under `apps/{app_id}/assets/`
 
 **Testing**: `cargo test -p vizier-core --features subapp` (unit: paths, types, asset ops); `cargo test -p vizier-core --features subapp --test dummyplug_e2e apps` (driver tools); `cargo test -p vizier-http --test apps` and `--test ui_frames` (routes, headers, policy); `just web-check` (kit and transport); end-to-end: dummyplug steps in [quickstart.md](quickstart.md), including desktop steps in `just app-dev`
 
@@ -24,7 +24,7 @@ Give each app version **assets**: files besides its page that the page loads by 
 
 **Performance Goals**: an asset is streamed from the blob store, never buffered whole; promoting a file never sends its bytes through the model; an edit that changes one asset writes one blob
 
-**Constraints**: no limits (spec FR-006); sandbox unchanged apart from loading the frame's own prefix (FR-022); no network fetch or build on Vizier's side (FR-015)
+**Constraints**: no limits (spec FR-006); sandbox unchanged apart from loading the frame's own prefix (FR-030); no network fetch or build on Vizier's side (FR-022)
 
 **Scale/Scope**: an app version may hold hundreds of assets (a build output) of any size
 
@@ -34,7 +34,7 @@ Give each app version **assets**: files besides its page that the page loads by 
 
 | Gate | Status | Note |
 |---|---|---|
-| I. Lean by default | ✅ | No new crate, table, column or flag; one new module (`apps/assets.rs`), one trait method with a default, one route, one scheme handler |
+| I. Lean by default | ✅ | No new crate or flag; one table (`app_staged`, one row per app: the whole staging state), one module (`apps/assets.rs`) plus the staging tools, one trait method with a default, one route, one scheme handler |
 | II. Trait-based extensibility | ✅ | Assets are served through `FrameSource::open_asset` (default `None`), so the route never branches on page kind; asset operations are one enum applied in one place |
 | III. Self-contained | ✅ | Bytes live in the existing blob store; nothing is fetched at run time; apps work offline (SC-001) |
 | IV. Portability | ✅ | Platform URL forms of the scheme are Tauri's `convertFileSrc`; paths are validated platform-neutrally |
@@ -45,7 +45,8 @@ Give each app version **assets**: files besides its page that the page loads by 
 | Design before UI code | ✅ n/a | No screen, component or visual change; stated in the spec |
 | Feature flags / CI paths | ✅ n/a | Inside `subapp`; no new flag or role |
 | Manual verification (runtime-affecting) | ✅ planned | Desktop scheme and policy checked in `just app-dev` on each OS available, and over web access (quickstart §6) |
-| Compatibility code (#82) | ✅ n/a | The new manifest field defaults to empty; no migration, shim or alias |
+| Compatibility code (#82) | ✅ n/a | The new manifest field defaults to empty; `app_staged` is a new table (`IF NOT EXISTS`), not a migration of old data; `app_edit` is retired through `RETIRED_TOOL_NAMES`, the standard path |
+| Adding tools (CLAUDE.md) | ✅ planned | Each new tool in `ToolCategory::Apps`, in the `every_tool_is_in_its_category` table, registered in `AppSource`; none in `DREAM_TOOL_NAMES`; `///` docs on inputs are model-facing |
 
 **Post-design re-check**: unchanged; the design added no dependency, branch-on-kind or shape change.
 
@@ -56,11 +57,11 @@ Give each app version **assets**: files besides its page that the page loads by 
 ```text
 specs/073-app-assets/
 ├── plan.md              # This file
-├── research.md          # Decisions R1–R15
-├── data-model.md        # Asset, AssetRef, AssetOp, manifest change
+├── research.md          # Decisions R1–R19
+├── data-model.md        # AssetRef, app_staged, manifest change
 ├── quickstart.md        # dummyplug and desktop checks
 ├── contracts/
-│   ├── app-tools.md     # app_edit `assets`, app_read `path` / `assets`
+│   ├── app-tools.md     # staging tools, app_save, app_discard, app_read
 │   └── frame-assets.md  # asset route, desktop scheme, headers, policy, transport
 └── tasks.md             # /speckit-tasks (not created here)
 ```
@@ -70,19 +71,28 @@ specs/073-app-assets/
 ```text
 crates/vizier-core/
 ├── src/apps/
-│   ├── assets.rs            # NEW: AssetRef, AssetOp, clean_path, media_type, is_text,
-│   │                        #      apply ops to a map, promote (stream hash + copy), read
-│   ├── manifest.rs          # Manifest.assets (serde default, hidden from the manifest read)
-│   ├── service.rs           # Change.assets_written, asset_key, Apps::asset(ticket, path)
-│   ├── tools.rs             # AppEditInput.assets, AppReadInput.path + ReadPart::Assets
+│   ├── assets.rs            # NEW: AssetRef, clean_path, media_type, is_text, file view
+│   │                        #      (index.html + assets), promote (stream hash + copy)
+│   ├── staged.rs            # NEW: Staged (load or start from latest, apply one change,
+│   │                        #      summary), per-app mutex, Change from staged
+│   ├── manifest.rs          # Manifest.assets; APP_CHANGE_TOOLS replaces the app_edit check
+│   ├── service.rs           # asset_key, save clears staged, Apps::asset(ticket, path)
+│   ├── tools.rs             # app_edit removed; app_read path/files/staged
+│   ├── stage_tools.rs       # NEW: app_write, app_patch, app_promote, app_remove,
+│   │                        #      app_manifest, app_migrate, app_details, app_save, app_discard
+│   ├── source.rs            # offer the new tools; guide hook on app_save; locked offers
 │   ├── frame.rs             # FrameSource::open_asset for Apps; ticket path with trailing /
 │   ├── turn.rs / context.rs # `## App state` asset count and size
 │   └── mod.rs
+├── src/storage/app.rs, storage/sqlite/app.rs  # app_staged table; get/put/clear_staged;
+│                                              # add_app_version also clears staged
+├── src/agents/tools/mod.rs       # RETIRED_TOOL_NAMES += app_edit; category table
+├── src/agents/agent/system_prompt/app.rs  # name the new tools, staged line
 ├── src/ui_pages/frame_source.rs  # open_asset default method, FrameAsset
 ├── src/service/apps.rs           # frame_ticket path `/ui-frames/{ticket}/`
 ├── src/service/ui_pages.rs       # frame_asset(s, ticket, path) over frame_sources
-├── assets/app-kit/GUIDE.md       # `## Assets` section
-└── tests/dummyplug_e2e.rs        # apps_assets*
+├── assets/app-kit/GUIDE.md       # rewritten: staging and saving, `## Files`
+└── tests/dummyplug_e2e.rs        # apps_* updated to the new tools; apps_staged*, apps_files*
 
 crates/vizier-http/
 ├── src/ui_frame.rs               # app_frame_csp(prefix)
@@ -109,11 +119,11 @@ docs/src/configuration/apps.md    # user docs: what assets let an app do
 ## Delivery order
 
 1. **Spike** (research R11): path-scoped policy in a sandboxed frame on WebView2, WKWebView, WebKitGTK and Chrome. Decides between the path source everywhere and the `'self'` fallback on the scheme.
-2. **Core model**: `assets.rs` (paths, types, ops), `Manifest.assets`, blob key, `Change` carrying assets; unit tests.
-3. **Driver tools**: `app_edit` `assets`, `app_read` `path`/`assets`/diff; `## App state`; dummyplug e2e (User Stories 1–3).
-4. **Serving**: `FrameSource::open_asset`, `/ui-frames/{ticket}/{*path}`, headers, app policy, ticket path with `/`; HTTP tests (User Story 4, web access).
-5. **Desktop**: `vizier-app` scheme, `tauri.conf.json`, `appFrameUrl`, reload on restart (User Story 5 counterpart in the window).
-6. **Kit**: resource load errors reported; `GUIDE.md` `## Assets`.
+2. **Core model**: `assets.rs` (paths, types, file view), `Manifest.assets`, blob key; `app_staged` storage and `staged.rs`; save clears staged; unit tests.
+3. **Driver tools**: the staging tools, `app_save`, `app_discard`, `app_read` extensions, `app_edit` retired, system prompt and `## App state`; existing `apps_*` e2e tests moved to the new tools; new e2e for staging and files (User Stories 1–4).
+4. **Serving**: `FrameSource::open_asset`, `/ui-frames/{ticket}/{*path}`, headers, app policy, ticket path with `/`; HTTP tests (User Stories 5 and 6).
+5. **Desktop**: `vizier-app` scheme, `tauri.conf.json`, `appFrameUrl`, reload on restart (FR-027, FR-028).
+6. **Kit and guide**: resource load errors reported; `GUIDE.md` rewritten around the new tools.
 7. **Docs and checks**: architecture and user docs, clippy in both workspaces, `just web-check`, quickstart run.
 
 ## Complexity Tracking
