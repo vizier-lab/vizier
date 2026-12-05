@@ -283,30 +283,19 @@ impl Apps {
         Ok(summary(&base, staged))
     }
 
-    /// The version `staged` saves as, with `origin` recorded; `Err` with a problem code when it
-    /// cannot be saved as it is.
-    pub async fn staged_change(&self, app: &AppRecord, staged: &Staged, origin: String) -> Result<std::result::Result<Change, &'static str>> {
+    /// The version `staged` saves as, with `origin` recorded; `None` for a draft with no page.
+    pub async fn staged_change(&self, app: &AppRecord, staged: &Staged, origin: String) -> Result<Option<Change>> {
         let Some(sha) = &staged.snapshot.page_sha256 else {
-            return Ok(Err("page_required"));
+            return Ok(None);
         };
         let page = self
             .page_text(&app.id, sha)
             .await?
             .ok_or_else(|| anyhow!("the staged page of app {} is missing", app.id))?;
-        let mut manifest = staged.snapshot.manifest.clone();
-        // The app's row holds its name, icon and description, so a rename by the person is not
-        // undone by a change staged before it.
-        manifest.name = staged.details.name.clone().unwrap_or_else(|| app.name.clone());
-        manifest.icon = staged.details.icon.clone().or_else(|| app.icon.clone());
-        manifest.description = staged
-            .details
-            .description
-            .clone()
-            .unwrap_or_else(|| app.description.clone());
-        Ok(Ok(Change {
+        Ok(Some(Change {
             expected_latest: staged.base_version,
             page,
-            manifest,
+            manifest: effective_manifest(app, staged),
             details: AppDetails {
                 name: staged.details.name.clone(),
                 icon: staged.details.icon.clone(),
@@ -314,8 +303,23 @@ impl Apps {
             },
             origin,
             refuse_if_locked: true,
+            from_staged: true,
         }))
     }
+}
+
+/// The staged manifest with the name, icon and description the version will carry. The app's
+/// row holds them, so a rename by the person is not undone by a change staged before it.
+pub fn effective_manifest(app: &AppRecord, staged: &Staged) -> Manifest {
+    let mut manifest = staged.snapshot.manifest.clone();
+    manifest.name = staged.details.name.clone().unwrap_or_else(|| app.name.clone());
+    manifest.icon = staged.details.icon.clone().or_else(|| app.icon.clone());
+    manifest.description = staged
+        .details
+        .description
+        .clone()
+        .unwrap_or_else(|| app.description.clone());
+    manifest
 }
 
 /// The files of `snapshot` by path, each with what names its bytes.
@@ -381,6 +385,34 @@ pub fn summary(base: &Snapshot, staged: &Staged) -> Value {
         "migrations": new.migrations.len().saturating_sub(old.migrations.len()),
         "details": details,
     })
+}
+
+/// The `## App state` line for a staged change: what it would do, in a few words.
+pub fn staged_line(base_version: u32, summary: &Value) -> String {
+    let count = |key: &str| summary["files"][key].as_array().map_or(0, Vec::len);
+    let mut parts = vec![];
+    let files: Vec<String> = [("added", count("added")), ("changed", count("changed")), ("removed", count("removed"))]
+        .into_iter()
+        .filter(|(_, n)| *n > 0)
+        .map(|(what, n)| format!("{n} {what}"))
+        .collect();
+    if !files.is_empty() {
+        let noun = if files.len() == 1 && files[0].starts_with("1 ") { "file" } else { "files" };
+        parts.push(format!("{noun} {}", files.join(", ")));
+    }
+    if let Some(manifest) = summary["manifest"].as_array().filter(|m| !m.is_empty()) {
+        parts.push(manifest.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
+    }
+    match summary["migrations"].as_u64().unwrap_or(0) {
+        0 => {}
+        1 => parts.push("1 migration".into()),
+        n => parts.push(format!("{n} migrations")),
+    }
+    if let Some(details) = summary["details"].as_array().filter(|d| !d.is_empty()) {
+        parts.push(details.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "));
+    }
+    let what = if parts.is_empty() { "nothing yet".to_string() } else { parts.join("; ") };
+    format!("staged on v{base_version}: {what}. Nothing is saved until app_save.")
 }
 
 /// Whether a staged change changes nothing.

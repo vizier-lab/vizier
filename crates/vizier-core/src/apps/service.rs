@@ -91,6 +91,8 @@ pub struct Change {
     pub origin: String,
     /// Refuse when the app is locked: true for the driver, false for the owner.
     pub refuse_if_locked: bool,
+    /// The change is the driver's staged one, which the saved version clears.
+    pub from_staged: bool,
 }
 
 /// What saving a version did.
@@ -437,6 +439,7 @@ impl Apps {
             manifest: serde_json::to_string(&change.manifest)?,
             base_version: (change.expected_latest > 0).then_some(change.expected_latest),
             origin: change.origin.clone(),
+            from_staged: change.from_staged,
         };
         let outcome = self
             .storage

@@ -128,9 +128,11 @@ fn a_function_cannot_call_an_unknown_tool_or_edit_the_app() {
     let mut manifest = named();
     manifest.functions = vec![function("f", "result = no_such_tool()")];
     assert_eq!(codes(&mut manifest, &[]), vec!["unknown_tool"]);
-    manifest.functions = vec![function("f", "result = app_edit(base_version=1)")];
-    let found = codes(&mut manifest, &[]);
-    assert!(found.contains(&"app_edit_in_function".to_string()), "{found:?}");
+    for change in ["app_save()", "app_write(path='a.js', content='')", "app_discard()"] {
+        manifest.functions = vec![function("f", &format!("result = {change}"))];
+        let found = codes(&mut manifest, &[]);
+        assert!(found.contains(&"app_change_in_function".to_string()), "{change}: {found:?}");
+    }
     manifest.functions = vec![function("f", "result = (")];
     assert_eq!(codes(&mut manifest, &[]), vec!["script_syntax"]);
 }

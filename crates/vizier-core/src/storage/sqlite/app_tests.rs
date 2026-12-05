@@ -50,6 +50,7 @@ fn version(base: Option<u32>) -> NewAppVersion {
         manifest: json!({"manifest_version": 1}).to_string(),
         base_version: base,
         origin: "driver:archivist".into(),
+        from_staged: false,
     }
 }
 
@@ -422,18 +423,27 @@ async fn a_staged_change_is_kept_until_a_version_is_added() {
     assert!(matches!(stale, AppVersionOutcome::Stale { .. }));
     assert!(storage.get_staged("ap_one").await.unwrap().is_some());
 
-    let added = storage
-        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), true)
+    // A version that is not the staged change leaves it, so its save is refused as stale.
+    let other = storage
+        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), false)
         .await
         .unwrap();
-    assert_eq!(added, AppVersionOutcome::Added(2));
+    assert_eq!(other, AppVersionOutcome::Added(2));
+    assert!(storage.get_staged("ap_one").await.unwrap().is_some());
+
+    let saved = NewAppVersion { from_staged: true, ..version(Some(2)) };
+    let added = storage
+        .add_app_version("ap_one", 2, &saved, &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(added, AppVersionOutcome::Added(3));
     assert!(storage.get_staged("ap_one").await.unwrap().is_none());
 
-    storage.put_staged(&staged("ap_one", 2)).await.unwrap();
+    storage.put_staged(&staged("ap_one", 3)).await.unwrap();
     assert!(storage.clear_staged("ap_one").await.unwrap());
     assert!(!storage.clear_staged("ap_one").await.unwrap());
 
-    storage.put_staged(&staged("ap_one", 2)).await.unwrap();
+    storage.put_staged(&staged("ap_one", 3)).await.unwrap();
     assert!(storage.delete_app("ap_one").await.unwrap());
     assert!(storage.get_staged("ap_one").await.unwrap().is_none());
 }

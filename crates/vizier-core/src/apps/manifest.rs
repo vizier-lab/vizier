@@ -27,12 +27,34 @@ pub const MANIFEST_VERSION: u32 = 1;
 /// The tools an app's conversation offers beside the app's own functions.
 pub const APP_TOOLS: &[&str] = &[
     "app_read",
-    "app_edit",
+    "app_write",
+    "app_patch",
+    "app_promote",
+    "app_remove",
+    "app_manifest",
+    "app_migrate",
+    "app_details",
+    "app_save",
+    "app_discard",
     "app_query",
     "app_functions",
     "app_files",
     "app_schedules",
     "app_set_badge",
+];
+
+/// The app tools that change the app. Only the driver in the app's chat has them: never a
+/// function, a schedule or the page.
+pub const APP_CHANGE_TOOLS: &[&str] = &[
+    "app_write",
+    "app_patch",
+    "app_promote",
+    "app_remove",
+    "app_manifest",
+    "app_migrate",
+    "app_details",
+    "app_save",
+    "app_discard",
 ];
 
 /// The longest function, schedule or page tool name.
@@ -448,13 +470,18 @@ fn check_functions(manifest: &mut Manifest, known: Option<&HashSet<String>>, pro
             found.push(Problem::new("schema_not_object", "output_schema must be a JSON Schema object"));
         }
         // What the script may call: the driver's tools, the app's other functions and the app
-        // tools, except the one that changes the app itself.
+        // tools, except those that change the app itself.
         let callable: Option<HashSet<String>> = known.map(|known| {
             known
                 .iter()
                 .cloned()
                 .chain(own.iter().filter(|other| **other != name).cloned())
-                .chain(APP_TOOLS.iter().filter(|t| **t != "app_edit").map(|t| t.to_string()))
+                .chain(
+                    APP_TOOLS
+                        .iter()
+                        .filter(|t| !APP_CHANGE_TOOLS.contains(t))
+                        .map(|t| t.to_string()),
+                )
                 .collect()
         });
         let mut definition = CustomToolDefinition {
@@ -472,10 +499,10 @@ fn check_functions(manifest: &mut Manifest, known: Option<&HashSet<String>>, pro
         found.extend(checked.problems.into_iter().filter(|p| {
             !["name_invalid", "name_taken", "category_invalid", "cycle"].contains(&p.code.as_str())
         }));
-        if definition.calls.iter().any(|call| call == "app_edit") {
+        if let Some(call) = definition.calls.iter().find(|call| APP_CHANGE_TOOLS.contains(&call.as_str())) {
             found.push(Problem::new(
-                "app_edit_in_function",
-                "a function may not change the app: app_edit is only for you, in the chat",
+                "app_change_in_function",
+                format!("a function may not change the app: {call} is only for you, in the chat"),
             ));
         }
         function.calls = definition.calls;

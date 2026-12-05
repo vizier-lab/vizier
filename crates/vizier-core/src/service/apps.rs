@@ -1036,6 +1036,7 @@ pub async fn from_page(
                 },
                 origin: format!("page:{}", page.id),
                 refuse_if_locked: false,
+                from_staged: false,
             },
         )
         .await;

@@ -32,6 +32,8 @@ mod service;
 #[cfg(feature = "subapp")]
 pub mod source;
 #[cfg(feature = "subapp")]
+pub mod stage_tools;
+#[cfg(feature = "subapp")]
 pub mod staged;
 #[cfg(feature = "subapp")]
 pub mod tools;

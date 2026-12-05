@@ -336,7 +336,11 @@ pub const RETIRED_TOOL_NAMES: &[(&str, &str)] = &[
     ("lsp_symbols", PROJECTS_REMOVED),
     ("propose_plan", PROJECTS_REMOVED),
     ("workspace_shell", PROJECTS_REMOVED),
+    ("app_edit", APP_EDIT_SPLIT),
 ];
+
+/// The hint for the one app tool that changed everything at once.
+const APP_EDIT_SPLIT: &str = "app_edit was split into app_write, app_patch, app_promote, app_remove, app_manifest, app_migrate, app_details and app_save: stage each change, then app_save makes one version (describe_tool_function(\"app_save\") has the guide).";
 
 /// Spec 064: the hint for every Workspace tool and for `delegate_agent`.
 const WORKSPACES_REMOVED: &str = "Workspaces were removed: consult another agent with consult_agent, then wait_consultations for its answer (category consultations). list_consultable_agents lists the agents you may consult.";

@@ -529,7 +529,9 @@ impl AppStorage for SqlStorage {
              WHERE id = ?6",
             params![next as i64, details.name, details.icon, details.description, at, app_id],
         )?;
-        tx.execute("DELETE FROM app_staged WHERE app_id = ?1", params![app_id])?;
+        if version.from_staged {
+            tx.execute("DELETE FROM app_staged WHERE app_id = ?1", params![app_id])?;
+        }
         tx.commit()?;
         Ok(AppVersionOutcome::Added(next))
     }

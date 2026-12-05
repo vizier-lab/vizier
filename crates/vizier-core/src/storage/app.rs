@@ -76,6 +76,9 @@ pub struct NewAppVersion {
     pub manifest: String,
     pub base_version: Option<u32>,
     pub origin: String,
+    /// The version saves the driver's staged change, which goes with it. Any other version
+    /// leaves the staged change, so its save is later refused as stale.
+    pub from_staged: bool,
 }
 
 /// An app's one change the driver has staged and not saved yet.
@@ -260,7 +263,7 @@ pub trait AppStorage {
     async fn set_app_sizes(&self, app_id: &str, db_bytes: u64, files_bytes: u64) -> Result<()>;
 
     /// Save the version after the latest one and make it current, only while the latest is still
-    /// `expected_latest`, and drop the staged change, which a new version makes stale. With `refuse_if_locked`, a locked app is refused: the check is in the
+    /// `expected_latest`, dropping the staged change when the version saves it. With `refuse_if_locked`, a locked app is refused: the check is in the
     /// save's own transaction, so a lock taken during a turn holds.
     async fn add_app_version(
         &self,
