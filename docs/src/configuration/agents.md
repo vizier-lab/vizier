@@ -211,7 +211,7 @@ When upgrading, the usage each saved reply already carried is copied over once, 
 
 Tools beyond the always-on set are **addons**, attached to one agent and installed like small apps:
 
-- **Shell** — `shell_exec` in a working directory on the Vizier host.
+- **Shell** — `shell_exec` on the Vizier host, starting in its home directory.
 - **HTTP** — `fetch` and `http_client` together.
 - **Brave Search** — web and news search.
 - **Office** — read and write Word and Excel files.

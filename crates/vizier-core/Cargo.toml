@@ -59,6 +59,7 @@ iana-time-zone.workspace = true
 ipnet.workspace = true
 config.workspace = true
 croner.workspace = true
+dirs.workspace = true
 docx-rs = { workspace = true, optional = true }
 duration-string.workspace = true
 fastembed.workspace = true

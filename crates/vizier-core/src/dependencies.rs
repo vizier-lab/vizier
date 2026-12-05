@@ -452,7 +452,7 @@ impl VizierDependencies {
         for (agent_id, config) in agents {
             let owner = config.owner_id.as_deref();
             if let Some(ShellConfig::Local(local)) = &config.tools.shell {
-                let mut settings = serde_json::json!({ "path": local.path });
+                let mut settings = serde_json::json!({});
                 if let Some(env) = &local.env
                     && !env.is_empty()
                 {
@@ -1879,7 +1879,6 @@ mod encryption_startup_tests {
         let shells = deps.storage.list_agent_integrations("shell").await.unwrap();
         assert_eq!(shells.len(), 1);
         assert_eq!(shells[0].kind, "shell");
-        assert_eq!(shells[0].settings["path"], "/srv/work");
         assert_eq!(shells[0].settings["env"], "A=1");
         let web = deps.storage.list_agent_integrations("web").await.unwrap();
         assert_eq!(web.len(), 1);

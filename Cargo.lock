@@ -11000,6 +11000,7 @@ dependencies = [
  "chrono-tz",
  "config",
  "croner",
+ "dirs 7.0.0",
  "docx-rs",
  "duration-string",
  "fastembed",

@@ -555,15 +555,13 @@ async fn detached_harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempD
         AgentCommandResult::Error(e) => panic!("create failed: {e}"),
     }
     // The Shell addon, as a person adds it on the agent's Addons page.
-    let shell = dir.path().join("shell");
-    std::fs::create_dir_all(&shell).unwrap();
     vizier_core::integrations::service::seed_with_settings(
         runtime.deps(),
         "plug",
         None,
         vizier_core::integrations::kinds::shell::ID,
         vizier_core::integrations::kinds::shell::DEFAULT_NAME,
-        serde_json::json!({ "path": shell.to_string_lossy() }),
+        serde_json::json!({}),
     )
     .await
     .unwrap();
@@ -2611,15 +2609,13 @@ mod apps {
         let ana = storage.create_user("ana", "", &role.role_id).await.unwrap();
         create_agent(&runtime, "plug", Some(&ana.user_id)).await;
         create_agent(&runtime, "scout", Some(&ana.user_id)).await;
-        let shell = dir.path().join("shell");
-        std::fs::create_dir_all(&shell).unwrap();
         vizier_core::integrations::service::seed_with_settings(
             runtime.deps(),
             "plug",
             None,
             vizier_core::integrations::kinds::shell::ID,
             vizier_core::integrations::kinds::shell::DEFAULT_NAME,
-            serde_json::json!({ "path": shell.to_string_lossy() }),
+            serde_json::json!({}),
         )
         .await
         .unwrap();

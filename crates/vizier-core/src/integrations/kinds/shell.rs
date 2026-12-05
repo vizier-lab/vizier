@@ -1,7 +1,8 @@
-//! The built-in `shell` addon (the addons redesign): run commands on this machine in a working directory.
+//! The built-in `shell` addon (the addons redesign): run commands on this machine, from the home
+//! directory of the user running Vizier.
 //! Docker shells are not offered here yet; the environment is a plain local shell.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use serde_json::{Value, json};
 
@@ -13,7 +14,6 @@ use crate::{
     config::shell::LocalShellConfig,
     integrations::kind::{
         AgentToolContext, Contribution, FieldType, IntegrationKind, KindField, KindListing,
-        string_setting,
     },
     schema::{Integration, IntegrationFamily},
 };
@@ -36,19 +36,13 @@ impl IntegrationKind for ShellKind {
     fn listing(&self) -> KindListing {
         KindListing {
             name: "Shell",
-            description: "Run commands in a working directory on the machine running Vizier",
+            description: "Run commands on the machine running Vizier, starting in its home directory",
             icon: "shell",
-            fields: vec![
-                KindField::new("path", "Working directory", FieldType::String).required(),
-                KindField::new("env", "Environment", FieldType::Secret),
-            ],
+            fields: vec![KindField::new("env", "Environment", FieldType::Secret)],
         }
     }
 
     fn validate(&self, _name: &str, settings: &Value) -> Result<(), String> {
-        if string_setting(settings, "path").is_none() {
-            return Err("a working directory is required".into());
-        }
         if let Some(env) = settings.get("env").and_then(|v| v.as_str()) {
             parse_env(env)?;
         }
@@ -56,9 +50,6 @@ impl IntegrationKind for ShellKind {
     }
 
     fn contribute(&self, integration: &Integration, _ctx: &AgentToolContext) -> Contribution {
-        let Some(path) = string_setting(&integration.settings, "path") else {
-            return Contribution::default();
-        };
         let env = integration
             .settings
             .get("env")
@@ -66,7 +57,7 @@ impl IntegrationKind for ShellKind {
             .and_then(|text| parse_env(text).ok())
             .filter(|env| !env.is_empty());
         let shell = VizierShell::local(LocalShellConfig {
-            path: path.to_string(),
+            path: home_dir().to_string_lossy().into_owned(),
             env,
         });
         Contribution {
@@ -75,6 +66,12 @@ impl IntegrationKind for ShellKind {
             addon: Some(self.id()),
         }
     }
+}
+
+/// Where every command starts. A `path` saved by an older version is ignored. Without a known
+/// home (a service account with none set), the process's own directory is used.
+fn home_dir() -> PathBuf {
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
 /// `KEY=value` lines, as the form shows them. Blank lines and `#` comments are skipped; a line
@@ -105,22 +102,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn it_needs_a_directory_and_reads_env_lines() {
-        assert!(ShellKind.listing().fields[0].required);
-        assert!(ShellKind.validate("shell", &json!({})).is_err());
+    fn it_needs_no_setup_and_reads_env_lines() {
+        assert!(ShellKind.listing().fields.iter().all(|f| !f.required));
+        assert!(ShellKind.validate("shell", &json!({})).is_ok());
         assert!(
             ShellKind
-                .validate("shell", &json!({ "path": "/tmp" }))
+                .validate("shell", &json!({ "env": "A=1\nB=2" }))
                 .is_ok()
         );
         assert!(
             ShellKind
-                .validate("shell", &json!({ "path": "/tmp", "env": "A=1\nB=2" }))
-                .is_ok()
-        );
-        assert!(
-            ShellKind
-                .validate("shell", &json!({ "path": "/tmp", "env": "A=1\nnope" }))
+                .validate("shell", &json!({ "env": "A=1\nnope" }))
                 .is_err()
         );
         assert_eq!(

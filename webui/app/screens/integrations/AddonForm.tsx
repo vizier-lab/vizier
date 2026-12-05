@@ -175,7 +175,6 @@ function AddonField({ field, value, stored, onChange }: { field: KindField; valu
             label={field.label}
             mono={field.required}
             value={String(value ?? '')}
-            helper={field.key === 'path' ? 'An absolute path on the machine running Vizier.' : undefined}
             onChange={(e) => onChange(e.target.value)}
         />
     )

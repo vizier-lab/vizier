@@ -80,7 +80,7 @@ export const ADDON_TOOLS: Record<string, { name: string; description: string }[]
         { name: 'fetch', description: 'Read a webpage as text.' },
         { name: 'http_client', description: 'Call an HTTP API with any method.' },
     ],
-    shell: [{ name: 'shell_exec', description: 'Run a command in the working directory.' }],
+    shell: [{ name: 'shell_exec', description: 'Run a command, starting in the home directory.' }],
     office: [
         { name: 'office_docx_read_as_md', description: 'Read a Word document as Markdown.' },
         { name: 'office_xlsx_read_as_cells', description: 'Read an Excel workbook as typed cells.' },
