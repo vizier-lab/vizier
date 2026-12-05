@@ -62,7 +62,7 @@ POST /api/v1/auth/login
 | `PUT` / `DELETE` | `/auth/roles/{role_id}` | `roles:manage` | same |
 | `GET` | `/auth/roles/available-permissions` | `roles:manage` | All permission strings |
 
-Permissions (`GET /auth/roles/available-permissions` returns the live list): `all_agents:view|create|edit|delete`, `owned_agents:view|edit|delete`, `all_agents:integrations:manage`, `owned_agents:integrations:manage`, `all_agents:secret`, `owned_agents:secret`, `all_agents:view_artifacts`, `owned_agents:view_artifacts`, `all_agents:manage_artifacts`, `owned_agents:manage_artifacts`, `all_agents:manage_functions`, `owned_agents:manage_functions`, `all_agents:projects`, `owned_agents:projects`, `all_agents:show_discord_chats`, `owned_agents:show_discord_chats`, `all_agents:show_telegram_chats`, `owned_agents:show_telegram_chats`, `all_agents:show_whatsapp_chats`, `owned_agents:show_whatsapp_chats`, `settings:providers`, `settings:password`, `settings:api_keys`, `model_override`, `agents:shell_config`, `users:manage`, `roles:manage`. The built-in `superadmin` role is a *system* role that bypasses all checks.
+Permissions (`GET /auth/roles/available-permissions` returns the live list): `all_agents:view|create|edit|delete`, `owned_agents:view|edit|delete`, `all_agents:integrations:manage`, `owned_agents:integrations:manage`, `all_agents:secret`, `owned_agents:secret`, `all_agents:view_artifacts`, `owned_agents:view_artifacts`, `all_agents:manage_artifacts`, `owned_agents:manage_artifacts`, `all_agents:manage_functions`, `owned_agents:manage_functions`, `all_agents:show_discord_chats`, `owned_agents:show_discord_chats`, `all_agents:show_telegram_chats`, `owned_agents:show_telegram_chats`, `all_agents:show_whatsapp_chats`, `owned_agents:show_whatsapp_chats`, `settings:providers`, `settings:password`, `settings:api_keys`, `model_override`, `agents:shell_config`, `users:manage`, `roles:manage`. The built-in `superadmin` role is a *system* role that bypasses all checks.
 
 ## Agents
 
@@ -210,10 +210,6 @@ Changes apply from the agent's next turn and never restart it.
 ## Conversation extras
 
 Under `/agents/{id}/channel/{channel_id}/topic/{topic_id}`: `/subagents[/{id}[/history]]` (workers and consultations), `/detached-scripts[/{id}]` (background work), `/prompts` and `/pages/{page}[/versions/{n}]` (generative UI pages, see [Generative UI](./generative-ui.md)). All are read-only.
-
-## Projects (experimental)
-
-`/agents/{id}/projects` and `/agents/{id}/projects/{project}` with `/files`, `/git`, `/git/{branches,changes,diff,switch}`, `/sessions`, `/sessions/{topic}/mode`, `/worktrees`, `/skills` and `/lsp`. Projects can be created only from the desktop app, and these routes may change. See [Projects](../configuration/projects.md).
 
 ## Providers (`settings:providers`)
 

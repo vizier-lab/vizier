@@ -36,7 +36,7 @@ describe('model override preference', () => {
     it('isolates users, channels and topics', () => {
         writeModelOverride(key, { provider: 'openai', model: 'gpt-luna' })
         expect(readModelOverride({ ...key, userId: 'other' })).toBeNull()
-        expect(readModelOverride({ ...key, channelId: 'project__p1' })).toBeNull()
+        expect(readModelOverride({ ...key, channelId: 'app__ap_1' })).toBeNull()
         expect(readModelOverride({ ...key, topicId: 'other' })).toBeNull()
     })
 

@@ -9,12 +9,11 @@ use tokio::{
 use crate::{
     agents::shell::{
         ShellProvider,
-        outcome::{ShellCommand, ShellOutcome},
+        outcome::{OUTPUT_CAP_BYTES, ShellCommand, ShellOutcome},
         process_tree,
     },
     config::shell::LocalShellConfig,
     process,
-    schema::OUTPUT_CAP_BYTES,
 };
 
 pub struct LocalShell {
@@ -153,7 +152,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::schema::{DEFAULT_COMMAND_TIMEOUT, OUTPUT_CAP_BYTES};
+    use crate::agents::shell::outcome::{DEFAULT_COMMAND_TIMEOUT, OUTPUT_CAP_BYTES};
 
     fn shell(dir: &std::path::Path) -> LocalShell {
         LocalShell::from_config(LocalShellConfig {

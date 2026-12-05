@@ -45,12 +45,8 @@ fn app_id<'a>(channel: &'a str, username: &str) -> Option<&'a str> {
 /// Which kind of conversation a channel slug is, and whether the person may open it: a WebUI
 /// conversation is only ever its owner's.
 fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
-    // Project sessions are listed by their project, never by the regular session list.
-    if channel.starts_with(crate::projects::channel::PREFIX) {
-        return None;
-    }
-    // A removed Workspace's leftovers are never listed.
-    if channel.starts_with("workspace__") {
+    // The leftovers of removed Workspaces and projects are never listed.
+    if channel.starts_with("workspace__") || channel.starts_with("project__") {
         return None;
     }
     if channel.starts_with("consultation__") {
@@ -377,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn a_project_session_is_not_a_regular_conversation() {
+    fn a_removed_project_session_is_never_listed() {
         assert_eq!(
             kind_of("project__ana__p3xY9aQ2mZ", "ana"),
             None,

@@ -11,7 +11,6 @@ const items = [
   { id: "subagents" as const, icon: "agent" as const, label: "subagents at work", count: 2, dot: "warn" as const },
   { id: "consultations" as const, icon: "consult" as const, label: "consultations open, one is asking", count: 2, dot: "warn" as const },
   { id: "files" as const, icon: "attach" as const, label: "session files", count: 4 },
-  { id: "changes" as const, icon: "git-branch" as const, label: "changed files", count: 5 },
 ];
 
 const meta = {
@@ -26,9 +25,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-
-/** A project chat: the strip carries the changed files too. */
-export const WithChanges: Story = {};
 
 /** A chat that has done nothing yet: every section still shows, at zero. */
 export const Idle: Story = { args: { items: items.map((i) => ({ ...i, count: 0, busy: false, dot: undefined })) } };
@@ -130,45 +126,37 @@ export const States: Story = {
   ),
 };
 
-const lsp = {
-  id: "lsp" as const,
-  icon: "code" as const,
-  label: "language servers ready",
-  count: 2,
-};
+const work = items[1];
 
-/**
- * The language-server item of a project chat: the number is the servers that are ready,
- * and the dot is the worst state. Off reads `off` instead of a number.
- */
-export const LanguageServers: Story = {
+/** Each dot: running (steady), starting (pulsing), needs attention, failed. Off reads `off` instead of a number. */
+export const Dots: Story = {
   render: () => (
     <div className="flex flex-col gap-12">
-      <StatusStrip items={[...items.slice(0, 3), lsp]} fullWidth={false} />
-      <StatusStrip items={[lsp, { ...lsp, id: "changes" as const, dot: "pulse" as const }]} fullWidth={false} />
-      <StatusStrip items={[{ ...lsp, id: "work" as const, dot: "warn" as const }]} fullWidth={false} />
-      <StatusStrip items={[{ ...lsp, id: "files" as const, dot: "fail" as const }]} fullWidth={false} />
-      <StatusStrip items={[{ ...lsp, display: "off", count: 0, label: "language servers off" }]} fullWidth={false} />
+      <StatusStrip items={[{ ...work, busy: false, dot: "live" as const }]} fullWidth={false} />
+      <StatusStrip items={[{ ...work, busy: false, dot: "pulse" as const }]} fullWidth={false} />
+      <StatusStrip items={[{ ...work, busy: false, dot: "warn" as const }]} fullWidth={false} />
+      <StatusStrip items={[{ ...work, busy: false, dot: "fail" as const }]} fullWidth={false} />
+      <StatusStrip items={[{ ...work, busy: false, display: "off", count: 0, label: "background work off" }]} fullWidth={false} />
     </div>
   ),
 };
 
-/** A panel with a control beside its title: the switch of the language-server panel. */
+/** A panel with a control beside its title: a switch. */
 export const PanelWithHeaderAction: Story = {
   render: () => (
     <div className="flex h-600 items-end justify-center bg-panel p-24">
       <div className="flex w-1000 flex-col gap-8">
         <div className="h-84 rounded-xl border border-border bg-surface" />
-        <StatusStrip items={[...items.slice(0, 3), lsp]} open="lsp" panelGap={100}>
+        <StatusStrip items={items} open="work" panelGap={100}>
           {(_item, close) => (
             <StatusPanel
-              title="Language servers"
-              meta="2 ready"
+              title="Background work"
+              meta="2 running"
               onClose={close}
-              headerAction={<Switch checked onCheckedChange={() => {}} aria-label="Language servers" />}
+              headerAction={<Switch checked onCheckedChange={() => {}} aria-label="Background work" />}
             >
               <ul className="flex flex-col">
-                {["Rust  ./  Ready", "TypeScript  webui/  Starting · indexing 41%"].map((p) => (
+                {["Draft the incident follow-up  ·  0:42", "Re-index ops runbooks  ·  2:10"].map((p) => (
                   <li key={p} className="truncate px-8 py-6 type-mono-sm text-fg">
                     {p}
                   </li>

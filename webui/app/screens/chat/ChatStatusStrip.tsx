@@ -29,10 +29,7 @@ import {
   workCounts,
   type WorkTab,
 } from '../../lib/statusFilters'
-import { readyCount, stripLabel, worstDot } from '../../lib/lsp'
-import { useProjects } from '../../stores/projects'
 import { toast } from '../../stores/toasts'
-import { LspPanel } from './LspPanel'
 import { SubagentsPanel } from './SubagentsPanel'
 import { isConsultation, workerStrip } from '../../lib/subagents'
 import { FilePreviewDialog } from './FilePreviewDialog'
@@ -52,10 +49,6 @@ type Props = {
   files: SessionFileRecord[]
   canPromote: boolean
   onFilesCleared: () => void
-  /** A project chat's uncommitted changes: the count joins the strip, and the item opens the changes dialog. */
-  changes?: { count: number; open: () => void }
-  /** A project chat's language servers: the item opens the panel. Other chats have none. */
-  lsp?: { projectId: string; enabled: boolean }
   /** At the right end of the deck's header: the model picker. */
   trailing?: ReactNode
   /** A `/btw` aside: it takes the deck's pressed slot and sheet. */
@@ -117,7 +110,7 @@ function WorkEntry({
 /**
  * The chat's status strip on the composer's back panel: the counts of what the agent is
  * still working on and what it left in the conversation. Each count grows the back panel into
- * its sheet, with the strip as the sheet's header; a project's changes open their own dialog.
+ * its sheet, with the strip as the sheet's header.
  */
 export function ChatStatusStrip({
   agentId,
@@ -129,8 +122,6 @@ export function ChatStatusStrip({
   files,
   canPromote,
   onFilesCleared,
-  changes,
-  lsp,
   aside,
   trailing,
   children,
@@ -184,35 +175,6 @@ export function ChatStatusStrip({
     },
     { id: 'files', icon: 'attach', label: 'session files', count: files.length },
   ]
-  if (changes) {
-    items.push({
-      id: 'changes',
-      icon: 'git-branch',
-      label: 'changed files',
-      count: changes.count,
-      onSelect: changes.open,
-    })
-  }
-
-  const lspView = useProjects((s) => (lsp ? s.lsp[lsp.projectId] : undefined))
-  // The status is read as soon as the chat shows, so the strip's number is right before the panel
-  // is ever opened. The inbox stream keeps it current after that.
-  useEffect(() => {
-    if (!lsp) return
-    return useProjects.getState().watchLsp(agentId, lsp.projectId)
-  }, [agentId, lsp?.projectId])
-  if (lsp) {
-    const snapshot = lspView ?? { enabled: lsp.enabled, servers: [] }
-    items.push({
-      id: 'lsp',
-      icon: 'code',
-      label: stripLabel(snapshot),
-      count: readyCount(snapshot),
-      display: snapshot.enabled ? undefined : 'off',
-      dot: worstDot(snapshot),
-    })
-  }
-
   const kinds = useMemo(() => fileKinds(files), [files])
 
   const workRows = useMemo(() => filterWork(scripts, query, (tab ?? 'running') as WorkTab), [scripts, query, tab])
@@ -397,8 +359,6 @@ export function ChatStatusStrip({
         now={now}
         onClose={close}
       />
-    ) : id === 'lsp' && lsp ? (
-      <LspPanel agentId={agentId} projectId={lsp.projectId} onClose={close} />
     ) : (
       filesPanel(close)
     )

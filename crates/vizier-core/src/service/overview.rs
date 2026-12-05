@@ -271,9 +271,8 @@ pub async fn activity(
         for (activity, n) in deps.storage.turns_by_activity(&ids, start).await.unwrap_or_default() {
             use crate::schema::usage::UsageActivity::*;
             match activity {
-                // A project chat is still a person's chat turn in the today summary; the
-                // usage report is where project work is broken out.
-                // A Workspace turn is a chat turn too, and so is a turn in an app.
+                // A turn of the removed Workspaces or projects was a chat turn too, and so is a
+                // turn in an app.
                 Chat | Project | Workspace | App => kinds.chat += n,
                 // A trigger run is unattended work like a scheduled one.
                 Scheduled | Trigger => kinds.scheduled += n,

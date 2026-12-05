@@ -1,20 +1,15 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { DeleteWorktreeDialog } from '../projects/DeleteWorktreeDialog'
-import { IconButton, Notice } from '@vizier/design'
+import { IconButton } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
 import { agentState, getAgent } from '../../api/endpoints/agents'
 import { CHANNEL, listTopics, restartAgent } from '../../api/endpoints/chat'
-import { createProjectSession, projectChannel } from '../../api/endpoints/projects'
 import type { Topic, Turn } from '../../api/frames'
 import type { ClientCallView } from '../../api/frames'
 import { emptyTopic } from '../../lib/frames'
 import { greeting } from '../../lib/greetings'
 import { requestText } from '../../lib/messages'
 import { ConversationHeader } from './ConversationHeader'
-import { BranchChip } from './BranchChip'
-import { ChangesSection } from './ChangesSection'
 import { AgentStateBanner } from './AgentStateBanner'
 import { renderClientCalls } from './ClientCalls'
 import { renderQuestions } from './Questions'
@@ -30,17 +25,11 @@ import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
 import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
 import type { ModelOverride } from '../../api/frames'
-import {
-    OpenProjectButton,
-    ProjectsRefused,
-    shouldOfferOpenProject,
-} from '../projects/ProjectsSection'
 import { useAgents } from '../../stores/agents'
 import { topicKey, useConnection } from '../../stores/connection'
 import { useSession } from '../../stores/session'
-import { projectKey, useProjects } from '../../stores/projects'
 import { toast } from '../../stores/toasts'
-import { canManageArtifacts, canUseProjects } from '../../lib/access'
+import { canManageArtifacts } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
 import { conversationTitle } from '../../lib/conversations'
 
@@ -78,10 +67,9 @@ export type ChatHeaderContext = {
 
 export type ChatViewProps = {
     agentId: string
-    /** The wire channel: the WebUI's own, `project__<id>` or `app__<id>`. */
+    /** The wire channel: the WebUI's own or `app__<id>`. */
     channel?: string
     topicId?: string
-    projectId?: string
     /** Replaces the conversation header (an app draws its own). */
     header?: (chat: ChatHeaderContext) => ReactNode
     /** Opens another conversation on the same channel: a new one, or one left after a delete. */
@@ -95,50 +83,8 @@ export type ChatViewProps = {
  * The ordinary conversation: header, messages, composer and everything that rides on them. Every
  * chat surface mounts this one screen, so whatever chat gains, they all gain.
  */
-export function ChatView({ agentId, channel: channelProp, topicId, projectId, header, onNavigate, chrome, held = false }: ChatViewProps) {
-    const navigate = useNavigate()
-    // A project session is the same screen on the project's own channel.
-    const channel = channelProp ?? (projectId ? projectChannel(projectId) : CHANNEL)
-    const project = useProjects((s) =>
-        projectId ? (s.byAgent[agentId] ?? []).find((p) => p.id === projectId) : undefined
-    )
-    const refreshProjects = useProjects((s) => s.refresh)
-    const insertSession = useProjects((s) => s.insertSession)
-    const loadProjectSessions = useProjects((s) => s.loadSessions)
-    const setProjectMode = useProjects((s) => s.setMode)
-    const [buildingPlan, setBuildingPlan] = useState(false)
-    // A project chat's title as the project list has it, for a chat the topics list hasn't seen yet.
-    const projectSessionTitle = useProjects((s) =>
-        projectId && topicId
-            ? (s.sessions[projectKey(agentId, projectId)] ?? []).find((x) => x.topic === topicId)?.title
-            : undefined
-    )
-    // The worktree this chat lives in, if any: deleting the chat then deletes the worktree too.
-    const chatWorktree = useProjects((s) =>
-        projectId && topicId
-            ? ((s.sessions[projectKey(agentId, projectId)] ?? []).find((x) => x.topic === topicId)
-                  ?.worktree ?? null)
-            : null
-    )
-    const gitSummary = useProjects((s) =>
-        projectId && topicId ? s.git[`${projectKey(agentId, projectId)}/${topicId}`] : undefined
-    )
-    const gitAvailable = !!gitSummary?.available
-    const refreshGit = useProjects((s) => s.refreshGit)
-    const projectMode = useProjects((s) =>
-        projectId && topicId
-            ? (s.sessions[projectKey(agentId, projectId)] ?? []).find((x) => x.topic === topicId)?.mode
-            : undefined
-    )
-    useEffect(() => {
-        if (projectId && !project) void refreshProjects(agentId)
-    }, [agentId, projectId, project, refreshProjects])
-    // The chat's saved mode and git header come from the project endpoints, per chat.
-    useEffect(() => {
-        if (!projectId) return
-        void loadProjectSessions(agentId, projectId)
-        if (topicId) void refreshGit(agentId, projectId, topicId)
-    }, [agentId, projectId, topicId, loadProjectSessions, refreshGit])
+export function ChatView({ agentId, channel: channelProp, topicId, header, onNavigate, chrome, held = false }: ChatViewProps) {
+    const channel = channelProp ?? CHANNEL
     const agents = useAgents((s) => s.agents)
     const health = useAgents((s) => s.health[agentId])
     const setup = useAgents((s) => s.setups[agentId])
@@ -194,8 +140,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
         setModelOverride(choice)
         if (preferenceKey) writeModelOverride(preferenceKey, choice)
     }, [preferenceKey])
-    // A project's changes open in their own dialog, behind the status strip's count.
-    const [changesOpen, setChangesOpen] = useState(false)
     // Stable, so the panel's Escape listener is not re-bound on every render.
     const closeSideChat = useCallback(() => setSideChat((s) => (s.open ? { ...s, open: false } : s)), [])
     const composerBox = useRef<HTMLDivElement>(null)
@@ -244,10 +188,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
     const key = topicKey(agentId, topicId ?? '')
     const opening = useMemo(() => greeting(), [key])
     const state = useTurns((s) => s.topics[key]) ?? EMPTY
-    // A finished turn may have changed files, so the header's count is re-read with it.
-    useEffect(() => {
-        if (projectId && topicId && state.phase === 'idle') void refreshGit(agentId, projectId, topicId)
-    }, [projectId, topicId, state.phase, refreshGit])
 
     const meta = useTurns((s) => s.meta[key])
     const prompts = useTurns((s) => s.prompts[key])
@@ -305,7 +245,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
     const failed = health?.state === 'failed'
     const topicIndex = topics.findIndex((t) => t.topic_id === topicId)
     const title = conversationTitle(
-        state.title || topics[topicIndex]?.title || projectSessionTitle,
+        state.title || topics[topicIndex]?.title,
         topicId
     )
 
@@ -321,49 +261,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
         />
     ) : null
 
-    // The same fresh topic the picker's "New conversation" opens, one click from the header. In
-    // a project it is a new project session, created server-side so it is listed immediately.
+    // The same fresh topic the picker's "New conversation" opens, one click from the header.
     const newConversation = (
-        <IconButton
-            icon="plus"
-            aria-label={projectId ? 'New project session' : 'New conversation'}
-            onClick={() => {
-                if (!projectId) {
-                    onNavigate(nanoid(10))
-                    return
-                }
-                void createProjectSession(agentId, projectId)
-                    .then((session) => {
-                        insertSession(agentId, projectId, {
-                            topic: session.topic,
-                            title: session.title,
-                            is_thinking: false,
-                            last_activity: null,
-                        })
-                        navigate(`/${agentId}/projects/${projectId}/chat/${session.topic}`)
-                    })
-                    .catch((e) =>
-                        toast.error(
-                            "Couldn't start a session",
-                            e instanceof Error ? e.message : undefined
-                        )
-                    )
-            }}
-        />
+        <IconButton icon="plus" aria-label="New conversation" onClick={() => onNavigate(nanoid(10))} />
     )
-
-    // What the agent is still working on, what it left behind and what it changed all live in the status strip under the composer.
-    const changes =
-        projectId && topicId && gitAvailable
-            ? {
-                  count: gitSummary?.changed ?? 0,
-                  open: () => setChangesOpen(true),
-              }
-            : undefined
-
-    // A direct project URL without the permission shows the refused state, never empty
-    // read-only content. Kept after every hook so the hook order never changes.
-    if (projectId && agent && !canUseProjects(agent)) return <ProjectsRefused />
 
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
@@ -381,11 +282,9 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                     title={title}
                     meta={
                         chrome?.meta ??
-                        (project
-                            ? `${project.name} · ${project.folder}`
-                            : topicIndex >= 0
-                              ? `webui · topic ${topicIndex + 1} of ${topics.length}`
-                              : 'webui · new topic')
+                        (topicIndex >= 0
+                            ? `webui · topic ${topicIndex + 1} of ${topics.length}`
+                            : 'webui · new topic')
                     }
                     current={{ topic: topicId, channel: channelProp }}
                     agentName={agentName}
@@ -413,13 +312,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                         .map((t) => t.topic_id)}
                     trailing={
                         <>
-                            {projectId && topicId && (
-                                <BranchChip
-                                    agentId={agentId}
-                                    projectId={projectId}
-                                    topicId={topicId}
-                                />
-                            )}
                             {deleteConversation}
                             {newConversation}
                         </>
@@ -446,16 +338,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                     configHref={`/${agentId}/config`}
                 />
 
-                {project && !project.available && (
-                    <Notice
-                        tone="failed"
-                        title="The project folder is unavailable"
-                        className="mx-24 mt-8"
-                    >
-                        History stays readable; commands are refused until the folder is restored.
-                    </Notice>
-                )}
-
                 {/* The conversation runs the full width and the details card floats over its right
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
                 <div className="relative flex min-h-0 flex-1">
@@ -479,20 +361,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                     onReact={(uid, emoji, action) =>
                         react(agentId, topicId ?? '', uid, emoji, action)
                     }
-                    buildingPlan={buildingPlan}
-                    onBuildPlan={() => {
-                        if (!projectId || !topicId) return
-                        setBuildingPlan(true)
-                        void setProjectMode(agentId, projectId, topicId, 'build')
-                            .then(() => send(agentId, topicId, 'Build the plan.'))
-                            .catch((error) =>
-                                toast.error(
-                                    "Couldn't switch to Build",
-                                    error instanceof Error ? error.message : undefined
-                                )
-                            )
-                            .finally(() => setBuildingPlan(false))
-                    }}
                     clientCalls={(turn: Turn, running) =>
                         renderClientCalls(turn, running, clientContext)
                     }
@@ -508,11 +376,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                             channel,
                             pageStates: state.pageStates,
                         })
-                    }
-                    emptyAction={
-                        shouldOfferOpenProject(projectId) ? (
-                            <OpenProjectButton agentId={agentId} />
-                        ) : undefined
                     }
                     error={
                         (state.error || state.unsent) && (
@@ -572,8 +435,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                         files={state.files}
                         canPromote={agent ? canManageArtifacts(agent) : false}
                         onFilesCleared={() => dispatch(agentId, topicId ?? '', { type: 'files', files: [] })}
-                        changes={changes}
-                        lsp={projectId && project ? { projectId, enabled: project.lsp_enabled } : undefined}
                         trailing={
                             canOverrideModel && userId && topicId ? (
                                 <ModelOverridePicker
@@ -626,26 +487,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                             }
                             agentId={agentId}
                             agentName={agentName}
-                            project={
-                                projectId
-                                    ? {
-                                          id: projectId,
-                                          mode: projectMode ?? 'plan',
-                                          shell: project?.shell_enabled,
-                                      }
-                                    : undefined
-                            }
-                            topicId={topicId}
-                            onModeChange={(mode) => {
-                                if (!projectId || !topicId) return
-                                void setProjectMode(agentId, projectId, topicId, mode).catch(
-                                    (error) =>
-                                        toast.error(
-                                            "Couldn't change the mode",
-                                            error instanceof Error ? error.message : undefined
-                                        )
-                                )
-                            }}
                             sttEnabled={voice?.stt ?? false}
                             ttsEnabled={voice?.tts ?? false}
                             busy={state.phase !== 'idle'}
@@ -666,14 +507,13 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                                     ? { ...state.context, detail: modelName }
                                     : null
                             }
-                            onSend={(text, attachments, spoken, mentions, queue) =>
+                            onSend={(text, attachments, spoken, queue) =>
                                 send(
                                     agentId,
                                     topicId ?? '',
                                     text,
                                     attachments,
                                     spoken,
-                                    mentions,
                                     canOverrideModel && channel && userId ? modelOverride : null,
                                     queue
                                 )
@@ -700,48 +540,17 @@ export function ChatView({ agentId, channel: channelProp, topicId, projectId, he
                 </div>
             </div>
 
-            {chatWorktree && projectId && topicId ? (
-                <DeleteWorktreeDialog
-                    agentId={agentId}
-                    projectId={projectId}
-                    worktree={
-                        deleting
-                            ? { id: chatWorktree.id, name: chatWorktree.name, topic: topicId }
-                            : null
-                    }
-                    onClose={() => setDeleting(null)}
-                    onDeleted={() => {
-                        setDeleting(null)
-                        void loadProjectSessions(agentId, projectId)
-                        void refreshProjects(agentId)
-                        navigate(`/${agentId}/projects/${projectId}`)
-                    }}
-                />
-            ) : (
-                <DeleteConversation
-                    agentId={agentId}
-                    channel={channel}
-                    target={deleting}
-                    onClose={() => setDeleting(null)}
-                    onDeleted={() =>
-                        projectId ? navigate(`/${agentId}/projects/${projectId}`) : onNavigate(nanoid(10))
-                    }
-                />
-            )}
+            <DeleteConversation
+                agentId={agentId}
+                channel={channel}
+                target={deleting}
+                onClose={() => setDeleting(null)}
+                onDeleted={() => onNavigate(nanoid(10))}
+            />
             <SensitiveAskDialog
                 ask={Object.values(state.asks)[0] ?? null}
                 onAnswer={(askId, value) => answerSensitive(agentId, topicId ?? '', askId, value)}
             />
-            {projectId && topicId && (
-                <ChangesSection
-                    agentId={agentId}
-                    projectId={projectId}
-                    topicId={topicId}
-                    open={changesOpen}
-                    onClose={() => setChangesOpen(false)}
-                    refreshKey={`${state.phase}:${state.entries.length}`}
-                />
-            )}
         </div>
     )
 }

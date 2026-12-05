@@ -119,9 +119,8 @@ pub enum ToolCategory {
     Telegram,
     Webui,
     Shell,
-    /// The project coding tools: read, search and change
-    /// files in the project folder, see its git state, and run commands. Per-turn only, never
-    /// in `BaseTools`.
+    /// The project coding tools. Projects were removed: the variant keeps its place in the
+    /// display order and has no tools, so it is never listed (#82).
     Coding,
     Integrations,
     Secrets,
@@ -146,7 +145,7 @@ pub enum ToolCategory {
     /// The custom tools themselves are listed under the agent's own categories.
     CustomTools,
     /// Interactive pages drawn in a WebUI reply. Offered only in
-    /// WebUI and project conversations, by the tool's `available`.
+    /// WebUI conversations, by the tool's `available`.
     Ui,
     /// Consulting other agents: ask a real, separate agent the
     /// person may use, wait for its answer, reply to its questions and follow up. The consulted
@@ -320,10 +319,30 @@ pub const RETIRED_TOOL_NAMES: &[(&str, &str)] = &[
     ("ui_render_interactive_ui", UI_REPLACED),
     ("render_interactive_ui", UI_REPLACED),
     ("ui_components", UI_REPLACED),
+    // Projects and their coding tools were removed.
+    ("read_file", PROJECTS_REMOVED),
+    ("list_files", PROJECTS_REMOVED),
+    ("glob", PROJECTS_REMOVED),
+    ("grep", PROJECTS_REMOVED),
+    ("write_file", PROJECTS_REMOVED),
+    ("edit_file", PROJECTS_REMOVED),
+    ("git_status", PROJECTS_REMOVED),
+    ("git_diff", PROJECTS_REMOVED),
+    ("git_log", PROJECTS_REMOVED),
+    ("lsp_definition", PROJECTS_REMOVED),
+    ("lsp_diagnostics", PROJECTS_REMOVED),
+    ("lsp_hover", PROJECTS_REMOVED),
+    ("lsp_references", PROJECTS_REMOVED),
+    ("lsp_symbols", PROJECTS_REMOVED),
+    ("propose_plan", PROJECTS_REMOVED),
+    ("workspace_shell", PROJECTS_REMOVED),
 ];
 
 /// Spec 064: the hint for every Workspace tool and for `delegate_agent`.
 const WORKSPACES_REMOVED: &str = "Workspaces were removed: consult another agent with consult_agent, then wait_consultations for its answer (category consultations). list_consultable_agents lists the agents you may consult.";
+
+/// The hint for every coding tool of the removed project chats.
+const PROJECTS_REMOVED: &str = "Projects and their coding tools were removed. Work with files through the tools of category files, and run commands with category shell when the agent has it.";
 
 /// Spec 063: the WebUI's generative UI client tools became the built-in `ui_render`.
 const UI_REPLACED: &str = "This tool was replaced by ui_render (category ui), which draws an HTML page and ends the turn. Read its guide first: describe_tool_function(\"ui_render\").";
@@ -381,9 +400,6 @@ pub struct ToolContext {
     /// sessions a dream may read session files from or promote an artifact from. Empty on every
     /// ordinary, scheduled and background turn.
     pub dream_sources: Vec<VizierSession>,
-    /// The project this turn belongs to: set only for a project
-    /// session, resolved once and shared by the prompt and `workspace_shell`.
-    pub project: Option<Arc<crate::projects::context::ProjectTurnContext>>,
     /// Inside a detached script: the turn that launched it may already be over, so
     /// nothing that needs the live turn is offered. With `interactive: false` and
     /// `client: None` it takes the question tools and client tools out; this flag also drops
@@ -752,7 +768,7 @@ pub enum ToolTarget {
         tool: String,
     },
     /// A tool of one of this turn's [`turn_source::TurnToolSource`]s (the person's client, the
-    /// project coding tools, the agent's custom tools), by the source's id. Only
+    /// agent's custom tools, an app's), by the source's id. Only
     /// [`turn_catalogue`] produces it, and only `RouterBridge` dispatches it.
     Turn { source: &'static str },
 }
@@ -991,7 +1007,7 @@ pub fn client_category_name(category: &str, reserved: &[String]) -> String {
 }
 
 /// The functions a script in this turn can call: the router's, then each turn source's
-/// (client, project, custom; `specs/061-agent-custom-tools` R1).
+/// (client, custom, app).
 pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<CatalogueEntry> {
     let mut entries = router.catalogue(ctx).await;
     // First wins: a later source never takes a name an earlier one has, so a
@@ -1032,9 +1048,7 @@ fn check_may_call(entry: &CatalogueEntry, model_backed: &[String]) -> bool {
 }
 
 /// The category lines of this turn: the agent's, then each turn source's — the client's in
-/// declaration order, `coding` whenever a project context exists (listed in both modes and while
-/// the folder is unavailable, so `SANDBOX.md` stays byte-identical within a chat), then the
-/// agent's custom categories as snapshotted at turn start.
+/// declaration order, then the agent's custom categories as snapshotted at turn start.
 ///
 /// A built-in category with no tool available this turn is dropped, so an unattended prompt never
 /// advertises an area it cannot use. Addon, MCP,
@@ -1678,8 +1692,8 @@ impl BaseTools {
                 deps.storage.clone(),
                 deps.transport.clone(),
             ))
-            // Interactive pages: always registered, offered only in WebUI and project
-            // conversations by `available`, so other prompts never list the `ui` category.
+            // Interactive pages: always registered, offered only in WebUI conversations by
+            // `available`, so other prompts never list the `ui` category.
             .tool(ui_pages::UiRender::new(
                 deps.ui_pages.clone(),
                 deps.storage.clone(),
@@ -1845,7 +1859,6 @@ pub(crate) mod tests_support {
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: None,
-            project: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),
@@ -2351,8 +2364,7 @@ mod tests {
         assert_eq!(uncategorised, expected_none);
 
         for category in ToolCategory::ALL {
-            // `coding` has no `BaseTools` entry: its tools are per-turn project contributions
-            // (`projects::tools::REGISTRY`), so the agent-wide table cannot hold them.
+            // `coding` keeps its place in the order but has no tools: projects were removed.
             if category == Coding {
                 continue;
             }
@@ -2511,8 +2523,7 @@ mod tests {
         assert_eq!(names[names.len() - 5], "ui");
         assert_eq!(names[names.len() - 6], "custom_tools");
         assert_eq!(names.len(), 27);
-        // `coding` sits before `integrations`, but no agent-wide tool uses it (its tools are
-        // per-turn project contributions).
+        // `coding` keeps its place before `integrations`, with no tools: projects were removed.
         assert_eq!(names[13], "coding");
         assert!(
             !names.contains(&"identity"),
@@ -2777,7 +2788,6 @@ mod tests {
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: None,
-            project: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

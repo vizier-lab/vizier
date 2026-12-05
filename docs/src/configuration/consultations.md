@@ -10,7 +10,7 @@ An agent can send up to eight consultations at once, optionally with a time limi
 
 A consultation uses the consulted agent's tools and budget and shows it what the conversation is about, so it follows the **person the asking agent is working for**:
 
-- In a WebUI or project chat, that is the person in the chat. An agent may consult any agent that person may chat with.
+- In a WebUI chat, that is the person in the chat. An agent may consult any agent that person may chat with.
 - In a scheduled run, it is the asking agent's **owner**. An agent with no owner cannot consult.
 - An agent the person may not use is answered exactly as one that does not exist.
 - Access is checked again on every reply and follow-up.

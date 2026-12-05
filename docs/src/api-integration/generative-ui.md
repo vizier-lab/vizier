@@ -1,8 +1,8 @@
 # Generative UI
 
-In a WebUI or project chat, an agent can answer with an **interactive page**: an app, a game, a simulation, a dashboard or a form, drawn inside its reply. The page is plain HTML the agent writes, and Vizier keeps it with its versions.
+In a WebUI chat, an agent can answer with an **interactive page**: an app, a game, a simulation, a dashboard or a form, drawn inside its reply. The page is plain HTML the agent writes, and Vizier keeps it with its versions.
 
-The agent draws it with a built-in tool that is offered in WebUI and project conversations, whether or not a tab is open. It is not offered in scheduled tasks, dreams, Discord, Telegram or background scripts. A successful call ends the turn: the page is the reply. You do not configure it.
+The agent draws it with a built-in tool that is offered in WebUI conversations, whether or not a tab is open. It is not offered in scheduled tasks, dreams, Discord, Telegram or background scripts. A successful call ends the turn: the page is the reply. You do not configure it.
 
 ## Versions
 

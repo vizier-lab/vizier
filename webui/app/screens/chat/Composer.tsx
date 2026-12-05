@@ -2,7 +2,6 @@ import {
     Attachment,
     Composer as LibraryComposer,
     DropZone,
-    FilterTabs,
     Icon,
     Tooltip,
     VoiceRecorder,
@@ -11,15 +10,7 @@ import {
 } from '@vizier/design'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../api/client'
-import {
-    listProjectSkills,
-    suggestProjectFiles,
-    type FileSuggestion,
-    type ProjectMode,
-    type ProjectSkill,
-} from '../../api/endpoints/projects'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
-import { insertMention, mentionQuery, pickedMentions } from '../../lib/mentions'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
 import { skillDescription } from '../../lib/skillDescription'
 import { abbreviate } from '../../lib/format'
@@ -71,7 +62,6 @@ type Props = {
         text: string,
         attachments: VizierAttachment[],
         spoken: boolean,
-        mentions?: string[],
         /** Run it as a new turn after the one in progress (Ctrl/Cmd+Enter while busy, spec 062). */
         queue?: boolean
     ) => void
@@ -80,10 +70,6 @@ type Props = {
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
     onSideChat?: (question: string) => void
-    /** The project chat this composer is in: its saved mode and id. */
-    project?: { id: string; mode: ProjectMode; shell?: boolean }
-    onModeChange?: (mode: ProjectMode) => void
-    topicId?: string
     /** In front of the status strip's back panel: a solid box casting its shadow up onto it. */
     lifted?: boolean
 }
@@ -118,9 +104,6 @@ export function Composer({
     onCommand,
     onStop,
     onSideChat,
-    project,
-    onModeChange,
-    topicId,
     lifted,
 }: Props) {
     const mobile = useMobile()
@@ -144,11 +127,6 @@ export function Composer({
     const [spoken, setSpoken] = useState(false)
     // The microphone while recording, newest last: the recorder's waveform moves with the voice.
     const [levels, setLevels] = useState<number[]>([])
-    // Plan/Build belongs to the chat, not to the composer's text; a switch applies next turn.
-    const [mode, setMode] = useState<ProjectMode>(project?.mode ?? 'plan')
-    useEffect(() => setMode(project?.mode ?? 'plan'), [project?.mode])
-    const [picked, setPicked] = useState<string[]>([])
-    const [suggestions, setSuggestions] = useState<{ at: number; items: FileSuggestion[] } | null>(null)
     const [linkSuggestions, setLinkSuggestions] = useState<EntitySuggestion[] | null>(null)
     // Escape puts the menu away until the text changes.
     const [dismissedAt, setDismissedAt] = useState<string | null>(null)
@@ -156,27 +134,6 @@ export function Composer({
     const linkIndex = useLinkTargets((s) => s.byAgent[agentId])
     const refreshLinks = useLinkTargets((s) => s.refresh)
     const searchLinks = useLinkTargets((s) => s.search)
-
-    // `@` suggestions, debounced 120 ms. A stale response is dropped by request id.
-    useEffect(() => {
-        const token = mentionQuery(value)
-        if (!project || !token) {
-            setSuggestions(null)
-            return
-        }
-        const id = ++suggestionRequest.current
-        const timer = setTimeout(() => {
-            suggestProjectFiles(agentId, project.id, token.query, topicId)
-                .then((items) => {
-                    if (suggestionRequest.current === id)
-                        setSuggestions({ at: token.start, items: items ?? [] })
-                })
-                .catch(() => {
-                    if (suggestionRequest.current === id) setSuggestions(null)
-                })
-        }, 120)
-        return () => clearTimeout(timer)
-    }, [value, project, agentId, topicId])
 
     // `[[` suggestions: the cached index filtered as the person types, refreshed
     // when the menu opens; a kind prefix with no local match falls back to the server's
@@ -214,14 +171,6 @@ export function Composer({
         input.current?.focus()
     }
 
-    const pick = (path: string) => {
-        const token = mentionQuery(value)
-        if (!token) return
-        setValue(insertMention(value, token.start, path))
-        setPicked((all) => (all.includes(path) ? all : [...all, path]))
-        setSuggestions(null)
-        input.current?.focus()
-    }
     // A spoken reply needs the agent's Text-to-Speech; without it there is no switch to keep on.
     useEffect(() => {
         if (!ttsEnabled) setSpoken(false)
@@ -257,23 +206,15 @@ export function Composer({
 
     useEffect(() => {
         let alive = true
-        // A project chat also offers the skills its own folder carries, read from
-        // the worktree when the chat is bound to one — so the menu follows the branch. The project
-        // copy wins a slug, exactly as `use_skill` resolves it.
+        // The agent's own copy wins a slug, exactly as `use_skill` resolves it.
         const mine = api.get<{ name: string; description: string }[]>(
             `/agents/${agentId}/skills`
         )
         const global = api.get<{ name: string; description: string }[]>('/skills')
-        const projectSkills = project
-            ? listProjectSkills(agentId, project.id, topicId)
-            : Promise.resolve([] as ProjectSkill[])
-        Promise.allSettled([mine, global, projectSkills]).then(
-            ([mineRes, globalRes, projectRes]) => {
+        Promise.allSettled([mine, global]).then(
+            ([mineRes, globalRes]) => {
                 if (!alive) return
                 const list = [
-                    ...(projectRes.status === 'fulfilled'
-                        ? (projectRes.value ?? []).filter((s) => s.user_invocable)
-                        : []),
                     ...(mineRes.status === 'fulfilled' ? (mineRes.value ?? []) : []),
                     ...(globalRes.status === 'fulfilled' ? (globalRes.value ?? []) : []),
                 ]
@@ -293,7 +234,7 @@ export function Composer({
         return () => {
             alive = false
         }
-    }, [agentId, project?.id, topicId])
+    }, [agentId])
 
     const add = useCallback((files: File[]) => {
         const tooBig = files.filter((file) => file.size > MAX_UPLOAD_BYTES)
@@ -406,11 +347,9 @@ export function Composer({
                 toast.error("Couldn't upload the attachment", failed[0])
                 return
             }
-            onSend(text, uploaded, spoken, pickedMentions(text, picked), queue)
+            onSend(text, uploaded, spoken, queue)
             // Only the text that was sent is cleared: what was typed meanwhile stays.
             setValue((current) => (current === typed ? '' : current))
-            setPicked([])
-            setSuggestions(null)
             if (failed.length) {
                 toast.error(
                     failed.length === 1
@@ -511,10 +450,6 @@ export function Composer({
         }
     }
 
-    // A phone's tool row is only ~310px: the mode switch and the token count do not both fit
-    // there at full size, and the switch is the one that changes what the next message does.
-    const tokens = mobile && project ? undefined : context
-
     return (
         <div
             className="relative"
@@ -538,15 +473,7 @@ export function Composer({
                 suggest={
                     dismissedAt === value
                         ? null
-                        : suggestions
-                          ? {
-                                label: 'Files',
-                                query: mentionQuery(value)?.query ?? '',
-                                items: suggestions.items,
-                                onPick: (item) => 'path' in item && pick(item.path),
-                                onDismiss: () => setDismissedAt(value),
-                            }
-                          : linkSuggestions
+                        : linkSuggestions
                           ? {
                                 label: 'Links',
                                 query: entityToken(value)?.query ?? '',
@@ -555,7 +482,7 @@ export function Composer({
                                     if (isEntitySuggestion(item)) pickEntity(item)
                                 },
                                 onDismiss: () => setDismissedAt(value),
-                                emptyText: 'Nothing matches. Enter sends it as text.',
+                                emptyText: 'Nothing matches.',
                                 footer: '↑↓ to move · Tab or Enter to insert · Esc to close',
                             }
                           : null
@@ -578,10 +505,10 @@ export function Composer({
                 disabledReason={disabledReason}
                 placeholder={placeholder}
                 skills={skills}
-                context={tokens ?? undefined}
+                context={context ?? undefined}
                 tokenText={
-                    mobile && tokens
-                        ? `${abbreviate(tokens.used)} / ${abbreviate(tokens.window)}`
+                    mobile && context
+                        ? `${abbreviate(context.used)} / ${abbreviate(context.window)}`
                         : undefined
                 }
                 mic={sttEnabled}
@@ -641,24 +568,6 @@ export function Composer({
                 }
                 onTalk={onTalk}
                 call={call}
-                beforeSend={
-                    project && (
-                        <FilterTabs<ProjectMode>
-                            aria-label="Plan or Build"
-                            value={mode}
-                            onChange={() => {
-                                // Either half toggles: pressing the active one flips to the other.
-                                const next: ProjectMode = mode === 'plan' ? 'build' : 'plan'
-                                setMode(next)
-                                onModeChange?.(next)
-                            }}
-                            options={[
-                                { value: 'plan', label: 'Plan', tone: 'solid' },
-                                { value: 'build', label: 'Build', tone: 'live' },
-                            ]}
-                        />
-                    )
-                }
                 attachments={
                     pending.length > 0 ? (
                         <>

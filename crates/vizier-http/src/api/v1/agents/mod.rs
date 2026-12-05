@@ -35,7 +35,6 @@ pub mod detached;
 pub mod ui_pages;
 pub mod subagents;
 pub mod memory;
-pub mod projects;
 pub mod secrets;
 pub mod skills;
 pub mod task;
@@ -137,7 +136,6 @@ pub fn agents() -> Router<HTTPState> {
         .nest("/{agent_id}/secrets", secrets())
         .nest("/{agent_id}/custom-tools", custom_tools::custom_tools())
         .nest("/{agent_id}/custom-tool-categories", custom_tools::custom_tool_categories())
-        .nest("/{agent_id}/projects", projects::projects())
         .nest("/{agent_id}/skills", agent_skills())
         .nest("/{agent_id}/tasks", task())
         .nest("/{agent_id}/triggers", triggers::triggers())

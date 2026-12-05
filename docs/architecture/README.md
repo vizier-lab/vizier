@@ -17,7 +17,6 @@ Read the file for the area you are changing before you change it.
 | [sessions.md](sessions.md) | `list_sessions` / `wake_session` |
 | [apps.md](apps.md) | Agent-built apps (desktop) |
 | [live-voice.md](live-voice.md) | Spoken calls over the topic socket, scoped API keys |
-| [projects.md](projects.md) | Projects, coding tools, git, language servers, worktrees, project skills |
 | [storage.md](storage.md) | SQL and blob backends, memory in the database, passages, version history, encryption at rest |
 | [providers.md](providers.md) | The LLM transport, dialects, the catalogue and its sources, Bedrock |
 | [scheduler.md](scheduler.md) | Cron and one-time tasks, task runs, dreams |

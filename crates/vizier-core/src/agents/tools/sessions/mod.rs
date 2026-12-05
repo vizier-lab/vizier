@@ -35,7 +35,7 @@ use crate::transport::VizierTransport;
 const CURRENT: &str = "current";
 
 /// Whether a conversation on this channel may be woken: a WebUI conversation,
-/// a project chat, a Discord channel or a Telegram chat, or an app's conversation (spec 072,
+/// a Discord channel or a Telegram chat, or an app's conversation (spec 072,
 /// only by the app's driver: [`app_refusal`]).
 ///
 /// Everything the system's own machinery owns — a scheduled run's, a subagent worker's, a
@@ -48,17 +48,13 @@ pub fn is_wakeable(channel: &VizierChannelId) -> bool {
             | VizierChannelId::TelegramChannel(_)
             | VizierChannelId::WhatsApp(_)
             | VizierChannelId::HTTP(..)
-            | VizierChannelId::Project(..)
             | VizierChannelId::App(..)
     )
 }
 
 /// Whether a channel has conversations of its own inside it, which a reference names by topic.
 fn has_topics(channel: &VizierChannelId) -> bool {
-    matches!(
-        channel,
-        VizierChannelId::HTTP(..) | VizierChannelId::Project(..) | VizierChannelId::App(..)
-    )
+    matches!(channel, VizierChannelId::HTTP(..) | VizierChannelId::App(..))
 }
 
 /// The channel a reference names, if it names one that may be woken.
@@ -90,12 +86,6 @@ fn wakeable_channel(slug: &str) -> Result<VizierChannelId, access::Refusal> {
         .filter(|(user, channel)| !user.is_empty() && !channel.is_empty())
     {
         VizierChannelId::HTTP(user.to_string(), channel.to_string())
-    } else if let Some((user, id)) = slug
-        .strip_prefix("project__")
-        .and_then(|rest| rest.split_once("__"))
-        .filter(|(user, id)| !user.is_empty() && !id.is_empty())
-    {
-        VizierChannelId::Project(user.to_string(), id.to_string())
     } else if let Some((user, id)) = slug
         .strip_prefix(crate::schema::APP_CHANNEL_PREFIX)
         // The app id holds no `__`, so the split is at the last one.
@@ -133,6 +123,8 @@ fn machinery_kind(slug: &str) -> Option<&'static str> {
         Some("a delegation's conversation")
     } else if slug.starts_with("workspace__") {
         Some("a Workspace's conversation, which no longer exists")
+    } else if slug.starts_with("project__") {
+        Some("a project chat, which no longer exists")
     } else {
         None
     }
@@ -142,7 +134,7 @@ fn machinery_kind(slug: &str) -> Option<&'static str> {
 /// need one, and the ones that do not never have one.
 fn topic_for(channel: &VizierChannelId, topic_id: Option<String>) -> Option<String> {
     match channel {
-        VizierChannelId::HTTP(..) | VizierChannelId::Project(..) | VizierChannelId::App(..) => topic_id,
+        VizierChannelId::HTTP(..) | VizierChannelId::App(..) => topic_id,
         _ => None,
     }
 }

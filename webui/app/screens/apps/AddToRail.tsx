@@ -29,7 +29,7 @@ export function AddToRail({ agentId, topicId, channel, pageId, version, title }:
     )
 
     // A person's own conversations: an app's own page is on the rail already.
-    if (!appsOn || !(channel === CHANNEL || channel.startsWith('project__'))) return null
+    if (!appsOn || channel !== CHANNEL) return null
 
     return (
         <Button

@@ -106,12 +106,6 @@ pub struct VizierDependencies {
     pub side_chat_limits: Arc<crate::utils::rate_limit::RateLimiter>,
     /// How often one platform account may ask for a connect code.
     pub connect_issues: Arc<crate::utils::rate_limit::RateLimiter>,
-    /// The stale-read guard for project coding tools (`specs/041-project-coding-workspace`
-    /// R8): `(session slug, path) → sha256` of what the chat last read or wrote.
-    pub project_ledger: Arc<crate::projects::ledger::ProjectReadLedger>,
-    /// Language servers for project chats, one per (project, root,
-    /// language), started on first use and bounded by `lsp.max_servers`.
-    pub lsp: crate::projects::lsp::LspHost,
     /// Asking the person: each channel's question surfaces and
     /// the sensitive-input asks waiting on somebody. Process-wide, because a surface outlives a
     /// turn and an ask is answered by a socket that is not running one.
@@ -243,11 +237,6 @@ impl VizierDependencies {
         Self::migrate_agent_cores(&storage).await?;
         Self::migrate_task_requester(&sql).await?;
         Self::migrate_one_time_tasks_to_local(&storage).await?;
-        // 040 stored project chats as `HTTP(user, "project__<id>")`; move every stored slug
-        // and serialised channel to the `Project` variant before agents start.
-        if on_sqlite {
-            Self::on_sqlite(&sql, crate::projects::migrate::migrate_project_channels)?;
-        }
         // The in-flight work a previous process left (open runs and jobs, pending client calls,
         // open asks, scratch files) is recovered when its scope is claimed, not here: per agent
         // in `AgentHost::take` and for `control` in `VizierRuntime::start`
@@ -401,8 +390,6 @@ impl VizierDependencies {
                 )
                 .with_max_keys(10_000),
             ),
-            project_ledger: Default::default(),
-            lsp: crate::projects::lsp::LspHost::new(config.lsp.max_servers),
             questions: Arc::new(crate::questions::Questions::new()),
             client_connections: crate::agents::client::ClientConnections::new(),
             live_voice: Arc::new(crate::live_voice::LiveVoiceSessions::default()),
@@ -412,9 +399,6 @@ impl VizierDependencies {
             )),
             agents,
         };
-        // Server changes reach the inbox stream.
-        deps.lsp
-            .set_listener(crate::projects::lsp::announce::listener(deps.transport.clone()));
         deps.seed_tool_addons().await;
         Ok(deps)
     }

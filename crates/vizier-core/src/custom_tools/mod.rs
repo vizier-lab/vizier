@@ -141,8 +141,7 @@ impl<'a> Env<'a> {
 }
 
 /// Every non-custom function the agent can call: the router's whole catalogue (availability
-/// aside, so a dream-made tool may call a question tool) plus this turn's client and project
-/// tools.
+/// aside, so a dream-made tool may call a question tool) plus this turn's client tools.
 pub async fn router_names(router: &ToolRouter, ctx: &ToolContext) -> ToolNames {
     let published = ToolNames::of_router(router).await;
     let mut names = published.names.clone();

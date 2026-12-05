@@ -29,7 +29,6 @@ mod memory;
 pub(crate) mod memory_revision;
 mod notification;
 mod platform_link;
-mod project;
 mod provider;
 mod question;
 mod reaction;
@@ -481,7 +480,6 @@ impl SqlStorage {
         init_subagent_schema(conn)?;
         init_custom_tool_schema(conn)?;
         init_ui_page_schema(conn)?;
-        project::init_project_schema(conn)?;
         share::init_share_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
         // Agent apps. The server never runs them; the tables are only made by a

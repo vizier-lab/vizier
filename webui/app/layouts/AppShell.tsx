@@ -126,7 +126,7 @@ export default function AppShell() {
         setSwitcherOpen(false)
     }, [pathname, setNavOpen, setSwitcherOpen])
     // A chat brings its own top bar, which has the topic and the agent's status.
-    const ownsTopBar = /^\/[^/]+\/(?:projects\/[^/]+\/)?chat(\/|$)/.test(pathname)
+    const ownsTopBar = /^\/[^/]+\/chat(\/|$)/.test(pathname)
 
     const routeAgent =
         params.agentId && params.agentId !== 'settings' && params.agentId !== 'agents'

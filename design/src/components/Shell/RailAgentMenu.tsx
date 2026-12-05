@@ -25,7 +25,7 @@ export type RailAgentMenuProps = {
 
 /**
  * What a right click on a rail tile opens: everything the agent's column and card menu reach,
- * without its conversations and projects.
+ * without its conversations.
  */
 export function RailAgentMenu({ anchor, name, active, hiddenPages, disabledPages, onNew, onSelect, onClose }: RailAgentMenuProps) {
   const panel = useRef<HTMLDivElement>(null);

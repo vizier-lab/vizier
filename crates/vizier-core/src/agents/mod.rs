@@ -800,17 +800,6 @@ impl AgentHost {
             .files_for_agent(agent_id)
             .await
             .unwrap_or_default();
-        // Language servers rooted in this agent's projects stop before their rows go.
-        for project in crate::storage::project::ProjectStorage::list_projects(
-            &*self.deps.storage,
-            agent_id,
-            true,
-        )
-            .await
-            .unwrap_or_default()
-        {
-            self.deps.lsp.close_project(&project.id).await;
-        }
         // The instance stops *before* its rows are deleted: stopping seals open tool calls,
         // tells senders their turn stopped and settles workers, all of which write history. Run
         // after the delete, those writes outlived the agent (a deleted agent's conversations

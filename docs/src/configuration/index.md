@@ -90,4 +90,4 @@ Variables used by the defaults and the Docker entrypoint:
 - **Desktop app:** [Install](../app/installation.md), [Web Access](../app/web-access.md)
 - **Using agents:** [Providers](./providers.md), [Agents](./agents.md), [Channels](./channels.md), [Voice, Images & Embeddings](./tools-embedding.md), [MCP Servers](./mcp.md), [Skills](./skills.md), [Memory](./memory.md)
 - **More:** [Agent Secrets](./secrets.md), [Artifacts](./artifacts.md), [Office addon](./office-addon.md), [Consultations](./consultations.md), [Live Voice](./live-voice.md), [Functions](./custom-tools.md), [Questions](./questions.md), [Time](./time.md), [Color Themes](./themes.md)
-- **Experimental:** [Projects](./projects.md), [Fleet](../fleet/bus-contract.md)
+- **Experimental:** [Fleet](../fleet/bus-contract.md)

@@ -22,7 +22,6 @@ describe('kindOf', () => {
     it('knows built-in tools exactly', () => {
         expect(kindOf('memory_search')).toMatchObject({ key: 'memory', label: 'Memory', glyph: { icon: 'memory' } })
         expect(kindOf('fetch')).toMatchObject({ key: 'web', glyph: { icon: 'globe' } })
-        expect(kindOf('read_file')).toMatchObject({ key: 'coding' })
         expect(kindOf('discord_send_message')).toMatchObject({ glyph: { brand: 'discord' } })
         expect(kindOf('wake_session')).toMatchObject({ key: 'sessions', label: 'Conversations', glyph: { icon: 'activity' } })
         expect(kindOf('list_tool_functions')).toMatchObject({ key: 'lookup' })

@@ -234,12 +234,12 @@ const endedBy = (text: string, by: string | null) =>
 
 test('the text a turn-ending call wrote is drawn once, as the reply', () => {
   const turns = groupHistory([
-    request('plan it'),
+    request('draw it'),
     tool('memory_search'),
-    say('Here is the plan.'),
-    python('c1', { code: 'propose_plan()' }),
+    say('Here is the page.'),
+    python('c1', { code: 'ui_render()' }),
     toolResult('c1', '{}'),
-    endedBy('Here is the plan.', 'propose_plan'),
+    endedBy('Here is the page.', 'ui_render'),
   ])
   assert.deepEqual(shape(turns[0].blocks), ['tool+thought+python'])
 })

@@ -7,8 +7,10 @@ pub type AgentId = String;
 
 pub type TopicId = String;
 
-/// A WebUI topic id is a nanoid of this length, the same shape as a project id.
+/// A WebUI topic id is a nanoid of this length.
 pub const TOPIC_ID_LEN: usize = 10;
+/// The title of a conversation created empty; replaced after the first request, like a topic slug.
+pub const NEW_SESSION_TITLE: &str = "New session";
 
 /// The wire prefix of an app conversation's channel id (`app__<app id>`,
 /// `specs/072-agent-apps` research D2).
@@ -92,8 +94,8 @@ pub enum VizierChannelId {
     DiscordChanel(u64),
     TelegramChannel(i64),
     HTTP(String, String),
-    /// A project chat: the person's username, then
-    /// the project id. The web wire form (`project__<id>`) is unchanged from 040.
+    /// A project chat. Projects were removed; the variant is never constructed and stays only
+    /// so stored rows that name it still parse (#82).
     Project(String, String),
     /// A Workspace topic. Workspaces were removed by spec 064;
     /// the variant is never constructed and stays only so stored rows that name it still parse
@@ -122,41 +124,27 @@ pub enum VizierChannelId {
 
 impl VizierChannelId {
     /// The channel a web client means by `channel_id`, for the signed-in `username`.
-    /// One
-    /// constructor, so no call site has to remember the project carve-out.
+    /// One constructor, so no call site has to remember the app carve-out.
     pub fn from_web(username: &str, channel_id: &str) -> Self {
-        if let Some(app_id) = app_channel_app_id(channel_id) {
-            return Self::App(username.to_string(), app_id.to_string());
-        }
-        match crate::projects::channel::project_id(channel_id) {
-            Some(project_id) => Self::Project(username.to_string(), project_id.to_string()),
+        match app_channel_app_id(channel_id) {
+            Some(app_id) => Self::App(username.to_string(), app_id.to_string()),
             None => Self::HTTP(username.to_string(), channel_id.to_string()),
         }
     }
 
-    /// The person whose WebUI, project or app chat this is.
+    /// The person whose WebUI or app chat this is.
     pub fn web_user(&self) -> Option<&str> {
         match self {
-            Self::HTTP(user, _) | Self::Project(user, _) | Self::App(user, _) => Some(user),
+            Self::HTTP(user, _) | Self::App(user, _) => Some(user),
             _ => None,
         }
     }
 
-    /// The wire `channel_id` of a web channel: `HTTP` → its id, `Project` → `project__<id>`,
-    /// `App` → `app__<id>`.
+    /// The wire `channel_id` of a web channel: `HTTP` → its id, `App` → `app__<id>`.
     pub fn web_channel_id(&self) -> Option<String> {
         match self {
             Self::HTTP(_, id) => Some(id.clone()),
-            Self::Project(_, id) => Some(crate::projects::channel::channel_id(id)),
             Self::App(_, id) => Some(format!("{APP_CHANNEL_PREFIX}{id}")),
-            _ => None,
-        }
-    }
-
-    /// The project id of a `Project` channel.
-    pub fn project_id(&self) -> Option<&str> {
-        match self {
-            Self::Project(_, id) => Some(id),
             _ => None,
         }
     }

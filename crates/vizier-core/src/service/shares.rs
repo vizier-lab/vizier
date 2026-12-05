@@ -442,11 +442,8 @@ async fn create_with(
     let Some(detail) = sessions.into_iter().find(|d| d.channel.web_user() == Some(&who.username)) else {
         return Err(forbidden());
     };
-    if !matches!(
-        detail.channel,
-        crate::schema::VizierChannelId::HTTP(..) | crate::schema::VizierChannelId::Project(..)
-    ) {
-        return Err(invalid("Only WebUI and project conversations can be shared"));
+    if !matches!(detail.channel, crate::schema::VizierChannelId::HTTP(..)) {
+        return Err(invalid("Only WebUI conversations can be shared"));
     }
     let mut people = check_people(s, req.audience, &req.people).await?;
     // The author is always allowed; the list passed to `Audience::allows` includes them.

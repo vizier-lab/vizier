@@ -12,17 +12,10 @@ const items: StatusStripItem[] = [
   { id: "files", icon: "attach", label: "session files", count: 3 },
 ];
 
-const projectItems: StatusStripItem[] = [
-  ...items,
-  { id: "changes", icon: "git-branch", label: "changed files", count: 4 },
-  { id: "lsp", icon: "code", label: "language servers ready", count: 2, dot: "live" },
-];
-
 const rows: Record<string, string[]> = {
   work: ["Draft the incident follow-up · running · 0:42", "Re-index ops runbooks · running · 2:10", "Summarise webhook storm logs · done"],
   subagents: [],
   files: ["incident-report.pdf", "timeline.md", "storm-graph.png"],
-  lsp: ["rust-analyzer · ready", "typescript-language-server · ready"],
 };
 
 function Sheet({ id, onClose }: { id: StatusStripItemId; onClose: () => void }) {
@@ -54,11 +47,9 @@ function Stage({ children }: { children: ReactNode }) {
 
 function Demo({
   initial = null,
-  project,
   aside: withAside,
 }: {
   initial?: StatusStripItemId | null;
-  project?: boolean;
   aside?: boolean;
 }) {
   const [open, setOpen] = useState<StatusStripItemId | null>(initial);
@@ -81,7 +72,7 @@ function Demo({
   return (
     <Stage>
       <ComposerDeck
-        items={project ? projectItems : items}
+        items={items}
         open={open}
         onOpenChange={setOpen}
         aside={aside}
@@ -112,11 +103,6 @@ export const Closed: Story = { args, render: () => <Demo /> };
 /** An item open: the back panel grows upward into its sheet and the strip becomes the header. */
 export const Open: Story = { args, render: () => <Demo initial="work" /> };
 
-/** A project chat: Changes and language servers join the strip. */
-export const Project: Story = { args, render: () => <Demo project /> };
-
-/** A language-server sheet in a project chat. */
-export const ProjectOpen: Story = { args, render: () => <Demo project initial="lsp" /> };
 
 /** `/btw`: the aside takes the pressed slot and the sheet. Pressing a strip item closes it. */
 export const SideChat: Story = { args, render: () => <Demo aside /> };

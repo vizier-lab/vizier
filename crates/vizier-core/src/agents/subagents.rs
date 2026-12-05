@@ -72,19 +72,6 @@ pub fn validate_text(what: &str, text: &str, max_bytes: usize) -> crate::Result<
     Ok(())
 }
 
-/// The launching turn's project, for a worker. A worker's own workers get
-/// none: only a person's own project chat is the source of a scope.
-fn project_scope(ctx: &ToolContext) -> Option<crate::schema::ProjectScope> {
-    let project = ctx.project.as_ref()?;
-    let owner = ctx.session.1.web_user()?;
-    Some(crate::schema::ProjectScope {
-        project_id: project.project_id.clone(),
-        owner: owner.to_string(),
-        topic: ctx.session.2.clone().unwrap_or_default(),
-        mode: project.mode,
-    })
-}
-
 /// Whether the main agent may manage workers from this context: below the configured
 /// depth, and not in the dream cycle.
 pub fn may_hire(ctx: &ToolContext, max_depth: u8) -> bool {
@@ -388,7 +375,6 @@ impl Subagents {
             .await
             .map_err(|e| VizierError(format!("could not record the workers: {e}")))?;
 
-        let scope = project_scope(ctx);
         let frame = on_behalf.as_ref().map(|who| ConsultationFrame {
             on_behalf_of: who.display.clone(),
         });
@@ -402,7 +388,7 @@ impl Subagents {
                 text: row.task.clone(),
                 consultation: row.is_consultation().then(|| frame.clone()).flatten(),
             };
-            let request = first_request(ctx, row, scope.clone(), VizierRequestContent::SubagentTask(brief));
+            let request = first_request(ctx, row, VizierRequestContent::SubagentTask(brief));
             if let Err(e) = self
                 .inner
                 .transport
@@ -556,7 +542,7 @@ impl Subagents {
                 ConsultationReplyKind::Reply
             }),
         });
-        let request = first_request(ctx, &replied, project_scope(ctx), content);
+        let request = first_request(ctx, &replied, content);
         if let Err(e) = self
             .inner
             .transport
@@ -1005,16 +991,10 @@ impl Inner {
 }
 
 /// The request that carries a group's task or a reply to the row's own conversation. A worker
-/// is one subagent level deeper and keeps the launching turn's project; a consultation is a
-/// turn of another agent: one consultation level deeper, with the consulting agent
-/// added to the chain, at subagent depth 0 (it may hire its own workers), with no project and no
-/// parent script of the consulting agent's.
-fn first_request(
-    ctx: &ToolContext,
-    row: &Subagent,
-    scope: Option<crate::schema::ProjectScope>,
-    content: VizierRequestContent,
-) -> VizierRequest {
+/// is one subagent level deeper; a consultation is a turn of another agent: one consultation
+/// level deeper, with the consulting agent added to the chain, at subagent depth 0 (it may hire
+/// its own workers), with no parent script of the consulting agent's.
+fn first_request(ctx: &ToolContext, row: &Subagent, content: VizierRequestContent) -> VizierRequest {
     let mut request = VizierRequest {
         timestamp: crate::time::now(),
         user: ctx.session.0.clone(),
@@ -1022,14 +1002,12 @@ fn first_request(
         metadata: serde_json::json!({}),
         background_depth: ctx.background_depth.saturating_add(1),
         subagent_depth: ctx.subagent_depth.saturating_add(1),
-        project_scope: scope,
         parent_detached_id: ctx.parent_detached_id.clone(),
         consultation_chain: ctx.consultation_chain.clone(),
         ..Default::default()
     };
     if row.is_consultation() {
         request.subagent_depth = 0;
-        request.project_scope = None;
         request.parent_detached_id = None;
         request.consultation_chain.push(ctx.session.0.clone());
     }

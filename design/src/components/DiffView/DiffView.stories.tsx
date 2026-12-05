@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 /** Core's History panel. */
 export const Default: Story = {};
 
-/** A source diff: hunk headers, line numbers and tinted add/remove rows (the project Changes dialog). */
+/** A source diff: hunk headers, line numbers and tinted add/remove rows (a function's script versions). */
 export const Code: Story = {
   args: {
     variant: "code",

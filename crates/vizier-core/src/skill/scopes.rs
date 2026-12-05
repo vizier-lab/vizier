@@ -1,16 +1,8 @@
-//! The skill scopes a turn can see (`specs/041-project-coding-workspace` FR-035–FR-037).
+//! The skill scopes a turn can see: the global `skills/` and one agent's `agents/<id>/skills/`,
+//! both in the workspace.
 //!
-//! Vizier has always had two scopes, both in the workspace: the global `skills/` and one agent's
-//! `agents/<id>/skills/`. A *project folder* adds a third, and it is the only one outside the
-//! workspace: `.agents/skills` and, as the older home, `.claude/skills` under the turn's `cwd`.
-//!
-//! Precedence is project → agent → global, and `.agents` before `.claude` inside a project. A slug
-//! appears once: the same skill installed in both folders (which this repository does with all 15
-//! of its skills) is one line in `/skills`, not two.
-//!
-//! Project skills are read where they lie, never copied and never indexed: `recommend_skills` runs
-//! before a turn's project is resolved, the vector table is one workspace-wide table with no
-//! session identity, and the files change under git. [`SkillScopes::discover`] is the read.
+//! Precedence is agent → global. A slug appears once: an agent's skill shadows a global one of the
+//! same name. [`SkillScopes::discover`] is the read.
 
 use std::path::{Path, PathBuf};
 
@@ -19,15 +11,9 @@ use crate::{
     skill::{SkillManager, SkippedSkill, invocation},
 };
 
-/// The project roots a chat looks in, in precedence order.
-pub const PROJECT_ROOTS: [&str; 2] = [".agents/skills", ".claude/skills"];
-
 /// Where a skill came from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SkillScope {
-    /// The project's own skills. `root` is the folder they were read from, relative to the
-    /// project root (`.agents/skills` or `.claude/skills`), so it is also what a person types.
-    Project { root: PathBuf },
     Agent(AgentId),
     Global,
 }
@@ -35,19 +21,14 @@ pub enum SkillScope {
 impl SkillScope {
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Project { .. } => "project",
             Self::Agent(_) => "agent",
             Self::Global => "global",
         }
     }
 
-    /// The skill's folder as the person sees it: a project skill's path relative to the project
-    /// root (`<root>/<slug>`), and only a name for the workspace scopes.
+    /// The skill's folder as the person sees it: only its name.
     pub fn folder(&self, slug: &str) -> String {
-        match self {
-            Self::Project { root } => root.join(slug).to_string_lossy().into_owned(),
-            _ => slug.to_string(),
-        }
+        slug.to_string()
     }
 }
 
@@ -69,9 +50,7 @@ pub const MAX_RESOURCE_BYTES: usize = 256 * 1024;
 pub const RESOURCE_SKIP_DIRS: [&str; 4] = [".git", "node_modules", ".venv", "target"];
 
 impl ScopedSkill {
-    /// The folder this skill's resources live in, relative to the project root for a project
-    /// skill. Bodies refer to their own location (`<skill-base-dir>/scripts/…`), so this is what
-    /// `use_skill` hands back.
+    /// The folder this skill's resources live in, as the person sees it.
     pub fn folder(&self) -> String {
         self.scope.folder(&self.skill.name)
     }
@@ -158,8 +137,8 @@ pub struct ResourceListing {
     pub left_out: usize,
 }
 
-/// A NUL byte in the first 8 KiB is what says "not text" here, the same test the project's walker
-/// uses: a heuristic, but it only ever hides a resource from a listing, never corrupts one.
+/// A NUL byte in the first 8 KiB is what says "not text" here: a heuristic, but it only ever hides
+/// a resource from a listing, never corrupts one.
 fn is_binary(path: &Path) -> bool {
     use std::io::Read;
     let Ok(mut file) = std::fs::File::open(path) else {
@@ -195,55 +174,14 @@ pub struct SkillScopes {
 }
 
 impl SkillScopes {
-    /// The scopes of a turn: the project's skills when it has a folder, then the agent's own, then
-    /// the global ones.
-    pub fn for_turn(workspace: &str, agent_id: &AgentId, cwd: Option<&Path>) -> Self {
-        let mut roots = Vec::new();
-        if let Some(cwd) = cwd {
-            for root in PROJECT_ROOTS {
-                let dir = cwd.join(root);
-                if dir.is_dir() {
-                    roots.push((
-                        SkillScope::Project { root: PathBuf::from(root) },
-                        SkillManager::for_project(&dir),
-                    ));
-                }
-            }
-        }
-        roots.push((
-            SkillScope::Agent(agent_id.clone()),
-            SkillManager::for_agent(workspace, agent_id),
-        ));
-        roots.push((SkillScope::Global, SkillManager::new(workspace)));
-        Self { roots }
-    }
-
-    /// The workspace scopes only (global and this agent's own) — every non-project turn.
+    /// The scopes of a turn: the agent's own skills, then the global ones.
     pub fn workspace(workspace: &str, agent_id: &AgentId) -> Self {
-        Self::for_turn(workspace, agent_id, None)
-    }
-
-    /// Only the project's own skills, for the system prompt: what this folder carries, in the same
-    /// precedence and with the same one-entry-per-slug rule as [`Self::for_turn`].
-    pub fn project(cwd: &Path) -> Self {
-        let roots = PROJECT_ROOTS
-            .iter()
-            .map(|root| cwd.join(root))
-            .filter(|dir| dir.is_dir())
-            .map(|dir| {
-                let root = dir
-                    .strip_prefix(cwd)
-                    .map(Path::to_path_buf)
-                    .unwrap_or_else(|_| dir.clone());
-                (SkillScope::Project { root }, SkillManager::for_project(&dir))
-            })
-            .collect();
-        Self { roots }
-    }
-
-    /// Whether this turn sees any project skills at all.
-    pub fn has_project(&self) -> bool {
-        self.roots.iter().any(|(scope, _)| matches!(scope, SkillScope::Project { .. }))
+        Self {
+            roots: vec![
+                (SkillScope::Agent(agent_id.clone()), SkillManager::for_agent(workspace, agent_id)),
+                (SkillScope::Global, SkillManager::new(workspace)),
+            ],
+        }
     }
 
     /// Every skill of every scope, one entry per slug, highest precedence first, plus what could
@@ -270,8 +208,7 @@ impl SkillScopes {
                 });
             }
             for skill in scan.skills {
-                // First scope wins, so a project skill shadows an agent or global one of the same
-                // slug and `.agents` shadows `.claude`.
+                // First scope wins, so an agent's skill shadows a global one of the same slug.
                 if found.skills.iter().any(|seen| seen.skill.name == skill.name) {
                     continue;
                 }
@@ -324,48 +261,15 @@ mod tests {
     }
 
     #[test]
-    fn a_slug_in_both_project_roots_appears_once_and_agents_wins() {
-        let dir = tempfile::tempdir().unwrap();
-        let cwd = dir.path();
-        write_skill(&cwd.join(".agents/skills"), "standup", "from agents");
-        write_skill(&cwd.join(".claude/skills"), "standup", "from claude");
-        write_skill(&cwd.join(".claude/skills"), "triage", "only claude");
-
-        let scopes = SkillScopes::for_turn(dir.path().to_str().unwrap(), &"a".to_string(), Some(cwd));
-        let names: Vec<String> = scopes.available().into_iter().map(|s| s.skill.name).collect();
-        assert_eq!(names, ["standup", "triage"], "one entry per slug");
-        assert_eq!(scopes.find("standup").unwrap().skill.description, "from agents");
-        assert_eq!(
-            scopes.find("standup").unwrap().folder(),
-            ".agents/skills/standup",
-            "the folder is what a person would type"
-        );
-    }
-
-    #[test]
-    fn a_project_skill_shadows_an_agent_and_a_global_one() {
+    fn an_agent_skill_shadows_a_global_one() {
         let dir = tempfile::tempdir().unwrap();
         let workspace = dir.path().join("workspace");
-        let cwd = dir.path().join("project");
         write_skill(&workspace.join("skills"), "standup", "global");
+        write_skill(&workspace.join("skills"), "triage", "global triage");
         write_skill(&workspace.join("agents/a/skills"), "standup", "agent");
-        write_skill(&workspace.join("agents/a/skills"), "triage", "agent triage");
-        write_skill(&cwd.join(".agents/skills"), "standup", "project");
-
-        let scopes = SkillScopes::for_turn(workspace.to_str().unwrap(), &"a".to_string(), Some(&cwd));
-        assert_eq!(scopes.find("standup").unwrap().skill.description, "project");
-        assert_eq!(scopes.find("triage").unwrap().scope.label(), "agent");
-        assert!(scopes.has_project());
-    }
-
-    #[test]
-    fn without_a_project_folder_only_the_workspace_scopes_are_read() {
-        let dir = tempfile::tempdir().unwrap();
-        let workspace = dir.path().join("workspace");
-        write_skill(&workspace.join("skills"), "standup", "global");
         let scopes = SkillScopes::workspace(workspace.to_str().unwrap(), &"a".to_string());
-        assert!(!scopes.has_project());
-        assert_eq!(scopes.find("standup").unwrap().scope.label(), "global");
+        assert_eq!(scopes.find("standup").unwrap().skill.description, "agent");
+        assert_eq!(scopes.find("triage").unwrap().scope.label(), "global");
     }
 
     #[test]
@@ -379,20 +283,6 @@ mod tests {
         assert_eq!(found.skipped.len(), 1, "{:?}", found.skipped);
         assert_eq!(found.skipped[0].folder, "broken");
         assert!(found.skipped[0].reason.contains("SKILL.md"), "{:?}", found.skipped[0]);
-    }
-
-    #[test]
-    fn another_projects_skills_are_not_visible() {
-        let dir = tempfile::tempdir().unwrap();
-        let workspace = dir.path().join("workspace");
-        let ours = dir.path().join("project-a");
-        let theirs = dir.path().join("project-b");
-        write_skill(&ours.join(".agents/skills"), "ours", "in a");
-        write_skill(&theirs.join(".agents/skills"), "theirs", "in b");
-
-        let scopes = SkillScopes::for_turn(workspace.to_str().unwrap(), &"a".to_string(), Some(&ours));
-        assert!(scopes.find("ours").is_some());
-        assert!(scopes.find("theirs").is_none(), "another project's skill is not reachable");
     }
 
     #[test]

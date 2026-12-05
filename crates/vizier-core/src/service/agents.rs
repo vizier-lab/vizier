@@ -1070,9 +1070,7 @@ pub async fn chat(
         who.clone()
     };
     if let Some(choice) = &body.model_override {
-        if body.channel_id != "vizier-webui"
-            && !crate::projects::channel::is_project_channel(&body.channel_id)
-        {
+        if body.channel_id != "vizier-webui" {
             return Err(ServiceError::Invalid {
                 status: 422,
                 message: "model override is supported only for WebUI chat channels".into(),
@@ -1091,8 +1089,8 @@ pub async fn chat(
     if !can_view_agent(&who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
-    // A REST chat naming a project channel goes through the same matrix as its socket.
-    super::topics::authorize_project_channel(s, &who, &config, agent_id, &body.channel_id).await?;
+    // A REST chat naming an app channel goes through the same check as its socket.
+    super::topics::authorize_web_channel(s, &who, &body.channel_id).await?;
 
     let transport = deps.transport.clone();
     let session = VizierSession(
@@ -1209,7 +1207,7 @@ pub async fn btw(
     if !can_view_agent(who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
-    super::topics::authorize_project_channel(s, who, &config, agent_id, &body.channel_id).await?;
+    super::topics::authorize_web_channel(s, who, &body.channel_id).await?;
 
     let session = VizierSession(
         agent_id.to_string(),

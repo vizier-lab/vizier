@@ -27,7 +27,7 @@ impl ConversationRow {
     /// Orders rows that moved at the same instant, and names a row in a cursor: a WebUI
     /// conversation is a topic, anywhere else it is the channel.
     pub fn key(&self) -> String {
-        let per_topic = ["http__", "app__", crate::projects::channel::PREFIX];
+        let per_topic = ["http__", "app__"];
         if per_topic.iter().any(|prefix| self.channel.starts_with(prefix)) {
             format!("{}#{}", self.channel, self.latest_topic)
         } else {

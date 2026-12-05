@@ -15,12 +15,9 @@ use crate::skill::SkillManager;
 
 use crate::skill::scopes::SkillScopes;
 
-/// The skill scopes of this turn: the project's own skills when the chat is in a project, then the
-/// agent's, then the global ones. Resolved per call, never in `new()`, because a tool is built once
-/// per agent and a project is per conversation.
+/// The skill scopes of this turn: the agent's own skills, then the global ones.
 pub(crate) fn scopes(ctx: &ToolContext, workspace: &str) -> SkillScopes {
-    let cwd = ctx.project.as_ref().map(|project| project.cwd.as_path());
-    SkillScopes::for_turn(workspace, &ctx.session.0, cwd)
+    SkillScopes::workspace(workspace, &ctx.session.0)
 }
 
 pub mod delete_skill;

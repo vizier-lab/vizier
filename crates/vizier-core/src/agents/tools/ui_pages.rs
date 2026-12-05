@@ -241,7 +241,7 @@ impl UiRender {
     }
 }
 
-/// Where a page can be shown: a WebUI or project conversation, not a detached script. By
+/// Where a page can be shown: a WebUI conversation, not a detached script. By
 /// channel kind only, so the listing is the same all conversation, tab open or not.
 pub fn offered(ctx: &ToolContext) -> bool {
     offered_in(&ctx.session.1, ctx.detached)
@@ -253,11 +253,11 @@ pub fn kit_offered(ctx: &ToolContext) -> bool {
     offered(ctx) || ctx.app.is_some()
 }
 
-/// The rule of [`offered`]: a WebUI or project chat, whether or not a tab is open, and
+/// The rule of [`offered`]: a WebUI chat, whether or not a tab is open, and
 /// never from a detached script (nobody's reply to put the page in). Not in an app's chat: a page
 /// drawn in a reply there would be taken for the app's own page.
 pub fn offered_in(channel: &VizierChannelId, detached: bool) -> bool {
-    matches!(channel, VizierChannelId::HTTP(..) | VizierChannelId::Project(..)) && !detached
+    matches!(channel, VizierChannelId::HTTP(..)) && !detached
 }
 
 #[async_trait::async_trait]

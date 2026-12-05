@@ -341,8 +341,6 @@ impl VizierRuntime {
         if let Some(readers) = &self.readers {
             readers.shutdown().await;
         }
-        // No language server outlives the engine.
-        self.deps.lsp.stop_all().await;
         Ok(())
     }
 

@@ -27,7 +27,6 @@ use crate::{
         memory::MemoryStorage,
         notification::NotificationStorage,
         platform_link::PlatformLinkStorage,
-        project::ProjectStorage,
         provider::{CustomProviderStorage, ProviderStorage},
         question::{QuestionStorage, SensitiveAskStorage},
         reaction::ReactionStorage,
@@ -70,7 +69,6 @@ pub mod memory;
 pub mod memory_bundle;
 pub mod notification;
 pub mod platform_link;
-pub mod project;
 pub mod share;
 pub mod provider;
 pub mod question;
@@ -165,7 +163,6 @@ where
         + NotificationStorage
         + PlatformLinkStorage
         + whatsapp::WhatsAppStorage
-        + ProjectStorage
         + share::ShareStorage
         + app::AppStorage
         + QuestionStorage

@@ -114,7 +114,6 @@ pub(crate) mod notifications;
 #[doc(hidden)]
 pub mod platform_links;
 #[doc(hidden)]
-pub mod projects;
 pub(crate) mod provider_keys;
 pub(crate) mod provider_migration;
 #[doc(hidden)]

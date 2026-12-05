@@ -518,7 +518,7 @@ fn draft(
     }
 }
 
-/// The WebUI route of one conversation: a project chat opens its project route.
+/// The WebUI route of one conversation.
 fn conversation_href(session: &VizierSession) -> String {
     // An app conversation opens in the app, on that conversation.
     if let Some(app_id) = session.1.app_id() {
@@ -527,12 +527,9 @@ fn conversation_href(session: &VizierSession) -> String {
             None => format!("/apps/{app_id}"),
         };
     }
-    match (&session.2, session.1.project_id()) {
-        (Some(topic), Some(project_id)) => {
-            format!("/{}/projects/{}/chat/{}", session.0, project_id, topic)
-        }
-        (Some(topic), None) => format!("/{}/chat/{}", session.0, topic),
-        (None, _) => text::chat_href(&session.0),
+    match &session.2 {
+        Some(topic) => format!("/{}/chat/{}", session.0, topic),
+        None => text::chat_href(&session.0),
     }
 }
 
@@ -746,25 +743,6 @@ mod tests {
                 params![id, username, serde_json::to_string(&user).unwrap()],
             )
             .unwrap();
-    }
-
-    #[tokio::test]
-    async fn a_project_reply_links_to_its_project_route() {
-        let (n, conn, _d) = setup();
-        agent(&conn, "a");
-        user(&conn, "u-ana", "ana");
-        let session = VizierSession(
-            "a".into(),
-            VizierChannelId::Project("ana".into(), "p3xY9aQ2mZ".into()),
-            Some("topic-1".into()),
-        );
-        n.chat_replied(&session, "h-project", crate::time::now()).await;
-        let mine = n
-            .storage
-            .list_notifications("u-ana", &["a".into()], NotificationFilter::All, None, 10)
-            .await
-            .unwrap();
-        assert_eq!(mine[0].href, "/a/projects/p3xY9aQ2mZ/chat/topic-1");
     }
 
     #[tokio::test]

@@ -14,12 +14,11 @@ Vizier comes in two editions. Both run the **same engine** and show the **same W
 | Files | Local disk, or S3-compatible object storage | Local disk |
 | Discord / Telegram bots, scheduled tasks | Run as long as the server runs | Run only while the app is running (it can stay in the tray) |
 | Updates | Re-run the installer, `cargo install`, or pull a new image | The app checks for releases and installs them itself |
-| Projects | Use projects that exist; cannot create them | Create projects from a folder on your computer (experimental) |
 
 ## Which one should I use?
 
 - **Run the server edition** if the agents should be always on, shared with other people, reachable from Discord, Telegram or your own software, or deployed on a host, in Docker or on Kubernetes.
-- **Run the desktop app** if the agents are for you alone on your own machine, you want no setup beyond an installer, or you want agents that work in folders on your computer.
+- **Run the desktop app** if the agents are for you alone on your own machine, or you want no setup beyond an installer.
 
 You can move between them: both use the same workspace layout, so the app can [open a server's workspace](../app/installation.md#opening-an-existing-workspace) (one at a time).
 
@@ -31,4 +30,4 @@ You can move between them: both use the same workspace layout, so the app can [o
 Most of the rest of this book (providers, agents, memory, skills, channels, tools) applies to both. Pages that apply to one edition only say so at the top.
 
 > [!NOTE]
-> Features marked **experimental** (Projects, Fleet) are still being built. They work, but their behaviour and settings may change between releases.
+> Features marked **experimental** (Fleet) are still being built. They work, but their behaviour and settings may change between releases.

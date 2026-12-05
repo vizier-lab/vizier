@@ -5,12 +5,11 @@ use crate::agents::tools::{ToolCategory, ToolContext, VizierTool};
 use crate::dependencies::VizierDependencies;
 use crate::error::VizierError;
 use crate::schema::AgentId;
-use crate::skill::scopes::{ScopedSkill, SkillScope};
 
 use super::scopes;
 
-/// Load a skill's instructions, from whichever scope holds it: the project's own skills first,
-/// then the agent's, then the global ones.
+/// Load a skill's instructions, from whichever scope holds it: the agent's own skills first, then
+/// the global ones.
 pub struct UseSkill {
     workspace: String,
 }
@@ -50,35 +49,6 @@ impl VizierTool for UseSkill {
         let Some(scoped) = scopes(ctx, &self.workspace).find(&args.slug) else {
             return Err(VizierError(format!("Skill '{}' not found", args.slug)));
         };
-        Ok(render(&scoped))
+        Ok(scoped.skill.content)
     }
-}
-
-/// A workspace skill is its content, as it always was. A project skill also says where it lives and
-/// what it carries, because those bodies point at their own folder (`<skill-base-dir>/scripts/…`)
-/// and at harness paths a person has to map by hand.
-fn render(scoped: &ScopedSkill) -> String {
-    if !matches!(scoped.scope, SkillScope::Project { .. }) {
-        return scoped.skill.content.clone();
-    }
-
-    let folder = scoped.folder();
-    let mut out = scoped.skill.content.trim().to_string();
-    out.push_str(&format!(
-        "\n\n## Skill folder\n{folder}\n\nRead a file of this skill with \
-         `read_file(path=\"{folder}/<path>\")`, or `glob` to find one. Run a script of it with \
-         `workspace_shell`, in the project folder; that is Build mode only.\n"
-    ));
-
-    let listing = scoped.resources();
-    if !listing.paths.is_empty() {
-        out.push_str("\nResources:\n");
-        for path in &listing.paths {
-            out.push_str(&format!("- {path}\n"));
-        }
-        if listing.left_out > 0 {
-            out.push_str(&format!("- and {} more\n", listing.left_out));
-        }
-    }
-    out
 }

@@ -80,7 +80,7 @@ impl RouterBridge {
     }
 
     /// One nested call, exactly as the agent loop makes a direct one. A per-turn tool (client,
-    /// project, custom) goes to its source instead of the router, inside the same hooks and
+    /// custom, app) goes to its source instead of the router, inside the same hooks and
     /// timeout. The call id is a client call's history uid, `None` for every other call; the
     /// nested records are a custom tool's own calls.
     async fn dispatch(
@@ -361,7 +361,6 @@ mod tests {
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
             app: None,
-            project: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),
@@ -401,7 +400,7 @@ mod tests {
         assert!(recorded.contains("[redacted]"));
     }
 
-    /// A tool that ends the turn, like `ui_render` or `propose_plan`.
+    /// A tool that ends the turn, like `ui_render`.
     struct Finish;
 
     #[async_trait::async_trait]

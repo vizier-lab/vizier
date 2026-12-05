@@ -50,4 +50,4 @@ Not sure which? See [Choose an Edition](./getting-started/editions.md).
 > [!WARNING]
 > Vizier is under active, fast-moving development. Configuration shapes and APIs may change between minor versions.
 
-**Projects** (agents working inside a folder on your computer) and **Fleet** (running Vizier as several cooperating processes) are **experimental**: they are still being built and are marked as such in these docs.
+**Fleet** (running Vizier as several cooperating processes) is **experimental**: it is still being built and is marked as such in these docs.

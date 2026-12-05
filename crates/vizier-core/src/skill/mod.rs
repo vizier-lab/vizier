@@ -90,12 +90,6 @@ impl SkillManager {
         Self { skills_dir, agent_id: Some(agent_id.to_string()) }
     }
 
-    /// A project's own skills: the folder holds them where it lies, in the project, and nothing
-    /// here writes to it.
-    pub fn for_project(skills_dir: &Path) -> Self {
-        Self { skills_dir: skills_dir.to_path_buf(), agent_id: None }
-    }
-
     pub fn skills_dir(&self) -> &Path {
         &self.skills_dir
     }

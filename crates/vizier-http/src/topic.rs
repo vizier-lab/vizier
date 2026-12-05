@@ -84,8 +84,8 @@ fn key_lapsed(principal: &vizier_core::auth::Principal) -> bool {
 
 pub struct TopicConnection {
     session: VizierSession,
-    /// The caller and the service layer, kept so every inbound turn re-checks the project
-    /// permission (spec 040 FR-018: revocation applies to the next turn, not the next socket).
+    /// The caller and the service layer, kept so every inbound turn of an app's conversation
+    /// re-checks the app (a revocation applies to the next turn, not the next socket).
     principal: Principal,
     services: vizier_core::service::Services,
     transport: VizierTransport,
@@ -101,7 +101,7 @@ pub struct TopicConnection {
     events: Option<broadcast::Receiver<SessionEvent>>,
     out: flume::Sender<serde_json::Value>,
     /// This socket's answer to the conversation's page checks (spec 063, contracts/
-    /// verify-protocol.md): subscribed while the socket is open, on WebUI, project and app chats.
+    /// verify-protocol.md): subscribed while the socket is open, on WebUI and app chats.
     verifier: Option<vizier_core::ui_pages::verify::VerifyResponder>,
     /// On an app conversation: the app service, and this tab counted as watching.
     app: Option<AppSocket>,
@@ -188,25 +188,6 @@ fn app_frame(event: AppEvent) -> serde_json::Value {
             serde_json::json!({ "app_removed": { "app_id": app_id } })
         }
     }
-}
-
-/// At most ten relative, non-empty mention paths of at most 1,024 bytes each.
-fn validate_mentions(mentions: &[String]) -> Result<(), String> {
-    if mentions.len() > 10 {
-        return Err("at most 10 files can be mentioned in one message".into());
-    }
-    for mention in mentions {
-        if mention.trim().is_empty() {
-            return Err("a mention cannot be empty".into());
-        }
-        if mention.len() > 1024 {
-            return Err("a mention path is too long".into());
-        }
-        if std::path::Path::new(mention).is_absolute() {
-            return Err(format!("mention {mention:?} must be relative to the project folder"));
-        }
-    }
-    Ok(())
 }
 
 impl TopicConnection {
@@ -868,10 +849,7 @@ impl TopicConnection {
                                         .session
                                         .1
                                         .web_channel_id()
-                                        .is_some_and(|channel| {
-                                            channel == "vizier-webui"
-                                                || vizier_core::projects::channel::is_project_channel(&channel)
-                                        });
+                                        .is_some_and(|channel| channel == "vizier-webui");
                                 let supported_kind = matches!(
                                     &request.content,
                                     VizierRequestContent::Chat(_) | VizierRequestContent::AudioChat(..)
@@ -918,21 +896,9 @@ impl TopicConnection {
                                     return;
                                 }
                             }
-                            // `@` mentions are a project-chat feature; elsewhere the field is
-                            // ignored.
-                            if self.session.1.project_id().is_some() {
-                                if let Err(message) = validate_mentions(&request.mentions) {
-                                    refuse(client_error("invalid_mentions", None, message)).await;
-                                    return;
-                                }
-                            } else {
-                                request.mentions.clear();
-                            }
-
-                            // A project socket re-checks the caller's permission on every turn,
-                            // so a revocation between two frames refuses the next one.
-                            // An app's socket re-checks the app is still the caller's.
-                            if self.session.1.project_id().is_some() || self.session.1.app_id().is_some() {
+                            // An app's socket re-checks the app is still the caller's on every
+                            // turn, so a revocation between two frames refuses the next one.
+                            if self.session.1.app_id().is_some() {
                                 let current_principal = if request.model_override.is_some() {
                                     match self.services.resolve(&self.principal.user_id, self.principal.method.clone()).await {
                                         Ok(principal) => principal,
@@ -945,26 +911,23 @@ impl TopicConnection {
                                     self.principal.clone()
                                 };
                                 let check = async {
-                                    let config = vizier_core::service::topics::authorize_view(
+                                    vizier_core::service::topics::authorize_view(
                                         &self.services,
                                         &current_principal,
                                         &self.session.0,
                                     )
                                     .await?;
-                                    vizier_core::service::topics::authorize_project_channel(
+                                    vizier_core::service::topics::authorize_web_channel(
                                         &self.services,
                                         &current_principal,
-                                        &config,
-                                        &self.session.0,
                                         &channel_id,
                                     )
                                     .await
                                 }
                                 .await;
                                 if let Err(e) = check {
-                                    let code = match (e.status(), self.session.1.app_id()) {
-                                        (404, Some(_)) => "app_not_found",
-                                        (404, None) => "project_not_found",
+                                    let code = match e.status() {
+                                        404 => "app_not_found",
                                         _ => "forbidden",
                                     };
                                     refuse(client_error(code, None, e.message().to_string()))
@@ -1421,7 +1384,7 @@ mod tests {
 
     /// A socket assembled the way `open()` assembles it, not opened through it.
     ///
-    /// `open()` needs a stored agent and a project permission before it reaches live voice; the
+    /// `open()` needs a stored agent and the permission to view it before it reaches live voice; the
     /// subject here is the live voice branch, so the fields are built directly. No production code
     /// changes: a child module sees its parent's private fields.
     struct Socket {

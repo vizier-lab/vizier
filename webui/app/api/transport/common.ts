@@ -65,8 +65,6 @@ export interface DesktopShell {
     setupOwner(username: string, password?: string): Promise<void>
     chooseOwner(userId: string): Promise<void>
     openWorkspace(path?: string): Promise<void>
-    /** The native folder picker; `null` when the person cancels. */
-    pickFolder(): Promise<string | null>
     restart(): Promise<void>
     settingsGet(): Promise<DesktopSettings>
     settingsSet(settings: DesktopSettings): Promise<DesktopSettings>
@@ -100,8 +98,6 @@ export interface Transport {
     /** One live connection for notifications and setup status; reconnects with the topic backoff. */
     openInbox(opts: InboxOptions): InboxHandle
     notify(n: { title: string; body: string; href: string }): Promise<void>
-    /** The native folder picker in the desktop app; the browser has none and resolves `null`. */
-    pickFolder(): Promise<string | null>
     desktop?: DesktopShell
 }
 

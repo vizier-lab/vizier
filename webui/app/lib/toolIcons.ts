@@ -3,14 +3,13 @@ import type { ExecutionReport } from '../api/frames'
 import {
     ADDON_IDS,
     BUILTIN_TOOLS,
-    PROJECT_TOOLS,
     UNCATEGORISED_TOOLS,
     type AddonId,
     type BuiltinCategory,
 } from './toolCategories'
 
 // What a script's calls were, in words and icons, worked out from their names alone: the report
-// carries only names. Built-in, project and addon tools are exact; functions are exact when the
+// carries only names. Built-in and addon tools are exact; functions are exact when the
 // agent's list could be read; anything else is an MCP server's tool, recognised by the agent's
 // MCP server names when they could be read and guessed from the name otherwise.
 
@@ -75,8 +74,6 @@ const ADDONS: Record<AddonId, { label: string; glyph: CallGlyph; phrase: string 
     brave_search: { label: 'Brave Search', glyph: { brand: 'brave' }, phrase: 'searched the web' },
     office: { label: 'Documents', glyph: { icon: 'file-text' }, phrase: 'worked with documents' },
 }
-
-const PROJECT = new Set<string>(PROJECT_TOOLS)
 
 // Brands, by the words that name them. Checked before topics, so `github` is the logo, not a branch.
 const BRAND_WORDS: Record<string, BrandName> = {
@@ -255,7 +252,7 @@ function mcp(server: string, tool: string): CallKind {
 
 /** Where one call belongs, by its name. */
 export function kindOf(name: string, ctx: ToolContext = EMPTY_CONTEXT): CallKind {
-    const builtin = BUILTIN_TOOLS[name] ?? UNCATEGORISED_TOOLS[name] ?? (PROJECT.has(name) ? 'coding' : undefined)
+    const builtin = BUILTIN_TOOLS[name] ?? UNCATEGORISED_TOOLS[name]
     if (builtin) {
         const d = BUILTIN[builtin]
         const brand = BUILTIN_BRAND[builtin]

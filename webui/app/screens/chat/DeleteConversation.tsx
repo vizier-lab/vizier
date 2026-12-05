@@ -10,7 +10,7 @@ type Props = {
     /** The conversation to delete; the dialog is open while there is one. */
     target: DeleteTarget | null
     onClose: () => void
-    /** The conversation's channel: the WebUI's own, or a project channel. */
+    /** The conversation's channel: the WebUI's own, or an app's. */
     channel?: string
     /** Called after the server has deleted it. */
     onDeleted: (topic: string) => void
