@@ -218,7 +218,9 @@ just web-check                                    # design/ and webui/: typechec
 ```
 
 The clippy flags are CI's: any rustc warning, and clippy's correctness and suspicious lints, fail
-the build; style, complexity and perf stay advisory. `just check` runs clippy, the workspace tests
+the build. Review asks for more: the tree is at zero clippy warnings in every group, so fix the
+style, complexity and perf warnings your change introduces too, and silence a lint only on one item
+with `#[allow(clippy::…)]` and a reason. Comments explain *why*; don't cite spec or task ids in code. `just check` runs clippy, the workspace tests
 and `just web-check` without those flags. CI's `web` job runs `just web-check`'s steps plus a
 production build of the WebUI and of the Storybook whenever `design/` or `webui/` changes.
 

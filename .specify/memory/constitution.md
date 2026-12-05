@@ -1,11 +1,38 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 2.3.0 → 2.3.1
+Version change: 2.3.1 → 2.4.0
 Modified principles: none
 Added sections: none
 Removed sections: none
 Modified sections:
+  - Development Workflow & Quality Gates — "`cargo clippy` and `cargo test`
+    MUST pass" becomes "Lint hygiene": both Cargo workspaces stay at zero
+    clippy warnings in every lint group (advisory ones included), a change
+    fixes the warnings it introduces, suppression is per item and narrow,
+    and new UI code adds no token-lint findings. The stale "there is no
+    `just lint`/`just test`" note is dropped.
+  - Development Workflow & Quality Gates — new "Comments carry the why":
+    comments explain intent briefly; no restating code, no spec/research/
+    task citations, no commented-out code; `///` text that becomes a schema
+    or help text is product text.
+  - Governance — `docs/architecture/` named beside `CLAUDE.md` as the
+    day-to-day guidance (wording, made on 2026-12-05 with the CLAUDE.md
+    split, recorded here).
+Templates requiring updates (2.4.0):
+  - CLAUDE.md ✅ comments rule already present; lint rule added
+  - CONTRIBUTING.md ✅ checks section names the zero-warning bar
+  - docs/src/getting-started/contributing.md ✅ same
+  - .specify/templates/tasks-template.md ✅ polish phase gains a lint task
+  - .specify/templates/plan-template.md ✅ no change (gates read from here)
+  - .specify/templates/spec-template.md ✅ no change
+Follow-up TODOs (2.4.0):
+  - CI's clippy step still fails only on rustc warnings and the correctness
+    and suspicious groups (`-A clippy::style -A clippy::complexity -A
+    clippy::perf`); the wider bar is enforced in review until CI is
+    tightened to `-D warnings`.
+  - The design token lint is report-only in CI and has existing findings.
+(2.3.1:)
   - Distribution & Technology Constraints — memory documents live in the
     database and export as markdown (spec 070); wording only, no principle
     changes.
@@ -172,10 +199,34 @@ instead of each module reinventing its own convention.
   that duplicates behavior already present in another provider, channel,
   storage backend, or tool implementation MUST be refactored into a shared
   location instead of copied.
-- **`cargo clippy` and `cargo test` MUST pass** before a change is
-  considered done; there is no separate `just lint`/`just test` — use these
-  directly. WebUI and design changes MUST pass `just web-check` (the CI
-  `web` job: typecheck, token lint and tests of `design/` and `webui/`).
+- **Lint hygiene**: `cargo clippy --all-targets` MUST report zero
+  warnings, in every lint group including the advisory style, complexity
+  and perf groups, for the root workspace (`--workspace`, built on Linux
+  or WSL) and for the desktop app's own workspace (`app/`); `cargo test`
+  MUST pass. A change MUST fix the warnings it introduces in the same
+  change, and MUST NOT leave a warning for a follow-up. Silencing a lint is
+  allowed only per item with `#[allow(clippy::<lint>)]` on the narrowest
+  scope, for lints the codebase already accepts that way
+  (`too_many_arguments`, `large_enum_variant`, `result_large_err`) or with a
+  one-line reason beside it; crate-wide or module-wide allows are not.
+  Formatting runs only on the lines a change writes, never on the whole
+  workspace. WebUI and design changes MUST pass `just web-check` (the CI
+  `web` job: typecheck, token lint and tests of `design/` and `webui/`), and
+  new code MUST NOT add token-lint findings. *Rationale*: a warning list
+  that is never empty stops being read; a clean baseline keeps every new
+  warning visible and cheap to fix where it was made.
+- **Comments carry the why**: a comment MUST explain intent, a constraint or
+  a non-obvious consequence, briefly; it MUST NOT restate what the code
+  plainly does, narrate history ("used to", "since spec 042"), or cite spec,
+  research, review or task identifiers (`FR-012`, `research R4`, `T031`,
+  `specs/NNN-*/…`) — the spec folder holds that trail. Issue numbers (`#82`)
+  are allowed where they track work still open. Commented-out code MUST be
+  deleted, not kept. Doc comments that become product text — `///` on tool
+  `Input`/`Output` types (the schema the model reads), OpenAPI types and
+  clap arguments — MUST stay accurate and are reviewed as user-facing copy.
+  *Rationale*: agents working on this code read every comment into their
+  context; a comment that does not change what the reader does next costs
+  attention and tokens on every pass.
 - **Conventional commits everywhere**: every commit message AND every pull
   request title MUST be in conventional-commit format — the types of
   Conventional Commits v1.0.0 (`feat:`, `fix:`, `build:`, `chore:`, `ci:`,
@@ -285,4 +336,4 @@ service or non-embedded runtime dependency). Deviations MUST be justified
 in the PR description (equivalent to the plan template's Complexity
 Tracking table) or the change MUST be revised before merge.
 
-**Version**: 2.3.1 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-11-28
+**Version**: 2.4.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-05

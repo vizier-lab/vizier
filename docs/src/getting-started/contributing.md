@@ -94,6 +94,8 @@ cargo test --workspace
 cargo test -p vizier-core --no-default-features   # the engine alone
 ```
 
+Clippy is kept at zero warnings, advisory groups included: fix the ones your change introduces.
+
 ## Working on the website
 
 Docs are authored in `docs/src/`, next to the code. `SUMMARY.md` is the sidebar: pages for the server edition, the desktop app edition and the experimental features sit in their own groups, and a page that applies to one edition says so in a note at its top. Screenshots are PNGs in `docs/src/images/`, referenced as `![alt](../images/name.png)`; take them from the WebUI in its dark theme at about 1360×840. The website syncs all of it at
