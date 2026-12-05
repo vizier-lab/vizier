@@ -9,7 +9,10 @@ use serde_json::{Value, json};
 
 use super::{
     AppTurnContext, Apps, Change, Saved,
+    assets::{PAGE_PATH, is_text},
     database::QueryMode,
+    manifest::Manifest,
+    staged::{Snapshot, files_changed},
     limits::{DRIVER_QUERY, MAX_NAME_CHARS},
     manifest::{Checks, ManifestPatch, validate},
 };
@@ -68,6 +71,8 @@ pub enum ReadPart {
     Manifest,
     Functions,
     Migrations,
+    /// Every file of the app: `index.html` (the page) and the files it loads.
+    Files,
     /// What app_save would save: the staged change against its base version.
     Staged,
     #[default]
@@ -87,7 +92,12 @@ pub struct AppReadInput {
     /// One function's definition, by name.
     #[serde(default)]
     pub function: Option<String>,
-    /// Also a unified diff of the page and manifest from this saved version to what is read.
+    /// One file of the app, by path (`index.html` is the page): its text, or its type and size
+    /// when it is not text. With `diff_from`, that file's diff.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Also which files changed from this saved version to what is read, and a unified diff of
+    /// the page and manifest (or of `path`).
     #[serde(default)]
     pub diff_from: Option<u32>,
 }
@@ -134,10 +144,10 @@ impl VizierTool for AppRead {
     }
 
     fn description(&self) -> String {
-        "Read this app: the page source, manifest, function scripts and migrations of the staged \
-         change (by default) or a saved version, what app_save would save (part=\"staged\"), and \
-         the diff from a saved version. Read before patching a file you did not just write, so \
-         your edits quote it exactly."
+        "Read this app: the page source, one file by path, the list of files, the manifest, \
+         function scripts and migrations of the staged change (by default) or a saved version, \
+         what app_save would save (part=\"staged\"), and the diff from a saved version. Read \
+         before patching a file you did not just write, so your edits quote it exactly."
             .into()
     }
 
@@ -165,33 +175,30 @@ impl VizierTool for AppRead {
                 "latest": app.latest_version,
             })
         };
-        let read = async |version: u32| -> Result<Option<(String, super::manifest::Manifest)>, VizierError> {
+        // What is read: the staged change, or a saved version (a draft has none).
+        let files_of = async |version: u32| -> Result<Option<Snapshot>, VizierError> {
             if version == 0 {
                 return Ok(None);
             }
-            let Some(page) = apps.page(&app.id, version).await.map_err(internal)? else {
-                return Ok(None);
-            };
-            Ok(apps
-                .manifest(&app, version)
-                .await
-                .map_err(internal)?
-                .map(|manifest| (page, manifest)))
+            apps.version_files(&app, version).await.map_err(internal)
         };
-        let (page, manifest) = match &staged {
-            Some(staged) => {
-                let page = match &staged.snapshot.page_sha256 {
-                    Some(sha) => apps.page_text(&app.id, sha).await.map_err(internal)?.unwrap_or_default(),
-                    None => String::new(),
-                };
-                (page, super::staged::effective_manifest(&app, staged))
-            }
+        let (snapshot, manifest) = match &staged {
+            Some(staged) => (staged.snapshot.clone(), super::staged::effective_manifest(&app, staged)),
             None => {
-                let Some(read) = read(version).await? else {
+                let Some(snapshot) = files_of(version).await? else {
                     return Ok(missing(version));
                 };
-                read
+                let manifest = snapshot.manifest.clone();
+                (snapshot, manifest)
             }
+        };
+        let text_of = async |snapshot: &Snapshot, path: &str| -> Result<Option<String>, VizierError> {
+            Ok(apps
+                .read_file(&app.id, snapshot, path)
+                .await
+                .map_err(internal)?
+                .filter(|file| is_text(&file.media_type, &file.bytes))
+                .and_then(|file| String::from_utf8(file.bytes.to_vec()).ok()))
         };
         let mut out = json!({
             "status": "ok",
@@ -199,7 +206,22 @@ impl VizierTool for AppRead {
             "staged": staged.is_some(),
             "running": app.current_version,
         });
-        if let Some(name) = &input.function {
+        // The file map is read with `part="files"`; the manifest is shown without it.
+        let shown = Manifest {
+            assets: Default::default(),
+            ..manifest.clone()
+        };
+        if let Some(path) = &input.path {
+            let Some(file) = apps.read_file(&app.id, &snapshot, path).await.map_err(internal)? else {
+                return Ok(json!({ "status": "not_found", "version": version, "staged": staged.is_some(), "path": path }));
+            };
+            out["path"] = json!(path);
+            out["media_type"] = json!(file.media_type);
+            out["size"] = json!(file.bytes.len());
+            if is_text(&file.media_type, &file.bytes) {
+                out["content"] = json!(String::from_utf8_lossy(&file.bytes));
+            }
+        } else if let Some(name) = &input.function {
             let Some(function) = manifest.function(name) else {
                 return Ok(json!({ "status": "not_found", "version": version, "function": name }));
             };
@@ -207,27 +229,53 @@ impl VizierTool for AppRead {
         } else {
             let part = input.part;
             if matches!(part, ReadPart::Page | ReadPart::All) {
-                out["page"] = json!(page);
+                out["page"] = json!(text_of(&snapshot, PAGE_PATH).await?.unwrap_or_default());
             }
             match part {
-                ReadPart::Manifest | ReadPart::All => out["manifest"] = json!(manifest),
+                ReadPart::Manifest => out["manifest"] = json!(shown),
+                ReadPart::All => {
+                    out["manifest"] = json!(shown);
+                    out["files_count"] = json!(manifest.assets.len() + usize::from(snapshot.page_sha256.is_some()));
+                }
                 ReadPart::Functions => out["functions"] = json!(manifest.functions),
                 ReadPart::Migrations => out["migrations"] = json!(manifest.migrations),
+                ReadPart::Files => {
+                    out["files"] = json!(apps.list_files(&app.id, &snapshot).await.map_err(internal)?);
+                }
                 ReadPart::Page | ReadPart::Staged => {}
             }
         }
         if let Some(from) = input.diff_from {
-            let Some((old_page, old_manifest)) = read(from).await? else {
+            let Some(old) = files_of(from).await? else {
                 return Ok(missing(from));
             };
-            let pretty = |m: &super::manifest::Manifest| {
-                serde_json::to_string_pretty(m).unwrap_or_default()
+            out["files_changed"] = files_changed(&old, &snapshot);
+            let diff = match &input.path {
+                Some(path) => unified(
+                    path,
+                    &text_of(&old, path).await?.unwrap_or_default(),
+                    &text_of(&snapshot, path).await?.unwrap_or_default(),
+                ),
+                None => {
+                    let pretty = |m: &Manifest| {
+                        serde_json::to_string_pretty(&Manifest {
+                            assets: Default::default(),
+                            ..m.clone()
+                        })
+                        .unwrap_or_default()
+                    };
+                    format!(
+                        "{}{}",
+                        unified(
+                            PAGE_PATH,
+                            &text_of(&old, PAGE_PATH).await?.unwrap_or_default(),
+                            &text_of(&snapshot, PAGE_PATH).await?.unwrap_or_default(),
+                        ),
+                        unified("manifest", &pretty(&old.manifest), &pretty(&shown)),
+                    )
+                }
             };
-            out["diff"] = json!(format!(
-                "{}{}",
-                unified("page", &old_page, &page),
-                unified("manifest", &pretty(&old_manifest), &pretty(&manifest)),
-            ));
+            out["diff"] = json!(diff);
         }
         Ok(out)
     }

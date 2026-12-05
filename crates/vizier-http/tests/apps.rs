@@ -147,6 +147,7 @@ impl World {
                     },
                     origin: "driver:archivist".into(),
                     refuse_if_locked: true,
+                    from_staged: false,
                 },
             )
             .await
@@ -622,6 +623,7 @@ impl World {
                     details: AppDetails::default(),
                     origin: "driver:archivist".into(),
                     refuse_if_locked: true,
+                    from_staged: false,
                 },
             )
             .await
@@ -837,6 +839,7 @@ impl World {
                     details: AppDetails::default(),
                     origin: "driver:archivist".into(),
                     refuse_if_locked: true,
+                    from_staged: false,
                 },
             )
             .await
@@ -1054,6 +1057,7 @@ async fn only_the_manifests_tools_reach_the_driver() {
         details: AppDetails::default(),
         origin: "driver:archivist".into(),
         refuse_if_locked: true,
+        from_staged: false,
     };
     apps.save(&id, change).await.unwrap();
 
@@ -1199,4 +1203,116 @@ async fn a_refused_message_is_named_by_the_time_it_was_sent() {
     let other = refusal();
     assert_eq!(other["code"], "invalid_frame");
     assert_eq!(other.get("request_timestamp"), None);
+}
+
+/// The network router's whole answer to an unauthenticated request: status, headers, body.
+async fn raw(w: &World, path: &str, headers: &[(&'static str, &str)]) -> (u16, axum::http::HeaderMap, Vec<u8>) {
+    let http = w.runtime.deps().config.channels.http.clone().unwrap();
+    let mut req = request("GET", path, None);
+    for (name, value) in headers {
+        req.headers_mut().insert(*name, value.parse().unwrap());
+    }
+    let res = vizier_http::router(&w.runtime, &http).oneshot(req).await.unwrap();
+    let status = res.status().as_u16();
+    let headers = res.headers().clone();
+    let body = axum::body::to_bytes(res.into_body(), 8 << 20).await.unwrap().to_vec();
+    (status, headers, body)
+}
+
+/// Spec 073 contracts/frame-assets.md: an app frame's files are served beside its document, to
+/// the frame only, from the saved version its ticket names.
+#[tokio::test]
+async fn an_app_frame_loads_the_files_beside_it() {
+    use vizier_core::apps::staged::{Snapshot, Staged, StagedDetails};
+    let w = world(true).await;
+    let id = w.habits().await;
+    let apps = w.runtime.deps().apps.clone().unwrap();
+    let app = w.runtime.deps().storage.get_app(&id).await.unwrap().unwrap();
+    let mut manifest = apps.manifest(&app, 1).await.unwrap().unwrap();
+    let module = apps
+        .put_asset(&id, "src/main.js", "export const answer = 42;".into())
+        .await
+        .unwrap();
+    manifest.assets.insert("src/main.js".into(), module);
+    let saved = apps
+        .save(
+            &id,
+            Change {
+                expected_latest: 1,
+                page: "<script type=module src=\"src/main.js\"></script>".into(),
+                manifest: manifest.clone(),
+                details: AppDetails::default(),
+                origin: "driver:archivist".into(),
+                refuse_if_locked: true,
+                from_staged: false,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(matches!(saved, vizier_core::apps::Saved::Added { version: 2, .. }), "{saved:?}");
+
+    let (_, body) = w.ana("GET", &format!("/apps/{id}/frame-ticket"), None).await;
+    let path = body["data"]["path"].as_str().unwrap().to_string();
+    assert!(path.ends_with('/'), "relative imports resolve under the ticket: {path}");
+
+    // The document's policy reaches the ticket's folder and nothing else.
+    let (status, headers, _) = raw(&w, &path, &[("host", "example.test:7000")]).await;
+    assert_eq!(status, 200);
+    let csp = headers["content-security-policy"].to_str().unwrap();
+    let folder = format!("http://example.test:7000/api/v1{path}");
+    assert!(csp.contains(&format!("connect-src {folder};")) && csp.contains("'wasm-unsafe-eval'"), "{csp}");
+    assert!(csp.contains("sandbox allow-scripts") && !csp.contains("allow-same-origin"), "{csp}");
+    let (_, headers, _) = raw(&w, &path, &[("x-vizier-frame-base", "http://vizier-app.localhost/t/")]).await;
+    let csp = headers["content-security-policy"].to_str().unwrap();
+    assert!(csp.contains("connect-src http://vizier-app.localhost/t/;"), "the desktop scheme names the folder: {csp}");
+    let (_, headers, _) = raw(&w, &path, &[("x-vizier-frame-base", "http://x/; script-src *")]).await;
+    let csp = headers["content-security-policy"].to_str().unwrap();
+    assert!(!csp.contains("script-src *"), "a bad base is ignored: {csp}");
+
+    // A file, whole and in part.
+    let file = format!("{path}src/main.js");
+    let (status, headers, body) = raw(&w, &file, &[]).await;
+    assert_eq!(status, 200);
+    assert_eq!(body, b"export const answer = 42;");
+    for (name, value) in [
+        ("content-type", "text/javascript; charset=utf-8"),
+        ("x-content-type-options", "nosniff"),
+        ("access-control-allow-origin", "*"),
+        ("cross-origin-resource-policy", "cross-origin"),
+        ("cache-control", "private, max-age=31536000, immutable"),
+        ("accept-ranges", "bytes"),
+    ] {
+        assert_eq!(headers[name], value, "{name}");
+    }
+    let (status, headers, body) = raw(&w, &file, &[("range", "bytes=7-11")]).await;
+    assert_eq!((status, body.as_slice()), (206, b"const".as_slice()));
+    assert_eq!(headers["content-range"], "bytes 7-11/25");
+    assert_eq!(raw(&w, &file, &[("range", "bytes=99-")]).await.0, 416);
+
+    // Nothing else is reached: another path, a forged ticket, an older version's ticket for a
+    // file it does not have, or a file that is only staged.
+    assert_eq!(raw(&w, &format!("{path}src/nope.js"), &[]).await.0, 404);
+    let forged = path.replacen("/ui-frames/", "/ui-frames/x", 1);
+    assert_eq!(raw(&w, &format!("{forged}src/main.js"), &[]).await.0, 404);
+    let (_, body) = w.ana("GET", &format!("/apps/{id}/frame-ticket?version=1"), None).await;
+    let first = body["data"]["path"].as_str().unwrap().to_string();
+    assert_eq!(raw(&w, &format!("{first}src/main.js"), &[]).await.0, 404);
+    let mut staged = manifest.clone();
+    staged.assets.insert(
+        "staged.js".into(),
+        apps.put_asset(&id, "staged.js", "1".into()).await.unwrap(),
+    );
+    let app = w.runtime.deps().storage.get_app(&id).await.unwrap().unwrap();
+    let base = apps.version_files(&app, 2).await.unwrap().unwrap();
+    apps.put_staged(
+        &id,
+        &Staged {
+            base_version: 2,
+            snapshot: Snapshot { page_sha256: base.page_sha256, manifest: staged },
+            details: StagedDetails::default(),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(raw(&w, &format!("{path}staged.js"), &[]).await.0, 404);
 }

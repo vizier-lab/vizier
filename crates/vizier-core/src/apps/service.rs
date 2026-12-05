@@ -304,6 +304,10 @@ impl Apps {
         &self.file_writes
     }
 
+    pub(crate) fn tickets(&self) -> &TicketKey {
+        &self.tickets
+    }
+
     pub(crate) fn staging(&self) -> &tokio::sync::Mutex<()> {
         &self.staging
     }

@@ -212,6 +212,7 @@ where
         api::v1::agents::ui_pages::get_ui_page_version,
         api::v1::agents::ui_pages::get_ui_frame_ticket,
         api::v1::agents::ui_pages::ui_frame,
+        api::v1::agents::ui_pages::ui_frame_asset,
         api::v1::apps::list_apps,
         api::v1::apps::create_app,
         api::v1::apps::create_app_from_page,

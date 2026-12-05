@@ -54,6 +54,15 @@ impl TicketKey {
 
     /// The page and version a ticket opens, if it is genuine and not expired at `now_ms`.
     pub fn verify(&self, ticket: &str, now_ms: i64) -> Option<Ticket> {
+        self.verify_ignoring_expiry(ticket)
+            .filter(|opened| opened.expires_ms > now_ms)
+    }
+
+    /// The page and version a genuine ticket names, expired or not. A frame's files are read
+    /// with its document's ticket long after the document loaded (a module imported on demand,
+    /// a level of a game), so only the document honours the expiry; the files of one saved
+    /// version are all the ticket ever reaches.
+    pub fn verify_ignoring_expiry(&self, ticket: &str) -> Option<Ticket> {
         let (body, signature) = ticket.rsplit_once('.')?;
         let signature = URL_SAFE_NO_PAD.decode(signature).ok()?;
         hmac::verify(&self.0, body.as_bytes(), &signature).ok()?;
@@ -61,7 +70,7 @@ impl TicketKey {
         let page_id = parts.next()?.to_string();
         let version = parts.next()?.parse().ok()?;
         let expires_ms: i64 = parts.next()?.parse().ok()?;
-        (expires_ms > now_ms).then_some(Ticket { page_id, version, expires_ms })
+        Some(Ticket { page_id, version, expires_ms })
     }
 }
 
@@ -79,6 +88,7 @@ mod tests {
             Some(Ticket { page_id: "pg_abc".into(), version: 3, expires_ms: expires })
         );
         assert_eq!(key.verify(&ticket, expires), None, "expired");
+        assert_eq!(key.verify_ignoring_expiry(&ticket).map(|t| t.version), Some(3), "still genuine");
     }
 
     #[test]
@@ -90,5 +100,6 @@ mod tests {
         assert_eq!(TicketKey::generate().verify(&ticket, 2_000), None, "another process's key");
         assert_eq!(key.verify("garbage", 2_000), None);
         assert_eq!(key.verify("pg_abc.3.9999999999999.", 2_000), None);
+        assert_eq!(key.verify_ignoring_expiry(&other_version), None);
     }
 }

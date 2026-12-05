@@ -1215,7 +1215,8 @@ pub async fn frame_ticket(
     }
     let (ticket, expires_at) = apps.mint_ticket(app_id, version);
     Ok(ui_pages::UiFrameTicket {
-        path: format!("/ui-frames/{ticket}"),
+        // The trailing slash makes the page's relative imports resolve beside it.
+        path: format!("/ui-frames/{ticket}/"),
         expires_at,
     })
 }

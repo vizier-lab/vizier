@@ -22,6 +22,33 @@ pub const FRAME_CSP: &str = "default-src 'none'; script-src 'unsafe-inline' blob
      font-src data:; connect-src 'none'; worker-src blob:; frame-src 'none'; \
      form-action 'none'; base-uri 'none'; sandbox allow-scripts";
 
+/// The policy of an app's frame, whose page loads files of its own from `prefix` (the folder its
+/// document is served from, ending in `/`). It adds that folder, and nothing else, to what
+/// [`FRAME_CSP`] allows, plus WebAssembly compiled from those files.
+pub fn app_frame_csp(prefix: &str) -> String {
+    format!(
+        "default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob: {prefix}; \
+         style-src 'unsafe-inline' {prefix}; img-src data: blob: https: {prefix}; \
+         media-src data: blob: https: {prefix}; font-src data: {prefix}; connect-src {prefix}; \
+         worker-src blob: {prefix}; frame-src 'none'; form-action 'none'; base-uri 'none'; \
+         sandbox allow-scripts"
+    )
+}
+
+/// Whether `prefix` can stand in a policy as one source: an absolute `http(s)` or `vizier-app`
+/// URL ending in `/`, with nothing that would end the source or the directive.
+pub fn valid_frame_prefix(prefix: &str) -> bool {
+    let scheme_ok = ["http://", "https://", "vizier-app://"]
+        .iter()
+        .any(|scheme| prefix.starts_with(scheme));
+    scheme_ok
+        && prefix.ends_with('/')
+        && prefix.len() <= 2048
+        && prefix
+            .chars()
+            .all(|c| c.is_ascii_graphic() && !matches!(c, ';' | ',' | '\'' | '"'))
+}
+
 /// `ui-kit/manifest.json`, as the kit build writes it.
 #[derive(Debug, Default, Deserialize)]
 pub struct KitManifest {
@@ -139,6 +166,40 @@ mod tests {
             "lib/three.js" => "export const REVISION='186'".into(),
             _ => return None,
         })
+    }
+
+    #[test]
+    fn an_app_frame_reaches_its_own_folder_only() {
+        let prefix = "http://vizier-app.localhost/t1/";
+        let csp = app_frame_csp(prefix);
+        for part in [
+            "sandbox allow-scripts",
+            "default-src 'none'",
+            "'wasm-unsafe-eval'",
+            "connect-src http://vizier-app.localhost/t1/;",
+            "worker-src blob: http://vizier-app.localhost/t1/;",
+        ] {
+            assert!(csp.contains(part), "{part} in {csp}");
+        }
+        assert!(!csp.contains("allow-same-origin") && !csp.contains("'self'"), "{csp}");
+        assert!(!csp.contains("  "), "one line: {csp}");
+    }
+
+    #[test]
+    fn only_a_plain_folder_url_is_a_frame_prefix() {
+        for good in ["http://localhost:8080/api/v1/ui-frames/a.1.2.x/", "vizier-app://localhost/t/"] {
+            assert!(valid_frame_prefix(good), "{good}");
+        }
+        for bad in [
+            "http://h/t",
+            "javascript:x/",
+            "http://h/t/; script-src *",
+            "http://h/a b/",
+            "http://h/'self'/",
+            "http://h/a,b/",
+        ] {
+            assert!(!valid_frame_prefix(bad), "{bad}");
+        }
     }
 
     #[test]

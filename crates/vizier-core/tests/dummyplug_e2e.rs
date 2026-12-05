@@ -2950,6 +2950,67 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
+    /// Spec 073 quickstart §1: an app of several files, read and patched one file at a time;
+    /// a version shares the bytes of every file it does not change.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_files() {
+        let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        let build = "app_write(path='index.html', content='<h1>Answer</h1><script type=module src=\"src/main.js\"></script>')\n\
+             app_write(path='src/main.js', content='import { answer } from \"../lib/answer.js\";\\ndocument.title = answer;')\n\
+             app_write(path='lib/answer.js', content='export const answer = 42;')\n\
+             print(app_save())";
+        let saved = script_in(&runtime, &session, build).await;
+        assert!(saved.contains("'status': 'saved'"), "{saved}");
+        assert!(saved.contains("'added': ['index.html', 'lib/answer.js', 'src/main.js']"), "{saved}");
+
+        let one = script_in(&runtime, &session, "r = app_read(path='lib/answer.js')\nprint(r['media_type'], r['size'], r['content'])").await;
+        assert!(one.contains("text/javascript; charset=utf-8 25 export const answer = 42;"), "{one}");
+        let listed = script_in(&runtime, &session, "print([f['path'] for f in app_read(part='files')['files']])").await;
+        assert!(listed.contains("['index.html', 'lib/answer.js', 'src/main.js']"), "{listed}");
+        let all = script_in(&runtime, &session, "a = app_read()\nprint('count', a['files_count'], 'assets' in a['manifest'])").await;
+        assert!(all.contains("count 3 False"), "{all}");
+        let missing = script_in(&runtime, &session, "print(app_read(path='src/nope.js')['status'])").await;
+        assert!(missing.contains("not_found"), "{missing}");
+
+        let patched = script_in(
+            &runtime,
+            &session,
+            "app_patch(path='lib/answer.js', edits=[{'find': '42', 'replace': '43'}])\nprint(app_save()['files'])",
+        )
+        .await;
+        assert!(patched.contains("'changed': ['lib/answer.js']"), "{patched}");
+        let shas = |version: u32| {
+            let storage = runtime.deps().storage.clone();
+            let id = app.id.clone();
+            async move {
+                let record = storage.get_app_version(&id, version).await.unwrap().unwrap();
+                let manifest: serde_json::Value = serde_json::from_str(&record.manifest).unwrap();
+                manifest["assets"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(path, file)| (path.clone(), file["sha256"].as_str().unwrap().to_string()))
+                    .collect::<std::collections::BTreeMap<_, _>>()
+            }
+        };
+        let (first, second) = (shas(1).await, shas(2).await);
+        assert_eq!(first["src/main.js"], second["src/main.js"], "an unchanged file keeps its bytes");
+        assert_ne!(first["lib/answer.js"], second["lib/answer.js"]);
+        let distinct: std::collections::BTreeSet<_> = first.values().chain(second.values()).collect();
+        assert_eq!(distinct.len(), 3, "three blobs for two versions of two files");
+
+        let changed = script_in(&runtime, &session, "d = app_read(diff_from=1)\nprint(d['files_changed'])").await;
+        assert!(changed.contains("'changed': ['lib/answer.js']"), "{changed}");
+        let diff = script_in(&runtime, &session, "print(app_read(diff_from=1, path='lib/answer.js')['diff'])").await;
+        assert!(diff.contains("-export const answer = 42;") && diff.contains("+export const answer = 43;"), "{diff}");
+        let context = chat(runtime.transport(), &session, "context").await;
+        assert!(context.contains("files: index.html and 2 more"), "{context}");
+
+        runtime.shutdown().await.unwrap();
+    }
+
     /// Spec 073 quickstart §1 and §2: staging changes nothing until one save makes one version;
     /// what is staged is shared, kept across a restart and a driver switch, and kept by every
     /// refused save.

@@ -5,7 +5,10 @@ use anyhow::Result;
 use serde_json::json;
 
 use super::Apps;
-use crate::ui_pages::frame_source::{Frame, FrameSource};
+use crate::{
+    storage::app::AppStorage,
+    ui_pages::frame_source::{Frame, FrameAsset, FrameSource},
+};
 
 /// What an app page may use through `window.vizier`. A page in a reply gets none of `db` and
 /// `conversation`.
@@ -33,6 +36,24 @@ impl FrameSource for Apps {
                     "conversation": app.last_topic,
                 },
             }),
+            assets: true,
         }))
+    }
+
+    async fn open_asset(&self, ticket: &str, path: &str) -> Result<Option<FrameAsset>> {
+        let Some(opened) = self.tickets().verify_ignoring_expiry(ticket) else {
+            return Ok(None);
+        };
+        let Some(app) = self.storage().get_app(&opened.page_id).await? else {
+            return Ok(None);
+        };
+        // Only a saved version's files: what is staged is the driver's, not the person's.
+        let Some(files) = self.version_files(&app, opened.version).await? else {
+            return Ok(None);
+        };
+        Ok(self
+            .file_blob(&app.id, &files, path)
+            .await?
+            .map(|(blob, media_type)| FrameAsset { blob, media_type }))
     }
 }

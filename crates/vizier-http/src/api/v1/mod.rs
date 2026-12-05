@@ -258,6 +258,9 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         )
         // A page frame: public, its ticket is the proof.
         .route("/ui-frames/{ticket}", get(agents::ui_pages::ui_frame))
+        // An app's frame: its document under a folder, and the files beside it.
+        .route("/ui-frames/{ticket}/", get(agents::ui_pages::ui_frame))
+        .route("/ui-frames/{ticket}/{*path}", get(agents::ui_pages::ui_frame_asset))
         // Agent apps: real routes only where the host turned apps on.
         .merge(apps::apps_routes(state.clone()))
         // Shared chat snapshots. Creating needs a session and is capped at 5 MiB

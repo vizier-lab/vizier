@@ -12,7 +12,7 @@ use crate::{
     auth::Principal,
     schema::TopicId,
     storage::ui_page::{UiPageRecord, UiPageStorage, UiPageVersionRecord, VersionOrigin},
-    ui_pages::frame_source::{Frame, FrameSource},
+    ui_pages::frame_source::{Frame, FrameAsset, FrameSource},
 };
 
 /// One version, as the page route lists it.
@@ -159,6 +159,19 @@ pub async fn frame(s: &Services, ticket: &str) -> Result<Frame, ServiceError> {
         }
     }
     Err(ServiceError::NotFound("frame not found".into()))
+}
+
+/// A file of the frame a ticket opens, by its path beside the document. Needs no person, as
+/// [`frame`]; every miss is the same 404.
+pub async fn frame_asset(s: &Services, ticket: &str, path: &str) -> Result<FrameAsset, ServiceError> {
+    for source in frame_sources(s) {
+        match source.open_asset(ticket, path).await {
+            Ok(Some(asset)) => return Ok(asset),
+            Ok(None) => {}
+            Err(e) => return Err(ServiceError::Internal(e.to_string())),
+        }
+    }
+    Err(ServiceError::NotFound("file not found".into()))
 }
 
 /// Every keeper of pages in this runtime.

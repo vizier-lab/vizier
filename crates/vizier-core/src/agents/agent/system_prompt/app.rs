@@ -37,6 +37,22 @@ pub fn app_md(context: &AppTurnContext) -> String {
     )
 }
 
+/// `bytes` in the largest unit that keeps it at least 1, to one decimal.
+fn human_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KiB", "MiB", "GiB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
 /// The volatile facts of an app conversation, for the context block of each message.
 pub fn app_state_md(context: &AppTurnContext) -> String {
     let app = &context.app;
@@ -119,6 +135,14 @@ pub fn app_state_md(context: &AppTurnContext) -> String {
             .map(|schedule| format!("{} ({})", schedule.name, schedule.cron))
             .collect();
         out.push_str(&format!("schedules: {}\n", listed.join(", ")));
+    }
+    if !manifest.assets.is_empty() {
+        let bytes: u64 = manifest.assets.values().map(|file| file.size).sum();
+        out.push_str(&format!(
+            "files: index.html and {} more, {} (app_read part=\"files\" lists them)\n",
+            manifest.assets.len(),
+            human_size(bytes)
+        ));
     }
     if let Some(staged) = &context.staged {
         out.push_str(staged);
