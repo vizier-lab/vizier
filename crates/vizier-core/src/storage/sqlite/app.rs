@@ -10,7 +10,7 @@ use crate::{
         app::{
             AppDetails, AppLockOutcome, AppRecord, AppRunState, AppScheduleKind,
             AppScheduleRecord, AppScheduleRun, AppStorage, AppVersionOutcome, AppVersionRecord,
-            NewAppVersion, RemovedApp,
+            NewAppVersion, RemovedApp, StagedRecord,
         },
         sql::{self, Connection, Row, params},
         sqlite::SqlStorage,
@@ -88,6 +88,16 @@ pub fn init_app_schema(conn: &rusqlite::Connection) -> Result<()> {
             app_id   TEXT PRIMARY KEY,
             agent_id TEXT NOT NULL,
             name     TEXT NOT NULL
+        );
+
+        -- The one change the driver staged and has not saved.
+        CREATE TABLE IF NOT EXISTS app_staged (
+            app_id       TEXT    PRIMARY KEY REFERENCES app(id) ON DELETE CASCADE,
+            base_version INTEGER NOT NULL,
+            page_sha256  TEXT,
+            manifest     TEXT    NOT NULL,
+            details      TEXT    NOT NULL,
+            updated_at   INTEGER NOT NULL
         );
 
         CREATE TABLE IF NOT EXISTS app_removed (
@@ -315,6 +325,7 @@ impl AppStorage for SqlStorage {
             "app_schedule",
             "app_version",
             "app_lost_driver",
+            "app_staged",
         ] {
             tx.execute(&format!("DELETE FROM {table} WHERE app_id = ?1"), params![app_id])?;
         }
@@ -518,8 +529,49 @@ impl AppStorage for SqlStorage {
              WHERE id = ?6",
             params![next as i64, details.name, details.icon, details.description, at, app_id],
         )?;
+        tx.execute("DELETE FROM app_staged WHERE app_id = ?1", params![app_id])?;
         tx.commit()?;
         Ok(AppVersionOutcome::Added(next))
+    }
+
+    async fn get_staged(&self, app_id: &str) -> Result<Option<StagedRecord>> {
+        let conn = self.conn.lock()?;
+        let rows = conn.query_all(
+            "SELECT app_id, base_version, page_sha256, manifest, details, updated_at              FROM app_staged WHERE app_id = ?1",
+            params![app_id],
+        )?;
+        let Some(row) = rows.first() else {
+            return Ok(None);
+        };
+        Ok(Some(StagedRecord {
+            app_id: row.get(0)?,
+            base_version: row.get::<_, i64>(1)? as u32,
+            page_sha256: row.get(2)?,
+            manifest: row.get(3)?,
+            details: row.get(4)?,
+            updated_at: row.get(5)?,
+        }))
+    }
+
+    async fn put_staged(&self, record: &StagedRecord) -> Result<()> {
+        let conn = self.conn.lock()?;
+        conn.execute(
+            "INSERT INTO app_staged (app_id, base_version, page_sha256, manifest, details, updated_at)              VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT(app_id) DO UPDATE SET              base_version = excluded.base_version, page_sha256 = excluded.page_sha256,              manifest = excluded.manifest, details = excluded.details, updated_at = excluded.updated_at",
+            params![
+                record.app_id,
+                record.base_version as i64,
+                record.page_sha256,
+                record.manifest,
+                record.details,
+                record.updated_at,
+            ],
+        )?;
+        Ok(())
+    }
+
+    async fn clear_staged(&self, app_id: &str) -> Result<bool> {
+        let conn = self.conn.lock()?;
+        Ok(conn.execute("DELETE FROM app_staged WHERE app_id = ?1", params![app_id])? > 0)
     }
 
     async fn get_app_version(&self, app_id: &str, version: u32) -> Result<Option<AppVersionRecord>> {

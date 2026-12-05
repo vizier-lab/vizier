@@ -69,11 +69,11 @@ fn digest(html: &str) -> String {
         .collect()
 }
 
-fn app_prefix(app_id: &str) -> Result<BlobKey> {
+pub(crate) fn app_prefix(app_id: &str) -> Result<BlobKey> {
     BlobKey::new(ROOT)?.join(app_id)
 }
 
-fn page_key(app_id: &str, sha256: &str) -> Result<BlobKey> {
+pub(crate) fn page_key(app_id: &str, sha256: &str) -> Result<BlobKey> {
     app_prefix(app_id)?.join("pages")?.join(&format!("{sha256}.html"))
 }
 
@@ -141,6 +141,9 @@ pub struct Apps {
     pub(crate) page_sends: Arc<crate::utils::rate_limit::RateLimiter>,
     /// Held while an app file is added or deleted.
     file_writes: Arc<tokio::sync::Mutex<()>>,
+    /// Held while a staged change is read, changed and written back, so two tool calls of
+    /// one turn cannot lose each other's change.
+    staging: Arc<tokio::sync::Mutex<()>>,
     /// The app conversations open in a tab of this process.
     views: Views,
 }
@@ -167,6 +170,7 @@ impl Apps {
                 std::time::Duration::from_secs(60),
             )),
             file_writes: Arc::default(),
+            staging: Arc::default(),
             views: Arc::default(),
         }
     }
@@ -296,6 +300,10 @@ impl Apps {
 
     pub(crate) fn file_writes(&self) -> &tokio::sync::Mutex<()> {
         &self.file_writes
+    }
+
+    pub(crate) fn staging(&self) -> &tokio::sync::Mutex<()> {
+        &self.staging
     }
 
     /// A consistent copy of the app database, as the bytes of a SQLite file.

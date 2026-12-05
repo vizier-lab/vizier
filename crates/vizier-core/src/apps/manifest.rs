@@ -10,7 +10,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::limits::*;
+use super::{
+    assets::{AssetRef, PAGE_PATH, clean_path},
+    limits::*,
+};
 use crate::{
     agents::client::declare::{self, ClientCategoryDeclaration, ClientToolDeclaration},
     custom_tools::{Problem, naming, validate::validate_definition},
@@ -199,6 +202,9 @@ pub struct Manifest {
     pub tools: Vec<PageTool>,
     #[serde(default)]
     pub requires: Requires,
+    /// The version's files besides the page, by path.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub assets: BTreeMap<String, AssetRef>,
 }
 
 /// Add or replace by name, and remove by name.
@@ -292,6 +298,7 @@ impl Manifest {
             schedules: vec![],
             tools: vec![],
             requires: Requires::default(),
+            assets: BTreeMap::new(),
         }
     }
 
@@ -625,7 +632,19 @@ pub fn validate(manifest: &mut Manifest, checks: &Checks<'_>) -> Vec<Problem> {
     if manifest.requires.mcp.iter().any(|m| m.server.trim().is_empty()) {
         problems.push(Problem::new("requires_invalid", "a required server needs a name"));
     }
-    let size = serde_json::to_string(manifest).map_or(usize::MAX, |json| json.len());
+    for path in manifest.assets.keys() {
+        if path == PAGE_PATH {
+            problems.push(Problem::new("file_path_invalid", "the page is not kept among the files").with("path", path.as_str()));
+        } else if let Err(refusal) = clean_path(path) {
+            problems.push(Problem::new(refusal.code(), refusal.message(path)).with("path", path.as_str()));
+        }
+    }
+    // Files have no limit, so their map does not count toward the manifest's size.
+    let size = serde_json::to_string(&Manifest {
+        assets: BTreeMap::new(),
+        ..manifest.clone()
+    })
+    .map_or(usize::MAX, |json| json.len());
     if size > MAX_MANIFEST_BYTES {
         problems.push(Problem::new(
             "manifest_too_large",

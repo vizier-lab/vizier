@@ -5,6 +5,7 @@
 //! shared type changes shape with a flag. Everything that does something is behind `subapp`, and
 //! runs only when the host also sets [`crate::runtime::RuntimeOptions::apps`].
 
+pub mod assets;
 pub mod events;
 pub mod limits;
 pub mod manifest;
@@ -30,6 +31,8 @@ pub mod schedules;
 mod service;
 #[cfg(feature = "subapp")]
 pub mod source;
+#[cfg(feature = "subapp")]
+pub mod staged;
 #[cfg(feature = "subapp")]
 pub mod tools;
 

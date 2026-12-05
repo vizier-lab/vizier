@@ -390,3 +390,50 @@ async fn switching_the_driver_moves_notification_links_with_the_conversations() 
     );
     assert!(!storage.switch_app_driver("ap_none", None, "t").await.unwrap());
 }
+
+fn staged(app_id: &str, base: u32) -> StagedRecord {
+    StagedRecord {
+        app_id: app_id.into(),
+        base_version: base,
+        page_sha256: Some("def".into()),
+        manifest: json!({"manifest_version": 1}).to_string(),
+        details: "{}".into(),
+        updated_at: 20,
+    }
+}
+
+#[tokio::test]
+async fn a_staged_change_is_kept_until_a_version_is_added() {
+    let storage = storage();
+    storage.create_app(&app("ap_one", "u1")).await.unwrap();
+    assert!(storage.get_staged("ap_one").await.unwrap().is_none());
+
+    storage.put_staged(&staged("ap_one", 0)).await.unwrap();
+    storage.put_staged(&StagedRecord { updated_at: 30, ..staged("ap_one", 0) }).await.unwrap();
+    assert_eq!(storage.get_staged("ap_one").await.unwrap().unwrap().updated_at, 30);
+
+    // A stale save adds nothing, so the staged change stays.
+    storage.add_app_version("ap_one", 0, &version(None), &AppDetails::default(), true).await.unwrap();
+    storage.put_staged(&staged("ap_one", 0)).await.unwrap();
+    let stale = storage
+        .add_app_version("ap_one", 0, &version(Some(0)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert!(matches!(stale, AppVersionOutcome::Stale { .. }));
+    assert!(storage.get_staged("ap_one").await.unwrap().is_some());
+
+    let added = storage
+        .add_app_version("ap_one", 1, &version(Some(1)), &AppDetails::default(), true)
+        .await
+        .unwrap();
+    assert_eq!(added, AppVersionOutcome::Added(2));
+    assert!(storage.get_staged("ap_one").await.unwrap().is_none());
+
+    storage.put_staged(&staged("ap_one", 2)).await.unwrap();
+    assert!(storage.clear_staged("ap_one").await.unwrap());
+    assert!(!storage.clear_staged("ap_one").await.unwrap());
+
+    storage.put_staged(&staged("ap_one", 2)).await.unwrap();
+    assert!(storage.delete_app("ap_one").await.unwrap());
+    assert!(storage.get_staged("ap_one").await.unwrap().is_none());
+}
