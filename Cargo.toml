@@ -85,6 +85,8 @@ bytes = "1"
 # Pinned (#73): newer fastembed pulls ort rc.13, which has no x86_64-apple-darwin
 # binaries. Keep the pin until that target is available.
 fastembed = "=4.9.1"
+# The same hf-hub fastembed uses, for its download progress (fastembed reports none).
+hf-hub = { version = "0.4.3", default-features = false, features = ["ureq", "native-tls"] }
 croner = { version = "4.0.1", features = ["serde"] }
 indicatif = { version = "0.18.6" }
 rand = "0.10.0"

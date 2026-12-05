@@ -1,7 +1,7 @@
 // What the inbox stream's frames do to the stores (`specs/051-realtime-notifications`
 // contracts/inbox-stream.md). Pure: each function takes the slice of state it reads and returns
 // the patch to apply, so the rules are tested without a socket and the stores stay thin.
-import type { SetupState } from '../api/endpoints/agents'
+import type { SetupDownload, SetupState } from '../api/endpoints/agents'
 import type { NotificationCounts, NotificationItem } from '../api/endpoints/notifications'
 import type { ViewFilter } from './notifications'
 import { applyAllRead, applyRead, isViewing, mergePage } from './notifications'
@@ -23,18 +23,30 @@ export type InboxFrame =
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object'
 
+/**
+ * The server leaves `downloads` out while there are none (a build that has only just started), and
+ * everything downstream reads it as a list.
+ */
+export function withDownloads(state: SetupState): SetupState {
+    return Array.isArray(state.downloads) ? state : { ...state, downloads: [] }
+}
+
 /** A frame this client understands, or null. Unknown types are ignored so frames can be added. */
 export function parseFrame(data: unknown): InboxFrame | null {
     if (!isObject(data)) return null
     switch (data.type) {
         case 'hello':
-            return isObject(data.counts) && Array.isArray(data.setups) ? (data as unknown as InboxFrame) : null
+            return isObject(data.counts) && Array.isArray(data.setups)
+                ? ({ ...data, setups: (data.setups as SetupState[]).map(withDownloads) } as unknown as InboxFrame)
+                : null
         case 'notification':
             return isObject(data.item) && isObject(data.counts) ? (data as unknown as InboxFrame) : null
         case 'read':
             return typeof data.read === 'boolean' && isObject(data.counts) ? (data as unknown as InboxFrame) : null
         case 'setup':
-            return isObject(data.state) && typeof data.state.agent_id === 'string' ? (data as unknown as InboxFrame) : null
+            return isObject(data.state) && typeof data.state.agent_id === 'string'
+                ? { type: 'setup', state: withDownloads(data.state as unknown as SetupState) }
+                : null
         case 'setup_cleared':
             return typeof data.agent_id === 'string' ? (data as unknown as InboxFrame) : null
         case 'resync':
@@ -175,6 +187,13 @@ export function onSetup(s: InboxSetups, state: SetupState, now: number): InboxSe
     const samples = { ...s.samples }
     if (taken) samples[state.agent_id] = taken
     return { setups: { ...s.setups, [state.agent_id]: state }, samples }
+}
+
+/** The downloads `after` has begun that `before` did not have: one toast each. */
+export function startedDownloads(before: SetupState | undefined, after: SetupState): SetupDownload[] {
+    // A failed one that starts again (a retry) is a new start.
+    const had = new Set((before?.downloads ?? []).filter((d) => !d.error).map((d) => d.kind))
+    return after.downloads.filter((d) => !had.has(d.kind) && !d.error)
 }
 
 /** The setup is gone. */

@@ -63,6 +63,7 @@ dirs.workspace = true
 docx-rs = { workspace = true, optional = true }
 duration-string.workspace = true
 fastembed.workspace = true
+hf-hub.workspace = true
 flate2.workspace = true
 flume.workspace = true
 form_urlencoded.workspace = true

@@ -138,7 +138,10 @@ impl KokoroTtsModel {
         self.model_dir.join(".ready")
     }
 
-    async fn ensure_model(&self) -> Result<()> {
+    /// Download the model and its starter voice if they are not on disk yet. The agent build
+    /// calls this, so the download happens (and shows) while the agent starts rather than on
+    /// its first reply.
+    pub(crate) async fn ensure_model(&self) -> Result<()> {
         if self.ready_marker().exists() {
             return Ok(());
         }

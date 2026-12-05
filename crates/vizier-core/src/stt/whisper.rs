@@ -51,7 +51,9 @@ impl WhisperSttModel {
         }
     }
 
-    async fn ensure_model(&self) -> Result<()> {
+    /// Download the model if it is not on disk yet. The agent build calls this, so the download
+    /// happens (and shows) while the agent starts rather than on its first transcription.
+    pub(crate) async fn ensure_model(&self) -> Result<()> {
         if self.model_file.exists() {
             return Ok(());
         }

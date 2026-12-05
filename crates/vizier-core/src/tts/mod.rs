@@ -84,12 +84,17 @@ impl VizierTts {
         let model: Arc<dyn VizierTtsModel> = match (provider, provider.credentials()) {
             (TtsProvider::Dummyplug, _) => Arc::new(media::dummyplug::DummyplugTts),
             #[cfg(feature = "provider-media")]
-            (TtsProvider::Kokoro, _) => Arc::new(kokoro::KokoroTtsModel::new(
-                model,
-                workspace,
-                deps.setup.clone(),
-                agent_id.to_string(),
-            )),
+            (TtsProvider::Kokoro, _) => {
+                let kokoro = kokoro::KokoroTtsModel::new(
+                    model,
+                    workspace,
+                    deps.setup.clone(),
+                    agent_id.to_string(),
+                );
+                // Like a local embedding model: the agent is up only once its model is here.
+                kokoro.ensure_model().await?;
+                Arc::new(kokoro)
+            }
             #[cfg(not(feature = "provider-media"))]
             (TtsProvider::Kokoro, _) => {
                 return Err(VizierError(

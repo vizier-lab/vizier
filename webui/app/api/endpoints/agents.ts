@@ -53,7 +53,9 @@ export type SetupState = {
 export const listAgents = () => api.get<Agent[]>('/agents')
 export const agentsHealth = () => api.get<AgentHealth[]>('/agents/health')
 export const setupStates = () =>
-    api.get<{ setups: SetupState[] }>('/utils/setup-state').then((r) => r?.setups ?? [])
+    api
+        .get<{ setups: SetupState[] }>('/utils/setup-state')
+        .then((r) => (r?.setups ?? []).map((s) => ({ ...s, downloads: s.downloads ?? [] })))
 
 export type ShellConfig =
     | { environment: 'local'; path: string; env?: Record<string, string> | null }

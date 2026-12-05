@@ -12,6 +12,7 @@ import {
     onSetup,
     onSetupCleared,
     parseFrame,
+    startedDownloads,
     type InboxNotes,
 } from './inboxFrames'
 
@@ -41,6 +42,32 @@ describe('parseFrame', () => {
         expect(parseFrame({ type: 'setup' })).toBeNull()
         expect(parseFrame('x')).toBeNull()
         expect(parseFrame(null)).toBeNull()
+    })
+    it('fills in the downloads the server leaves out while there are none', () => {
+        const starting = { agent_id: 'scout', phase: 'starting', message: 'Building' }
+        const frame = parseFrame({ type: 'setup', state: starting })
+        expect(frame?.type === 'setup' && frame.state.downloads).toEqual([])
+        const hello = parseFrame({ type: 'hello', counts, latest_id: 1, setups: [starting] })
+        expect(hello?.type === 'hello' && hello.setups[0].downloads).toEqual([])
+        // The state that used to throw before it reached the store.
+        if (frame?.type === 'setup') expect(onSetup({ setups: {}, samples: {} }, frame.state, 1).setups.scout).toBeDefined()
+    })
+})
+
+describe('startedDownloads', () => {
+    it('names the downloads a setup frame begins, once each', () => {
+        const starting = setup({ phase: 'starting', downloads: [] })
+        const first = setup({ downloads: [{ kind: 'embedding', label: 'bge', completed: 0, total: 0 }] })
+        expect(startedDownloads(undefined, first).map((d) => d.label)).toEqual(['bge'])
+        expect(startedDownloads(starting, first)).toHaveLength(1)
+        expect(startedDownloads(first, setup())).toHaveLength(0)
+        const both = setup({ downloads: [...first.downloads, { kind: 'stt', label: 'whisper' }] })
+        expect(startedDownloads(first, both).map((d) => d.kind)).toEqual(['stt'])
+    })
+    it('counts a failed download starting again, and not the failure itself', () => {
+        const failed = setup({ downloads: [{ kind: 'embedding', error: 'offline' }] })
+        expect(startedDownloads(undefined, failed)).toHaveLength(0)
+        expect(startedDownloads(failed, setup())).toHaveLength(1)
     })
 })
 

@@ -76,12 +76,17 @@ impl VizierStt {
         let model: Arc<dyn VizierSttModel> = match (provider, provider.credentials()) {
             (SttProvider::Dummyplug, _) => Arc::new(media::dummyplug::DummyplugStt),
             #[cfg(feature = "provider-media")]
-            (SttProvider::Whisper, _) => Arc::new(whisper::WhisperSttModel::new(
-                model,
-                workspace,
-                deps.setup.clone(),
-                agent_id.to_string(),
-            )),
+            (SttProvider::Whisper, _) => {
+                let whisper = whisper::WhisperSttModel::new(
+                    model,
+                    workspace,
+                    deps.setup.clone(),
+                    agent_id.to_string(),
+                );
+                // Like a local embedding model: the agent is up only once its model is here.
+                whisper.ensure_model().await?;
+                Arc::new(whisper)
+            }
             #[cfg(not(feature = "provider-media"))]
             (SttProvider::Whisper, _) => {
                 return Err(crate::VizierError(

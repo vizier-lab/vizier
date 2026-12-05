@@ -11009,6 +11009,7 @@ dependencies = [
  "form_urlencoded",
  "futures",
  "glob",
+ "hf-hub",
  "hound",
  "html2md",
  "iana-time-zone",
