@@ -8,13 +8,12 @@ import { DeleteConversation, type DeleteTarget } from '../chat/DeleteConversatio
 import { conversationHref, conversationTitle, sidebarSections, sidebarTime } from '../../lib/conversations'
 import { unreadAt } from '../../lib/notifications'
 import { useNotifications } from '../../stores/notifications'
-import { ProjectsSection } from '../projects/ProjectsSection'
 import { topicKey } from '../../stores/connection'
 import { useTurns } from '../../stores/turns'
 import { SESSIONS_STEP, useSessions } from './useSessions'
 
 /**
- * An agent's projects and conversations, grouped by day, with search, paging, rename and delete:
+ * An agent's conversations, grouped by day, with search, paging, rename and delete:
  * the lower half of the desktop agent column, and the whole of the phone's topic sheet.
  */
 export function AgentConversations({ agentId }: { agentId: string }) {
@@ -77,7 +76,6 @@ export function AgentConversations({ agentId }: { agentId: string }) {
 
     return (
         <>
-            <ProjectsSection agentId={agentId} />
             <SessionList
                 groups={groups}
                 onNew={newConversation}

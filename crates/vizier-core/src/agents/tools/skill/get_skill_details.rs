@@ -31,9 +31,9 @@ pub struct SkillDetails {
     pub keywords: Vec<String>,
     pub version: String,
     pub resources: Vec<String>,
-    /// `project`, `agent` or `global`.
+    /// `agent` or `global`.
     pub scope: String,
-    /// The skill's folder: relative to the project root for a project skill, else its slug.
+    /// The skill's folder: its slug.
     pub folder: String,
     /// Whether a person may run it by name (`/slug`).
     pub user_invocable: bool,

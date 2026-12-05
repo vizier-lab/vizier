@@ -143,17 +143,14 @@ pub struct VerifyResponder {
 
 impl VerifyResponder {
     /// Start answering for `session`, or `None` for a conversation that has no pages (only WebUI
-    /// and project chats do, FR-002) or when the bus refuses the subscription. `ask` sends the
+    /// chats and apps do) or when the bus refuses the subscription. `ask` sends the
     /// tab its `ui_verify` frame and returns `false` once the tab is gone.
     pub async fn start<F>(transport: &VizierTransport, session: &VizierSession, ask: F) -> Option<Self>
     where
         F: Fn(Value) -> bool + Send + Sync + 'static,
     {
         // An app's open tab checks its new versions the same way.
-        if !matches!(
-            session.1,
-            VizierChannelId::HTTP(..) | VizierChannelId::Project(..) | VizierChannelId::App(..)
-        ) {
+        if !matches!(session.1, VizierChannelId::HTTP(..) | VizierChannelId::App(..)) {
             return None;
         }
         let messaging = transport.bus().messaging.clone();
@@ -321,11 +318,11 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn only_webui_and_project_chats_answer() {
+    async fn only_webui_chats_answer() {
         let transport = VizierTransport::new();
         let task = VizierSession("a".into(), VizierChannelId::Task("t".into(), crate::time::now()), None);
         assert!(VerifyResponder::start(&transport, &task, |_| true).await.is_none());
-        let project = VizierSession("a".into(), VizierChannelId::Project("u".into(), "p".into()), Some("t".into()));
-        assert!(VerifyResponder::start(&transport, &project, |_| true).await.is_some());
+        let web = VizierSession("a".into(), VizierChannelId::HTTP("u".into(), "c".into()), Some("t".into()));
+        assert!(VerifyResponder::start(&transport, &web, |_| true).await.is_some());
     }
 }

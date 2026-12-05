@@ -146,7 +146,7 @@ impl VizierTool for AskQuestion {
     }
 
     /// Offered only where somebody can answer: a chat, voice or client-event turn in a WebUI
-    /// topic, a project chat, or a Discord/Telegram conversation.
+    /// topic or a Discord/Telegram conversation.
     // WhatsApp has no surface to post a set to, so the agent asks in its reply there.
     fn available(&self, ctx: &ToolContext) -> bool {
         ctx.interactive
@@ -282,7 +282,6 @@ mod tests {
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
             app: None,
-            project: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

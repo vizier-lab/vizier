@@ -69,7 +69,6 @@ futures.workspace = true
 glob.workspace = true
 hound = { workspace = true, optional = true }
 html2md.workspace = true
-ignore.workspace = true
 indicatif = { workspace = true, optional = true }
 ironcalc = { workspace = true, optional = true }
 mime_guess.workspace = true
@@ -138,7 +137,7 @@ zip.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
-# Kill-on-close job object for language servers (`projects/lsp`, `agents/shell/process_tree.rs`).
+# Kill-on-close job object for shell process trees (`agents/shell/process_tree.rs`).
 [target.'cfg(windows)'.dependencies]
 windows-sys.workspace = true
 

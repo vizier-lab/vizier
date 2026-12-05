@@ -10,8 +10,7 @@ use crate::error::VizierError;
 
 use super::scopes;
 
-/// The most a resource script may run for. Not configurable: it is a fallback for skill scripts,
-/// and a project has `workspace_shell` for a command that needs to take its time.
+/// The most a resource script may run for. Not configurable: it is a fallback for skill scripts.
 const SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
 /// Each captured stream is capped at this, UTF-8 safe.
 const OUTPUT_CAP_BYTES: usize = 32 * 1024;
@@ -62,24 +61,10 @@ impl VizierTool for ExecuteSkillResource {
     }
 
     fn description(&self) -> String {
-        "execute a script file from a skill folder (shell, python, etc.). Not available in a \
-         project chat: run skill scripts with workspace_shell there.".into()
+        "execute a script file from a skill folder (shell, python, etc.).".into()
     }
 
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
-        // In a project chat this tool would run a repository's script on the host with no cwd, no
-        // mode gate and no bound. `workspace_shell` has all three, so this is where the refusal
-        // goes.
-        if let Some(project) = &ctx.project
-            && project.available
-        {
-            return Err(VizierError(
-                "project_skill_resource: run skill scripts with workspace_shell in a project chat, \
-                 so the command stays in the project folder and in Build mode"
-                    .into(),
-            ));
-        }
-
         let Some(scoped) = scopes(ctx, &self.workspace).find(&args.slug) else {
             return Err(VizierError(format!("Skill '{}' not found", args.slug)));
         };

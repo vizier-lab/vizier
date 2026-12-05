@@ -171,7 +171,7 @@ Only the administrator role holds them at first. Seeing an agent, or having it s
 
 ## Agents creating triggers
 
-An agent can create, change, test and delete its triggers with its trigger tools, but never more than the person behind the turn may: the person in a WebUI or project chat, the agent's owner in a scheduled run, or, in a direct message on a chat platform such as Discord or Telegram, the person who [connected](./channel-identities.md) the sending account with `/connect`. The tools are not offered in group chats on any platform, and an account nobody has connected can do nothing with them.
+An agent can create, change, test and delete its triggers with its trigger tools, but never more than the person behind the turn may: the person in a WebUI chat, the agent's owner in a scheduled run, or, in a direct message on a chat platform such as Discord or Telegram, the person who [connected](./channel-identities.md) the sending account with `/connect`. The tools are not offered in group chats on any platform, and an account nobody has connected can do nothing with them.
 
 Every trigger an agent creates starts **inactive** and waits for a person to approve it, and the owner is told. The agent never sees a webhook's secret: the first approval of its webhook gives the person a fresh one. Any change the agent makes puts the trigger back to awaiting approval, and the agent cannot run its script (`test_trigger`) until then. Approving a change keeps the secret, so what already calls the webhook keeps working. An agent may lower a run limit but not raise it or switch it off.
 

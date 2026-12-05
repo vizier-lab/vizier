@@ -18,7 +18,7 @@ When an agent needs a token or a password, it asks through a masked dialog.
 - The value goes **only to the script that asked**. The agent does not see it, and it is not written to the conversation, the history or the logs: wherever it would appear, it shows as `[redacted]`.
 - You can answer, decline, or dismiss the dialog (Escape, a press outside, or its close control). The agent is told which.
 - Values must be 8 to 65,536 bytes. A shorter value is accepted but cannot be hidden by redaction, and the dialog warns you before you submit.
-- It is available in the **WebUI and project chats only**. Discord and Telegram keep what they carry and show it to their own administrators, so there the agent asks in plain text instead (don't paste secrets there). It is not offered in scheduled runs, dreams or other unattended work.
+- It is available in the **WebUI chats only**. Discord and Telegram keep what they carry and show it to their own administrators, so there the agent asks in plain text instead (don't paste secrets there). It is not offered in scheduled runs, dreams or other unattended work.
 
 Redaction replaces the exact text. It does not follow a value the agent transforms (encoded, hashed or split) and does not protect copies the agent writes itself, such as a file or a memory. To let an agent keep a credential for later, use [Agent Secrets](./secrets.md).
 

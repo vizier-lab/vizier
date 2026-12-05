@@ -27,10 +27,6 @@ export default [
             route(':agentId/chat', 'routes/chat.tsx', { id: 'chat-latest' }),
             route(':agentId/chat/read', 'routes/chat-read.tsx'),
             route(':agentId/chat/:topicId', 'routes/chat.tsx', { id: 'chat-topic' }),
-            route(':agentId/projects/:projectId', 'routes/projects.tsx'),
-            route(':agentId/projects/:projectId/chat/:topicId', 'routes/chat.tsx', {
-                id: 'project-chat',
-            }),
             // One route for all three addresses (all bundles, a bundle, a document), so moving
             // between them keeps the explorer mounted instead of rebuilding its tree.
             route(':agentId/memory/*', 'routes/memory.tsx', { id: 'memory' }),

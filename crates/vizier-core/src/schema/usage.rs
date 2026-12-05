@@ -15,7 +15,7 @@ use crate::schema::metrics::TokenCounts;
 #[serde(rename_all = "snake_case")]
 pub enum UsageActivity {
     Chat,
-    /// A project chat's coding work.
+    /// A project chat. Projects were removed; kept so usage recorded before still reads (#82).
     Project,
     /// A Workspace topic. Workspaces were removed by spec 064;
     /// kept so usage recorded before still reads (#82).
@@ -78,7 +78,7 @@ impl UsageActivity {
     pub fn label(&self) -> &'static str {
         match self {
             Self::Chat => "Chat",
-            Self::Project => "Projects",
+            Self::Project => "Projects (removed)",
             Self::Workspace => "Workspaces (removed)",
             Self::Background => "Background",
             Self::Scheduled => "Scheduled",

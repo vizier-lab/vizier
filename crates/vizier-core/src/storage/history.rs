@@ -258,13 +258,9 @@ impl HistoryStorage for VizierStorage {
 mod channel_kind_tests {
     use super::is_non_user_channel;
 
-    /// FR-016a: a project chat is a person's conversation, so the dream cycle reflects on it.
     #[test]
-    fn project_channels_are_user_channels() {
-        assert!(!is_non_user_channel("project__alice__p3xY9aQ2mZ"));
-        assert!(!is_non_user_channel("project__bob__q1"));
-        // The old 040 slug was an ordinary HTTP one and stays excluded by the other tests'
-        // expectations; the channel kind is now the variant, not a prefix.
+    fn machinery_channels_are_not_user_channels() {
+        assert!(!is_non_user_channel("http__alice__vizier-webui"));
         assert!(is_non_user_channel("task__brief__1700000000000"));
         assert!(is_non_user_channel("SUBAGENT"));
     }

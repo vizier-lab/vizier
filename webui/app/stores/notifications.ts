@@ -18,7 +18,6 @@ import { applyAllRead, applyRead, belongs, mergePage, samePath, type ViewFilter 
 export type { ViewFilter }
 import { useAgents } from './agents'
 import { useApps } from './apps'
-import { useProjects } from './projects'
 
 const PAGE = 20
 
@@ -280,7 +279,6 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 useAgents.getState().replaceSetups(frame.setups)
                 if (fetchPage) void get().catchUp()
                 void get().loadChats(true)
-                useProjects.getState().reloadWatchedLsp()
                 break
             }
             case 'notification': {
@@ -307,10 +305,6 @@ export const useNotifications = create<NotificationStore>()((set, get) => {
                 set({ staleTick: s.staleTick + 1 })
                 void get().catchUp()
                 void get().loadChats()
-                useProjects.getState().reloadWatchedLsp()
-                break
-            case 'lsp':
-                useProjects.getState().applyLsp(frame.snapshot)
                 break
             case 'app': {
                 const { app_id: appId } = frame.event

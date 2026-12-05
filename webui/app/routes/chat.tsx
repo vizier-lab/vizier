@@ -8,14 +8,14 @@ import { OutsideAppChat } from '../screens/apps/OutsideAppChat'
 import { ChatView } from '../screens/chat/ChatView'
 import { useSession } from '../stores/session'
 
-/** An agent's chat, and a project session: the ordinary chat at its own address. */
+/** An agent's chat: the ordinary chat at its own address. */
 export default function Chat() {
-    const { agentId = '', topicId, projectId } = useParams()
+    const { agentId = '', topicId } = useParams()
     const navigate = useNavigate()
     const userId = useSession((s) => s.user?.user_id)
     // `?channel=app__<id>`: a conversation an app left with this agent.
     const [search] = useSearchParams()
-    const outside = projectId ? null : outsideApp(search)
+    const outside = outsideApp(search)
 
     // No topic in the URL: the one this person last had open, else the latest, else a fresh one.
     useEffect(() => {
@@ -43,12 +43,8 @@ export default function Chat() {
         if (userId && topicId && !outside) rememberTopic(userId, agentId, topicId)
     }, [userId, agentId, topicId, outside])
 
-    const open = useCallback(
-        (next: string) =>
-            navigate(projectId ? `/${agentId}/projects/${projectId}/chat/${next}` : `/${agentId}/chat/${next}`),
-        [agentId, projectId, navigate]
-    )
+    const open = useCallback((next: string) => navigate(`/${agentId}/chat/${next}`), [agentId, navigate])
 
     if (outside && topicId) return <OutsideAppChat agentId={agentId} appId={outside} topicId={topicId} />
-    return <ChatView agentId={agentId} topicId={topicId} projectId={projectId} onNavigate={open} />
+    return <ChatView agentId={agentId} topicId={topicId} onNavigate={open} />
 }

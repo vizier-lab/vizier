@@ -48,7 +48,6 @@ type TurnStore = {
         text: string,
         attachments?: object[],
         spoken?: boolean,
-        mentions?: string[],
         modelOverride?: ModelOverride | null,
         /** Run as a new turn after the one in progress instead of steering it. */
         queue?: boolean
@@ -81,7 +80,7 @@ type TurnStore = {
 
 let nextId = 1
 
-/** The channel each open topic lives on: the WebUI's own, or `project__<id>`. */
+/** The channel each open topic lives on: the WebUI's own, or an app's `app__<id>`. */
 const channels = new Map<string, string>()
 
 const channelOf = (agentId: string, topicId: string) =>
@@ -109,7 +108,6 @@ function request(
     content: VizierRequestContent,
     attachments?: object[],
     spoken?: boolean,
-    mentions?: string[],
     modelOverride?: ModelOverride | null
 ) {
     return {
@@ -120,7 +118,6 @@ function request(
         metadata: null,
         ...(attachments?.length ? { attachments } : {}),
         ...(spoken ? { expect_audio_reply: true } : {}),
-        ...(mentions?.length ? { mentions } : {}),
     }
 }
 
@@ -331,19 +328,19 @@ export const useTurns = create<TurnStore>()((set, get) => {
             })
         },
 
-        send: (agentId, topicId, text, attachments, spoken, mentions, modelOverride, queue) => {
+        send: (agentId, topicId, text, attachments, spoken, modelOverride, queue) => {
             const id = String(nextId++)
             // Sent whether or not a turn is running: the agent queues it the same way, and a
             // message held in this tab is gone the moment the page is left. The wait is drawn
             // until the server stores it (`sent`, or the next history read).
-            const frame = { ...request({ chat: text }, attachments, spoken, mentions, modelOverride), ...(queue ? { queue: true } : {}) }
+            const frame = { ...request({ chat: text }, attachments, spoken, modelOverride), ...(queue ? { queue: true } : {}) }
             const sent = useConnection.getState().send(agentId, topicId, frame)
             if (sent) dispatch(agentId, topicId, { type: 'send', id, text, attachments: attachments as never, spoken, now: frame.timestamp, queue })
         },
 
         sendAudio: (agentId, topicId, attachment, modelOverride) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
-            const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, undefined, modelOverride), expect_audio_reply: true }
+            const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, modelOverride), expect_audio_reply: true }
             if (useConnection.getState().send(agentId, topicId, frame)) {
                 dispatch(agentId, topicId, {
                     type: 'send',

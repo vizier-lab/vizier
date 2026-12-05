@@ -25,7 +25,7 @@ export function MobileNavDrawer() {
 
     // Chat goes back to the agent the person was last on, else the first one there is.
     const chatAgent = lastAgent && agents.some((a) => a.agent_id === lastAgent) ? lastAgent : agents[0]?.agent_id
-    const inChat = /^\/[^/]+\/(?:projects\/[^/]+\/)?chat(\/|$)/.test(pathname)
+    const inChat = /^\/[^/]+\/chat(\/|$)/.test(pathname)
 
     return (
         <SlideOver open={open} side="left" title="Vizier" onClose={() => setOpen(false)} className="w-304!">

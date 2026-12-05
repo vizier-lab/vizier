@@ -28,7 +28,6 @@ use crate::{
     storage::{
         VizierStorage,
         integration::IntegrationStorage,
-        project::ProjectStorage,
         provider::ProviderStorage,
         state::StateStorage,
         task::TaskStorage,
@@ -957,8 +956,8 @@ fn insight(t: &Tally, longest_failed_turn: Option<u32>) -> Option<String> {
 /// `VizierChannelId::to_slug()`'s; this is the one place that reads them back.
 enum SlugKind<'a> {
     Http,
-    /// A project chat; the id is the project the conversation belongs to.
-    Project(&'a str),
+    /// A project chat. Projects were removed.
+    Project,
     /// A Workspace topic: the Workspace id.
     /// A removed Workspace.
     Workspace,
@@ -976,8 +975,8 @@ enum SlugKind<'a> {
 }
 
 fn slug_kind(channel: &str) -> SlugKind<'_> {
-    if channel.starts_with(crate::projects::channel::PREFIX) {
-        SlugKind::Project(channel.rsplit_once("__").map_or("", |(_, id)| id))
+    if channel.starts_with("project__") {
+        SlugKind::Project
     } else if channel.starts_with("workspace__") {
         SlugKind::Workspace
     } else if let Some(from) = channel.strip_prefix("consultation__") {
@@ -1154,7 +1153,7 @@ async fn conversation_exists(
 ) -> bool {
     let found = match slug_kind(channel) {
         SlugKind::Dream(_) => return true,
-        SlugKind::Http | SlugKind::Project(_) | SlugKind::App(_) => {
+        SlugKind::Http | SlugKind::App(_) => {
             storage
                 .session_detail_exists(agent_id, channel, topic)
                 .await
@@ -1179,6 +1178,8 @@ async fn task_title(storage: &VizierStorage, agent_id: &str, slug: &str) -> Stri
 /// What a Workspace's usage reads as: Workspaces were removed by spec 064, with their names, and
 /// usage recorded in one stays (#82).
 const REMOVED_WORKSPACE: &str = "Workspace (removed)";
+/// What a project chat's usage reads as: projects were removed, with their names.
+const REMOVED_PROJECT: &str = "Project (removed)";
 
 async fn place_label(
     storage: &VizierStorage,
@@ -1205,26 +1206,7 @@ async fn place_label(
             let (from, _) = rest.split_once(':').unwrap_or((rest, ""));
             (format!("Consultation from {from}"), Some("Consultation".into()))
         }
-        "project" => {
-            let (channel, topic) = rest.rsplit_once(':').unwrap_or((rest, ""));
-            let project = match channel.rsplit_once("__").map(|(_, id)| id) {
-                Some(id) => storage.get_project(agent_id, id).await.ok().flatten(),
-                None => None,
-            };
-            let title = storage
-                .session_title(agent_id, channel, Some(topic).filter(|t| !t.is_empty()))
-                .await
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| "Project chat".into());
-            match project {
-                Some(project) => (
-                    format!("{} / {title}", project.name),
-                    Some("Project".into()),
-                ),
-                None => (title, Some("Project".into())),
-            }
-        }
+        "project" => (REMOVED_PROJECT.into(), Some("Project".into())),
         "app" => (crate::storage::app::app_label(storage, rest).await, Some("App".into())),
         "discord" => (
             names.label(place, || format!("Discord channel {rest}")),
@@ -1265,17 +1247,7 @@ async fn conversation_label(
             title.unwrap_or_else(|| "WebUI topic".into()),
             Some("WebUI topic".into()),
         ),
-        SlugKind::Project(id) => {
-            let project = storage.get_project(agent_id, id).await.ok().flatten();
-            let title = title.unwrap_or_else(|| "Project chat".into());
-            match project {
-                Some(project) => (
-                    format!("{} / {title}", project.name),
-                    Some("Project".into()),
-                ),
-                None => (title, Some("Project".into())),
-            }
-        }
+        SlugKind::Project => (REMOVED_PROJECT.into(), Some("Project".into())),
         SlugKind::Workspace => (REMOVED_WORKSPACE.into(), Some("Workspace".into())),
         SlugKind::Consultation(from) => {
             (format!("Consultation from {from}"), Some("Consultation".into()))
@@ -1341,13 +1313,7 @@ async fn conversation_link(
             Some(t) => link(UsageLinkKind::Chat, format!("/{agent_id}/chat/{t}")),
             None => link(UsageLinkKind::Chat, format!("/{agent_id}/chat")),
         },
-        SlugKind::Project(id) => match topic {
-            Some(t) => link(
-                UsageLinkKind::Topic,
-                format!("/{agent_id}/projects/{id}/chat/{t}"),
-            ),
-            None => none(NoLinkReason::NoWebPage),
-        },
+        SlugKind::Project => none(NoLinkReason::Deleted),
         SlugKind::Workspace => none(NoLinkReason::Deleted),
         SlugKind::App(id) => match topic {
             Some(t) => link(UsageLinkKind::Topic, format!("/apps/{id}/{t}")),
@@ -1416,10 +1382,7 @@ mod tests {
     #[test]
     fn slugs_read_back_into_their_kind() {
         assert!(matches!(slug_kind("http__alice__webui"), SlugKind::Http));
-        assert!(matches!(
-            slug_kind("project__alice__p3xY9aQ2mZ"),
-            SlugKind::Project("p3xY9aQ2mZ")
-        ));
+        assert!(matches!(slug_kind("project__alice__p3xY9aQ2mZ"), SlugKind::Project));
         assert!(matches!(slug_kind("discord__42"), SlugKind::Discord("42")));
         assert!(matches!(
             slug_kind("task__morning__brief__1700000000000"),

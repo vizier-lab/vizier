@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Attachment } from "../Attachment/Attachment";
-import { FilterTabs } from "../FilterTabs/FilterTabs";
 import { Icon } from "../../icons/Icon";
 import { Tooltip } from "../Tooltip/Tooltip";
 import { VoiceRecorder } from "../VoiceRecorder/VoiceRecorder";
@@ -139,15 +138,13 @@ export const VoiceRecorded: Story = {
 };
 
 /**
- * A project chat: the mode switch sits in the right group, left of Send; the spoken-reply toggle
- * follows the mic, before the context ring that ends the left group. Both are the host's own
- * controls, passed through `afterTools` and `beforeSend`.
+ * The spoken-reply toggle follows the mic, before the context ring that ends the left group. It is
+ * the host's own control, passed through `afterTools`.
  */
 export const WithToggles: Story = {
   render: function Render(args) {
     const [v, setV] = useState("");
     const [spoken, setSpoken] = useState(true);
-    const [mode, setMode] = useState<"plan" | "build">("build");
     return (
       <Composer
         {...args}
@@ -169,17 +166,6 @@ export const WithToggles: Story = {
             </button>
           </Tooltip>
         }
-        beforeSend={
-          <FilterTabs<"plan" | "build">
-            aria-label="Plan or Build"
-            value={mode}
-            onChange={() => setMode((m) => (m === "plan" ? "build" : "plan"))}
-            options={[
-              { value: "plan", label: "Plan", tone: "solid" },
-              { value: "build", label: "Build", tone: "live" },
-            ]}
-          />
-        }
       />
     );
   },
@@ -194,20 +180,20 @@ export const AgentUnavailable: Story = { args: { disabledReason: "Archivist can'
 /** Mobile: the token count as text. */
 export const MobileTokens: Story = { args: { context: undefined, tokenText: "21k / 200k" }, decorators: [(Story) => <div className="w-375">{Story()}</div>] };
 
-/** A project chat: typing "@" opens the file menu; ↑↓ move, Tab or Enter mention, Esc closes. */
-export const MentioningAFile: Story = {
+/** Typing "[[" opens the link menu; ↑↓ move, Tab or Enter insert, Esc closes. */
+export const LinkingAnEntity: Story = {
   args: {
-    value: "Make ps match @agent",
+    value: "Use [[sum",
     suggest: {
-      label: "Files",
-      query: "agent",
+      label: "Links",
+      query: "sum",
       items: [
-        { path: "crates/vizier/src/cli/agent.rs", kind: "file" },
-        { path: "crates/vizier-core/src/agents/mod.rs", kind: "file" },
-        { path: "crates/vizier-core/src/agents/", kind: "dir" },
+        { kind: "skill", name: "summarize", note: "skill · agent" },
+        { kind: "artifact", name: "summary-q4", note: "artifact" },
       ],
       onPick: () => {},
       onDismiss: () => {},
+      footer: "↑↓ to move · Tab or Enter to insert · Esc to close",
     },
   },
   decorators: [(Story) => <div className="flex h-240 items-end">{Story()}</div>],

@@ -397,16 +397,6 @@ pub struct VizierRequest {
     /// it is refused. Serialised with the durable turn row; never taken from a client.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub consultation_chain: Vec<crate::schema::AgentId>,
-    /// The project a subagent piece works in,
-    /// copied from the launching turn by `BackgroundJobs::dispatch_piece`. It is serialised
-    /// with the durable turn row, so a resumed piece keeps the folder and mode it started
-    /// with; clients cannot send it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub project_scope: Option<crate::schema::ProjectScope>,
-    /// Files and folders a project chat's message mentions. Their contents are
-    /// resolved when the turn starts and never stored.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub mentions: Vec<String>,
     /// The person chose to run this message as a turn of its own after the running one rather
     /// than steer the running turn: Ctrl/Cmd+Enter in the
     /// WebUI, or `/queue` on any channel (stripped on receipt). Rides the journal row, so the

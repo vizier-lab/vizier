@@ -43,11 +43,8 @@ import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
 import { DeliveryRow, Trail, WorkerUpdateRow } from './Trail'
 import { DetachedSource } from './detachedSource'
-import { mentionsAsCode } from '../../lib/mentions'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
-import { planActionsVisible, planOf } from '../../lib/plans'
-import { PlanCard } from './client/PlanCard'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark } from '../../lib/prompts'
 
 type Props = {
@@ -85,14 +82,8 @@ type Props = {
     questions?: (turn: Turn) => ReactNode
     /** The page versions the turn drew, drawn as its reply. */
     pages?: (turn: Turn) => ReactNode
-    /** A plan card's Build this plan action. */
-    onBuildPlan?: (plan: { title: string; steps: string[] }) => void
-    /** Build was pressed and the chat is switching mode. */
-    buildingPlan?: boolean
     /** A Discord or Telegram conversation: people's messages carry their own names, not "You". */
     byPlatformName?: boolean
-    /** Shown under the greeting of an empty conversation, e.g. "Open a Project" on desktop. */
-    emptyAction?: ReactNode
     /** Every prompt the person sent, as the server lists them: the prompt ruler's marks. */
     prompts?: PromptMark[]
     /** Load the history back to a prompt that is not on the page yet, to jump to it. */
@@ -134,7 +125,7 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, emptyAction, onBuildPlan, buildingPlan, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -238,7 +229,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     const personMessage = (e: ChatMessage) => {
         const request = e.content.Request!
         const content = request.content
-        const mentioned = (request.metadata as { mentions?: string[] } | undefined)?.mentions
         const attachments = requestAttachments(content, request.attachments)
         const spoken = requestSpoken(content)
         const text = requestText(content)
@@ -267,7 +257,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 {/* A voice message's transcript sits behind "Show transcript" in its player. */}
                 {!spoken && text !== '' && (
                     <Markdown size="document" slashWords>
-                        {rewriteEntityLinks(agent.id, mentionsAsCode(text, mentioned))}
+                        {rewriteEntityLinks(agent.id, text)}
                     </Markdown>
                 )}
             </UserMessage>
@@ -295,20 +285,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
         return (
             <div key={`reply-${turn.key}`} className="flex flex-col gap-8">
-                {(() => {
-                    const plan = planOf(turn)
-                    if (!plan) return null
-                    const newest = turns[turns.length - 1]?.key ?? null
-                    return (
-                        <PlanCard
-                            plan={plan}
-                            agentId={agent.id}
-                            actionable={planActionsVisible(turn.key, newest)}
-                            building={buildingPlan}
-                            onBuild={() => onBuildPlan?.(plan)}
-                        />
-                    )
-                })()}
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
                         stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined) : undefined}
@@ -676,7 +652,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     {items.length === 0 && !running ? (
                         <div className="my-auto flex flex-col items-center gap-20">
                             <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
-                            {emptyAction}
                         </div>
                     ) : (
                         items

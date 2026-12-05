@@ -28,9 +28,9 @@ pub struct ListSkillsArgs {
 pub struct SkillInfo {
     pub name: String,
     pub description: String,
-    /// `project`, `agent` or `global`.
+    /// `agent` or `global`.
     pub scope: String,
-    /// The skill's folder: relative to the project root for a project skill, else its slug.
+    /// The skill's folder: its slug.
     pub folder: String,
 }
 
@@ -55,9 +55,8 @@ impl VizierTool for ListSkills {
     }
 
     fn description(&self) -> String {
-        "list available skills (name + short description), optionally filtered by keyword. A skill \
-         of this project appears first, then the agent's own and the global ones, each slug once. \
-         Use get_skill_details for full metadata, or use_skill to load a skill's instructions."
+        "list available skills (name + short description), optionally filtered by keyword. The \
+         agent's own skills appear before the global ones, each slug once. Use get_skill_details for full metadata, or use_skill to load a skill's instructions."
             .into()
     }
 

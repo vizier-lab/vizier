@@ -10,7 +10,6 @@ pub mod prune;
 pub mod integration;
 pub mod metrics;
 pub mod notification;
-pub mod project;
 pub mod provider;
 mod request;
 mod response;
@@ -69,11 +68,6 @@ pub use notification::{
     ChatUnread, InsertedNotification, NotificationCategory, NotificationCounts, NotificationDraft,
     NotificationFilter, NotificationItem, NotificationPage, NotificationTone,
 };
-pub use project::{
-    DEFAULT_COMMAND_TIMEOUT, INSTRUCTIONS_CAP_BYTES, MAX_COMMAND_TIMEOUT, NEW_SESSION_TITLE,
-    LspCapacity, LspServerStatus, LspStatusSnapshot, OUTPUT_CAP_BYTES, PROJECT_ID_LEN, Project,
-    ProjectMode, ProjectScope, ProjectSessionRow, ServerOverride, Worktree, WorktreeRef,
-};
 pub use provider::{
     CustomModel, CustomProtocol, CustomProvider, LimitsEdited, ProfileEntry, ProviderCredentials,
     ProviderEntry,
@@ -94,8 +88,8 @@ pub use revision::{
 pub use secret::{AgentSecretEvent, SecretAction};
 pub use sso::{SsoSession, SsoSessionSecret, SsoSessionState};
 pub use session::{
-    APP_CHANNEL_PREFIX, APP_ID_PREFIX, AgentId, DreamStage, DreamStatus, TOPIC_ID_LEN, TopicId,
-    VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
+    APP_CHANNEL_PREFIX, APP_ID_PREFIX, AgentId, DreamStage, DreamStatus, NEW_SESSION_TITLE,
+    TOPIC_ID_LEN, TopicId, VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
 };
 pub use session_file::SessionFileRecord;
 pub use storage::{

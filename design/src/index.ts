@@ -112,7 +112,6 @@ export * from "./components/Notice";
 export * from "./components/OutlineNav";
 export * from "./components/PageHeader";
 export * from "./components/Pagination";
-export * from "./components/PlanCard";
 export * from "./components/PanelHeader";
 export * from "./components/PermissionRow";
 export * from "./components/FunctionRow";

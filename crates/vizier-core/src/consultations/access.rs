@@ -2,7 +2,7 @@
 //!
 //! A consultation uses the consultee's tools, integrations, memory and provider budget, and
 //! shows it what the conversation is about. So an agent may consult only agents the person it is
-//! working for may chat with (`access::can_view_agent`): the person in a WebUI or project chat,
+//! working for may chat with (`access::can_view_agent`): the person in a WebUI chat,
 //! the consulting agent's owner in a scheduled run, and, for a consultation that consults
 //! further, the person the first consultation was made for. Discord and Telegram identities are
 //! self-declared until vizier-lab/vizier#116, so nothing is offered there.
@@ -105,7 +105,7 @@ impl Consulter {
     }
 }
 
-/// Whose access decides in this turn: the person in a web or project chat; for a
+/// Whose access decides in this turn: the person in a web chat; for a
 /// consultation consulting further, the person the first one was made for; otherwise the
 /// consulting agent's owner.
 pub async fn consulter(
@@ -224,7 +224,6 @@ mod tests {
     #[test]
     fn offered_in_a_person_s_chat_and_a_scheduled_run() {
         assert!(may_consult(&ctx(web(), vec![], 0)));
-        assert!(may_consult(&ctx(VizierChannelId::Project("dani".into(), "p".into()), vec![], 0)));
         assert!(may_consult(&ctx(VizierChannelId::Task("brief".into(), crate::time::now()), vec![], 0)));
     }
 

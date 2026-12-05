@@ -115,12 +115,12 @@ fn may_manage_here(ctx: &ToolContext) -> bool {
         && (ctx.session.1.platform().is_none() || ctx.direct_message.is_some())
 }
 
-/// The person behind this turn: the one in a WebUI or project chat, the one who linked the account
+/// The person behind this turn: the one in a WebUI chat, the one who linked the account
 /// a direct message comes from (`/connect`, spec 069), or the agent's owner in a scheduled run.
 /// `None` when nobody can be named.
 pub async fn person(deps: &VizierDependencies, ctx: &ToolContext) -> Option<Person> {
     let user = match &ctx.session.1 {
-        VizierChannelId::HTTP(..) | VizierChannelId::Project(..) => {
+        VizierChannelId::HTTP(..) => {
             deps.storage.get_user(ctx.session.1.web_user()?).await.ok().flatten()?
         }
         VizierChannelId::Task(..) => {

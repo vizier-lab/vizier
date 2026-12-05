@@ -248,7 +248,7 @@ pub async fn agent_process(
                 }
 
                 // A side chat answers beside the conversation, never in its queue: a long turn
-                // (a coding turn in a project chat) would otherwise hold it until it timed out.
+                // would otherwise hold it until it timed out.
                 // It reads the history saved so far and leaves the running turn alone. Dropping
                 // this set with the loop ends an unfinished one, so its sender sees the channel
                 // close and reports the agent unavailable.
@@ -713,7 +713,7 @@ async fn refresh_session_detail(
         }
     };
 
-    // Titled already, by generation or by someone renaming it. A project session created empty
+    // Titled already, by generation or by someone renaming it. A conversation created empty
     // carries the placeholder until its first request.
     if existing.title != slug_title && existing.title != crate::schema::NEW_SESSION_TITLE {
         return;
@@ -751,7 +751,6 @@ async fn refresh_session_detail(
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         app: None,
-        project: None,
         detached: false,
         parent_detached_id: None,
         custom: Default::default(),
@@ -1245,9 +1244,7 @@ async fn run_checkpoint(
         deadline: None,
         dream_sources: vec![],
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
-        // The handover is a summary, not a project turn; the rebuilt prompt gets the section.
         app: None,
-        project: None,
         detached: false,
         parent_detached_id: None,
         custom: Default::default(),
@@ -1615,26 +1612,10 @@ pub async fn handle_request(
         | VizierRequestContent::AppScheduled(_) => {
             // `/skills`, `/<skill> …` and `/skill <name> …`: every channel delivers
             // them as `Chat`, so this is the one place they are told apart.
-            // The list as typed rides the request's history entry; the resolved contents never
-            // are stored.
-            if !request.mentions.is_empty() {
-                set_metadata(
-                    &mut request.metadata,
-                    "mentions",
-                    serde_json::json!(request.mentions.clone()),
-                );
-            }
-            // A person's `/name` resolves the same scopes the tools do: the project's own skills
-            // first, then the agent's, then the global ones. For a non-project chat this
-            // costs one pointer check and no storage read.
-            let skills = {
-                let cwd = crate::projects::context::skills_cwd(deps, &session, &request).await;
-                crate::skill::scopes::SkillScopes::for_turn(
-                    &deps.config.workspace,
-                    &session.0,
-                    cwd.as_deref(),
-                )
-            };
+            // A person's `/name` resolves the same scopes the tools do: the agent's own skills
+            // first, then the global ones.
+            let skills =
+                crate::skill::scopes::SkillScopes::workspace(&deps.config.workspace, &session.0);
 
             let mut invoked = None;
             if let VizierRequestContent::Chat(text) = &request.content
@@ -2040,7 +2021,7 @@ fn set_metadata(metadata: &mut serde_json::Value, key: &str, value: serde_json::
     }
 }
 
-/// The `/skills` reply: every scope, one line per skill, the project's own first.
+/// The `/skills` reply: every scope, one line per skill.
 fn list_reply(scopes: &crate::skill::scopes::SkillScopes) -> String {
     let found = scopes.discover();
     let available = scopes.available();

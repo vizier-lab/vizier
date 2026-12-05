@@ -1022,7 +1022,6 @@ mod tests {
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: None,
-            project: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),

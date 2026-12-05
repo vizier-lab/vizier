@@ -112,7 +112,6 @@ pub fn onboard(args: OnboardArgs) -> Result<()> {
         trusted_proxies: Vec::new(),
         base_url: None,
         catalogue: Default::default(),
-        lsp: Default::default(),
         subagents: Default::default(),
         triggers: Default::default(),
     };

@@ -4,9 +4,7 @@
 //
 // BUILTIN_TOOLS mirrors the `EXPECTED` table of `every_tool_is_in_its_category` in
 // crates/vizier-core/src/agents/tools/mod.rs; `scripts/trail-tool-categories.test.mjs` in vizier
-// fails when the two disagree. PROJECT_TOOLS are the coding tools of a project chat
-// (crates/vizier-core/src/projects/tools/), and ADDON_TOOLS the addon ids, whose tools are
-// named `<id>_<tool>`.
+// fails when the two disagree. ADDON_IDS are the addon ids, whose tools are named `<id>_<tool>`.
 
 /** The built-in tool categories (`ToolCategory`), by their snake_case names. */
 export type BuiltinCategory =
@@ -161,26 +159,6 @@ export const UNCATEGORISED_TOOLS: Record<string, BuiltinCategory> = {
     describe_tool_function: 'lookup',
     write_dream_journal: 'dreams',
 }
-
-/** A project chat's coding tools (`projects/tools/` and `workspace_shell`), all in `coding`. */
-export const PROJECT_TOOLS = [
-    'read_file',
-    'write_file',
-    'edit_file',
-    'list_files',
-    'glob',
-    'grep',
-    'git_status',
-    'git_diff',
-    'git_log',
-    'propose_plan',
-    'workspace_shell',
-    'lsp_definition',
-    'lsp_diagnostics',
-    'lsp_hover',
-    'lsp_references',
-    'lsp_symbols',
-] as const
 
 /** Addon ids: an addon's tools are named `<id>_<tool>`. */
 export const ADDON_IDS = ['brave_search', 'office'] as const

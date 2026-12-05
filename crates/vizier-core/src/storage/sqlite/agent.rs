@@ -270,8 +270,6 @@ impl AgentStorage for SqlStorage {
         if conn.backend() == crate::storage::sql::Backend::Sqlite {
             super::app::release_driver(&conn, agent_id)?;
         }
-        // Its projects go with it, before the config row they belong to.
-        super::project::delete_agent_projects(&conn, agent_id)?;
         conn.execute(
             "DELETE FROM session_turn WHERE agent_id = ?1",
             params![agent_id],

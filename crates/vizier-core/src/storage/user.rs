@@ -29,8 +29,6 @@ pub const AVAILABLE_PERMISSIONS: &[&str] = &[
     "owned_agents:manage_triggers",
     "all_agents:public_webhooks",
     "owned_agents:public_webhooks",
-    "all_agents:projects",
-    "owned_agents:projects",
     "all_agents:share_conversations",
     "owned_agents:share_conversations",
     "all_agents:show_discord_chats",
@@ -205,7 +203,7 @@ mod tests {
     }
 
     /// The permission catalogue is the single list roles, the system role and the WebUI read;
-    /// adding a project permission is a catalogue change, not a migration.
+    /// adding a permission is a catalogue change, not a migration.
     #[test]
     fn model_override_is_one_unscoped_permission() {
         assert!(AVAILABLE_PERMISSIONS.contains(&"model_override"));
@@ -214,9 +212,9 @@ mod tests {
     }
 
     #[test]
-    fn the_project_permissions_are_pinned() {
-        assert!(AVAILABLE_PERMISSIONS.contains(&"all_agents:projects"));
-        assert!(AVAILABLE_PERMISSIONS.contains(&"owned_agents:projects"));
+    fn the_project_permissions_are_gone() {
+        assert!(!AVAILABLE_PERMISSIONS.contains(&"all_agents:projects"));
+        assert!(!AVAILABLE_PERMISSIONS.contains(&"owned_agents:projects"));
     }
 
     /// Spec 064: Workspaces were removed with their permissions.

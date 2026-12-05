@@ -95,8 +95,8 @@ impl VizierTool for AskSensitiveInput {
         false
     }
 
-    /// Only where a masked input can be shown to the person: a WebUI topic or a project chat, in
-    /// a turn somebody is waiting on.
+    /// Only where a masked input can be shown to the person: a WebUI topic or an app's
+    /// conversation, in a turn somebody is waiting on.
     fn available(&self, ctx: &ToolContext) -> bool {
         ctx.interactive && ctx.session.1.web_user().is_some()
     }
@@ -207,7 +207,6 @@ mod tests {
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
             app: None,
-            project: None,
             detached: false,
             parent_detached_id: None,
             custom: Default::default(),
@@ -277,15 +276,11 @@ mod tests {
         assert_eq!(AskSensitiveInput::name(), "ask_sensitive_input");
     }
 
-    /// Offered in the WebUI and in a project chat while somebody is waiting, and nowhere else.
+    /// Offered in the WebUI while somebody is waiting, and nowhere else.
     #[test]
     fn it_is_offered_only_where_a_masked_input_can_be_shown() {
         let (tool, _dir) = tool();
         assert!(tool.available(&ctx(web(), true)));
-        assert!(tool.available(&ctx(
-            VizierChannelId::Project("alice".into(), "p1".into()),
-            true
-        )));
 
         // A channel whose servers would keep the value.
         assert!(!tool.available(&ctx(VizierChannelId::DiscordChanel(1), true)));

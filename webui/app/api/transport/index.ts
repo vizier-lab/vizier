@@ -35,7 +35,6 @@ export const transport: Transport = {
     openTopic: (t, o) => current.openTopic(t, o),
     openInbox: (o) => current.openInbox(o),
     notify: (n) => current.notify(n),
-    pickFolder: () => current.pickFolder(),
 }
 
 let cachedTemplate: string | null = null

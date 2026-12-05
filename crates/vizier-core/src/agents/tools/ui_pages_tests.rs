@@ -79,14 +79,14 @@ fn the_guide_is_offered_and_names_the_codes() {
     }
 }
 
-/// Spec 063 US6: offered in WebUI and project chats only, and never detached.
+/// Spec 063 US6: offered in WebUI chats only, and never detached.
 #[test]
 fn offered_only_where_a_page_can_be_shown() {
     use crate::schema::{DreamStage, VizierChannelId as C, VizierSession};
     let web = C::HTTP("ana".into(), "vizier-webui".into());
     let every = [
         (web.clone(), true),
-        (C::Project("ana".into(), "p1".into()), true),
+        (C::Project("ana".into(), "p1".into()), false),
         (C::DiscordChanel(1), false),
         (C::TelegramChannel(1), false),
         (C::Workspace("w".into()), false),

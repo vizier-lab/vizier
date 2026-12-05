@@ -120,12 +120,10 @@ impl SessionStorage for SqlStorage {
         // Per channel: topics by when they began.
         let mut channels: BTreeMap<String, Vec<(i64, i64, String)>> = BTreeMap::new();
         for (channel, topic, first, last) in spans {
-            // Project chats are listed by their project, never by the regular session list:
-            // the new slug is `project__<user>__<id>`.
-            // A removed Workspace's leftovers are no one's chats; consultations are
+            // A removed Workspace's or project's leftovers are no one's chats; consultations are
             // listed, and the service shows them only to the consulted agent's editors.
             if is_non_user_channel(&channel)
-                || channel.starts_with(crate::projects::channel::PREFIX)
+                || channel.starts_with("project__")
                 || channel.starts_with("workspace__")
             {
                 continue;
@@ -390,11 +388,6 @@ impl SessionStorage for SqlStorage {
         // So do its scratch files.
         conn.execute(
             "DELETE FROM scratch_file WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
-            params![agent_id, channel.to_slug(), topic],
-        )?;
-        // Its saved mode goes with the topic.
-        conn.execute(
-            "DELETE FROM project_chat WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
             params![agent_id, channel.to_slug(), topic],
         )?;
         // And its pending turns.
@@ -707,8 +700,8 @@ mod tests {
         );
     }
 
-    /// FR-014/FR-016a: a project chat is a `project__` channel and never appears in the
-    /// regular Sessions list, search or picker.
+    /// A removed project's chat is a `project__` channel and never appears in the regular
+    /// Sessions list, search or picker.
     #[tokio::test]
     async fn project_chats_stay_out_of_the_regular_list_and_search() {
         let (s, _d) = setup();

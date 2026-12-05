@@ -17,8 +17,7 @@ use crate::{
     session_files::ClearError,
     storage::{
         agent::AgentStorage, detached_script::DetachedScriptStorage, history::HistoryStorage,
-        project::ProjectStorage, session::SessionStorage, session_file::SessionFileStorage,
-        share::ShareStorage,
+        session::SessionStorage, session_file::SessionFileStorage, share::ShareStorage,
     },
 };
 
@@ -133,35 +132,17 @@ pub async fn authorize_view(
     Ok(config)
 }
 
-/// A project channel resolves its project by `(agent_id, project_id)`, requires it to exist,
-/// belong to this agent and be non-removed, and applies the project permission matrix. A
-/// non-project channel passes through. The channel username is always the caller's.
-pub async fn authorize_project_channel(
+/// An app channel is checked against its app; any other web channel passes through. The
+/// channel username is always the caller's.
+pub async fn authorize_web_channel(
     s: &Services,
     who: &Principal,
-    config: &crate::schema::AgentConfig,
-    agent_id: &str,
     channel_id: &str,
 ) -> Result<(), ServiceError> {
-    if let Some(app_id) = crate::schema::app_channel_app_id(channel_id) {
-        return authorize_app_channel(s, who, app_id).await;
+    match crate::schema::app_channel_app_id(channel_id) {
+        Some(app_id) => authorize_app_channel(s, who, app_id).await,
+        None => Ok(()),
     }
-    let Some(project_id) = crate::projects::channel::project_id(channel_id) else {
-        return Ok(());
-    };
-    let project = s
-        .deps()
-        .storage
-        .get_project(agent_id, project_id)
-        .await
-        .map_err(internal)?
-        .filter(|project| project.removed_at.is_none())
-        .ok_or_else(|| ServiceError::NotFound("project not found".into()))?;
-    if !crate::projects::access::can_use(Caller::from(who), config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
-    let _ = project;
-    Ok(())
 }
 
 /// An app conversation is its app owner's alone, and exists only where apps are on.
@@ -185,7 +166,7 @@ async fn authorize_app_channel(
 }
 
 /// [`authorize_view`], and for a Discord or Telegram conversation the permission to read it, and
-/// for a project channel the project's own authorization.
+/// for an app channel the app's own authorization.
 pub async fn authorize_topic(
     s: &Services,
     who: &Principal,
@@ -202,7 +183,7 @@ pub async fn authorize_topic(
     if channel_id.starts_with("consultation__") && !can_edit_agent(who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
-    authorize_project_channel(s, who, &config, agent_id, channel_id).await?;
+    authorize_web_channel(s, who, channel_id).await?;
     Ok(config)
 }
 
@@ -310,25 +291,6 @@ fn preview_of(text: &str) -> String {
     }
     let cut: String = line.chars().take(PROMPT_PREVIEW_CHARS - 1).collect();
     format!("{}…", cut.trim_end())
-}
-
-#[cfg(test)]
-mod prompt_tests {
-    use super::preview_of;
-
-    #[test]
-    fn a_preview_is_the_first_line_that_says_something() {
-        assert_eq!(preview_of("\n  \n  add Bandung  \nand Tokyo"), "add Bandung");
-        assert_eq!(preview_of(""), "");
-    }
-
-    #[test]
-    fn a_long_line_is_cut_with_an_ellipsis() {
-        let long = "x".repeat(300);
-        let p = preview_of(&long);
-        assert_eq!(p.chars().count(), super::PROMPT_PREVIEW_CHARS);
-        assert!(p.ends_with('…'));
-    }
 }
 
 pub async fn list_files(
@@ -525,20 +487,6 @@ pub async fn delete(
     topic_id: TopicId,
 ) -> Result<String, ServiceError> {
     authorize_topic(s, who, agent_id, channel_id).await?;
-    // A worktree chat's delete is the worktree's: same checks, and the folder goes with it
-    // (`specs/041-project-coding-workspace` FR-030/R13).
-    if let Some(project_id) = crate::projects::channel::project_id(channel_id)
-        && let Some(worktree) = s
-            .deps()
-            .storage
-            .worktree_by_topic(project_id, &topic_id)
-            .await
-            .map_err(|e| ServiceError::Internal(e.to_string()))?
-    {
-        super::projects::delete_worktree(s, who, agent_id, project_id, &worktree.id, false, false)
-            .await?;
-        return Ok("Topic deleted".into());
-    }
     let session = VizierSession(
         agent_id.to_string(),
         VizierChannelId::from_web(&who.username, channel_id),
@@ -558,8 +506,6 @@ pub async fn delete(
     crate::agents::subagents::delete_worker_conversations(files, workers).await;
     match files.delete_conversation(&session).await {
         Ok(_) => {
-            // The stale-read ledger is per conversation and dies with it.
-            s.deps().project_ledger.forget_session(&session.to_slug());
             // Its notifications went with it: this person's clients drop them.
             s.deps().transport.publish_inbox_event(crate::transport::InboxEvent::Stale {
                 user: Some(who.user_id.clone()),
@@ -582,103 +528,20 @@ pub async fn delete(
 }
 
 #[cfg(test)]
-mod tests {
-    
+mod prompt_tests {
+    use super::preview_of;
 
-    use super::*;
-    use crate::{
-        auth::AuthMethod,
-        config::VizierConfig,
-        projects::access,
-        schema::Project,
-        storage::{project::ProjectStorage, user::UserStorage},
-    };
-
-    fn project(agent: &str, owner: &str) -> Project {
-        Project {
-            id: "p3xY9aQ2mZ".into(),
-            agent_id: agent.into(),
-            name: "alpha".into(),
-            folder: std::path::PathBuf::from("/tmp/does-not-matter"),
-            owner_id: owner.into(),
-            shell_enabled: true,
-            lsp_enabled: false,
-            created_at: 0,
-            removed_at: None,
-        }
+    #[test]
+    fn a_preview_is_the_first_line_that_says_something() {
+        assert_eq!(preview_of("\n  \n  add Bandung  \nand Tokyo"), "add Bandung");
+        assert_eq!(preview_of(""), "");
     }
 
-    async fn setup(permissions: Vec<String>) -> (Services, Principal, tempfile::TempDir) {
-        let dir = tempfile::tempdir().unwrap();
-        let deps = crate::dependencies::VizierDependencies::new(VizierConfig {
-            workspace: dir.path().to_string_lossy().to_string(),
-            ..Default::default()
-        })
-        .await
-        .unwrap();
-        let role = deps.storage.create_role("r", permissions, false).await.unwrap();
-        let user = deps.storage.create_user("alice", "hash", &role.role_id).await.unwrap();
-        deps.storage
-            .create_agent("dp-a", &crate::tests_support::agent_config("dp-a"))
-            .await
-            .unwrap();
-        deps.storage.open_project(project("dp-a", &user.user_id)).await.unwrap();
-        let who = Principal {
-            user_id: user.user_id,
-            username: "alice".into(),
-            role: role.clone(),
-            permissions: role.permissions.clone(),
-            method: AuthMethod::Jwt,
-        };
-        (Services::new(deps), who, dir)
-    }
-
-    #[tokio::test]
-    async fn an_allowed_project_channel_passes() {
-        let (services, who, _dir) = setup(vec!["all_agents:view".into(), access::USE_ALL.into()]).await;
-        assert!(
-            authorize_topic(&services, &who, "dp-a", "project__p3xY9aQ2mZ")
-                .await
-                .is_ok()
-        );
-        // An ordinary channel is unchanged.
-        assert!(authorize_topic(&services, &who, "dp-a", "vizier-webui").await.is_ok());
-    }
-
-    #[tokio::test]
-    async fn a_removed_project_and_a_wrong_agent_are_not_found() {
-        let (services, who, _dir) = setup(vec!["all_agents:view".into(), access::USE_ALL.into()]).await;
-        assert_eq!(
-            authorize_topic(&services, &who, "dp-b", "project__p3xY9aQ2mZ")
-                .await
-                .unwrap_err()
-                .status(),
-            404
-        );
-        services
-            .deps()
-            .storage
-            .remove_project("p3xY9aQ2mZ", crate::time::now().timestamp_millis())
-            .await
-            .unwrap();
-        assert_eq!(
-            authorize_topic(&services, &who, "dp-a", "project__p3xY9aQ2mZ")
-                .await
-                .unwrap_err()
-                .status(),
-            404
-        );
-    }
-
-    #[tokio::test]
-    async fn a_permissionless_caller_is_refused() {
-        let (services, who, _dir) = setup(vec!["all_agents:view".into()]).await;
-        assert_eq!(
-            authorize_topic(&services, &who, "dp-a", "project__p3xY9aQ2mZ")
-                .await
-                .unwrap_err()
-                .status(),
-            403
-        );
+    #[test]
+    fn a_long_line_is_cut_with_an_ellipsis() {
+        let long = "x".repeat(300);
+        let p = preview_of(&long);
+        assert_eq!(p.chars().count(), super::PROMPT_PREVIEW_CHARS);
+        assert!(p.ends_with('…'));
     }
 }

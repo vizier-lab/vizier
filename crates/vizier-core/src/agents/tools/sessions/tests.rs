@@ -22,12 +22,8 @@ fn webui(user: &str) -> VizierChannelId {
 fn the_tools_are_offered_only_where_a_person_can_decide() {
     let offered = |channel: VizierChannelId| access::may_wake(&context(VizierSession("a".into(), channel, None)));
 
-    // A WebUI or project chat, and a scheduled run: the owner's access decides there.
+    // A WebUI chat, and a scheduled run: the owner's access decides there.
     assert!(offered(webui("ana")));
-    assert!(offered(VizierChannelId::Project(
-        "ana".into(),
-        "proj".into()
-    )));
     assert!(offered(VizierChannelId::Task(
         "daily".into(),
         crate::time::now()
@@ -99,10 +95,6 @@ fn an_address_that_names_nothing_is_refused() {
 fn a_conversation_belongs_to_its_own_person() {
     assert!(access::belongs_to_person(&webui("ana"), "ana"));
     assert!(!access::belongs_to_person(&webui("ana"), "bob"));
-    assert!(access::belongs_to_person(
-        &VizierChannelId::Project("ana".into(), "proj".into()),
-        "ana"
-    ));
     // A Discord channel has no person of its own.
     assert!(access::belongs_to_person(&VizierChannelId::DiscordChanel(42), "ana"));
 }
@@ -290,10 +282,6 @@ fn the_four_wakeable_channels_parse() {
         wakeable_channel("http__ana__vizier-webui"),
         Ok(VizierChannelId::HTTP("ana".into(), "vizier-webui".into()))
     );
-    assert_eq!(
-        wakeable_channel("project__ana__proj_abc"),
-        Ok(VizierChannelId::Project("ana".into(), "proj_abc".into()))
-    );
 }
 
 /// The machinery's own conversations are not wakeable, and the parser is the only place that
@@ -309,6 +297,7 @@ fn the_machinerys_own_conversations_are_refused() {
         ("SYSTEM", "the system's own channel"),
         ("inter_agent__[alpha,beta]", "a delegation's conversation"),
         ("workspace__old", "a Workspace's conversation"),
+        ("project__ana__proj_abc", "a project chat"),
     ] {
         match wakeable_channel(slug) {
             Ok(channel) => panic!("{slug} must not be wakeable, but it is {channel:?}"),
@@ -329,7 +318,6 @@ fn an_address_that_is_not_one_is_refused() {
         "http__ana",
         "http____vizier-webui",
         "http__ana__",
-        "project__ana",
         "discord__not-a-number",
         "telegram__not-a-number",
         "some-channel",
@@ -349,10 +337,6 @@ fn a_channel_id_containing_a_double_underscore_survives() {
         wakeable_channel("http__ana__a__b"),
         Ok(VizierChannelId::HTTP("ana".into(), "a__b".into()))
     );
-    assert_eq!(
-        wakeable_channel("project__ana__my__project"),
-        Ok(VizierChannelId::Project("ana".into(), "my__project".into()))
-    );
 }
 
 /// The reference a listing hands out is the one a wake takes.
@@ -362,7 +346,6 @@ fn a_slug_round_trips_through_the_parser() {
         VizierChannelId::DiscordChanel(42),
         VizierChannelId::TelegramChannel(-7),
         VizierChannelId::HTTP("ana".into(), "vizier-webui".into()),
-        VizierChannelId::Project("ana".into(), "proj_abc".into()),
     ] {
         let slug = channel.to_slug();
         assert_eq!(wakeable_channel(&slug), Ok(channel), "{slug}");
@@ -376,10 +359,6 @@ fn only_the_conversation_channels_have_topics() {
     assert!(has_topics(&VizierChannelId::HTTP(
         "ana".into(),
         "vizier-webui".into()
-    )));
-    assert!(has_topics(&VizierChannelId::Project(
-        "ana".into(),
-        "proj_abc".into()
     )));
     assert!(!has_topics(&VizierChannelId::DiscordChanel(42)));
     assert!(!has_topics(&VizierChannelId::TelegramChannel(-7)));
@@ -407,7 +386,6 @@ fn the_parser_and_the_wakeable_set_agree() {
         VizierChannelId::DiscordChanel(42),
         VizierChannelId::TelegramChannel(-7),
         VizierChannelId::HTTP("ana".into(), "vizier-webui".into()),
-        VizierChannelId::Project("ana".into(), "proj_abc".into()),
     ] {
         assert!(is_wakeable(&channel), "{channel:?} must be wakeable");
         assert!(wakeable_channel(&channel.to_slug()).is_ok());

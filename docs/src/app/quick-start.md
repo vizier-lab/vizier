@@ -18,7 +18,6 @@ Follow [Your First Agent](../getting-started/first-agent.md): add a provider und
 - **Closing the window keeps agents running** in the tray, so scheduled tasks and Discord/Telegram bots keep working. Quit from the tray icon to stop everything.
 - **No users to manage**: you are the only person unless you turn on web access.
 - **Notifications** arrive as operating system notifications when the window is hidden.
-- **Projects** can be created from a folder on your computer (experimental, see [Projects](../configuration/projects.md)).
 
 ## 4. Reach it from elsewhere (optional)
 

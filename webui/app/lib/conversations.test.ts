@@ -36,7 +36,7 @@ describe('times', () => {
 })
 
 describe('sidebarTime', () => {
-    it('takes an ISO string or the milliseconds a project session carries', () => {
+    it('takes an ISO string or milliseconds', () => {
         const at = new Date(2026, 9, 23, 10, 0)
         expect(sidebarTime(at.toISOString(), now)).toBe('2h')
         expect(sidebarTime(at.getTime(), now)).toBe('2h')

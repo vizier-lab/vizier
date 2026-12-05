@@ -170,9 +170,6 @@ pub struct VizierConfig {
     /// The model catalogue's lazy refresh (spec 015, data-model §10).
     #[serde(default)]
     pub catalogue: CatalogueConfig,
-    /// Language servers for project chats.
-    #[serde(default)]
-    pub lsp: LspConfig,
     /// Subagents as temporary workers.
     #[serde(default)]
     pub subagents: SubagentsConfig,
@@ -231,26 +228,6 @@ impl Default for TriggersConfig {
             monitor_min_interval_secs: 5,
             monitor_max_failures: 10,
             max_per_agent: 20,
-        }
-    }
-}
-
-/// Language servers in project chats.
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct LspConfig {
-    /// Most servers running at once, instance-wide. The least recently used one stops first.
-    #[serde(default = "default_lsp_max_servers")]
-    pub max_servers: usize,
-}
-
-fn default_lsp_max_servers() -> usize {
-    6
-}
-
-impl Default for LspConfig {
-    fn default() -> Self {
-        Self {
-            max_servers: default_lsp_max_servers(),
         }
     }
 }
@@ -448,7 +425,6 @@ impl Default for VizierConfig {
             },
             worker_threads: 4,
             catalogue: CatalogueConfig::default(),
-            lsp: LspConfig::default(),
             subagents: SubagentsConfig::default(),
             triggers: TriggersConfig::default(),
             trusted_proxies: Vec::new(),
@@ -509,16 +485,8 @@ mod memory_limits_tests {
 }
 
 #[cfg(test)]
-mod lsp_config_tests {
+mod subagents_config_tests {
     use super::*;
-
-    #[test]
-    fn a_config_without_the_section_gets_the_default() {
-        let lsp: LspConfig = serde_yaml::from_str("{}").unwrap();
-        assert_eq!(lsp.max_servers, 6);
-        let set: LspConfig = serde_yaml::from_str("max_servers: 2").unwrap();
-        assert_eq!(set.max_servers, 2);
-    }
 
     #[test]
     fn subagents_default_to_main_agent_only() {

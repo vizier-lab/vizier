@@ -9,9 +9,9 @@ import { MentionMenu, type MentionMenuItem } from "../MentionMenu/MentionMenu";
 import { Presence } from "../../lib/Motion";
 import { Tooltip } from "../Tooltip/Tooltip";
 
-/** A trigger menu the host drives while the person types after "@" (files of a project chat). */
+/** A trigger menu the host drives while the person types a mention or a "[[" link. */
 export type ComposerSuggest = {
-  /** The list's heading: "Files". */
+  /** The list's heading: "Links". */
   label: string;
   /** What was typed after the trigger, for highlighting and the empty state. */
   query: string;
@@ -19,7 +19,7 @@ export type ComposerSuggest = {
   onPick: (item: MentionMenuItem) => void;
   /** Escape: the host puts the menu away until the text changes. */
   onDismiss: () => void;
-  /** Said when nothing matches; defaults to the file wording. */
+  /** Said when nothing matches, before "Enter sends it as text". */
   emptyText?: string;
   /** The menu's footer line; defaults to the mention wording. */
   footer?: string;

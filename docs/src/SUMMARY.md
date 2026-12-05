@@ -62,7 +62,6 @@
 
 # Experimental
 
-- [Projects](./configuration/projects.md)
 - [Fleet: Bus Contract](./fleet/bus-contract.md)
 - [Fleet: Ownership and Recovery](./fleet/ownership-and-recovery.md)
 

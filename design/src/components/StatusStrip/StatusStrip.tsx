@@ -8,14 +8,14 @@ import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 
 /** What a strip item counts. */
-export type StatusStripItemId = "memory" | "work" | "subagents" | "consultations" | "files" | "changes" | "lsp";
+export type StatusStripItemId = "memory" | "work" | "subagents" | "consultations" | "files";
 
 /** The dot beside a count: running (steady), starting (pulsing), needs attention, or failed. */
 export type StatusStripDot = "live" | "pulse" | "warn" | "fail";
 
 export type StatusStripItem = {
   id: StatusStripItemId;
-  /** The glyph: memory (book), work (layers), subagents (users), files (file), changes (git branch), lsp (code). */
+  /** The glyph: memory (book), work (layers), subagents (users), files (file). */
   icon: IconName;
   /** What the count is of, for the accessible name: "recalled passages". */
   label: string;
