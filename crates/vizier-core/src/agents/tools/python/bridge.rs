@@ -400,7 +400,7 @@ mod tests {
         assert!(recorded.contains("[redacted]"));
     }
 
-    /// A tool that ends the turn, like `ui_render` or `propose_plan`.
+    /// A tool that ends the turn, like `ui_render`.
     struct Finish;
 
     #[async_trait::async_trait]
