@@ -111,7 +111,7 @@ function FirstRun({ hasProvider }: { hasProvider: boolean }) {
                     title="Create your first agent"
                     description="Give it a name, a model and the tools it may use."
                     action={
-                        can('all_agents:create') && (
+                        can('agents:create') && (
                             <Button variant={hasProvider ? 'primary' : 'secondary'} onClick={() => navigate('/?new=1')}>
                                 Create agent
                             </Button>
@@ -131,7 +131,7 @@ export default function Home() {
     const loaded = useAgents((s) => s.loaded)
     const health = useAgents((s) => s.health)
     const user = useSession((s) => s.user)
-    const canCreate = useSession((s) => s.can('all_agents:create'))
+    const canCreate = useSession((s) => s.can('agents:create'))
     const [recent, setRecent] = useState<AgentRow[] | null>(null)
     const [showAll, setShowAll] = useState(false)
     const [hasProvider, setHasProvider] = useState(false)

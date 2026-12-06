@@ -46,7 +46,7 @@ describe('MySharesPage', () => {
                 user_id: 'u1',
                 username: 'alice',
                 role_name: 'member',
-                permissions: ['owned_agents:share_conversations'],
+                permissions: ['agents:share_conversations'],
             },
         })
         const html = renderToString(<MySharesPage />)
@@ -54,14 +54,14 @@ describe('MySharesPage', () => {
         expect(html).toContain('Manage links created to share conversations')
     })
 
-    it('shows admin all-shares toggle only for users with all_agents permission', () => {
+    it('shows admin all-shares toggle only for users who manage every agent', () => {
         // Non-admin
         useSession.setState({
             user: {
                 user_id: 'u1',
                 username: 'alice',
                 role_name: 'member',
-                permissions: ['owned_agents:share_conversations'],
+                permissions: ['agents:share_conversations'],
             },
         })
         let html = renderToString(<MySharesPage />)
@@ -73,7 +73,7 @@ describe('MySharesPage', () => {
                 user_id: 'root',
                 username: 'root',
                 role_name: 'system',
-                permissions: ['all_agents:share_conversations'],
+                permissions: ['agents:manage_all', 'agents:share_conversations'],
             },
         })
         html = renderToString(<MySharesPage />)

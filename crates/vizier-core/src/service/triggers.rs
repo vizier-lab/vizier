@@ -345,7 +345,7 @@ pub async fn create(
     let mut settings = input.settings.clone().unwrap_or_else(|| Value::Object(Default::default()));
     let secret = kind.prepare(&mut settings);
     let triage = input.triage.clone().flatten();
-    if triage.as_ref().is_some_and(|t| t.model().is_some()) && !access::can_choose_model(caller) {
+    if triage.as_ref().is_some_and(|t| t.model().is_some()) && !access::can_choose_model(caller, &config) {
         return Err(ServiceError::Forbidden("You may not choose a model for triage".into()));
     }
     let trigger = Trigger {
@@ -410,7 +410,7 @@ pub async fn update(
     if let Some(Some(triage)) = &new_triage
         && triage.model() != trigger.triage.as_ref().and_then(|t| t.model())
         && triage.model().is_some()
-        && !access::can_choose_model(caller)
+        && !access::can_choose_model(caller, &config)
     {
         return Err(ServiceError::Forbidden("You may not choose a model for triage".into()));
     }
@@ -526,7 +526,7 @@ pub async fn approve(
         return Err(ServiceError::Forbidden("You may not open public webhooks on this agent".into()));
     }
     if let Some((provider, model)) = triage_model {
-        if !access::can_choose_model(caller) {
+        if !access::can_choose_model(caller, &config) {
             return Err(ServiceError::Forbidden("You may not choose a model for triage".into()));
         }
         let Some(triage) = trigger.triage.as_mut() else {

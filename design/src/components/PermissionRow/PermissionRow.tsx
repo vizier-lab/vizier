@@ -4,7 +4,7 @@ import { Checkbox } from "../Checkbox/Checkbox";
 
 export type PermissionRowProps = {
   label: ReactNode;
-  /** "all_agents:create". */
+  /** "agents:create". */
   permission: string;
   granted: boolean;
   onGrantedChange: (granted: boolean) => void;
@@ -25,13 +25,21 @@ export function PermissionRow({ label, permission, granted, onGrantedChange, dis
   );
 }
 
-export type PermissionGroupProps = { title: ReactNode; children: ReactNode } & HTMLAttributes<HTMLFieldSetElement>;
+export type PermissionGroupProps = {
+  title: ReactNode;
+  /** One short line beside the title: what the group is for. */
+  description?: ReactNode;
+  children: ReactNode;
+} & HTMLAttributes<HTMLFieldSetElement>;
 
 /** A heading over a group of PermissionRows. */
-export function PermissionGroup({ title, children, className, ...rest }: PermissionGroupProps) {
+export function PermissionGroup({ title, description, children, className, ...rest }: PermissionGroupProps) {
   return (
     <fieldset className={cx("flex flex-col gap-2 border-0 p-0", className)} {...rest}>
-      <legend className="pb-6 type-ui-strong text-fg">{title}</legend>
+      <legend className="flex w-full items-baseline justify-between gap-12 pb-6">
+        <span className="type-ui-strong text-fg">{title}</span>
+        {description && <span className="type-small text-muted">{description}</span>}
+      </legend>
       {children}
     </fieldset>
   );

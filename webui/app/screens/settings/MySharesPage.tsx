@@ -89,7 +89,7 @@ export function ShareRow({ item, all, onCopy, onDownload, onRevoke }: RowProps) 
 
 export function MySharesPage() {
     const can = useSession((s) => s.can)
-    const isAdmin = can('all_agents:share_conversations')
+    const isAdmin = can('agents:manage_all') && can('agents:share_conversations')
     const [all, setAll] = useState(false)
     const [shares, setShares] = useState<ShareListItem[]>([])
     const [loading, setLoading] = useState(true)

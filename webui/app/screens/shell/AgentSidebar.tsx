@@ -12,7 +12,7 @@ import { nanoid } from 'nanoid'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { agentState } from '../../api/endpoints/agents'
-import { canManageSecrets, canViewArtifacts, canViewTriggers } from '../../lib/access'
+import { LEVEL_DESCRIPTION, LEVEL_LABEL, canViewTriggers, hiddenEssentialPages, hiddenMenuPages } from '../../lib/access'
 import { assetSrc } from '../../lib/fileUrls'
 import { relativeTime } from '../../lib/format'
 import { withNewAgent } from '../agents/NewAgentDialog'
@@ -32,7 +32,7 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
     const navigate = useNavigate()
     const { pathname } = useLocation()
     const [search] = useSearchParams()
-    const { can, canEditAgent } = useSession()
+    const { can } = useSession()
     const { agents, health } = useAgents()
     const [query, setQuery] = useState('')
     const [switching, setSwitching] = useState(false)
@@ -77,6 +77,8 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
                                 imageSrc={assetSrc(agent?.avatar_url)}
                                 name={agent?.name ?? agentId}
                                 state={state}
+                                level={agent?.access ? (LEVEL_LABEL[agent.access.level] ?? undefined) : undefined}
+                                levelDescription={agent?.access ? LEVEL_DESCRIPTION[agent.access.level] : undefined}
                                 active={!!page && !ESSENTIAL.has(page) && page !== 'chat'}
                                 detail={
                                     health[agentId]?.next_retry_at
@@ -86,8 +88,7 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
                             />
                         }
                         active={page && !ESSENTIAL.has(page) && page !== 'chat' ? (page as MenuPage) : undefined}
-                        hiddenPages={agent && canManageSecrets(agent) ? undefined : ['secrets']}
-                        disabledPages={agent && !canEditAgent(agent) ? ['config'] : undefined}
+                        hiddenPages={hiddenMenuPages(agent)}
                         onSelect={(p) => navigate(`/${agentId}${PAGE_PATH[p]}`)}
                     />
                     {/* Out of the flow: it only anchors the agent list under the card. */}
@@ -112,7 +113,7 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
                         )}
                         onSelect={(a) => navigate(`/${a.agent_id}/chat`)}
                         footer={
-                            can('all_agents:create') ? (
+                            can('agents:create') ? (
                                 <PickerAction
                                     icon="plus"
                                     onClick={() => {
@@ -129,10 +130,7 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
                 </div>
             }
             active={page && ESSENTIAL.has(page) ? (page as EssentialPage) : undefined}
-            hiddenPages={[
-                ...(agent && canViewArtifacts(agent) ? [] : (['artifacts'] as const)),
-                ...(seesTriggers ? [] : (['triggers'] as const)),
-            ]}
+            hiddenPages={hiddenEssentialPages(agent)}
             counts={seesTriggers && waiting ? { triggers: { value: waiting, label: `${waiting} need you` } } : undefined}
             hrefFor={(p) => `/${agentId}${PAGE_PATH[p]}`}
             onNew={newConversation}

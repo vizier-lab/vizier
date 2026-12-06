@@ -56,10 +56,10 @@ async fn env() -> Env {
 
     let system = storage.create_role("system", vec![], true).await.unwrap();
     let owner_role = storage
-        .create_role("owner", vec!["owned_agents:view".into(), "owned_agents:view_artifacts".into()], false)
+        .create_role("owner", vec![], false)
         .await
         .unwrap();
-    let viewer_role = storage.create_role("viewer", vec!["all_agents:view".into()], false).await.unwrap();
+    let viewer_role = storage.create_role("viewer", vec![], false).await.unwrap();
     let plain = storage.create_role("plain", vec![], false).await.unwrap();
 
     let mut tokens = vec![];
@@ -70,7 +70,10 @@ async fn env() -> Env {
         users.push(user.user_id);
     }
     let alice_id = users[0].clone();
-    storage.create_agent("agent-a", &agent("A", &alice_id)).await.unwrap();
+    // `viewer` is a Chat sharee: sees the agent, not its artifacts.
+    let mut config = agent("A", &alice_id);
+    config.shared_to = vec![vizier_core::schema::Share::new(users[1].clone(), vizier_core::schema::Preset::Chat)];
+    storage.create_agent("agent-a", &config).await.unwrap();
 
     // Artifact, through the storage the promote path uses.
     let now = Local::now().with_nanosecond(0).unwrap();
@@ -229,7 +232,7 @@ async fn artifact_names_respect_artifact_view_permission() {
     let env = env().await;
     seed_task(&env).await;
 
-    // `viewer` sees the agent but has no artifact permission: empty artifacts, rest intact.
+    // `viewer` sees the agent but has no artifact grant: empty artifacts, rest intact.
     let reply = send(&env, "GET", "/api/v1/agents/agent-a/link-targets", &env.viewer, None).await;
     assert_eq!(reply.status, 200, "{}", reply.body);
     let targets = data(&reply);

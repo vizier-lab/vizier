@@ -79,7 +79,7 @@ pub struct ResolveRequest {
 
 /// The agent must exist and the caller must be permitted to view it — the same gate as
 /// every other agent read route (`service::tasks::view_agent` shape), applied once.
-async fn require_view(s: &Services, who: &Principal, agent_id: &str) -> Result<(), ServiceError> {
+async fn require_view(s: &Services, who: &Principal, agent_id: &str) -> Result<crate::schema::AgentConfig, ServiceError> {
     let config = match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) => config,
         Ok(None) => return Err(ServiceError::NotFound(format!("agent {agent_id} not found"))),
@@ -88,7 +88,20 @@ async fn require_view(s: &Services, who: &Principal, agent_id: &str) -> Result<(
     if !crate::access::can_view_agent(who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
-    Ok(())
+    Ok(config)
+}
+
+/// Which kinds the caller may read beyond the agent itself; the others come back empty.
+struct Readable {
+    memory: bool,
+    tasks: bool,
+}
+
+impl Readable {
+    fn of(who: &Principal, config: &crate::schema::AgentConfig) -> Self {
+        use crate::access::{AgentAction, allows};
+        Self { memory: allows(who, config, AgentAction::ReadMemory), tasks: allows(who, config, AgentAction::ReadTasks) }
+    }
 }
 
 type ArtifactNames = (Vec<String>, bool);
@@ -121,7 +134,8 @@ fn contains(haystack: &str, needle: &str) -> bool {
 /// The bounded index (no parameters). Every response stays small however many entities
 /// the agent accumulates; `truncated` says which kinds were cut.
 pub async fn index(s: &Services, who: &Principal, agent_id: &str) -> Result<LinkTargets, ServiceError> {
-    require_view(s, who, agent_id).await?;
+    let config = require_view(s, who, agent_id).await?;
+    let readable = Readable::of(who, &config);
 
     let (artifact_names, artifacts_truncated) = artifacts_of(s, who, agent_id, None, ARTIFACT_CAP).await?;
     let functions = s
@@ -133,46 +147,59 @@ pub async fn index(s: &Services, who: &Principal, agent_id: &str) -> Result<Link
         .into_iter()
         .map(|tool| tool.name)
         .collect();
-    let tasks = s
-        .deps()
-        .storage
-        .get_task_list(Some(agent_id.to_string()), None)
-        .await
-        .map_err(|e| ServiceError::Internal(e.to_string()))?
-        .into_iter()
-        .map(|task| TaskTarget { slug: task.slug, title: task.title })
-        .collect();
-    let skills = skills::list_agent(s, who, agent_id, true)
-        .await?
-        .into_iter()
-        .map(|skill| SkillTarget { slug: skill.name, scope: skill.scope.to_string() })
-        .collect();
-    let bundles = s
-        .deps()
-        .storage
-        .list_bundles(agent_id.to_string())
-        .await
-        .map_err(|e| ServiceError::Internal(e.to_string()))?
-        .into_iter()
-        .map(|bundle| bundle.name)
-        .collect();
+    let tasks = if readable.tasks {
+        s.deps()
+            .storage
+            .get_task_list(Some(agent_id.to_string()), None)
+            .await
+            .map_err(|e| ServiceError::Internal(e.to_string()))?
+            .into_iter()
+            .map(|task| TaskTarget { slug: task.slug, title: task.title })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let skills = if readable.memory {
+        skills::list_agent(s, who, agent_id, true)
+            .await?
+            .into_iter()
+            .map(|skill| SkillTarget { slug: skill.name, scope: skill.scope.to_string() })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let bundles = if readable.memory {
+        s.deps()
+            .storage
+            .list_bundles(agent_id.to_string())
+            .await
+            .map_err(|e| ServiceError::Internal(e.to_string()))?
+            .into_iter()
+            .map(|bundle| bundle.name)
+            .collect()
+    } else {
+        Vec::new()
+    };
     // Names-only reads at the storage layer: they must not depend on a running agent host
     // (the memory-op service travels the bus), and the list's own default order is
     // `updated_at` desc, so the cap keeps the latest documents.
-    let docs_page = s
-        .deps()
-        .storage
-        .get_filtered_memories(MemoryQueryParams {
-            agent_id: agent_id.to_string(),
-            bundle: None,
-            tags: None,
-            offset: 0,
-            limit: DOC_CAP,
-            sort_by: None,
-            sort_order: None,
-        })
-        .await
-        .map_err(|e| ServiceError::Internal(e.to_string()))?;
+    let docs_page = if readable.memory {
+        s.deps()
+            .storage
+            .get_filtered_memories(MemoryQueryParams {
+                agent_id: agent_id.to_string(),
+                bundle: None,
+                tags: None,
+                offset: 0,
+                limit: DOC_CAP,
+                sort_by: None,
+                sort_order: None,
+            })
+            .await
+            .map_err(|e| ServiceError::Internal(e.to_string()))?
+    } else {
+        crate::schema::PaginatedMemory { memories: Vec::new(), total: 0, offset: 0, limit: DOC_CAP }
+    };
     let docs_truncated = docs_page.total > docs_page.memories.len();
 
     let mut truncated = BTreeMap::new();
@@ -206,7 +233,8 @@ pub async fn search(
     q: &str,
     limit: usize,
 ) -> Result<LinkTargets, ServiceError> {
-    require_view(s, who, agent_id).await?;
+    let config = require_view(s, who, agent_id).await?;
+    let readable = Readable::of(who, &config);
     let limit = limit.clamp(1, SEARCH_LIMIT);
     let empty = LinkTargets {
         artifacts: Vec::new(),
@@ -218,6 +246,8 @@ pub async fn search(
     };
 
     match kind {
+        "task" if !readable.tasks => Ok(empty),
+        "skill" | "memory" if !readable.memory => Ok(empty),
         "artifact" => {
             let (names, _) = artifacts_of(s, who, agent_id, Some(q.to_string()), limit).await?;
             Ok(LinkTargets { artifacts: names, ..empty })

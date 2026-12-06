@@ -66,7 +66,7 @@ export function NewAgentDialog() {
     const [params, setParams] = useSearchParams()
     const open = newAgentOpen(params)
     const mobile = useMobile()
-    const canShell = useCan(PERMISSIONS.shellConfig)
+    const canShell = useCan(PERMISSIONS.shell)
 
     const [form, setForm] = useState<AgentForm>(emptyForm)
     const [idEdited, setIdEdited] = useState(false)

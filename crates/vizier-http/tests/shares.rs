@@ -58,12 +58,12 @@ async fn env() -> Env {
     let sharer = storage
         .create_role(
             "sharer",
-            vec!["owned_agents:view".into(), "owned_agents:share_conversations".into()],
+            vec!["agents:share_conversations".into()],
             false,
         )
         .await
         .unwrap();
-    let plain = storage.create_role("plain", vec!["owned_agents:view".into()], false).await.unwrap();
+    let plain = storage.create_role("plain", vec![], false).await.unwrap();
     let mut tokens = vec![];
     let mut ids = vec![];
     for (name, role) in [("alice", &sharer), ("bob", &plain), ("root", &system)] {

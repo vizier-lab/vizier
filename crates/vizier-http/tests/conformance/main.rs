@@ -13,7 +13,7 @@ use tower::ServiceExt;
 use vizier_core::{
     config::VizierConfig,
     runtime::{RuntimeOptions, VizierRuntime},
-    schema::AgentConfig,
+    schema::{AgentConfig, Preset, Share},
     storage::{agent::AgentStorage, user::UserStorage},
 };
 use vizier_http::{auth::AuthService, embedded::Dispatcher};
@@ -96,7 +96,7 @@ async fn desktop_dispatch_matches_the_network_router() {
     let owner_role = storage
         .create_role(
             "owner",
-            vec!["owned_agents:view".into(), "owned_agents:edit".into(), "owned_agents:core".into()],
+            vec![],
             false,
         )
         .await
@@ -104,12 +104,24 @@ async fn desktop_dispatch_matches_the_network_router() {
     let none_role = storage.create_role("none", vec![], false).await.unwrap();
 
     let mut people = vec![];
-    for (name, role, label) in [("root", &system, "system"), ("olive", &owner_role, "owner"), ("nobody", &none_role, "none")] {
+    // `chester` and `fiona` hold no permissions: they reach `agent-a` only through its shares.
+    for (name, role, label) in [
+        ("root", &system, "system"),
+        ("olive", &owner_role, "owner"),
+        ("nobody", &none_role, "none"),
+        ("chester", &none_role, "chat"),
+        ("fiona", &none_role, "full"),
+    ] {
         let user = storage.create_user(name, "", &role.role_id).await.unwrap();
         let jwt = auth.generate_token(&user.user_id, name, role.permissions.clone()).unwrap();
         people.push(Person { id: user.user_id, jwt, label });
     }
-    storage.create_agent("agent-a", &agent("A", &people[1].id)).await.unwrap();
+    let mut shared = agent("A", &people[1].id);
+    shared.shared_to = vec![
+        Share::new(people[3].id.clone(), Preset::Chat),
+        Share::new(people[4].id.clone(), Preset::Full),
+    ];
+    storage.create_agent("agent-a", &shared).await.unwrap();
     storage.create_agent("agent-b", &agent("B", &people[0].id)).await.unwrap();
 
     let record = std::env::var("CONFORMANCE_RECORD").is_ok();

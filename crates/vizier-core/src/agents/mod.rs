@@ -624,7 +624,7 @@ impl AgentHost {
             avatar_url: config.avatar_url.clone(),
             owner_username,
             owner_id: config.owner_id.clone(),
-            shared_to: config.shared_to.clone(),
+            shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(),
         }
     }
 

@@ -46,18 +46,19 @@ async fn env() -> Env {
         .create_role(
             "manager",
             vec![
-                "owned_agents:view".into(),
-                "owned_agents:manage_triggers".into(),
-                "owned_agents:public_webhooks".into(),
+                "agents:public_webhooks".into(),
             ],
             false,
         )
         .await
         .unwrap();
-    let viewer = storage.create_role("viewer", vec!["all_agents:view".into()], false).await.unwrap();
+    let viewer = storage.create_role("viewer", vec![], false).await.unwrap();
     let alice = storage.create_user("alice", "", &manager.role_id).await.unwrap();
     let bob = storage.create_user("bob", "", &viewer.role_id).await.unwrap();
-    storage.create_agent("agent-a", &agent(&alice.user_id)).await.unwrap();
+    // bob is a Chat sharee: he sees the agent and none of its triggers.
+    let mut config = agent(&alice.user_id);
+    config.shared_to = vec![vizier_core::schema::Share::new(bob.user_id.clone(), vizier_core::schema::Preset::Chat)];
+    storage.create_agent("agent-a", &config).await.unwrap();
     let token = |user: &vizier_core::storage::user::User, perms: Vec<String>| {
         auth.generate_token(&user.user_id, &user.username, perms).unwrap()
     };

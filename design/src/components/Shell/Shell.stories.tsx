@@ -161,3 +161,19 @@ export const CreateDialog: Story = {
     await expect(dialog).toHaveTextContent("New app");
   },
 };
+
+/** The agent card of someone else's agent: the person's level beside its name, explained on hover. */
+export const SharedAgentCard: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <div className="w-260 p-16">
+      <SidebarAgent
+        agentId="atlas"
+        name="Atlas"
+        state="running"
+        level="Collaborator"
+        levelDescription="You can chat and read its memory, files and tasks."
+      />
+    </div>
+  ),
+};

@@ -43,7 +43,7 @@ pub async fn may_drive(storage: &VizierStorage, owner_user_id: &str, agent_id: &
         return false;
     };
     match storage.get_agent(agent_id).await {
-        Ok(Some(config)) => owner.caller().views(&config),
+        Ok(Some(config)) => owner.caller().allows(&config, crate::access::AgentAction::Chat),
         _ => false,
     }
 }

@@ -6,7 +6,7 @@ import {
     approveTrigger, deleteTrigger, getTrigger, replaceTriggerSecret, testTrigger, updateTrigger,
     type CheckOutcome, type Trigger, type TriggerKind,
 } from '../api/endpoints/triggers'
-import { canManageTriggers, canPublishWebhooks } from '../lib/access'
+import { canManageTriggers, canPublishWebhooks, useAgentAllows } from '../lib/access'
 import { absoluteTime, relativeTime } from '../lib/format'
 import { highlightCode } from '../lib/highlight'
 import { useCarry, useReturnTo } from '../lib/returnTo'
@@ -266,7 +266,7 @@ type Act = (name: string, failed: string, work: () => Promise<void>) => Promise<
 
 /** Approve, choosing the triage model first where the trigger has triage. */
 function ApproveButton({ trigger, locked, needsModel, busy, act, onSecret }: { trigger: Trigger; locked: boolean; needsModel: boolean; busy: boolean; act: Act; onSecret: (s: string | null) => void }) {
-    const choosesModel = useSession((s) => s.user?.permissions.includes('model_override') ?? false)
+    const choosesModel = useAgentAllows(trigger.agent_id, 'override_model')
     const [choosing, setChoosing] = useState(false)
     const [model, setModel] = useState({ provider: '', model: '' })
     const approve = (chosen?: [string, string]) =>

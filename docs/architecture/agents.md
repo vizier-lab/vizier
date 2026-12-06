@@ -20,6 +20,10 @@
 - **Side chats** (`specs/033-btw-side-chat/`): `/btw` is `VizierRequestContent::Btw(SideChat { question, turns })`, always `transient`, built only by `channels/side_chat.rs::ask` (validates 4,000 characters per question and 32,000 per side chat, takes a hit on `deps.side_chat_limits`, 5 per 60 s per platform identity, then awaits the first reply under `prompt_timeout`). `agent_process` routes it to `run_btw` beside `checkpoint`/`lobotomy`, never to `chat` or `handle_request`, and `records_session_activity` (false only for side chats) skips the `refresh_session_detail` spawn and both `update_thinking_state` calls. **That gate is the no-trace guarantee**, pinned by `btw_tests`: a new per-request write in `agent_process` must be gated on it. `VizierAgent::side_chat` rebuilds a host turn's prompt prefix (system prompts, checkpoint handover, history since the checkpoint) plus the aside's turns and makes one tool-less `complete_until`; a tool call is dropped, and `SIDE_CHAT_NO_TOOLS` answers when no text is left. It saves nothing and returns no `history_uid`, so usage is the only trace. HTTP is `POST /agents/{id}/btw`. Discord and Telegram keep live asides in `SideChats<P>` (memory only) and share `classify_reply`; each reader recognises replies to an aside's messages at the very top of its message handler, before `/abort`, attachments and `Chat`/`SilentRead`. Discord asides are public (`SIDE_CHAT_MARKER` on every chunk, forgotten after 5 min idle, the messages stay); Telegram deletes them after 2 min through the content-free ledger `side_chat_pending__{agent_id}` in `state` (`telegram/side_chat_ledger.rs`: ids and a deadline only; a 15 s tick deletes what is due, so a restart still deletes).
 - `skill/` — reusable agent behaviors, separate from the top-level `skill/` module (skill *packages*, install/registry).
 
+## Who may do what (`crates/vizier-core/src/access.rs`)
+
+Every per-agent decision is one call, `access::may(caller, agent, AgentAction)`, from three inputs: the caller's **role**, whether they **own** the agent, and their **share** of it (`schema/share.rs`: `Share { user_id, grants }`, stored in `AgentConfig.shared_to`). The order is fixed: a system role passes; a missing role **feature limit** (`agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`) refuses, owners included; the owner or `agents:manage_all` passes; `agents:view_all` passes the reads (chat, memory, artifacts, tasks, config); otherwise the action's share grant decides, and an action with no grant (edit config, delete, sharing, secrets, integrations, functions, public webhooks, shell) is owner-only. The three tables on `AgentAction` (`grant`, `feature_limit`, `is_view_all_read`) are the whole rule, and `every_action_for_every_person_matches_the_tables` pins it. Domain modules (`artifacts/access.rs`, `triggers/access.rs`, …) are thin wrappers over `allows`; never check a permission string for a per-agent action. A refusal names what is missing (`Denied` → `ServiceError::Forbidden`), and `access_of` gives each agent response its `access: { level, actions }`, which the WebUI reads instead of re-deriving the rule. Roles hold install-wide permissions only (`storage/user.rs::AVAILABLE_PERMISSIONS`); retired names are rewritten once at startup (`migrate_role_permissions`) and refused on save with their replacement.
+
 ## Artifacts and session files (`crates/vizier-core/src/artifacts/`, `crates/vizier-core/src/session_files/`)
 
 Files come in two tiers. **Session files** are transient conversation uploads under
@@ -38,9 +42,9 @@ metadata/events/references in SQLite (`ArtifactStorage`).
   reference count is zero (`json_extract`). **No automatic GC or retention.**
 - Deletion is reference-only both ways: deleting a conversation/memory keeps the artifact;
   deleting an artifact keeps message/memory bodies (messages read `available: false`).
-- Four permissions: `all_agents`/`owned_agents` × `view_artifacts`/`manage_artifacts`
-  (`crates/vizier-core/src/artifacts/access.rs`; `manage` implies `view`, system bypasses). Reads use view,
-  promote/delete use manage.
+- Reads need `AgentAction::ReadArtifacts`, promote/delete need `ManageArtifacts`
+  (`crates/vizier-core/src/artifacts/access.rs` wraps `access::allows`): owners and `agents:manage_all`
+  have both, `agents:view_all` reads, a sharee needs `artifacts:read` / `artifacts:manage`.
 - `artifact_reference` is a derived index written with history saves — never scan history JSON at
   gallery read time.
 - Memory has **no** attachments (removed with spec 066): a memory cites an artifact with an

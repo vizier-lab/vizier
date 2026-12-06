@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { setToken, getToken, setUnauthorizedHandler, redirectToLogin } from '../api/client'
 import { transport, transportReady, type DesktopState } from '../api/transport'
 import { currentUser, login as apiLogin, type CurrentUser } from '../api/endpoints/auth'
-import type { Agent } from '../api/endpoints/agents'
 
 type SessionStore = {
     token: string | null
@@ -12,7 +11,6 @@ type SessionStore = {
     load: () => Promise<void>
     signOut: () => void
     can: (permission: string) => boolean
-    canEditAgent: (agent: Pick<Agent, 'owner_id'>) => boolean
 }
 
 export const useSession = create<SessionStore>()((set, get) => ({
@@ -63,13 +61,6 @@ export const useSession = create<SessionStore>()((set, get) => ({
     },
 
     can: (permission) => !!get().user?.permissions.includes(permission),
-
-    canEditAgent: (agent) => {
-        const { user, can } = get()
-        if (!user) return false
-        // Mirrors the server's `user_can_edit_agent`: an owner may always edit their own agent.
-        return can('all_agents:edit') || agent.owner_id === user.user_id
-    },
 }))
 
 setUnauthorizedHandler(() => {

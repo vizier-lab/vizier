@@ -1,4 +1,4 @@
-import { Button, Dialog, KeywordInput, MarkdownEditor, Notice, TextField, UnsavedIndicator } from '@vizier/design'
+import { Button, Dialog, EmptyState, KeywordInput, MarkdownEditor, Notice, TextField, UnsavedIndicator } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -8,6 +8,8 @@ import { slugOf } from '../lib/tasks'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { clearDraft, pendingDraft, saveDraft } from '../stores/drafts'
 import { toast } from '../stores/toasts'
+import { useAgentAllows } from '../lib/access'
+import { useAgents } from '../stores/agents'
 
 type Form = { description: string; keywords: string[]; content: string }
 
@@ -19,7 +21,22 @@ const BLANK: Form = {
 
 const same = (a: Form, b: Form) => a.description === b.description && a.content === b.content && a.keywords.join('\u0000') === b.keywords.join('\u0000')
 
+/** The editor, or a refusal for someone who may only read; the server refuses a save either way. */
 export default function SkillEdit() {
+    const { agentId = '' } = useParams()
+    const known = useAgents((s) => s.agents.some((a) => a.agent_id === agentId))
+    const writes = useAgentAllows(agentId, 'write_memory')
+    if (known && !writes) {
+        return (
+            <PageFrame title="Skill">
+                <EmptyState kind="error" title="You may not change skills" message="Ask the agent’s owner, or for Full access." />
+            </PageFrame>
+        )
+    }
+    return <SkillEditForm />
+}
+
+function SkillEditForm() {
     const { agentId = '', slug = '' } = useParams()
     const [params] = useSearchParams()
     const navigate = useNavigate()

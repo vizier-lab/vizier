@@ -16,7 +16,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    access::can_view_agent,
+    access::AgentAction,
     auth::Principal,
     schema::{
         CORE_BUNDLE, CoreRevision, MemoryOpRequest, MemoryOpResponse, MemoryRevision,
@@ -98,15 +98,14 @@ async fn require_viewable_agent(
     s: &Services,
     who: &Principal,
     agent_id: &str,
+    action: AgentAction,
 ) -> Result<(), ServiceError> {
     let config = match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) => config,
         Ok(None) => return Err(ServiceError::NotFound(format!("agent {agent_id} not found"))),
         Err(e) => return Err(ServiceError::Internal(e.to_string())),
     };
-    if !can_view_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
+    crate::access::may(who, &config, action)?;
     Ok(())
 }
 
@@ -175,7 +174,7 @@ pub async fn get(
     who: &Principal,
     agent_id: &str,
 ) -> Result<CoreContentResponse, ServiceError> {
-    require_viewable_agent(s, who, agent_id).await?;
+    require_viewable_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
 
     let seq = latest_seq(s, agent_id).await;
     Ok(CoreContentResponse {
@@ -191,7 +190,7 @@ pub async fn update(
     agent_id: &str,
     body: UpdateCoreRequest,
 ) -> Result<serde_json::Value, ServiceError> {
-    require_viewable_agent(s, who, agent_id).await?;
+    require_viewable_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
 
     if let Some(base) = body.base_seq
         && let Some(latest) = latest_seq(s, agent_id).await
@@ -242,7 +241,7 @@ pub async fn history(
     agent_id: &str,
     q: CoreHistoryQuery,
 ) -> Result<CoreHistoryResponse, ServiceError> {
-    require_viewable_agent(s, who, agent_id).await?;
+    require_viewable_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     let (bundle, path) = address();
 
     if let Some(seq) = q.seq {
@@ -328,7 +327,7 @@ pub async fn rollback(
     agent_id: &str,
     body: RollbackRequest,
 ) -> Result<RollbackResponse, ServiceError> {
-    require_viewable_agent(s, who, agent_id).await?;
+    require_viewable_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
     let (bundle, path) = address();
 
     match memory::op(

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ServiceError, Services};
 use crate::{
-    access::can_view_agent,
+    access::AgentAction,
     auth::Principal,
     schema::{
         Requester, SessionHistory, Task, TaskRun, TaskRunState, TaskSchedule, VizierChannelId, VizierSession,
@@ -198,16 +198,14 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
 }
 
 /// The agent must exist and the caller must be permitted to view it.
-async fn view_agent(s: &Services, who: &Principal, agent_id: &str) -> Result<(), ServiceError> {
+async fn view_agent(s: &Services, who: &Principal, agent_id: &str, action: AgentAction) -> Result<(), ServiceError> {
     let config = match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) => config,
         Ok(None) => return Err(ServiceError::NotFound(format!("agent {agent_id} not found"))),
         Err(e) => return Err(internal(e)),
     };
 
-    if !can_view_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
+    crate::access::may(who, &config, action)?;
     Ok(())
 }
 
@@ -254,7 +252,7 @@ pub async fn list(
     agent_id: &str,
     is_active: Option<bool>,
 ) -> Result<Vec<TaskResponse>, ServiceError> {
-    view_agent(s, who, agent_id).await?;
+    view_agent(s, who, agent_id, AgentAction::ReadTasks).await?;
 
     let tasks = s
         .deps()
@@ -275,7 +273,7 @@ pub async fn list(
 }
 
 pub async fn get(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<TaskResponse, ServiceError> {
-    view_agent(s, who, agent_id).await?;
+    view_agent(s, who, agent_id, AgentAction::ReadTasks).await?;
 
     let tasks = s
         .deps()
@@ -317,7 +315,7 @@ pub async fn create(
     agent_id: &str,
     body: CreateTaskRequest,
 ) -> Result<TaskResponse, ServiceError> {
-    view_agent(s, who, agent_id).await?;
+    view_agent(s, who, agent_id, AgentAction::ManageTasks).await?;
 
     if let Err(err) = validate_schedule(&body.schedule) {
         return Err(ServiceError::invalid(err));
@@ -335,7 +333,7 @@ pub async fn update(
     slug: &str,
     body: CreateTaskRequest,
 ) -> Result<TaskResponse, ServiceError> {
-    view_agent(s, who, agent_id).await?;
+    view_agent(s, who, agent_id, AgentAction::ManageTasks).await?;
 
     if let Err(err) = validate_schedule(&body.schedule) {
         return Err(ServiceError::invalid(err));
@@ -357,7 +355,7 @@ pub async fn update(
 }
 
 pub async fn delete(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<String, ServiceError> {
-    view_agent(s, who, agent_id).await?;
+    view_agent(s, who, agent_id, AgentAction::ManageTasks).await?;
 
     s.deps()
         .storage
@@ -371,7 +369,7 @@ pub async fn delete(s: &Services, who: &Principal, agent_id: &str, slug: &str) -
 /// be permitted to view it, and the task must exist. Sharing it keeps the permission check
 /// from being something either route could be written without.
 async fn authorize_task(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<(), ServiceError> {
-    view_agent(s, who, agent_id).await?;
+    view_agent(s, who, agent_id, AgentAction::ReadTasks).await?;
 
     match s.deps().storage.get_task(agent_id.to_string(), slug.to_string()).await {
         Ok(Some(_)) => Ok(()),

@@ -1,98 +1,116 @@
+import type { AgentDetailsPage, EssentialPage, MenuPage } from '@vizier/design'
+import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
 
+/** Install-wide role permissions the WebUI asks about. Per-agent rights come from `agent.access`. */
 export const PERMISSIONS = {
     providers: 'settings:providers',
     users: 'users:manage',
     roles: 'roles:manage',
-    createAgent: 'all_agents:create',
-    shellConfig: 'agents:shell_config',
+    createAgent: 'agents:create',
+    shell: 'agents:shell',
 } as const
 
-/** Whether the current person may manage integrations on `agent`. */
-export function canManageIntegrations(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:integrations:manage') ||
-        (can('owned_agents:integrations:manage') && agent.owner_id === user.user_id)
-    )
+/** One thing a person may do on an agent, as the server names it (`AgentAction`). */
+export type AgentAction =
+    | 'chat'
+    | 'read_memory'
+    | 'write_memory'
+    | 'read_artifacts'
+    | 'manage_artifacts'
+    | 'read_tasks'
+    | 'manage_tasks'
+    | 'open_public_webhook'
+    | 'read_platform_chats'
+    | 'share_conversation'
+    | 'override_model'
+    | 'view_config'
+    | 'edit_config'
+    | 'delete'
+    | 'manage_sharing'
+    | 'secrets'
+    | 'integrations'
+    | 'functions'
+    | 'shell'
+
+/** `owner`, `admin`, `viewer`, a share preset (`chat`, `collaborator`, `full`) or `custom`. */
+export type AccessLevel = 'owner' | 'admin' | 'viewer' | 'chat' | 'collaborator' | 'full' | 'custom'
+
+/** The caller's access to one agent, computed by the server on every agent response. */
+export type AgentAccess = { level: AccessLevel; actions: AgentAction[] }
+
+type WithAccess = { access?: AgentAccess | null } | undefined | null
+
+/** Whether the server allows `action` on `agent` for the current person. Hiding is UX only: the
+ * server refuses a direct request either way. An agent read without `access` allows nothing. */
+export function allows(agent: WithAccess, action: AgentAction): boolean {
+    return !!agent?.access?.actions.includes(action)
 }
 
-/** Whether the current person may manage the secrets of `agent`. Mirrors the server rule. */
-export function canManageSecrets(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:secret') ||
-        (can('owned_agents:secret') && agent.owner_id === user.user_id)
-    )
+export const canManageIntegrations = (agent: WithAccess) => allows(agent, 'integrations')
+export const canManageSecrets = (agent: WithAccess) => allows(agent, 'secrets')
+export const canManageFunctions = (agent: WithAccess) => allows(agent, 'functions')
+export const canViewArtifacts = (agent: WithAccess) => allows(agent, 'read_artifacts')
+export const canManageArtifacts = (agent: WithAccess) => allows(agent, 'manage_artifacts')
+export const canViewTriggers = (agent: WithAccess) => allows(agent, 'read_tasks')
+export const canManageTriggers = (agent: WithAccess) => allows(agent, 'manage_tasks')
+export const canPublishWebhooks = (agent: WithAccess) => allows(agent, 'manage_tasks') && allows(agent, 'open_public_webhook')
+export const canShareConversations = (agent: WithAccess) => allows(agent, 'share_conversation')
+export const canEditAgent = (agent: WithAccess) => allows(agent, 'edit_config')
+export const canReadMemory = (agent: WithAccess) => allows(agent, 'read_memory')
+export const canWriteMemory = (agent: WithAccess) => allows(agent, 'write_memory')
+export const canReadTasks = (agent: WithAccess) => allows(agent, 'read_tasks')
+export const canManageTasks = (agent: WithAccess) => allows(agent, 'manage_tasks')
+
+/** The agent's essential pages (its column) the person's access doesn't cover. */
+export function hiddenEssentialPages(agent: WithAccess): EssentialPage[] {
+    const hidden: EssentialPage[] = []
+    if (!canReadMemory(agent)) hidden.push('memory', 'skills', 'dreams')
+    if (!canViewArtifacts(agent)) hidden.push('artifacts')
+    if (!canReadTasks(agent)) hidden.push('tasks', 'triggers')
+    if (!canManageFunctions(agent)) hidden.push('functions')
+    return hidden
 }
 
-/** Whether the current person may edit, switch off, roll back or delete `agent`'s functions and
- * rename their categories. Mirrors `custom_tools/access.rs`; seeing them needs only the agent. */
-export function canManageFunctions(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:manage_functions') ||
-        (can('owned_agents:manage_functions') && agent.owner_id === user.user_id)
-    )
+/** The agent menu's pages the person's access doesn't cover. */
+export function hiddenMenuPages(agent: WithAccess): MenuPage[] {
+    const hidden: MenuPage[] = []
+    if (!canManageIntegrations(agent)) hidden.push('channels', 'addons', 'mcp')
+    if (!canManageSecrets(agent)) hidden.push('secrets')
+    if (!canEditAgent(agent)) hidden.push('config')
+    return hidden
 }
 
-/** Whether the current person may see `agent`'s artifact gallery and content. Mirrors
- * `src/artifacts/access.rs`: manage implies view, owned requires ownership. */
-export function canViewArtifacts(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:view_artifacts') ||
-        can('all_agents:manage_artifacts') ||
-        ((can('owned_agents:view_artifacts') || can('owned_agents:manage_artifacts')) &&
-            agent.owner_id === user.user_id)
-    )
+/** Every agent page the person's access doesn't cover, for the phone's details list. */
+export function hiddenAgentPages(agent: WithAccess): AgentDetailsPage[] {
+    return [...hiddenEssentialPages(agent), ...hiddenMenuPages(agent)]
 }
 
-/** Whether the current person may promote or delete `agent`'s artifacts. */
-export function canManageArtifacts(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:manage_artifacts') ||
-        (can('owned_agents:manage_artifacts') && agent.owner_id === user.user_id)
-    )
+/** How a person reached the agent, for the badge beside its name; owners get none. */
+export const LEVEL_LABEL: Record<AccessLevel, string | null> = {
+    owner: null,
+    admin: 'Admin',
+    viewer: 'Viewer',
+    chat: 'Chat',
+    collaborator: 'Collaborator',
+    full: 'Full',
+    custom: 'Custom',
 }
 
-/** Whether the current person may see `agent`'s triggers, events and runs. Mirrors
- * `crates/vizier-core/src/triggers/access.rs`: manage implies view, and seeing the agent grants
- * nothing. */
-export function canViewTriggers(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:view_triggers') ||
-        (can('owned_agents:view_triggers') && agent.owner_id === user.user_id) ||
-        canManageTriggers(agent)
-    )
+/** What each level lets the person do, in one sentence, for the badge's popover. */
+export const LEVEL_DESCRIPTION: Record<AccessLevel, string> = {
+    owner: 'You own this agent.',
+    admin: 'Your role lets you manage every agent as its owner.',
+    viewer: 'Your role lets you see every agent: chat, and read its memory, files and tasks.',
+    chat: 'You can chat with this agent. Nothing else.',
+    collaborator: 'You can chat and read its memory, files and tasks.',
+    full: 'You can chat, change its memory, files and tasks, read its Discord, Telegram and WhatsApp chats, share conversations and choose a model.',
+    custom: 'The owner chose what you can do here.',
 }
 
-/** Whether the current person may create, change, test, approve and delete `agent`'s triggers. */
-export function canManageTriggers(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        can('all_agents:manage_triggers') ||
-        (can('owned_agents:manage_triggers') && agent.owner_id === user.user_id)
-    )
-}
-
-/** Whether the current person may create, switch on or approve a webhook, or replace its secret. */
-export function canPublishWebhooks(agent: { owner_id?: string }): boolean {
-    const { user, can } = useSession.getState()
-    if (!user) return false
-    return (
-        canManageTriggers(agent) &&
-        (can('all_agents:public_webhooks') || (can('owned_agents:public_webhooks') && agent.owner_id === user.user_id))
-    )
+/** Whether the current person may do `action` on the agent with this id, as a hook. */
+export function useAgentAllows(agentId: string | undefined, action: AgentAction): boolean {
+    return useAgents((s) => allows(s.agents.find((a) => a.agent_id === agentId), action))
 }
 
 export function canViewUsage(): boolean {
@@ -101,12 +119,4 @@ export function canViewUsage(): boolean {
 
 export function useCan(permission: string): boolean {
     return useSession((s) => s.user?.permissions.includes(permission) ?? false)
-}
-
-/** Whether the current person may share conversations of `agent`: the owned or the all-agents
- * permission (`owned_agents:` needs ownership). Hides the Share button; the server decides. */
-export function canShareConversations(agent: { owner_id?: string } | undefined): boolean {
-    const { user, can } = useSession.getState()
-    if (!user || !agent) return false
-    return can('all_agents:share_conversations') || (can('owned_agents:share_conversations') && agent.owner_id === user.user_id)
 }

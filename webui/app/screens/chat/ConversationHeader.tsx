@@ -13,7 +13,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { sharesOfConversation } from '../../api/shares'
 import { agentState } from '../../api/endpoints/agents'
 import type { ConversationItem } from '../../api/endpoints/conversations'
-import { canShareConversations } from '../../lib/access'
+import { canShareConversations, type AgentAccess } from '../../lib/access'
 import { detailsPath } from '../../lib/agentDetails'
 import { conversationHref } from '../../lib/conversations'
 import { assetSrc } from '../../lib/fileUrls'
@@ -29,7 +29,7 @@ import { ShareDialog, type ExistingLinks } from './ShareDialog'
 /** What the Share button needs; absent where a conversation cannot be shared (a channel read-out). */
 export type ShareTarget = {
     topicId: string
-    agent: { owner_id?: string } | undefined
+    agent: { access?: AgentAccess | null } | undefined
     agentName: string
     /** No messages yet: the button is disabled. */
     empty: boolean

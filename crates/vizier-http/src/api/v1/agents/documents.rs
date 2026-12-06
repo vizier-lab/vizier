@@ -8,9 +8,17 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
 use crate::{models::{self, response::{api_response, err_response, APIResponse}}, state::HTTPState};
-use vizier_core::{storage::agent::AgentStorage, utils::build_path};
+use vizier_core::{access::AgentAction, utils::build_path};
 
-use super::user_can_view_agent;
+/// The agent check every document route runs, decided in core.
+async fn authorize(
+    state: &HTTPState,
+    user: &crate::auth::Principal,
+    agent_id: &str,
+    action: AgentAction,
+) -> Result<(), vizier_core::service::ServiceError> {
+    vizier_core::service::agents::authorize(&super::svc(state), user, agent_id, action).await.map(|_| ())
+}
 
 pub fn documents() -> Router<HTTPState> {
     Router::new()
@@ -62,14 +70,8 @@ pub async fn get_agent_doc(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<DocumentContentResponse> {
-    let config = match state.storage.get_agent(&agent_id).await {
-        Ok(Some(config)) => config,
-        Ok(None) => return err_response(StatusCode::NOT_FOUND, format!("agent {agent_id} not found")),
-        Err(e) => return err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    };
-
-    if !user_can_view_agent(&user, &config) {
-        return err_response(StatusCode::FORBIDDEN, "Access denied".into());
+    if let Err(e) = authorize(&state, &user, &agent_id, AgentAction::ReadMemory).await {
+        return err_response(StatusCode::from_u16(e.status()).unwrap_or(StatusCode::FORBIDDEN), e.message().to_string());
     }
 
     let path = get_document_path(&state.config.workspace, &agent_id, "SOUL.md");
@@ -98,14 +100,8 @@ pub async fn update_agent_doc(
     Extension(user): Extension<crate::auth::Principal>,
     Json(body): Json<UpdateDocumentRequest>,
 ) -> models::response::Response<DocumentUpdateResponse> {
-    let config = match state.storage.get_agent(&agent_id).await {
-        Ok(Some(config)) => config,
-        Ok(None) => return err_response(StatusCode::NOT_FOUND, format!("agent {agent_id} not found")),
-        Err(e) => return err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    };
-
-    if !user_can_view_agent(&user, &config) {
-        return err_response(StatusCode::FORBIDDEN, "Access denied".into());
+    if let Err(e) = authorize(&state, &user, &agent_id, AgentAction::EditConfig).await {
+        return err_response(StatusCode::from_u16(e.status()).unwrap_or(StatusCode::FORBIDDEN), e.message().to_string());
     }
 
     let path = get_document_path(&state.config.workspace, &agent_id, "SOUL.md");
@@ -131,14 +127,8 @@ pub async fn get_identity_doc(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<DocumentContentResponse> {
-    let config = match state.storage.get_agent(&agent_id).await {
-        Ok(Some(config)) => config,
-        Ok(None) => return err_response(StatusCode::NOT_FOUND, format!("agent {agent_id} not found")),
-        Err(e) => return err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    };
-
-    if !user_can_view_agent(&user, &config) {
-        return err_response(StatusCode::FORBIDDEN, "Access denied".into());
+    if let Err(e) = authorize(&state, &user, &agent_id, AgentAction::ReadMemory).await {
+        return err_response(StatusCode::from_u16(e.status()).unwrap_or(StatusCode::FORBIDDEN), e.message().to_string());
     }
 
     let path = get_document_path(&state.config.workspace, &agent_id, "IDENTITY.md");
@@ -167,14 +157,8 @@ pub async fn update_identity_doc(
     Extension(user): Extension<crate::auth::Principal>,
     Json(body): Json<UpdateDocumentRequest>,
 ) -> models::response::Response<DocumentUpdateResponse> {
-    let config = match state.storage.get_agent(&agent_id).await {
-        Ok(Some(config)) => config,
-        Ok(None) => return err_response(StatusCode::NOT_FOUND, format!("agent {agent_id} not found")),
-        Err(e) => return err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    };
-
-    if !user_can_view_agent(&user, &config) {
-        return err_response(StatusCode::FORBIDDEN, "Access denied".into());
+    if let Err(e) = authorize(&state, &user, &agent_id, AgentAction::EditConfig).await {
+        return err_response(StatusCode::from_u16(e.status()).unwrap_or(StatusCode::FORBIDDEN), e.message().to_string());
     }
 
     let path = get_document_path(&state.config.workspace, &agent_id, "IDENTITY.md");
@@ -200,14 +184,8 @@ pub async fn get_heartbeat_doc(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<DocumentContentResponse> {
-    let config = match state.storage.get_agent(&agent_id).await {
-        Ok(Some(config)) => config,
-        Ok(None) => return err_response(StatusCode::NOT_FOUND, format!("agent {agent_id} not found")),
-        Err(e) => return err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    };
-
-    if !user_can_view_agent(&user, &config) {
-        return err_response(StatusCode::FORBIDDEN, "Access denied".into());
+    if let Err(e) = authorize(&state, &user, &agent_id, AgentAction::ReadMemory).await {
+        return err_response(StatusCode::from_u16(e.status()).unwrap_or(StatusCode::FORBIDDEN), e.message().to_string());
     }
 
     let path = get_document_path(&state.config.workspace, &agent_id, "HEARTBEAT.md");
@@ -236,14 +214,8 @@ pub async fn update_heartbeat_doc(
     Extension(user): Extension<crate::auth::Principal>,
     Json(body): Json<UpdateDocumentRequest>,
 ) -> models::response::Response<DocumentUpdateResponse> {
-    let config = match state.storage.get_agent(&agent_id).await {
-        Ok(Some(config)) => config,
-        Ok(None) => return err_response(StatusCode::NOT_FOUND, format!("agent {agent_id} not found")),
-        Err(e) => return err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
-    };
-
-    if !user_can_view_agent(&user, &config) {
-        return err_response(StatusCode::FORBIDDEN, "Access denied".into());
+    if let Err(e) = authorize(&state, &user, &agent_id, AgentAction::EditConfig).await {
+        return err_response(StatusCode::from_u16(e.status()).unwrap_or(StatusCode::FORBIDDEN), e.message().to_string());
     }
 
     let path = get_document_path(&state.config.workspace, &agent_id, "HEARTBEAT.md");

@@ -58,8 +58,6 @@ pub const QUOTA_EXCEEDED: &str = "quota_exceeded";
 /// The only snapshot format this build reads and writes.
 pub const FORMAT_VERSION: i64 = 1;
 
-pub const PERMISSION_ALL: &str = "all_agents:share_conversations";
-pub const PERMISSION_OWNED: &str = "owned_agents:share_conversations";
 
 /// What `GET /shares/{id}` answers to a caller who has no session: the same for an id that does
 /// not exist, one that was revoked, and one that is not public.
@@ -390,8 +388,7 @@ async fn create_with(
         .await
         .map_err(|e| storage_error("Failed to read the agent", e))?;
     let allowed = agent.as_ref().is_some_and(|agent| {
-        Caller::from(who).manages(agent, PERMISSION_ALL, PERMISSION_OWNED)
-            && (who.role.is_system || access::can_view_agent(who, agent))
+        Caller::from(who).allows(agent, access::AgentAction::ShareConversation)
     });
     if !allowed {
         return Err(forbidden());
@@ -590,7 +587,7 @@ pub async fn search_people(
     q: &str,
 ) -> Result<Vec<PersonMatch>, ServiceError> {
     let caller = Caller::from(who);
-    if !(caller.is_system || caller.has(PERMISSION_ALL) || caller.has(PERMISSION_OWNED)) {
+    if !(caller.is_system || caller.has(access::perm::SHARE_CONVERSATIONS)) {
         return Err(forbidden());
     }
     let query = q.trim();
@@ -632,11 +629,11 @@ pub struct ShareListItem {
     pub creator_name: Option<String>,
 }
 
-/// The system role or the all-agents share permission: may list and revoke every share
-/// (metadata only; reading content still follows the audience).
+/// The system role, or `agents:manage_all` with the sharing limit: may list and revoke every
+/// share (metadata only; reading content still follows the audience).
 fn is_admin(who: &Principal) -> bool {
     let caller = Caller::from(who);
-    caller.is_system || caller.has(PERMISSION_ALL)
+    caller.is_system || (caller.has(access::perm::MANAGE_ALL) && caller.has(access::perm::SHARE_CONVERSATIONS))
 }
 
 /// List the caller's shares, newest first (`GET /shares`).
@@ -914,14 +911,18 @@ mod service_tests {
         let s = Services::new(deps);
         let st = &s.deps().storage;
         let owned = st
-            .create_role("owned", vec!["owned_agents:view".into(), PERMISSION_OWNED.into()], false)
+            .create_role("owned", vec![access::perm::SHARE_CONVERSATIONS.into()], false)
             .await
             .unwrap();
         let all = st
-            .create_role("all", vec!["all_agents:view".into(), PERMISSION_ALL.into()], false)
+            .create_role(
+                "all",
+                vec![access::perm::VIEW_ALL.into(), access::perm::MANAGE_ALL.into(), access::perm::SHARE_CONVERSATIONS.into()],
+                false,
+            )
             .await
             .unwrap();
-        let none = st.create_role("none", vec!["all_agents:view".into()], false).await.unwrap();
+        let none = st.create_role("none", vec![access::perm::VIEW_ALL.into()], false).await.unwrap();
         let system = st.create_role("system", vec![], true).await.unwrap();
         let owner = person(&s, "owner", &owned).await;
         let other = person(&s, "other", &owned).await;

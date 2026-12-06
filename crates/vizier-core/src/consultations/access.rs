@@ -285,7 +285,7 @@ mod tests {
         storage.create_agent("beta", &agent("Beta", Some(&owner.user_id))).await.unwrap();
         storage.create_agent("orphan", &agent("Orphan", None)).await.unwrap();
         let mut shared = agent("Gamma", Some(&owner.user_id));
-        shared.shared_to = vec![viewer.user_id.clone()];
+        shared.shared_to = vec![crate::schema::Share::new(viewer.user_id.clone(), crate::schema::Preset::Chat)];
         storage.create_agent("gamma", &shared).await.unwrap();
 
         // A person's chat: that person's view right.

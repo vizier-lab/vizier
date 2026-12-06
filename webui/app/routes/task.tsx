@@ -14,10 +14,12 @@ import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
 import { toast } from '../stores/toasts'
+import { useAgentAllows } from '../lib/access'
 
 /** One task: what it asks and what each run answered, with its details and runs beside it. */
 export default function TaskPage() {
     const { agentId = '', slug = '' } = useParams()
+    const writes = useAgentAllows(agentId, 'manage_tasks')
     const navigate = useNavigate()
     const carry = useCarry()
     const returnTo = useReturnTo(`/${agentId}/tasks`)
@@ -112,7 +114,8 @@ export default function TaskPage() {
             title={task?.title ?? slug}
             meta={task ? `${cron ?? scheduleText(task.schedule)}${task.next_run ? ` · next ${absoluteTime(task.next_run)}` : ''}` : undefined}
             actions={
-                task && (
+                task &&
+                writes && (
                     <>
                         <label className="flex items-center gap-8 type-ui text-muted">
                             <Switch checked={task.is_active} aria-label="Active" onCheckedChange={(on) => void toggle(on)} />

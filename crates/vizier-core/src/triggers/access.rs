@@ -1,46 +1,34 @@
-//! Who may do what with triggers.
-//!
-//! Three permissions, each for every agent or only for agents the person owns. Being able to view
-//! an agent, or having it shared with you, grants none of them: a monitor runs code with the
-//! agent's secrets. Only the system role holds them by default.
+//! Who may do what with triggers. A monitor runs code with the agent's secrets, so sharees reach
+//! triggers only through the task grants, which only the Full preset gives for writing.
 
-use crate::{access::Caller, schema::AgentConfig};
+use crate::access::{AgentAction, Caller};
+use crate::schema::AgentConfig;
 
-pub const VIEW_ALL: &str = "all_agents:view_triggers";
-pub const VIEW_OWNED: &str = "owned_agents:view_triggers";
-pub const MANAGE_ALL: &str = "all_agents:manage_triggers";
-pub const MANAGE_OWNED: &str = "owned_agents:manage_triggers";
-pub const PUBLIC_WEBHOOKS_ALL: &str = "all_agents:public_webhooks";
-pub const PUBLIC_WEBHOOKS_OWNED: &str = "owned_agents:public_webhooks";
-/// The existing permission to choose a model, which also picks a triage model.
-pub const CHOOSE_MODEL: &str = "model_override";
-
-pub const ALL: [&str; 6] =
-    [VIEW_ALL, VIEW_OWNED, MANAGE_ALL, MANAGE_OWNED, PUBLIC_WEBHOOKS_ALL, PUBLIC_WEBHOOKS_OWNED];
-
-/// May read the agent's triggers, events, runs and their conversations. Manage implies view.
+/// May read the agent's triggers, events, runs and their conversations.
 pub fn can_view(caller: Caller<'_>, agent: &AgentConfig) -> bool {
-    caller.manages(agent, VIEW_ALL, VIEW_OWNED) || can_manage(caller, agent)
+    caller.allows(agent, AgentAction::ReadTasks)
 }
 
 /// May create, change, test, approve a monitor, deactivate and delete the agent's triggers.
 pub fn can_manage(caller: Caller<'_>, agent: &AgentConfig) -> bool {
-    caller.manages(agent, MANAGE_ALL, MANAGE_OWNED)
+    caller.allows(agent, AgentAction::ManageTasks)
 }
 
-/// May create, activate or approve a webhook, or replace its secret: manage plus public webhooks.
+/// May create, activate or approve a webhook, or replace its secret.
 pub fn can_publish_webhooks(caller: Caller<'_>, agent: &AgentConfig) -> bool {
-    can_manage(caller, agent) && caller.manages(agent, PUBLIC_WEBHOOKS_ALL, PUBLIC_WEBHOOKS_OWNED)
+    caller.allows(agent, AgentAction::OpenPublicWebhook)
 }
 
 /// May pick the model a trigger's triage uses.
-pub fn can_choose_model(caller: Caller<'_>) -> bool {
-    caller.is_system || caller.has(CHOOSE_MODEL)
+pub fn can_choose_model(caller: Caller<'_>, agent: &AgentConfig) -> bool {
+    caller.allows(agent, AgentAction::OverrideModel)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::access::perm;
+    use crate::schema::{Preset, Share};
 
     fn agent(owner: Option<&str>) -> AgentConfig {
         let mut config: AgentConfig = serde_json::from_value(serde_json::json!({
@@ -59,43 +47,15 @@ mod tests {
     }
 
     #[test]
-    fn the_system_role_may_do_everything() {
-        let system = Caller { user_id: "root", is_system: true, permissions: &[] };
-        let a = agent(Some("alice"));
-        assert!(can_view(system, &a) && can_manage(system, &a) && can_publish_webhooks(system, &a));
-        assert!(can_choose_model(system));
-    }
-
-    #[test]
-    fn viewing_or_editing_the_agent_grants_nothing() {
-        let perms: Vec<String> =
-            ["all_agents:view", "all_agents:edit", "owned_agents:edit"].map(String::from).to_vec();
-        let a = agent(Some("alice"));
-        let alice = caller("alice", &perms);
-        assert!(!can_view(alice, &a) && !can_manage(alice, &a));
-    }
-
-    #[test]
-    fn manage_implies_view_and_owned_means_owned() {
-        let perms = vec![MANAGE_OWNED.to_string()];
-        let alice = caller("alice", &perms);
-        assert!(can_view(alice, &agent(Some("alice"))));
-        assert!(can_manage(alice, &agent(Some("alice"))));
-        assert!(!can_manage(alice, &agent(Some("bob"))));
-    }
-
-    #[test]
-    fn public_webhooks_need_manage_too() {
-        let only_public = vec![PUBLIC_WEBHOOKS_ALL.to_string()];
-        assert!(!can_publish_webhooks(caller("a", &only_public), &agent(None)));
-        let both = vec![PUBLIC_WEBHOOKS_ALL.to_string(), MANAGE_ALL.to_string()];
-        assert!(can_publish_webhooks(caller("a", &both), &agent(None)));
-    }
-
-    #[test]
-    fn every_permission_is_one_a_role_can_hold() {
-        for p in ALL {
-            assert!(crate::storage::user::AVAILABLE_PERMISSIONS.contains(&p), "{p}");
-        }
+    fn owners_manage_sharees_follow_grants_and_webhooks_need_the_limit() {
+        let mut a = agent(Some("alice"));
+        a.shared_to = vec![Share::new("bob", Preset::Collaborator), Share::new("carol", Preset::Full)];
+        assert!(can_manage(caller("alice", &[]), &a));
+        assert!(!can_publish_webhooks(caller("alice", &[]), &a));
+        let hooks = vec![perm::PUBLIC_WEBHOOKS.to_string()];
+        assert!(can_publish_webhooks(caller("alice", &hooks), &a));
+        assert!(can_view(caller("bob", &[]), &a) && !can_manage(caller("bob", &[]), &a));
+        assert!(can_manage(caller("carol", &[]), &a));
+        assert!(!can_view(caller("zed", &[]), &a));
     }
 }

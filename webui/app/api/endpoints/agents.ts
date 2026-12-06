@@ -1,5 +1,6 @@
 import type { AgentState } from '@vizier/design'
 import { api } from '../client'
+import type { AgentAccess } from '../../lib/access'
 
 export type Agent = {
     agent_id: string
@@ -9,6 +10,8 @@ export type Agent = {
     owner_username?: string
     owner_id?: string
     shared_to?: string[]
+    /** What the current person may do on this agent; absent on a server older than spec 074. */
+    access?: AgentAccess | null
 }
 
 export type AgentRunState = 'starting' | 'running' | 'failed' | 'stopped'
@@ -71,6 +74,7 @@ export type ReadImageSettings = { provider?: string | null; model?: string | nul
 /** `GET /agents/{id}`. */
 export type AgentDetail = {
     agent_id: string
+    access?: AgentAccess | null
     name: string
     description?: string | null
     provider: string
@@ -172,9 +176,26 @@ export const getAgent = (id: string) => api.get<AgentDetail>(`/agents/${encodeUR
 export const createAgent = (input: AgentInput) => api.post<AgentSaved>('/agents', input)
 export const updateAgent = (input: AgentInput) => api.put<AgentSaved>(`/agents/${encodeURIComponent(input.agent_id)}`, input)
 export const deleteAgent = (id: string) => api.delete<string>(`/agents/${encodeURIComponent(id)}`)
-export const getSharing = (id: string) => api.get<{ shared_to: string[] }>(`/agents/${encodeURIComponent(id)}/sharing`)
-export const updateSharing = (id: string, change: { add?: string[]; remove?: string[] }) =>
-    api.patch<{ shared_to: string[] }>(`/agents/${encodeURIComponent(id)}/sharing`, change)
+/** A share level; a share whose grants match none reads `custom`. */
+export type SharePreset = 'chat' | 'collaborator' | 'full'
+
+export type ShareView = {
+    user_id: string
+    username?: string | null
+    preset: SharePreset | 'custom'
+    grants: string[]
+    /** Grants the sharee's role makes ineffective (`model_override`, `share_conversations`). */
+    unavailable: string[]
+}
+
+export type Sharing = { shared_to: string[]; shares: ShareView[] }
+
+export const getSharing = (id: string) => api.get<Sharing>(`/agents/${encodeURIComponent(id)}/sharing`)
+/** Applied in order: `add` (Chat), `set` (a preset), `remove`. */
+export const updateSharing = (
+    id: string,
+    change: { add?: string[]; set?: { user_id: string; preset: SharePreset }[]; remove?: string[] },
+) => api.patch<Sharing>(`/agents/${encodeURIComponent(id)}/sharing`, change)
 
 /** The dot an agent shows: up is live, a turn in progress is running; failures and start-up states beat both. */
 export function agentState(h?: AgentHealth): AgentState {

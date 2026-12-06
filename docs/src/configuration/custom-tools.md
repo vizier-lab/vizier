@@ -12,7 +12,7 @@ A **function** is for a workflow whose steps are fixed and only the inputs chang
 
 Open **Functions** in the agent's column (beside Skills). Functions are grouped by category, and each one shows its version, who wrote it, its last change, and **needs attention** when it calls a tool the agent no longer has or its name is now taken by another tool.
 
-You need the **Manage functions** permission to change anything (`all_agents:manage_functions` for every agent, or `owned_agents:manage_functions` for agents you own; **Settings → Roles**, group Functions). Anyone who can view the agent can read its functions. With it you can:
+To change anything you need the `agents:functions` role permission (**Settings → Roles**) and to own the agent, or `agents:manage_all`. Functions are never shared. Anyone who can view the agent can read its functions. With it you can:
 
 - switch a function off or on (one you switched off stays off until you switch it on);
 - edit it, which saves a new version under your name;

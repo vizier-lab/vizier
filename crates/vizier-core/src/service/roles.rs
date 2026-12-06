@@ -6,18 +6,35 @@ use crate::{
     access,
     auth::Principal,
     service::{ServiceError, Services, users::fail},
-    storage::user::{AVAILABLE_PERMISSIONS, Role, UserStorage},
+    storage::user::{AVAILABLE_PERMISSIONS, Retired, Role, UserStorage, retired},
 };
 
 const MANAGE: &str = "roles:manage";
 
-fn check_permissions(permissions: &[String]) -> Result<(), ServiceError> {
+/// The permissions to store: each in the catalogue, or `agents:shell_config`, kept as an old name
+/// for `agents:shell` (#82). Any other retired name is refused with what replaced it.
+fn check_permissions(permissions: Vec<String>) -> Result<Vec<String>, ServiceError> {
+    let mut out: Vec<String> = Vec::with_capacity(permissions.len());
     for perm in permissions {
-        if !AVAILABLE_PERMISSIONS.contains(&perm.as_str()) {
-            return Err(ServiceError::invalid(format!("Invalid permission: {perm}")));
+        let perm = match retired(&perm) {
+            None if AVAILABLE_PERMISSIONS.contains(&perm.as_str()) => perm,
+            None => return Err(ServiceError::invalid(format!("Invalid permission: {perm}"))),
+            Some(Retired::Replaced(new)) if perm == "agents:shell_config" => new.to_string(),
+            Some(Retired::Replaced(new)) => {
+                return Err(ServiceError::invalid(format!("`{perm}` is replaced by `{new}`")));
+            }
+            Some(Retired::ManageAll) => {
+                return Err(ServiceError::invalid(format!("`{perm}` is now part of `agents:manage_all`")));
+            }
+            Some(Retired::Owning) => {
+                return Err(ServiceError::invalid(format!("`{perm}` is now part of owning an agent")));
+            }
+        };
+        if !out.contains(&perm) {
+            out.push(perm);
         }
     }
-    Ok(())
+    Ok(out)
 }
 
 pub fn available_permissions(principal: &Principal) -> Result<Vec<String>, ServiceError> {
@@ -72,7 +89,7 @@ pub async fn create(
     permissions: Vec<String>,
 ) -> Result<Role, ServiceError> {
     access::require(principal, MANAGE)?;
-    check_permissions(&permissions)?;
+    let permissions = check_permissions(permissions)?;
     services
         .deps()
         .storage
@@ -102,7 +119,7 @@ pub async fn update(
 ) -> Result<(), ServiceError> {
     access::require(principal, MANAGE)?;
     editable(services, role_id, "modify").await?;
-    check_permissions(&permissions)?;
+    let permissions = check_permissions(permissions)?;
     services
         .deps()
         .storage
@@ -151,14 +168,13 @@ mod model_override_tests {
     }
 
     #[test]
-    fn available_permissions_includes_only_the_unscoped_model_override() {
+    fn available_permissions_are_the_catalogue() {
         let permissions = available_permissions(&admin()).unwrap();
-        assert!(permissions.iter().any(|permission| permission == "model_override"));
-        assert!(!permissions.iter().any(|permission| permission.ends_with(":model_override")));
+        assert_eq!(permissions, AVAILABLE_PERMISSIONS.iter().map(|p| p.to_string()).collect::<Vec<_>>());
     }
 
     #[tokio::test]
-    async fn custom_roles_accept_model_override_and_reject_scoped_aliases() {
+    async fn retired_names_are_refused_with_their_replacement_except_shell_config() {
         let dir = tempfile::tempdir().unwrap();
         let deps = crate::dependencies::VizierDependencies::new(crate::config::VizierConfig {
             workspace: dir.path().to_string_lossy().to_string(),
@@ -167,33 +183,18 @@ mod model_override_tests {
         .await
         .unwrap();
         let services = Services::new(deps);
-        let role = create(&services, &admin(), "Model users", vec!["model_override".into()])
+        let role = create(&services, &admin(), "Shell", vec!["agents:shell_config".into(), "agents:shell".into()])
             .await
             .unwrap();
-        assert_eq!(role.permissions, vec!["model_override"]);
-        for alias in ["all_agents:model_override", "owned_agents:model_override"] {
-            assert!(create(&services, &admin(), "Bad role", vec![alias.into()]).await.is_err());
-        }
-    }
-
-    #[tokio::test]
-    async fn the_share_permissions_are_accepted_and_no_other_name_is() {
-        let dir = tempfile::tempdir().unwrap();
-        let deps = crate::dependencies::VizierDependencies::new(crate::config::VizierConfig {
-            workspace: dir.path().to_string_lossy().to_string(),
-            ..Default::default()
-        })
-        .await
-        .unwrap();
-        let services = Services::new(deps);
-        let names = vec![
-            "all_agents:share_conversations".to_string(),
-            "owned_agents:share_conversations".to_string(),
-        ];
-        let role = create(&services, &admin(), "Sharers", names.clone()).await.unwrap();
-        assert_eq!(role.permissions, names);
-        for bad in ["conversations:share", "share_conversations", "all_agents:share"] {
-            assert!(create(&services, &admin(), "Bad", vec![bad.into()]).await.is_err(), "{bad}");
+        assert_eq!(role.permissions, vec!["agents:shell"]);
+        for (perm, message) in [
+            ("all_agents:secret", "`all_agents:secret` is replaced by `agents:secrets`"),
+            ("owned_agents:edit", "`owned_agents:edit` is now part of owning an agent"),
+            ("all_agents:delete", "`all_agents:delete` is now part of `agents:manage_all`"),
+            ("share_conversations", "Invalid permission: share_conversations"),
+        ] {
+            let err = create(&services, &admin(), "Bad", vec![perm.to_string()]).await.unwrap_err();
+            assert_eq!(err.message(), message);
         }
     }
 }

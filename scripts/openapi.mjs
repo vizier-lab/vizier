@@ -14,5 +14,7 @@ if (!res.ok) {
 }
 await writeFile(`${webui}openapi.json`, JSON.stringify(await res.json(), null, 2) + '\n')
 
-const gen = spawnSync('npm', ['run', 'gen:api'], { cwd: webui, stdio: 'inherit' })
+// npm is npm.cmd on Windows, which only a shell can start.
+const gen = spawnSync('npm', ['run', 'gen:api'], { cwd: webui, stdio: 'inherit', shell: process.platform === 'win32' })
+if (gen.error) console.error(`npm run gen:api could not start: ${gen.error.message}`)
 process.exit(gen.status ?? 1)

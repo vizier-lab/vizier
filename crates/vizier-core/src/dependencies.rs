@@ -284,6 +284,9 @@ impl VizierDependencies {
         ));
         // Spec 064: Workspaces were removed; their data goes once, before any agent starts.
         Self::migrate_drop_workspaces(&storage, &sql, &session_files).await?;
+        if let Err(e) = Self::migrate_role_permissions(&storage).await {
+            tracing::error!("failed to rewrite role permissions, will retry on the next start: {e}");
+        }
         let notifications = crate::notifications::Notifications::new(storage.clone());
         // New rows reach the inbox stream; recovery runs later, with it already installed.
         notifications.install_transport(transport.clone());
@@ -1489,6 +1492,34 @@ impl VizierDependencies {
         Ok(())
     }
 
+    /// Set once every role holds only permissions of the current catalogue.
+    pub const ROLE_PERMISSIONS_V1: &'static str = "migration.role_permissions_v1";
+
+    /// Roles used to hold per-agent permissions in `all_agents:` / `owned_agents:` pairs; owning
+    /// an agent and its shares answer those now. Every role, the system one included, is rewritten
+    /// once through [`crate::storage::user::current_permissions`]. Never blocks startup: on failure
+    /// the marker stays unset and the next start tries again. Tracked for removal in #82.
+    pub(crate) async fn migrate_role_permissions(storage: &VizierStorage) -> Result<()> {
+        use crate::storage::{state::StateStorage, user::UserStorage};
+        let key = Self::ROLE_PERMISSIONS_V1.to_string();
+        if storage.get_state(key.clone()).await?.is_some() {
+            return Ok(());
+        }
+        let mut changed = 0;
+        for role in storage.list_roles().await? {
+            let current = crate::storage::user::current_permissions(&role.permissions);
+            if current != role.permissions {
+                storage.update_role(&role.role_id, &role.name, current).await?;
+                changed += 1;
+            }
+        }
+        storage.save_state(key, serde_json::json!(true)).await?;
+        if changed > 0 {
+            tracing::info!("rewrote the permissions of {changed} role(s) for the new permission model");
+        }
+        Ok(())
+    }
+
     /// Spec 052: one-time tasks were stored with a `Z` (UTC) time; rewrite each to the local form
     /// of the same instant, so a task keeps its moment and now reads in the instance's zone.
     ///
@@ -2056,6 +2087,56 @@ mod drop_workspaces_tests {
         storage.save_session_history(topic.clone(), chat("late")).await.unwrap();
         VizierDependencies::migrate_drop_workspaces(&storage, &sql, &files).await.unwrap();
         assert_eq!(storage.list_session_history(topic, None, None, None).await.unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod role_permissions_tests {
+    use super::VizierDependencies;
+    use crate::storage::{VizierStorage, sql::SqlStore, sqlite::SqlStorage, state::StateStorage, user::UserStorage};
+
+    fn storage() -> VizierStorage {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        SqlStorage::init_schema(&conn).unwrap();
+        VizierStorage::new(SqlStorage::new(SqlStore::sqlite(conn)))
+    }
+
+    fn v(xs: &[&str]) -> Vec<String> {
+        xs.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[tokio::test]
+    async fn roles_are_rewritten_once() {
+        let storage = storage();
+        let member = storage
+            .create_role(
+                "Member",
+                v(&["all_agents:create", "owned_agents:edit", "owned_agents:secret", "agents:shell_config", "model_override"]),
+                false,
+            )
+            .await
+            .unwrap();
+        let admin = storage
+            .create_role("Admin", v(&["all_agents:view", "all_agents:edit", "all_agents:view_artifacts"]), false)
+            .await
+            .unwrap();
+        let narrow = storage.create_role("Narrow", v(&["all_agents:view_artifacts"]), false).await.unwrap();
+
+        VizierDependencies::migrate_role_permissions(&storage).await.unwrap();
+
+        let get = |id: String| {
+            let storage = storage.clone();
+            async move { storage.get_role(&id).await.unwrap().unwrap().permissions }
+        };
+        assert_eq!(get(member.role_id.clone()).await, v(&["agents:create", "agents:secrets", "agents:shell", "agents:model_override"]));
+        assert_eq!(get(admin.role_id.clone()).await, v(&["agents:view_all", "agents:manage_all"]));
+        assert!(get(narrow.role_id.clone()).await.is_empty());
+        assert!(storage.get_state(VizierDependencies::ROLE_PERMISSIONS_V1.into()).await.unwrap().is_some());
+
+        // Once: a role written in the old names afterwards is left as it is.
+        storage.update_role(&narrow.role_id, "Narrow", v(&["all_agents:view"])).await.unwrap();
+        VizierDependencies::migrate_role_permissions(&storage).await.unwrap();
+        assert_eq!(get(narrow.role_id).await, v(&["all_agents:view"]));
     }
 }
 

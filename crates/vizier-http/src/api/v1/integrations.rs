@@ -109,10 +109,7 @@ pub(crate) fn failure(e: ServiceError, required: Option<serde_json::Value>) -> R
 
 /// The permissions that manage an agent's integrations, for a `403`'s `required`.
 pub(crate) fn integrations_required() -> serde_json::Value {
-    serde_json::json!([
-        service::MANAGE_ALL,
-        format!("{} (own agents)", service::MANAGE_OWNED),
-    ])
+    serde_json::json!([vizier_core::access::perm::INTEGRATIONS])
 }
 
 fn fail_integrations(e: ServiceError) -> Response {

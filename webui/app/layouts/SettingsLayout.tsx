@@ -42,7 +42,7 @@ export default function SettingsLayout() {
     const navigate = useNavigate()
     const mobile = useMobile()
     const can = useSession((s) => s.can)
-    const canShare = can('owned_agents:share_conversations') || can('all_agents:share_conversations')
+    const canShare = can('agents:share_conversations')
     const active = (pathname.split('/')[2] as SettingsPage | undefined) ?? 'profile'
     const admin = can('settings:providers') || can('users:manage') || can('roles:manage')
     // A phone has no room for a second rail beside the content: the pages become one list above it.

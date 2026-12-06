@@ -7,7 +7,7 @@ import { useAgents } from '../../stores/agents'
 import { useNotifications } from '../../stores/notifications'
 import { hasBothVariants, useAppearance } from '../../stores/appearance'
 import { useSession } from '../../stores/session'
-import { canManageSecrets, canViewArtifacts, canViewTriggers } from '../../lib/access'
+import { hiddenEssentialPages, hiddenMenuPages } from '../../lib/access'
 import { assetSrc } from '../../lib/fileUrls'
 import { appIdOf } from '../../lib/apps/draft'
 import { arrange, splitStored, storedKeys, type RailEntry } from '../../lib/apps/rail'
@@ -26,7 +26,7 @@ import { PAGE_PATH, pageOf, type ShellView } from './pages'
 export function ShellRail({ pathname, view, routeAgent }: { pathname: string; view: ShellView; routeAgent?: string }) {
     const navigate = useNavigate()
     const { search } = useLocation()
-    const { user, signOut, can, canEditAgent } = useSession()
+    const { user, signOut, can } = useSession()
     // Only a theme with both variants has anything to switch between.
     const canSwitch = useAppearance((s) => hasBothVariants(s.paint))
     const toggleMode = useAppearance((s) => s.toggleMode)
@@ -45,7 +45,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const toggleSidebar = useNav((s) => s.toggleSidebar)
     const order = useRailOrder((s) => s.order)
     const saveOrder = useRailOrder((s) => s.save)
-    const mayAgent = can('all_agents:create')
+    const mayAgent = can('agents:create')
     const pending = pendingAgents(creating, setups, (id) => agents.some((a) => a.agent_id === id))
 
     // The rail's two sections: the agents the server has, then one busy tile for each agent still
@@ -62,12 +62,7 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 href: `/${a.agent_id}/chat`,
                 unread: unread[a.agent_id],
                 // The same rules as the agent's own column and card.
-                hiddenPages: [
-                    ...(canViewArtifacts(a) ? [] : (['artifacts'] as const)),
-                    ...(canManageSecrets(a) ? [] : (['secrets'] as const)),
-                    ...(canViewTriggers(a) ? [] : (['triggers'] as const)),
-                ],
-                disabledPages: canEditAgent(a) ? [] : (['config'] as const),
+                hiddenPages: [...hiddenEssentialPages(a), ...hiddenMenuPages(a)],
             },
         })),
         ...pending.map((c) => ({

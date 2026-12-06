@@ -24,6 +24,7 @@ import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
 import { toast } from '../stores/toasts'
+import { useAgentAllows } from '../lib/access'
 
 const DOCS_PER_LOAD = 200
 const MORE = '\u0000more:'
@@ -51,6 +52,8 @@ export default function Memory() {
 
 function Explorer({ agentId, bundle, doc }: { agentId: string; bundle?: string; doc?: string }) {
     const navigate = useNavigate()
+    // Reading needs only the page; anything that changes memory needs the write grant.
+    const writes = useAgentAllows(agentId, 'write_memory')
     const mobile = useMobile()
     const [bundles, setBundles] = useState<Bundle[] | null>(null)
     const [error, setError] = useState<string>()
@@ -187,7 +190,7 @@ function Explorer({ agentId, bundle, doc }: { agentId: string; bundle?: string; 
                 onFocus={(name) => navigate(name ? bundleHref(agentId, name) : `/${agentId}/memory`, { replace: true })}
                 onOpenDoc={(b, path) => navigate(docHref(agentId, b, path))}
                 onExport={(name) => void doExport(name)}
-                onDelete={setDeleting}
+                onDelete={writes ? setDeleting : undefined}
             />
         )
 
@@ -212,8 +215,6 @@ function Explorer({ agentId, bundle, doc }: { agentId: string; bundle?: string; 
                         ))}
                     </div>
                 )
-            ) : error ? (
-                <EmptyState kind="error" title="Couldn't load memory" message={error} />
             ) : bundles === null ? (
                 <Skeleton lines={6} />
             ) : (
@@ -244,29 +245,40 @@ function Explorer({ agentId, bundle, doc }: { agentId: string; bundle?: string; 
                             Bundles
                         </Button>
                     )}
-                    <Button variant="secondary" icon="upload" onClick={() => importer.current?.click()}>
-                        Import
-                    </Button>
-                    <Button variant="secondary" icon="plus" onClick={() => setCreating('bundle')}>
-                        New bundle
-                    </Button>
-                    <Button variant="primary" icon="plus" onClick={() => setCreating('memory')}>
-                        New memory
-                    </Button>
+                    {writes && (
+                        <>
+                            <Button variant="secondary" icon="upload" onClick={() => importer.current?.click()}>
+                                Import
+                            </Button>
+                            <Button variant="secondary" icon="plus" onClick={() => setCreating('bundle')}>
+                                New bundle
+                            </Button>
+                            <Button variant="primary" icon="plus" onClick={() => setCreating('memory')}>
+                                New memory
+                            </Button>
+                        </>
+                    )}
                 </>
             }
         >
-            {nothing ? (
+            {error ? (
+                // Refused or failed: one message for the page, not a list error beside a graph that never loads.
+                <div className="grid flex-1 place-items-center p-24">
+                    <EmptyState kind="error" title="Couldn't load memory" message={error} />
+                </div>
+            ) : nothing ? (
                 <div className="grid flex-1 place-items-center p-24">
                     <EmptyState
                         kind="empty"
                         icon="memory"
                         title="Nothing remembered yet"
-                        message="Memory is the agent’s library: documents grouped into bundles. The agent writes here as it learns, and so can you."
+                        message={writes ? 'Memory is the agent’s library: documents grouped into bundles. The agent writes here as it learns, and so can you.' : 'Memory is the agent’s library: documents grouped into bundles. The agent writes here as it learns.'}
                         action={
-                            <Button variant="primary" icon="plus" onClick={() => setCreating('memory')}>
-                                New memory
-                            </Button>
+                            writes && (
+                                <Button variant="primary" icon="plus" onClick={() => setCreating('memory')}>
+                                    New memory
+                                </Button>
+                            )
                         }
                     />
                 </div>
@@ -329,7 +341,8 @@ type GraphProps = {
     onFocus: (bundle: string | null) => void
     onOpenDoc: (bundle: string, path: string) => void
     onExport: (bundle: string) => void
-    onDelete: (bundle: string) => void
+    /** Absent for someone who may only read. */
+    onDelete?: (bundle: string) => void
 }
 
 /** The right of the explorer: every bundle as a star, or the open bundle's documents. */
@@ -378,16 +391,18 @@ function GraphArea({ agentId, bundles, open, onFocus, onOpenDoc, onExport, onDel
                             <Button size="sm" variant="secondary" icon="download" onClick={() => onExport(open.name)}>
                                 Export
                             </Button>
-                            <Button
-                                size="sm"
-                                variant="destructive"
-                                icon="trash"
-                                disabled={open.protected}
-                                title={open.protected ? 'The reserved bundle cannot be deleted. Delete its documents individually.' : undefined}
-                                onClick={() => onDelete(open.name)}
-                            >
-                                Delete
-                            </Button>
+                            {onDelete && (
+                                <Button
+                                    size="sm"
+                                    variant="destructive"
+                                    icon="trash"
+                                    disabled={open.protected}
+                                    title={open.protected ? 'The reserved bundle cannot be deleted. Delete its documents individually.' : undefined}
+                                    onClick={() => onDelete(open.name)}
+                                >
+                                    Delete
+                                </Button>
+                            )}
                         </>
                     }
                 />

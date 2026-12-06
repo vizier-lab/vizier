@@ -99,5 +99,5 @@ The linked device's keys can read and send as the account. They are stored in vi
 Someone who is allowed to message the agent can use everything the agent can do. Keep the allowed
 list short, and think twice before `*`.
 
-Reading WhatsApp conversations in the WebUI needs `all_agents:show_whatsapp_chats` or
-`owned_agents:show_whatsapp_chats`.
+Owners and `agents:manage_all` holders can read the agent's WhatsApp conversations in the WebUI;
+someone it is shared with needs the `platform_chats` grant (the Full preset).

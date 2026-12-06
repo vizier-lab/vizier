@@ -19,6 +19,7 @@ import { toast } from '../../stores/toasts'
 import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
 import { WavRecorder } from '../../lib/wavRecorder'
 import type { VizierAttachment } from '../../api/frames'
+import { useAgentAllows } from '../../lib/access'
 
 const BUILTIN: SkillMenuItem[] = [
     {
@@ -204,12 +205,14 @@ export function Composer({
         }
     }, [recordedBlob])
 
+    // The agent's own skills are part of its memory: someone shared only Chat is not asked them.
+    const readsSkills = useAgentAllows(agentId, 'read_memory')
     useEffect(() => {
         let alive = true
         // The agent's own copy wins a slug, exactly as `use_skill` resolves it.
-        const mine = api.get<{ name: string; description: string }[]>(
-            `/agents/${agentId}/skills`
-        )
+        const mine = readsSkills
+            ? api.get<{ name: string; description: string }[]>(`/agents/${agentId}/skills`)
+            : Promise.resolve([])
         const global = api.get<{ name: string; description: string }[]>('/skills')
         Promise.allSettled([mine, global]).then(
             ([mineRes, globalRes]) => {
@@ -234,7 +237,7 @@ export function Composer({
         return () => {
             alive = false
         }
-    }, [agentId])
+    }, [agentId, readsSkills])
 
     const add = useCallback((files: File[]) => {
         const tooBig = files.filter((file) => file.size > MAX_UPLOAD_BYTES)

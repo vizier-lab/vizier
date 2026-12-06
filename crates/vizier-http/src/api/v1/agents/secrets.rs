@@ -98,10 +98,7 @@ pub struct EventsQuery {
 fn fail(e: ServiceError) -> Response {
     failure(
         e,
-        Some(serde_json::json!([
-            service::MANAGE_ALL,
-            format!("{} (own agents)", service::MANAGE_OWNED),
-        ])),
+        Some(serde_json::json!([vizier_core::access::perm::SECRETS])),
     )
 }
 

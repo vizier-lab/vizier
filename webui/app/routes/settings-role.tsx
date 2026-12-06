@@ -113,6 +113,9 @@ export default function SettingsRole() {
                             </Link>
                         </p>
                     )}
+                    <p className="type-small text-muted">
+                        Roles say what someone may do across the whole install. What they may do on one agent comes from owning it or from how it’s shared with them.
+                    </p>
                     <Eyebrow
                         count={`${shown} of ${available.length}`}
                         action={
@@ -130,7 +133,7 @@ export default function SettingsRole() {
                             const items = g.items.filter((i) => !onlyGranted || builtIn || granted.has(i.permission))
                             if (items.length === 0) return null
                             return (
-                                <PermissionGroup key={g.title} title={g.title}>
+                                <PermissionGroup key={g.title} title={g.title} description={g.description}>
                                     {items.map((i) => (
                                         <PermissionRow
                                             key={i.permission}

@@ -31,7 +31,8 @@ type Props = {
     q: string
     filter: ScheduleFilter | string
     onChange: (patch: { range?: Range; date?: string | null; q?: string; filter?: string }) => void
-    onCreate: () => void
+    /** Absent for someone who may only read tasks. */
+    onCreate?: () => void
 }
 
 const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' })
@@ -98,9 +99,11 @@ export function ScheduleCalendar({ agentId, tasks, error, now, range, date, q, f
                     title="No duties scheduled"
                     message="A task is an instruction the agent carries out on a schedule, or once."
                     action={
-                        <Button variant="primary" icon="plus" onClick={onCreate}>
-                            New task
-                        </Button>
+                        onCreate && (
+                            <Button variant="primary" icon="plus" onClick={onCreate}>
+                                New task
+                            </Button>
+                        )
                     }
                 />
             ) : shown.length === 0 ? (

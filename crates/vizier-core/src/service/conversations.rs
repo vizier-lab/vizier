@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ServiceError, Services};
 use crate::{
-    access::{can_edit_agent, can_show_platform_chats, can_view_agent},
+    access::{AgentAction, allows, can_view_agent},
     auth::Principal,
     storage::{
         agent::AgentStorage,
@@ -175,10 +175,9 @@ pub async fn list(
         .conversation_rows(agent_id, q)
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
-    let show_discord = can_show_platform_chats(who, &config, "discord");
-    let show_telegram = can_show_platform_chats(who, &config, "telegram");
-    let show_whatsapp = can_show_platform_chats(who, &config, "whatsapp");
-    let show_consultations = can_edit_agent(who, &config);
+    let show_platform = allows(who, &config, AgentAction::ReadPlatformChats);
+    let (show_discord, show_telegram, show_whatsapp) = (show_platform, show_platform, show_platform);
+    let show_consultations = allows(who, &config, AgentAction::EditConfig);
     let rows: Vec<(ConversationKind, ConversationRow)> = rows
         .into_iter()
         .filter_map(|r| Some((kind_of(&r.channel, &who.username)?, r)))

@@ -64,17 +64,10 @@ Deletion is reference-only in both directions:
 
 ## Permissions
 
-Four permissions gate the gallery and its content. They are additive to the agent's other pages
-and never grant them.
-
-| Permission | Allows |
-|---|---|
-| `all_agents:view_artifacts` | See, preview and download every agent's artifacts |
-| `owned_agents:view_artifacts` | The same for agents the person owns |
-| `all_agents:manage_artifacts` | Promote and delete on every agent |
-| `owned_agents:manage_artifacts` | Promote and delete on owned agents |
-
-`manage` implies `view`; the system role bypasses both. People with view-only access may browse
+Owners and `agents:manage_all` holders may see, promote and delete an agent's artifacts;
+`agents:view_all` holders may see them. Someone the agent is shared with needs the
+`artifacts:read` grant to see them (Collaborator and Full) and `artifacts:manage` to promote and
+delete (Full); see [Ownership and sharing](./agents.md#ownership-and-sharing). The system role bypasses both. People with view-only access may browse
 and download but cannot promote or delete. A person without view permission gets no sidebar
 entry, a `403` from every gallery/content route, and sees a message attachment as a named
 unavailable file.

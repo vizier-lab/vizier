@@ -25,7 +25,6 @@ use crate::{
     },
 };
 
-pub use crate::secrets::access::{MANAGE_ALL, MANAGE_OWNED};
 
 /// One secret as a person sees it: its name, the server's mask, and who changed it when.
 #[derive(Debug, Clone, Serialize)]

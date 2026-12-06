@@ -455,12 +455,8 @@ pub async fn set_grants(
     agent: &AgentConfig,
     changes: &[(IntegrationFamily, bool)],
 ) -> ServiceResult<()> {
-    if !access::can_manage_on_agent(caller, agent) {
-        return Err(ServiceError::Forbidden(format!(
-            "changing what this agent may manage itself needs {} or {} on an agent you own",
-            access::MANAGE_ALL,
-            access::MANAGE_OWNED
-        )));
+    if let Err(denied) = caller.may(agent, crate::access::AgentAction::Integrations) {
+        return Err(ServiceError::Forbidden(crate::service::ServiceError::from(denied).message().to_string()));
     }
     for (family, on) in changes {
         let changed = deps

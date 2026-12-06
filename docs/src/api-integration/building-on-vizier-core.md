@@ -25,7 +25,7 @@ let me = services.principal_for(&user_id, AuthMethod::ApiKey).await?;
 
 A `Principal` carries `user_id`, `username`, `role`, `permissions` and the `AuthMethod` (`Jwt`, `ApiKey`, `Desktop`). `AuthMethod::Desktop` can only be produced by the in-process dispatcher in `vizier-http`; `principal_for` refuses to mint it.
 
-Access checks live in `vizier_core::access`: `can_view_agent`, `can_edit_agent`, `can_show_platform_chats` and `require(&principal, permission)`. System roles bypass them.
+Access checks live in `vizier_core::access`: `may(&principal, &agent, AgentAction)` decides every per-agent action from the role, ownership and the caller's share; `require(&principal, permission)` checks an install-wide role permission. System roles bypass them.
 
 ## Errors
 
