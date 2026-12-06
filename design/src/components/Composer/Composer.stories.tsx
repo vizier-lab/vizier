@@ -148,9 +148,12 @@ export const Uploading: Story = {
   },
 };
 
-/** Focused: the turning ring of the idle composer gives way to a solid emerald border. */
+/** A new, empty conversation: a comet circles the idle composer, inviting a first message. */
+export const Inviting: Story = { args: { value: "", inviting: true } };
+
+/** Focused: the inviting comet gives way to a solid emerald border. */
 export const Focused: Story = {
-  args: { value: "" },
+  args: { value: "", inviting: true },
   play: async ({ canvasElement }) => {
     const field = canvasElement.querySelector<HTMLTextAreaElement>("textarea");
     if (!field) throw new Error("the composer has no text field");

@@ -2,6 +2,7 @@ import { useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type 
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { ContextRing } from "../ContextRing/ContextRing";
+import { CometRing } from "./CometRing";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { useDismiss } from "../../lib/dismiss";
 import { SkillMenu, type SkillMenuItem } from "../SkillMenu/SkillMenu";
@@ -81,13 +82,15 @@ export type ComposerProps = {
   placeholder?: string;
   /** In a ComposerDeck: a solid box in front of the back panel standing on it, casting its shadow down. */
   lifted?: boolean;
+  /** Invites a first message: while idle, a comet circles the border (a new, empty conversation). */
+  inviting?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 
 /**
  * Where a person writes. Attach, "/", voice and the context ring on the
  * left; a host's switch and Send on the right; a host's toggle can end the
- * left group. "/" opens the skill menu. At rest an emerald ring turns
- * round its border; text entry focuses solid emerald. Enter
+ * left group. "/" opens the skill menu. When `inviting`, a comet
+ * circles its border at rest. Text entry focuses solid emerald. Enter
  * sends, Shift+Enter breaks the line; while busy, Ctrl/Cmd+Enter queues.
  */
 export function Composer({
@@ -118,6 +121,7 @@ export function Composer({
   hint,
   footTrailing,
   lifted,
+  inviting,
   className,
   ...rest
 }: ComposerProps) {
@@ -225,11 +229,14 @@ export function Composer({
         </Presence>
         <div
           className={cx(
-            "flex flex-col gap-10 rounded-xl border px-14 pt-14 pb-12",
+            "group/composer relative flex flex-col gap-10 rounded-xl border px-14 pt-14 pb-12",
             lifted ? "bg-surface shadow-lift" : "bg-surface/70 backdrop-blur-md",
-            disabled ? "border-border" : "idle-ring border-border-strong focus-within:border-live",
+            disabled ? "border-border" : "border-border-strong focus-within:border-live",
           )}
         >
+          {inviting && !disabled && (
+            <CometRing className="transition-opacity duration-(--vz-duration-slow) group-focus-within/composer:opacity-0" />
+          )}
           {call}
           {attachments && <div className="flex flex-wrap gap-6">{attachments}</div>}
           {voice ?? (

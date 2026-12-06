@@ -527,6 +527,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     >
                         <Composer
                             lifted
+                            // Only once the history is in, so an old conversation still loading does not flash it.
+                            inviting={!!meta?.loaded && state.entries.length === 0 && state.phase === 'idle'}
                             footTrailing={
                                 canOverrideModel && userId && topicId ? (
                                     <ModelOverridePicker

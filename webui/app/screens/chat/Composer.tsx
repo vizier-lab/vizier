@@ -71,6 +71,8 @@ type Props = {
     onSideChat?: (question: string) => void
     /** In front of the status strip's back panel: a solid box casting its shadow up onto it. */
     lifted?: boolean
+    /** A new, empty conversation: the idle box invites a first message. */
+    inviting?: boolean
     /** At the right of the line under the box, beside the busy hint: the model picker. */
     footTrailing?: ReactNode
 }
@@ -107,6 +109,7 @@ export function Composer({
     onStop,
     onSideChat,
     lifted,
+    inviting,
     footTrailing,
 }: Props) {
     const mobile = useMobile()
@@ -474,6 +477,7 @@ export function Composer({
         >
             <LibraryComposer
                 lifted={lifted}
+                inviting={inviting}
                 agentName={agentName}
                 suggest={
                     dismissedAt === value

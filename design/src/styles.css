@@ -147,6 +147,15 @@
   }
   /* A live light breathes, so a running thing never looks switched off. */
   --animate-live-glow: live-glow 2.4s ease-in-out infinite;
+  /* A comet running once round a border, drawn with pathLength 100, so a lap is 100. Linear, so it
+     keeps one speed all the way round. */
+  --animate-comet-run: comet-run 5s linear infinite;
+  @keyframes comet-run {
+    /* An explicit start: without it each dash would start from its own resting offset and run at
+       its own speed, drifting apart. */
+    from { stroke-dashoffset: 0; }
+    to { stroke-dashoffset: -100; }
+  }
   @keyframes live-glow {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.55; }
@@ -274,52 +283,4 @@
 }
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-/*
- * An idle field's ring: the live colour all round the border, brightening and fading as it turns,
- * so the field reads as waiting for words. It gives way to the field's own border on focus. Drawn
- * on ::before exactly over the 1px border box, so it keeps the field's corner radius. Under
- * reduced motion it stands still.
- */
-@property --vz-ring-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes ring-spin {
-  to {
-    --vz-ring-angle: 360deg;
-  }
-}
-@utility idle-ring {
-  position: relative;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: -1px;
-    padding: 1px;
-    border-radius: inherit;
-    pointer-events: none;
-    background: conic-gradient(
-      from var(--vz-ring-angle),
-      color-mix(in srgb, var(--vz-live) 25%, transparent),
-      var(--vz-live) 25%,
-      color-mix(in srgb, var(--vz-live) 25%, transparent) 50%,
-      var(--vz-live) 75%,
-      color-mix(in srgb, var(--vz-live) 25%, transparent)
-    );
-    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    transition: opacity var(--vz-duration-slow) var(--vz-ease-standard);
-    animation: ring-spin 4s linear infinite;
-  }
-  &:focus-within::before {
-    opacity: 0;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    &::before {
-      animation: none;
-    }
-  }
 }
