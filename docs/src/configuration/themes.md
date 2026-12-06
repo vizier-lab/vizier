@@ -38,6 +38,12 @@ Agent-generated pages and 3D scenes that are already open keep their colors unti
 
 Names are 1 to 40 characters and unique, ignoring case. You can keep 50 of your own themes.
 
+## Asking an agent
+
+While you chat from the WebUI or the desktop app, an agent can change your themes for you: ask for "a warm dark theme" or "switch to light mode". It can list your themes, read a theme's colors, make a theme of its own, change one of yours, and put a theme on screen. It can't change or delete the built-in themes, and it can't delete yours.
+
+What it makes follows the same rules as the editor: the same names and the same limit of 50, and it is told about any pair that is hard to read. A change applies to the browser or app you are chatting from, on that device only, and you can undo it here at any time. Agents can't reach your themes from Discord, Telegram, scheduled tasks or a closed tab.
+
 ## Export and import
 
 **Export** saves any theme, shipped or your own, as `<name>.vizier-theme.json`. **Import** adds such a file as a new theme under **Your themes**. It is not selected automatically, and a name already in use gets a suffix such as `Catppuccin (2)`.

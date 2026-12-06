@@ -1,14 +1,19 @@
 // The WebUI's own client tools, registered through the same API an extension uses.
 // Imported once, for its side effect, from `root.tsx`.
 //
-// The WebUI declares no tools to the agent any more: generative UI is the built-in `ui_render`.
-// The two tools below are the ones it replaced, kept `declare: false` so the pages
-// they saved still draw, with their state. Tracked for removal with the other legacy shims (#82).
+// The WebUI declares the `interface` tools, which change how it looks. Generative UI is the
+// built-in `ui_render`; the two `ui` tools at the end are the ones it replaced, kept
+// `declare: false` so the pages they saved still draw, with their state. Tracked for removal
+// with the other legacy shims (#82).
 
 import { ClientCallChip } from '../../screens/chat/ClientCalls'
 import { GenerativeUi } from '../../screens/chat/client/GenerativeUi'
 import { InteractivePage } from '../../screens/chat/client/InteractivePage'
-import { registerClientTool } from '../clientTools'
+import { registerClientCategory, registerClientTool } from '../clientTools'
+import { INTERFACE_CATEGORY, INTERFACE_TOOLS } from './interface'
+
+registerClientCategory(INTERFACE_CATEGORY)
+for (const tool of INTERFACE_TOOLS) registerClientTool(tool)
 
 const retired = (name: string) => () => {
     throw new Error(`${name} was replaced by the built-in ui_render tool; see its guide.`)

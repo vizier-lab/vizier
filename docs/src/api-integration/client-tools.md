@@ -2,7 +2,7 @@
 
 A WebSocket client can give the agent tools of its own: drawing something on the person's screen, asking them to pick a file, reading the browser's location. The client declares each tool on the request it sends; the agent can call it from its scripts during that turn; the call comes back over the same socket, and the client answers it. vizier only checks the declarations' shape, names them, and carries calls and answers.
 
-This is protocol version 1. It extends the [WebSocket chat protocol](./rest-api.md#websocket-chat) and changes nothing for clients that ignore it. The WebUI declares no client tools of its own: its generated pages are the built-in tool `ui_render` (see [Generative UI](./generative-ui.md)). An extension registers its tools with `registerClientTool` in `webui/app/lib/clientTools.ts`. A declaration in category `ui` named `components` or `render` is dropped with a warning instead of being offered.
+This is protocol version 1. It extends the [WebSocket chat protocol](./rest-api.md#websocket-chat) and changes nothing for clients that ignore it. The WebUI declares one category of its own, `interface`, whose tools change how it looks (today its color themes: `list_themes`, `get_theme`, `create_theme`, `update_theme`, `apply_theme`; see [Color Themes](../configuration/themes.md#asking-an-agent)). Its generated pages are the built-in tool `ui_render` (see [Generative UI](./generative-ui.md)), not a client tool. An extension registers its tools with `registerClientTool` in `webui/app/lib/clientTools.ts`. A declaration in category `ui` named `components` or `render` is dropped with a warning instead of being offered.
 
 ```
 ws://<host>/api/v1/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/chat?token=<jwt>
