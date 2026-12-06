@@ -425,8 +425,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside the deck. */}
                     <div className="mx-auto w-full max-w-[calc(var(--container-4xl)+28px)]">
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
-                    {/* The composer and its back panel: the status strip and the model picker ride the
-                        panel's lip, an open item (or a /btw aside) grows it upward into a sheet. */}
+                    {/* The composer and its back panel: the status strip rides the panel's lip, an open
+                        item (or a /btw aside) grows it upward into a sheet. The model picker sits under the box. */}
                     <ChatStatusStrip
                         agentId={agentId}
                         topicId={topicId ?? ''}
@@ -437,16 +437,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         files={state.files}
                         canPromote={agent ? canManageArtifacts(agent) : false}
                         onFilesCleared={() => dispatch(agentId, topicId ?? '', { type: 'files', files: [] })}
-                        trailing={
-                            canOverrideModel && userId && topicId ? (
-                                <ModelOverridePicker
-                                    defaultModel={health?.model ?? null}
-                                    value={modelOverride}
-                                    onChange={changeModelOverride}
-                                    onAvailabilityChange={setModelChoiceAvailable}
-                                />
-                            ) : undefined
-                        }
                         aside={
                             sideChat.open
                                 ? {
@@ -473,6 +463,16 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     >
                         <Composer
                             lifted
+                            footTrailing={
+                                canOverrideModel && userId && topicId ? (
+                                    <ModelOverridePicker
+                                        defaultModel={health?.model ?? null}
+                                        value={modelOverride}
+                                        onChange={changeModelOverride}
+                                        onAvailabilityChange={setModelChoiceAvailable}
+                                    />
+                                ) : undefined
+                            }
                             onTalk={voice?.liveVoice && topicId && !call.state ? call.start : undefined}
                             call={
                                 call.state && (

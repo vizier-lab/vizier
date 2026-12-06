@@ -32,7 +32,7 @@ export type ComposerDeckProps = {
   sheet?: (item: StatusStripItem, onClose: () => void) => ReactNode;
   /** An aside that takes the pressed slot and the sheet, e.g. `/btw`. Wins over `open`. */
   aside?: ComposerDeckAside | null;
-  /** At the right end of the header: the model picker, or a host's own status such as a branch. */
+  /** At the right end of the header: a host's own status, such as a branch. */
   trailing?: ReactNode;
   /** The composer: the front panel. */
   children: ReactNode;
@@ -122,7 +122,7 @@ export function ComposerDeck({ items, open, onOpenChange, sheet, aside, trailing
             </span>
           )}
           {/* The strip never shrinks, so the open item is never pushed out of sight; the trailing
-              slot (the model picker) takes what is left and truncates. */}
+              slot takes what is left and truncates. */}
           <div className="flex shrink-0 items-center gap-4">
             {items.map((item) => (
               <StatusStripButton

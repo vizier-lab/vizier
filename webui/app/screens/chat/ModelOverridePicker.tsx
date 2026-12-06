@@ -16,7 +16,8 @@ type Props = {
     onAvailabilityChange?: (available: boolean) => void
 }
 
-const triggerClass = 'flex h-24 w-[240px] min-w-0 max-w-full items-center justify-end gap-6 rounded-md border border-transparent bg-transparent pr-6 pl-8 text-right type-mono-xs text-fg hover:bg-surface focus-visible:border-live focus-visible:outline-none'
+// Sized to its text, up to 240px, so a short model name leaves no empty button beside it.
+const triggerClass = 'flex h-24 w-fit min-w-0 max-w-[240px] items-center justify-end gap-6 rounded-md border border-transparent bg-transparent pr-6 pl-8 text-right type-mono-xs text-muted hover:bg-raised hover:text-fg focus-visible:border-live focus-visible:outline-none'
 const label = (choice: Pick<Choice, 'provider' | 'model'>) => `${choice.provider}/${choice.model}`
 
 /** One searchable provider/model choice. The provider and complete model id remain separate. */
@@ -91,7 +92,7 @@ export function ModelOverridePicker({ value, defaultModel, onChange, onAvailabil
     const shown = value && loaded && saved ? label(value) : null
     const triggerText = shown ?? agentModel ?? 'Agent default'
     return (
-        <div className="ml-auto flex w-[240px] min-w-0 shrink flex-col items-end gap-4 [&>div]:min-w-0 [&>div]:max-w-full">
+        <div className="ml-auto flex min-w-0 max-w-full shrink flex-col items-end gap-4 [&>div]:min-w-0 [&>div]:max-w-full">
             <Picker<Choice>
                 label="Chat model"
                 width={480}

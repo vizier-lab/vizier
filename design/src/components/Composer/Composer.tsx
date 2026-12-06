@@ -41,6 +41,8 @@ export type ComposerProps = {
   uploading?: boolean;
   /** One muted line under the box, e.g. the busy shortcut: "Enter adds to the current turn · Ctrl+Enter queues it". */
   hint?: ReactNode;
+  /** At the right end of the hint's line, shown with or without a hint: a host's quiet control, e.g. the model picker. */
+  footTrailing?: ReactNode;
   onStop?: () => void;
   /** Can't send: the reason replaces the placeholder ("Archivist can't answer until it restarts"). */
   disabledReason?: string;
@@ -113,6 +115,7 @@ export function Composer({
   context,
   tokenText,
   hint,
+  footTrailing,
   lifted,
   className,
   ...rest
@@ -328,7 +331,13 @@ export function Composer({
         </div>
         {overlay}
       </div>
-      {hint && <p className="px-4 type-small text-faint">{hint}</p>}
+      {(hint || footTrailing) && (
+        // The trailing control keeps its width at the right; the hint takes what is left and wraps.
+        <div className="flex items-center gap-8 px-4">
+          {hint && <p className="min-w-0 flex-1 type-small text-faint">{hint}</p>}
+          {footTrailing && <div className="ml-auto flex min-w-0 shrink items-center justify-end">{footTrailing}</div>}
+        </div>
+      )}
     </div>
   );
 }

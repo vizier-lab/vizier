@@ -37,6 +37,9 @@ function Sheet({ id, onClose }: { id: StatusStripItemId; onClose: () => void }) 
   );
 }
 
+/** The model picker, under the composer at the right, beside the busy hint. */
+const model = <span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>;
+
 function Stage({ children }: { children: ReactNode }) {
   return (
     <div className="flex h-640 flex-col justify-end bg-panel p-24">
@@ -48,9 +51,11 @@ function Stage({ children }: { children: ReactNode }) {
 function Demo({
   initial = null,
   aside: withAside,
+  busy,
 }: {
   initial?: StatusStripItemId | null;
   aside?: boolean;
+  busy?: boolean;
 }) {
   const [open, setOpen] = useState<StatusStripItemId | null>(initial);
   const [value, setValue] = useState("");
@@ -77,9 +82,20 @@ function Demo({
         onOpenChange={setOpen}
         aside={aside}
         sheet={(item, close) => <Sheet id={item.id} onClose={close} />}
-        trailing={<span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>}
       >
-        <Composer agentName="talos" value={value} onValueChange={setValue} onSend={() => setValue("")} onAttach={() => {}} lifted context={{ used: 21000, window: 200000 }} />
+        <Composer
+          agentName="talos"
+          value={value}
+          onValueChange={setValue}
+          onSend={() => setValue("")}
+          onAttach={() => {}}
+          lifted
+          context={{ used: 21000, window: 200000 }}
+          busy={busy}
+          onStop={() => {}}
+          hint={busy ? "Enter adds to the current turn · Ctrl+Enter queues it" : undefined}
+          footTrailing={model}
+        />
       </ComposerDeck>
     </Stage>
   );
@@ -102,6 +118,9 @@ export const Closed: Story = { args, render: () => <Demo /> };
 
 /** An item open: the back panel grows upward into its sheet and the strip becomes the header. */
 export const Open: Story = { args, render: () => <Demo initial="work" /> };
+
+/** The agent working: the busy hint on the left of the line under the composer, the model picker on its right. */
+export const Busy: Story = { args, render: () => <Demo busy /> };
 
 
 /** `/btw`: the aside takes the pressed slot and the sheet. Pressing a strip item closes it. */
@@ -134,7 +153,6 @@ function LiveVoiceDemo({ initial }: { initial: CallState | null }) {
         items={items}
         open={null}
         onOpenChange={() => {}}
-        trailing={<span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>}
       >
         <Composer
           agentName="talos"
@@ -145,6 +163,7 @@ function LiveVoiceDemo({ initial }: { initial: CallState | null }) {
           onAttach={() => {}}
           lifted
           context={{ used: 21000, window: 200000 }}
+          footTrailing={model}
           call={
             call && (
               <CallRow
@@ -182,7 +201,6 @@ export const LiveVoiceFailed: Story = {
         items={items}
         open={null}
         onOpenChange={() => {}}
-        trailing={<span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>}
       >
         <Composer
           agentName="talos"
@@ -193,6 +211,7 @@ export const LiveVoiceFailed: Story = {
           onAttach={() => {}}
           lifted
           context={{ used: 21000, window: 200000 }}
+          footTrailing={model}
           call={<CallRow state="failed" reason="microphone blocked" onRestart={() => {}} onDismiss={() => {}} />}
         />
       </ComposerDeck>

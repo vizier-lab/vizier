@@ -94,6 +94,22 @@ export const BusyWithHint: Story = {
   },
 };
 
+/**
+ * A host's quiet control at the right of the line under the box (the chat's model picker): alone
+ * while idle, beside the hint while busy.
+ */
+export const WithFootControl: Story = {
+  render: (args) => {
+    const model = <span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>;
+    return (
+      <div className="flex flex-col gap-24">
+        <Composer {...args} footTrailing={model} />
+        <Composer {...args} busy onStop={() => {}} hint="Enter adds to the current turn · Ctrl+Enter queues it" footTrailing={model} />
+      </div>
+    );
+  },
+};
+
 /** The skill menu, filtering as you type. */
 export const SkillsOpen: Story = { args: { value: "/co" } };
 

@@ -73,6 +73,8 @@ type Props = {
     onSideChat?: (question: string) => void
     /** In front of the status strip's back panel: a solid box casting its shadow up onto it. */
     lifted?: boolean
+    /** At the right of the line under the box, beside the busy hint: the model picker. */
+    footTrailing?: ReactNode
 }
 
 let pendingId = 1
@@ -106,6 +108,7 @@ export function Composer({
     onStop,
     onSideChat,
     lifted,
+    footTrailing,
 }: Props) {
     const mobile = useMobile()
     const [value, setValue] = useState('')
@@ -504,6 +507,7 @@ export function Composer({
                         <BusyHint />
                     ) : undefined
                 }
+                footTrailing={footTrailing}
                 onStop={onStop}
                 disabledReason={disabledReason}
                 placeholder={placeholder}
