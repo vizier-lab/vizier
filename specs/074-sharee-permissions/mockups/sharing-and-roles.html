@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharee permissions mockup</title>
+<style>
+  :root { --bg:#fafafa; --panel:#fff; --line:#e4e4e7; --text:#18181b; --muted:#52525b; --faint:#5f5f67; --chip:#f4f4f5; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#09090b; --panel:#111113; --line:#27272a; --text:#f4f4f5; --muted:#a1a1aa; --faint:#8e8e96; --chip:#18181b; } }
+  :root[data-theme="dark"] { --bg:#09090b; --panel:#111113; --line:#27272a; --text:#f4f4f5; --muted:#a1a1aa; --faint:#8e8e96; --chip:#18181b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 ui-sans-serif,system-ui,sans-serif; }
+  .note { max-width:1080px; margin:16px auto; padding:0 16px; color:var(--muted); font-size:12px; }
+  .frame { max-width:1080px; margin:0 auto 40px; padding:0 16px; }
+  h1 { font-size:18px; margin:0; } h2 { font-size:14px; margin:0; } h3, h2.gh { font-size:13px; margin:0; }
+  .label { font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--faint); margin:32px 0 8px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card + .card { margin-top:14px; }
+  .chead { margin-bottom:14px; } .chead .d { color:var(--muted); font-size:13px; margin-top:2px; }
+  .sub { color:var(--muted); font-size:13px; }
+  .small { font-size:12px; color:var(--faint); }
+  .btn { border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:7px; padding:5px 10px; font-size:12px; cursor:pointer; white-space:nowrap; }
+  .btn.primary { background:var(--text); color:var(--bg); border-color:var(--text); }
+  .badge { display:inline-block; border:1px solid var(--line); background:var(--chip); border-radius:999px; padding:0 8px; font-size:12px; color:var(--muted); }
+  .badge.strong { color:var(--text); border-color:var(--muted); }
+  .avatar { width:24px; height:24px; border-radius:5px; background:var(--chip); border:1px solid var(--line); display:grid; place-items:center; font-size:12px; color:var(--muted); flex:none; }
+  .people { list-style:none; margin:0 0 14px; padding:0; display:grid; gap:10px; }
+  .person { display:flex; align-items:center; gap:10px; }
+  .person .name { flex:1; min-width:0; }
+  .person .name .warn { font-size:12px; color:var(--faint); }
+  .select { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:7px; padding:3px 8px; font-size:12px; background:var(--panel); cursor:pointer; }
+  .x { width:18px; height:18px; display:grid; place-items:center; color:var(--faint); border-radius:4px; }
+  .add { display:flex; gap:8px; }
+  input[type=text] { flex:1; min-width:0; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:7px 10px; font:inherit; }
+  .menuwrap { position:relative; display:flex; justify-content:flex-end; }
+  .menu { width:340px; background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.14); padding:6px; }
+  .opt { display:grid; grid-template-columns:18px 1fr; gap:8px; padding:8px 8px; border-radius:7px; }
+  .opt:hover, .opt.on { background:var(--chip); }
+  .opt .t { font-size:13px; } .opt .d { font-size:12px; color:var(--muted); }
+  .opt .check { font-size:12px; color:var(--text); padding-top:1px; }
+  .sep { height:1px; background:var(--line); margin:6px 4px; }
+  .opt.danger .t { color:var(--text); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+  .group { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; }
+  .group:first-of-type { border-top:0; padding-top:0; margin-top:0; }
+  .ghead { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+  .ghead .d { font-size:12px; color:var(--muted); }
+  .perm { display:grid; grid-template-columns:18px 1fr; gap:8px; padding:6px 0; }
+  .box { width:15px; height:15px; border:1px solid var(--muted); border-radius:4px; margin-top:2px; display:grid; place-items:center; font-size:12px; line-height:1; }
+  .box.on { background:var(--text); border-color:var(--text); color:var(--bg); }
+  .perm .t { font-size:13px; } .perm .k { font-family:ui-monospace,monospace; font-size:12px; color:var(--faint); }
+  .pagehead { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px; }
+  .meta { font-size:12px; color:var(--faint); margin-top:2px; }
+  .tabs { display:flex; gap:16px; border-bottom:1px solid var(--line); margin:0 0 14px; }
+  .tab { padding:9px 0; color:var(--muted); font-size:13px; } .tab.on { color:var(--text); box-shadow: inset 0 -2px 0 var(--text); }
+  .shell { display:grid; grid-template-columns:200px 1fr; gap:14px; }
+  .nav { display:grid; gap:2px; align-content:start; }
+  .nav a { padding:6px 8px; border-radius:6px; color:var(--muted); font-size:13px; text-decoration:none; }
+  .nav a.on { background:var(--chip); color:var(--text); }
+  .nav a.gone { display:none; }
+  .levelrow { display:flex; align-items:center; gap:8px; }
+  .pop { position:relative; margin-top:8px; width:300px; background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:0 10px 30px rgba(0,0,0,.14); padding:12px; font-size:12px; color:var(--muted); }
+  .pop b { color:var(--text); font-weight:600; }
+  .pop ul { margin:6px 0 0; padding-left:16px; } .pop li { margin:2px 0; }
+  .ro { display:flex; justify-content:space-between; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .ro:last-child { border-bottom:0; }
+  .ann { font-size:12px; color:var(--muted); border-left:2px solid var(--line); padding-left:10px; margin-top:10px; }
+  @media (max-width:820px) { .grid2, .shell { grid-template-columns:1fr; } .menuwrap { justify-content:flex-start; } }
+</style>
+</head>
+<body>
+<p class="note">Spec 074 mockups (T002–T004). HTML because FigCraft is not connected; the constitution allows it. Monochrome, built from what exists: the agent page's Sharing card with design's <code>ShareList</code>, design's menu, and Settings › Role with its checkbox groups. Theme: <button class="btn" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme==='dark'?'light':'dark'">light / dark</button></p>
+
+<div class="frame">
+
+  <!-- T002 -->
+  <div class="label">1 · Agent › Sharing (owner, or agents:manage_all)</div>
+  <div class="grid2">
+    <div class="card">
+      <div class="chead"><h2>Sharing</h2><div class="d">People who can use Atlas, and how much of it.</div></div>
+      <ul class="people">
+        <li class="person"><span class="avatar">GA</span><span class="name">ganesha</span><span class="badge strong">Owner</span></li>
+        <li class="person"><span class="avatar">BO</span><span class="name">bob</span><span class="select">Chat ▾</span><span class="x">✕</span></li>
+        <li class="person"><span class="avatar">CA</span><span class="name">carol<div class="warn">Her role doesn’t allow choosing a model, so that part of Full has no effect.</div></span><span class="select">Full ▾</span><span class="x">✕</span></li>
+        <li class="person"><span class="avatar">DA</span><span class="name">dave</span><span class="select">Collaborator ▾</span><span class="x">✕</span></li>
+      </ul>
+      <div class="add"><input type="text" placeholder="Enter username"><span class="select">Chat ▾</span><button class="btn primary">Share</button></div>
+      <div class="ann">New shares start at Chat, the level picked beside Share. A change saves at once, as removing does today. Editing, deleting, sharing, secrets, integrations, functions, webhooks and the shell stay with the owner and are never offered here.</div>
+    </div>
+
+    <div>
+      <div class="menuwrap">
+        <div class="menu" role="menu">
+          <div class="opt"><span class="check"></span><div><div class="t">Chat</div><div class="d">Talk to the agent. Nothing else.</div></div></div>
+          <div class="opt on"><span class="check">✓</span><div><div class="t">Collaborator</div><div class="d">Chat, and read its memory, files and tasks.</div></div></div>
+          <div class="opt"><span class="check"></span><div><div class="t">Full</div><div class="d">Also change memory, files and tasks, read its Discord, Telegram and WhatsApp chats, share conversations and choose a model.</div></div></div>
+          <div class="sep"></div>
+          <div class="opt danger"><span class="check"></span><div><div class="t">Stop sharing</div></div></div>
+        </div>
+      </div>
+      <div class="ann" style="margin-top:12px">The preset menu (design’s <code>Menu</code>, closes on Escape and outside press). A share whose grants match no preset (only possible through the API later) reads <b>Custom</b> and lists Chat, Collaborator and Full as choices.</div>
+    </div>
+  </div>
+
+  <!-- T003 -->
+  <div class="label">2 · Settings › Roles › a custom role</div>
+  <div class="card">
+    <div class="pagehead">
+      <div><h1>Member</h1><div class="meta">custom · held by 4 people · 6 permissions granted</div></div>
+      <div style="display:flex;gap:8px"><button class="btn">Duplicate</button><button class="btn">Delete</button><button class="btn primary">Save role</button></div>
+    </div>
+    <p class="sub" style="margin:0 0 14px">Roles say what someone may do across the whole install. What they may do on one agent comes from owning it or from how it’s shared with them.</p>
+
+    <div class="grid2">
+      <div>
+        <div class="group">
+          <div class="ghead"><h2 class="gh">Admin</h2><span class="d">Running the install</span></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Manage people</div><div class="k">users:manage</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Manage roles</div><div class="k">roles:manage</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Set up model providers</div><div class="k">settings:providers</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">See every agent</div><div class="k">agents:view_all</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Manage every agent as its owner</div><div class="k">agents:manage_all</div></div></div>
+        </div>
+        <div class="group">
+          <div class="ghead"><h2 class="gh">Basics</h2><span class="d">Their own account</span></div>
+          <div class="perm"><span class="box on">✓</span><div><div class="t">Create agents</div><div class="k">agents:create</div></div></div>
+          <div class="perm"><span class="box on">✓</span><div><div class="t">Make API keys</div><div class="k">settings:api_keys</div></div></div>
+          <div class="perm"><span class="box on">✓</span><div><div class="t">Change their password</div><div class="k">settings:password</div></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="group">
+          <div class="ghead"><h2 class="gh">Feature limits</h2><span class="d">Off means not even on their own agents</span></div>
+          <div class="perm"><span class="box on">✓</span><div><div class="t">Agent secrets</div><div class="k">agents:secrets</div></div></div>
+          <div class="perm"><span class="box on">✓</span><div><div class="t">Integrations: bots, addons, MCP servers</div><div class="k">agents:integrations</div></div></div>
+          <div class="perm"><span class="box on">✓</span><div><div class="t">Edit functions</div><div class="k">agents:functions</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Open public webhooks</div><div class="k">agents:public_webhooks</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Give an agent a shell</div><div class="k">agents:shell</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Choose a model per message</div><div class="k">agents:model_override</div></div></div>
+          <div class="perm"><span class="box"></span><div><div class="t">Share conversations</div><div class="k">agents:share_conversations</div></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="ann">Same page and controls as today; only the groups and labels change. The meta line counts against 15. The ids stay visible small under each label, as the API uses them.</div>
+  </div>
+
+  <!-- T004 -->
+  <div class="label">3 · A sharee’s view of a shared agent (Collaborator)</div>
+  <div class="card">
+    <div class="shell">
+      <nav class="nav">
+        <a class="on" href="#">Chat</a>
+        <a href="#">Memory</a>
+        <a href="#">Skills</a>
+        <a href="#">Artifacts</a>
+        <a href="#">Tasks</a>
+        <a class="gone" href="#">Functions</a>
+        <a class="gone" href="#">Secrets</a>
+        <a class="gone" href="#">Integrations</a>
+        <a class="gone" href="#">Settings</a>
+      </nav>
+      <div>
+        <div class="pagehead">
+          <div>
+            <div class="levelrow"><h1>Atlas</h1><span class="badge strong">Collaborator</span></div>
+            <div class="meta">shared with you by ganesha</div>
+            <div class="pop">
+              <b>You’re a collaborator on Atlas.</b> You can chat and read its memory, files and tasks.
+              <ul><li>Ask ganesha to change memory, files or tasks for you, or for Full access.</li></ul>
+            </div>
+          </div>
+        </div>
+        <div class="tabs"><span class="tab on">Memory</span><span class="tab">History</span></div>
+        <div class="ro"><span>projects/launch-plan</span><span class="small">read only</span></div>
+        <div class="ro"><span>people/carol</span><span class="small">read only</span></div>
+        <div class="ro"><span>core/soul</span><span class="small">read only</span></div>
+        <div class="ann">Pages the share doesn’t cover are not shown in the nav (Functions, Secrets, Integrations, Settings here); edit, delete and roll-back buttons are not drawn, rather than drawn disabled. The badge sits beside the agent name on its pages and in the agent switcher; clicking it opens the description (design’s <code>Popover</code>). Owners see no badge; <code>agents:manage_all</code> holders see <b>Admin</b>, <code>agents:view_all</code> holders <b>Viewer</b>.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
