@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answersText, draftOf, expiryText, isComplete, settingsOf } from './whatsapp'
+import { answersText, draftOf, expiryText, hasAdvanced, isComplete, settingsOf } from './whatsapp'
 
 describe('whatsapp settings', () => {
     it('saves numbers without punctuation and one entry per line or comma', () => {
@@ -15,13 +15,21 @@ describe('whatsapp settings', () => {
         expect(draftOf()).toEqual({ phone: '', allowed: '', groups: false })
     })
 
-    it('needs a number and somebody to answer', () => {
-        expect(isComplete({ phone: '628', allowed: ' ', groups: false })).toBe(false)
-        expect(isComplete({ phone: '628', allowed: '*', groups: false })).toBe(true)
+    it('needs only the account number', () => {
+        expect(isComplete({ phone: '628', allowed: ' ', groups: false })).toBe(true)
+        expect(isComplete({ phone: ' ', allowed: '628', groups: false })).toBe(false)
+    })
+
+    it('shows the advanced settings when any is set', () => {
+        expect(hasAdvanced({ phone: '628', allowed: ' \n', groups: false })).toBe(false)
+        expect(hasAdvanced({ phone: '628', allowed: '628111', groups: false })).toBe(true)
+        expect(hasAdvanced({ phone: '628', allowed: '', groups: true })).toBe(true)
     })
 
     it('says who is answered', () => {
         expect(answersText({ allowed_numbers: ['*'] })).toBe('Anyone who writes to this number')
+        expect(answersText({ allowed_numbers: [] })).toBe('Anyone who writes to this number')
+        expect(answersText({})).toBe('Anyone who writes to this number')
         expect(answersText({ allowed_numbers: ['+62 811', '628222'] })).toBe('+62811, +628222')
     })
 

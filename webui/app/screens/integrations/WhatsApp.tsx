@@ -1,7 +1,7 @@
-import { KeyValueList, Notice, PairingCode, SwitchRow, Textarea, TextField } from '@vizier/design'
+import { Button, KeyValueList, Notice, PairingCode, SwitchRow, Textarea, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import type { IntegrationItem } from '../../api/endpoints/integrations'
-import { answersText, expiryText, type WhatsAppDraft } from '../../lib/whatsapp'
+import { answersText, expiryText, hasAdvanced, type WhatsAppDraft } from '../../lib/whatsapp'
 
 export const WHATSAPP_WARNING =
     'Unofficial: vizier links as a device, like WhatsApp Web. WhatsApp can suspend a number that uses it, so use a spare one.'
@@ -48,6 +48,8 @@ function Code({ code, expiresAt }: { code?: string; expiresAt?: string }) {
 }
 
 export function WhatsAppFields({ draft, onChange, problem }: { draft: WhatsAppDraft; onChange: (draft: WhatsAppDraft) => void; problem?: string }) {
+    // Collapsed for a number that is the agent's alone; open when editing one that already uses them.
+    const [advanced, setAdvanced] = useState(() => hasAdvanced(draft))
     return (
         <>
             <Notice tone="retrying" icon="alert">
@@ -64,15 +66,32 @@ export function WhatsAppFields({ draft, onChange, problem }: { draft: WhatsAppDr
                 onChange={(e) => onChange({ ...draft, phone: e.target.value })}
                 autoFocus
             />
-            <Textarea
-                label="Numbers the agent answers"
-                mono
-                rows={3}
-                value={draft.allowed}
-                helper="One per line, with the country code. * answers anyone who writes to this number."
-                onChange={(e) => onChange({ ...draft, allowed: e.target.value })}
-            />
-            <SwitchRow label="Read group chats" helper="The agent replies only when mentioned." checked={draft.groups} onCheckedChange={(groups) => onChange({ ...draft, groups })} />
+            <div>
+                <Button variant="secondary" size="sm" aria-expanded={advanced} icon={advanced ? 'chevron-down' : 'chevron-right'} onClick={() => setAdvanced(!advanced)}>
+                    {advanced ? 'Hide advanced' : 'Show advanced'}
+                </Button>
+            </div>
+            {advanced && (
+                <>
+                    <p className="type-small-para text-muted">
+                        Useful when this number is also your own WhatsApp: without a list, the agent answers everyone who messages it, including your contacts.
+                    </p>
+                    <Textarea
+                        label="Only answer these numbers"
+                        mono
+                        rows={3}
+                        value={draft.allowed}
+                        helper="One per line, with the country code. Leave empty to answer anyone who writes."
+                        onChange={(e) => onChange({ ...draft, allowed: e.target.value })}
+                    />
+                    <SwitchRow
+                        label="Read group chats"
+                        helper="Off by default, so the agent stays out of groups this number is in. When on, it reads them and replies only when mentioned."
+                        checked={draft.groups}
+                        onCheckedChange={(groups) => onChange({ ...draft, groups })}
+                    />
+                </>
+            )}
         </>
     )
 }

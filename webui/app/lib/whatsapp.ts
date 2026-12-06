@@ -29,16 +29,21 @@ export function settingsOf(draft: WhatsAppDraft): WhatsAppSettings {
     }
 }
 
+/** Only the account's number is needed: no list answers anyone, and groups stay off. */
 export function isComplete(draft: WhatsAppDraft): boolean {
-    const settings = settingsOf(draft)
-    return settings.phone_number !== '' && settings.allowed_numbers.length > 0
+    return settingsOf(draft).phone_number !== ''
+}
+
+/** Whether the optional settings hold anything, so the form shows them rather than hiding what is set. */
+export function hasAdvanced(draft: WhatsAppDraft): boolean {
+    return draft.groups || settingsOf(draft).allowed_numbers.length > 0
 }
 
 /** "Anyone who writes to this number", or the numbers answered. */
 export function answersText(settings: Record<string, unknown>): string {
     const allowed = settingsOf(draftOf(settings)).allowed_numbers
-    if (allowed.includes('*')) return 'Anyone who writes to this number'
-    return allowed.map((n) => `+${n.replace(PUNCTUATION, '')}`).join(', ') || 'Nobody'
+    if (allowed.length === 0 || allowed.includes('*')) return 'Anyone who writes to this number'
+    return allowed.map((n) => `+${n.replace(PUNCTUATION, '')}`).join(', ')
 }
 
 /** "Expires in 2:41"; "Expired" once past. */

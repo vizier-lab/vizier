@@ -51,8 +51,7 @@ impl IntegrationKind for WhatsAppKind {
             icon: "whatsapp",
             fields: vec![
                 KindField::new("phone_number", "Phone number", FieldType::String).required(),
-                KindField::new("allowed_numbers", "Allowed numbers", FieldType::StringList)
-                    .required(),
+                KindField::new("allowed_numbers", "Allowed numbers", FieldType::StringList),
                 KindField::new("groups", "Read group chats", FieldType::Bool)
                     .default(Value::Bool(false)),
             ],
@@ -70,13 +69,8 @@ impl IntegrationKind for WhatsAppKind {
                     .into(),
             );
         }
-        let allowed = allowed_numbers(settings);
-        if allowed.is_empty() {
-            return Err(
-                "list the numbers the agent may answer, or * to answer anyone who writes".into(),
-            );
-        }
-        match allowed
+        // No list answers anyone: right for a number that belongs to the agent alone.
+        match allowed_numbers(settings)
             .iter()
             .find(|entry| entry.trim() != "*" && digits(entry).is_none())
         {
@@ -119,14 +113,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_number_and_who_may_write_are_required() {
-        let ok = json!({"phone_number": "6281234567890", "allowed_numbers": ["+62 811 111 1111"]});
-        assert!(WhatsAppKind.validate("wa", &ok).is_ok());
+    fn the_number_is_required_and_the_allowed_list_is_optional() {
+        for ok in [
+            json!({"phone_number": "6281234567890", "allowed_numbers": ["+62 811 111 1111"]}),
+            json!({"phone_number": "6281234567890", "allowed_numbers": []}),
+            json!({"phone_number": "6281234567890"}),
+        ] {
+            assert!(WhatsAppKind.validate("wa", &ok).is_ok(), "{ok}");
+        }
         for bad in [
             json!({"allowed_numbers": ["*"]}),
             json!({"phone_number": "+6281234567890", "allowed_numbers": ["*"]}),
             json!({"phone_number": "081234567890", "allowed_numbers": ["*"]}),
-            json!({"phone_number": "6281234567890", "allowed_numbers": []}),
             json!({"phone_number": "6281234567890", "allowed_numbers": ["bob"]}),
         ] {
             assert!(WhatsAppKind.validate("wa", &bad).is_err(), "{bad}");

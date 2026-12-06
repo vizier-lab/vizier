@@ -8,10 +8,10 @@ use chrono::TimeDelta;
 /// just paired), not somebody waiting for an answer.
 pub const MAX_AGE: TimeDelta = TimeDelta::minutes(10);
 
-/// Who the connection answers (`allowed_numbers`).
+/// Who the connection answers (`allowed_numbers`): anyone when the list is empty or holds `*`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Rules {
-    /// Anyone may talk to the agent (`*`).
+    /// Anyone may talk to the agent (`*`, or no list).
     pub anyone: bool,
     /// Otherwise these numbers, digits only.
     pub numbers: Vec<String>,
@@ -22,7 +22,8 @@ pub struct Rules {
 impl Rules {
     pub fn parse(allowed: &[String], groups: bool) -> Self {
         Self {
-            anyone: allowed.iter().any(|entry| entry.trim() == "*"),
+            anyone: allowed.iter().all(|entry| entry.trim().is_empty())
+                || allowed.iter().any(|entry| entry.trim() == "*"),
             numbers: allowed.iter().filter_map(|entry| digits(entry)).collect(),
             groups,
         }
@@ -136,6 +137,13 @@ mod tests {
         assert_eq!(judge(&listed, &unknown), Verdict::Ignore);
         assert_eq!(judge(&rules(&["*"], false), &unknown), Verdict::Answer);
         assert_eq!(judge(&Rules::default(), &facts()), Verdict::Ignore);
+    }
+
+    #[test]
+    fn no_list_answers_anyone() {
+        assert_eq!(judge(&rules(&[], false), &facts()), Verdict::Answer);
+        let unknown = Facts { phone: None, ..facts() };
+        assert_eq!(judge(&rules(&[], false), &unknown), Verdict::Answer);
     }
 
     #[test]
