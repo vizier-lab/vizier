@@ -13,7 +13,6 @@ import { api } from '../../api/client'
 import { entityToken, insertEntityLink } from '../../lib/entityLinks'
 import { isEntitySuggestion, suggestionsFor, useLinkTargets, type EntitySuggestion } from '../../stores/linkTargets'
 import { skillDescription } from '../../lib/skillDescription'
-import { abbreviate } from '../../lib/format'
 import { useMobile } from '../../lib/useMobile'
 import { toast } from '../../stores/toasts'
 import { fileSize, MAX_UPLOAD_BYTES, uploadEach, uploadFile } from '../../lib/upload'
@@ -58,7 +57,6 @@ type Props = {
     disabledReason?: string
     /** The placeholder, in place of "Message <agent> …". */
     placeholder?: string
-    context: { used: number; window: number; detail?: string } | null
     onSend: (
         text: string,
         attachments: VizierAttachment[],
@@ -79,13 +77,15 @@ type Props = {
 
 let pendingId = 1
 
-/** The library Composer wired to uploads, voice, the slash menu and the context ring. */
+/** The library Composer wired to uploads, voice and the slash menu. The context ring rides the deck's lip. */
 
-/** Under the composer while the agent works (spec 062 contracts/webui.md W1): what Enter does now,
- * and the shortcut that keeps the old behaviour. Never on a phone, which has no shortcut. */
-function BusyHint() {
+/** Under the composer: what Enter does now. While the agent works, Enter adds to its reply and
+ * Ctrl/Cmd+Enter waits for it to finish. Never on a phone, which has no such keys. */
+function KeysHint({ busy }: { busy: boolean }) {
     const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)
-    return <>Enter adds to the current turn · {mac ? '⌘↵' : 'Ctrl+Enter'} queues it</>
+    return busy
+        ? <>Enter to add to this reply · {mac ? '⌘ Enter' : 'Ctrl+Enter'} to send once it's done</>
+        : <>Enter to send · Shift+Enter for a new line</>
 }
 
 /** How many levels the recorder keeps: more than the widest composer has bars (a bar is 4px). */
@@ -101,7 +101,6 @@ export function Composer({
     busy,
     disabledReason,
     placeholder,
-    context,
     onSend,
     onSendAudio,
     onCommand,
@@ -503,8 +502,8 @@ export function Composer({
                 hint={
                     uploading ? (
                         'Uploading…'
-                    ) : busy && !mobile && !voice ? (
-                        <BusyHint />
+                    ) : !mobile && !voice ? (
+                        <KeysHint busy={busy} />
                     ) : undefined
                 }
                 footTrailing={footTrailing}
@@ -512,12 +511,6 @@ export function Composer({
                 disabledReason={disabledReason}
                 placeholder={placeholder}
                 skills={skills}
-                context={context ?? undefined}
-                tokenText={
-                    mobile && context
-                        ? `${abbreviate(context.used)} / ${abbreviate(context.window)}`
-                        : undefined
-                }
                 mic={sttEnabled}
                 recording={voice?.mode === 'recording'}
                 onAttach={() => input.current?.click()}

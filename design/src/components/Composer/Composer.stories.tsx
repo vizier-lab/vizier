@@ -67,8 +67,8 @@ export const States: Story = {
 
 /**
  * While the agent works: Enter adds the message to the turn in progress, Ctrl+Enter
- * (Cmd+Enter on macOS) queues it as a new turn. The host shows the shortcut under the box only
- * while busy; there is no hint on a phone, where `/queue` does the same.
+ * (Cmd+Enter on macOS) queues it as a new turn. The host shows the keys under the box, idle and
+ * busy; there is no hint on a phone, where `/queue` does the same.
  */
 export const BusyWithHint: Story = {
   render: function Render(args) {
@@ -86,7 +86,7 @@ export const BusyWithHint: Story = {
             setSent(options?.queue ? "queued as a new turn" : "added to the current turn");
             setV("");
           }}
-          hint="Enter adds to the current turn · Ctrl+Enter queues it"
+          hint="Enter to add to this reply · Ctrl+Enter to send once it's done"
         />
         {sent && <p className="type-small text-muted">Last message: {sent}</p>}
       </div>
@@ -95,16 +95,16 @@ export const BusyWithHint: Story = {
 };
 
 /**
- * A host's quiet control at the right of the line under the box (the chat's model picker): alone
- * while idle, beside the hint while busy.
+ * A host's quiet control at the right of the line under the box (the chat's model picker), beside
+ * the keys hint, idle and busy.
  */
 export const WithFootControl: Story = {
   render: (args) => {
     const model = <span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>;
     return (
       <div className="flex flex-col gap-24">
-        <Composer {...args} footTrailing={model} />
-        <Composer {...args} busy onStop={() => {}} hint="Enter adds to the current turn · Ctrl+Enter queues it" footTrailing={model} />
+        <Composer {...args} hint="Enter to send · Shift+Enter for a new line" footTrailing={model} />
+        <Composer {...args} busy onStop={() => {}} hint="Enter to add to this reply · Ctrl+Enter to send once it's done" footTrailing={model} />
       </div>
     );
   },

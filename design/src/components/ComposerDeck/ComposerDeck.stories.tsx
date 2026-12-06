@@ -4,6 +4,7 @@ import { Composer } from "../Composer/Composer";
 import { StatusPanel } from "../StatusStrip/StatusPanel";
 import type { StatusStripItem, StatusStripItemId } from "../StatusStrip/StatusStrip";
 import { CallRow, type CallState } from "../CallRow/CallRow";
+import { ContextRing } from "../ContextRing/ContextRing";
 import { ComposerDeck, type ComposerDeckAside } from "./ComposerDeck";
 
 const items: StatusStripItem[] = [
@@ -37,7 +38,17 @@ function Sheet({ id, onClose }: { id: StatusStripItemId; onClose: () => void }) 
   );
 }
 
-/** The model picker, under the composer at the right, beside the busy hint. */
+/** The context, at the right end of the lip: the count, then the ring in a 24px box like the pills. A phone shows the ring alone. */
+const ring = (
+  <span className="flex h-24 shrink-0 items-center gap-6 pl-6">
+    <span className="type-mono-xs text-fg whitespace-nowrap">21k / 200k</span>
+    <span className="flex size-24 items-center justify-center">
+      <ContextRing used={21000} window={200000} detail="deepseek-v4.1-flash · checkpoints automatically" />
+    </span>
+  </span>
+);
+
+/** The model picker, under the composer at the right, beside the keys hint. */
 const model = <span className="truncate px-6 type-mono-xs text-muted">openrouter/deepseek/deepseek-v4.1-flash ⌄</span>;
 
 function Stage({ children }: { children: ReactNode }) {
@@ -80,6 +91,7 @@ function Demo({
         items={items}
         open={open}
         onOpenChange={setOpen}
+        trailing={ring}
         aside={aside}
         sheet={(item, close) => <Sheet id={item.id} onClose={close} />}
       >
@@ -90,10 +102,9 @@ function Demo({
           onSend={() => setValue("")}
           onAttach={() => {}}
           lifted
-          context={{ used: 21000, window: 200000 }}
           busy={busy}
           onStop={() => {}}
-          hint={busy ? "Enter adds to the current turn · Ctrl+Enter queues it" : undefined}
+          hint={busy ? "Enter to add to this reply · Ctrl+Enter to send once it's done" : "Enter to send · Shift+Enter for a new line"}
           footTrailing={model}
         />
       </ComposerDeck>
@@ -119,7 +130,7 @@ export const Closed: Story = { args, render: () => <Demo /> };
 /** An item open: the back panel grows upward into its sheet and the strip becomes the header. */
 export const Open: Story = { args, render: () => <Demo initial="work" /> };
 
-/** The agent working: the busy hint on the left of the line under the composer, the model picker on its right. */
+/** The agent working: the busy keys hint on the left of the line under the composer, the model picker on its right. */
 export const Busy: Story = { args, render: () => <Demo busy /> };
 
 
@@ -153,6 +164,7 @@ function LiveVoiceDemo({ initial }: { initial: CallState | null }) {
         items={items}
         open={null}
         onOpenChange={() => {}}
+        trailing={ring}
       >
         <Composer
           agentName="talos"
@@ -162,7 +174,6 @@ function LiveVoiceDemo({ initial }: { initial: CallState | null }) {
           onTalk={running ? undefined : () => (setSeconds(0), setLevels([]), setCall("listening"))}
           onAttach={() => {}}
           lifted
-          context={{ used: 21000, window: 200000 }}
           footTrailing={model}
           call={
             call && (
@@ -201,6 +212,7 @@ export const LiveVoiceFailed: Story = {
         items={items}
         open={null}
         onOpenChange={() => {}}
+        trailing={ring}
       >
         <Composer
           agentName="talos"
@@ -210,7 +222,6 @@ export const LiveVoiceFailed: Story = {
           onTalk={() => {}}
           onAttach={() => {}}
           lifted
-          context={{ used: 21000, window: 200000 }}
           footTrailing={model}
           call={<CallRow state="failed" reason="microphone blocked" onRestart={() => {}} onDismiss={() => {}} />}
         />

@@ -32,7 +32,7 @@ export type ComposerDeckProps = {
   sheet?: (item: StatusStripItem, onClose: () => void) => ReactNode;
   /** An aside that takes the pressed slot and the sheet, e.g. `/btw`. Wins over `open`. */
   aside?: ComposerDeckAside | null;
-  /** At the right end of the header: a host's own status, such as a branch. */
+  /** At the right end of the header: the context ring, or a host's own status such as a branch. */
   trailing?: ReactNode;
   /** The composer: the front panel. */
   children: ReactNode;

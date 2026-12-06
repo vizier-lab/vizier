@@ -39,7 +39,7 @@ export type ComposerProps = {
   busy?: boolean;
   /** An attachment is on its way: Send waits for it and shows the upload in place of its icon. */
   uploading?: boolean;
-  /** One muted line under the box, e.g. the busy shortcut: "Enter adds to the current turn · Ctrl+Enter queues it". */
+  /** One muted line under the box, e.g. the keys: "Enter to send · Shift+Enter for a new line". */
   hint?: ReactNode;
   /** At the right end of the hint's line, shown with or without a hint: a host's quiet control, e.g. the model picker. */
   footTrailing?: ReactNode;

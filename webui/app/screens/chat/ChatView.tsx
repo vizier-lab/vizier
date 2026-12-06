@@ -1,5 +1,5 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { IconButton } from '@vizier/design'
+import { ContextRing, IconButton } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -7,6 +7,8 @@ import { CHANNEL, listTopics, restartAgent } from '../../api/endpoints/chat'
 import type { Topic, Turn } from '../../api/frames'
 import type { ClientCallView } from '../../api/frames'
 import { emptyTopic } from '../../lib/frames'
+import { abbreviate } from '../../lib/format'
+import { useMobile } from '../../lib/useMobile'
 import { greeting } from '../../lib/greetings'
 import { requestText } from '../../lib/messages'
 import { ConversationHeader } from './ConversationHeader'
@@ -150,6 +152,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const [composerHeight, setComposerHeight] = useState(120)
     // The composer spans the chat, so its width says when the chat is a narrow panel.
     const [narrow, setNarrow] = useState(false)
+    const mobile = useMobile()
     useEffect(() => {
         const el = composerBox.current
         if (!el) return
@@ -425,8 +428,9 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside the deck. */}
                     <div className="mx-auto w-full max-w-[calc(var(--container-4xl)+28px)]">
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
-                    {/* The composer and its back panel: the status strip rides the panel's lip, an open
-                        item (or a /btw aside) grows it upward into a sheet. The model picker sits under the box. */}
+                    {/* The composer and its back panel: the status strip and the context ring ride the
+                        panel's lip, an open item (or a /btw aside) grows it upward into a sheet. The model
+                        picker sits under the box. */}
                     <ChatStatusStrip
                         agentId={agentId}
                         topicId={topicId ?? ''}
@@ -437,6 +441,21 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         files={state.files}
                         canPromote={agent ? canManageArtifacts(agent) : false}
                         onFilesCleared={() => dispatch(agentId, topicId ?? '', { type: 'files', files: [] })}
+                        trailing={
+                            state.context && (
+                                // 24px high, the pills' height, so the ring sits on the lip's line. A phone or a narrow panel shows the ring alone.
+                                <span className="flex h-24 shrink-0 items-center gap-6 pl-6">
+                                    {!mobile && !narrow && (
+                                        <span className="type-mono-xs text-fg whitespace-nowrap">
+                                            {abbreviate(state.context.used)} / {abbreviate(state.context.window)}
+                                        </span>
+                                    )}
+                                    <span className="flex size-24 items-center justify-center">
+                                        <ContextRing used={state.context.used} window={state.context.window} detail={modelName} />
+                                    </span>
+                                </span>
+                            )
+                        }
                         aside={
                             sideChat.open
                                 ? {
@@ -504,11 +523,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                       : canOverrideModel && modelOverride && !modelChoiceAvailable
                                         ? 'The selected model is unavailable. Choose another model or Agent default.'
                                         : undefined
-                            }
-                            context={
-                                state.context
-                                    ? { ...state.context, detail: modelName }
-                                    : null
                             }
                             onSend={(text, attachments, spoken, queue) =>
                                 send(

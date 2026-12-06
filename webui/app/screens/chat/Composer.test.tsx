@@ -11,7 +11,6 @@ const draw = () =>
             sttEnabled
             ttsEnabled
             busy={false}
-            context={{ used: 1000, window: 200000 }}
             onSend={() => {}}
             onSendAudio={() => {}}
             onCommand={() => {}}
@@ -20,7 +19,7 @@ const draw = () =>
     )
 
 describe("the composer's own controls", () => {
-    it('draws the tool row left to right: attach, slash, mic, speaker, context, then Send', () => {
+    it('draws the tool row left to right: attach, slash, mic, speaker, then Send', () => {
         const html = draw()
         // Document order is the drawn order: the row is one flex line.
         const at = [
@@ -28,10 +27,13 @@ describe("the composer's own controls", () => {
             'Skills',
             'Record a voice message',
             'Ask for a spoken reply',
-            'Context used',
             'Send',
         ].map((label) => html.indexOf(`aria-label="${label}"`))
         expect(at.every((i) => i > -1)).toBe(true)
         expect(at).toEqual([...at].sort((a, b) => a - b))
+    })
+
+    it('leaves the context ring to the deck', () => {
+        expect(draw()).not.toContain('aria-label="Context used"')
     })
 })

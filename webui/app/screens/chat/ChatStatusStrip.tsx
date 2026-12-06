@@ -49,7 +49,7 @@ type Props = {
   files: SessionFileRecord[]
   canPromote: boolean
   onFilesCleared: () => void
-  /** At the right end of the deck's header: a host's own status. */
+  /** At the right end of the deck's header: the context ring. */
   trailing?: ReactNode
   /** A `/btw` aside: it takes the deck's pressed slot and sheet. */
   aside?: ComposerDeckAside | null
