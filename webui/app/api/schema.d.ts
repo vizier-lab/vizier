@@ -2241,6 +2241,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ui-frames/{ticket}/{path}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A file of an app's frame, beside its document: public, because the ticket is the proof. The
+         *     frame's origin is opaque, so the file is offered to any origin; it is one file of one saved
+         *     version, reached only through its ticket.
+         */
+        get: operations["ui_frame_asset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/utils/capabilities": {
         parameters: {
             query?: never;
@@ -2319,6 +2340,7 @@ export interface components {
         };
         APIResponse_AgentDetail: {
             data?: {
+                access?: components["schemas"]["AgentAccess"] | null;
                 agent_id: string;
                 avatar_url?: string | null;
                 /** Format: double */
@@ -3554,6 +3576,7 @@ export interface components {
         };
         APIResponse_Vec_AgentListItem: {
             data?: (components["schemas"]["AgentSummary"] & {
+                access?: components["schemas"]["AgentAccess"] | null;
                 /** Format: date-time */
                 last_active?: string | null;
             })[];
@@ -3659,7 +3682,7 @@ export interface components {
                 name: string;
                 /**
                  * @description The bundle cannot be deleted, though the documents inside it can.
-                 * Additive: a client that ignores it is unchanged.
+                 *     Additive: a client that ignores it is unchanged.
                  */
                 protected?: boolean;
                 /** Format: date-time */
@@ -4005,7 +4028,7 @@ export interface components {
                  *
                  *     Assigned by the storage layer on insert and never by a caller. `None` means the entry
                  *     was recorded before the column existed; such entries are not retroactively ordered.
-                 * It lives on the row rather than
+                 *     It lives on the row rather than
                  *     inside the serialized `data` blob, so reads read it from the column.
                  */
                 seq?: number | null;
@@ -4166,6 +4189,18 @@ export interface components {
             id: string;
             name: string;
         };
+        /** @description How a person stands with an agent, for clients to decide what to offer. */
+        AgentAccess: {
+            /** @description Everything the person may do on the agent now. */
+            actions: components["schemas"]["AgentAction"][];
+            /** @description `owner`, `admin`, `chat`, `collaborator`, `full`, `custom` or `viewer`. */
+            level: string;
+        };
+        /**
+         * @description Everything a person can do to an agent.
+         * @enum {string}
+         */
+        AgentAction: "chat" | "read_memory" | "write_memory" | "read_artifacts" | "manage_artifacts" | "read_tasks" | "manage_tasks" | "open_public_webhook" | "read_platform_chats" | "share_conversation" | "override_model" | "view_config" | "edit_config" | "delete" | "manage_sharing" | "secrets" | "integrations" | "functions" | "shell";
         AgentCounts: {
             /** @description Failed to start or run, whatever their retry state. */
             failed: number;
@@ -4174,6 +4209,7 @@ export interface components {
             total: number;
         };
         AgentDetail: {
+            access?: components["schemas"]["AgentAccess"] | null;
             agent_id: string;
             avatar_url?: string | null;
             /** Format: double */
@@ -4266,6 +4302,7 @@ export interface components {
         };
         /** @description One row of `GET /agents`: the summary, plus when the agent was last active. */
         AgentListItem: components["schemas"]["AgentSummary"] & {
+            access?: components["schemas"]["AgentAccess"] | null;
             /** Format: date-time */
             last_active?: string | null;
         };
@@ -4686,7 +4723,7 @@ export interface components {
             name: string;
             /**
              * @description The bundle cannot be deleted, though the documents inside it can.
-             * Additive: a client that ignores it is unchanged.
+             *     Additive: a client that ignores it is unchanged.
              */
             protected?: boolean;
             /** Format: date-time */
@@ -5360,7 +5397,7 @@ export interface components {
             /**
              * Format: int32
              * @description How many identity changes: any revision whose **bundle** is the reserved one.
-             * Excluded from
+             *     Excluded from
              *     written/revised/removed — an identity change is not also a memory change.
              */
             core_changes?: number;
@@ -5745,11 +5782,6 @@ export interface components {
             family: components["schemas"]["IntegrationFamily"];
             fields: components["schemas"]["KindField"][];
             icon: string;
-            id: string;
-            name: string;
-        };
-        LanguageInfo: {
-            default_command: string;
             id: string;
             name: string;
         };
@@ -6736,7 +6768,7 @@ export interface components {
              *
              *     Assigned by the storage layer on insert and never by a caller. `None` means the entry
              *     was recorded before the column existed; such entries are not retroactively ordered.
-             * It lives on the row rather than
+             *     It lives on the row rather than
              *     inside the serialized `data` blob, so reads read it from the column.
              */
             seq?: number | null;
@@ -6769,7 +6801,7 @@ export interface components {
         } | {
             /**
              * @description A call the agent made to a tool the person's client declared,
-             * saved when it is made. The entry's uid is the call id.
+             *     saved when it is made. The entry's uid is the call id.
              *     `outcome` and `state` change after the insert, so they live in `client_tool_call`
              *     and are filled in on every read, never written into the stored blob.
              */
@@ -6784,7 +6816,7 @@ export interface components {
         } | {
             /**
              * @description Memory passages the agent was given or went looking for during a turn.
-             * No longer written: kept so rows saved before can
+             *     No longer written: kept so rows saved before can
              *     still be read (#82). Never part of the model's input.
              */
             Recall: {
@@ -7696,7 +7728,7 @@ export interface components {
             metadata: unknown;
             /**
              * @description Engine-only: this request was read by a turn already running, at a round boundary.
-             * Set only by the boundary's save; cleared from client
+             *     Set only by the boundary's save; cleared from client
              *     input on receipt and before a request is queued. A `mid_turn` request never opens a turn.
              */
             mid_turn?: boolean;
@@ -7743,7 +7775,7 @@ export interface components {
             user: string;
             /**
              * @description Whether the sender is a Vizier user proven by a linked platform account.
-             * Set only by `platform_links::sender::stamp`, so it
+             *     Set only by `platform_links::sender::stamp`, so it
              *     is `None` for every request that did not come from a Discord or Telegram person, and for
              *     requests stored before that feature. Cleared from client input on receipt.
              */
@@ -7840,9 +7872,7 @@ export interface components {
              *     after the save, so it is never part of the stored `data`.
              */
             history_uid?: string | null;
-            /**
-             * @description The turn was interrupted by a restart and carried on afterwards.
-             */
+            /** @description The turn was interrupted by a restart and carried on afterwards. */
             resumed?: boolean;
             /** Format: date-time */
             timestamp: string;
@@ -14720,6 +14750,52 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    ui_frame_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A ticket from the app's frame-ticket route */
+                ticket: string;
+                /** @description The file's path in the app, e.g. src/main.js */
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, with its media type */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The requested byte range of the file */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket forged or of another kind, the version is gone, or no such file */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description The range cannot be satisfied */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

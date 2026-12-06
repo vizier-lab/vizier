@@ -2063,7 +2063,7 @@
         "tags": [
           "api::v1::agents::core"
         ],
-        "summary": "**Deprecated.** Read the identity document at `GET /agents/{agent_id}/memory/doc/core/soul`\ninstead; this is a projection over that same document (specs/043-unify-core-and-memory).",
+        "summary": "**Deprecated.** Read the identity document at `GET /agents/{agent_id}/memory/doc/core/soul`\ninstead; this is a projection over that same document.",
         "description": "DEPRECATED — identity is the memory document `core/soul`. Use `GET /agents/{agent_id}/memory/doc/core/soul` instead. Kept working with unchanged response shapes; it reads the same document, so the two can never disagree.",
         "operationId": "get_core",
         "parameters": [
@@ -5780,7 +5780,7 @@
           {
             "name": "activity",
             "in": "path",
-            "description": "Narrows every figure to one activity (spec 018 FR-021).",
+            "description": "Narrows every figure to one activity.",
             "required": true,
             "schema": {
               "type": [
@@ -5792,7 +5792,7 @@
           {
             "name": "kind",
             "in": "path",
-            "description": "Narrows every figure to one kind of call: `text`, `image`, `speech`, `transcription` or\n`embedding` (spec 065 FR-015). Composes with `activity`.",
+            "description": "Narrows every figure to one kind of call: `text`, `image`, `speech`, `transcription` or\n`embedding`. Composes with `activity`.",
             "required": true,
             "schema": {
               "type": [
@@ -7682,7 +7682,7 @@
           {
             "name": "capability",
             "in": "path",
-            "description": "What is being picked: `chat` when absent. `embedding` and `image` answer with that\ncapability's foundation models only and never a saved inference-profile entry, because an\nARN is a chat model (FR-033a).",
+            "description": "What is being picked: `chat` when absent. `embedding` and `image` answer with that\ncapability's foundation models only and never a saved inference-profile entry, because an\nARN is a chat model.",
             "required": true,
             "schema": {
               "type": [
@@ -9193,7 +9193,7 @@
           {
             "name": "profile",
             "in": "path",
-            "description": "The profile name the session is stored under (FR-009e).",
+            "description": "The profile name the session is stored under.",
             "required": true,
             "schema": {
               "type": [
@@ -9277,7 +9277,7 @@
           {
             "name": "profile",
             "in": "path",
-            "description": "The profile name the session is stored under (FR-009e).",
+            "description": "The profile name the session is stored under.",
             "required": true,
             "schema": {
               "type": [
@@ -9766,7 +9766,7 @@
         "tags": [
           "api::v1::agents::ui_pages"
         ],
-        "summary": "A page frame (`specs/063-html-generative-ui` research R7a): public, because the ticket is the\nproof. The document is built here with the kit inlined and served with its own policy.",
+        "summary": "A page frame: public, because the ticket is the\nproof. The document is built here with the kit inlined and served with its own policy.",
         "operationId": "ui_frame",
         "parameters": [
           {
@@ -9792,6 +9792,56 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/ui-frames/{ticket}/{path}": {
+      "get": {
+        "tags": [
+          "api::v1::agents::ui_pages"
+        ],
+        "summary": "A file of an app's frame, beside its document: public, because the ticket is the proof. The\nframe's origin is opaque, so the file is offered to any origin; it is one file of one saved\nversion, reached only through its ticket.",
+        "operationId": "ui_frame_asset",
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "path",
+            "description": "A ticket from the app's frame-ticket route",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "in": "path",
+            "description": "The file's path in the app, e.g. src/main.js",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file, with its media type"
+          },
+          "206": {
+            "description": "The requested byte range of the file"
+          },
+          "404": {
+            "description": "Ticket forged or of another kind, the version is gone, or no such file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The range cannot be satisfied"
           }
         }
       }
@@ -9867,7 +9917,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "The account list, with the free-text fallback only when the portal listed nothing (FR-007).",
+            "description": "The account list, with the free-text fallback only when the portal listed nothing.",
             "required": [
               "accounts",
               "fallback"
@@ -9996,6 +10046,17 @@
               "image_gen"
             ],
             "properties": {
+              "access": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentAccess",
+                    "description": "What the signed-in person may do on this agent."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "agent_id": {
                 "type": "string"
               },
@@ -10089,7 +10150,7 @@
               },
               "live_voice": {
                 "type": "boolean",
-                "description": "Whether this agent can hold a live voice conversation (FR-004): the switch is on **and**\nit has a usable recogniser and voice. Additive: an older client ignores it."
+                "description": "Whether this agent can hold a live voice conversation: the switch is on **and**\nit has a usable recogniser and voice. Additive: an older client ignores it."
               },
               "live_voice_end_of_utterance_ms": {
                 "type": "integer",
@@ -10102,7 +10163,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Which half of a session is missing, named only while the switch is on (FR-004).\n\n`null` when the switch is off, and when nothing is missing. The pill is drawn for every\nagent whose switch is off — the default — and naming a machine there would send a person to\nthe second step while the first (turning the switch on) is still undone.\n\nBecause it is `null` for both, a client **must not** read readiness from it: `null` does not\nmean \"ready\", only \"nothing to name\". Readiness is [`Self::live_voice`], which is false while\nthe switch is off; deciding `missing == null` is enough would offer a start button to every\nagent that never turned the feature on."
+                "description": "Which half of a session is missing, named only while the switch is on.\n\n`null` when the switch is off, and when nothing is missing. The pill is drawn for every\nagent whose switch is off — the default — and naming a machine there would send a person to\nthe second step while the first (turning the switch on) is still undone.\n\nBecause it is `null` for both, a client **must not** read readiness from it: `null` does not\nmean \"ready\", only \"nothing to name\". Readiness is [`Self::live_voice`], which is false while\nthe switch is off; deciding `missing == null` is enough would offer a start button to every\nagent that never turned the feature on."
               },
               "max_tokens": {
                 "type": [
@@ -10253,7 +10314,7 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/AgentModelInfo",
-                    "description": "What the agent's model resolved to, once it has been built (spec 015, SC-004)."
+                    "description": "What the agent's model resolved to, once it has been built."
                   },
                   {
                     "type": "null"
@@ -10272,7 +10333,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Why the agent's provider is refusing while the agent itself is available: the AWS SSO\nsession ended, and signing in again clears it (spec 044, FR-018). Never a token, never a\nkey or a model — only the session's own wording (FR-009b)."
+                "description": "Why the agent's provider is refusing while the agent itself is available: the AWS SSO\nsession ended, and signing in again clears it. Never a token, never a\nkey or a model — only the session's own wording."
               },
               "state": {
                 "$ref": "#/components/schemas/AgentRunState"
@@ -10282,7 +10343,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Configuration that works but probably isn't what was meant (FR-033)."
+                "description": "Configuration that works but probably isn't what was meant."
               }
             }
           },
@@ -11158,7 +11219,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "What this host offers beyond the usual (spec 072 contracts/http.md).",
+            "description": "What this host offers beyond the usual.",
             "required": [
               "apps"
             ],
@@ -11230,7 +11291,7 @@
                 "items": {
                   "$ref": "#/components/schemas/SourceStatus"
                 },
-                "description": "Every catalogue source, in registration order (spec 068 FR-012). The fields above stay\nmodels.dev's, so existing readers keep working."
+                "description": "Every catalogue source, in registration order. The fields above stay\nmodels.dev's, so existing readers keep working."
               }
             }
           },
@@ -11812,7 +11873,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Present only when the content went over the soft limit. Additive: a client that ignores\nit behaves exactly as before (contracts/http-api.md)."
+                "description": "Present only when the content went over the soft limit. Additive: a client that ignores\nit behaves exactly as before."
               }
             }
           },
@@ -12816,7 +12877,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "Custom providers: the fields filled in from the catalogue (FR-024)."
+                "description": "Custom providers: the fields filled in from the catalogue."
               },
               "id": {
                 "type": "string"
@@ -13279,7 +13340,7 @@
                 "items": {
                   "$ref": "#/components/schemas/ProfileEntryResponse"
                 },
-                "description": "The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028)."
+                "description": "The saved inference-profile entries, as saved: no price is invented here."
               },
               "reachable": {
                 "type": [
@@ -13329,14 +13390,14 @@
                   "string",
                   "null"
                 ],
-                "description": "The non-secret handle the session is stored under (FR-009e)."
+                "description": "The non-secret handle the session is stored under."
               },
               "sso_region": {
                 "type": [
                   "string",
                   "null"
                 ],
-                "description": "The Identity Center's region — not the Bedrock region (FR-010)."
+                "description": "The Identity Center's region — not the Bedrock region."
               },
               "sso_state": {
                 "oneOf": [
@@ -13354,7 +13415,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The Identity Center start URL, shown in clear (FR-009b)."
+                "description": "The Identity Center start URL, shown in clear."
               },
               "used_by": {
                 "$ref": "#/components/schemas/UsedBy"
@@ -13731,7 +13792,7 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience\nkind is not among them (FR-030): a reader is not told who else can read.",
+            "description": "A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience\nkind is not among them: a reader is not told who else can read.",
             "required": [
               "share_id",
               "title",
@@ -13792,7 +13853,7 @@
                 "$ref": "#/components/schemas/SignInProgress"
               }
             ],
-            "description": "One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state\nafter a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the\ncontract shows — and none of them carries the device code, a token or a secret half (FR-009b)."
+            "description": "One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state\nafter a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the\ncontract shows — and none of them carries the device code, a token or a secret half."
           },
           "message": {
             "type": [
@@ -14050,7 +14111,7 @@
                   "string",
                   "null"
                 ],
-                "description": "The marker of one billable inference call. Set only when the test really invoked a model —\nthe SSO test spends exactly one call (FR-012a, SC-018) — and never by a listing or a\nfailure, which spend nothing."
+                "description": "The marker of one billable inference call. Set only when the test really invoked a model —\nthe SSO test spends exactly one call — and never by a listing or a\nfailure, which spend nothing."
               },
               "error": {
                 "type": [
@@ -14126,7 +14187,7 @@
               },
               "running_scripts": {
                 "type": "integer",
-                "description": "Detached scripts launched from this topic that are still running (spec 058).",
+                "description": "Detached scripts launched from this topic that are still running.",
                 "minimum": 0
               },
               "title": {
@@ -14288,7 +14349,7 @@
                   "string",
                   "null"
                 ],
-                "description": "Present only when the content went over the soft limit (contracts/http-api.md)."
+                "description": "Present only when the content went over the soft limit."
               }
             }
           },
@@ -14370,7 +14431,7 @@
                   "null"
                 ],
                 "format": "date-time",
-                "description": "When complete accounting started (R6); ranges before it lack dreams, compaction and\nfailed rounds."
+                "description": "When complete accounting started; ranges before it lack dreams, compaction and\nfailed rounds."
               },
               "activity": {
                 "oneOf": [
@@ -14435,7 +14496,7 @@
                   "null"
                 ],
                 "format": "date-time",
-                "description": "When media calls started being recorded (spec 065 R8)."
+                "description": "When media calls started being recorded."
               },
               "previous": {
                 "oneOf": [
@@ -14455,7 +14516,7 @@
                 "items": {
                   "$ref": "#/components/schemas/SourceSummary"
                 },
-                "description": "The catalogue sources the rows' labels name, for their display names (spec 068)."
+                "description": "The catalogue sources the rows' labels name, for their display names."
               },
               "summary": {
                 "$ref": "#/components/schemas/UsageSummary"
@@ -14514,6 +14575,17 @@
                 {
                   "type": "object",
                   "properties": {
+                    "access": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/AgentAccess",
+                          "description": "What the signed-in person may do on this agent."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "last_active": {
                       "type": [
                         "string",
@@ -14913,7 +14985,7 @@
                 },
                 "protected": {
                   "type": "boolean",
-                  "description": "The bundle cannot be deleted, though the documents inside it can\n(specs/043-unify-core-and-memory). Additive: a client that ignores it is unchanged."
+                  "description": "The bundle cannot be deleted, though the documents inside it can.\nAdditive: a client that ignores it is unchanged."
                 },
                 "updated_at": {
                   "type": [
@@ -15331,7 +15403,7 @@
             "type": "array",
             "items": {
               "type": "object",
-              "description": "One search hit: a passage of a memory document, carrying everything needed to act on it\nwithout searching again (FR-009). Shared by the agent-facing `memory_search` tool, the\nautomatic-context assembly, and the HTTP query endpoint, so one shape serves all three\nsurfaces rather than three near-identical ones (Principle II).\n\n`text` is sliced out of the document at query time and never stored (research Decision 3).",
+              "description": "One search hit: a passage of a memory document, carrying everything needed to act on it\nwithout searching again. Shared by the agent-facing `memory_search` tool, the\nautomatic-context assembly, and the HTTP query endpoint, so one shape serves all three\nsurfaces rather than three near-identical ones (Principle II).\n\n`text` is sliced out of the document at query time and never stored.",
               "required": [
                 "bundle",
                 "path",
@@ -15353,7 +15425,7 @@
                 },
                 "line_start": {
                   "type": "integer",
-                  "description": "1-based line span within the document (FR-007).",
+                  "description": "1-based line span within the document.",
                   "minimum": 0
                 },
                 "ordinal": {
@@ -15363,7 +15435,7 @@
                 },
                 "ordinal_end": {
                   "type": "integer",
-                  "description": "Last ordinal when adjacent passages were merged (FR-011); equals `ordinal` otherwise.",
+                  "description": "Last ordinal when adjacent passages were merged; equals `ordinal` otherwise.",
                   "minimum": 0
                 },
                 "path": {
@@ -15372,7 +15444,7 @@
                 "score": {
                   "type": "number",
                   "format": "double",
-                  "description": "Relevance of the passage itself, independent of its document (FR-010)."
+                  "description": "Relevance of the passage itself, independent of its document."
                 },
                 "text": {
                   "type": "string"
@@ -15382,7 +15454,7 @@
                 },
                 "truncated": {
                   "type": "boolean",
-                  "description": "Set when the text was cut to fit the automatic-context size budget (FR-028). Always\n`false` for search results, which are not size-capped."
+                  "description": "Set when the text was cut to fit the automatic-context size budget. Always\n`false` for search results, which are not size-capped."
                 }
               }
             }
@@ -15513,7 +15585,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "Custom providers: the fields filled in from the catalogue (FR-024)."
+                  "description": "Custom providers: the fields filled in from the catalogue."
                 },
                 "id": {
                   "type": "string"
@@ -15641,7 +15713,7 @@
               "properties": {
                 "arn": {
                   "type": "string",
-                  "description": "The ARN exactly as saved (FR-027)."
+                  "description": "The ARN exactly as saved."
                 },
                 "context": {
                   "type": [
@@ -15654,7 +15726,7 @@
                 },
                 "display_name": {
                   "type": "string",
-                  "description": "The entry's name, or the profile id from its ARN when it has none (FR-026)."
+                  "description": "The entry's name, or the profile id from its ARN when it has none."
                 },
                 "edited": {
                   "type": "boolean"
@@ -15669,7 +15741,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/LimitsEdited",
-                      "description": "Which of the two limits the person set by hand, so a re-pairing refreshes only the others\n(FR-034a.7). Server-owned: the client never sets it, and `null` on an entry saved before\nthis rule reads as \"true wherever a number is present\"."
+                      "description": "Which of the two limits the person set by hand, so a re-pairing refreshes only the others.\nServer-owned: the client never sets it, and `null` on an entry saved before\nthis rule reads as \"true wherever a number is present\"."
                     },
                     {
                       "type": "null"
@@ -15681,7 +15753,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The catalogue model id the entry is priced from, when the person paired one (FR-034a.1)."
+                  "description": "The catalogue model id the entry is priced from, when the person paired one."
                 },
                 "name": {
                   "type": [
@@ -15701,7 +15773,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/Cost",
-                      "description": "The hand-entered cost, when there is one (FR-034a.4)."
+                      "description": "The hand-entered cost, when there is one."
                     },
                     {
                       "type": "null"
@@ -15895,7 +15967,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ProfileEntryResponse"
                   },
-                  "description": "The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028)."
+                  "description": "The saved inference-profile entries, as saved: no price is invented here."
                 },
                 "reachable": {
                   "type": [
@@ -15945,14 +16017,14 @@
                     "string",
                     "null"
                   ],
-                  "description": "The non-secret handle the session is stored under (FR-009e)."
+                  "description": "The non-secret handle the session is stored under."
                 },
                 "sso_region": {
                   "type": [
                     "string",
                     "null"
                   ],
-                  "description": "The Identity Center's region — not the Bedrock region (FR-010)."
+                  "description": "The Identity Center's region — not the Bedrock region."
                 },
                 "sso_state": {
                   "oneOf": [
@@ -15970,7 +16042,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The Identity Center start URL, shown in clear (FR-009b)."
+                  "description": "The Identity Center start URL, shown in clear."
                 },
                 "used_by": {
                   "$ref": "#/components/schemas/UsedBy"
@@ -16218,7 +16290,7 @@
                     "null"
                   ],
                   "format": "int64",
-                  "description": "Explicit ordering position within the agent's history, breaking the ties that\n`timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight\nloop, so sharing a millisecond is the normal case.\n\nAssigned by the storage layer on insert and never by a caller. `None` means the entry\nwas recorded before the column existed; such entries are not retroactively ordered\n(`specs/010-webui-reasoning-display`, FR-006/FR-007). It lives on the row rather than\ninside the serialized `data` blob, so reads read it from the column."
+                  "description": "Explicit ordering position within the agent's history, breaking the ties that\n`timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight\nloop, so sharing a millisecond is the normal case.\n\nAssigned by the storage layer on insert and never by a caller. `None` means the entry\nwas recorded before the column existed; such entries are not retroactively ordered.\nIt lives on the row rather than\ninside the serialized `data` blob, so reads read it from the column."
                 },
                 "timestamp": {
                   "type": "string",
@@ -16320,7 +16392,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Withheld (absent) in the administrator's list for a share whose audience does not\ninclude the administrator (FR-043): the title comes from the conversation."
+                  "description": "Withheld (absent) in the administrator's list for a share whose audience does not\ninclude the administrator: the title comes from the conversation."
                 },
                 "topic_id": {
                   "type": "string"
@@ -16551,7 +16623,7 @@
                 },
                 "running_scripts": {
                   "type": "integer",
-                  "description": "Detached scripts launched from this topic that are still running (spec 058).",
+                  "description": "Detached scripts launched from this topic that are still running.",
                   "minimum": 0
                 },
                 "title": {
@@ -16634,7 +16706,7 @@
       },
       "AccountList": {
         "type": "object",
-        "description": "The account list, with the free-text fallback only when the portal listed nothing (FR-007).",
+        "description": "The account list, with the free-text fallback only when the portal listed nothing.",
         "required": [
           "accounts",
           "fallback"
@@ -16758,7 +16830,7 @@
       },
       "AdmitOutcome": {
         "type": "string",
-        "description": "How an event was received, as the webhook answers its sender (FR-023).",
+        "description": "How an event was received, as the webhook answers its sender.",
         "enum": [
           "accepted",
           "ignored",
@@ -16789,6 +16861,52 @@
             "type": "string"
           }
         }
+      },
+      "AgentAccess": {
+        "type": "object",
+        "description": "How a person stands with an agent, for clients to decide what to offer.",
+        "required": [
+          "level",
+          "actions"
+        ],
+        "properties": {
+          "actions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentAction"
+            },
+            "description": "Everything the person may do on the agent now."
+          },
+          "level": {
+            "type": "string",
+            "description": "`owner`, `admin`, `chat`, `collaborator`, `full`, `custom` or `viewer`."
+          }
+        }
+      },
+      "AgentAction": {
+        "type": "string",
+        "description": "Everything a person can do to an agent.",
+        "enum": [
+          "chat",
+          "read_memory",
+          "write_memory",
+          "read_artifacts",
+          "manage_artifacts",
+          "read_tasks",
+          "manage_tasks",
+          "open_public_webhook",
+          "read_platform_chats",
+          "share_conversation",
+          "override_model",
+          "view_config",
+          "edit_config",
+          "delete",
+          "manage_sharing",
+          "secrets",
+          "integrations",
+          "functions",
+          "shell"
+        ]
       },
       "AgentCounts": {
         "type": "object",
@@ -16837,6 +16955,17 @@
           "image_gen"
         ],
         "properties": {
+          "access": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentAccess",
+                "description": "What the signed-in person may do on this agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "agent_id": {
             "type": "string"
           },
@@ -16930,7 +17059,7 @@
           },
           "live_voice": {
             "type": "boolean",
-            "description": "Whether this agent can hold a live voice conversation (FR-004): the switch is on **and**\nit has a usable recogniser and voice. Additive: an older client ignores it."
+            "description": "Whether this agent can hold a live voice conversation: the switch is on **and**\nit has a usable recogniser and voice. Additive: an older client ignores it."
           },
           "live_voice_end_of_utterance_ms": {
             "type": "integer",
@@ -16943,7 +17072,7 @@
               "string",
               "null"
             ],
-            "description": "Which half of a session is missing, named only while the switch is on (FR-004).\n\n`null` when the switch is off, and when nothing is missing. The pill is drawn for every\nagent whose switch is off — the default — and naming a machine there would send a person to\nthe second step while the first (turning the switch on) is still undone.\n\nBecause it is `null` for both, a client **must not** read readiness from it: `null` does not\nmean \"ready\", only \"nothing to name\". Readiness is [`Self::live_voice`], which is false while\nthe switch is off; deciding `missing == null` is enough would offer a start button to every\nagent that never turned the feature on."
+            "description": "Which half of a session is missing, named only while the switch is on.\n\n`null` when the switch is off, and when nothing is missing. The pill is drawn for every\nagent whose switch is off — the default — and naming a machine there would send a person to\nthe second step while the first (turning the switch on) is still undone.\n\nBecause it is `null` for both, a client **must not** read readiness from it: `null` does not\nmean \"ready\", only \"nothing to name\". Readiness is [`Self::live_voice`], which is false while\nthe switch is off; deciding `missing == null` is enough would offer a start button to every\nagent that never turned the feature on."
           },
           "max_tokens": {
             "type": [
@@ -17075,7 +17204,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/AgentModelInfo",
-                "description": "What the agent's model resolved to, once it has been built (spec 015, SC-004)."
+                "description": "What the agent's model resolved to, once it has been built."
               },
               {
                 "type": "null"
@@ -17094,7 +17223,7 @@
               "string",
               "null"
             ],
-            "description": "Why the agent's provider is refusing while the agent itself is available: the AWS SSO\nsession ended, and signing in again clears it (spec 044, FR-018). Never a token, never a\nkey or a model — only the session's own wording (FR-009b)."
+            "description": "Why the agent's provider is refusing while the agent itself is available: the AWS SSO\nsession ended, and signing in again clears it. Never a token, never a\nkey or a model — only the session's own wording."
           },
           "state": {
             "$ref": "#/components/schemas/AgentRunState"
@@ -17104,7 +17233,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Configuration that works but probably isn't what was meant (FR-033)."
+            "description": "Configuration that works but probably isn't what was meant."
           }
         }
       },
@@ -17116,6 +17245,17 @@
           {
             "type": "object",
             "properties": {
+              "access": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentAccess",
+                    "description": "What the signed-in person may do on this agent."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "last_active": {
                 "type": [
                   "string",
@@ -17258,7 +17398,7 @@
       },
       "AgentWarning": {
         "type": "object",
-        "description": "A setting that saves but probably isn't what was meant (FR-013, FR-035). Never blocks a\nsave.",
+        "description": "A setting that saves but probably isn't what was meant. Never blocks a\nsave.",
         "required": [
           "code",
           "message"
@@ -18366,7 +18506,7 @@
       },
       "AskState": {
         "type": "string",
-        "description": "Where a sensitive ask stands (data-model.md §7).",
+        "description": "Where a sensitive ask stands.",
         "enum": [
           "open",
           "provided",
@@ -18445,7 +18585,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Units",
-                "description": "The row's media amounts, when it has media calls (spec 065)."
+                "description": "The row's media amounts, when it has media calls."
               },
               {
                 "type": "null"
@@ -18523,7 +18663,7 @@
           },
           "protected": {
             "type": "boolean",
-            "description": "The bundle cannot be deleted, though the documents inside it can\n(specs/043-unify-core-and-memory). Additive: a client that ignores it is unchanged."
+            "description": "The bundle cannot be deleted, though the documents inside it can.\nAdditive: a client that ignores it is unchanged."
           },
           "updated_at": {
             "type": [
@@ -18627,7 +18767,7 @@
       },
       "Capabilities": {
         "type": "object",
-        "description": "What this host offers beyond the usual (spec 072 contracts/http.md).",
+        "description": "What this host offers beyond the usual.",
         "required": [
           "apps"
         ],
@@ -18680,7 +18820,7 @@
             "items": {
               "$ref": "#/components/schemas/SourceStatus"
             },
-            "description": "Every catalogue source, in registration order (spec 068 FR-012). The fields above stay\nmodels.dev's, so existing readers keep working."
+            "description": "Every catalogue source, in registration order. The fields above stay\nmodels.dev's, so existing readers keep working."
           }
         }
       },
@@ -18864,7 +19004,7 @@
       },
       "ChoiceOption": {
         "type": "object",
-        "description": "One choice a `choice` or `multi_choice` question offers (FR-003).\n\nNamed `ChoiceOption` rather than `Option` so it does not shadow the prelude's `Option` in\nevery signature that mentions both.",
+        "description": "One choice a `choice` or `multi_choice` question offers.\n\nNamed `ChoiceOption` rather than `Option` so it does not shadow the prelude's `Option` in\nevery signature that mentions both.",
         "required": [
           "value",
           "label"
@@ -19023,7 +19163,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/PageSource",
-                "description": "The agent page it came from (spec 063 FR-028): the person acted on a page, so the agent\nknows which one and which version. Exclusive with `source_call_id`."
+                "description": "The agent page it came from: the person acted on a page, so the agent\nknows which one and which version. Exclusive with `source_call_id`."
               },
               {
                 "type": "null"
@@ -19224,7 +19364,7 @@
       },
       "ConsultationFrame": {
         "type": "object",
-        "description": "What a consultee is told about the request beyond its text (spec 064 FR-003).",
+        "description": "What a consultee is told about the request beyond its text.",
         "properties": {
           "on_behalf_of": {
             "type": [
@@ -19237,7 +19377,7 @@
       },
       "ConsultationReplyKind": {
         "type": "string",
-        "description": "Which consultation message a `SubagentReply` is (spec 064 research D4).",
+        "description": "Which consultation message a `SubagentReply` is.",
         "enum": [
           "reply",
           "follow_up"
@@ -19245,7 +19385,7 @@
       },
       "ContextSource": {
         "type": "string",
-        "description": "Where an agent's effective context window came from (R8), shown in agent health.",
+        "description": "Where an agent's effective context window came from, shown in agent health.",
         "enum": [
           "override",
           "catalogue",
@@ -19852,7 +19992,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LiveVoiceInput",
-                "description": "Its own switch, and never turned on by the speech tools (FR-003). `None` on an update means\n\"leave it as it is\", which is what keeps saving an agent from silently ending the session."
+                "description": "Its own switch, and never turned on by the speech tools. `None` on an update means\n\"leave it as it is\", which is what keeps saving an agent from silently ending the session."
               },
               {
                 "type": "null"
@@ -19939,7 +20079,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Where the key may go (T109, FR-062). Absent, the default and what the API keys page sends,\nmakes a key that reaches everything its owner can, as every key did before scopes existed.\n`[\"live_voice\"]` makes a key that acts as its owner but reaches only the chat socket, for\nlive voice frames: the key a third-party voice client is handed. Unknown names are refused."
+            "description": "Where the key may go. Absent, the default and what the API keys page sends,\nmakes a key that reaches everything its owner can, as every key did before scopes existed.\n`[\"live_voice\"]` makes a key that acts as its owner but reaches only the chat socket, for\nlive voice frames: the key a third-party voice client is handed. Unknown names are refused."
           },
           "expires_in_days": {
             "type": [
@@ -20105,7 +20245,7 @@
               "string",
               "null"
             ],
-            "description": "Present only when the content went over the soft limit. Additive: a client that ignores\nit behaves exactly as before (contracts/http-api.md)."
+            "description": "Present only when the content went over the soft limit. Additive: a client that ignores\nit behaves exactly as before."
           }
         }
       },
@@ -20213,7 +20353,7 @@
       },
       "CreatedTrigger": {
         "type": "object",
-        "description": "What creating a trigger, or replacing its secret, returns: the secret, this once (FR-020).",
+        "description": "What creating a trigger, or replacing its secret, returns: the secret, this once.",
         "required": [
           "trigger"
         ],
@@ -20250,7 +20390,7 @@
       },
       "CustomModel": {
         "type": "object",
-        "description": "A model an operator listed for a custom provider; unset fields are filled from the\ncatalogue (FR-024).",
+        "description": "A model an operator listed for a custom provider; unset fields are filled from the\ncatalogue.",
         "required": [
           "id"
         ],
@@ -20438,7 +20578,7 @@
             },
             "propertyNames": {
               "type": "string",
-              "description": "What a model call was for. Decided once, when the call is recorded (research R4).",
+              "description": "What a model call was for. Decided once, when the call is recorded.",
               "enum": [
                 "chat",
                 "project",
@@ -20459,7 +20599,7 @@
           },
           "by_kind": {
             "type": "object",
-            "description": "Keyed by `UsageKind` (snake_case), for the day's tooltip (spec 065).",
+            "description": "Keyed by `UsageKind` (snake_case), for the day's tooltip.",
             "additionalProperties": {
               "$ref": "#/components/schemas/DayActivity"
             },
@@ -20895,7 +21035,7 @@
           "core_changes": {
             "type": "integer",
             "format": "int32",
-            "description": "How many identity changes: any revision whose **bundle** is the reserved one\n(specs/043-unify-core-and-memory, FR-031/FR-033). Excluded from\nwritten/revised/removed — an identity change is not also a memory change (FR-032).",
+            "description": "How many identity changes: any revision whose **bundle** is the reserved one.\nExcluded from\nwritten/revised/removed — an identity change is not also a memory change.",
             "minimum": 0
           },
           "cost_usd": {
@@ -21293,7 +21433,7 @@
       },
       "EventStatus": {
         "type": "string",
-        "description": "What became of one event (FR-008).",
+        "description": "What became of one event.",
         "enum": [
           "triage_pending",
           "unimportant",
@@ -21663,7 +21803,7 @@
       },
       "IntegrationEvent": {
         "type": "object",
-        "description": "One recorded change to an agent's integrations or grants (research R6). `fields` names the\nsettings that changed, never their values.",
+        "description": "One recorded change to an agent's integrations or grants. `fields` names the\nsettings that changed, never their values.",
         "required": [
           "id",
           "agent_id",
@@ -22251,7 +22391,7 @@
       },
       "LegacyLinked": {
         "type": "object",
-        "description": "The other agents a legacy integration (FR-023) is still linked to.",
+        "description": "The other agents a legacy integration is still linked to.",
         "required": [
           "agents",
           "others"
@@ -22303,7 +22443,7 @@
       },
       "LimitsEdited": {
         "type": "object",
-        "description": "Which of an entry's two limits the person set by hand (FR-034a.7 rule 1). Two bits, written by\nthe server on every entry write: the numbers the person typed are never overwritten by the\nlimit fill, and the ones they did not type are the fill's to refresh when the pair changes.",
+        "description": "Which of an entry's two limits the person set by hand. Two bits, written by\nthe server on every entry write: the numbers the person typed are never overwritten by the\nlimit fill, and the ones they did not type are the fill's to refresh when the pair changes.",
         "required": [
           "context",
           "output"
@@ -22380,7 +22520,7 @@
       },
       "LiveVoiceInput": {
         "type": "object",
-        "description": "The live voice block a person may send when saving an agent (T041, FR-003).\n\nWithout this the session could never be turned on: `into_config` used to hard-code\n`enabled: false`, so every API call was ignored and `agent_detail` reported `live_voice: false`\nno matter what anyone asked for.\n\n`settings` is the same [`LiveVoiceSettings`] the config stores: the call's timings. The\nrecogniser and voice are always the agent's own `stt` / `tts`.",
+        "description": "The live voice block a person may send when saving an agent.\n\nWithout this the session could never be turned on: `into_config` used to hard-code\n`enabled: false`, so every API call was ignored and `agent_detail` reported `live_voice: false`\nno matter what anyone asked for.\n\n`settings` is the same [`LiveVoiceSettings`] the config stores: the call's timings. The\nrecogniser and voice are always the agent's own `stt` / `tts`.",
         "required": [
           "enabled"
         ],
@@ -22692,7 +22832,7 @@
       },
       "MemoryPassageResult": {
         "type": "object",
-        "description": "One search hit: a passage of a memory document, carrying everything needed to act on it\nwithout searching again (FR-009). Shared by the agent-facing `memory_search` tool, the\nautomatic-context assembly, and the HTTP query endpoint, so one shape serves all three\nsurfaces rather than three near-identical ones (Principle II).\n\n`text` is sliced out of the document at query time and never stored (research Decision 3).",
+        "description": "One search hit: a passage of a memory document, carrying everything needed to act on it\nwithout searching again. Shared by the agent-facing `memory_search` tool, the\nautomatic-context assembly, and the HTTP query endpoint, so one shape serves all three\nsurfaces rather than three near-identical ones (Principle II).\n\n`text` is sliced out of the document at query time and never stored.",
         "required": [
           "bundle",
           "path",
@@ -22714,7 +22854,7 @@
           },
           "line_start": {
             "type": "integer",
-            "description": "1-based line span within the document (FR-007).",
+            "description": "1-based line span within the document.",
             "minimum": 0
           },
           "ordinal": {
@@ -22724,7 +22864,7 @@
           },
           "ordinal_end": {
             "type": "integer",
-            "description": "Last ordinal when adjacent passages were merged (FR-011); equals `ordinal` otherwise.",
+            "description": "Last ordinal when adjacent passages were merged; equals `ordinal` otherwise.",
             "minimum": 0
           },
           "path": {
@@ -22733,7 +22873,7 @@
           "score": {
             "type": "number",
             "format": "double",
-            "description": "Relevance of the passage itself, independent of its document (FR-010)."
+            "description": "Relevance of the passage itself, independent of its document."
           },
           "text": {
             "type": "string"
@@ -22743,7 +22883,7 @@
           },
           "truncated": {
             "type": "boolean",
-            "description": "Set when the text was cut to fit the automatic-context size budget (FR-028). Always\n`false` for search results, which are not size-capped."
+            "description": "Set when the text was cut to fit the automatic-context size budget. Always\n`false` for search results, which are not size-capped."
           }
         }
       },
@@ -23035,7 +23175,7 @@
               },
               "price_source": {
                 "type": "string",
-                "description": "Which source or rule priced the row (spec 068): `models_dev`, `openrouter`, `venice`,\n`curated`, `inference_profile`, `local`, `subscription`, `borrowed`, or `none`. Open: a\nnew source adds a value, never a schema change."
+                "description": "Which source or rule priced the row: `models_dev`, `openrouter`, `venice`,\n`curated`, `inference_profile`, `local`, `subscription`, `borrowed`, or `none`. Open: a\nnew source adds a value, never a schema change."
               },
               "priced": {
                 "type": "boolean"
@@ -23098,7 +23238,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Custom providers: the fields filled in from the catalogue (FR-024)."
+            "description": "Custom providers: the fields filled in from the catalogue."
           },
           "id": {
             "type": "string"
@@ -23361,7 +23501,7 @@
       },
       "OverlapPolicy": {
         "type": "string",
-        "description": "What happens to events that arrive while a run is in progress (FR-015).",
+        "description": "What happens to events that arrive while a run is in progress.",
         "enum": [
           "wait",
           "drop"
@@ -23604,7 +23744,7 @@
         "properties": {
           "arn": {
             "type": "string",
-            "description": "The ARN exactly as saved; sent to the runtime unchanged (FR-027)."
+            "description": "The ARN exactly as saved; sent to the runtime unchanged."
           },
           "context": {
             "type": [
@@ -23612,7 +23752,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "Context window; unset is unknown, never \"unsupported\" (FR-028).",
+            "description": "Context window; unset is unknown, never \"unsupported\".",
             "minimum": 0
           },
           "edited": {
@@ -23630,7 +23770,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LimitsEdited",
-                "description": "Which of the two limits the person set by hand, so a re-pairing refreshes only the others\n(FR-034a.7). **Server-owned**: recomputed on every write from the stored entry and the\nsubmitted numbers, and whatever the client sends here is ignored — that is what makes\nechoing a displayed value back a no-op. `None` on an entry saved before this rule reads as\n\"true wherever a number is present\", so no old number is mistaken for a fill."
+                "description": "Which of the two limits the person set by hand, so a re-pairing refreshes only the others.\n**Server-owned**: recomputed on every write from the stored entry and the\nsubmitted numbers, and whatever the client sends here is ignored — that is what makes\nechoing a displayed value back a no-op. `None` on an entry saved before this rule reads as\n\"true wherever a number is present\", so no old number is mistaken for a fill."
               },
               {
                 "type": "null"
@@ -23642,14 +23782,14 @@
               "string",
               "null"
             ],
-            "description": "The pricing pairing: one catalogue Bedrock model id, re-resolved on every read so a\ncatalogue refresh reprices the entry and an id that has left the catalogue stays saved\n(FR-034a.1, FR-034a.3)."
+            "description": "The pricing pairing: one catalogue Bedrock model id, re-resolved on every read so a\ncatalogue refresh reprices the entry and an id that has left the catalogue stays saved."
           },
           "name": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Shown instead of the profile id when set (FR-026)."
+            "description": "Shown instead of the profile id when set."
           },
           "output": {
             "type": [
@@ -23664,7 +23804,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Cost",
-                "description": "A hand-entered cost, in the catalogue's per-million rates; set means no catalogue lookup\nhappens and a refresh never overwrites it (FR-034a.4)."
+                "description": "A hand-entered cost, in the catalogue's per-million rates; set means no catalogue lookup\nhappens and a refresh never overwrites it."
               },
               {
                 "type": "null"
@@ -23692,7 +23832,7 @@
         "properties": {
           "arn": {
             "type": "string",
-            "description": "The ARN exactly as saved (FR-027)."
+            "description": "The ARN exactly as saved."
           },
           "context": {
             "type": [
@@ -23705,7 +23845,7 @@
           },
           "display_name": {
             "type": "string",
-            "description": "The entry's name, or the profile id from its ARN when it has none (FR-026)."
+            "description": "The entry's name, or the profile id from its ARN when it has none."
           },
           "edited": {
             "type": "boolean"
@@ -23720,7 +23860,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LimitsEdited",
-                "description": "Which of the two limits the person set by hand, so a re-pairing refreshes only the others\n(FR-034a.7). Server-owned: the client never sets it, and `null` on an entry saved before\nthis rule reads as \"true wherever a number is present\"."
+                "description": "Which of the two limits the person set by hand, so a re-pairing refreshes only the others.\nServer-owned: the client never sets it, and `null` on an entry saved before\nthis rule reads as \"true wherever a number is present\"."
               },
               {
                 "type": "null"
@@ -23732,7 +23872,7 @@
               "string",
               "null"
             ],
-            "description": "The catalogue model id the entry is priced from, when the person paired one (FR-034a.1)."
+            "description": "The catalogue model id the entry is priced from, when the person paired one."
           },
           "name": {
             "type": [
@@ -23752,7 +23892,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Cost",
-                "description": "The hand-entered cost, when there is one (FR-034a.4)."
+                "description": "The hand-entered cost, when there is one."
               },
               {
                 "type": "null"
@@ -23969,7 +24109,7 @@
             "items": {
               "$ref": "#/components/schemas/ProfileEntryResponse"
             },
-            "description": "The saved inference-profile entries, as saved: no price is invented here (FR-026, FR-028)."
+            "description": "The saved inference-profile entries, as saved: no price is invented here."
           },
           "reachable": {
             "type": [
@@ -24019,14 +24159,14 @@
               "string",
               "null"
             ],
-            "description": "The non-secret handle the session is stored under (FR-009e)."
+            "description": "The non-secret handle the session is stored under."
           },
           "sso_region": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The Identity Center's region — not the Bedrock region (FR-010)."
+            "description": "The Identity Center's region — not the Bedrock region."
           },
           "sso_state": {
             "oneOf": [
@@ -24044,7 +24184,7 @@
               "string",
               "null"
             ],
-            "description": "The Identity Center start URL, shown in clear (FR-009b)."
+            "description": "The Identity Center start URL, shown in clear."
           },
           "used_by": {
             "$ref": "#/components/schemas/UsedBy"
@@ -24179,7 +24319,7 @@
       },
       "Question": {
         "type": "object",
-        "description": "One question in a set (FR-002, FR-003).\n\nThe type-specific fields are flat, as the wire contract states them, and\n[`crate::questions::validate`] is the one place that decides which apply to which type: a\n`choice` with no `options` is refused, and `max_length` on a `choice` is ignored rather than\nrejected, so an agent that sends a superset still gets a usable question.",
+        "description": "One question in a set.\n\nThe type-specific fields are flat, as the wire contract states them, and\n[`crate::questions::validate`] is the one place that decides which apply to which type: a\n`choice` with no `options` is refused, and `max_length` on a `choice` is ignored rather than\nrejected, so an agent that sends a superset still gets a usable question.",
         "required": [
           "id",
           "prompt",
@@ -24280,7 +24420,7 @@
       },
       "QuestionAnswer": {
         "type": "object",
-        "description": "The person's answer, carried as a turn of its own (`contracts/questions-wire.md` §7).",
+        "description": "The person's answer, carried as a turn of its own.",
         "required": [
           "set_id"
         ],
@@ -24301,7 +24441,7 @@
           },
           "declined": {
             "type": "boolean",
-            "description": "The person dismissed the set instead of answering it (FR-014)."
+            "description": "The person dismissed the set instead of answering it."
           },
           "set_id": {
             "type": "string",
@@ -24315,7 +24455,7 @@
       },
       "QuestionState": {
         "type": "string",
-        "description": "Where a set stands (data-model.md §1).",
+        "description": "Where a set stands.",
         "enum": [
           "pending",
           "answered",
@@ -24325,7 +24465,7 @@
       },
       "QuestionType": {
         "type": "string",
-        "description": "What kind of answer a question wants (FR-003).",
+        "description": "What kind of answer a question wants.",
         "enum": [
           "text",
           "choice",
@@ -25366,7 +25506,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "Explicit ordering position within the agent's history, breaking the ties that\n`timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight\nloop, so sharing a millisecond is the normal case.\n\nAssigned by the storage layer on insert and never by a caller. `None` means the entry\nwas recorded before the column existed; such entries are not retroactively ordered\n(`specs/010-webui-reasoning-display`, FR-006/FR-007). It lives on the row rather than\ninside the serialized `data` blob, so reads read it from the column."
+            "description": "Explicit ordering position within the agent's history, breaking the ties that\n`timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight\nloop, so sharing a millisecond is the normal case.\n\nAssigned by the storage layer on insert and never by a caller. `None` means the entry\nwas recorded before the column existed; such entries are not retroactively ordered.\nIt lives on the row rather than\ninside the serialized `data` blob, so reads read it from the column."
           },
           "timestamp": {
             "type": "string",
@@ -25490,14 +25630,14 @@
           },
           {
             "type": "object",
-            "description": "A call the agent made to a tool the person's client declared\n(`specs/019-client-tools`), saved when it is made. The entry's uid is the call id.\n`outcome` and `state` change after the insert, so they live in `client_tool_call`\nand are filled in on every read, never written into the stored blob.",
+            "description": "A call the agent made to a tool the person's client declared,\nsaved when it is made. The entry's uid is the call id.\n`outcome` and `state` change after the insert, so they live in `client_tool_call`\nand are filled in on every read, never written into the stored blob.",
             "required": [
               "ClientToolCall"
             ],
             "properties": {
               "ClientToolCall": {
                 "type": "object",
-                "description": "A call the agent made to a tool the person's client declared\n(`specs/019-client-tools`), saved when it is made. The entry's uid is the call id.\n`outcome` and `state` change after the insert, so they live in `client_tool_call`\nand are filled in on every read, never written into the stored blob.",
+                "description": "A call the agent made to a tool the person's client declared,\nsaved when it is made. The entry's uid is the call id.\n`outcome` and `state` change after the insert, so they live in `client_tool_call`\nand are filled in on every read, never written into the stored blob.",
                 "required": [
                   "name",
                   "category",
@@ -25532,14 +25672,14 @@
           },
           {
             "type": "object",
-            "description": "Memory passages the agent was given or went looking for during a turn\n(`specs/024-webui-rewrite`, FR-018e). No longer written: kept so rows saved before can\nstill be read (#82). Never part of the model's input.",
+            "description": "Memory passages the agent was given or went looking for during a turn.\nNo longer written: kept so rows saved before can\nstill be read (#82). Never part of the model's input.",
             "required": [
               "Recall"
             ],
             "properties": {
               "Recall": {
                 "type": "object",
-                "description": "Memory passages the agent was given or went looking for during a turn\n(`specs/024-webui-rewrite`, FR-018e). No longer written: kept so rows saved before can\nstill be read (#82). Never part of the model's input.",
+                "description": "Memory passages the agent was given or went looking for during a turn.\nNo longer written: kept so rows saved before can\nstill be read (#82). Never part of the model's input.",
                 "required": [
                   "origin",
                   "passages"
@@ -25560,14 +25700,14 @@
           },
           {
             "type": "object",
-            "description": "A question set the agent asked (`specs/042-agent-asking-question`), saved when it is\npresented. Its uid **is** the set id. `state`, `answers` and `answerer` change after the\ninsert, so they live in `question_set` and are filled in on every read, exactly as\n`ClientToolCall`'s `outcome` and `state` are.",
+            "description": "A question set the agent asked, saved when it is\npresented. Its uid **is** the set id. `state`, `answers` and `answerer` change after the\ninsert, so they live in `question_set` and are filled in on every read, exactly as\n`ClientToolCall`'s `outcome` and `state` are.",
             "required": [
               "QuestionSet"
             ],
             "properties": {
               "QuestionSet": {
                 "type": "object",
-                "description": "A question set the agent asked (`specs/042-agent-asking-question`), saved when it is\npresented. Its uid **is** the set id. `state`, `answers` and `answerer` change after the\ninsert, so they live in `question_set` and are filled in on every read, exactly as\n`ClientToolCall`'s `outcome` and `state` are.",
+                "description": "A question set the agent asked, saved when it is\npresented. Its uid **is** the set id. `state`, `answers` and `answerer` change after the\ninsert, so they live in `question_set` and are filled in on every read, exactly as\n`ClientToolCall`'s `outcome` and `state` are.",
                 "required": [
                   "set_id",
                   "questions",
@@ -25631,14 +25771,14 @@
           },
           {
             "type": "object",
-            "description": "A version of an interactive page the agent drew (`specs/063-html-generative-ui`), saved\nwhen the version is created; the WebUI draws the page from it. `verification` changes\nafter the insert, so it lives in `ui_page_version` and is filled in on every read, as\n`ClientToolCall`'s outcome is. Never part of the model's input: the tool's result is.",
+            "description": "A version of an interactive page the agent drew, saved\nwhen the version is created; the WebUI draws the page from it. `verification` changes\nafter the insert, so it lives in `ui_page_version` and is filled in on every read, as\n`ClientToolCall`'s outcome is. Never part of the model's input: the tool's result is.",
             "required": [
               "UiPage"
             ],
             "properties": {
               "UiPage": {
                 "type": "object",
-                "description": "A version of an interactive page the agent drew (`specs/063-html-generative-ui`), saved\nwhen the version is created; the WebUI draws the page from it. `verification` changes\nafter the insert, so it lives in `ui_page_version` and is filled in on every read, as\n`ClientToolCall`'s outcome is. Never part of the model's input: the tool's result is.",
+                "description": "A version of an interactive page the agent drew, saved\nwhen the version is created; the WebUI draws the page from it. `verification` changes\nafter the insert, so it lives in `ui_page_version` and is filled in on every read, as\n`ClientToolCall`'s outcome is. Never part of the model's input: the tool's result is.",
                 "required": [
                   "page_id",
                   "version",
@@ -25663,14 +25803,14 @@
           },
           {
             "type": "object",
-            "description": "An ask for a sensitive value (`specs/042-agent-asking-question`). Says that one was\nrequested, why, and what came of it — **never the value** (FR-044, FR-054). Its `state` is\nfilled at read time from `sensitive_ask`.",
+            "description": "An ask for a sensitive value. Says that one was\nrequested, why, and what came of it — **never the value**. Its `state` is\nfilled at read time from `sensitive_ask`.",
             "required": [
               "SensitiveAsk"
             ],
             "properties": {
               "SensitiveAsk": {
                 "type": "object",
-                "description": "An ask for a sensitive value (`specs/042-agent-asking-question`). Says that one was\nrequested, why, and what came of it — **never the value** (FR-044, FR-054). Its `state` is\nfilled at read time from `sensitive_ask`.",
+                "description": "An ask for a sensitive value. Says that one was\nrequested, why, and what came of it — **never the value**. Its `state` is\nfilled at read time from `sensitive_ask`.",
                 "required": [
                   "ask_id",
                   "purpose",
@@ -25896,7 +26036,7 @@
               "string",
               "null"
             ],
-            "description": "Withheld (absent) in the administrator's list for a share whose audience does not\ninclude the administrator (FR-043): the title comes from the conversation."
+            "description": "Withheld (absent) in the administrator's list for a share whose audience does not\ninclude the administrator: the title comes from the conversation."
           },
           "topic_id": {
             "type": "string"
@@ -25905,7 +26045,7 @@
       },
       "ShareView": {
         "type": "object",
-        "description": "A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience\nkind is not among them (FR-030): a reader is not told who else can read.",
+        "description": "A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience\nkind is not among them: a reader is not told who else can read.",
         "required": [
           "share_id",
           "title",
@@ -26074,14 +26214,14 @@
       },
       "SignInRequest": {
         "type": "object",
-        "description": "What the form is about to save for one connection. Every field is optional; an omitted value\nfalls back to the saved row, so a saved connection starts a re-sign-in with an empty body\n(FR-008).",
+        "description": "What the form is about to save for one connection. Every field is optional; an omitted value\nfalls back to the saved row, so a saved connection starts a re-sign-in with an empty body.",
         "properties": {
           "profile": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The profile name the session is stored under (FR-009e)."
+            "description": "The profile name the session is stored under."
           },
           "sso_region": {
             "type": [
@@ -26107,7 +26247,7 @@
             "$ref": "#/components/schemas/SignInProgress"
           }
         ],
-        "description": "One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state\nafter a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the\ncontract shows — and none of them carries the device code, a token or a secret half (FR-009b)."
+        "description": "One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state\nafter a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the\ncontract shows — and none of them carries the device code, a token or a secret half."
       },
       "SignInStarted": {
         "type": "object",
@@ -26163,7 +26303,7 @@
         "properties": {
           "scope": {
             "type": "string",
-            "description": "`agent` or `global` — the workspace scopes only (research R4)."
+            "description": "`agent` or `global` — the workspace scopes only."
           },
           "slug": {
             "type": "string"
@@ -26316,7 +26456,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ConsultationFrame",
-                "description": "Set when this is a consultation's first request (spec 064): the consultee reads it as\n`via: consultation`, and who the consulting agent works for."
+                "description": "Set when this is a consultation's first request: the consultee reads it as\n`via: consultation`, and who the consulting agent works for."
               },
               {
                 "type": "null"
@@ -26353,7 +26493,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ConsultationReplyKind",
-                "description": "Set for a consultation (spec 064): a reply to its question, or a follow-up."
+                "description": "Set for a consultation: a reply to its question, or a follow-up."
               },
               {
                 "type": "null"
@@ -26426,7 +26566,7 @@
       },
       "SubagentSummary": {
         "type": "object",
-        "description": "One worker as the subagent tools return it (contracts/subagent-tools.md).",
+        "description": "One worker as the subagent tools return it.",
         "required": [
           "id",
           "position",
@@ -26442,7 +26582,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/String",
-                "description": "A consultation's consulted agent (spec 064); `None` for a worker."
+                "description": "A consultation's consulted agent; `None` for a worker."
               },
               {
                 "type": "null"
@@ -26728,7 +26868,7 @@
               "string",
               "null"
             ],
-            "description": "The marker of one billable inference call. Set only when the test really invoked a model —\nthe SSO test spends exactly one call (FR-012a, SC-018) — and never by a listing or a\nfailure, which spend nothing."
+            "description": "The marker of one billable inference call. Set only when the test really invoked a model —\nthe SSO test spends exactly one call — and never by a listing or a\nfailure, which spend nothing."
           },
           "error": {
             "type": [
@@ -26816,7 +26956,7 @@
           },
           "running_scripts": {
             "type": "integer",
-            "description": "Detached scripts launched from this topic that are still running (spec 058).",
+            "description": "Detached scripts launched from this topic that are still running.",
             "minimum": 0
           },
           "title": {
@@ -26829,7 +26969,7 @@
       },
       "TriageConfig": {
         "type": "object",
-        "description": "Optional triage by a model the person chose (FR-042).",
+        "description": "Optional triage by a model the person chose.",
         "required": [
           "criteria"
         ],
@@ -26878,7 +27018,7 @@
           },
           "awaiting_approval": {
             "type": "boolean",
-            "description": "Set for every trigger an agent creates, until a person approves it (FR-036)."
+            "description": "Set for every trigger an agent creates, until a person approves it."
           },
           "cooldown_secs": {
             "type": "integer",
@@ -26894,7 +27034,7 @@
               "string",
               "null"
             ],
-            "description": "The person results and notices go to (FR-046): a user id, resolved when the trigger is\ncreated. `None` means the agent's owner."
+            "description": "The person results and notices go to: a user id, resolved when the trigger is\ncreated. `None` means the agent's owner."
           },
           "hourly_limit": {
             "type": [
@@ -26902,7 +27042,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Runs per hour; `None` is no limit (FR-016).",
+            "description": "Runs per hour; `None` is no limit.",
             "minimum": 0
           },
           "id": {
@@ -26964,7 +27104,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "Hours per summary; `None` is off (FR-050).",
+            "description": "Hours per summary; `None` is off.",
             "minimum": 0
           },
           "title": {
@@ -27045,7 +27185,7 @@
           },
           "untriaged": {
             "type": "boolean",
-            "description": "Triage failed and the event was counted as important (FR-045)."
+            "description": "Triage failed and the event was counted as important."
           }
         }
       },
@@ -27170,7 +27310,7 @@
                 "oneOf": [
                   {
                     "$ref": "#/components/schemas/MonitorHealth",
-                    "description": "A monitor's last check, last error and next check, so a quiet monitor is told apart from a\nbroken one (US5)."
+                    "description": "A monitor's last check, last error and next check, so a quiet monitor is told apart from a\nbroken one."
                   },
                   {
                     "type": "null"
@@ -27230,7 +27370,7 @@
               "string",
               "null"
             ],
-            "description": "Set when the run ended with \"nothing to report\" (FR-050)."
+            "description": "Set when the run ended with \"nothing to report\"."
           },
           "session_key": {
             "type": "string"
@@ -27485,7 +27625,7 @@
           },
           "units": {
             "type": "object",
-            "description": "Unpriced media amounts, by kind (spec 065 FR-011).",
+            "description": "Unpriced media amounts, by kind.",
             "additionalProperties": {
               "$ref": "#/components/schemas/Units"
             },
@@ -27636,7 +27776,7 @@
               "null"
             ],
             "format": "int64",
-            "description": "The revision this edit started from, when the client knows it. When the document has\nmoved on, the save is refused with `409 stale_revision` and the newer content instead of\noverwriting it (FR-028). Optional and additive: a client that omits it keeps the old\nlast-write-wins behaviour."
+            "description": "The revision this edit started from, when the client knows it. When the document has\nmoved on, the save is refused with `409 stale_revision` and the newer content instead of\noverwriting it. Optional and additive: a client that omits it keeps the old\nlast-write-wins behaviour."
           },
           "content": {
             "type": "string"
@@ -27692,7 +27832,7 @@
               "string",
               "null"
             ],
-            "description": "Present only when the content went over the soft limit (contracts/http-api.md)."
+            "description": "Present only when the content went over the soft limit."
           }
         }
       },
@@ -27788,14 +27928,14 @@
             "items": {
               "$ref": "#/components/schemas/ProfileEntry"
             },
-            "description": "Amazon Bedrock (SSO): the whole inference-profile list, one operation — omitted keeps the\nstored list, `[]` clears it (FR-021)."
+            "description": "Amazon Bedrock (SSO): the whole inference-profile list, one operation — omitted keeps the\nstored list, `[]` clears it."
           },
           "region": {
             "type": [
               "string",
               "null"
             ],
-            "description": "AWS region; for the SSO provider this is the **Bedrock** region (FR-010)."
+            "description": "AWS region; for the SSO provider this is the **Bedrock** region."
           },
           "role_name": {
             "type": [
@@ -27823,28 +27963,28 @@
               "string",
               "null"
             ],
-            "description": "Amazon Bedrock (SSO): the non-secret handle the session is stored under (FR-009e)."
+            "description": "Amazon Bedrock (SSO): the non-secret handle the session is stored under."
           },
           "sso_region": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Amazon Bedrock (SSO): the region the Identity Center instance lives in; defaults from\n`region` when only that one is given (FR-010)."
+            "description": "Amazon Bedrock (SSO): the region the Identity Center instance lives in; defaults from\n`region` when only that one is given."
           },
           "start_url": {
             "type": [
               "string",
               "null"
             ],
-            "description": "Amazon Bedrock (SSO): the Identity Center start URL (FR-005)."
+            "description": "Amazon Bedrock (SSO): the Identity Center start URL."
           }
         },
         "additionalProperties": false
       },
       "UsageActivity": {
         "type": "string",
-        "description": "What a model call was for. Decided once, when the call is recorded (research R4).",
+        "description": "What a model call was for. Decided once, when the call is recorded.",
         "enum": [
           "chat",
           "project",
@@ -27935,7 +28075,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When complete accounting started (R6); ranges before it lack dreams, compaction and\nfailed rounds."
+            "description": "When complete accounting started; ranges before it lack dreams, compaction and\nfailed rounds."
           },
           "activity": {
             "oneOf": [
@@ -28000,7 +28140,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When media calls started being recorded (spec 065 R8)."
+            "description": "When media calls started being recorded."
           },
           "previous": {
             "oneOf": [
@@ -28020,7 +28160,7 @@
             "items": {
               "$ref": "#/components/schemas/SourceSummary"
             },
-            "description": "The catalogue sources the rows' labels name, for their display names (spec 068)."
+            "description": "The catalogue sources the rows' labels name, for their display names."
           },
           "summary": {
             "$ref": "#/components/schemas/UsageSummary"
@@ -28086,7 +28226,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Set only when the report is narrowed to one kind (spec 065): its share of all kinds' cost\nunder the same activity filter."
+            "description": "Set only when the report is narrowed to one kind: its share of all kinds' cost\nunder the same activity filter."
           },
           "output_tokens": {
             "type": "integer",
@@ -28209,14 +28349,14 @@
           },
           {
             "type": "object",
-            "description": "An artifact by identity (`specs/035-add-artifacts`). The bytes are resolved through an\n[`AttachmentResolver`]; `available` is read-time only and never stored.",
+            "description": "An artifact by identity. The bytes are resolved through an\n[`AttachmentResolver`]; `available` is read-time only and never stored.",
             "required": [
               "artifact"
             ],
             "properties": {
               "artifact": {
                 "type": "object",
-                "description": "An artifact by identity (`specs/035-add-artifacts`). The bytes are resolved through an\n[`AttachmentResolver`]; `available` is read-time only and never stored.",
+                "description": "An artifact by identity. The bytes are resolved through an\n[`AttachmentResolver`]; `available` is read-time only and never stored.",
                 "required": [
                   "agent_id",
                   "artifact_id"
@@ -28253,7 +28393,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/AppOrigin",
-                "description": "The app whose page sent this message on the person's behalf (spec 072 FR-021a). Set\nonly by the app's chat route, journaled, and cleared from client input on receipt."
+                "description": "The app whose page sent this message on the person's behalf. Set\nonly by the app's chat route, journaled, and cleared from client input on receipt."
               },
               {
                 "type": "null"
@@ -28284,7 +28424,7 @@
             "items": {
               "$ref": "#/components/schemas/String"
             },
-            "description": "The consulting agents above this turn, oldest first (`specs/064-consult-agents` D8):\nempty for anything a person or the scheduler started, the consulting turn's chain plus\nthe consulting agent for a consultation. Its length is the consultation depth, which\noffers the consultation tools only below `MAX_CONSULTATION_DEPTH`; a target already in\nit is refused. Serialised with the durable turn row; never taken from a client."
+            "description": "The consulting agents above this turn, oldest first:\nempty for anything a person or the scheduler started, the consulting turn's chain plus\nthe consulting agent for a consultation. Its length is the consultation depth, which\noffers the consultation tools only below `MAX_CONSULTATION_DEPTH`; a target already in\nit is refused. Serialised with the durable turn row; never taken from a client."
           },
           "content": {
             "$ref": "#/components/schemas/VizierRequestContent"
@@ -28298,7 +28438,7 @@
           "metadata": {},
           "mid_turn": {
             "type": "boolean",
-            "description": "Engine-only: this request was read by a turn already running, at a round boundary\n(`specs/062-steer-busy-turn` R5). Set only by the boundary's save; cleared from client\ninput on receipt and before a request is queued. A `mid_turn` request never opens a turn."
+            "description": "Engine-only: this request was read by a turn already running, at a round boundary.\nSet only by the boundary's save; cleared from client\ninput on receipt and before a request is queued. A `mid_turn` request never opens a turn."
           },
           "model_override": {
             "oneOf": [
@@ -28323,7 +28463,7 @@
           },
           "queue": {
             "type": "boolean",
-            "description": "The person chose to run this message as a turn of its own after the running one rather\nthan steer the running turn (`specs/062-steer-busy-turn` R3): Ctrl/Cmd+Enter in the\nWebUI, or `/queue` on any channel (stripped on receipt). Rides the journal row, so the\nchoice survives a restart. Ignored while the agent is idle."
+            "description": "The person chose to run this message as a turn of its own after the running one rather\nthan steer the running turn: Ctrl/Cmd+Enter in the\nWebUI, or `/queue` on any channel (stripped on receipt). Rides the journal row, so the\nchoice survives a restart. Ignored while the agent is idle."
           },
           "scheduled_task": {
             "type": [
@@ -28334,12 +28474,12 @@
           },
           "spoken": {
             "type": "boolean",
-            "description": "The request came from speech in a live voice session (`specs/055-live-voice` FR-011).\n\n`#[serde(default)]` so a stored request from before this feature loads as `false`, and a\ntyped turn is unchanged: the only thing it changes is the note the turn is given about how\nits answer will be heard (FR-017). It is never set by the client — the session sets it."
+            "description": "The request came from speech in a live voice session.\n\n`#[serde(default)]` so a stored request from before this feature loads as `false`, and a\ntyped turn is unchanged: the only thing it changes is the note the turn is given about how\nits answer will be heard. It is never set by the client — the session sets it."
           },
           "subagent_depth": {
             "type": "integer",
             "format": "int32",
-            "description": "How many subagent hops led to this turn (spec 059): 0 for the main agent, the hiring\ncontext's depth + 1 for a worker. The subagent management tools are offered only below\n`subagents.max_depth`. Independent of `background_depth`.",
+            "description": "How many subagent hops led to this turn: 0 for the main agent, the hiring\ncontext's depth + 1 for a worker. The subagent management tools are offered only below\n`subagents.max_depth`. Independent of `background_depth`.",
             "minimum": 0
           },
           "timestamp": {
@@ -28351,7 +28491,7 @@
               "string",
               "null"
             ],
-            "description": "The slug of the trigger this request is a run of (`specs/071-triggers`). Set by the\ntrigger service and by nothing else; cleared from client input on receipt."
+            "description": "The slug of the trigger this request is a run of. Set by the\ntrigger service and by nothing else; cleared from client input on receipt."
           },
           "user": {
             "type": "string"
@@ -28361,7 +28501,7 @@
               "boolean",
               "null"
             ],
-            "description": "Whether the sender is a Vizier user proven by a linked platform account\n(`specs/069-platform-account-linking`). Set only by `platform_links::sender::stamp`, so it\nis `None` for every request that did not come from a Discord or Telegram person, and for\nrequests stored before that feature. Cleared from client input on receipt."
+            "description": "Whether the sender is a Vizier user proven by a linked platform account.\nSet only by `platform_links::sender::stamp`, so it\nis `None` for every request that did not come from a Discord or Telegram person, and for\nrequests stored before that feature. Cleared from client input on receipt."
           }
         }
       },
@@ -28470,105 +28610,105 @@
           },
           {
             "type": "object",
-            "description": "Background delivery for this conversation: finished detached scripts (spec 058) and\nsubagent outcomes (spec 059, `agents::delivery`). Sent empty as a poke; whoever handles\nit claims from every source and, only if it got something, runs a turn whose request\ncarries the rendered sections (`[Background work finished] …`, `[Subagent update] …`).\nNever journaled: the rows are the durable part, and recovery pokes again. The name is\nkept because it is stored in history and read by the WebUI.",
+            "description": "Background delivery for this conversation: finished detached scripts and\nsubagent outcomes (spec 059, `agents::delivery`). Sent empty as a poke; whoever handles\nit claims from every source and, only if it got something, runs a turn whose request\ncarries the rendered sections (`[Background work finished] …`, `[Subagent update] …`).\nNever journaled: the rows are the durable part, and recovery pokes again. The name is\nkept because it is stored in history and read by the WebUI.",
             "required": [
               "detached_delivery"
             ],
             "properties": {
               "detached_delivery": {
                 "type": "string",
-                "description": "Background delivery for this conversation: finished detached scripts (spec 058) and\nsubagent outcomes (spec 059, `agents::delivery`). Sent empty as a poke; whoever handles\nit claims from every source and, only if it got something, runs a turn whose request\ncarries the rendered sections (`[Background work finished] …`, `[Subagent update] …`).\nNever journaled: the rows are the durable part, and recovery pokes again. The name is\nkept because it is stored in history and read by the WebUI."
+                "description": "Background delivery for this conversation: finished detached scripts and\nsubagent outcomes (spec 059, `agents::delivery`). Sent empty as a poke; whoever handles\nit claims from every source and, only if it got something, runs a turn whose request\ncarries the rendered sections (`[Background work finished] …`, `[Subagent update] …`).\nNever journaled: the rows are the durable part, and recovery pokes again. The name is\nkept because it is stored in history and read by the WebUI."
               }
             }
           },
           {
             "type": "object",
-            "description": "A message a client sent on the person's behalf, such as a click inside a page the\nagent drew (`specs/019-client-tools`). It starts a turn like `Chat`.",
+            "description": "A message a client sent on the person's behalf, such as a click inside a page the\nagent drew. It starts a turn like `Chat`.",
             "required": [
               "client_event"
             ],
             "properties": {
               "client_event": {
                 "$ref": "#/components/schemas/ClientEvent",
-                "description": "A message a client sent on the person's behalf, such as a click inside a page the\nagent drew (`specs/019-client-tools`). It starts a turn like `Chat`."
+                "description": "A message a client sent on the person's behalf, such as a click inside a page the\nagent drew. It starts a turn like `Chat`."
               }
             }
           },
           {
             "type": "object",
-            "description": "An off-the-record `/btw` question (`specs/033-btw-side-chat`): the agent answers it\nfrom the conversation's context, but nothing above, about or around it is saved.\nDispatched beside `checkpoint`/`lobotomy`, never through `handle_request`.",
+            "description": "An off-the-record `/btw` question: the agent answers it\nfrom the conversation's context, but nothing above, about or around it is saved.\nDispatched beside `checkpoint`/`lobotomy`, never through `handle_request`.",
             "required": [
               "btw"
             ],
             "properties": {
               "btw": {
                 "$ref": "#/components/schemas/SideChat",
-                "description": "An off-the-record `/btw` question (`specs/033-btw-side-chat`): the agent answers it\nfrom the conversation's context, but nothing above, about or around it is saved.\nDispatched beside `checkpoint`/`lobotomy`, never through `handle_request`."
+                "description": "An off-the-record `/btw` question: the agent answers it\nfrom the conversation's context, but nothing above, about or around it is saved.\nDispatched beside `checkpoint`/`lobotomy`, never through `handle_request`."
               }
             }
           },
           {
             "type": "object",
-            "description": "A person's answer to a question set (`specs/042-agent-asking-question`). It starts a turn\nlike `Chat`: same history, same queue, same attribution, no bypass (FR-015).",
+            "description": "A person's answer to a question set. It starts a turn\nlike `Chat`: same history, same queue, same attribution, no bypass.",
             "required": [
               "question_answer"
             ],
             "properties": {
               "question_answer": {
                 "$ref": "#/components/schemas/QuestionAnswer",
-                "description": "A person's answer to a question set (`specs/042-agent-asking-question`). It starts a turn\nlike `Chat`: same history, same queue, same attribution, no bypass (FR-015)."
+                "description": "A person's answer to a question set. It starts a turn\nlike `Chat`: same history, same queue, same attribution, no bypass."
               }
             }
           },
           {
             "type": "object",
-            "description": "A worker's task from its main agent (spec 059): the first request of a `Subagent`\nconversation. It starts a turn like `Chat`, framed as a worker's.",
+            "description": "A worker's task from its main agent: the first request of a `Subagent`\nconversation. It starts a turn like `Chat`, framed as a worker's.",
             "required": [
               "subagent_task"
             ],
             "properties": {
               "subagent_task": {
                 "$ref": "#/components/schemas/SubagentBrief",
-                "description": "A worker's task from its main agent (spec 059): the first request of a `Subagent`\nconversation. It starts a turn like `Chat`, framed as a worker's."
+                "description": "A worker's task from its main agent: the first request of a `Subagent`\nconversation. It starts a turn like `Chat`, framed as a worker's."
               }
             }
           },
           {
             "type": "object",
-            "description": "The main agent's answer to a worker's `ask_main_agent` question (spec 059). It continues\nthe worker's conversation like `Chat`.",
+            "description": "The main agent's answer to a worker's `ask_main_agent` question. It continues\nthe worker's conversation like `Chat`.",
             "required": [
               "subagent_reply"
             ],
             "properties": {
               "subagent_reply": {
                 "$ref": "#/components/schemas/SubagentReplyText",
-                "description": "The main agent's answer to a worker's `ask_main_agent` question (spec 059). It continues\nthe worker's conversation like `Chat`."
+                "description": "The main agent's answer to a worker's `ask_main_agent` question. It continues\nthe worker's conversation like `Chat`."
               }
             }
           },
           {
             "type": "object",
-            "description": "A turn the agent started in this conversation itself (spec 067). It starts a turn like\n`Chat`: same history, same queue, same attribution — but the agent is the one that asked,\nand nobody is waiting on the answer.",
+            "description": "A turn the agent started in this conversation itself. It starts a turn like\n`Chat`: same history, same queue, same attribution — but the agent is the one that asked,\nand nobody is waiting on the answer.",
             "required": [
               "woken"
             ],
             "properties": {
               "woken": {
                 "type": "string",
-                "description": "A turn the agent started in this conversation itself (spec 067). It starts a turn like\n`Chat`: same history, same queue, same attribution — but the agent is the one that asked,\nand nobody is waiting on the answer."
+                "description": "A turn the agent started in this conversation itself. It starts a turn like\n`Chat`: same history, same queue, same attribution — but the agent is the one that asked,\nand nobody is waiting on the answer."
               }
             }
           },
           {
             "type": "object",
-            "description": "A schedule of an app asking its driver to act (spec 072), in the schedule's own\nconversation. It starts a turn like `Woken`.",
+            "description": "A schedule of an app asking its driver to act, in the schedule's own\nconversation. It starts a turn like `Woken`.",
             "required": [
               "app_scheduled"
             ],
             "properties": {
               "app_scheduled": {
                 "$ref": "#/components/schemas/AppScheduledAsk",
-                "description": "A schedule of an app asking its driver to act (spec 072), in the schedule's own\nconversation. It starts a turn like `Woken`."
+                "description": "A schedule of an app asking its driver to act, in the schedule's own\nconversation. It starts a turn like `Woken`."
               }
             }
           }
@@ -28600,7 +28740,7 @@
           },
           "resumed": {
             "type": "boolean",
-            "description": "The turn was interrupted by a restart and carried on afterwards\n(`specs/023-persist-turn-activity`)."
+            "description": "The turn was interrupted by a restart and carried on afterwards."
           },
           "timestamp": {
             "type": "string",
@@ -28747,7 +28887,7 @@
           },
           {
             "type": "string",
-            "description": "Sent once on a waiting message's own sender when a running turn read it at a round\nboundary (`specs/062-steer-busy-turn` R7): that message has no turn of its own, and the\nrunning turn's reply answers it. Renderers end quietly on it.",
+            "description": "Sent once on a waiting message's own sender when a running turn read it at a round\nboundary: that message has no turn of its own, and the\nrunning turn's reply answers it. Renderers end quietly on it.",
             "enum": [
               "steered"
             ]
@@ -28843,7 +28983,7 @@
               "string",
               "null"
             ],
-            "description": "The provider and model that answered, for the usage view's cost estimate (FR-021)."
+            "description": "The provider and model that answered, for the usage view's cost estimate."
           },
           "total_cache_creation_input_tokens": {
             "type": "integer",
