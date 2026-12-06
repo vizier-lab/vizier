@@ -95,5 +95,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/073-app-assets/plan.md`.
+`specs/074-sharee-permissions/plan.md`.
 <!-- SPECKIT END -->

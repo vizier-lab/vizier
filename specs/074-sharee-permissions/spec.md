@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Related to #110, I want to change/simplify how permission works in general. Currently a role has overcomplicated permissions to be assigned. Instead, per-agent permission should move into the per-sharee permission, thus the role permission only has more general system-wide permissions." Refined in discussion: existing shares become Chat on upgrade; the audit trail is out of scope; a role keeps 15 install-wide permissions in three groups (admin, basics, feature limits); the `all_agents:` / `owned_agents:` pairs go away; an owner may do everything on their own agent within their role's feature limits; each share carries its own set of grants, offered as three presets (Chat, Collaborator, Full); write grants are in scope, but only Full turns them on; `platform_chats`, `share_conversations` and `model_override` are Full-only; feature-limit permissions are named under `agents:` (`agents:secrets`, …); `agents:shell_config` is renamed `agents:shell`.
+**Input**: User description: "Related to #110, I want to change/simplify how permission works in general. Currently a role has overcomplicated permissions to be assigned. Instead, per-agent permission should move into the per-sharee permission, thus the role permission only has more general system-wide permissions." Refined in discussion: existing shares become Chat on upgrade; the audit trail is out of scope; the `history` grant is dropped because nobody, not even the owner, can read another person's WebUI conversations; a role keeps 15 install-wide permissions in three groups (admin, basics, feature limits); the `all_agents:` / `owned_agents:` pairs go away; an owner may do everything on their own agent within their role's feature limits; each share carries its own set of grants, offered as three presets (Chat, Collaborator, Full); write grants are in scope, but only Full turns them on; `platform_chats`, `share_conversations` and `model_override` are Full-only; feature-limit permissions are named under `agents:` (`agents:secrets`, …); `agents:shell_config` is renamed `agents:shell`.
 
 ## Context
 
@@ -62,12 +62,11 @@ This changes the sharing UI (the agent's sharing list gains a preset per person)
 | `agents:model_override` | pick a model for a conversation | `model_override`, `*_agents:model_override` |
 | `agents:share_conversations` | share conversation snapshots with other people | `*_agents:share_conversations` |
 
-### Share grants (11)
+### Share grants (10)
 
 | Grant | The sharee may | Also needs in the sharee's role |
 |---|---|---|
 | `chat` | talk to the agent and see their own conversations (always on) | — |
-| `history` | read conversations started by the owner and by other sharees, and their topics | — |
 | `memory:read` | read memory documents, CORE and skills | — |
 | `memory:write` | create, edit and delete memory documents, CORE and skills | — |
 | `artifacts:read` | open the agent's artifacts | — |
@@ -85,7 +84,6 @@ This changes the sharing UI (the agent's sharing list gains a preset per person)
 | Grant | Chat | Collaborator | Full |
 |---|:-:|:-:|:-:|
 | `chat` | ✓ | ✓ | ✓ |
-| `history` | | ✓ | ✓ |
 | `memory:read` | | ✓ | ✓ |
 | `artifacts:read` | | ✓ | ✓ |
 | `tasks:read` | | ✓ | ✓ |
@@ -102,16 +100,16 @@ Chat and Collaborator are read-only. Only Full writes.
 
 ### User Story 1 - An owner shares an agent with a chosen level (Priority: P1)
 
-Alice owns a "Research" agent. She shares it with Bob so he can ask it questions, and picks **Chat**. Bob sees the agent in his list and can talk to it. He sees only his own conversations, and memory, CORE, skills, tasks and artifacts are not offered to him. Later Alice moves Bob to **Collaborator**: on his next visit Bob can read the agent's memory and the team's conversations, but still cannot change anything. She shares it with Carol as **Full**, and Carol can also edit memory and manage tasks. Neither of them can edit the agent's configuration, see its secrets or share it further.
+Alice owns a "Research" agent. She shares it with Bob so he can ask it questions, and picks **Chat**. Bob sees the agent in his list and can talk to it. He sees only his own conversations, and memory, CORE, skills, tasks and artifacts are not offered to him. Later Alice moves Bob to **Collaborator**: on his next visit Bob can read the agent's memory, artifacts and tasks, but still cannot change anything. She shares it with Carol as **Full**, and Carol can also edit memory and manage tasks. Neither of them can edit the agent's configuration, see its secrets or share it further.
 
 **Why this priority**: This is what #110 asks for: owners decide what each sharee may do. Every other story builds on the grants this one introduces.
 
-**Independent Test**: Share an agent with three people, one per preset. For each person, try every agent action (chat, read others' conversations, read and write memory, read and manage artifacts and tasks, view platform chats, edit config, delete, manage sharing, read secrets). Each succeeds exactly when the preset tables above say so, through both the web interface and the API.
+**Independent Test**: Share an agent with three people, one per preset. For each person, try every agent action (chat, read and write memory, read and manage artifacts and tasks, view platform chats, edit config, delete, manage sharing, read secrets). Each succeeds exactly when the preset tables above say so, through both the web interface and the API.
 
 **Acceptance Scenarios**:
 
-1. **Given** an agent shared with Bob as Chat, **When** Bob opens it, **Then** he can chat and read his own conversations, and every read or write of conversations he did not start, memory, CORE, skills, artifacts, tasks, triggers and platform chats is refused.
-2. **Given** Bob is a Collaborator, **When** he reads memory, CORE, skills, artifacts, tasks, triggers and others' conversations, **Then** each read succeeds; **When** he tries to change any of them, **Then** it is refused.
+1. **Given** an agent shared with Bob as Chat, **When** Bob opens it, **Then** he can chat and read his own conversations, and every read or write of memory, CORE, skills, artifacts, tasks, triggers and platform chats is refused.
+2. **Given** Bob is a Collaborator, **When** he reads memory, CORE, skills, artifacts, tasks and triggers, **Then** each read succeeds; **When** he tries to change any of them, **Then** it is refused.
 3. **Given** Carol has Full, **When** she edits memory, manages artifacts or creates a task, **Then** it succeeds; **When** she tries to edit the configuration, delete the agent, change who it is shared with, or open its secrets, integrations, functions or shell, **Then** it is refused.
 4. **Given** Alice changes Bob's preset or removes his share, **When** Bob makes his next request, **Then** the new level applies without Bob signing in again.
 5. **Given** Alice is sharing an agent, **When** she picks a person, **Then** she picks one of the three presets, each described in one plain sentence, and the sharing list shows each person's current preset.
@@ -164,7 +162,7 @@ An install upgrades with existing roles, owners and shares. Nobody loses access 
 2. **Given** a role with `all_agents:edit`, **When** the install upgrades, **Then** the role holds `agents:manage_all`. Other `all_agents:` management permissions held without `all_agents:edit` are dropped.
 3. **Given** a role with either the `all_agents:` or `owned_agents:` form of a feature limit (secret, integrations, functions, public webhooks, model override, share conversations), or `agents:shell_config` or `model_override`, **When** the install upgrades, **Then** the role holds the matching `agents:` feature limit.
 4. **Given** a role with `owned_agents:` permissions that are not feature limits (view, edit, delete, artifacts, triggers, platform chats), **When** the install upgrades, **Then** they are dropped, because owners now have these by ownership.
-5. **Given** an agent shared with a list of people, **When** the install upgrades, **Then** each person holds a Chat share. Reads they had before (memory, CORE, skills, others' conversations, tasks, triggers, artifacts) stop until the owner raises them to Collaborator or Full.
+5. **Given** an agent shared with a list of people, **When** the install upgrades, **Then** each person holds a Chat share. Reads they had before (memory, CORE, skills, tasks, triggers, artifacts) stop until the owner raises them to Collaborator or Full.
 6. **Given** the upgrade step fails, **When** the install starts, **Then** startup continues, the failure is logged, and the step is retried on the next start.
 
 ---
@@ -263,7 +261,8 @@ Bob opens a shared agent and sees that it is shared with him as Collaborator, wi
 - An audit trail of who granted or revoked a share is out of scope for this version; it can be its own issue.
 - Existing shares narrow to Chat at upgrade on purpose: today's sharing exposes every read, and owners widen access deliberately afterwards.
 - Sharees cannot re-share. Only the owner and `agents:manage_all` holders manage sharing.
-- Skills fall under the memory grants, and conversation topics under `history`.
+- Skills fall under the memory grants.
+- Conversations stay private to the person who had them, for owners and sharees alike: no grant reads another person's WebUI conversations.
 - Apps are a person's own and are not covered by agent sharing.
 - Conversation snapshot links (`agents:share_conversations`) keep their current behaviour, including the secret check before a snapshot is shared.
 - Scoped API keys keep narrowing what a key can reach, on top of role and share grants.
