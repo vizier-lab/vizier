@@ -2,6 +2,46 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.17.0] - 2026-12-06
+
+### 🚀 Features
+
+- *(shell)* Run the Shell addon from the home directory
+- *(setup)* Download progress for local models and a toast when one starts
+- *(apps)* [**breaking**] Build apps from many files, staged and saved as one version (#233)
+- *(access)* [**breaking**] Per-sharee grants and install-wide roles (#234)
+- *(whatsapp)* Make the allowed numbers and group chats optional
+- *(agents)* Nudge the agent toward workers, background scripts and functions
+- *(design)* Light the composer and its deck from above
+- *(webui)* Move the chat model picker under the composer
+- *(webui)* Put the context ring on the deck's lip and always show the keys hint
+- *(webui)* Let agents customize the interface, starting with themes
+- *(webui)* Let a theme's accent and palette reach the interface
+- *(webui)* Float the chat header over the messages as fading glass
+- *(design)* Turn an emerald ring round the idle composer
+- *(design)* Circle a comet round the composer of a new chat
+
+### 🐛 Bug Fixes
+
+- *(webui)* Keep the text of links to other sites
+- *(webui)* Show the agent's uploaded picture in chat
+- *(design)* Draw an open tooltip on the body so clipping parents can't crop it
+- *(webui)* Show the context ring on a new chat
+
+### 🚜 Refactor
+
+- [**breaking**] Remove projects and coding mode (#232)
+
+### 📚 Documentation
+
+- Amend constitution to v2.4.0 (comment and lint hygiene)
+- Amend constitution to v2.5.0 (design rule is tool-neutral)
+
+### ⚙️ Miscellaneous Tasks
+
+- Trim agent guidance and readme, drop spec citations, fix clippy
+- *(app)* Sync Cargo.lock with vizier-core dependencies
+- Build flags and roles alone only on full runs, and keep caches under the limit
 ## [0.17.0-rc.3] - 2026-12-04
 
 ### 🚀 Features
@@ -12,6 +52,10 @@ All notable changes to this project will be documented in this file.
 
 - *(channels)* Keep telegram messages from waiting on the poll loop
 - *(chat)* Say when an attachment is uploading and hold the send button
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.17.0-rc.3
 ## [0.17.0-rc.2] - 2026-11-29
 
 ### 🚀 Features

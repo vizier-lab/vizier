@@ -1,7 +1,7 @@
 {
-  "etag": "\"afed7135fd2765320f82191d091130ba\"",
-  "fetched_at": "2026-12-04T03:58:45Z",
-  "models": 9833,
+  "etag": "\"76b43ba3e58becbd88d66748db5e5e82\"",
+  "fetched_at": "2026-12-06T15:18:39Z",
+  "models": 9888,
   "no_logo": [
     "aion-labs",
     "aisingapore",
@@ -61,6 +61,7 @@
     "sdaia",
     "sentence-transformers",
     "subquadratic",
+    "substrate-ai",
     "swiss-ai",
     "synthetic",
     "tencent",
@@ -72,7 +73,7 @@
     "voyageai",
     "writer"
   ],
-  "providers": 326,
+  "providers": 327,
   "schema": 1,
   "source_url": "https://models.dev/api.json"
 }
