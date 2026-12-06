@@ -49,7 +49,7 @@ cd webui && npm run typecheck
 - **Lint hygiene**: clippy stays at zero warnings in both Cargo workspaces (root in Linux/WSL, `app/` on its own), advisory groups included. Fix what your change introduces; silence only per item with `#[allow(clippy::…)]` (the accepted ones are `too_many_arguments`, `large_enum_variant`, `result_large_err`) or with a one-line reason. New UI code adds no `lint:tokens` findings.
 - **Never run `cargo fmt` on the workspace**: it is not rustfmt-clean, and fmt rewrites hundreds of files. Format only what you wrote.
 - **End-to-end checks** use the offline `dummyplug` provider (no keys): send `tools`, a tool name, then the JSON request; `context` echoes the per-request context block. Protocol: `specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`. The constitution requires this for any agent-observable change; `tests/dummyplug_e2e.rs` holds the automated ones.
-- **CI is path-aware** (`.github/workflows/ci.yml`; `gate` is the required status). A new feature flag needs an entry in the `changes` job and in `full`; a new role needs one in `changes` and in `role-all` (the `policy` job checks).
+- **CI is path-aware** (`.github/workflows/ci.yml`; `gate` is the required status). A new feature flag needs an entry in the `changes` job and in `full`; a new role needs one in `changes` and in `role-all` (the `policy` job checks). Each flag and role alone is built only on master/develop pushes or on a PR labelled `full-ci`; run the one you touched locally.
 
 ## Rules that are easy to break
 

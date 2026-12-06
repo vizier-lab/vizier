@@ -55,7 +55,11 @@ jobs:
           cache: npm
           cache-dependency-path: webui/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
+      # Saved from master only: PR-scoped copies of this 1.4 GB cache pushed the repository past
+      # GitHub's 10 GB limit and evicted CI's caches (see ci.yml).
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
       - name: Build WebUI and Vizier
         run: |

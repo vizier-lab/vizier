@@ -8,7 +8,13 @@ name: CI
 #
 # Path-aware (issue #160): a pull request runs the jobs of the crates and feature flags it
 # touches, and `gate` is the one required status. `develop`, `master` and release tags run
-# everything, including every flag alone.
+# everything, including every flag and role alone.
+#
+# Building each flag and role alone runs only on those full runs, or on a pull request labelled
+# `full-ci` (add the label, then re-run the workflow). On every push it rebuilt the engine a dozen
+# times, and its caches pushed the repository past GitHub's 10 GB cache limit, so the other jobs
+# lost theirs and compiled from scratch. Keep the Rust caches few for the same reason: only
+# master/develop pushes save them.
 
 on:
   pull_request:
@@ -35,6 +41,10 @@ jobs:
   changes:
     name: changes
     runs-on: ubuntu-latest
+    # Reading the PR's labels needs pull-requests: read.
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       rust: ${{ steps.plan.outputs.rust }}
       core: ${{ steps.plan.outputs.core }}
@@ -142,6 +152,9 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           SHARED: ${{ steps.filter.outputs.shared }}
           CORE: ${{ steps.filter.outputs.core }}
           HTTP: ${{ steps.filter.outputs.http }}
@@ -165,32 +178,40 @@ jobs:
           WEB: ${{ steps.filter.outputs.web }}
         run: |
           set -euo pipefail
-          full=false
+          full_push=false
           if [ "$EVENT" = push ] && { [ "$REF" = refs/heads/develop ] || [ "$REF" = refs/heads/master ] || [[ "$REF" == refs/tags/* ]]; }; then
-            full=true
+            full_push=true
           fi
+          full=$full_push
           if [ "$SHARED" = true ]; then full=true; fi
+          # The flag and role builds run on a full push, or on a PR labelled `full-ci`. The labels
+          # are read live rather than from the event, so adding one and re-running is enough.
+          isolated=$full_push
+          if [ "$EVENT" = pull_request ]; then
+            labels=$(gh pr view "$PR" --json labels -q '.labels[].name')
+            if grep -qx full-ci <<< "$labels"; then isolated=true; fi
+          fi
           rust=false
           if [ "$full" = true ] || [ "$CORE" = true ] || [ "$HTTP" = true ] || [ "$BIN" = true ] || [ "$FLEET" = true ]; then rust=true; fi
           core=false
           if [ "$full" = true ] || [ "$CORE" = true ]; then core=true; fi
           web=false
           if [ "$full" = true ] || [ "$WEB" = true ]; then web=true; fi
-          # One matrix entry per flag, each built and tested alone. Keep in step with the
-          # [features] table of crates/vizier-core/Cargo.toml (the policy job checks `full`).
+          # Every flag the `flags` job builds and tests alone. Keep in step with the [features]
+          # table of crates/vizier-core/Cargo.toml (the policy job checks `full`).
           flags=()
           for name in channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents telemetry utoipa subapp; do
             var="FLAG_${name//-/_}"
-            if [ "$full" = true ] || [ "${!var}" = true ]; then flags+=("\"$name\""); fi
+            if [ "$isolated" = true ] && { [ "$full" = true ] || [ "${!var}" = true ]; }; then flags+=("\"$name\""); fi
           done
           list=$(IFS=,; echo "${flags[*]:-}")
-          # One matrix entry per role the binary can carry (#161), each built alone. Keep in
-          # step with the [features] table of crates/vizier/Cargo.toml (the policy job checks
-          # that `role-all` lists exactly these).
+          # Every role the binary can carry (#161), built alone by the `roles` job. Keep in step
+          # with the [features] table of crates/vizier/Cargo.toml (the policy job checks that
+          # `role-all` lists exactly these).
           roles=()
           for name in role-gateway-http role-gateway-grpc role-worker role-channels role-control; do
             var="ROLE_${name//-/_}"
-            if [ "$full" = true ] || [ "$ROLE_SHARED" = true ] || [ "${!var}" = true ]; then roles+=("\"$name\""); fi
+            if [ "$isolated" = true ] && { [ "$full" = true ] || [ "$ROLE_SHARED" = true ] || [ "${!var}" = true ]; }; then roles+=("\"$name\""); fi
           done
           rlist=$(IFS=,; echo "${roles[*]:-}")
           {
@@ -277,16 +298,14 @@ jobs:
         run: cargo test -p vizier-core --no-default-features
 
   # Every optional flag of the engine on its own, so a flag that only compiles next to another
-  # one is caught. Only the flags a change touches run; a full run runs them all.
-  flag:
-    name: flag (${{ matrix.flag }})
+  # one is caught. One job runs them one after another in a single target dir: third-party
+  # crates compile once and only the workspace crates rebuild per flag, under one cache.
+  flags:
+    name: flags alone
     needs: changes
     if: needs.changes.outputs.flags != '[]'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        flag: ${{ fromJSON(needs.changes.outputs.flags) }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - run: git submodule update --init dummyplug
@@ -296,29 +315,43 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
-          key: flag-${{ matrix.flag }}
+          key: flags
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev python3-dev libclang-dev clang perl make
-      - name: Clippy
-        run: cargo clippy -p vizier-core --no-default-features --features ${{ matrix.flag }} --all-targets -- $CLIPPY_LINTS
-      - name: Test
+      - name: Clippy and test each flag
         env:
           CI: 'true'
-        run: cargo test -p vizier-core --no-default-features --features ${{ matrix.flag }}
+          FLAGS: ${{ needs.changes.outputs.flags }}
+        run: |
+          set -uo pipefail
+          failed=()
+          for flag in $(jq -r '.[]' <<< "$FLAGS"); do
+            echo "::group::$flag"
+            if cargo clippy -p vizier-core --no-default-features --features "$flag" --all-targets -- $CLIPPY_LINTS \
+              && cargo test -p vizier-core --no-default-features --features "$flag"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::flag $flag failed clippy or its tests"
+              failed+=("$flag")
+            fi
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "failed: ${failed[*]}"
+            exit 1
+          fi
 
   # Every role the binary can carry, built and tested alone (#161): a role that only compiles
-  # next to another one is caught here, and a build must refuse a role it does not carry.
-  role:
-    name: role (${{ matrix.role }})
+  # next to another one is caught here, and a build must refuse a role it does not carry. One
+  # job, one after another, for the same reason as `flags`.
+  roles:
+    name: roles alone
     needs: changes
     if: needs.changes.outputs.roles != '[]'
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        role: ${{ fromJSON(needs.changes.outputs.roles) }}
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -327,7 +360,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
-          key: role-${{ matrix.role }}
+          key: roles
       - name: Install Linux dependencies
         run: |
           sudo apt-get update
@@ -336,12 +369,28 @@ jobs:
         run: |
           mkdir -p crates/vizier-http/webui-dist
           echo '<!doctype html><title>vizier</title>' > crates/vizier-http/webui-dist/index.html
-      - name: Clippy
-        run: cargo clippy -p vizier --no-default-features --features ${{ matrix.role }} --all-targets -- $CLIPPY_LINTS
-      - name: Test
+      - name: Clippy and test each role
         env:
           CI: 'true'
-        run: cargo test -p vizier --no-default-features --features ${{ matrix.role }}
+          ROLES: ${{ needs.changes.outputs.roles }}
+        run: |
+          set -uo pipefail
+          failed=()
+          for role in $(jq -r '.[]' <<< "$ROLES"); do
+            echo "::group::$role"
+            if cargo clippy -p vizier --no-default-features --features "$role" --all-targets -- $CLIPPY_LINTS \
+              && cargo test -p vizier --no-default-features --features "$role"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::role $role failed clippy or its tests"
+              failed+=("$role")
+            fi
+          done
+          if [ ${#failed[@]} -gt 0 ]; then
+            echo "failed: ${failed[*]}"
+            exit 1
+          fi
 
   # The managed deployment backends: every parametrised storage test runs again against an
   # isolated PostgreSQL schema, and the blob conformance test runs against a real MinIO bucket.
@@ -771,7 +820,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [changes, rust, clippy, core-minimal, flag, role, managed-storage, policy, app, web]
+    needs: [changes, rust, clippy, core-minimal, flags, roles, managed-storage, policy, app, web]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
