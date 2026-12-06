@@ -235,3 +235,12 @@ describe('entity links in markdown (spec 066)', () => {
         expect(plain).not.toContain('href=')
     })
 })
+
+describe('links to other sites', () => {
+    it('keep their text, so a message that is only a URL is not an empty bubble', () => {
+        const html = draw('https://s.shopee.co.id/9zjKTp')
+        expect(html).toContain('target="_blank"')
+        expect(html).toMatch(/<a [^>]*>https:\/\/s\.shopee\.co\.id\/9zjKTp<\/a>/)
+        expect(draw('[the docs](https://example.com/docs)')).toMatch(/<a [^>]*>the docs<\/a>/)
+    })
+})

@@ -74,7 +74,11 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
                 )
             return <Link to={href} {...p}>{children}</Link>
         }
-        return <a href={href} {...p} target="_blank" rel="noreferrer noopener" />
+        return (
+            <a href={href} {...p} target="_blank" rel="noreferrer noopener">
+                {children}
+            </a>
+        )
     },
     // An image from another site is sent no referrer: the app's origin is nobody's business, and
     // hosts that refuse foreign referrers (hotlink protection) still serve a request without one.
