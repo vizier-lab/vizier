@@ -64,6 +64,8 @@ export function useLiveShares(agentId: string, topicId: string | undefined, enab
 }
 
 type Props = {
+    /** Draw the rule under the header; off where the header's container draws its own. */
+    rule?: boolean
     share?: ShareTarget
     agentId: string
     title: string
@@ -99,6 +101,7 @@ export function ConversationHeader({
     agentName,
     status,
     share,
+    rule = true,
 }: Props) {
     useSession((s) => s.user) // the permission is read from the session; re-evaluate when it changes
     const [sharing, setSharing] = useState(false)
@@ -198,7 +201,7 @@ export function ConversationHeader({
 
     return (
         <header className="relative flex h-76 shrink-0 items-center gap-12 px-24">
-            <FadeRule className="pointer-events-none absolute inset-x-0 bottom-0" />
+            {rule && <FadeRule className="pointer-events-none absolute inset-x-0 bottom-0" />}
             <ConversationPicker
                 agentId={agentId}
                 open={open}

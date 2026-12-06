@@ -12,6 +12,7 @@ import { useMobile } from '../../lib/useMobile'
 import { greeting } from '../../lib/greetings'
 import { requestText } from '../../lib/messages'
 import { ConversationHeader } from './ConversationHeader'
+import { FadeRule } from '../shared/SideCard'
 import { AgentStateBanner } from './AgentStateBanner'
 import { renderClientCalls } from './ClientCalls'
 import { renderQuestions } from './Questions'
@@ -153,6 +154,18 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     // The composer spans the chat, so its width says when the chat is a narrow panel.
     const [narrow, setNarrow] = useState(false)
     const mobile = useMobile()
+    // The desktop's own header floats over the list; an app's header and the phone bar stay in the flow.
+    const glass = !header && !mobile
+    const headerBox = useRef<HTMLDivElement>(null)
+    const [headerHeight, setHeaderHeight] = useState(0)
+    const [scrolled, setScrolled] = useState(false)
+    useEffect(() => {
+        const el = headerBox.current
+        if (!el) return
+        const ro = new ResizeObserver(() => setHeaderHeight(el.offsetHeight))
+        ro.observe(el)
+        return () => ro.disconnect()
+    }, [glass])
     useEffect(() => {
         const el = composerBox.current
         if (!el) return
@@ -275,83 +288,111 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         <IconButton icon="plus" aria-label="New conversation" onClick={() => onNavigate(nanoid(10))} />
     )
 
+    const conversationHeader = header ? (
+        header({
+            title,
+            topics,
+            busy: state.phase !== 'idle',
+            empty: state.entries.length === 0 && state.phase === 'idle',
+        })
+    ) : (
+        <ConversationHeader
+            rule={!glass}
+            agentId={agentId}
+            title={title}
+            meta={
+                chrome?.meta ??
+                (topicIndex >= 0
+                    ? `webui · topic ${topicIndex + 1} of ${topics.length}`
+                    : 'webui · new topic')
+            }
+            current={{ topic: topicId, channel: channelProp }}
+            agentName={agentName}
+            share={
+                topicId && !chrome?.unshareable
+                    ? { topicId, agent, agentName, empty: state.entries.length === 0 && state.phase === 'idle' }
+                    : undefined
+            }
+            status={{
+                // This topic's turn, not any of the agent's, decides running.
+                state:
+                    !failed && state.phase !== 'idle'
+                        ? 'running'
+                        : agentState(health && { ...health, live: false }),
+                detail: state.phase !== 'idle' ? 'replying' : undefined,
+            }}
+            mobileTrailing={
+                <>
+                    {deleteConversation}
+                    {newConversation}
+                </>
+            }
+            liveTopics={topics
+                .filter((t) => t.is_thinking)
+                .map((t) => t.topic_id)}
+            trailing={
+                <>
+                    {deleteConversation}
+                    {newConversation}
+                </>
+            }
+        />
+    )
+
+    const stateBanner = (
+        <AgentStateBanner
+            agentName={agentName}
+            health={health}
+            setup={setup}
+            samples={samples}
+            connection={connection}
+            reconnected={reconnected}
+            queued={state.queued.length}
+            onRetryNow={() =>
+                void restartAgent(agentId).catch((e) =>
+                    toast.error("Couldn't restart the agent", e.message)
+                )
+            }
+            onReconnect={() =>
+                useConnection.getState().retry(agentId, topicId ?? '')
+            }
+            configHref={`/${agentId}/config`}
+        />
+    )
+
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {header ? (
-                    header({
-                        title,
-                        topics,
-                        busy: state.phase !== 'idle',
-                        empty: state.entries.length === 0 && state.phase === 'idle',
-                    })
-                ) : (
-                <ConversationHeader
-                    agentId={agentId}
-                    title={title}
-                    meta={
-                        chrome?.meta ??
-                        (topicIndex >= 0
-                            ? `webui · topic ${topicIndex + 1} of ${topics.length}`
-                            : 'webui · new topic')
-                    }
-                    current={{ topic: topicId, channel: channelProp }}
-                    agentName={agentName}
-                    share={
-                        topicId && !chrome?.unshareable
-                            ? { topicId, agent, agentName, empty: state.entries.length === 0 && state.phase === 'idle' }
-                            : undefined
-                    }
-                    status={{
-                        // This topic's turn, not any of the agent's, decides running.
-                        state:
-                            !failed && state.phase !== 'idle'
-                                ? 'running'
-                                : agentState(health && { ...health, live: false }),
-                        detail: state.phase !== 'idle' ? 'replying' : undefined,
-                    }}
-                    mobileTrailing={
-                        <>
-                            {deleteConversation}
-                            {newConversation}
-                        </>
-                    }
-                    liveTopics={topics
-                        .filter((t) => t.is_thinking)
-                        .map((t) => t.topic_id)}
-                    trailing={
-                        <>
-                            {deleteConversation}
-                            {newConversation}
-                        </>
-                    }
-                />
+                {!glass && (
+                    <>
+                        {conversationHeader}
+                        {stateBanner}
+                    </>
                 )}
-
-                <AgentStateBanner
-                    agentName={agentName}
-                    health={health}
-                    setup={setup}
-                    samples={samples}
-                    connection={connection}
-                    reconnected={reconnected}
-                    queued={state.queued.length}
-                    onRetryNow={() =>
-                        void restartAgent(agentId).catch((e) =>
-                            toast.error("Couldn't restart the agent", e.message)
-                        )
-                    }
-                    onReconnect={() =>
-                        useConnection.getState().retry(agentId, topicId ?? '')
-                    }
-                    configHref={`/${agentId}/config`}
-                />
 
                 {/* The conversation runs the full width and the details card floats over its right
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
                 <div className="relative flex min-h-0 flex-1">
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                {/* On a wide screen the header floats over the messages, solid at the top and thinning to
+                    frosted glass at its lower edge, so they scroll on under it; its rule shows once something
+                    sits beneath. Kept clear of the scroll bar. */}
+                {glass && (
+                    <div
+                        ref={headerBox}
+                        className="absolute top-0 left-0 z-10 bg-gradient-to-b from-panel from-30% to-panel/40 backdrop-blur-lg backdrop-saturate-150"
+                        style={{ right: scrollbarWidth }}
+                    >
+                        {conversationHeader}
+                        {stateBanner}
+                        <FadeRule
+                            className={`pointer-events-none absolute inset-x-0 bottom-0 transition-opacity duration-(--vz-duration-base) ${scrolled ? 'opacity-100' : 'opacity-0'}`}
+                        />
+                    </div>
+                )}
                 <MessageList
+                    topInset={glass ? headerHeight : 0}
+                    onScrolledChange={setScrolled}
                     liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
                     liveSpeaking={call.speaking}
                     topicId={topicId}

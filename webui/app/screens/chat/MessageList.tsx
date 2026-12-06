@@ -65,6 +65,10 @@ type Props = {
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
     bottomInset?: number
+    /** Height of a header floating over the top of the list, which the content starts below. */
+    topInset?: number
+    /** Told whether the list is scrolled off its top, so a floating header can draw its edge. */
+    onScrolledChange?: (scrolled: boolean) => void
     /** Room kept free at the right edge for a panel floating over the list. */
     insetRight?: number
     /** The chat is narrow on a wide screen: tighter sides and no prompt ruler (Alt+↑/↓ still steps). */
@@ -125,7 +129,7 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, onScrolledChange, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -553,7 +557,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         const box = el.getBoundingClientRect()
         const atStart = el.scrollTop < 4
         const atEnd = !atStart && el.scrollHeight - el.scrollTop - el.clientHeight < 4
-        const line = box.top + (atStart ? 32 : atEnd ? el.clientHeight - 48 : el.clientHeight / 3)
+        const line = box.top + (atStart ? topInset + 32 : atEnd ? el.clientHeight - 48 : el.clientHeight / 3)
         const next = new Map<string, number>()
         el.querySelectorAll<HTMLElement>('[data-prompt-uid]').forEach((n) => {
             if (n.dataset.promptUid) next.set(n.dataset.promptUid, n.getBoundingClientRect().top - line)
@@ -563,7 +567,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         // the page cannot scroll it to the reading line, a neighbour would otherwise take over.
         const kept = held.current ? index.findIndex((m) => m.uid === held.current) : -1
         setCurrent(kept >= 0 ? kept : currentPrompt(index, next))
-    }, [index])
+    }, [index, topInset])
     const frame = useRef(0)
     const measureSoon = useCallback(() => {
         cancelAnimationFrame(frame.current)
@@ -633,8 +637,8 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto pt-24 [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
-                style={{ paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                style={{ paddingTop: topInset + 24, scrollPaddingTop: topInset, paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
                 onTouchStart={release}
@@ -643,6 +647,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 onScroll={(e) => {
                     const el = e.currentTarget
                     setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 48)
+                    onScrolledChange?.(el.scrollTop > 4)
                     measureSoon()
                 }}
             >
@@ -662,7 +667,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 <div aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
             {showRuler && !compact && (
-                <div className="pointer-events-none absolute top-0 left-8 hidden items-center md:flex" style={{ bottom: bottomInset }}>
+                <div className="pointer-events-none absolute left-8 hidden items-center md:flex" style={{ top: topInset, bottom: bottomInset }}>
                     <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>
             )}
