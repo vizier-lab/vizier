@@ -149,15 +149,23 @@ pub fn app_frame_ticket(path: &str) -> Option<&str> {
     (!ticket.is_empty() && plain).then_some(ticket)
 }
 
+/// The origin the webview gives a `vizier-app` document, which the frame's policy must name.
+/// WebView2 and Android serve custom schemes as `http://{scheme}.localhost` and hand the
+/// handler the URI rewritten back to `vizier-app://localhost`, so the request URI cannot tell.
+pub const APP_FRAME_ORIGIN: &str = if cfg!(any(windows, target_os = "android")) {
+    "http://vizier-app.localhost"
+} else {
+    "vizier-app://localhost"
+};
+
 /// A GET of the `vizier-app` scheme: an app frame's document or one of its files, served from
-/// `/api/v1/ui-frames/` and nothing else. `origin` is the scheme's own (it differs by platform),
-/// so the frame's policy can name the folder it is served from.
+/// `/api/v1/ui-frames/` and nothing else, with a policy naming its folder under
+/// [`APP_FRAME_ORIGIN`].
 pub async fn app_frame(
     engine: &Engine,
     method: &str,
     path: &str,
     range: Option<&str>,
-    origin: &str,
 ) -> Result<AssetReply, IpcError> {
     if !method.eq_ignore_ascii_case("GET") {
         return Ok(AssetReply { status: 405, headers: vec![("allow".into(), "GET".into())], body: vec![] });
@@ -165,7 +173,7 @@ pub async fn app_frame(
     let Some(ticket) = app_frame_ticket(path) else {
         return Ok(AssetReply { status: 404, headers: vec![], body: vec![] });
     };
-    let base = format!("{origin}/{ticket}/");
+    let base = format!("{APP_FRAME_ORIGIN}/{ticket}/");
     let uri = format!("/api/v1/ui-frames{path}");
     forward(engine, &uri, range, &[("x-vizier-frame-base", &base)], &APP_FRAME_HEADERS).await
 }
@@ -346,7 +354,7 @@ impl Inboxes {
 
 #[cfg(test)]
 mod tests {
-    use super::app_frame_ticket;
+    use super::{APP_FRAME_ORIGIN, app_frame_ticket};
 
     #[test]
     fn only_a_ticket_folder_is_an_app_frame_path() {
@@ -355,5 +363,13 @@ mod tests {
         for bad in ["", "/", "/ticket", "//x", "/a b/x", "/api%2fv1/x", "ticket/x"] {
             assert_eq!(app_frame_ticket(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn the_policy_names_the_origin_the_webview_loads_the_frame_from() {
+        #[cfg(windows)]
+        assert_eq!(APP_FRAME_ORIGIN, "http://vizier-app.localhost");
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        assert_eq!(APP_FRAME_ORIGIN, "vizier-app://localhost");
     }
 }

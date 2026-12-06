@@ -380,15 +380,10 @@ pub fn run() {
         let app = ctx.app_handle().clone();
         tauri::async_runtime::spawn(async move {
             let shell = app.state::<Shell>();
-            let uri = request.uri();
-            let origin = match (uri.scheme_str(), uri.authority()) {
-                (Some(scheme), Some(authority)) => format!("{scheme}://{authority}"),
-                _ => "vizier-app://localhost".to_string(),
-            };
-            let path = uri.path().to_string();
+            let path = request.uri().path().to_string();
             let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
             let response =
-                match ipc::app_frame(&shell.engine, request.method().as_str(), &path, range.as_deref(), &origin).await {
+                match ipc::app_frame(&shell.engine, request.method().as_str(), &path, range.as_deref()).await {
                     Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
                     Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
                 };
