@@ -333,9 +333,12 @@ async fn update_install(app: AppHandle, shell: State<'_, Shell>) -> Result<(), S
 // ---------------------------------------------------------------- the vizier-asset:// scheme
 
 fn asset_response(status: u16, headers: Vec<(String, String)>, body: Vec<u8>) -> tauri::http::Response<Cow<'static, [u8]>> {
-    let mut builder = tauri::http::Response::builder()
-        .status(status)
-        .header("access-control-allow-origin", "*");
+    let mut builder = tauri::http::Response::builder().status(status);
+    // Only when the engine sent none: a second value reads as `*, *`, which fails every CORS
+    // check, so an app frame's module scripts would not load.
+    if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("access-control-allow-origin")) {
+        builder = builder.header("access-control-allow-origin", "*");
+    }
     for (name, value) in headers {
         builder = builder.header(name, value);
     }
@@ -560,6 +563,21 @@ mod caption_tests {
     fn refuses_anything_else() {
         for bad in ["", "#fff", "070708", "#07070g", "#0707080", "red", "#é70708"] {
             assert_eq!(colorref(bad), None, "{bad}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::asset_response;
+
+    #[test]
+    fn a_reply_allows_any_origin_exactly_once() {
+        let forwarded = vec![("access-control-allow-origin".to_string(), "*".to_string())];
+        for headers in [forwarded, vec![]] {
+            let response = asset_response(200, headers, vec![]);
+            let values: Vec<_> = response.headers().get_all("access-control-allow-origin").iter().collect();
+            assert_eq!(values, ["*"]);
         }
     }
 }
