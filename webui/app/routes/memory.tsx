@@ -215,8 +215,6 @@ function Explorer({ agentId, bundle, doc }: { agentId: string; bundle?: string; 
                         ))}
                     </div>
                 )
-            ) : error ? (
-                <EmptyState kind="error" title="Couldn't load memory" message={error} />
             ) : bundles === null ? (
                 <Skeleton lines={6} />
             ) : (
@@ -263,7 +261,12 @@ function Explorer({ agentId, bundle, doc }: { agentId: string; bundle?: string; 
                 </>
             }
         >
-            {nothing ? (
+            {error ? (
+                // Refused or failed: one message for the page, not a list error beside a graph that never loads.
+                <div className="grid flex-1 place-items-center p-24">
+                    <EmptyState kind="error" title="Couldn't load memory" message={error} />
+                </div>
+            ) : nothing ? (
                 <div className="grid flex-1 place-items-center p-24">
                     <EmptyState
                         kind="empty"
