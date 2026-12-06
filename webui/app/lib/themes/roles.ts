@@ -1,7 +1,7 @@
 // The purposes a colour serves, the few colours a person edits first, and the shape of a scheme.
 // Names are the design names, because they are what a person reads in an exported theme file.
 
-export type RoleGroup = 'bg' | 'line' | 'dot' | 'text' | 'fill' | 'state' | 'data' | 'code'
+export type RoleGroup = 'bg' | 'line' | 'dot' | 'text' | 'fill' | 'state' | 'data' | 'code' | 'hue'
 
 const ROLE_TABLE = [
     ['bg/ground', '--vz-ground', 'Ground'],
@@ -22,9 +22,12 @@ const ROLE_TABLE = [
     ['text/muted', '--vz-text-muted', 'Muted text'],
     ['text/soft', '--vz-text-soft', 'Soft text and plain code'],
     ['text/default', '--vz-text', 'Text'],
+    ['text/accent', '--vz-accent-text', 'Links'],
     ['fill/ink', '--vz-ink', 'Accent'],
     ['fill/ink-hover', '--vz-ink-hover', 'Accent on hover'],
     ['fill/ink-pressed', '--vz-ink-pressed', 'Accent pressed'],
+    ['fill/select', '--vz-select', 'Selected'],
+    ['fill/select-text', '--vz-select-text', 'Selected text'],
     ['state/live', '--vz-live', 'Live'],
     ['state/live-text', '--vz-live-text', 'Live text'],
     ['state/live-bg', '--vz-live-bg', 'Live ground'],
@@ -55,6 +58,11 @@ const ROLE_TABLE = [
     ['code/comment', '--vz-code-comment', 'Comment'],
     ['code/function', '--vz-code-function', 'Function'],
     ['code/punctuation', '--vz-code-punctuation', 'Punctuation'],
+    ['hue/1', '--vz-hue-1', 'Hue 1'],
+    ['hue/2', '--vz-hue-2', 'Hue 2'],
+    ['hue/3', '--vz-hue-3', 'Hue 3'],
+    ['hue/4', '--vz-hue-4', 'Hue 4'],
+    ['hue/5', '--vz-hue-5', 'Hue 5'],
 ] as const
 
 export type Role = (typeof ROLE_TABLE)[number][0]
@@ -85,6 +93,7 @@ export const ROLE_GROUPS: { group: RoleGroup; label: string }[] = [
     { group: 'state', label: 'Status' },
     { group: 'data', label: 'Charts and graphs' },
     { group: 'code', label: 'Code' },
+    { group: 'hue', label: 'Palette' },
 ]
 
 export const KEY_COLORS = ['content', 'frame', 'text', 'accent', 'live', 'retrying', 'failed'] as const

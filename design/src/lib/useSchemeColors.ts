@@ -1,32 +1,46 @@
 import { useSyncExternalStore } from "react";
 
 // In AVATAR_COLORS' order, because a face picks its colours by position: the same order keeps each
-// person's shape whatever the colours are.
-const ROLES = ["--vz-live", "--vz-ink", "--vz-text-soft", "--vz-chart-4", "--vz-chart-5", "--vz-border"];
+// person's shape whatever the colours are. The middle three are palette hues, so faces take a
+// scheme's own colours; a grey scheme's hues are its faint text, which keeps faces grey.
+const FACE_ROLES = ["--vz-live", "--vz-ink", "--vz-hue-2", "--vz-hue-3", "--vz-hue-5", "--vz-border"];
+const HUE_ROLES = ["--vz-hue-1", "--vz-hue-2", "--vz-hue-3", "--vz-hue-4", "--vz-hue-5"];
 
-let current: string[] | null = null;
+type Snapshot = { faces: string[] | null; hues: string[] | null };
+
+let current: Snapshot = { faces: null, hues: null };
 let observer: MutationObserver | null = null;
 const listeners = new Set<() => void>();
 
-/** The six colours when the page has a scheme painted over the stylesheet, otherwise null. */
-function read(): string[] | null {
+/** What a scheme painted over the stylesheet; nulls where it painted nothing of that kind. */
+function read(): Snapshot {
   const html = document.documentElement;
-  if (!ROLES.some((role) => html.style.getPropertyValue(role))) return null;
+  const painted = (roles: string[]) => roles.some((role) => html.style.getPropertyValue(role));
+  if (!painted(FACE_ROLES) && !painted(HUE_ROLES)) return { faces: null, hues: null };
   const style = getComputedStyle(html);
-  return ROLES.map((role) => style.getPropertyValue(role).trim());
+  const value = (role: string) => style.getPropertyValue(role).trim();
+  const faces = painted(FACE_ROLES) ? FACE_ROLES.map(value) : null;
+  // Hues that are all the faint grey are a scheme without a palette of its own: nothing to show.
+  const faint = value("--vz-text-faint");
+  const hues = painted(HUE_ROLES) && HUE_ROLES.some((role) => value(role) !== faint) ? HUE_ROLES.map(value) : null;
+  return { faces, hues };
 }
 
-/** Keeps the same array while nothing changed, as useSyncExternalStore requires. */
+/** Keeps the same arrays while nothing changed, as useSyncExternalStore requires. */
 function refresh(): boolean {
   const next = read();
-  if (next?.join() === current?.join()) return false;
-  current = next;
+  const same = (a: string[] | null, b: string[] | null) => a?.join() === b?.join();
+  if (same(next.faces, current.faces) && same(next.hues, current.hues)) return false;
+  current = {
+    faces: same(next.faces, current.faces) ? current.faces : next.faces,
+    hues: same(next.hues, current.hues) ? current.hues : next.hues,
+  };
   return true;
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
-  // Avatars come in long lists, so they share one observer rather than having one each.
+  // Avatars and sigils come in long lists, so they share one observer rather than having one each.
   if (!observer) {
     observer = new MutationObserver(() => {
       if (refresh()) listeners.forEach((notify) => notify());
@@ -43,7 +57,7 @@ function subscribe(listener: () => void) {
   };
 }
 
-function getSnapshot() {
+function snapshot() {
   // Without an observer nothing is keeping `current` up to date.
   if (!observer) refresh();
   return current;
@@ -54,5 +68,13 @@ function getSnapshot() {
  * has painted them, so the default look keeps its fixed face colours exactly.
  */
 export function useSchemeColors(): string[] | null {
-  return useSyncExternalStore(subscribe, getSnapshot, () => null);
+  return useSyncExternalStore(subscribe, () => snapshot().faces, () => null);
+}
+
+/**
+ * The scheme's five palette hues, or null when it has none (Vizier, or a scheme with a grey accent).
+ * Sigils read them here rather than from CSS so the default keeps its ink dots exactly.
+ */
+export function useSchemeHues(): string[] | null {
+  return useSyncExternalStore(subscribe, () => snapshot().hues, () => null);
 }

@@ -32,6 +32,27 @@ describe('derive', () => {
         expect(colorProblems(derive(keys)).map((p) => p.message)).toEqual([])
     })
 
+    // A grey accent is how the default stays monochrome: nothing new may take a colour from it.
+    it('keeps a grey accent\'s selection, links and hues grey', () => {
+        const keys = { ...KEYS, accent: '#f2f2f5' }
+        const roles = derive(keys)
+        expect(roles['fill/select']).toBe(roles['bg/raised'])
+        expect(roles['fill/select-text']).toBe(keys.text)
+        expect(roles['text/accent']).toBe(keys.text)
+        for (const role of ['hue/1', 'hue/2', 'hue/3', 'hue/4', 'hue/5'] as const) expect(roles[role], role).toBe(roles['text/faint'])
+    })
+
+    it('lets a coloured accent reach selection, links, focus and five distinct hues', () => {
+        const roles = derive(KEYS)
+        const grey = derive({ ...KEYS, accent: '#f2f2f5' })
+        expect(roles['fill/select']).not.toBe(grey['fill/select'])
+        expect(roles['text/accent']).toBe(KEYS.accent)
+        expect(roles['line/focus']).toBe(KEYS.accent)
+        expect(roles['bg/surface']).not.toBe(grey['bg/surface'])
+        const hues = (['hue/1', 'hue/2', 'hue/3', 'hue/4', 'hue/5'] as const).map((r) => roles[r])
+        expect(new Set(hues).size).toBe(5)
+    })
+
     it('keeps a grey accent\'s code in shades of grey', () => {
         const roles = derive({ ...KEYS, accent: '#f2f2f5' })
         for (const hex of [roles['code/keyword'], roles['code/string'], roles['code/number']]) {

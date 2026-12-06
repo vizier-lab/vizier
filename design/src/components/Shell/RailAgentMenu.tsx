@@ -41,7 +41,7 @@ export function RailAgentMenu({ anchor, name, active, hiddenPages, disabledPages
     onClose();
     act();
   };
-  const activeEssential = (page: EssentialPage) => (active === page ? "bg-raised text-fg" : undefined);
+  const activeEssential = (page: EssentialPage) => (active === page ? "bg-select text-on-select" : undefined);
 
   return (
     <Floating anchor={anchor} side="right" gap={8} ref={panel} className="overflow-y-auto">

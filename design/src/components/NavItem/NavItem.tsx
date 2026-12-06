@@ -34,13 +34,13 @@ export function NavItem({ icon, label, active, collapsed, live, count, countLabe
     disabled
       ? "cursor-not-allowed text-faint type-body"
       : active
-        ? "bg-raised text-fg type-body-medium"
+        ? "bg-select text-on-select type-body-medium"
         : "text-muted type-body hover:bg-surface hover:text-soft",
     className,
   );
   const content = (
     <>
-      {icon && <Icon name={icon} className={disabled ? undefined : active ? "text-fg" : "group-hover:text-fg"} />}
+      {icon && <Icon name={icon} className={disabled ? undefined : active ? "text-on-select" : "group-hover:text-fg"} />}
       <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
       {!!count && !collapsed && (
         <span className="flex h-16 min-w-20 shrink-0 items-center justify-center rounded-pill bg-retrying-bg px-6 type-mono-xs-medium text-retrying">

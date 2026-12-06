@@ -50,7 +50,7 @@ export function AgentMenuGroups({ active, hiddenPages, disabledPages, onSelect }
               selected={false}
               disabled={disabledPages?.includes(p.page)}
               aria-current={active === p.page ? "page" : undefined}
-              className={active === p.page ? "bg-raised text-fg" : undefined}
+              className={active === p.page ? "bg-select text-on-select" : undefined}
               onClick={() => onSelect(p.page)}
             />
           ))}

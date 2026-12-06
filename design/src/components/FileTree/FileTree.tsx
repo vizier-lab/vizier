@@ -142,7 +142,7 @@ export function FileTree({ nodes, expanded, onToggle, selectedId, onSelect, labe
             className={cx(
               // The ring sits inside the row, so a scrolling pane never clips it.
               "group flex h-32 cursor-pointer items-center gap-8 rounded-sm pr-8 select-none focus-visible:-outline-offset-2",
-              selected ? "bg-raised text-fg" : "text-muted hover:bg-raised/60 hover:text-fg",
+              selected ? "bg-select text-on-select" : "text-muted hover:bg-raised/60 hover:text-fg",
             )}
           >
             {folder ? (

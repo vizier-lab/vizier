@@ -1,5 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
+import { hueIndex } from "../../lib/hue";
+import { useSchemeHues } from "../../lib/useSchemeColors";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
 export type SigilSize = "xs" | "sm" | "md" | "rail" | "lg" | "xl";
@@ -32,6 +34,8 @@ export function Sigil({ agentId, size = "md", live = false, image, label, classN
   const cells = sigilCells(agentId);
   const signal = live ? sigilSignalCell(cells) : -1;
   const { box, grid, radius } = SIZES[size];
+  // A scheme with a palette gives each agent one of its hues; Vizier keeps the ink dots.
+  const hue = useSchemeHues()?.[hueIndex(agentId)];
   return (
     <span
       role={label ? "img" : undefined}
@@ -54,7 +58,8 @@ export function Sigil({ agentId, size = "md", live = false, image, label, classN
               cx={(i % 8) * 2 + 1}
               cy={Math.floor(i / 8) * 2 + 1}
               r={0.7}
-              className={i === signal ? "fill-live" : "fill-ink"}
+              className={i === signal ? "fill-live" : hue ? undefined : "fill-ink"}
+              style={i !== signal && hue ? { fill: hue } : undefined}
             />
           ) : null,
         )}

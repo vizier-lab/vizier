@@ -30,13 +30,13 @@ export function Tab({ selected, danger, type = "button", className, children, ..
       <span className="whitespace-nowrap">{children}</span>
       {selected && groupId ? (
         // The shared underline: it slides to the next tab rather than jumping.
-        <motion.span aria-hidden layoutId={groupId} className="h-2 w-full bg-fg" transition={motionSprings.glide} />
+        <motion.span aria-hidden layoutId={groupId} className="h-2 w-full bg-accent" transition={motionSprings.glide} />
       ) : (
         <span
           aria-hidden
           className={cx(
             "h-2 w-full transition-colors",
-            selected ? "bg-fg" : "bg-transparent group-enabled:group-hover:bg-border-strong",
+            selected ? "bg-accent" : "bg-transparent group-enabled:group-hover:bg-border-strong",
           )}
         />
       )}

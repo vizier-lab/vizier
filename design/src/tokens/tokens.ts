@@ -4,7 +4,7 @@
  * are read from CSS at runtime (getComputedStyle), so nothing is written twice.
  */
 
-export type TokenGroup = "bg" | "line" | "dot" | "text" | "fill" | "state" | "data" | "code";
+export type TokenGroup = "bg" | "line" | "dot" | "text" | "fill" | "state" | "data" | "code" | "hue";
 
 export type ColorToken = {
   /** Design name, e.g. "bg/surface". */
@@ -23,7 +23,7 @@ export const colorTokens: ColorToken[] = [
   { name: "bg/shell", cssVar: "--vz-shell", tw: "shell", group: "bg", description: "The app frame: the rail and the context sidebar" },
   { name: "bg/panel", cssVar: "--vz-panel", tw: "panel", group: "bg", description: "The inset content panel the pages sit on" },
   { name: "bg/surface", cssVar: "--vz-surface", tw: "surface", group: "bg", description: "Cards, panels, chat bubbles, trail" },
-  { name: "bg/raised", cssVar: "--vz-raised", tw: "raised", group: "bg", description: "Inputs, hovered and selected rows, active nav, menus" },
+  { name: "bg/raised", cssVar: "--vz-raised", tw: "raised", group: "bg", description: "Inputs, hovered rows, menus" },
   { name: "bg/pressed", cssVar: "--vz-pressed", tw: "pressed", group: "bg", description: "Secondary, ghost and row controls while pressed (hover is bg/raised)" },
   { name: "bg/deck", cssVar: "--vz-deck", tw: "deck", group: "bg", description: "The composer's back panel: a step toward the text from the composer, in both themes" },
   { name: "line/border", cssVar: "--vz-border", tw: "border", group: "line", description: "Dividers and card edges" },
@@ -36,9 +36,12 @@ export const colorTokens: ColorToken[] = [
   { name: "text/muted", cssVar: "--vz-text-muted", tw: "muted", group: "text", description: "Secondary text, descriptions, inactive nav" },
   { name: "text/soft", cssVar: "--vz-text-soft", tw: "soft", group: "text", description: "Code, table cells, field labels" },
   { name: "text/default", cssVar: "--vz-text", tw: "fg", group: "text", description: "Body and headings" },
+  { name: "text/accent", cssVar: "--vz-accent-text", tw: "accent", group: "text", description: "Links and the marker on the open rail tile: the accent where it reads as text, the text in Vizier" },
   { name: "fill/ink", cssVar: "--vz-ink", tw: "ink", group: "fill", description: "Lit dots, primary button fill, switch on" },
   { name: "fill/ink-hover", cssVar: "--vz-ink-hover", tw: "ink-hover", group: "fill", description: "Primary button and ink fills under the pointer" },
   { name: "fill/ink-pressed", cssVar: "--vz-ink-pressed", tw: "ink-pressed", group: "fill", description: "Primary button and ink fills while pressed" },
+  { name: "fill/select", cssVar: "--vz-select", tw: "select", group: "fill", description: "The selected row, the active nav item, tab segment and menu page: a wash of the accent, the same grey as bg/raised in Vizier" },
+  { name: "fill/select-text", cssVar: "--vz-select-text", tw: "on-select", group: "fill", description: "Text and icons on fill/select" },
   { name: "state/live", cssVar: "--vz-live", tw: "live", group: "state", description: "Emerald: live only. Always paired with a word" },
   { name: "state/live-text", cssVar: "--vz-live-text", tw: "live-text", group: "state", description: "Emerald text on badges, statuses and diffs: 4.5:1 on every ground, a selected row included" },
   { name: "state/rank", cssVar: "--vz-rank", tw: "rank", group: "state", description: "Lapis: owner, superadmin, grants" },
@@ -69,6 +72,11 @@ export const colorTokens: ColorToken[] = [
   { name: "code/comment", cssVar: "--vz-code-comment", tw: "code-comment", group: "code", description: "Comments in highlighted code" },
   { name: "code/function", cssVar: "--vz-code-function", tw: "code-function", group: "code", description: "Function and type names in highlighted code" },
   { name: "code/punctuation", cssVar: "--vz-code-punctuation", tw: "code-punctuation", group: "code", description: "Punctuation in highlighted code" },
+  { name: "hue/1", cssVar: "--vz-hue-1", tw: "hue-1", group: "hue", description: "Palette hue 1: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
+  { name: "hue/2", cssVar: "--vz-hue-2", tw: "hue-2", group: "hue", description: "Palette hue 2: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
+  { name: "hue/3", cssVar: "--vz-hue-3", tw: "hue-3", group: "hue", description: "Palette hue 3: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
+  { name: "hue/4", cssVar: "--vz-hue-4", tw: "hue-4", group: "hue", description: "Palette hue 4: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
+  { name: "hue/5", cssVar: "--vz-hue-5", tw: "hue-5", group: "hue", description: "Palette hue 5: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
 ];
 
 export type SizeToken = { name: string; cssVar: string; kind: "radius" | "space" };

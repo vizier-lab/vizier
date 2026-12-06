@@ -3,6 +3,8 @@ import { Icon } from "../../icons/Icon";
 import { brands, type BrandName } from "../../icons/brands";
 import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
+import { HUE_TEXT, hueIndex } from "../../lib/hue";
+import { useSchemeHues } from "../../lib/useSchemeColors";
 import { useDismiss } from "../../lib/dismiss";
 import { Floating } from "../Floating/Floating";
 
@@ -78,6 +80,8 @@ const WIDTH = { wide: "w-84", compact: "w-40" };
  * line up whatever each row used. Hovering it (or a press) lists every category with its count.
  */
 export function CallIcons({ items, max = 3, compact = false, total, duration, className }: CallIconsProps) {
+  // Each category keeps one of the scheme's palette hues; without a palette the glyphs stay faint.
+  const hued = useSchemeHues() !== null;
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(false);
   const root = useRef<HTMLSpanElement | null>(null);
@@ -127,7 +131,7 @@ export function CallIcons({ items, max = 3, compact = false, total, duration, cl
         className={cx("flex h-20 items-center rounded-xs text-faint hover:text-muted", compact ? "gap-2" : "gap-6")}
       >
         {shown.map((item) => (
-          <CallGlyphIcon key={item.key} glyph={item.glyph} className={item.failed ? "text-failed" : undefined} />
+          <CallGlyphIcon key={item.key} glyph={item.glyph} className={item.failed ? "text-failed" : hued ? HUE_TEXT[hueIndex(item.key)] : undefined} />
         ))}
         {rest > 0 && <span className="type-mono-xs text-faint">+{rest}</span>}
       </button>
@@ -145,7 +149,7 @@ export function CallIcons({ items, max = 3, compact = false, total, duration, cl
               {items.map((item) => (
                 <li key={item.key} className="flex flex-col">
                   <span className={cx("flex h-26 items-center gap-8 px-6 type-small", item.failed ? "text-failed" : "text-fg")}>
-                    <CallGlyphIcon glyph={item.glyph} className={item.failed ? "text-failed" : "text-muted"} />
+                    <CallGlyphIcon glyph={item.glyph} className={item.failed ? "text-failed" : hued ? HUE_TEXT[hueIndex(item.key)] : "text-muted"} />
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                     <span className="shrink-0 type-mono-xs text-faint">×{item.count}</span>
                   </span>

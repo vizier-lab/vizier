@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyTo, appearanceOf, paintOf, PRE_PAINT_SCRIPT, readPaint, resolve, resolvePaint } from './apply'
 import { presetById } from './presets'
+import { ROLES } from './roles'
 
 const vizier = presetById('vizier')!
 const swapped = presetById('vizier-swapped')!
@@ -84,7 +85,7 @@ describe('paint cache', () => {
         const paint = paintOf(nord)!
         expect(paint.id).toBe('nord')
         expect(paint.light).toBeUndefined()
-        expect(Object.keys(paint.dark!)).toHaveLength(51)
+        expect(Object.keys(paint.dark!)).toHaveLength(ROLES.length)
         for (const [name, value] of Object.entries(paint.dark!)) {
             expect(name).toMatch(/^--vz-[a-z0-9-]+$/)
             expect(value).toMatch(/^#[0-9a-f]{6}$/)
@@ -115,7 +116,7 @@ describe('applying', () => {
     it('sets variables and the attribute, and clears what the new scheme lacks', () => {
         const el = fakeElement()
         applyTo(el, resolve(nord, 'system', false))
-        expect(el.vars.size).toBe(51)
+        expect(el.vars.size).toBe(ROLES.length)
         expect(el.attrs.get('data-theme')).toBe('dark')
         applyTo(el, resolve(vizier, 'system', false))
         expect(el.vars.size).toBe(0)

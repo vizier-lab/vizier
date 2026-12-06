@@ -57,7 +57,7 @@ export function ListItem({
     "flex w-full min-w-0 gap-10 text-left transition-colors",
     align === "center" ? "items-center" : "items-start",
     shape === "rounded" ? "rounded-md px-12 py-6" : shape === "flush" ? "px-16 py-10" : "py-2",
-    selected && "bg-raised",
+    selected && "bg-select",
     interactive && !disabled && !selected && "hover:bg-raised active:bg-pressed",
     interactive && "cursor-pointer",
     disabled && "pointer-events-none opacity-40",

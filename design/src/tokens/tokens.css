@@ -32,10 +32,13 @@
   --vz-text-muted: #5b5b66; /* text/muted */
   --vz-text-soft: #3f3f46; /* text/soft */
   --vz-text: #111114; /* text/default */
+  --vz-accent-text: #111114; /* text/accent */
 
   --vz-ink: #111114; /* fill/ink */
   --vz-ink-hover: #2e2e33; /* fill/ink-hover */
   --vz-ink-pressed: #45454d; /* fill/ink-pressed */
+  --vz-select: #e9e9ec; /* fill/select */
+  --vz-select-text: #111114; /* fill/select-text */
 
   --vz-live: #059669; /* state/live */
   --vz-live-text: #046c4e; /* state/live-text */
@@ -75,6 +78,14 @@
   --vz-code-comment: #85858f; /* code/comment */
   --vz-code-function: #111114; /* code/function */
   --vz-code-punctuation: #6e6e78; /* code/punctuation */
+
+  /* Palette hues: tool categories, agents and faces in a scheme that has them. Vizier has
+     none, so they are the faint grey the glyphs already use. */
+  --vz-hue-1: #6e6e78; /* hue/1 */
+  --vz-hue-2: #6e6e78; /* hue/2 */
+  --vz-hue-3: #6e6e78; /* hue/3 */
+  --vz-hue-4: #6e6e78; /* hue/4 */
+  --vz-hue-5: #6e6e78; /* hue/5 */
 
   --vz-radius-xs: 4px; /* radius/xs */
   --vz-radius-sm: 6px; /* radius/sm */
@@ -139,10 +150,13 @@
     --vz-text-muted: #a0a0aa; /* text/muted */
     --vz-text-soft: #d6d6dc; /* text/soft */
     --vz-text: #ededef; /* text/default */
+    --vz-accent-text: #ededef; /* text/accent */
 
     --vz-ink: #f2f2f5; /* fill/ink */
     --vz-ink-hover: #d6d6dc; /* fill/ink-hover */
     --vz-ink-pressed: #bdbdc5; /* fill/ink-pressed */
+    --vz-select: #1c1c20; /* fill/select */
+    --vz-select-text: #ededef; /* fill/select-text */
 
     --vz-live: #10b981; /* state/live */
     --vz-live-text: #10b981; /* state/live-text */
@@ -174,6 +188,12 @@
     --vz-code-comment: #6e6e78; /* code/comment */
     --vz-code-function: #ffffff; /* code/function */
     --vz-code-punctuation: #82828c; /* code/punctuation */
+
+    --vz-hue-1: #8b8b96; /* hue/1 */
+    --vz-hue-2: #8b8b96; /* hue/2 */
+    --vz-hue-3: #8b8b96; /* hue/3 */
+    --vz-hue-4: #8b8b96; /* hue/4 */
+    --vz-hue-5: #8b8b96; /* hue/5 */
   }
 }
 
@@ -200,10 +220,13 @@
   --vz-text-muted: #a0a0aa; /* text/muted */
   --vz-text-soft: #d6d6dc; /* text/soft */
   --vz-text: #ededef; /* text/default */
+  --vz-accent-text: #ededef; /* text/accent */
 
   --vz-ink: #f2f2f5; /* fill/ink */
   --vz-ink-hover: #d6d6dc; /* fill/ink-hover */
   --vz-ink-pressed: #bdbdc5; /* fill/ink-pressed */
+  --vz-select: #1c1c20; /* fill/select */
+  --vz-select-text: #ededef; /* fill/select-text */
 
   --vz-live: #10b981; /* state/live */
   --vz-live-text: #10b981; /* state/live-text */
@@ -235,6 +258,12 @@
   --vz-code-comment: #6e6e78; /* code/comment */
   --vz-code-function: #ffffff; /* code/function */
   --vz-code-punctuation: #82828c; /* code/punctuation */
+
+  --vz-hue-1: #8b8b96; /* hue/1 */
+  --vz-hue-2: #8b8b96; /* hue/2 */
+  --vz-hue-3: #8b8b96; /* hue/3 */
+  --vz-hue-4: #8b8b96; /* hue/4 */
+  --vz-hue-5: #8b8b96; /* hue/5 */
 }
 
 /* Tone: the colour of an icon or glyph (currentColor). One class per mode. */

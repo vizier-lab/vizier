@@ -22,8 +22,8 @@ const SIZES = {
 };
 
 // Monochrome plus live, as hex (boring-avatars reads hex to pick the face colour, so no CSS variables):
-// live, ink, text-soft, chart-4, chart-5, border. Light-theme values, used in both themes: the face is a
-// picture, not a surface. A colour scheme with its own colours replaces them, in the same order.
+// live, ink and four greys. Light-theme values, used in both themes: the face is a picture, not a
+// surface. A colour scheme replaces them, in the same order, with live, ink, three palette hues and border.
 export const AVATAR_COLORS = ["#059669", "#111114", "#3f3f46", "#6b6b76", "#a1a1aa", "#e4e4e7"];
 
 /** A person: a boring-avatars beam seeded by their name, or their photo. Agents use Sigil. */

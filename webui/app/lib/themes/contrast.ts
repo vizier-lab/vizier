@@ -26,6 +26,14 @@ export const CONTRAST_PAIRS: Pair[] = [
     pair('state/live', 'bg/panel', 3, 'Live mark'),
     pair('state/failed', 'bg/panel', 3, 'Failed mark'),
     pair('state/retrying', 'bg/panel', 3, 'Retrying mark'),
+    pair('text/accent', 'bg/panel', 4.5, 'Links on content'),
+    pair('fill/select-text', 'fill/select', 4.5, 'Selected text'),
+    pair('text/default', 'fill/select', 4.5, 'Text on a selected row'),
+    pair('hue/1', 'bg/panel', 3, 'Hue 1 mark'),
+    pair('hue/2', 'bg/panel', 3, 'Hue 2 mark'),
+    pair('hue/3', 'bg/panel', 3, 'Hue 3 mark'),
+    pair('hue/4', 'bg/panel', 3, 'Hue 4 mark'),
+    pair('hue/5', 'bg/panel', 3, 'Hue 5 mark'),
 ]
 
 /** Accent and live closer than this hide the live dot on a sigil, which differs by colour alone. */

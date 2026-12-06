@@ -15,7 +15,7 @@ const BASE = [
   "[&_h1]:type-title [&_h2]:type-heading [&_h3]:type-body-strong",
   "[&_:is(h1,h2,h3)+*]:mt-8",
   "[&_ul]:list-disc [&_ol]:list-decimal [&_:is(ul,ol)]:pl-20 [&_li+li]:mt-4",
-  "[&_a]:text-fg [&_a]:underline [&_a]:underline-offset-2",
+  "[&_a]:text-accent [&_a]:underline [&_a]:underline-offset-2",
   "[&_strong]:font-semibold",
   "[&_blockquote]:border-l-2 [&_blockquote]:border-border-strong [&_blockquote]:pl-12 [&_blockquote]:text-muted",
   "[&_:not(pre)>code]:rounded-xs [&_:not(pre)>code]:bg-raised [&_:not(pre)>code]:px-4 [&_:not(pre)>code]:type-code [&_:not(pre)>code]:text-soft",

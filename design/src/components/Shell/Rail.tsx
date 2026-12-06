@@ -154,7 +154,7 @@ function Marker({ id }: { id: string }) {
     <motion.span
       layoutId={id}
       aria-hidden
-      className="absolute top-1/2 -left-8 h-22 w-2 -translate-y-1/2 rounded-pill bg-fg"
+      className="absolute top-1/2 -left-8 h-22 w-2 -translate-y-1/2 rounded-pill bg-accent"
       transition={{ duration: motionDurations.base, ease: motionEases.standard }}
     />
   );

@@ -32,6 +32,8 @@ Agent-generated pages and 3D scenes that are already open keep their colors unti
 **Duplicate** copies the selected theme into an editor with a live preview. The theme you are using stays on until you save and select the new one.
 
 - **Key colors** are the seven you edit first: content, sidebar, text, accent, live, retrying and failed. Changing one recomputes the colors that follow it.
+- **The accent** fills primary buttons and colors the selected row, tab and segment, links, the focus ring and text selection, and cards and lines lean toward its hue. A grey accent leaves all of that grey, which is how Vizier looks.
+- **Palette** (under Show advanced) holds five hues, `hue/1` to `hue/5`. Each agent's sigil, people's generated avatars and each tool category in a reply's trail take one of them, the same one every time. They are worked out from the accent unless you set them; built-in themes use their own palette's colors.
 - **Show advanced** lists every color by purpose. A color you set here is marked and keeps its value when a key color changes, until you reset it.
 - **Light and dark** are edited separately. You can add a missing variant or remove one, but a theme always keeps at least one.
 - **Warnings** name any pair that is hard to read, below 4.5:1 for text and code or 3:1 for comments and marks, and warn when the accent and live colors are too alike for a sigil's live dot to show. They never stop you saving.
@@ -85,13 +87,14 @@ The file is plain JSON meant to be edited by hand, so an export is also a templa
 | `bg/` | `ground`, `sidebar`, `shell`, `panel`, `surface`, `raised`, `pressed` |
 | `line/` | `border`, `border-strong`, `focus`, `border-hover` |
 | `dot/` | `unlit`, `off` |
-| `text/` | `faint`, `muted`, `soft`, `default` |
-| `fill/` | `ink`, `ink-hover`, `ink-pressed` |
+| `text/` | `faint`, `muted`, `soft`, `default`, `accent` |
+| `fill/` | `ink`, `ink-hover`, `ink-pressed`, `select`, `select-text` |
 | `state/` | `live`, `live-text`, `live-bg`, `rank`, `rank-text`, `rank-bg`, `failed`, `failed-text`, `failed-bg`, `failed-line`, `failed-hover`, `failed-pressed`, `retrying`, `retrying-bg`, `retrying-line`, `selection`, `selection-text` |
 | `data/` | `graph-edge`, `graph-edge-strong`, `chart-1` to `chart-5` |
 | `code/` | `keyword`, `string`, `number`, `comment`, `function`, `punctuation` |
+| `hue/` | `1` to `5` |
 
-Plain code uses `text/soft`. The keys are `content` (`bg/panel`), `frame` (`bg/shell`), `text` (`text/default`), `accent` (`fill/ink`), `live`, `retrying` and `failed`.
+Plain code uses `text/soft`; links use `text/accent`; the selected row is `fill/select` with `fill/select-text`. The keys are `content` (`bg/panel`), `frame` (`bg/shell`), `text` (`text/default`), `accent` (`fill/ink`), `live`, `retrying` and `failed`.
 
 ## Credits
 

@@ -23,11 +23,11 @@ export type IconButtonProps = {
 const VARIANTS = {
   secondary: {
     base: "border border-border-strong text-fg enabled:hover:bg-raised enabled:active:bg-pressed",
-    selected: "border-border-hover bg-raised",
+    selected: "border border-border-hover bg-select text-on-select",
   },
   ghost: {
     base: "text-muted enabled:hover:bg-raised enabled:hover:text-fg enabled:active:bg-pressed enabled:active:text-fg",
-    selected: "bg-raised text-fg",
+    selected: "bg-select text-on-select",
   },
 };
 
@@ -60,8 +60,8 @@ export function IconButton({
       className={cx(
         "relative inline-flex shrink-0 items-center justify-center transition-colors disabled:opacity-40",
         SIZES[size].box,
-        v.base,
-        selected && v.selected,
+        // Whole on their own: the base hover would draw the grey raised step over the selection.
+        selected ? v.selected : v.base,
         className,
       )}
       {...(rest as HTMLMotionProps<"button">)}

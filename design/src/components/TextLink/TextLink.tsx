@@ -20,7 +20,7 @@ export function TextLink({ tone = "default", arrow, size = "small", className, c
   const classes = cx(
     "inline-flex items-center gap-4 rounded-xs underline-offset-2 transition-colors hover:underline disabled:pointer-events-none disabled:opacity-40",
     size === "small" ? "type-small-medium" : "type-ui-medium",
-    tone === "danger" ? "text-failed" : "text-fg",
+    tone === "danger" ? "text-failed" : "text-accent",
     className,
   );
   const content = (

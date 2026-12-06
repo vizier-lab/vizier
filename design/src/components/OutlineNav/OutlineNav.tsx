@@ -31,7 +31,7 @@ export function OutlineNav({ items, activeId, onSelect, className, ...rest }: Ou
                   "w-full truncate rounded-sm py-4 pr-8 text-left",
                   INDENT[it.level],
                   it.level === 1 ? "type-ui-medium" : "type-ui",
-                  active ? "bg-raised text-fg" : it.level === 3 ? "text-faint hover:text-fg" : "text-muted hover:text-fg",
+                  active ? "bg-select text-on-select" : it.level === 3 ? "text-faint hover:text-fg" : "text-muted hover:text-fg",
                 )}
               >
                 {it.label}

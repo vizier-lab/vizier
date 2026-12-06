@@ -73,6 +73,7 @@ const GROUP_LABEL: Record<TokenGroup, string> = {
   state: "State",
   data: "Data",
   code: "Code",
+  hue: "Hue",
 };
 
 function Swatch({ value, label }: { value: string; label: string }) {

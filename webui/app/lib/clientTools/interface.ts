@@ -25,13 +25,13 @@ const VARIANT = {
             type: 'object',
             additionalProperties: false,
             description:
-                'Key colors; every other color is derived from them. content: the main background. frame: the sidebar and window frame. text: body text. accent: primary buttons and highlights. live, retrying, failed: status colors. A missing key comes from Vizier\'s own palette.',
+                'Key colors; every other color is derived from them. content: the main background. frame: the sidebar and window frame. text: body text. accent: primary buttons, the selected row and tab, links and the focus ring, and it tints cards and lines toward its hue; a grey accent keeps the interface grey. live, retrying, failed: status colors. A missing key comes from Vizier\'s own palette.',
             properties: Object.fromEntries(KEY_COLORS.map((key) => [key, COLOR])),
         },
         roles: {
             type: 'object',
             description:
-                'Exact colors for single roles, overriding what the keys derive, by the role names get_theme returns (for example "bg/surface", "code/keyword"). A role set here keeps its color when a key changes later.',
+                'Exact colors for single roles, overriding what the keys derive, by the role names get_theme returns (for example "bg/surface", "code/keyword"). hue/1 to hue/5 are the palette\'s own colors, which give each agent\'s sigil and each tool category a color: set them for a colorful theme, or they are derived from the accent. A role set here keeps its color when a key changes later.',
             additionalProperties: COLOR,
         },
     },
