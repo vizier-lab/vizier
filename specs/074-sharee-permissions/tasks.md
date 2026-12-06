@@ -161,7 +161,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 
 - [X] T051 [P] Describe the access rule (role, ownership, share; feature limits cap all; one `may`) in one paragraph in `docs/architecture/agents.md`, and point the `access.rs` mention in `docs/architecture/desktop.md` at it
 - [X] T052 [P] Update the user docs: the visibility line in `docs/src/api-integration/rest-api.md`, the `shared_to` line in `docs/src/configuration/agents.md`, and the roles and sharing pages under `docs/src/` (the 15 permissions, presets, and what upgrading does to existing shares)
-- [ ] T053 Add three checklist entries to #82 for the lenient `shared_to` reader, `migrate_role_permissions_v1` and the `agents:shell_config` alias. Draft them and post only after the user says so.
+- [X] T053 Add three checklist entries to #82 for the lenient `shared_to` reader, `migrate_role_permissions_v1` and the `agents:shell_config` alias. Draft them and post only after the user says so.
 - [X] T054 Lint hygiene (constitution): zero clippy warnings for the root workspace (`cargo clippy --workspace --all-targets`, on Linux/WSL) and for `app/`; no new token-lint findings; no spec or task ids or commented-out code in comments; format only lines written
 - [X] T055 [P] Run `cargo test --workspace`, `cargo test -p vizier-core --no-default-features --features utoipa`, `just web-check`, and an `app/` build (it hosts core)
 - [X] T056 End-to-end check with a `dummyplug` agent on a running binary (constitution e2e gate): walk quickstart.md §1–§6
