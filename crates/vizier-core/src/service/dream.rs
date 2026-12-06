@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::{ServiceError, Services};
 use crate::{
-    access::can_edit_agent,
+    access::{AgentAction, allows},
     auth::Principal,
     schema::{
         AgentConfig, DreamStatus,
@@ -43,7 +43,7 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
 /// The agent, when it exists and the caller may edit it.
 async fn editable_agent(s: &Services, who: &Principal, agent_id: &str) -> Result<AgentConfig, ServiceError> {
     match s.deps().storage.get_agent(agent_id).await {
-        Ok(Some(config)) if can_edit_agent(who, &config) => Ok(config),
+        Ok(Some(config)) if allows(who, &config, AgentAction::EditConfig) => Ok(config),
         Ok(Some(_)) => Err(ServiceError::Forbidden("Access denied".into())),
         Ok(None) => Err(ServiceError::NotFound(format!("agent {agent_id} not found"))),
         Err(e) => Err(internal(e)),

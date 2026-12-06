@@ -8,7 +8,7 @@ All routes use the standard `APIResponse<T>` envelope under `/api/v1`.
 
 ## Create: `POST /shares`
 
-Requires authentication and the permission `owned_agents:share_conversations` (for an agent the caller owns) or `all_agents:share_conversations`. The body limit is 5 MiB; creation is limited to 10 per hour per person and 200 active shares.
+Requires authentication, the role permission `agents:share_conversations`, and owning the agent, `agents:manage_all`, or a share with the `share_conversations` grant. The body limit is 5 MiB; creation is limited to 10 per hour per person and 200 active shares.
 
 ```json
 {

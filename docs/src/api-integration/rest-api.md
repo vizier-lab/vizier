@@ -62,11 +62,11 @@ POST /api/v1/auth/login
 | `PUT` / `DELETE` | `/auth/roles/{role_id}` | `roles:manage` | same |
 | `GET` | `/auth/roles/available-permissions` | `roles:manage` | All permission strings |
 
-Permissions (`GET /auth/roles/available-permissions` returns the live list): `all_agents:view|create|edit|delete`, `owned_agents:view|edit|delete`, `all_agents:integrations:manage`, `owned_agents:integrations:manage`, `all_agents:secret`, `owned_agents:secret`, `all_agents:view_artifacts`, `owned_agents:view_artifacts`, `all_agents:manage_artifacts`, `owned_agents:manage_artifacts`, `all_agents:manage_functions`, `owned_agents:manage_functions`, `all_agents:show_discord_chats`, `owned_agents:show_discord_chats`, `all_agents:show_telegram_chats`, `owned_agents:show_telegram_chats`, `all_agents:show_whatsapp_chats`, `owned_agents:show_whatsapp_chats`, `settings:providers`, `settings:password`, `settings:api_keys`, `model_override`, `agents:shell_config`, `users:manage`, `roles:manage`. The built-in `superadmin` role is a *system* role that bypasses all checks.
+Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all`, `agents:manage_all`, `agents:create`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
 
 ## Agents
 
-All agent routes require auth. Visibility: owner, users in `shared_to`, or `all_agents:view`. Editing: owner or `all_agents:edit`.
+All agent routes require auth. Visibility: owner, a sharee, `agents:view_all` or `agents:manage_all`. Editing, deleting and sharing: owner or `agents:manage_all`. A `403` names what is missing (`Your role doesn't include agents:secrets`, `Your share doesn't include memory:write`). Agent responses carry `access: { level, actions }` for the caller.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -191,7 +191,7 @@ Under `/agents/{id}/channel/{channel_id}`. The WebUI uses `channel_id = "vizier-
 
 ## Integrations (channels, addons, MCP)
 
-Discord and Telegram bots, addons (Shell, HTTP, Brave Search, Office) and MCP servers are **integrations**, each owned by one agent. Reads need view access to the agent; changes need `all_agents:integrations:manage`, or `owned_agents:integrations:manage` for an agent you own.
+Discord and Telegram bots, addons (Shell, HTTP, Brave Search, Office) and MCP servers are **integrations**, each owned by one agent. Reads need view access to the agent; changes need the `agents:integrations` role permission and owning the agent (or `agents:manage_all`). Integrations are never shared.
 
 | Method | Path | Description |
 |--------|------|-------------|
@@ -253,7 +253,7 @@ Use the returned `url` as `{ "local": url }` in an attachment, or reference file
 
 ## Artifacts
 
-Permanent, agent-owned files. Reads need `all_agents:view_artifacts` (or `owned_agents:view_artifacts` + ownership); deletes/promotion need the matching `manage_artifacts` permission. `manage` implies `view`; the system role bypasses. These permissions never grant the agent's other pages.
+Permanent, agent-owned files. Owners and `agents:manage_all` holders may read, promote and delete; `agents:view_all` holders may read; a sharee needs the `artifacts:read` or `artifacts:manage` grant. The system role bypasses.
 
 | Method | Path | Description |
 |---|---|---|

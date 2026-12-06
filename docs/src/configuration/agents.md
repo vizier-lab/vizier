@@ -116,9 +116,24 @@ Clients see a `checkpoint` response event with the handover text. Manual variant
 
 ![Settings → Roles](../images/roles.png)
 
-- The creating user is the **owner**. Owners can always view/edit/delete their agents.
-- `GET|PATCH /api/v1/agents/{id}/sharing` with `{ "add": [user_id…], "remove": [user_id…] }` shares an agent read/chat-only with other users.
-- Roles with `all_agents:view` / `all_agents:edit` / `all_agents:delete` bypass ownership; `owned_agents:delete` allows deleting own agents. The `superadmin` system role has everything.
+Three things decide what a person may do on an agent: their **role**, whether they **own** the agent, and what it is **shared** with them.
+
+- **Owner.** The creating user owns the agent and may do everything on it: chat, memory, artifacts, tasks, config, sharing, delete. Creating an agent needs the `agents:create` role permission.
+- **Role.** Roles hold only install-wide permissions:
+  - Admin: `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all` (read every agent), `agents:manage_all` (act as the owner of every agent).
+  - Basics: `agents:create`, `settings:api_keys`, `settings:password`.
+  - Feature limits, which apply to owners too: `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. Without one, nobody holding that role uses the feature, on any agent.
+- **Share.** The owner shares an agent with a person at a preset:
+
+  | Preset | Grants |
+  |---|---|
+  | Chat | `chat` |
+  | Collaborator | `chat`, `memory:read`, `artifacts:read`, `tasks:read` |
+  | Full | everything above plus `memory:write`, `artifacts:manage`, `tasks:manage`, `platform_chats`, `share_conversations`, `model_override` |
+
+  `share_conversations` and `model_override` also need the matching role limit; the sharing page marks a grant the sharee's role makes ineffective. Editing config, deleting, sharing, secrets, integrations, functions, public webhooks and the shell are **never** shared. Nobody, owners included, reads another person's WebUI conversations.
+- `GET /api/v1/agents/{id}/sharing` lists the shares with their preset. `PATCH` takes `{ "add": [user_id…], "set": [{ "user_id", "preset" }…], "remove": [user_id…] }`, applied in that order; `add` makes a Chat share.
+- Upgrading from an older version turns every existing share into Chat and rewrites roles to the new names; the `superadmin` system role has everything.
 - Deleting an agent (`DELETE /api/v1/agents/{id}`) also removes its memory from the database and `agents/<id>/` (skills and other files) from disk. The `delete_workspace` query parameter is still accepted and changes nothing.
 
 ## Background work

@@ -96,7 +96,7 @@ async fn desktop_dispatch_matches_the_network_router() {
     let owner_role = storage
         .create_role(
             "owner",
-            vec!["owned_agents:view".into(), "owned_agents:edit".into(), "owned_agents:core".into()],
+            vec![],
             false,
         )
         .await

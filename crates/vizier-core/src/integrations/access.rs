@@ -1,30 +1,21 @@
 //! Who may see and change an integration. Every
 //! handler and agent tool asks here and nowhere else.
 //!
-//! Integrations belong to one agent each. Who may manage them follows only from which agents a
-//! person may manage: every agent with `all_agents:integrations:manage`, the agents they own
-//! with `owned_agents:integrations:manage`. Who created an integration grants nothing. Legacy
-//! rows linked to several agents are for all-agents managers only.
+//! Integrations belong to one agent each. Managing them takes the `agents:integrations` feature
+//! limit plus owning the agent or `agents:manage_all`; sharing never grants it. Who created an
+//! integration grants nothing. Legacy rows linked to several agents are for all-agents managers
+//! only.
 
 use std::collections::HashMap;
 
 use crate::schema::{AgentConfig, AgentId, Integration, IntegrationFamily};
 
+use crate::access::{AgentAction, perm};
 pub use crate::access::Caller;
 
-pub const MANAGE_ALL: &str = "all_agents:integrations:manage";
-pub const MANAGE_OWNED: &str = "owned_agents:integrations:manage";
-
-impl Caller<'_> {
-    /// May manage the integrations of every agent.
-    pub fn manages_all(&self) -> bool {
-        self.is_system || self.has(MANAGE_ALL)
-    }
-
-    /// May manage the integrations of the agents they own.
-    pub fn manages_owned(&self) -> bool {
-        self.has(MANAGE_OWNED)
-    }
+/// May manage the integrations of every agent.
+pub fn manages_every_agent(caller: Caller<'_>) -> bool {
+    caller.is_system || (caller.has(perm::MANAGE_ALL) && caller.has(perm::INTEGRATIONS))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -35,7 +26,7 @@ pub struct Access {
 
 /// May manage this agent's integrations, and so switch its self-management on or off.
 pub fn can_manage_on_agent(caller: Caller<'_>, agent: &AgentConfig) -> bool {
-    caller.manages(agent, MANAGE_ALL, MANAGE_OWNED)
+    caller.allows(agent, AgentAction::Integrations)
 }
 
 /// What `caller` may do with `integration`. `agents` resolves its linked agents; `can_view`
@@ -46,7 +37,7 @@ pub fn integration_access(
     agents: &HashMap<AgentId, AgentConfig>,
     can_view: impl Fn(&AgentConfig) -> bool,
 ) -> Access {
-    if caller.manages_all() {
+    if manages_every_agent(caller) {
         return Access { see: true, edit: true };
     }
     let edit = integration
@@ -115,7 +106,7 @@ mod tests {
 
     #[test]
     fn all_agents_manager_does_everything_including_legacy_rows() {
-        let perms = vec![MANAGE_ALL.to_string()];
+        let perms = vec![perm::MANAGE_ALL.to_string(), perm::INTEGRATIONS.to_string()];
         let admin = caller("admin", &perms);
         let legacy = integration(IntegrationFamily::Mcp, &["dp-a", "dp-b"]);
         assert_eq!(
@@ -123,12 +114,12 @@ mod tests {
             Access { see: true, edit: true }
         );
         let system = Caller { user_id: "root", is_system: true, permissions: &[] };
-        assert!(system.manages_all());
+        assert!(manages_every_agent(system));
     }
 
     #[test]
     fn owned_manager_on_own_agent_whoever_created_it() {
-        let perms = vec![MANAGE_OWNED.to_string()];
+        let perms = vec![perm::INTEGRATIONS.to_string()];
         let alice = caller("alice", &perms);
         // bob created it, but it is on alice's agent.
         let on_mine = integration(IntegrationFamily::Mcp, &["dp-a"]);
@@ -142,7 +133,7 @@ mod tests {
 
     #[test]
     fn owned_manager_on_someone_elses_agent() {
-        let perms = vec![MANAGE_OWNED.to_string()];
+        let perms = vec![perm::INTEGRATIONS.to_string()];
         let alice = caller("alice", &perms);
         let on_bobs = integration(IntegrationFamily::Mcp, &["dp-b"]);
         assert_eq!(
@@ -153,7 +144,7 @@ mod tests {
 
     #[test]
     fn owned_manager_only_sees_a_legacy_row() {
-        let perms = vec![MANAGE_OWNED.to_string()];
+        let perms = vec![perm::INTEGRATIONS.to_string()];
         let alice = caller("alice", &perms);
         let legacy = integration(IntegrationFamily::Addon, &["dp-a", "dp-b"]);
         assert_eq!(

@@ -148,7 +148,7 @@ async fn start_on(port: u16) -> (VizierRuntime, tempfile::TempDir, String, Strin
         })
         .await
         .unwrap();
-    let role = deps.storage.create_role("viewers", vec!["all_agents:view".into()], false).await.unwrap();
+    let role = deps.storage.create_role("viewers", vec!["agents:view_all".into()], false).await.unwrap();
     let owner = deps.storage.create_user("owner", "x", &role.role_id).await.unwrap();
     let other = deps.storage.create_user("other", "x", &role.role_id).await.unwrap();
     let (resp, created) = tokio::sync::oneshot::channel();
@@ -453,17 +453,7 @@ async fn an_agent_creates_a_trigger_only_as_far_as_its_person_may_and_it_waits_f
     }})
     .to_string();
 
-    // `owner` can see the agent but holds no trigger permission yet.
-    let refused = chat(&runtime, &session, &create).await;
-    assert!(refused.contains("forbidden"), "{refused}");
-    assert!(deps.storage.get_trigger("plug", "watch").await.unwrap().is_none());
-
-    let user = deps.storage.get_user("owner").await.unwrap().unwrap();
-    let role = deps.storage.get_role(&user.role_id).await.unwrap().unwrap();
-    let mut permissions = role.permissions.clone();
-    permissions.push("owned_agents:manage_triggers".into());
-    deps.storage.update_role(&role.role_id, &role.name, permissions).await.unwrap();
-
+    // Owning the agent is enough to manage its triggers.
     let created = chat(&runtime, &session, &create).await;
     assert!(created.contains("\"status\": \"ok\"") || created.contains("\"status\":\"ok\""), "{created}");
     let trigger = deps.storage.get_trigger("plug", "watch").await.unwrap().expect("the trigger");
@@ -493,7 +483,7 @@ async fn approving_an_agents_change_keeps_the_webhooks_secret() {
     let user = deps.storage.get_user("owner").await.unwrap().unwrap();
     let role = deps.storage.get_role(&user.role_id).await.unwrap().unwrap();
     let mut permissions = role.permissions.clone();
-    permissions.extend(["owned_agents:manage_triggers".into(), "owned_agents:public_webhooks".into()]);
+    permissions.push("agents:public_webhooks".into());
     deps.storage.update_role(&role.role_id, &role.name, permissions).await.unwrap();
     let services = Services::new(deps.clone());
     let who = services.principal_for(&owner, vizier_core::auth::AuthMethod::Jwt).await.unwrap();
@@ -596,11 +586,6 @@ async fn a_direct_message_on_any_platform_acts_for_the_linked_person_and_a_group
     };
     let Some((_dummyplug, runtime, _dir, owner, _)) = harness().await else { return };
     let deps = runtime.deps();
-    let user = deps.storage.get_user("owner").await.unwrap().unwrap();
-    let role = deps.storage.get_role(&user.role_id).await.unwrap().unwrap();
-    let mut permissions = role.permissions.clone();
-    permissions.push("owned_agents:manage_triggers".into());
-    deps.storage.update_role(&role.role_id, &role.name, permissions).await.unwrap();
     let profile = vizier_core::storage::user::UserProfile {
         user_id: owner.clone(),
         discord_id: Some("4242".into()),

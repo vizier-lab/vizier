@@ -42,7 +42,7 @@ There is no reveal, export, share or expiry action. A `403` renders a permission
 
 ## HTTP API
 
-All routes require a bearer token. A **secret manager** is a system role, a holder of `all_agents:secret`, or a holder of `owned_agents:secret` who owns the agent. There is no read-only secret permission.
+All routes require a bearer token. A **secret manager** is a system role, or a holder of the `agents:secrets` role permission who owns the agent or holds `agents:manage_all`. Secrets are never shared. There is no read-only secret permission.
 
 | Method | Path | Purpose |
 |--------|------|---------|

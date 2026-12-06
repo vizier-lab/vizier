@@ -63,7 +63,7 @@ async fn world(apps: bool) -> World {
     let auth = AuthService::new(deps.config.channels.http.as_ref().unwrap());
     let role = deps
         .storage
-        .create_role("person", vec!["owned_agents:view".into(), "model_override".into()], false)
+        .create_role("person", vec!["agents:model_override".into()], false)
         .await
         .unwrap();
     let mut people = vec![];
@@ -849,7 +849,7 @@ impl World {
 
     /// Ana, as the services see them.
     fn ana_principal(&self) -> vizier_core::auth::Principal {
-        let permissions = vec!["owned_agents:view".to_string()];
+        let permissions: Vec<String> = vec![];
         vizier_core::auth::Principal {
             user_id: self.ana.id.clone(),
             username: "ana".into(),

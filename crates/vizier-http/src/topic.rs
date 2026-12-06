@@ -12,7 +12,6 @@ use vizier_core::{
     agents::client::ClientConnection,
     apps::events::AppEvent,
     auth::Principal,
-    access::require,
     schema::{
         VizierAttachmentContent, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
     },
@@ -875,7 +874,13 @@ impl TopicConnection {
                                         return;
                                     }
                                 };
-                                if let Err(error) = require(&principal, "model_override") {
+                                if let Err(error) = vizier_core::service::topics::authorize_model_override(
+                                    &self.services,
+                                    &principal,
+                                    &self.session.0,
+                                )
+                                .await
+                                {
                                     refuse(client_error("model_override_forbidden", None, error.message()))
                                         .await;
                                     return;

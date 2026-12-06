@@ -220,5 +220,30 @@ pub async fn delete(services: &Services, principal: &Principal, user_id: &str) -
     storage
         .delete_user(user_id)
         .await
-        .map_err(|e| fail("Failed to delete user", e))
+        .map_err(|e| fail("Failed to delete user", e))?;
+    remove_agent_shares(services, user_id).await;
+    Ok(())
+}
+
+/// Takes a deleted person off every agent shared with them. A failure is logged and does not
+/// undo the delete: an account that no longer exists cannot sign in to use a leftover share.
+async fn remove_agent_shares(services: &Services, user_id: &str) {
+    use crate::storage::agent::AgentStorage;
+    let storage = &services.deps().storage;
+    let agents = match storage.list_agents().await {
+        Ok(agents) => agents,
+        Err(e) => {
+            tracing::error!("Failed to list agents to remove a deleted user's shares: {e}");
+            return;
+        }
+    };
+    for (agent_id, mut config) in agents {
+        let before = config.shared_to.len();
+        config.shared_to.retain(|share| share.user_id != user_id);
+        if config.shared_to.len() != before
+            && let Err(e) = storage.update_agent(&agent_id, &config).await
+        {
+            tracing::error!(agent_id, "Failed to remove a deleted user's share: {e}");
+        }
+    }
 }

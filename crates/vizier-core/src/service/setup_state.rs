@@ -57,7 +57,7 @@ pub fn can_see_setup(
         Some((_, config)) => can_view_agent(user, config),
         None => {
             user.role.is_system
-                || user.permissions.iter().any(|p| p == "all_agents:view")
+                || user.permissions.iter().any(|p| p == crate::access::perm::VIEW_ALL)
                 || owner_id == Some(user.user_id.as_str())
         }
     }
@@ -90,7 +90,7 @@ mod tests {
         let agents: Vec<(String, AgentConfig)> = vec![];
         let owner = principal("u1", false, &[]);
         let stranger = principal("u2", false, &[]);
-        let viewer = principal("u3", false, &["all_agents:view"]);
+        let viewer = principal("u3", false, &[crate::access::perm::VIEW_ALL]);
         let system = principal("u4", true, &[]);
         assert!(can_see_setup(&owner, &agents, "scout", Some("u1")));
         assert!(!can_see_setup(&stranger, &agents, "scout", Some("u1")));

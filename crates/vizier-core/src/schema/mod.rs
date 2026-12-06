@@ -15,6 +15,7 @@ mod request;
 mod response;
 pub mod revision;
 pub mod secret;
+pub mod share;
 mod session;
 pub mod session_file;
 /// Subagents as temporary workers.
@@ -27,6 +28,7 @@ mod task;
 pub mod trigger;
 pub mod usage;
 
+pub use share::{Preset, Share, ShareGrant};
 pub use agent::{
     AgentConfig, AgentToolsConfig, EmbeddingConfig, EmbeddingProvider, ImageGenProvider,
     ImageGenToolSettings, IndexerConfig, IndexerKind, LiveVoiceSettings, ReadImageToolSettings,

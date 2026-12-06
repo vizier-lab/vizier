@@ -6,7 +6,7 @@ use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    access::{Caller, can_view_agent},
+    access::{AgentAction, Caller},
     artifacts::access as artifacts_access,
     auth::Principal,
     schema::{
@@ -271,15 +271,14 @@ async fn require_agent(
     s: &Services,
     who: &Principal,
     agent_id: &str,
+    action: AgentAction,
 ) -> Result<AgentConfig, ServiceError> {
     let config = match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) => config,
         Ok(None) => return Err(ServiceError::NotFound(format!("agent {agent_id} not found"))),
         Err(e) => return Err(ServiceError::Internal(e.to_string())),
     };
-    if !can_view_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
+    crate::access::may(who, &config, action)?;
     Ok(config)
 }
 
@@ -310,7 +309,7 @@ pub async fn list(
     agent_id: &str,
     params: ListMemoryParams,
 ) -> Result<PaginatedMemoryResponse, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
 
     let tags = params.tags.map(|t| {
         t.split(',')
@@ -346,7 +345,7 @@ pub async fn create(
     agent_id: &str,
     body: CreateMemoryRequest,
 ) -> Result<CreateMemoryResponse, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
 
     let request = MemoryOpRequest::Write {
         bundle: body.bundle.clone(),
@@ -382,7 +381,7 @@ pub async fn update(
     path: String,
     body: UpdateMemoryRequest,
 ) -> Result<UpdateMemoryResponse, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
     // A stale save is refused before anything is written, showing the newer content — the
     // behaviour the removed Core page carried, so it must not be lost with it.
     if let Some(base) = body.base_seq
@@ -444,7 +443,7 @@ pub async fn query(
     agent_id: &str,
     params: QueryMemoryRequest,
 ) -> Result<Vec<MemoryPassageResult>, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     let request = MemoryOpRequest::Query {
         bundle: params.bundle,
         query: params.query,
@@ -467,7 +466,7 @@ pub async fn graph(
     bundle: Option<String>,
     params: GraphQueryParams,
 ) -> Result<MemoryGraph, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     let search = clean_graph_search(params);
     match op(s, agent_id, MemoryOpRequest::GetGraph { bundle, search }).await {
         Ok(MemoryOpResponse::Graph(graph)) => Ok(graph),
@@ -483,7 +482,7 @@ pub async fn detail(
     bundle: Option<String>,
     path: String,
 ) -> Result<MemoryDetail, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     match op(s, agent_id, MemoryOpRequest::GetById { bundle, path }).await {
         Ok(MemoryOpResponse::MemoryOption(Some(memory))) => Ok(detail_from_memory(s, &memory).await),
         Ok(MemoryOpResponse::MemoryOption(None)) => Err(ServiceError::NotFound("Not Found".into())),
@@ -499,7 +498,7 @@ pub async fn related(
     bundle: Option<String>,
     path: String,
 ) -> Result<Vec<MemoryDetail>, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     match op(s, agent_id, MemoryOpRequest::GetRelated { bundle, path }).await {
         Ok(MemoryOpResponse::MemoryList(memories)) => {
             let mut response = Vec::with_capacity(memories.len());
@@ -521,7 +520,7 @@ pub async fn delete(
     bundle: Option<String>,
     path: String,
 ) -> Result<String, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
     let request = MemoryOpRequest::Delete {
         bundle,
         path: path.clone(),
@@ -548,7 +547,7 @@ pub async fn list_bundles(
     who: &Principal,
     agent_id: &str,
 ) -> Result<Vec<BundleSummary>, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     match op(s, agent_id, MemoryOpRequest::ListBundles).await {
         Ok(MemoryOpResponse::Bundles(bundles)) => Ok(bundles),
         Ok(_) => Err(unexpected()),
@@ -563,7 +562,7 @@ pub async fn delete_bundle(
     bundle: String,
     params: DeleteBundleParams,
 ) -> Result<String, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
     let request = MemoryOpRequest::DeleteBundle {
         bundle: bundle.clone(),
         force: params.force,
@@ -582,7 +581,7 @@ pub async fn export_bundle(
     agent_id: &str,
     bundle: String,
 ) -> Result<BundleExport, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     match op(s, agent_id, MemoryOpRequest::ExportBundle { bundle: bundle.clone() }).await {
         Ok(MemoryOpResponse::Export(bytes)) => Ok(BundleExport {
             bytes,
@@ -601,7 +600,7 @@ pub async fn import_bundle(
     bundle: Option<String>,
     zip_bytes: Vec<u8>,
 ) -> Result<ImportReport, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
     let bundle = bundle.unwrap_or_else(default_bundle);
     let request = MemoryOpRequest::ImportBundle {
         bundle,
@@ -618,7 +617,7 @@ pub async fn import_bundle(
 /// The agent check `import_bundle`'s caller runs before it reads the upload, so a refused
 /// person's body is never parsed.
 pub async fn authorize(s: &Services, who: &Principal, agent_id: &str) -> Result<(), ServiceError> {
-    require_agent(s, who, agent_id).await.map(|_| ())
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await.map(|_| ())
 }
 
 // ---- version history ----
@@ -631,7 +630,7 @@ pub async fn history(
     path: &str,
     q: MemoryHistoryQuery,
 ) -> Result<MemoryHistoryResponse, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     let path = history_path(path);
     let bundle = Some(bundle);
 
@@ -669,7 +668,7 @@ pub async fn rollback(
     path: &str,
     body: MemoryRollbackRequest,
 ) -> Result<RollbackResponse, ServiceError> {
-    require_agent(s, who, agent_id).await?;
+    require_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
     let request = MemoryOpRequest::Rollback {
         bundle: Some(bundle),
         path: history_path(path),

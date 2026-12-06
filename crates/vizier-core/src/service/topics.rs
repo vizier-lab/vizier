@@ -7,7 +7,7 @@ use serde::Serialize;
 
 use super::{Services, error::ServiceError};
 use crate::{
-    access::{Caller, can_edit_agent, can_show_platform_chats, can_view_agent, platform_of_slug},
+    access::{AgentAction, Caller, allows, can_view_agent, platform_of_slug},
     artifacts::access as artifacts_access,
     auth::Principal,
     schema::{
@@ -174,17 +174,21 @@ pub async fn authorize_topic(
     channel_id: &str,
 ) -> Result<crate::schema::AgentConfig, ServiceError> {
     let config = authorize_view(s, who, agent_id).await?;
-    if let Some(platform) = platform_of_slug(channel_id)
-        && !can_show_platform_chats(who, &config, platform)
-    {
+    if platform_of_slug(channel_id).is_some() && !allows(who, &config, AgentAction::ReadPlatformChats) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
     // A consultation is read by the consulted agent's editors only.
-    if channel_id.starts_with("consultation__") && !can_edit_agent(who, &config) {
+    if channel_id.starts_with("consultation__") && !allows(who, &config, AgentAction::EditConfig) {
         return Err(ServiceError::Forbidden("Access denied".into()));
     }
     authorize_web_channel(s, who, channel_id).await?;
     Ok(config)
+}
+
+/// May `who` pick the model for a turn with `agent_id`.
+pub async fn authorize_model_override(s: &Services, who: &Principal, agent_id: &str) -> Result<(), ServiceError> {
+    let config = authorize_view(s, who, agent_id).await?;
+    crate::access::may(who, &config, AgentAction::OverrideModel)
 }
 
 /// An inclusive lower bound on a history read: the entry to read back to, by its time and,

@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 
 use super::{ServiceError, Services};
 use crate::{
-    access::can_view_agent,
+    access::AgentAction,
     auth::Principal,
     schema::{AgentConfig, Skill},
     skill::{SkillManager, invocation},
@@ -120,15 +120,13 @@ fn for_agent(s: &Services, agent_id: &str) -> SkillManager {
 }
 
 /// The agent, when the person may view it.
-async fn viewable(s: &Services, who: &Principal, agent_id: &str) -> Result<AgentConfig, ServiceError> {
+async fn viewable(s: &Services, who: &Principal, agent_id: &str, action: AgentAction) -> Result<AgentConfig, ServiceError> {
     let config = match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) => config,
         Ok(None) => return Err(ServiceError::NotFound("Agent not found".into())),
         Err(e) => return Err(ServiceError::Internal(e.to_string())),
     };
-    if !can_view_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
+    crate::access::may(who, &config, action)?;
     Ok(config)
 }
 
@@ -242,7 +240,7 @@ pub async fn list_agent(
     agent_id: &str,
     include_global: bool,
 ) -> Result<Vec<SkillResponse>, ServiceError> {
-    viewable(s, who, agent_id).await?;
+    viewable(s, who, agent_id, AgentAction::ReadMemory).await?;
     let manager = for_agent(s, agent_id);
     let skills = manager.list_skills().map_err(|_| failed("Failed to list skills"))?;
     let mut responses: Vec<SkillResponse> = skills.into_iter().map(|skill| listed(&manager, skill)).collect();
@@ -257,7 +255,7 @@ pub async fn list_agent(
 
 /// Every skill the agent can use, its own and the global ones, for the composer's `/` suggestions.
 pub async fn available(s: &Services, who: &Principal, agent_id: &str) -> Result<Vec<AvailableSkill>, ServiceError> {
-    viewable(s, who, agent_id).await?;
+    viewable(s, who, agent_id, AgentAction::ReadMemory).await?;
     let skills = invocation::available(&for_agent(s, agent_id), &global(s))
         .map_err(|_| failed("Failed to list skills"))?;
     Ok(skills
@@ -272,12 +270,12 @@ pub async fn create_agent(
     agent_id: &str,
     request: CreateSkill,
 ) -> Result<SkillResponse, ServiceError> {
-    viewable(s, who, agent_id).await?;
+    viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
     create_in(&for_agent(s, agent_id), Some(agent_id.to_string()), request)
 }
 
 pub async fn get_agent(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<SkillResponse, ServiceError> {
-    viewable(s, who, agent_id).await?;
+    viewable(s, who, agent_id, AgentAction::ReadMemory).await?;
     get_with_resources(&for_agent(s, agent_id), slug)
 }
 
@@ -288,12 +286,12 @@ pub async fn update_agent(
     slug: &str,
     request: UpdateSkill,
 ) -> Result<SkillResponse, SkillError> {
-    viewable(s, who, agent_id).await?;
+    viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
     update_in(&for_agent(s, agent_id), slug, request)
 }
 
 pub async fn delete_agent(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<String, ServiceError> {
-    viewable(s, who, agent_id).await?;
+    viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
     delete_in(&for_agent(s, agent_id), slug)
 }
 

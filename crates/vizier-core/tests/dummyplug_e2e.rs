@@ -3245,7 +3245,7 @@ async fn apps_functions_and_schedules() {
         .unwrap();
     let role = deps
         .storage
-        .create_role("owner", vec!["owned_agents:view".into()], false)
+        .create_role("owner", vec![], false)
         .await
         .unwrap();
     let person = deps.storage.create_user("e2e", "", &role.role_id).await.unwrap();

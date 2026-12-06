@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Services, error::ServiceError};
 use crate::{
-    access::{can_edit_agent, can_view_agent},
+    access::{AgentAction, can_view_agent, may},
     auth::Principal,
     channels::side_chat::SideChatOutcome,
     config::shell::ShellConfig,
@@ -41,6 +41,9 @@ pub struct AgentListItem {
     #[serde(skip)]
     #[cfg_attr(feature = "utoipa", schema(ignore))]
     pub failed: bool,
+    /// What the signed-in person may do on this agent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<crate::access::AgentAccess>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -96,6 +99,9 @@ pub struct AgentDetail {
     pub image_gen_settings: Option<ImageGenToolSettings>,
     pub embedding: Option<EmbeddingConfig>,
     pub indexer: Option<IndexerConfig>,
+    /// What the signed-in person may do on this agent.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<crate::access::AgentAccess>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -309,14 +315,48 @@ pub struct AgentSaved {
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct SharingResponse {
+    /// The ids of everyone the agent is shared with.
     pub shared_to: Vec<String>,
+    /// Each sharee with what they may do.
+    pub shares: Vec<ShareView>,
 }
 
+/// One sharee, as the owner sees them.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ShareView {
+    pub user_id: String,
+    /// `None` when the account no longer exists.
+    pub username: Option<String>,
+    /// `chat`, `collaborator`, `full`, or `custom` for grants no preset matches.
+    pub preset: String,
+    /// What this person may do on the agent: `chat`, `memory:read`, `memory:write`,
+    /// `artifacts:read`, `artifacts:manage`, `tasks:read`, `tasks:manage`, `platform_chats`,
+    /// `share_conversations`, `model_override`.
+    pub grants: Vec<String>,
+    /// Grants that have no effect because this person's role lacks the matching permission.
+    pub unavailable: Vec<String>,
+}
+
+/// One share to create or change.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct SetShare {
+    pub user_id: String,
+    pub preset: crate::schema::Preset,
+}
+
+/// Applied in order: `add`, then `set`, then `remove`.
 #[derive(Debug, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct UpdateSharingRequest {
+    /// User ids to share with at the Chat level. Someone already shared with keeps their level.
     #[serde(default)]
     pub add: Vec<String>,
+    /// Shares to create or change, each at a preset.
+    #[serde(default)]
+    pub set: Vec<SetShare>,
+    /// User ids to stop sharing with.
     #[serde(default)]
     pub remove: Vec<String>,
 }
@@ -467,6 +507,7 @@ pub async fn list(
         } else {
             None
         };
+        let access = crate::access::access_of(crate::access::Caller::from(who), &config);
         res.push(AgentListItem {
             last_active: last_active.get(&id).copied(),
             mine: config.owner_id.as_deref() == Some(who.user_id.as_str()),
@@ -479,8 +520,9 @@ pub async fn list(
                 avatar_url: config.avatar_url,
                 owner_username,
                 owner_id: config.owner_id.clone(),
-                shared_to: config.shared_to,
+                shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(),
             },
+            access,
         });
     }
     Ok(res)
@@ -549,8 +591,10 @@ pub async fn detail(
     let has_recogniser = has_recogniser(&config);
     let has_voice = has_voice(&config);
     let missing = live_voice_missing(&config);
+    let access = crate::access::access_of(crate::access::Caller::from(who), &config);
 
     Ok(AgentDetail {
+        access,
         agent_id: agent_id.to_string(),
         name: config.name,
         description: config.description,
@@ -671,9 +715,13 @@ pub async fn create(
     body: CreateAgentRequest,
 ) -> Result<AgentSaved, ServiceError> {
     check_embedding(&body)?;
+    crate::access::require(who, crate::access::perm::CREATE)?;
 
     let agent_id = body.agent_id.clone();
     let mut config = body.into_config();
+    if config.tools.shell.is_some() {
+        crate::access::require(who, crate::access::perm::SHELL)?;
+    }
     config.owner_id = Some(who.user_id.clone());
     let saved = config.clone();
 
@@ -711,8 +759,9 @@ pub async fn update(
 
     // Preserve existing owner_id and shared_to when updating
     let existing = load(s, agent_id).await?;
-    if !can_edit_agent(who, &existing) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
+    may(who, &existing, AgentAction::EditConfig)?;
+    if config.tools.shell != existing.tools.shell {
+        may(who, &existing, AgentAction::Shell)?;
     }
     merge_live_voice(&mut config, live_voice, &existing);
 
@@ -743,20 +792,7 @@ pub async fn delete(
     agent_id: &str,
     delete_workspace: bool,
 ) -> Result<String, ServiceError> {
-    let can_delete_all =
-        who.role.is_system || who.permissions.contains(&"all_agents:delete".to_string());
-    let can_delete_owned = who.permissions.contains(&"owned_agents:delete".to_string());
-
-    if !can_delete_all {
-        let agent = load(s, agent_id).await?;
-        if let Some(ref owner_id) = agent.owner_id {
-            if *owner_id != who.user_id && !can_delete_owned {
-                return Err(ServiceError::Forbidden("Access denied".into()));
-            }
-        } else if !can_delete_owned {
-            return Err(ServiceError::Forbidden("Access denied".into()));
-        }
-    }
+    may(who, &load(s, agent_id).await?, AgentAction::Delete)?;
 
     let agent_id = agent_id.to_string();
     s.deps()
@@ -792,9 +828,7 @@ pub async fn restart(
         Ok(None) => return Err(ServiceError::NotFound("agent not found".into())),
         Err(e) => return Err(internal(e)),
     };
-    if !can_edit_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
+    may(who, &config, AgentAction::EditConfig)?;
 
     // The restart goes through the seam, like every other operation on an agent.
     match deps.agents.restart(agent_id).await {
@@ -968,18 +1002,66 @@ pub async fn usage_calls(
         .map_err(internal)
 }
 
+/// The agent, when `who` may do `action` on it.
+pub async fn authorize(s: &Services, who: &Principal, agent_id: &str, action: AgentAction) -> Result<AgentConfig, ServiceError> {
+    let config = match s.deps().storage.get_agent(agent_id).await {
+        Ok(Some(config)) => config,
+        Ok(None) => return Err(ServiceError::NotFound(format!("agent {agent_id} not found"))),
+        Err(e) => return Err(internal(e)),
+    };
+    may(who, &config, action)?;
+    Ok(config)
+}
+
 pub async fn get_sharing(
     s: &Services,
     who: &Principal,
     agent_id: &str,
 ) -> Result<SharingResponse, ServiceError> {
     let config = load(s, agent_id).await?;
-    if !can_edit_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
+    may(who, &config, AgentAction::ManageSharing)?;
+    Ok(sharing_of(s, &config).await)
+}
+
+/// The feature limit each grant also needs in the sharee's role.
+fn grant_limit(grant: crate::schema::ShareGrant) -> Option<&'static str> {
+    use crate::schema::ShareGrant;
+    match grant {
+        ShareGrant::ShareConversations => Some(crate::access::perm::SHARE_CONVERSATIONS),
+        ShareGrant::ModelOverride => Some(crate::access::perm::MODEL_OVERRIDE),
+        _ => None,
     }
-    Ok(SharingResponse {
-        shared_to: config.shared_to,
-    })
+}
+
+async fn sharing_of(s: &Services, config: &AgentConfig) -> SharingResponse {
+    use crate::storage::user::UserStorage;
+    let storage = &s.deps().storage;
+    let mut shares = Vec::with_capacity(config.shared_to.len());
+    for share in &config.shared_to {
+        let user = storage.get_user_by_id(&share.user_id).await.ok().flatten();
+        let role = match &user {
+            Some(u) => storage.get_role(&u.role_id).await.ok().flatten(),
+            None => None,
+        };
+        let unavailable = share
+            .grants
+            .iter()
+            .filter(|g| {
+                grant_limit(**g).is_some_and(|limit| {
+                    !role.as_ref().is_some_and(|r| r.is_system || r.permissions.iter().any(|p| p == limit))
+                })
+            })
+            .map(|g| g.to_string())
+            .collect();
+        shares.push(ShareView {
+            user_id: share.user_id.clone(),
+            username: user.map(|u| u.username),
+            preset: share.preset_name().to_string(),
+            grants: share.grants.iter().map(|g| g.to_string()).collect(),
+            unavailable,
+        });
+    }
+    SharingResponse { shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(), shares }
 }
 
 pub async fn update_sharing(
@@ -988,26 +1070,34 @@ pub async fn update_sharing(
     agent_id: &str,
     body: UpdateSharingRequest,
 ) -> Result<SharingResponse, ServiceError> {
+    use crate::schema::{Preset, Share};
+    use crate::storage::user::UserStorage;
     let mut config = load(s, agent_id).await?;
-    if !can_edit_agent(who, &config) {
-        return Err(ServiceError::Forbidden("Access denied".into()));
-    }
+    may(who, &config, AgentAction::ManageSharing)?;
 
-    for user_id in &body.add {
-        if !config.shared_to.contains(user_id) {
-            config.shared_to.push(user_id.clone());
+    let storage = &s.deps().storage;
+    let wanted = body
+        .add
+        .iter()
+        .map(|id| (id, None))
+        .chain(body.set.iter().map(|set| (&set.user_id, Some(set.preset))));
+    for (user_id, preset) in wanted {
+        if config.owner_id.as_deref() == Some(user_id.as_str()) || *user_id == who.user_id {
+            return Err(ServiceError::invalid("An agent can't be shared with its owner or with yourself"));
+        }
+        if storage.get_user_by_id(user_id).await.map_err(internal)?.is_none() {
+            return Err(ServiceError::invalid(format!("No user {user_id}")));
+        }
+        match (config.shared_to.iter_mut().find(|s| &s.user_id == user_id), preset) {
+            (Some(existing), Some(preset)) => existing.grants = preset.grants(),
+            (Some(_), None) => {}
+            (None, preset) => config.shared_to.push(Share::new(user_id.clone(), preset.unwrap_or(Preset::Chat))),
         }
     }
-    config.shared_to.retain(|id| !body.remove.contains(id));
+    config.shared_to.retain(|share| !body.remove.contains(&share.user_id));
 
-    s.deps()
-        .storage
-        .update_agent(agent_id, &config)
-        .await
-        .map_err(internal)?;
-    Ok(SharingResponse {
-        shared_to: config.shared_to,
-    })
+    storage.update_agent(agent_id, &config).await.map_err(internal)?;
+    Ok(sharing_of(s, &config).await)
 }
 
 /// The ids of the agents whose published health says they failed.
@@ -1077,7 +1167,6 @@ pub async fn chat(
                 code: Some("model_override_unsupported".into()),
             });
         }
-        crate::access::require(&who, "model_override")?;
         let choice = ModelOverride { provider: choice.provider.clone(), model: choice.model.clone() };
         crate::service::catalogue::validate_chat_model_override(deps, &choice).await?;
     }
@@ -1088,6 +1177,9 @@ pub async fn chat(
     };
     if !can_view_agent(&who, &config) {
         return Err(ServiceError::Forbidden("Access denied".into()));
+    }
+    if body.model_override.is_some() {
+        may(&who, &config, AgentAction::OverrideModel)?;
     }
     // A REST chat naming an app channel goes through the same check as its socket.
     super::topics::authorize_web_channel(s, &who, &body.channel_id).await?;

@@ -45,11 +45,11 @@ fn who() -> Principal {
         role: Role {
             role_id: "r1".into(),
             name: "tester".into(),
-            permissions: vec!["all_agents:view".into()],
+            permissions: vec!["agents:view_all".into()],
             is_system: true,
             created_at: vizier_core::time::now(),
         },
-        permissions: vec!["all_agents:view".into()],
+        permissions: vec!["agents:view_all".into()],
         method: AuthMethod::Jwt,
     }
 }

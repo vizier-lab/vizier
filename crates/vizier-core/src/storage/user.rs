@@ -3,46 +3,95 @@ use anyhow::Result;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 
+/// Every permission a role can hold, in the order the Roles page lists them: admin, basics,
+/// then feature limits, which cap what anyone holding the role may do on any agent, their own
+/// included. Everything else about an agent comes from owning it or from its share.
 pub const AVAILABLE_PERMISSIONS: &[&str] = &[
-    "all_agents:view",
-    "owned_agents:view",
-    "all_agents:create",
-    "all_agents:edit",
-    "owned_agents:edit",
-    "all_agents:delete",
-    "owned_agents:delete",
-    "settings:providers",
-    "model_override",
-    "all_agents:integrations:manage",
-    "owned_agents:integrations:manage",
-    "all_agents:secret",
-    "owned_agents:secret",
-    "all_agents:view_artifacts",
-    "owned_agents:view_artifacts",
-    "all_agents:manage_artifacts",
-    "owned_agents:manage_artifacts",
-    "all_agents:manage_functions",
-    "owned_agents:manage_functions",
-    "all_agents:view_triggers",
-    "owned_agents:view_triggers",
-    "all_agents:manage_triggers",
-    "owned_agents:manage_triggers",
-    "all_agents:public_webhooks",
-    "owned_agents:public_webhooks",
-    "all_agents:share_conversations",
-    "owned_agents:share_conversations",
-    "all_agents:show_discord_chats",
-    "owned_agents:show_discord_chats",
-    "all_agents:show_telegram_chats",
-    "owned_agents:show_telegram_chats",
-    "all_agents:show_whatsapp_chats",
-    "owned_agents:show_whatsapp_chats",
-    "agents:shell_config",
-    "settings:password",
-    "settings:api_keys",
     "users:manage",
     "roles:manage",
+    "settings:providers",
+    "agents:view_all",
+    "agents:manage_all",
+    "agents:create",
+    "settings:api_keys",
+    "settings:password",
+    "agents:secrets",
+    "agents:integrations",
+    "agents:functions",
+    "agents:public_webhooks",
+    "agents:shell",
+    "agents:model_override",
+    "agents:share_conversations",
 ];
+
+/// What became of a permission roles used to hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Retired {
+    /// Renamed: a stored role is rewritten to the new name.
+    Replaced(&'static str),
+    /// Now part of `agents:manage_all`; dropped from stored roles unless they had `all_agents:edit`.
+    ManageAll,
+    /// Now part of owning an agent; dropped from stored roles.
+    Owning,
+}
+
+/// The permissions of the `all_agents:` / `owned_agents:` model and the old unscoped names.
+/// Read by the startup migration and by role saves, which refuse them with their replacement.
+pub const RETIRED_PERMISSIONS: &[(&str, Retired)] = &[
+    ("all_agents:view", Retired::Replaced("agents:view_all")),
+    ("owned_agents:view", Retired::Owning),
+    ("all_agents:create", Retired::Replaced("agents:create")),
+    ("all_agents:edit", Retired::Replaced("agents:manage_all")),
+    ("owned_agents:edit", Retired::Owning),
+    ("all_agents:delete", Retired::ManageAll),
+    ("owned_agents:delete", Retired::Owning),
+    ("all_agents:secret", Retired::Replaced("agents:secrets")),
+    ("owned_agents:secret", Retired::Replaced("agents:secrets")),
+    ("all_agents:integrations:manage", Retired::Replaced("agents:integrations")),
+    ("owned_agents:integrations:manage", Retired::Replaced("agents:integrations")),
+    ("all_agents:manage_functions", Retired::Replaced("agents:functions")),
+    ("owned_agents:manage_functions", Retired::Replaced("agents:functions")),
+    ("all_agents:public_webhooks", Retired::Replaced("agents:public_webhooks")),
+    ("owned_agents:public_webhooks", Retired::Replaced("agents:public_webhooks")),
+    ("model_override", Retired::Replaced("agents:model_override")),
+    ("all_agents:model_override", Retired::Replaced("agents:model_override")),
+    ("owned_agents:model_override", Retired::Replaced("agents:model_override")),
+    ("all_agents:share_conversations", Retired::Replaced("agents:share_conversations")),
+    ("owned_agents:share_conversations", Retired::Replaced("agents:share_conversations")),
+    ("agents:shell_config", Retired::Replaced("agents:shell")),
+    ("all_agents:view_artifacts", Retired::ManageAll),
+    ("owned_agents:view_artifacts", Retired::Owning),
+    ("all_agents:manage_artifacts", Retired::ManageAll),
+    ("owned_agents:manage_artifacts", Retired::Owning),
+    ("all_agents:view_triggers", Retired::ManageAll),
+    ("owned_agents:view_triggers", Retired::Owning),
+    ("all_agents:manage_triggers", Retired::ManageAll),
+    ("owned_agents:manage_triggers", Retired::Owning),
+    ("all_agents:show_discord_chats", Retired::ManageAll),
+    ("owned_agents:show_discord_chats", Retired::Owning),
+    ("all_agents:show_telegram_chats", Retired::ManageAll),
+    ("owned_agents:show_telegram_chats", Retired::Owning),
+    ("all_agents:show_whatsapp_chats", Retired::ManageAll),
+    ("owned_agents:show_whatsapp_chats", Retired::Owning),
+];
+
+pub fn retired(permission: &str) -> Option<Retired> {
+    RETIRED_PERMISSIONS.iter().find(|(old, _)| *old == permission).map(|(_, r)| *r)
+}
+
+/// A stored role's permissions in the current catalogue: renamed ones rewritten, the rest of
+/// the old model and anything unknown dropped, without duplicates, in catalogue order.
+pub fn current_permissions(stored: &[String]) -> Vec<String> {
+    let kept: Vec<&str> = stored
+        .iter()
+        .filter_map(|p| match retired(p) {
+            Some(Retired::Replaced(new)) => Some(new),
+            Some(_) => None,
+            None => AVAILABLE_PERMISSIONS.iter().copied().find(|a| a == p),
+        })
+        .collect();
+    AVAILABLE_PERMISSIONS.iter().filter(|p| kept.contains(p)).map(|p| p.to_string()).collect()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Role {
@@ -202,26 +251,37 @@ mod tests {
             + chrono::Duration::minutes(minutes)
     }
 
-    /// The permission catalogue is the single list roles, the system role and the WebUI read;
-    /// adding a permission is a catalogue change, not a migration.
     #[test]
-    fn model_override_is_one_unscoped_permission() {
-        assert!(AVAILABLE_PERMISSIONS.contains(&"model_override"));
-        assert!(!AVAILABLE_PERMISSIONS.contains(&"all_agents:model_override"));
-        assert!(!AVAILABLE_PERMISSIONS.contains(&"owned_agents:model_override"));
-    }
-
-    #[test]
-    fn the_project_permissions_are_gone() {
+    fn the_catalogue_is_install_wide_only() {
+        assert_eq!(AVAILABLE_PERMISSIONS.len(), 15);
+        assert!(!AVAILABLE_PERMISSIONS.iter().any(|p| p.starts_with("all_agents:") || p.starts_with("owned_agents:")));
         assert!(!AVAILABLE_PERMISSIONS.contains(&"all_agents:projects"));
-        assert!(!AVAILABLE_PERMISSIONS.contains(&"owned_agents:projects"));
+        for (old, r) in RETIRED_PERMISSIONS {
+            assert!(!AVAILABLE_PERMISSIONS.contains(old), "{old}");
+            if let Retired::Replaced(new) = r {
+                assert!(AVAILABLE_PERMISSIONS.contains(new), "{new}");
+            }
+        }
     }
 
-    /// Spec 064: Workspaces were removed with their permissions.
     #[test]
-    fn the_share_permissions_are_pinned() {
-        assert!(AVAILABLE_PERMISSIONS.contains(&"all_agents:share_conversations"));
-        assert!(AVAILABLE_PERMISSIONS.contains(&"owned_agents:share_conversations"));
+    fn old_roles_map_to_the_new_catalogue() {
+        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            current_permissions(&v(&["all_agents:create", "owned_agents:edit", "owned_agents:secret", "agents:shell_config", "model_override"])),
+            v(&["agents:create", "agents:secrets", "agents:shell", "agents:model_override"])
+        );
+        assert_eq!(
+            current_permissions(&v(&["all_agents:view", "all_agents:edit", "all_agents:view_artifacts"])),
+            v(&["agents:view_all", "agents:manage_all"])
+        );
+        assert_eq!(current_permissions(&v(&["all_agents:view_artifacts"])), Vec::<String>::new());
+        assert_eq!(
+            current_permissions(&v(&["all_agents:secret", "owned_agents:secret", "users:manage", "nonsense"])),
+            v(&["users:manage", "agents:secrets"])
+        );
+        let current = v(AVAILABLE_PERMISSIONS);
+        assert_eq!(current_permissions(&current), current);
     }
 
     #[test]

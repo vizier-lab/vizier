@@ -159,15 +159,16 @@ Give an agent that takes webhooks only the tools it can afford to have steered. 
 
 ## Permissions
 
-Triggers have their own role permissions, each for every agent (`all_agents:`) or for agents the person owns (`owned_agents:`):
-
-| Permission | Allows |
+| Who | May |
 |---|---|
-| `view_triggers` | See triggers, events, runs and their conversations |
-| `manage_triggers` | Create, change, test, approve, deactivate and delete (includes view) |
-| `public_webhooks` | Create, activate, approve and replace the secret of a webhook (needs manage too) |
+| Owner, `agents:manage_all` | Everything below |
+| `agents:view_all` | See triggers, events, runs and their conversations |
+| Sharee with `tasks:read` (Collaborator, Full) | See |
+| Sharee with `tasks:manage` (Full) | Create, change, test, approve, deactivate and delete |
 
-Only the administrator role holds them at first. Seeing an agent, or having it shared with you, grants none of them. Choosing a triage model also needs `model_override`.
+A webhook (create, activate, approve, replace its secret) also needs the `agents:public_webhooks`
+role permission and is never shared. Choosing a triage model needs `agents:model_override`, and a
+sharee also needs the `model_override` grant. See [Ownership and sharing](./agents.md#ownership-and-sharing).
 
 ## Agents creating triggers
 
@@ -186,12 +187,12 @@ Every trigger an agent creates starts **inactive** and waits for a person to app
 | Route | Needs |
 |---|---|
 | `GET /api/v1/trigger-kinds` | signed in |
-| `GET /api/v1/agents/{id}/triggers`, `GET …/{slug}` | `view_triggers` |
-| `GET /api/v1/agents/{id}/trigger-summary` | `view_triggers` |
-| `POST /api/v1/agents/{id}/triggers`, `PUT`/`DELETE …/{slug}` | `manage_triggers` (+ `public_webhooks` for a webhook) |
-| `POST …/{slug}/approve`, `POST …/{slug}/test` | `manage_triggers` |
-| `POST …/{slug}/secret` | `manage_triggers` + `public_webhooks` |
-| `GET …/{slug}/events`, `GET …/{slug}/runs`, `GET …/{slug}/runs/{run_id}` | `view_triggers` |
+| `GET /api/v1/agents/{id}/triggers`, `GET …/{slug}` | see |
+| `GET /api/v1/agents/{id}/trigger-summary` | see |
+| `POST /api/v1/agents/{id}/triggers`, `PUT`/`DELETE …/{slug}` | manage (+ `agents:public_webhooks` for a webhook) |
+| `POST …/{slug}/approve`, `POST …/{slug}/test` | manage |
+| `POST …/{slug}/secret` | manage + `agents:public_webhooks` |
+| `GET …/{slug}/events`, `GET …/{slug}/runs`, `GET …/{slug}/runs/{run_id}` | see |
 | `POST /api/v1/hooks/{trigger id}[/{secret}]` | the trigger's secret |
 
 A trigger is read with its `latest_run`, `runs_last_hour` (what the hourly limit counts) and

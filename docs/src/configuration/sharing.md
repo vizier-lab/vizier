@@ -4,12 +4,13 @@ A person with the **share conversations** permission can turn a conversation int
 
 ## Who can share
 
-Two permissions, both in the "Sharing" group:
+The role permission `agents:share_conversations`, plus one of:
 
-- `owned_agents:share_conversations`: conversations with agents the person owns.
-- `all_agents:share_conversations`: conversations with any agent the person can see.
+- owning the agent;
+- `agents:manage_all`;
+- a share of the agent with the `share_conversations` grant (the Full preset; see [Ownership and sharing](./agents.md#ownership-and-sharing)).
 
-This permission is the **only** control over who can create shares of any audience, public links included. There is no separate instance-wide switch. If you do not want public links, give the permission only to people you trust.
+The role permission is the **only** control over who can create shares of any audience, public links included. There is no separate instance-wide switch. If you do not want public links, give the permission only to people you trust.
 
 ## Audience
 
@@ -48,7 +49,7 @@ Creation is limited to 10 per hour per person and 200 active shares.
 
 ## Revoking
 
-Revoking a share is for its author and for administrators (system role or `all_agents:share_conversations`), and for no one else.
+Revoking a share is for its author and for administrators (system role, or `agents:manage_all` together with `agents:share_conversations`), and for no one else.
 
 What it can do:
 
