@@ -1617,16 +1617,22 @@ mod tests {
     }
 
     #[test]
-    fn the_embedded_catalogue_carries_the_reference_numbers() {
-        // The same figures, read from the seed the product actually ships, so the fixture above is
-        // not quietly measuring a catalogue that has drifted.
+    fn the_embedded_catalogue_fills_the_reference_models() {
+        // The seed the product ships still has the fixture's ids, and the fill reads both limits
+        // from their rows. The numbers come from the seed itself: a catalogue refresh moves them.
+        let seed: serde_json::Value =
+            serde_json::from_slice(&crate::catalogue::seed::seed_json()).unwrap();
         let catalogue = crate::catalogue::Catalogue::new(crate::catalogue::seed::load_seed());
-        let entries = write(&catalogue, &[], vec![paired(ARN_A, GROK)]);
-        assert_eq!(entries[0].context, Some(500_000));
-        assert_eq!(entries[0].output, Some(500_000));
-        let global = write(&catalogue, &[], vec![paired(ARN_B, GROK_GLOBAL)]);
-        assert_eq!(global[0].context, Some(500_000));
-        assert_eq!(global[0].output, Some(500_000));
+        for (arn, model) in [(ARN_A, GROK), (ARN_B, GROK_GLOBAL)] {
+            let limit = &seed["amazon-bedrock"]["models"][model]["limit"];
+            let expected = (limit["context"].as_u64(), limit["output"].as_u64());
+            assert!(
+                expected.0.is_some() && expected.1.is_some(),
+                "the seed has no limits for {model}: {limit}"
+            );
+            let entries = write(&catalogue, &[], vec![paired(arn, model)]);
+            assert_eq!((entries[0].context, entries[0].output), expected, "{model}");
+        }
     }
 
     #[test]
