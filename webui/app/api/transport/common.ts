@@ -90,6 +90,9 @@ export interface Transport {
     /** A URL for an iframe that must carry no credential: an agent page's frame ticket.
      * The page's script can read its own URL. */
     frameUrl(path: string): string
+    /** A URL for an app's frame: the ticket path from `/apps/{id}/frame-ticket`, a folder whose
+     * files the page imports by relative address. It carries no credential. */
+    appFrameUrl(path: string): string
     saveFile(path: string, filename: string): Promise<void>
     /** Saves text made here, not fetched from a server path. Cancelling a save dialog is not an error. */
     saveText(text: string, filename: string): Promise<void>

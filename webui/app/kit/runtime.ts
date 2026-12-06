@@ -8,12 +8,13 @@
 //
 // Messages are `{ vz: 1, type, ... }` both ways; see PROTOCOL below.
 
+import { failedLoad, folderWorker, frameFolder } from './loads'
 import { makeWorker } from './worker'
 
 export const PROTOCOL = 1
 
 type Problem = {
-    kind: 'error' | 'rejection' | 'console' | 'blocked' | 'kit' | 'unresponsive'
+    kind: 'error' | 'rejection' | 'console' | 'blocked' | 'kit' | 'unresponsive' | 'load'
     message: string
     source: 'page' | 'kit'
     line?: number
@@ -64,6 +65,16 @@ function installHooks() {
     addEventListener('error', (event) => {
         report({ kind: 'error', message: event.message || String(event.error), source: 'page', line: event.lineno, column: event.colno })
     })
+    // A script, stylesheet, image or media file that did not load: its error does not bubble, so
+    // it is heard while capturing.
+    addEventListener(
+        'error',
+        (event) => {
+            const url = failedLoad(event.target)
+            if (url) report({ kind: 'load', message: `Could not load ${url}`, source: 'page' })
+        },
+        true,
+    )
     addEventListener('unhandledrejection', (event) => {
         const reason = event.reason as { message?: string } | undefined
         report({ kind: 'rejection', message: reason?.message ?? String(event.reason), source: 'page' })
@@ -300,6 +311,13 @@ function install() {
 
     installHooks()
     loadLibraries()
+    // An app's frame is served from a folder of its own; its files may start workers.
+    const folder = app ? frameFolder(location.href) : null
+    if (folder && typeof Worker === 'function') {
+        window.Worker = folderWorker(Worker, folder, (source) =>
+            URL.createObjectURL(new Blob([source], { type: 'text/javascript' })),
+        )
+    }
 
     // The host sizes the frame to its content and treats silence as a hang. The observer's first
     // call comes before the body exists, and a hidden tab defers its later ones, so the height is

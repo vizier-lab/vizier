@@ -10,7 +10,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::limits::*;
+use super::{
+    assets::{AssetRef, PAGE_PATH, clean_path},
+    limits::*,
+};
 use crate::{
     agents::client::declare::{self, ClientCategoryDeclaration, ClientToolDeclaration},
     custom_tools::{Problem, naming, validate::validate_definition},
@@ -24,12 +27,34 @@ pub const MANIFEST_VERSION: u32 = 1;
 /// The tools an app's conversation offers beside the app's own functions.
 pub const APP_TOOLS: &[&str] = &[
     "app_read",
-    "app_edit",
+    "app_write",
+    "app_patch",
+    "app_promote",
+    "app_remove",
+    "app_manifest",
+    "app_migrate",
+    "app_details",
+    "app_save",
+    "app_discard",
     "app_query",
     "app_functions",
     "app_files",
     "app_schedules",
     "app_set_badge",
+];
+
+/// The app tools that change the app. Only the driver in the app's chat has them: never a
+/// function, a schedule or the page.
+pub const APP_CHANGE_TOOLS: &[&str] = &[
+    "app_write",
+    "app_patch",
+    "app_promote",
+    "app_remove",
+    "app_manifest",
+    "app_migrate",
+    "app_details",
+    "app_save",
+    "app_discard",
 ];
 
 /// The longest function, schedule or page tool name.
@@ -199,6 +224,9 @@ pub struct Manifest {
     pub tools: Vec<PageTool>,
     #[serde(default)]
     pub requires: Requires,
+    /// The version's files besides the page, by path.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub assets: BTreeMap<String, AssetRef>,
 }
 
 /// Add or replace by name, and remove by name.
@@ -292,6 +320,7 @@ impl Manifest {
             schedules: vec![],
             tools: vec![],
             requires: Requires::default(),
+            assets: BTreeMap::new(),
         }
     }
 
@@ -441,13 +470,18 @@ fn check_functions(manifest: &mut Manifest, known: Option<&HashSet<String>>, pro
             found.push(Problem::new("schema_not_object", "output_schema must be a JSON Schema object"));
         }
         // What the script may call: the driver's tools, the app's other functions and the app
-        // tools, except the one that changes the app itself.
+        // tools, except those that change the app itself.
         let callable: Option<HashSet<String>> = known.map(|known| {
             known
                 .iter()
                 .cloned()
                 .chain(own.iter().filter(|other| **other != name).cloned())
-                .chain(APP_TOOLS.iter().filter(|t| **t != "app_edit").map(|t| t.to_string()))
+                .chain(
+                    APP_TOOLS
+                        .iter()
+                        .filter(|t| !APP_CHANGE_TOOLS.contains(t))
+                        .map(|t| t.to_string()),
+                )
                 .collect()
         });
         let mut definition = CustomToolDefinition {
@@ -465,10 +499,10 @@ fn check_functions(manifest: &mut Manifest, known: Option<&HashSet<String>>, pro
         found.extend(checked.problems.into_iter().filter(|p| {
             !["name_invalid", "name_taken", "category_invalid", "cycle"].contains(&p.code.as_str())
         }));
-        if definition.calls.iter().any(|call| call == "app_edit") {
+        if let Some(call) = definition.calls.iter().find(|call| APP_CHANGE_TOOLS.contains(&call.as_str())) {
             found.push(Problem::new(
-                "app_edit_in_function",
-                "a function may not change the app: app_edit is only for you, in the chat",
+                "app_change_in_function",
+                format!("a function may not change the app: {call} is only for you, in the chat"),
             ));
         }
         function.calls = definition.calls;
@@ -625,7 +659,19 @@ pub fn validate(manifest: &mut Manifest, checks: &Checks<'_>) -> Vec<Problem> {
     if manifest.requires.mcp.iter().any(|m| m.server.trim().is_empty()) {
         problems.push(Problem::new("requires_invalid", "a required server needs a name"));
     }
-    let size = serde_json::to_string(manifest).map_or(usize::MAX, |json| json.len());
+    for path in manifest.assets.keys() {
+        if path == PAGE_PATH {
+            problems.push(Problem::new("file_path_invalid", "the page is not kept among the files").with("path", path.as_str()));
+        } else if let Err(refusal) = clean_path(path) {
+            problems.push(Problem::new(refusal.code(), refusal.message(path)).with("path", path.as_str()));
+        }
+    }
+    // Files have no limit, so their map does not count toward the manifest's size.
+    let size = serde_json::to_string(&Manifest {
+        assets: BTreeMap::new(),
+        ..manifest.clone()
+    })
+    .map_or(usize::MAX, |json| json.len());
     if size > MAX_MANIFEST_BYTES {
         problems.push(Problem::new(
             "manifest_too_large",

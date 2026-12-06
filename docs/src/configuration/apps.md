@@ -34,9 +34,20 @@ Using the page does not call a model. Reading and saving data costs nothing in
 An app can have several conversations, all working on the same data. The button at the top of the chat
 switches between them or starts a new one.
 
+## What an app is made of
+
+An app can be a single page or a small web project of many files: scripts, stylesheets, images,
+fonts, 3D models, sounds or video. It can use any library or style, so a React app or a three.js game
+works. The driver writes text files itself, and can turn a file from the conversation into a file of the
+app: a library it downloaded, the output of a build it ran with its shell, an image it generated or a
+file you uploaded. Vizier does not download or build anything for it.
+
+The files belong to a version, so running an earlier version also brings back its files.
+
 ## Versions and locking
 
-Each change your driver makes is saved as a **version** and checked in your open app. The history
+The driver gathers a change step by step and then saves it, so several files and the page change
+together. Each save is a **version** and is checked in your open app. The history
 button in the header lists the versions, and you can run an earlier one. Running an earlier version
 never changes your data: an old page that no longer fits the tables shows its errors, and you can ask
 the driver to fix them.
@@ -114,7 +125,7 @@ arranged it in.
 
 ## Remove an app
 
-**Remove** in the app's menu deletes the app with its versions, data, files and schedules,
+**Remove** in the app's menu deletes the app with its versions and their files, data, kept files and schedules,
 after a confirmation. It cannot be undone, so download the database first if you want to keep it. The
 app's conversations stay as ordinary conversations of their agents.
 
@@ -123,13 +134,14 @@ app's conversations stay as ordinary conversations of their agents.
 | What | Limit |
 |---|---|
 | Name | 60 characters |
-| Page | 1 MiB |
 | Database | 256 MiB, one value or row up to 8 MiB |
 | One file / all files of an app | 25 MiB / 256 MiB |
 | Functions / schedules / page tools | 64 / 16 / 32 |
 | A query from the page | 2 seconds, 5,000 rows, 4 MiB |
 | Function calls from the page | 30 a minute |
 | Messages sent by the page | 20 a minute, within 10 seconds of your press, up to 4,000 characters and 10 files |
+
+The page and the files of a version have no size or count limit.
 
 ## What apps do not do yet
 

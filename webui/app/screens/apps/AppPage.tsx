@@ -4,6 +4,7 @@
 import { useMemo } from 'react'
 import { appChannel, appFileContent, appFiles, type AppDetail } from '../../api/endpoints/apps'
 import { useApps } from '../../stores/apps'
+import { useNotifications } from '../../stores/notifications'
 import { useTurns } from '../../stores/turns'
 import { PausedPage, usePaused } from '../chat/client/PausedPage'
 import { SandboxedPage } from '../chat/client/SandboxedPage'
@@ -23,11 +24,14 @@ export function AppPage({ app, topicId }: { app: AppDetail; topicId: string }) {
     const [paused, run] = usePaused(app.id, version)
     const state = useApps((s) => s.pageStates[app.id]?.state)
     const host = useMemo(() => appHost(app.id), [app.id])
+    // A restart voids the frame's ticket, and with it the page's files: a reopened stream
+    // mounts the frame again with a new one.
+    const reopened = useNotifications((s) => Math.max(0, s.streamOpens - 1))
 
     if (paused) return <PausedPage onRun={run} />
     return (
         <SandboxedPage
-            key={`${app.id}:${version}`}
+            key={`${app.id}:${version}:${reopened}`}
             fill
             app={host}
             agentId={agentId}

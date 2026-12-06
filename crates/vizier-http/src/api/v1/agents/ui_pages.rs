@@ -4,7 +4,7 @@
 use axum::{
     Extension, Router,
     extract::{Path, State},
-    http::header,
+    http::{HeaderMap, header},
     response::{IntoResponse, Response},
     routing::get,
 };
@@ -151,7 +151,11 @@ pub async fn get_ui_frame_ticket(
         (status = 404, description = "Ticket forged, expired, or the version is gone", body = APIResponse<String>)
     )
 )]
-pub async fn ui_frame(Path(ticket): Path<String>, State(state): State<HTTPState>) -> Response {
+pub async fn ui_frame(
+    Path(ticket): Path<String>,
+    State(state): State<HTTPState>,
+    headers: HeaderMap,
+) -> Response {
     let frame = match ui_pages::frame(&services(&state), &ticket).await {
         Ok(frame) => frame,
         Err(e) => return fail::<String>(e).into_response(),
@@ -160,14 +164,84 @@ pub async fn ui_frame(Path(ticket): Path<String>, State(state): State<HTTPState>
     let kit = crate::webui::kit_text("manifest.json")
         .and_then(|text| serde_json::from_str(&text).ok())
         .map(|manifest| crate::ui_frame::Kit { manifest, read: &read });
+    let policy = if frame.assets {
+        crate::ui_frame::app_frame_csp(&frame_prefix(&headers, &ticket))
+    } else {
+        crate::ui_frame::FRAME_CSP.to_string()
+    };
     (
         [
-            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-            (header::CACHE_CONTROL, "no-store"),
-            (header::CONTENT_SECURITY_POLICY, crate::ui_frame::FRAME_CSP),
-            (header::REFERRER_POLICY, "no-referrer"),
+            (header::CONTENT_TYPE, "text/html; charset=utf-8".to_string()),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+            (header::CONTENT_SECURITY_POLICY, policy),
+            (header::REFERRER_POLICY, "no-referrer".to_string()),
         ],
         crate::ui_frame::document(&frame.html, kit.as_ref(), &frame.boot),
     )
         .into_response()
+}
+
+/// The folder a frame's document is served from, as the frame sees it: what the desktop scheme
+/// says it is (`X-Vizier-Frame-Base`), else this server's address of the ticket's folder. Plain
+/// `http` also matches `https` in a policy, so a proxy in front changes nothing.
+fn frame_prefix(headers: &HeaderMap, ticket: &str) -> String {
+    let given = headers
+        .get("x-vizier-frame-base")
+        .and_then(|value| value.to_str().ok())
+        .filter(|base| crate::ui_frame::valid_frame_prefix(base));
+    if let Some(base) = given {
+        return base.to_string();
+    }
+    let host = headers
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("localhost");
+    let built = format!("http://{host}/api/v1/ui-frames/{ticket}/");
+    if crate::ui_frame::valid_frame_prefix(&built) {
+        built
+    } else {
+        format!("http://localhost/api/v1/ui-frames/{ticket}/")
+    }
+}
+
+/// A file of an app's frame, beside its document: public, because the ticket is the proof. The
+/// frame's origin is opaque, so the file is offered to any origin; it is one file of one saved
+/// version, reached only through its ticket.
+#[utoipa::path(
+    get,
+    path = "/ui-frames/{ticket}/{path}",
+    params(
+        ("ticket" = String, Path, description = "A ticket from the app's frame-ticket route"),
+        ("path" = String, Path, description = "The file's path in the app, e.g. src/main.js")
+    ),
+    responses(
+        (status = 200, description = "The file, with its media type"),
+        (status = 206, description = "The requested byte range of the file"),
+        (status = 404, description = "Ticket forged or of another kind, the version is gone, or no such file", body = APIResponse<String>),
+        (status = 416, description = "The range cannot be satisfied")
+    )
+)]
+pub async fn ui_frame_asset(
+    Path((ticket, path)): Path<(String, String)>,
+    State(state): State<HTTPState>,
+    headers: HeaderMap,
+) -> Response {
+    let asset = match ui_pages::frame_asset(&services(&state), &ticket, &path).await {
+        Ok(asset) => asset,
+        Err(e) => return fail::<String>(e).into_response(),
+    };
+    let range = headers.get(header::RANGE).and_then(|value| value.to_str().ok());
+    let sent = [
+        (header::CONTENT_TYPE, asset.media_type.clone()),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_string()),
+        (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*".to_string()),
+        (header::HeaderName::from_static("cross-origin-resource-policy"), "cross-origin".to_string()),
+        // A ticket names one saved version, whose files never change.
+        (header::CACHE_CONTROL, "private, max-age=31536000, immutable".to_string()),
+        (header::REFERRER_POLICY, "no-referrer".to_string()),
+    ];
+    match crate::api::v1::range::blob_response(&asset.blob, range, &sent).await {
+        Some(response) => response,
+        None => fail::<String>(ServiceError::NotFound("file not found".into())).into_response(),
+    }
 }

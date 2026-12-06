@@ -76,6 +76,24 @@ pub struct NewAppVersion {
     pub manifest: String,
     pub base_version: Option<u32>,
     pub origin: String,
+    /// The version saves the driver's staged change, which goes with it. Any other version
+    /// leaves the staged change, so its save is later refused as stale.
+    pub from_staged: bool,
+}
+
+/// An app's one change the driver has staged and not saved yet.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct StagedRecord {
+    pub app_id: String,
+    /// The latest version when staging began; 0 for a draft.
+    pub base_version: u32,
+    /// The staged page's blob; `None` only for a draft with no page staged.
+    pub page_sha256: Option<String>,
+    /// The manifest as it would be saved, as JSON.
+    pub manifest: String,
+    /// The name, icon and description staged, as JSON.
+    pub details: String,
+    pub updated_at: i64,
 }
 
 /// The app's own details a change may set; `None` leaves one as it is.
@@ -245,7 +263,7 @@ pub trait AppStorage {
     async fn set_app_sizes(&self, app_id: &str, db_bytes: u64, files_bytes: u64) -> Result<()>;
 
     /// Save the version after the latest one and make it current, only while the latest is still
-    /// `expected_latest`. With `refuse_if_locked`, a locked app is refused: the check is in the
+    /// `expected_latest`, dropping the staged change when the version saves it. With `refuse_if_locked`, a locked app is refused: the check is in the
     /// save's own transaction, so a lock taken during a turn holds.
     async fn add_app_version(
         &self,
@@ -256,6 +274,11 @@ pub trait AppStorage {
         refuse_if_locked: bool,
     ) -> Result<AppVersionOutcome>;
     async fn get_app_version(&self, app_id: &str, version: u32) -> Result<Option<AppVersionRecord>>;
+    async fn get_staged(&self, app_id: &str) -> Result<Option<StagedRecord>>;
+    /// Replace the app's staged change.
+    async fn put_staged(&self, record: &StagedRecord) -> Result<()>;
+    /// Drop the app's staged change; whether there was one.
+    async fn clear_staged(&self, app_id: &str) -> Result<bool>;
     /// Versions newest first, below `before` when given.
     async fn list_app_versions(
         &self,
@@ -371,6 +394,18 @@ impl AppStorage for VizierStorage {
 
     async fn get_app_version(&self, app_id: &str, version: u32) -> Result<Option<AppVersionRecord>> {
         self.0.get_app_version(app_id, version).await
+    }
+
+    async fn get_staged(&self, app_id: &str) -> Result<Option<StagedRecord>> {
+        self.0.get_staged(app_id).await
+    }
+
+    async fn put_staged(&self, record: &StagedRecord) -> Result<()> {
+        self.0.put_staged(record).await
+    }
+
+    async fn clear_staged(&self, app_id: &str) -> Result<bool> {
+        self.0.clear_staged(app_id).await
     }
 
     async fn list_app_versions(

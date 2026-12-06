@@ -333,9 +333,12 @@ async fn update_install(app: AppHandle, shell: State<'_, Shell>) -> Result<(), S
 // ---------------------------------------------------------------- the vizier-asset:// scheme
 
 fn asset_response(status: u16, headers: Vec<(String, String)>, body: Vec<u8>) -> tauri::http::Response<Cow<'static, [u8]>> {
-    let mut builder = tauri::http::Response::builder()
-        .status(status)
-        .header("access-control-allow-origin", "*");
+    let mut builder = tauri::http::Response::builder().status(status);
+    // Only when the engine sent none: a second value reads as `*, *`, which fails every CORS
+    // check, so an app frame's module scripts would not load.
+    if !headers.iter().any(|(name, _)| name.eq_ignore_ascii_case("access-control-allow-origin")) {
+        builder = builder.header("access-control-allow-origin", "*");
+    }
     for (name, value) in headers {
         builder = builder.header(name, value);
     }
@@ -371,6 +374,22 @@ pub fn run() {
                 Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
                 Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
             };
+            responder.respond(response);
+        });
+    });
+
+    // An app's frame and its files, each frame under a folder of its own ticket.
+    builder = builder.register_asynchronous_uri_scheme_protocol("vizier-app", |ctx, request, responder| {
+        let app = ctx.app_handle().clone();
+        tauri::async_runtime::spawn(async move {
+            let shell = app.state::<Shell>();
+            let path = request.uri().path().to_string();
+            let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
+            let response =
+                match ipc::app_frame(&shell.engine, request.method().as_str(), &path, range.as_deref()).await {
+                    Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
+                    Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
+                };
             responder.respond(response);
         });
     });
@@ -544,6 +563,21 @@ mod caption_tests {
     fn refuses_anything_else() {
         for bad in ["", "#fff", "070708", "#07070g", "#0707080", "red", "#é70708"] {
             assert_eq!(colorref(bad), None, "{bad}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::asset_response;
+
+    #[test]
+    fn a_reply_allows_any_origin_exactly_once() {
+        let forwarded = vec![("access-control-allow-origin".to_string(), "*".to_string())];
+        for headers in [forwarded, vec![]] {
+            let response = asset_response(200, headers, vec![]);
+            let values: Vec<_> = response.headers().get_all("access-control-allow-origin").iter().collect();
+            assert_eq!(values, ["*"]);
         }
     }
 }

@@ -2667,8 +2667,10 @@ mod apps {
 
     fn first_version() -> String {
         format!(
-            "print(app_edit(base_version=0, page={PAGE:?}, name='Habits', icon='square-check', \
-             manifest={{'migrations': {{'append': [{HABIT:?}]}}}}))"
+            "app_write(path='index.html', content={PAGE:?})\n\
+             app_details(name='Habits', icon='square-check')\n\
+             app_migrate(sql={HABIT:?})\n\
+             print(app_save())"
         )
     }
 
@@ -2687,12 +2689,14 @@ mod apps {
         assert!(context.contains("## App state"), "{context}");
         assert!(context.contains("draft: no version yet"), "{context}");
         let listed = list_category(&runtime, &session, "apps").await;
-        for name in ["app_edit", "app_read", "app_query", "app_functions"] {
+        for name in ["app_write", "app_patch", "app_save", "app_discard", "app_read", "app_query", "app_functions"] {
             assert!(listed.contains(name), "{name} in {listed}");
         }
 
         // A first version needs a page; the person has named the app already.
-        let bare = script_in(&runtime, &session, "print(app_edit(base_version=0))").await;
+        let empty = script_in(&runtime, &session, "print(app_save())").await;
+        assert!(empty.contains("nothing_staged"), "{empty}");
+        let bare = script_in(&runtime, &session, "app_details(name='Habits')\nprint(app_save())").await;
         assert!(bare.contains("invalid") && bare.contains("page_required"), "{bare}");
 
         let saved = script_in(&runtime, &session, &first_version()).await;
@@ -2726,20 +2730,47 @@ mod apps {
             }
         };
 
-        let edit = "print(app_edit(base_version=1, edits=[{'find': 'Habits</h1>', 'replace': 'My habits</h1>'}]))";
+        let edit = "app_patch(path='index.html', edits=[{'find': 'Habits</h1>', 'replace': 'My habits</h1>'}])\nprint(app_save())";
         let saved = script_in(&runtime, &session, edit).await;
         assert!(saved.contains("unverified"), "no tab checked it: {saved}");
         assert_eq!(version(&runtime).await, (2, 2), "{saved}");
-        let stale = script_in(&runtime, &session, edit).await;
-        assert!(stale.contains("stale_base"), "{stale}");
 
-        let append = "print(app_edit(base_version=2, manifest={'migrations': {'append': ['ALTER TABLE habit ADD COLUMN optional_sunday INTEGER NOT NULL DEFAULT 0']}}))";
+        // The app moves on while a change is staged: the save is stale and the staging kept.
+        let staged = script_in(&runtime, &session, "print(app_patch(path='index.html', edits=[{'find': 'Add', 'replace': 'New'}]))").await;
+        assert!(staged.contains("'status': 'staged'") && staged.contains("'base_version': 2"), "{staged}");
+        let apps = apps_of(&runtime);
+        let stored = runtime.deps().storage.get_app(&app.id).await.unwrap().unwrap();
+        let moved = apps
+            .save(
+                &app.id,
+                vizier_core::apps::Change {
+                    expected_latest: 2,
+                    page: apps.page(&app.id, 2).await.unwrap().unwrap(),
+                    manifest: apps.manifest(&stored, 2).await.unwrap().unwrap(),
+                    details: Default::default(),
+                    origin: "page:elsewhere".into(),
+                    refuse_if_locked: false,
+                    from_staged: false,
+                },
+            )
+            .await
+            .unwrap();
+        assert!(matches!(moved, vizier_core::apps::Saved::Added { version: 3, .. }), "{moved:?}");
+        let stale = script_in(&runtime, &session, "print(app_save())").await;
+        assert!(stale.contains("stale_base") && stale.contains("'latest': 3"), "{stale}");
+        let kept = script_in(&runtime, &session, "print(app_read(part='staged')['status'], app_discard()['status'])").await;
+        assert!(kept.contains("ok discarded"), "{kept}");
+        assert_eq!(version(&runtime).await, (3, 3));
+
+        let append = "app_migrate(sql='ALTER TABLE habit ADD COLUMN optional_sunday INTEGER NOT NULL DEFAULT 0')\nprint(app_save())";
         let appended = script_in(&runtime, &session, append).await;
-        assert_eq!(version(&runtime).await, (3, 3), "{appended}");
-        let failing = "print(app_edit(base_version=3, manifest={'migrations': {'append': ['CREATE TABLE habit (x)']}}))";
+        assert_eq!(version(&runtime).await, (4, 4), "{appended}");
+        let failing = "app_migrate(sql='CREATE TABLE habit (x)')\nprint(app_save())";
         let failed = script_in(&runtime, &session, failing).await;
         assert!(failed.contains("migration_failed"), "{failed}");
-        assert_eq!(version(&runtime).await, (3, 3));
+        assert_eq!(version(&runtime).await, (4, 4));
+        let dropped = script_in(&runtime, &session, "print(app_discard()['status'])").await;
+        assert!(dropped.contains("discarded"), "a failed save keeps the staging: {dropped}");
 
         // Rolling back keeps the data and the column.
         assert!(apps_of(&runtime).run_version(&app.id, 1).await.unwrap());
@@ -2753,32 +2784,25 @@ mod apps {
         // A change made after the roll back still builds on the latest version.
         let latest = script_in(&runtime, &session, "print(app_read(part='page')['page'])").await;
         assert!(latest.contains("My habits"), "reading defaults to the latest: {latest}");
-        let behind = script_in(
-            &runtime,
-            &session,
-            "print(app_edit(base_version=1, edits=[{'find': 'Add', 'replace': 'New'}]))",
-        )
-        .await;
-        assert!(behind.contains("stale_base"), "{behind}");
         let after = script_in(
             &runtime,
             &session,
-            "print(app_edit(base_version=3, edits=[{'find': 'Add', 'replace': 'New'}]))",
+            "app_patch(path='index.html', edits=[{'find': 'Add', 'replace': 'New'}])\nprint(app_save())",
         )
         .await;
-        assert_eq!(version(&runtime).await, (4, 4), "{after}");
-        let page = apps_of(&runtime).page(&app.id, 4).await.unwrap().unwrap();
+        assert_eq!(version(&runtime).await, (5, 5), "{after}");
+        let page = apps_of(&runtime).page(&app.id, 5).await.unwrap().unwrap();
         assert!(page.contains("My habits</h1>") && page.contains(">New</button>"), "{page}");
 
-        let read = script_in(&runtime, &session, "print(app_read(version=3, diff_from=1)['diff'])").await;
+        let read = script_in(&runtime, &session, "print(app_read(version=4, diff_from=1)['diff'])").await;
         assert!(read.contains("My habits") && read.contains("optional_sunday"), "{read}");
         let guide = chat(
             runtime.transport(),
             &session,
-            r#"{"tool":"describe_tool_function","arguments":{"name":"app_edit"}}"#,
+            r#"{"tool":"describe_tool_function","arguments":{"name":"app_save"}}"#,
         )
         .await;
-        assert!(guide.contains("# app_edit guide"), "{guide}");
+        assert!(guide.contains("# app_save guide"), "{guide}");
 
         // The kit's element guides are offered; drawing a page in the reply is not.
         let ui = list_category(&runtime, &session, "ui").await;
@@ -2882,8 +2906,8 @@ mod apps {
         runtime.shutdown().await.unwrap();
     }
 
-    /// quickstart §3d: a locked app offers no `app_edit`, keeps everything else, and refuses a
-    /// save from a turn that began before the lock.
+    /// A locked app offers no staging tools and no `app_save`, keeps everything
+    /// else, and refuses staging from a turn that began before the lock.
     #[tokio::test(flavor = "multi_thread")]
     async fn apps_lock() {
         let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
@@ -2892,7 +2916,7 @@ mod apps {
         script_in(&runtime, &session, &first_version()).await;
 
         // Locked while a turn that started unlocked is still working.
-        let late = "shell_exec(commands='sleep 3')\nprint(app_edit(base_version=1, edits=[{'find': 'Add', 'replace': 'New'}]))";
+        let late = "shell_exec(commands='sleep 3')\nprint(app_patch(path='index.html', edits=[{'find': 'Add', 'replace': 'New'}]))";
         let running = {
             let transport = runtime.transport().clone();
             let session = session.clone();
@@ -2906,10 +2930,14 @@ mod apps {
         assert_eq!(stored.latest_version, 1);
 
         let listed = list_category(&runtime, &session, "apps").await;
-        assert!(!listed.contains("app_edit") && listed.contains("app_read"), "{listed}");
+        let named = |name: &str| listed.contains(&format!("\"name\":\"{name}\""));
+        for gone in ["app_write", "app_patch", "app_manifest", "app_save"] {
+            assert!(!named(gone), "{gone} in {listed}");
+        }
+        assert!(named("app_read") && named("app_discard"), "{listed}");
         let context = chat(runtime.transport(), &session, "context").await;
         assert!(context.contains("## App state") && context.contains("locked:"), "{context}");
-        let absent = script_in(&runtime, &session, "app_edit(base_version=1, name='x')").await;
+        let absent = script_in(&runtime, &session, "app_save()").await;
         assert!(absent.contains("NameError"), "{absent}");
         let works = script_in(
             &runtime,
@@ -2920,6 +2948,266 @@ mod apps {
         assert!(works.contains("read ok [[1]]"), "{works}");
 
         runtime.shutdown().await.unwrap();
+    }
+
+    /// An app of several files, read and patched one file at a time;
+    /// a version shares the bytes of every file it does not change.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_files() {
+        let Some((_dummyplug, runtime, _dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        let build = "app_write(path='index.html', content='<h1>Answer</h1><script type=module src=\"src/main.js\"></script>')\n\
+             app_write(path='src/main.js', content='import { answer } from \"../lib/answer.js\";\\ndocument.title = answer;')\n\
+             app_write(path='lib/answer.js', content='export const answer = 42;')\n\
+             print(app_save())";
+        let saved = script_in(&runtime, &session, build).await;
+        assert!(saved.contains("'status': 'saved'"), "{saved}");
+        assert!(saved.contains("'added': ['index.html', 'lib/answer.js', 'src/main.js']"), "{saved}");
+
+        let one = script_in(&runtime, &session, "r = app_read(path='lib/answer.js')\nprint(r['media_type'], r['size'], r['content'])").await;
+        assert!(one.contains("text/javascript; charset=utf-8 25 export const answer = 42;"), "{one}");
+        let listed = script_in(&runtime, &session, "print([f['path'] for f in app_read(part='files')['files']])").await;
+        assert!(listed.contains("['index.html', 'lib/answer.js', 'src/main.js']"), "{listed}");
+        let all = script_in(&runtime, &session, "a = app_read()\nprint('count', a['files_count'], 'assets' in a['manifest'])").await;
+        assert!(all.contains("count 3 False"), "{all}");
+        let missing = script_in(&runtime, &session, "print(app_read(path='src/nope.js')['status'])").await;
+        assert!(missing.contains("not_found"), "{missing}");
+
+        let patched = script_in(
+            &runtime,
+            &session,
+            "app_patch(path='lib/answer.js', edits=[{'find': '42', 'replace': '43'}])\nprint(app_save()['files'])",
+        )
+        .await;
+        assert!(patched.contains("'changed': ['lib/answer.js']"), "{patched}");
+        let shas = |version: u32| {
+            let storage = runtime.deps().storage.clone();
+            let id = app.id.clone();
+            async move {
+                let record = storage.get_app_version(&id, version).await.unwrap().unwrap();
+                let manifest: serde_json::Value = serde_json::from_str(&record.manifest).unwrap();
+                manifest["assets"]
+                    .as_object()
+                    .unwrap()
+                    .iter()
+                    .map(|(path, file)| (path.clone(), file["sha256"].as_str().unwrap().to_string()))
+                    .collect::<std::collections::BTreeMap<_, _>>()
+            }
+        };
+        let (first, second) = (shas(1).await, shas(2).await);
+        assert_eq!(first["src/main.js"], second["src/main.js"], "an unchanged file keeps its bytes");
+        assert_ne!(first["lib/answer.js"], second["lib/answer.js"]);
+        let distinct: std::collections::BTreeSet<_> = first.values().chain(second.values()).collect();
+        assert_eq!(distinct.len(), 3, "three blobs for two versions of two files");
+
+        let changed = script_in(&runtime, &session, "d = app_read(diff_from=1)\nprint(d['files_changed'])").await;
+        assert!(changed.contains("'changed': ['lib/answer.js']"), "{changed}");
+        let diff = script_in(&runtime, &session, "print(app_read(diff_from=1, path='lib/answer.js')['diff'])").await;
+        assert!(diff.contains("-export const answer = 42;") && diff.contains("+export const answer = 43;"), "{diff}");
+        let context = chat(runtime.transport(), &session, "context").await;
+        assert!(context.contains("files: index.html and 2 more"), "{context}");
+
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// Session files of any kind become files of the app, copied when
+    /// they are staged, and the app needs nothing of the tools that made them.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_promote() {
+        use vizier_core::storage::session_file::SessionFileStorage;
+        let Some((_dummyplug, runtime, dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/app-assets");
+        let apps = apps_of(&runtime);
+        for name in ["dot.png", "data.bin", "tone.wav", "add.wasm", "lib.js"] {
+            let bytes = std::fs::read(fixtures.join(name)).unwrap();
+            apps.add_upload(&session, name, bytes).await.unwrap();
+        }
+        let promote = "app_write(path='index.html', content='<img src=\"img/dot.png\">')\n\
+             app_promote(path='img/dot.png', file='dot.png')\n\
+             app_promote(path='data/data.bin', file='data.bin')\n\
+             app_promote(path='audio/tone.wav', file='tone.wav')\n\
+             print(app_promote(path='wasm/add.wasm', file='add.wasm'))";
+        let staged = script_in(&runtime, &session, promote).await;
+        assert!(staged.contains("'status': 'staged'"), "{staged}");
+
+        // Bytes are copied when staged: the session file may go before the save.
+        let lib = script_in(&runtime, &session, "print(app_promote(path='lib/lib.js', file='lib.js')['status'])").await;
+        assert!(lib.contains("staged"), "{lib}");
+        runtime.deps().storage.delete_session_file(&session, "lib.js").await.unwrap();
+        let saved = script_in(&runtime, &session, "print(app_save()['status'])").await;
+        assert!(saved.contains("saved"), "{saved}");
+
+        let types = script_in(
+            &runtime,
+            &session,
+            "print([(p, app_read(path=p)['media_type']) for p in ['img/dot.png', 'data/data.bin', 'audio/tone.wav', 'wasm/add.wasm', 'lib/lib.js']])",
+        )
+        .await;
+        for expected in [
+            "('img/dot.png', 'image/png')",
+            "('data/data.bin', 'application/octet-stream')",
+            "('audio/tone.wav', 'audio/wav')",
+            "('wasm/add.wasm', 'application/wasm')",
+            "('lib/lib.js', 'text/javascript; charset=utf-8')",
+        ] {
+            assert!(types.contains(expected), "{expected} in {types}");
+        }
+        let binary = script_in(&runtime, &session, "r = app_read(path='wasm/add.wasm')\nprint('content' in r, r['size'])").await;
+        let wasm_size = std::fs::metadata(fixtures.join("add.wasm")).unwrap().len();
+        assert!(binary.contains(&format!("False {wasm_size}")), "{binary}");
+
+        // Deleting a session file after the save leaves the app's copy.
+        runtime.deps().storage.delete_session_file(&session, "tone.wav").await.unwrap();
+        let kept = script_in(&runtime, &session, "print(app_read(path='audio/tone.wav')['status'])").await;
+        assert!(kept.contains("ok"), "{kept}");
+
+        let refused = script_in(&runtime, &session, "print(app_promote(path='x.js', file='nope.js')['problems'])").await;
+        assert!(refused.contains("session_file_not_found"), "{refused}");
+        let png = script_in(&runtime, &session, "print(app_patch(path='img/dot.png', edits=[{'find': 'a', 'replace': 'b'}])['problems'])").await;
+        assert!(png.contains("file_not_text"), "{png}");
+
+        // A file built on disk comes in as a session file, then into the app.
+        let built = dir.path().join("dist-app.js");
+        std::fs::write(&built, "export const built = true;").unwrap();
+        let load = format!(
+            "load_path_as_session_file(path={:?})\nprint(app_promote(path='dist/app.js', file='dist-app.js')['status'], app_save()['status'])",
+            built.to_string_lossy()
+        );
+        let loaded = script_in(&runtime, &session, &load).await;
+        assert!(loaded.contains("staged saved"), "{loaded}");
+
+        // The tools that made the files are not the app's requirements.
+        assert!(apps.set_driver(&app.id, Some("scout")).await.unwrap());
+        let scout = app_session("scout", &app.id, &app.last_topic);
+        let context = chat(runtime.transport(), &scout, "context").await;
+        assert!(context.contains("## App state") && !context.contains("missing:"), "{context}");
+
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// Staging changes nothing until one save makes one version;
+    /// what is staged is shared, kept across a restart and a driver switch, and kept by every
+    /// refused save.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn apps_staged() {
+        let Some((dummyplug, runtime, dir, ana)) = harness().await else { return };
+        let app = draft(&runtime, &ana).await;
+        let session = app_session("plug", &app.id, &app.last_topic);
+        script_in(&runtime, &session, &first_version()).await;
+        let latest = |runtime: &VizierRuntime| {
+            let storage = runtime.deps().storage.clone();
+            let id = app.id.clone();
+            async move { storage.get_app(&id).await.unwrap().unwrap().latest_version }
+        };
+        let extra_table = "print('extra', app_query(sql=\"select count(*) from sqlite_master where name='extra'\")['rows'])";
+
+        // Staging moves nothing: no version, no table.
+        let staged = script_in(
+            &runtime,
+            &session,
+            "app_patch(path='index.html', edits=[{'find': 'Add', 'replace': 'New'}])\n\
+             print(app_migrate(sql='CREATE TABLE extra (x)'))",
+        )
+        .await;
+        assert!(staged.contains("'status': 'staged'") && staged.contains("'migrations': 1"), "{staged}");
+        assert_eq!(latest(&runtime).await, 1);
+        assert!(script_in(&runtime, &session, extra_table).await.contains("extra [[0]]"));
+
+        // Reads show the staged change unless a version is asked for.
+        let reads = script_in(
+            &runtime,
+            &session,
+            "a = app_read(part='page'); b = app_read(version=1, part='page')\n\
+             print('staged', a['staged'], 'New' in a['page'], b['staged'], 'New' in b['page'])",
+        )
+        .await;
+        assert!(reads.contains("staged True True False False"), "{reads}");
+        let summary = script_in(&runtime, &session, "print(app_read(part='staged'))").await;
+        assert!(summary.contains("'base_version': 1") && summary.contains("'changed': ['index.html']"), "{summary}");
+        let context = chat(runtime.transport(), &session, "context").await;
+        assert!(context.contains("staged on v1:") && context.contains("Nothing is saved until app_save"), "{context}");
+
+        // Another conversation of the app sees the same staged change.
+        let other = app_session("plug", &app.id, "other00001");
+        let shared = script_in(&runtime, &other, "print(app_read(part='staged')['base_version'])").await;
+        assert!(shared.contains('1'), "{shared}");
+
+        // One save, one version, the migration run.
+        let saved = script_in(&runtime, &session, "print(app_save())").await;
+        assert!(saved.contains("'status': 'saved'") && saved.contains("'migrations_applied': [2]"), "{saved}");
+        assert!(saved.contains("'changed': ['index.html']"), "{saved}");
+        assert_eq!(latest(&runtime).await, 2);
+        assert!(script_in(&runtime, &session, extra_table).await.contains("extra [[1]]"));
+        let again = script_in(&runtime, &session, "print(app_save()['status'])").await;
+        assert!(again.contains("nothing_staged"), "{again}");
+
+        // A problem across items waits for the save, which refuses it and keeps the staging.
+        let ghost = script_in(&runtime, &session, "print(app_manifest(page_callable={'add': ['ghost']})['status'])").await;
+        assert!(ghost.contains("staged"), "{ghost}");
+        let invalid = script_in(&runtime, &session, "print(app_save())").await;
+        assert!(invalid.contains("invalid") && invalid.contains("unknown_function"), "{invalid}");
+        let kept = script_in(&runtime, &session, "print(app_read(part='staged')['status'])").await;
+        assert!(kept.contains("ok"), "{kept}");
+        // A problem of the step itself is refused at once and leaves the staging as it was.
+        let refused = script_in(
+            &runtime,
+            &session,
+            "print(app_manifest(schedules={'upsert': [{'name': 'bad', 'cron': 'nope', 'ask': 'x'}]})['status'])",
+        )
+        .await;
+        assert!(refused.contains("invalid"), "{refused}");
+        let unchanged = script_in(&runtime, &session, "print(app_read(part='staged')['staged']['manifest'])").await;
+        assert!(unchanged.contains("['page_callable']"), "{unchanged}");
+        let path = script_in(&runtime, &session, "print(app_write(path='../x.js', content='')['problems'])").await;
+        assert!(path.contains("file_path_invalid"), "{path}");
+        let html = script_in(&runtime, &session, "print(app_write(path='about.html', content='x')['problems'])").await;
+        assert!(html.contains("file_html"), "{html}");
+        let page = script_in(&runtime, &session, "print(app_remove(path='index.html')['problems'])").await;
+        assert!(page.contains("page_required"), "{page}");
+
+        // The staged change outlives the runtime.
+        runtime.shutdown().await.unwrap();
+        let runtime = VizierRuntime::start(RuntimeOptions {
+            config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+            apps: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let restarted = script_in(&runtime, &session, "print(app_read(part='staged')['base_version'])").await;
+        assert!(restarted.contains('2'), "{restarted}");
+
+        // And a driver switch: the new driver saves it.
+        let fix = "print(app_manifest(page_callable={'remove': ['ghost']})['status'])";
+        assert!(apps_of(&runtime).set_driver(&app.id, Some("scout")).await.unwrap());
+        let scout = app_session("scout", &app.id, &app.last_topic);
+        assert!(script_in(&runtime, &scout, fix).await.contains("staged"));
+        script_in(&runtime, &scout, "app_details(description='Daily habits')").await;
+        let switched = script_in(&runtime, &scout, "print(app_save())").await;
+        assert!(switched.contains("'status': 'saved'") && switched.contains("'version': 3"), "{switched}");
+        let stored = runtime.deps().storage.get_app(&app.id).await.unwrap().unwrap();
+        assert_eq!(stored.description, "Daily habits");
+        let version = runtime.deps().storage.get_app_version(&app.id, 3).await.unwrap().unwrap();
+        assert!(version.origin.starts_with("driver:"), "{}", version.origin);
+
+        // A locked app keeps what is staged for reading and discarding only.
+        script_in(&runtime, &scout, "app_details(icon='list')").await;
+        apps_of(&runtime).set_lock(&app.id, true).await.unwrap();
+        let locked = script_in(&runtime, &scout, "app_save()").await;
+        assert!(locked.contains("NameError"), "{locked}");
+        let read = script_in(&runtime, &scout, "print(app_read(part='staged')['status'], app_discard()['status'])").await;
+        assert!(read.contains("ok discarded"), "{read}");
+
+        // The tool that did everything at once is gone, and says what replaced it.
+        let retired = script_in(&runtime, &scout, "app_edit(base_version=3)").await;
+        assert!(retired.contains("app_edit was split"), "{retired}");
+
+        runtime.shutdown().await.unwrap();
+        drop(dummyplug);
     }
 }
 
@@ -2974,8 +3262,10 @@ async fn apps_functions_and_schedules() {
     );
 
     let build = r#"
-app_edit(base_version=0, name="Tracker", icon="list", page="<p>log</p>", manifest={
-    "migrations": {"append": ["CREATE TABLE log (id INTEGER PRIMARY KEY, what TEXT)"]},
+app_details(name="Tracker", icon="list")
+app_write(path="index.html", content="<p>log</p>")
+app_migrate(sql="CREATE TABLE log (id INTEGER PRIMARY KEY, what TEXT)")
+app_manifest(**{
     "functions": {"upsert": [
         {"name": "stamp", "description": "Write a line.",
          "script": "app_query(sql='INSERT INTO log(what) VALUES (?)', params=['tick'], mode='write')\n'done'"},
@@ -2988,6 +3278,7 @@ app_edit(base_version=0, name="Tracker", icon="list", page="<p>log</p>", manifes
         {"name": "daily", "cron": "* * * * *", "ask": "say hello"},
     ]},
 })
+print(app_save())
 "#;
     let reply = chat(runtime.transport(), &session, &run_python(build, false, None)).await;
     assert!(reply.contains("saved"), "{reply}");

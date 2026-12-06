@@ -99,6 +99,7 @@ async fn a_ticket_opens_a_sandboxed_frame_with_the_runtime() {
     assert_eq!(frame.status, 200, "{}", frame.body);
     let csp = frame.headers["content-security-policy"].to_str().unwrap();
     assert!(csp.contains("sandbox allow-scripts") && csp.contains("connect-src 'none'"), "{csp}");
+    assert!(!csp.contains("ui-frames") && !csp.contains("wasm-unsafe-eval"), "a reply page reaches no folder: {csp}");
     assert_eq!(frame.headers["cache-control"], "no-store");
     assert!(frame.body.contains(&format!("\"pageId\":\"{}\"", page.id)), "boot data");
     assert!(frame.body.contains("\"state\":{\"n\":1}"), "the saved state is in the boot data");

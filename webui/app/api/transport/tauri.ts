@@ -20,6 +20,7 @@ import {
 // WebView2 serves a custom scheme as `http://<scheme>.localhost`; the other webviews as `<scheme>://localhost`.
 // `convertFileSrc` knows which, so the base is asked for rather than written down.
 const assetBase = () => convertFileSrc('', 'vizier-asset').replace(/\/$/, '')
+const appBase = () => convertFileSrc('', 'vizier-app').replace(/\/$/, '')
 const encoder = new TextEncoder()
 
 type ApiResult<T> = { status: number; body: Envelope<T> | null }
@@ -69,6 +70,9 @@ export const tauri: Transport = {
     assetUrl: (path) => `${assetBase()}${API_BASE}${relativeToApi(path)}`,
     // The asset scheme needs no token in the desktop app, so a frame URL is an asset URL.
     frameUrl: (path) => `${assetBase()}${API_BASE}${relativeToApi(path)}`,
+    // An app frame has a scheme of its own, which serves only frame folders, so a page reaches
+    // its own files and nothing else of the API.
+    appFrameUrl: (path) => `${appBase()}${path.replace(/^\/ui-frames/, '')}`,
     saveFile: (path, filename) => invoke('save_file', { path: `${API_BASE}${path}`, filename }),
     saveText: (text, filename) => invoke('save_text', { text, filename }),
     openFile: (path, filename) => invoke('open_file', { path: `${API_BASE}${path}`, filename }),

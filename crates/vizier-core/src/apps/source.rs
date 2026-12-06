@@ -16,10 +16,15 @@ use crate::{
 
 use super::{
     AppTurnContext, functions,
-    tools::{
-        AppEdit, AppFiles, AppFunctions, AppQuery, AppRead, AppSchedules, AppSetBadge, GUIDE,
+    stage_tools::{
+        AppDetailsTool, AppDiscard, AppManifest, AppMigrate, AppPatch, AppPromote, AppRemove, AppSave, AppWrite,
+        GUIDE,
     },
+    tools::{AppFiles, AppFunctions, AppQuery, AppRead, AppSchedules, AppSetBadge},
 };
+
+/// The tools that check a manifest against the names of the driver's other tools.
+const NEEDS_KNOWN: &[&str] = &["app_manifest", "app_migrate", "app_details", "app_save"];
 
 pub struct AppSource;
 
@@ -32,12 +37,23 @@ impl AppSource {
     pub const ID: &'static str = "app";
 }
 
-/// The app tools this turn may use. A locked app, or a context that may not change the app,
-/// has no `app_edit` at all, so it is absent from the catalogue and a script's reach.
+/// The app tools this turn may use. A context that may not change the app has none of the
+/// changing tools, so they are absent from the catalogue and a script's reach; a locked app
+/// keeps only `app_discard`, to drop what was staged before the lock.
 fn offered(app: &AppTurnContext, known: HashSet<String>) -> Vec<Box<dyn VizierToolDyn + Send + Sync>> {
     let mut tools: Vec<Box<dyn VizierToolDyn + Send + Sync>> = vec![Box::new(AppRead)];
     if app.can_edit && !app.app.locked {
-        tools.push(Box::new(AppEdit { known }));
+        tools.push(Box::new(AppWrite));
+        tools.push(Box::new(AppPatch));
+        tools.push(Box::new(AppPromote));
+        tools.push(Box::new(AppRemove));
+        tools.push(Box::new(AppManifest { known: known.clone() }));
+        tools.push(Box::new(AppMigrate { known: known.clone() }));
+        tools.push(Box::new(AppDetailsTool { known: known.clone() }));
+        tools.push(Box::new(AppSave { known }));
+    }
+    if app.can_edit {
+        tools.push(Box::new(AppDiscard));
     }
     tools.push(Box::new(AppQuery));
     tools.push(Box::new(AppFunctions));
@@ -104,7 +120,7 @@ impl TurnToolSource for AppSource {
 
     async fn describe_extra(&self, ctx: &ToolContext, name: &str) -> Option<serde_json::Value> {
         ctx.app.as_ref()?;
-        (name == "app_edit").then(|| serde_json::json!({ "guide": GUIDE }))
+        (name == "app_save").then(|| serde_json::json!({ "guide": GUIDE }))
     }
 
     async fn call(
@@ -121,7 +137,7 @@ impl TurnToolSource for AppSource {
             return functions::call_from_script(function, arguments, ctx, env).await;
         }
         // A saved function may not take the name of a tool the driver has besides the app's own.
-        let known = if name == "app_edit" {
+        let known = if NEEDS_KNOWN.contains(&name) {
             crate::agents::tools::turn_catalogue(env.router, ctx)
                 .await
                 .into_iter()
@@ -131,7 +147,7 @@ impl TurnToolSource for AppSource {
         } else {
             HashSet::new()
         };
-        // The offer is re-checked, so a script cannot reach `app_edit` by knowing its name.
+        // The offer is re-checked, so a script cannot reach a changing tool by knowing its name.
         let Some(tool) = offered(app, known)
             .into_iter()
             .find(|tool| tool.tool_name() == name)

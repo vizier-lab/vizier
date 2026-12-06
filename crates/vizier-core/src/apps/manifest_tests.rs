@@ -128,9 +128,11 @@ fn a_function_cannot_call_an_unknown_tool_or_edit_the_app() {
     let mut manifest = named();
     manifest.functions = vec![function("f", "result = no_such_tool()")];
     assert_eq!(codes(&mut manifest, &[]), vec!["unknown_tool"]);
-    manifest.functions = vec![function("f", "result = app_edit(base_version=1)")];
-    let found = codes(&mut manifest, &[]);
-    assert!(found.contains(&"app_edit_in_function".to_string()), "{found:?}");
+    for change in ["app_save()", "app_write(path='a.js', content='')", "app_discard()"] {
+        manifest.functions = vec![function("f", &format!("result = {change}"))];
+        let found = codes(&mut manifest, &[]);
+        assert!(found.contains(&"app_change_in_function".to_string()), "{change}: {found:?}");
+    }
     manifest.functions = vec![function("f", "result = (")];
     assert_eq!(codes(&mut manifest, &[]), vec!["script_syntax"]);
 }
@@ -221,4 +223,41 @@ fn limits_are_enforced() {
     let mut manifest = named();
     manifest.functions = vec![function("big", &format!("x = '{}'", "a".repeat(MAX_SCRIPT_BYTES)))];
     assert!(codes(&mut manifest, &[]).contains(&"script_too_large".to_string()));
+}
+
+#[test]
+fn a_manifest_from_before_files_has_none() {
+    let old = r#"{"manifest_version":1,"name":"Habits","entry":"page","migrations":[],"functions":[]}"#;
+    let manifest: Manifest = serde_json::from_str(old).unwrap();
+    assert!(manifest.assets.is_empty());
+    assert!(!serde_json::to_string(&manifest).unwrap().contains("assets"));
+}
+
+#[test]
+fn file_paths_are_checked() {
+    let file = || crate::apps::assets::AssetRef {
+        sha256: "0".repeat(64),
+        media_type: "text/javascript".into(),
+        size: 1,
+    };
+    let mut manifest = named();
+    manifest.assets.insert("src/main.js".into(), file());
+    assert!(codes(&mut manifest, &[]).is_empty());
+    for (path, code) in [("../x.js", "file_path_invalid"), ("about.html", "file_html"), ("index.html", "file_path_invalid")] {
+        let mut manifest = named();
+        manifest.assets.insert(path.into(), file());
+        assert!(codes(&mut manifest, &[]).contains(&code.to_string()), "{path}");
+    }
+}
+
+#[test]
+fn files_do_not_count_toward_the_manifest_size() {
+    let mut manifest = named();
+    for i in 0..5000 {
+        manifest.assets.insert(
+            format!("assets/file-{i:05}.js"),
+            crate::apps::assets::AssetRef { sha256: "0".repeat(64), media_type: "text/javascript".into(), size: 1 },
+        );
+    }
+    assert!(!codes(&mut manifest, &[]).contains(&"manifest_too_large".to_string()));
 }

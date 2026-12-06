@@ -9,7 +9,10 @@ use serde_json::{Value, json};
 
 use super::{
     AppTurnContext, Apps, Change, Saved,
+    assets::{PAGE_PATH, is_text},
     database::QueryMode,
+    manifest::Manifest,
+    staged::{Snapshot, files_changed},
     limits::{DRIVER_QUERY, MAX_NAME_CHARS},
     manifest::{Checks, ManifestPatch, validate},
 };
@@ -28,15 +31,12 @@ use crate::{
     },
 };
 
-/// The guide `describe_tool_function("app_edit")` returns.
-pub const GUIDE: &str = include_str!("../../assets/app-kit/GUIDE.md");
-
-fn internal(error: impl std::fmt::Display) -> VizierError {
+pub(super) fn internal(error: impl std::fmt::Display) -> VizierError {
     VizierError(error.to_string())
 }
 
 /// The turn's app and its service.
-fn app_of(ctx: &ToolContext) -> Result<(&AppTurnContext, &Apps), VizierError> {
+pub(super) fn app_of(ctx: &ToolContext) -> Result<(&AppTurnContext, &Apps), VizierError> {
     let app = ctx
         .app
         .as_deref()
@@ -49,273 +49,19 @@ fn app_of(ctx: &ToolContext) -> Result<(&AppTurnContext, &Apps), VizierError> {
 }
 
 /// The app as stored now: it may have changed since the turn began.
-async fn current(apps: &Apps, id: &str) -> Result<AppRecord, VizierError> {
+pub(super) async fn current(apps: &Apps, id: &str) -> Result<AppRecord, VizierError> {
     apps.get(id)
         .await
         .map_err(internal)?
         .ok_or_else(|| VizierError("app_unavailable: the app was removed".into()))
 }
 
-fn refusal(status: &str, problems: Vec<Value>) -> Value {
+pub(super) fn refusal(status: &str, problems: Vec<Value>) -> Value {
     json!({ "status": status, "problems": problems })
 }
 
-fn problem(code: &str, message: impl Into<String>) -> Value {
+pub(super) fn problem(code: &str, message: impl Into<String>) -> Value {
     json!(Problem::new(code, message))
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct AppEditInput {
-    /// The version your change is based on: the latest one (`## App state`), or 0 for a draft.
-    pub base_version: u32,
-    /// Exact find/replace pairs applied in order to the latest page; each `find` must occur
-    /// exactly once where it is applied. Prefer this to a rewrite.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub edits: Option<Vec<Edit>>,
-    /// The whole page. Required for the first version; later only with `rewrite: true`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page: Option<String>,
-    #[serde(default)]
-    pub rewrite: bool,
-    /// Keyed changes to functions, page_callable, schedules, tools, requires and migrations.
-    #[serde(default)]
-    pub manifest: Option<ManifestPatch>,
-    /// A new name for the app, which the person gave it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    /// A new icon name for the app.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub icon: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-}
-
-pub struct AppEdit {
-    /// Every tool name the driver can call besides the app's own.
-    pub known: HashSet<String>,
-}
-
-fn edit_problem(error: EditError, edits: &[Edit]) -> Value {
-    match error {
-        EditError::EmptyFind { index } => {
-            json!(Problem::new("edit_empty", format!("edit {index} has an empty find")).with("edit", index))
-        }
-        EditError::NotFound { index } => json!(
-            Problem::new("edit_not_found", format!("edit {index} matches nothing; app_read the page and copy the text exactly"))
-                .with("edit", index)
-                .with("find_preview", edits[index].find.chars().take(80).collect::<String>())
-        ),
-        EditError::Ambiguous { index, count } => json!(
-            Problem::new("edit_ambiguous", format!("edit {index} matches {count} places; make its find longer"))
-                .with("edit", index)
-                .with("count", count)
-        ),
-    }
-}
-
-impl AppEdit {
-    /// The page of the new version, or why the page part of the change is refused.
-    fn page(&self, input: &AppEditInput, base: Option<String>) -> Result<String, Vec<Value>> {
-        match (base, &input.page, &input.edits) {
-            (_, Some(_), Some(_)) => Err(vec![problem(
-                "page_and_edits",
-                "send edits or a whole page, not both",
-            )]),
-            (None, Some(page), None) => Ok(page.clone()),
-            (None, None, _) => Err(vec![problem(
-                "page_required",
-                "the first version needs the whole page: pass `page`",
-            )]),
-            (Some(_), Some(page), None) if input.rewrite => Ok(page.clone()),
-            (Some(_), Some(_), None) => Err(vec![problem(
-                "rewrite_required",
-                "change the page with `edits`; to replace it whole, also pass rewrite=True",
-            )]),
-            (Some(base), None, Some(edits)) => {
-                if edits.is_empty() || edits.len() > MAX_EDITS {
-                    return Err(vec![problem(
-                        "edit_count",
-                        format!("edits holds 1 to {MAX_EDITS} pairs"),
-                    )]);
-                }
-                apply_edits(&base, edits).map_err(|e| vec![edit_problem(e, edits)])
-            }
-            (Some(base), None, None) => Ok(base),
-        }
-    }
-}
-
-#[async_trait::async_trait]
-impl VizierTool for AppEdit {
-    type Input = AppEditInput;
-    type Output = Value;
-
-    fn name() -> String {
-        "app_edit".into()
-    }
-
-    fn category() -> Option<ToolCategory> {
-        Some(ToolCategory::Apps)
-    }
-
-    fn description(&self) -> String {
-        "Change this app and save it as a new version: its page (exact edits, or a whole page for \
-         the first version), its manifest (functions, schedules, page tools, requirements and \
-         table migrations) and its name, icon and description. Before your first change, call \
-         describe_tool_function(\"app_edit\") and read its guide. The result says whether the open \
-         app ran the new version cleanly; the person's data is kept."
-            .into()
-    }
-
-    async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
-        let (turn, apps) = app_of(ctx)?;
-        let app = current(apps, &turn.app.id).await?;
-        if app.locked {
-            return Ok(json!({ "status": "locked" }));
-        }
-        if input.base_version != app.latest_version {
-            return Ok(json!({
-                "status": "stale_base",
-                "problems": [problem("stale_base", format!(
-                    "the latest version is {}; base your change on it", app.latest_version
-                ))],
-                "current": app.current_version,
-                "latest": app.latest_version,
-            }));
-        }
-        let base_page = if app.is_draft() {
-            None
-        } else {
-            Some(
-                apps.page(&app.id, app.latest_version)
-                    .await
-                    .map_err(internal)?
-                    .ok_or_else(|| VizierError("the latest version's page is missing".into()))?,
-            )
-        };
-        let unchanged_page = input.page.is_none() && input.edits.is_none();
-        if !app.is_draft()
-            && unchanged_page
-            && input.manifest.is_none()
-            && input.name.is_none()
-            && input.icon.is_none()
-            && input.description.is_none()
-        {
-            return Ok(refusal(
-                "invalid",
-                vec![problem("no_change", "nothing to change")],
-            ));
-        }
-        // Collect the page's and the manifest's problems together, so one fix is enough.
-        let page = self.page(&input, base_page);
-        let base = apps
-            .manifest(&app, app.latest_version)
-            .await
-            .map_err(internal)?
-            .ok_or_else(|| VizierError("the latest version is missing".into()))?;
-        let applied = apps.applied_migrations(&app).await.map_err(internal)?;
-        let patch = input.manifest.clone().unwrap_or_default();
-        let mut manifest = base.patched(&patch, &applied);
-        let trimmed = |text: &Option<String>| text.as_ref().map(|t| t.trim().to_string());
-        let name = trimmed(&input.name);
-        let icon = trimmed(&input.icon);
-        let description = trimmed(&input.description);
-        // The app's row holds its name, icon and description, so a rename by the person is
-        // not undone by a version made from an older manifest.
-        manifest.name = name.clone().unwrap_or_else(|| app.name.clone());
-        manifest.icon = icon.clone().or_else(|| app.icon.clone());
-        manifest.description = description.clone().unwrap_or_else(|| app.description.clone());
-        let mut problems: Vec<Value> = validate(
-            &mut manifest,
-            &Checks {
-                known: Some(&self.known),
-                applied: &applied,
-            },
-        )
-        .into_iter()
-        .map(|p| json!(p))
-        .collect();
-        let page = match page {
-            Ok(page) => {
-                if page.trim().is_empty() {
-                    problems.push(problem("page_empty", "the page is empty"));
-                }
-                page
-            }
-            Err(page_problems) => {
-                problems.splice(0..0, page_problems);
-                String::new()
-            }
-        };
-        if page.len() > MAX_VERSION_BYTES {
-            return Ok(refusal(
-                "too_large",
-                vec![problem(
-                    "page_too_large",
-                    format!("the page is {} bytes; the limit is {MAX_VERSION_BYTES}", page.len()),
-                )],
-            ));
-        }
-        if !problems.is_empty() {
-            return Ok(refusal("invalid", problems));
-        }
-        let change = Change {
-            expected_latest: app.latest_version,
-            page,
-            manifest,
-            details: AppDetails {
-                name: name.map(|n| n.chars().take(MAX_NAME_CHARS).collect()),
-                icon,
-                description,
-            },
-            origin: format!("driver:{}", ctx.session.0),
-            refuse_if_locked: true,
-        };
-        let saved = apps.save(&app.id, change).await.map_err(internal)?;
-        let (version, migrations) = match saved {
-            Saved::Added { version, migrations } => (version, migrations),
-            Saved::Stale { current, latest } => {
-                return Ok(json!({
-                    "status": "stale_base",
-                    "problems": [problem("stale_base", "the app changed while you were saving")],
-                    "current": current,
-                    "latest": latest,
-                }));
-            }
-            Saved::Locked => return Ok(json!({ "status": "locked" })),
-            Saved::NotFound => {
-                return Err(VizierError("app_unavailable: the app was removed".into()));
-            }
-            Saved::MigrationFailed(why) => {
-                return Ok(refusal("migration_failed", vec![problem("migration_failed", why)]));
-            }
-            Saved::TooLarge { size, limit } => {
-                return Ok(refusal(
-                    "too_large",
-                    vec![problem("page_too_large", format!("the page is {size} bytes; the limit is {limit}"))],
-                ));
-            }
-        };
-        let verification = verify::verify(apps.transport(), &ctx.session, &app.id, version).await;
-        if let Err(e) = apps
-            .storage()
-            .set_app_verification(&app.id, version, &verification)
-            .await
-        {
-            tracing::warn!(app_id = %app.id, version, "could not save a version's check: {e}");
-        }
-        let mut result = json!({
-            "status": "saved",
-            "version": version,
-            "verification": verification,
-            "migrations_applied": migrations,
-        });
-        if result["verification"]["state"] == "problems" {
-            result["hint"] = json!("The version is saved. Fix the problems with edits based on it.");
-        }
-        Ok(result)
-    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -325,6 +71,10 @@ pub enum ReadPart {
     Manifest,
     Functions,
     Migrations,
+    /// Every file of the app: `index.html` (the page) and the files it loads.
+    Files,
+    /// What app_save would save: the staged change against its base version.
+    Staged,
     #[default]
     All,
 }
@@ -332,7 +82,8 @@ pub enum ReadPart {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AppReadInput {
-    /// The version to read; the latest by default, which is what `app_edit` builds on.
+    /// A saved version to read; by default the staged change, or the latest version when
+    /// nothing is staged.
     #[serde(default)]
     pub version: Option<u32>,
     /// What to return; everything by default.
@@ -341,7 +92,12 @@ pub struct AppReadInput {
     /// One function's definition, by name.
     #[serde(default)]
     pub function: Option<String>,
-    /// Also a unified diff of the page and manifest from this version to `version`.
+    /// One file of the app, by path (`index.html` is the page): its text, or its type and size
+    /// when it is not text. With `diff_from`, that file's diff.
+    #[serde(default)]
+    pub path: Option<String>,
+    /// Also which files changed from this saved version to what is read, and a unified diff of
+    /// the page and manifest (or of `path`).
     #[serde(default)]
     pub diff_from: Option<u32>,
 }
@@ -388,16 +144,30 @@ impl VizierTool for AppRead {
     }
 
     fn description(&self) -> String {
-        "Read this app as it is: the page source, manifest, function scripts and migrations of a \
-         version, and the diff between two versions. Read before editing a page you did not just \
-         write, so your edits quote it exactly."
+        "Read this app: the page source, one file by path, the list of files, the manifest, \
+         function scripts and migrations of the staged change (by default) or a saved version, \
+         what app_save would save (part=\"staged\"), and the diff from a saved version. Read \
+         before patching a file you did not just write, so your edits quote it exactly."
             .into()
     }
 
     async fn call(&self, input: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         let (turn, apps) = app_of(ctx)?;
         let app = current(apps, &turn.app.id).await?;
-        let version = input.version.unwrap_or(app.latest_version);
+        let staged = match input.version {
+            Some(_) => None,
+            None => apps.staged(&app).await.map_err(internal)?,
+        };
+        if input.part == ReadPart::Staged {
+            let Some(staged) = staged else {
+                return Ok(json!({ "status": "nothing_staged", "latest": app.latest_version }));
+            };
+            let summary = apps.staged_summary(&app, &staged).await.map_err(internal)?;
+            return Ok(json!({ "status": "ok", "base_version": staged.base_version, "staged": summary }));
+        }
+        let version = staged
+            .as_ref()
+            .map_or(input.version.unwrap_or(app.latest_version), |s| s.base_version);
         let missing = |version: u32| {
             json!({
                 "status": "not_found",
@@ -405,24 +175,53 @@ impl VizierTool for AppRead {
                 "latest": app.latest_version,
             })
         };
-        let read = async |version: u32| -> Result<Option<(String, super::manifest::Manifest)>, VizierError> {
+        // What is read: the staged change, or a saved version (a draft has none).
+        let files_of = async |version: u32| -> Result<Option<Snapshot>, VizierError> {
             if version == 0 {
                 return Ok(None);
             }
-            let Some(page) = apps.page(&app.id, version).await.map_err(internal)? else {
-                return Ok(None);
-            };
+            apps.version_files(&app, version).await.map_err(internal)
+        };
+        let (snapshot, manifest) = match &staged {
+            Some(staged) => (staged.snapshot.clone(), super::staged::effective_manifest(&app, staged)),
+            None => {
+                let Some(snapshot) = files_of(version).await? else {
+                    return Ok(missing(version));
+                };
+                let manifest = snapshot.manifest.clone();
+                (snapshot, manifest)
+            }
+        };
+        let text_of = async |snapshot: &Snapshot, path: &str| -> Result<Option<String>, VizierError> {
             Ok(apps
-                .manifest(&app, version)
+                .read_file(&app.id, snapshot, path)
                 .await
                 .map_err(internal)?
-                .map(|manifest| (page, manifest)))
+                .filter(|file| is_text(&file.media_type, &file.bytes))
+                .and_then(|file| String::from_utf8(file.bytes.to_vec()).ok()))
         };
-        let Some((page, manifest)) = read(version).await? else {
-            return Ok(missing(version));
+        let mut out = json!({
+            "status": "ok",
+            "version": version,
+            "staged": staged.is_some(),
+            "running": app.current_version,
+        });
+        // The file map is read with `part="files"`; the manifest is shown without it.
+        let shown = Manifest {
+            assets: Default::default(),
+            ..manifest.clone()
         };
-        let mut out = json!({ "status": "ok", "version": version, "running": app.current_version });
-        if let Some(name) = &input.function {
+        if let Some(path) = &input.path {
+            let Some(file) = apps.read_file(&app.id, &snapshot, path).await.map_err(internal)? else {
+                return Ok(json!({ "status": "not_found", "version": version, "staged": staged.is_some(), "path": path }));
+            };
+            out["path"] = json!(path);
+            out["media_type"] = json!(file.media_type);
+            out["size"] = json!(file.bytes.len());
+            if is_text(&file.media_type, &file.bytes) {
+                out["content"] = json!(String::from_utf8_lossy(&file.bytes));
+            }
+        } else if let Some(name) = &input.function {
             let Some(function) = manifest.function(name) else {
                 return Ok(json!({ "status": "not_found", "version": version, "function": name }));
             };
@@ -430,27 +229,53 @@ impl VizierTool for AppRead {
         } else {
             let part = input.part;
             if matches!(part, ReadPart::Page | ReadPart::All) {
-                out["page"] = json!(page);
+                out["page"] = json!(text_of(&snapshot, PAGE_PATH).await?.unwrap_or_default());
             }
             match part {
-                ReadPart::Manifest | ReadPart::All => out["manifest"] = json!(manifest),
+                ReadPart::Manifest => out["manifest"] = json!(shown),
+                ReadPart::All => {
+                    out["manifest"] = json!(shown);
+                    out["files_count"] = json!(manifest.assets.len() + usize::from(snapshot.page_sha256.is_some()));
+                }
                 ReadPart::Functions => out["functions"] = json!(manifest.functions),
                 ReadPart::Migrations => out["migrations"] = json!(manifest.migrations),
-                ReadPart::Page => {}
+                ReadPart::Files => {
+                    out["files"] = json!(apps.list_files(&app.id, &snapshot).await.map_err(internal)?);
+                }
+                ReadPart::Page | ReadPart::Staged => {}
             }
         }
         if let Some(from) = input.diff_from {
-            let Some((old_page, old_manifest)) = read(from).await? else {
+            let Some(old) = files_of(from).await? else {
                 return Ok(missing(from));
             };
-            let pretty = |m: &super::manifest::Manifest| {
-                serde_json::to_string_pretty(m).unwrap_or_default()
+            out["files_changed"] = files_changed(&old, &snapshot);
+            let diff = match &input.path {
+                Some(path) => unified(
+                    path,
+                    &text_of(&old, path).await?.unwrap_or_default(),
+                    &text_of(&snapshot, path).await?.unwrap_or_default(),
+                ),
+                None => {
+                    let pretty = |m: &Manifest| {
+                        serde_json::to_string_pretty(&Manifest {
+                            assets: Default::default(),
+                            ..m.clone()
+                        })
+                        .unwrap_or_default()
+                    };
+                    format!(
+                        "{}{}",
+                        unified(
+                            PAGE_PATH,
+                            &text_of(&old, PAGE_PATH).await?.unwrap_or_default(),
+                            &text_of(&snapshot, PAGE_PATH).await?.unwrap_or_default(),
+                        ),
+                        unified("manifest", &pretty(&old.manifest), &pretty(&shown)),
+                    )
+                }
             };
-            out["diff"] = json!(format!(
-                "{}{}",
-                unified("page", &old_page, &page),
-                unified("manifest", &pretty(&old_manifest), &pretty(&manifest)),
-            ));
+            out["diff"] = json!(diff);
         }
         Ok(out)
     }
@@ -486,7 +311,7 @@ impl VizierTool for AppQuery {
     fn description(&self) -> String {
         "Run one SQL statement on this app's own database: rows come back as arrays in the order \
          of `columns`. Pass mode=\"write\" to change data. Changing tables needs a migration \
-         (app_edit)."
+         (app_migrate)."
             .into()
     }
 
@@ -547,7 +372,7 @@ impl VizierTool for AppSchedules {
 
     fn description(&self) -> String {
         "This app's schedules: when each is next due, its recent runs and any open failure. \
-         Change them with app_edit."
+         Change them with app_manifest."
             .into()
     }
 

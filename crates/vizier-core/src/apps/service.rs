@@ -69,11 +69,11 @@ fn digest(html: &str) -> String {
         .collect()
 }
 
-fn app_prefix(app_id: &str) -> Result<BlobKey> {
+pub(crate) fn app_prefix(app_id: &str) -> Result<BlobKey> {
     BlobKey::new(ROOT)?.join(app_id)
 }
 
-fn page_key(app_id: &str, sha256: &str) -> Result<BlobKey> {
+pub(crate) fn page_key(app_id: &str, sha256: &str) -> Result<BlobKey> {
     app_prefix(app_id)?.join("pages")?.join(&format!("{sha256}.html"))
 }
 
@@ -91,6 +91,8 @@ pub struct Change {
     pub origin: String,
     /// Refuse when the app is locked: true for the driver, false for the owner.
     pub refuse_if_locked: bool,
+    /// The change is the driver's staged one, which the saved version clears.
+    pub from_staged: bool,
 }
 
 /// What saving a version did.
@@ -141,6 +143,9 @@ pub struct Apps {
     pub(crate) page_sends: Arc<crate::utils::rate_limit::RateLimiter>,
     /// Held while an app file is added or deleted.
     file_writes: Arc<tokio::sync::Mutex<()>>,
+    /// Held while a staged change is read, changed and written back, so two tool calls of
+    /// one turn cannot lose each other's change.
+    staging: Arc<tokio::sync::Mutex<()>>,
     /// The app conversations open in a tab of this process.
     views: Views,
 }
@@ -167,6 +172,7 @@ impl Apps {
                 std::time::Duration::from_secs(60),
             )),
             file_writes: Arc::default(),
+            staging: Arc::default(),
             views: Arc::default(),
         }
     }
@@ -296,6 +302,14 @@ impl Apps {
 
     pub(crate) fn file_writes(&self) -> &tokio::sync::Mutex<()> {
         &self.file_writes
+    }
+
+    pub(crate) fn tickets(&self) -> &TicketKey {
+        &self.tickets
+    }
+
+    pub(crate) fn staging(&self) -> &tokio::sync::Mutex<()> {
+        &self.staging
     }
 
     /// A consistent copy of the app database, as the bytes of a SQLite file.
@@ -429,6 +443,7 @@ impl Apps {
             manifest: serde_json::to_string(&change.manifest)?,
             base_version: (change.expected_latest > 0).then_some(change.expected_latest),
             origin: change.origin.clone(),
+            from_staged: change.from_staged,
         };
         let outcome = self
             .storage

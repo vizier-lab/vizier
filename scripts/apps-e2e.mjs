@@ -104,8 +104,10 @@ try {
     call.tool === 'highlight' ? { ok: { highlighted: call.arguments.row ?? null } } : { error: 'unexpected tool' }
   )
   await socket.opened
-  const manifest = '{"tools": {"upsert": [{"name": "highlight", "description": "Highlight a row.", "input_schema": {"type": "object", "properties": {"row": {"type": "integer"}}}}]}}'
-  const built = await turn(socket, `print(app_edit(base_version=0, page="<p>rows</p>", manifest=${manifest}))`)
+  const tools = '{"upsert": [{"name": "highlight", "description": "Highlight a row.", "input_schema": {"type": "object", "properties": {"row": {"type": "integer"}}}}]}'
+  const built = await turn(socket, `app_write(path="index.html", content="<p>rows</p>")
+app_manifest(tools=${tools})
+print(app_save())`)
   check('the first version declares a page tool', built.includes('saved'), built)
 
   const offered = { client_tools: [declared('highlight', 'Highlight a row.'), declared('evil_tool', 'Not in the manifest.')] }

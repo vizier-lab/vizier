@@ -58,8 +58,23 @@ pub async fn for_turn(
             ))
         })
         .collect();
+    let staged = match apps.staged(&app).await {
+        Ok(Some(staged)) => match apps.staged_summary(&app, &staged).await {
+            Ok(summary) => Some(super::staged::staged_line(staged.base_version, &summary)),
+            Err(e) => {
+                tracing::warn!(app_id, "could not summarise the staged change: {e}");
+                None
+            }
+        },
+        Ok(None) => None,
+        Err(e) => {
+            tracing::warn!(app_id, "could not read the staged change: {e}");
+            None
+        }
+    };
     Some(Arc::new(AppTurnContext {
         failing,
+        staged,
         app,
         manifest,
         tables,

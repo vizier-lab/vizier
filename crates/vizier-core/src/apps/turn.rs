@@ -112,6 +112,8 @@ pub struct AppTurnContext {
     /// Whether this context may change the app's definition: a conversation turn of the
     /// driver, not a page-initiated function call or a schedule's function run.
     pub can_edit: bool,
+    /// What is staged and not yet saved, as one line of `## App state`.
+    pub staged: Option<String>,
     /// The app service the app tools work through.
     #[cfg(feature = "subapp")]
     pub service: Option<super::Apps>,
