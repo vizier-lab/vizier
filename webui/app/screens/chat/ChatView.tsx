@@ -193,6 +193,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const key = topicKey(agentId, topicId ?? '')
     const opening = useMemo(() => greeting(), [key])
     const state = useTurns((s) => s.topics[key]) ?? EMPTY
+    // A new chat has no usage yet: start the ring at zero on the agent's own model, whose window is
+    // known. A chosen model's window comes only with its first reply.
+    const defaultWindow = health?.model?.context_window
+    const usage = state.context ?? (!modelOverride && defaultWindow ? { used: 0, window: defaultWindow } : null)
 
     const meta = useTurns((s) => s.meta[key])
     const prompts = useTurns((s) => s.prompts[key])
@@ -442,16 +446,16 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         canPromote={agent ? canManageArtifacts(agent) : false}
                         onFilesCleared={() => dispatch(agentId, topicId ?? '', { type: 'files', files: [] })}
                         trailing={
-                            state.context && (
+                            usage && (
                                 // 24px high, the pills' height, so the ring sits on the lip's line. A phone or a narrow panel shows the ring alone.
                                 <span className="flex h-24 shrink-0 items-center gap-6 pl-6">
                                     {!mobile && !narrow && (
                                         <span className="type-mono-xs text-fg whitespace-nowrap">
-                                            {abbreviate(state.context.used)} / {abbreviate(state.context.window)}
+                                            {abbreviate(usage.used)} / {abbreviate(usage.window)}
                                         </span>
                                     )}
                                     <span className="flex size-24 items-center justify-center">
-                                        <ContextRing used={state.context.used} window={state.context.window} detail={modelName} />
+                                        <ContextRing used={usage.used} window={usage.window} detail={modelName} />
                                     </span>
                                 </span>
                             )
