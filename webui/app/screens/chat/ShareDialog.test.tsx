@@ -7,6 +7,7 @@ import { SHARE_LIMITS } from '../../lib/share/limits'
 import { serializeEntries, ShareError } from '../../lib/share/serialize'
 import { loadConversation, pngDeps } from '../../lib/share/testing'
 import { useSession } from '../../stores/session'
+import type { AgentAction } from '../../lib/access'
 
 const create = vi.hoisted(() => vi.fn(async () => ({ share_id: 'abc_DEF-123', url_path: '/share/abc_DEF-123', created_at: 1 })))
 vi.mock('../../api/shares', async (orig) => ({ ...(await orig<typeof import('../../api/shares')>()), createShare: create }))
@@ -178,28 +179,28 @@ describe('the Share button', () => {
 
     it('is hidden without the permission', () => {
         useSession.setState({ user: person([]) })
-        expect(head({ topicId: 't', agent: { owner_id: 'u1' }, agentName: 'A', empty: false })).not.toContain('Share this conversation')
+        expect(head({ topicId: 't', agent: { access: { level: 'chat' as const, actions: ['chat'] as AgentAction[] } }, agentName: 'A', empty: false })).not.toContain('Share this conversation')
     })
     it('is hidden on a conversation that cannot be shared', () => {
-        useSession.setState({ user: person(['all_agents:share_conversations']) })
+        useSession.setState({ user: person(['agents:share_conversations']) })
         expect(head(undefined)).not.toContain('Share this conversation')
     })
     it('is shown and enabled with the permission', () => {
-        useSession.setState({ user: person(['owned_agents:share_conversations']) })
-        const html = head({ topicId: 't', agent: { owner_id: 'u1' }, agentName: 'A', empty: false })
+        useSession.setState({ user: person(['agents:share_conversations']) })
+        const html = head({ topicId: 't', agent: { access: { level: 'full' as const, actions: ['chat', 'share_conversation'] as AgentAction[] } }, agentName: 'A', empty: false })
         expect(html).toContain('aria-label="Share this conversation"')
         expect(html).not.toMatch(/aria-label="Share this conversation"[^>]*disabled/)
     })
     it('no longer marks the conversation as shared in the header', () => {
-        useSession.setState({ user: person(['owned_agents:share_conversations']) })
-        const html = head({ topicId: 't', agent: { owner_id: 'u1' }, agentName: 'A', empty: false })
+        useSession.setState({ user: person(['agents:share_conversations']) })
+        const html = head({ topicId: 't', agent: { access: { level: 'full' as const, actions: ['chat', 'share_conversation'] as AgentAction[] } }, agentName: 'A', empty: false })
         expect(html).toContain('aria-label="Share this conversation"')
         expect(html).not.toContain('Shared:')
         expect(html).not.toContain('/settings/shares')
     })
     it('is disabled with the reason on an empty conversation', () => {
-        useSession.setState({ user: person(['owned_agents:share_conversations']) })
-        const html = head({ topicId: 't', agent: { owner_id: 'u1' }, agentName: 'A', empty: true })
+        useSession.setState({ user: person(['agents:share_conversations']) })
+        const html = head({ topicId: 't', agent: { access: { level: 'full' as const, actions: ['chat', 'share_conversation'] as AgentAction[] } }, agentName: 'A', empty: true })
         expect(html).toContain(EMPTY_SHARE_REASON)
         expect(html).toMatch(/<button[^>]*disabled[^>]*>|<button[^>]*aria-label="Share this conversation\. Nothing[^>]*disabled/)
     })

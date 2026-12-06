@@ -3,36 +3,19 @@ import { groupsFor, permissionCount } from './permissions'
 
 describe('groupsFor', () => {
     it('keeps only what the server offers and puts the unknown last', () => {
-        const groups = groupsFor(['all_agents:view', 'users:manage', 'brand:new'])
-        expect(groups.map((g) => g.title)).toEqual(['Agents', 'Administration', 'Other'])
+        const groups = groupsFor(['agents:view_all', 'agents:create', 'brand:new'])
+        expect(groups.map((g) => g.title)).toEqual(['Admin', 'Basics', 'Other'])
         expect(groups[2].items[0]).toEqual({ permission: 'brand:new', label: 'brand:new' })
     })
 
-    it('shows model override as a named Chat permission', () => {
-        expect(groupsFor(['model_override'])).toEqual([
-            { title: 'Chat', items: [{ permission: 'model_override', label: 'Choose a model for chat' }] },
-        ])
-    })
-
-    it('shows the two sharing permissions under Sharing, between Chat and Account', () => {
-        const groups = groupsFor(['owned_agents:share_conversations', 'all_agents:share_conversations', 'settings:password', 'model_override'])
-        expect(groups.map((g) => g.title)).toEqual(['Chat', 'Sharing', 'Account'])
-        expect(groups[1].items).toEqual([
-            { permission: 'owned_agents:share_conversations', label: 'Share conversations with agents they own' },
-            { permission: 'all_agents:share_conversations', label: 'Share conversations with any agent they can see' },
-        ])
-    })
-
-    it('does not put a sharing permission under Other once the server offers it', () => {
-        expect(groupsFor(['all_agents:share_conversations']).some((g) => g.title === 'Other')).toBe(false)
-    })
-})
-
-describe('functions', () => {
-    it('groups the function permissions under Functions', () => {
-        const groups = groupsFor(['all_agents:manage_functions', 'owned_agents:manage_functions'])
-        expect(groups.map((g) => g.title)).toEqual(['Functions'])
-        expect(groups[0].items).toHaveLength(2)
+    it('groups the fifteen permissions as Admin, Basics and Feature limits', () => {
+        const all = [
+            'users:manage', 'roles:manage', 'settings:providers', 'agents:view_all', 'agents:manage_all',
+            'agents:create', 'settings:api_keys', 'settings:password',
+            'agents:secrets', 'agents:integrations', 'agents:functions', 'agents:public_webhooks', 'agents:shell', 'agents:model_override', 'agents:share_conversations',
+        ]
+        const groups = groupsFor(all)
+        expect(groups.map((g) => [g.title, g.items.length])).toEqual([['Admin', 5], ['Basics', 3], ['Feature limits', 7]])
     })
 })
 

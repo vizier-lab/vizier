@@ -22,7 +22,7 @@ const REFRESH_MS = 30_000
 /** Home's "Last 24 hours": every agent's turns per hour, at most seven rows whatever the court's size. */
 export function ActivityPanel({ compact }: { compact?: boolean }) {
     const navigate = useNavigate()
-    const canCreate = useCan('all_agents:create')
+    const canCreate = useCan('agents:create')
     const [rank, setRank] = useState<Rank>('most_active')
     const [activity, setActivity] = useState<Activity>()
     const [failed, setFailed] = useState(false)

@@ -27,10 +27,10 @@ description: "Task list for 074 sharee permissions and simpler roles"
 **Purpose**: branch everywhere, and get the UI decisions reviewed while the engine work runs.
 
 - [X] T001 Create the `074-sharee-permissions` branch in the `landing` and `dummyplug` submodules with `just checkout 074-sharee-permissions` (constitution: matching submodule branches)
-- [ ] T002 [P] Mock up the agent's Sharing tab: per-person preset menu (Chat, Collaborator, Full, each with one plain sentence), the current preset on each row, and a "not available for this person" mark for grants their role lacks. Start from `design/src/components/ShareList/ShareList.tsx` and `webui/app/routes/agent-config.tsx` (sharing tab), in both themes. Any medium; keep it out of the repo if it is a local design file.
-- [ ] T003 [P] Mock up Settings › Roles with the 15 permissions in three groups (Admin, Basics, Feature limits), each with a one-line description. Start from `webui/app/routes/settings-role.tsx` and `design/src/components/PermissionRow/`, in both themes.
-- [ ] T004 [P] Mock up a sharee's view of a shared agent: level badge with its description, and the agent screens with the controls they lack hidden. Start from `webui/app/screens/shell/AgentSidebar.tsx` and the agent page, in both themes.
-- [ ] T005 Get the T002–T004 mockups reviewed and approved by the user. No `design/` or `webui/` task below starts before this.
+- [X] T002 [P] Mock up the agent's Sharing tab: per-person preset menu (Chat, Collaborator, Full, each with one plain sentence), the current preset on each row, and a "not available for this person" mark for grants their role lacks. Start from `design/src/components/ShareList/ShareList.tsx` and `webui/app/routes/agent-config.tsx` (sharing tab), in both themes. Any medium; keep it out of the repo if it is a local design file.
+- [X] T003 [P] Mock up Settings › Roles with the 15 permissions in three groups (Admin, Basics, Feature limits), each with a one-line description. Start from `webui/app/routes/settings-role.tsx` and `design/src/components/PermissionRow/`, in both themes.
+- [X] T004 [P] Mock up a sharee's view of a shared agent: level badge with its description, and the agent screens with the controls they lack hidden. Start from `webui/app/screens/shell/AgentSidebar.tsx` and the agent page, in both themes.
+- [X] T005 Get the T002–T004 mockups reviewed and approved by the user. No `design/` or `webui/` task below starts before this.
 
 ---
 
@@ -78,8 +78,8 @@ description: "Task list for 074 sharee permissions and simpler roles"
 - [X] T023 [US1] Make `delete` in `core/service/users.rs` remove the deleted user's share from every agent; a failure is logged and does not block the delete
 - [X] T024 [US1] Replace the `require(&principal, "model_override")` in `http/topic.rs` with a core call that decides `OverrideModel` for the conversation's agent, added to `core/service/topics.rs`
 - [ ] T025 [US1] Update the OpenAPI types of the sharing routes in `http/api/v1/agents/mod.rs`, and the response types in `webui/app/api/endpoints/agents.ts` (`getSharing`, `updateSharing` with `set`)
-- [ ] T026 [US1] Add a per-person preset menu to `design/src/components/ShareList/ShareList.tsx` as approved in T002, with a story covering each preset and the "not available" mark, in both themes (after T005)
-- [ ] T027 [US1] Use the new `ShareList` in the sharing tab of `webui/app/routes/agent-config.tsx`: show each person's preset, change it through `set`, and add new people at Chat
+- [X] T026 [US1] Add a per-person preset menu to `design/src/components/ShareList/ShareList.tsx` as approved in T002, with a story covering each preset and the "not available" mark, in both themes (after T005)
+- [X] T027 [US1] Use the new `ShareList` in the sharing tab of `webui/app/routes/agent-config.tsx`: show each person's preset, change it through `set`, and add new people at Chat
 - [ ] T028 [US1] Re-record the conformance baselines with `CONFORMANCE_RECORD=1 cargo test -p vizier-http --test conformance`, and review every diff in `target/038-baseline/conformance/` as an intended change
 
 **Checkpoint**: quickstart.md §3 passes; a sharee's level is enforced on every surface.
@@ -120,9 +120,9 @@ description: "Task list for 074 sharee permissions and simpler roles"
 - [X] T038 [US3] Set `AVAILABLE_PERMISSIONS` to the 15 strings in data-model.md order, and add `RETIRED_PERMISSIONS: &[(&str, Retired)]` (`Replaced(new)`, `Owning`, `Sharing`) in `core/storage/user.rs`. Update the tests there (the `workspaces:create` and `projects` assertions stay).
 - [X] T039 [US3] Make `check_permissions` in `core/service/roles.rs` normalize: `agents:shell_config` → `agents:shell` (#82 alias); any other retired name → `400` with the contracts/http-api.md message; anything else unknown → `Invalid permission`. `create` and `update` store the normalized list. Rewrite the `model_override` alias and `share_conversations` tests to match.
 - [X] T040 [US3] Remove the T010 wrappers that are no longer called in `core/access.rs`, and confirm `cargo clippy --workspace --all-targets` has no dead code
-- [ ] T041 [P] [US3] Rewrite `PERMISSION_GROUPS` in `webui/app/lib/permissions.ts` as Admin, Basics and Feature limits with the 15 entries and their labels, and update `webui/app/lib/permissions.test.ts`
-- [ ] T042 [US3] Update Settings › Roles in `webui/app/routes/settings-role.tsx` to the approved T003 mockup, reusing `PermissionRow` (after T005)
-- [ ] T043 [P] [US3] Change `PERMISSIONS.createAgent` to `agents:create` and `PERMISSIONS.shellConfig` to `agents:shell` in `webui/app/lib/access.ts`. Users: `webui/app/routes/integrations-addons.tsx`, `webui/app/screens/agents/NewAgentDialog.tsx`, and the rail and home screens that gate agent creation.
+- [X] T041 [P] [US3] Rewrite `PERMISSION_GROUPS` in `webui/app/lib/permissions.ts` as Admin, Basics and Feature limits with the 15 entries and their labels, and update `webui/app/lib/permissions.test.ts`
+- [X] T042 [US3] Update Settings › Roles in `webui/app/routes/settings-role.tsx` to the approved T003 mockup, reusing `PermissionRow` (after T005)
+- [X] T043 [P] [US3] Change `PERMISSIONS.createAgent` to `agents:create` and `PERMISSIONS.shellConfig` to `agents:shell` in `webui/app/lib/access.ts`. Users: `webui/app/routes/integrations-addons.tsx`, `webui/app/screens/agents/NewAgentDialog.tsx`, and the rail and home screens that gate agent creation.
 
 **Checkpoint**: the role editor lists 15 permissions; old names are refused as specified.
 
@@ -150,8 +150,8 @@ description: "Task list for 074 sharee permissions and simpler roles"
 
 - [X] T047 [US5] Add `access_of(caller, agent) -> AgentAccess { level, actions }` to `core/access.rs`, with the level order of data-model.md, and tests
 - [ ] T048 [US5] Add `access: AgentAccess` to `AgentSummary` and the agent detail and saved responses in `core/service/agents.rs`, the OpenAPI types in `http/api/v1/agents/mod.rs`, and `webui/app/api/endpoints/agents.ts`
-- [ ] T049 [US5] Make every helper in `webui/app/lib/access.ts` (`canManageIntegrations`, `canManageSecrets`, `canManageFunctions`, `canViewArtifacts`, `canManageArtifacts`, `canViewTriggers`, `canManageTriggers`, …) read `agent.access.actions`, delete the mirrored role-string rules, and update `webui/app/lib/access.test.ts`
-- [ ] T050 [US5] Hide memory, CORE, skills, artifacts, tasks, triggers and settings controls by `access` in the agent screens (`webui/app/screens/shell/AgentSidebar.tsx`, `webui/app/routes/agent-config.tsx` and the memory, tasks and artifacts routes), and show the level badge and its description per the approved T004 mockup (after T005; any new component is built in `design/` with a story first)
+- [X] T049 [US5] Make every helper in `webui/app/lib/access.ts` (`canManageIntegrations`, `canManageSecrets`, `canManageFunctions`, `canViewArtifacts`, `canManageArtifacts`, `canViewTriggers`, `canManageTriggers`, …) read `agent.access.actions`, delete the mirrored role-string rules, and update `webui/app/lib/access.test.ts`
+- [X] T050 [US5] Hide memory, CORE, skills, artifacts, tasks, triggers and settings controls by `access` in the agent screens (`webui/app/screens/shell/AgentSidebar.tsx`, `webui/app/routes/agent-config.tsx` and the memory, tasks and artifacts routes), and show the level badge and its description per the approved T004 mockup (after T005; any new component is built in `design/` with a story first)
 
 **Checkpoint**: all five stories work on their own.
 

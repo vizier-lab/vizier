@@ -26,7 +26,7 @@ const needsPermission = (kind: string) => kind === 'shell'
 export default function IntegrationsAddons() {
     const { agentId = '' } = useParams()
     const { data, error, reload, version } = useIntegrationList(agentId, 'addon')
-    const canShell = useCan(PERMISSIONS.shellConfig)
+    const canShell = useCan(PERMISSIONS.shell)
     const [kinds, setKinds] = useState<Kind[]>()
     const [query, setQuery] = useState('')
     const [installing, setInstalling] = useState<Kind | null>(null)

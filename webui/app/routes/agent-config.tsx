@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { deleteAgent, getAgent, getSharing, updateAgent, updateSharing, type AgentDetail } from '../api/endpoints/agents'
+import { deleteAgent, getAgent, getSharing, updateAgent, updateSharing, type AgentDetail, type ShareView } from '../api/endpoints/agents'
 import { listUsers, type UserSummary } from '../api/endpoints/auth'
 import { fromDetail, problems, toInput, type AgentForm } from '../lib/agentForm'
 import { assetSrc } from '../lib/fileUrls'
@@ -141,7 +141,7 @@ export default function AgentConfig() {
     )
 
     const sharing = (
-        <Card title="Sharing" description={`People who can chat with ${form.name}.`}>
+        <Card title="Sharing" description={`People who can use ${form.name}, and how much of it.`}>
             <Sharing agentId={agentId} />
         </Card>
     )
@@ -277,40 +277,51 @@ export default function AgentConfig() {
     )
 }
 
-/** Who else can use the agent. Saved at once: sharing doesn't rebuild the agent. */
+/** Who else can use the agent, and how much of it. Saved at once: sharing doesn't rebuild the agent. */
 function Sharing({ agentId }: { agentId: string }) {
-    const [shared, setShared] = useState<string[]>()
+    const [shares, setShares] = useState<ShareView[]>()
     const [users, setUsers] = useState<UserSummary[]>([])
     const [problem, setProblem] = useState<string>()
 
     useEffect(() => {
-        getSharing(agentId).then((s) => setShared(s.shared_to), (e) => setProblem(e instanceof Error ? e.message : 'Sharing could not be loaded.'))
+        getSharing(agentId).then((s) => setShares(s.shares ?? []), (e) => setProblem(e instanceof Error ? e.message : 'Sharing could not be loaded.'))
         listUsers().then(setUsers, () => setUsers([]))
     }, [agentId])
 
-    const nameOf = (id: string) => users.find((u) => u.user_id === id)?.username ?? id
-    const change = async (change: { add?: string[]; remove?: string[] }) => {
+    const nameOf = (s: ShareView) => s.username ?? users.find((u) => u.user_id === s.user_id)?.username ?? s.user_id
+    const idOf = (name: string) => shares?.find((s) => nameOf(s) === name)?.user_id ?? name
+    const change = async (change: Parameters<typeof updateSharing>[1]) => {
         try {
-            setShared((await updateSharing(agentId, change)).shared_to)
+            setShares((await updateSharing(agentId, change)).shares ?? [])
         } catch (e) {
             toast.error('Couldn’t change sharing', e instanceof Error ? e.message : undefined)
         }
     }
 
     if (problem) return <Notice tone="failed">{problem}</Notice>
-    if (!shared) return <Skeleton className="h-40" />
+    if (!shares) return <Skeleton className="h-40" />
     return (
         <ShareList
-            people={shared.map((id) => ({ name: nameOf(id), permission: 'Can use' }))}
-            onRemove={(name) => {
-                const id = users.find((u) => u.username === name)?.user_id ?? name
-                void change({ remove: [id] })
-            }}
-            onShare={(username) => {
+            people={shares.map((s) => ({ name: nameOf(s), preset: s.preset, note: unavailableNote(s.unavailable) }))}
+            onRemove={(name) => void change({ remove: [idOf(name)] })}
+            onPresetChange={(name, preset) => void change({ set: [{ user_id: idOf(name), preset }] })}
+            onShare={(username, preset) => {
                 const user = users.find((u) => u.username.toLowerCase() === username.trim().toLowerCase())
                 if (!user) return toast.error(`No one is called ${username}`)
-                void change({ add: [user.user_id] })
+                void change(preset === 'chat' ? { add: [user.user_id] } : { set: [{ user_id: user.user_id, preset }] })
             }}
         />
     )
+}
+
+const UNAVAILABLE: Record<string, string> = {
+    model_override: 'choosing a model',
+    share_conversations: 'sharing conversations',
+}
+
+/** "Their role doesn't allow choosing a model, so that part has no effect." */
+function unavailableNote(grants: string[] | undefined): string | undefined {
+    const parts = (grants ?? []).map((g) => UNAVAILABLE[g] ?? g)
+    if (!parts.length) return undefined
+    return `Their role doesn’t allow ${parts.join(' or ')}, so that part has no effect.`
 }

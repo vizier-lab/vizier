@@ -15,6 +15,7 @@ import { PagedTable } from '../screens/shared/PagedTable'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 import { zoned } from '../lib/timezone'
+import { useAgentAllows } from '../lib/access'
 
 const SORTS = [
     { value: 'next_run', label: 'Next run' },
@@ -69,6 +70,7 @@ function ViewSwitch({ view, onChange }: { view: View; onChange: (v: View) => voi
 function ScheduleCalendarPage({ agentId, switcher }: { agentId: string; switcher: React.ReactNode }) {
     const navigate = useNavigate()
     const here = useHere()
+    const writes = useAgentAllows(agentId, 'manage_tasks')
     const [params, setParams] = useSearchParams()
     const [tasks, setTasks] = useState<Task[] | null>(null)
     const [error, setError] = useState<Error | null>(null)
@@ -127,9 +129,11 @@ function ScheduleCalendarPage({ agentId, switcher }: { agentId: string; switcher
             actions={
                 <>
                     {switcher}
-                    <Button variant="primary" icon="plus" onClick={() => navigate(`/${agentId}/tasks/new/edit`, { state: here })}>
-                        New task
-                    </Button>
+                    {writes && (
+                        <Button variant="primary" icon="plus" onClick={() => navigate(`/${agentId}/tasks/new/edit`, { state: here })}>
+                            New task
+                        </Button>
+                    )}
                 </>
             }
         >
@@ -143,7 +147,7 @@ function ScheduleCalendarPage({ agentId, switcher }: { agentId: string; switcher
                 q={q}
                 filter={filter}
                 onChange={onChange}
-                onCreate={() => navigate(`/${agentId}/tasks/new/edit`, { state: here })}
+                onCreate={writes ? () => navigate(`/${agentId}/tasks/new/edit`, { state: here }) : undefined}
             />
         </PageFrame>
     )
@@ -157,6 +161,7 @@ function ScheduleTable({ agentId, switcher }: { agentId: string; switcher: React
     const mobile = useMobile()
     const keep = <T,>(cells: T[]) => (mobile ? cells.filter((_, i) => i !== 2 && i !== 3) : cells)
     const create = () => navigate(`/${agentId}/tasks/new/edit`, { state: here })
+    const writes = useAgentAllows(agentId, 'manage_tasks')
 
     const toggle = async (task: Task, on: boolean) => {
         try {
@@ -175,9 +180,11 @@ function ScheduleTable({ agentId, switcher }: { agentId: string; switcher: React
             actions={
                 <>
                     {switcher}
-                    <Button variant="primary" icon="plus" onClick={create}>
-                        New task
-                    </Button>
+                    {writes && (
+                        <Button variant="primary" icon="plus" onClick={create}>
+                            New task
+                        </Button>
+                    )}
                 </>
             }
         >
@@ -217,7 +224,7 @@ function ScheduleTable({ agentId, switcher }: { agentId: string; switcher: React
                         <span key="r" className="block min-w-0 truncate type-small text-muted" title={requesterText(t.requester)}>{'user' in t.requester ? personName(t.requester.user) : requesterText(t.requester)}</span>,
                         <Status key="l" state={runStatus(t.last_run)} font="sans" detail={t.last_run ? relativeTime(t.last_run.ran_at) : undefined} />,
                         <span key="a" onClick={(e) => e.stopPropagation()}>
-                            <Switch checked={t.is_active} aria-label={`${t.title} active`} onCheckedChange={(on) => void toggle(t, on)} />
+                            <Switch checked={t.is_active} aria-label={`${t.title} active`} disabled={!writes} onCheckedChange={(on) => void toggle(t, on)} />
                         </span>,
                     ])
                 }
@@ -225,11 +232,11 @@ function ScheduleTable({ agentId, switcher }: { agentId: string; switcher: React
                     icon: 'tasks',
                     title: 'No duties scheduled',
                     message: 'A task is an instruction the agent carries out on a schedule, or once.',
-                    action: (
+                    action: writes ? (
                         <Button variant="primary" icon="plus" onClick={create}>
                             New task
                         </Button>
-                    ),
+                    ) : undefined,
                 }}
             />
         </PageFrame>

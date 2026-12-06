@@ -29,6 +29,7 @@ import { Panes } from '../shared/Panes'
 import { useAgents } from '../../stores/agents'
 import { clearDraft, pendingDraft, saveDraft } from '../../stores/drafts'
 import { toast } from '../../stores/toasts'
+import { useAgentAllows } from '../../lib/access'
 
 /**
  * The band over Memory's main area: a way back, what is open, and its actions. The bundle graph
@@ -56,7 +57,8 @@ export function MemoryStrip({ back, title, meta, mono, actions }: { back?: { lab
 export function MemoryDocument({ agentId, bundle, path }: DocProps) {
     const [params] = useSearchParams()
     const key = `${agentId}/${bundle}/${path}`
-    return params.get('edit') ? <EditDoc key={key} agentId={agentId} bundle={bundle} path={path} /> : <ReadDoc key={key} agentId={agentId} bundle={bundle} path={path} />
+    const writes = useAgentAllows(agentId, 'write_memory')
+    return writes && params.get('edit') ? <EditDoc key={key} agentId={agentId} bundle={bundle} path={path} /> : <ReadDoc key={key} agentId={agentId} bundle={bundle} path={path} />
 }
 
 type DocProps = { agentId: string; bundle: string; path: string }
@@ -68,6 +70,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     const navigate = useNavigate()
     const [params, setParams] = useSearchParams()
     const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name)
+    const writes = useAgentAllows(agentId, 'write_memory')
     const [doc, setDoc] = useState<MemoryDoc | null>(null)
     const [missing, setMissing] = useState(false)
     const [graph, setGraph] = useState<GraphDto | null>(null)
@@ -244,14 +247,16 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                 title={doc?.title ?? path}
                 meta={`${bundle} / ${path}.md${current ? ` · rev ${current.seq}` : ''}`}
                 actions={
-                    <>
-                        <Button size="sm" variant="ghost" icon="trash" disabled={!doc} onClick={() => setDeleting(true)}>
-                            Delete
-                        </Button>
-                        <Button size="sm" variant="primary" icon="pencil" disabled={!doc} onClick={edit}>
-                            Edit
-                        </Button>
-                    </>
+                    writes && (
+                        <>
+                            <Button size="sm" variant="ghost" icon="trash" disabled={!doc} onClick={() => setDeleting(true)}>
+                                Delete
+                            </Button>
+                            <Button size="sm" variant="primary" icon="pencil" disabled={!doc} onClick={edit}>
+                                Edit
+                            </Button>
+                        </>
+                    )
                 }
             />
             <Panes
@@ -304,7 +309,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                     </>
                 }
             >
-                {draft && (
+                {writes && draft && (
                     <Notice
                         tone="info"
                         title={`Unsaved edit from ${absoluteTime(draft.at)}`}
@@ -328,9 +333,11 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                                 <Button variant="ghost" onClick={() => choose(null, 'text')}>
                                     Back to current
                                 </Button>
-                                <Button variant="primary" onClick={() => setRestoring(rev)}>
-                                    Restore rev {rev}
-                                </Button>
+                                {writes && (
+                                    <Button variant="primary" onClick={() => setRestoring(rev)}>
+                                        Restore rev {rev}
+                                    </Button>
+                                )}
                             </>
                         )}
                     </div>

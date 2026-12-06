@@ -31,7 +31,7 @@ export function MobileHome({ agents, health }: Props) {
     const { pathname, search } = useLocation()
     const can = useSession((s) => s.can)
     const lastAgent = useNav((s) => s.lastAgent)
-    const mayAgent = can('all_agents:create')
+    const mayAgent = can('agents:create')
     const appsOn = useCapabilities((s) => s.apps)
     const nameApp = useApps((s) => s.name)
     const { agents: agentRows, apps: appRows } = useRailList(agents)

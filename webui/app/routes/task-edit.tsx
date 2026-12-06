@@ -1,4 +1,4 @@
-import { Button, DateTimeField, FilterTabs, MarkdownEditor, Notice, Skeleton, TextField } from '@vizier/design'
+import { Button, DateTimeField, EmptyState, FilterTabs, MarkdownEditor, Notice, Skeleton, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -10,11 +10,28 @@ import { useMobile } from '../lib/useMobile'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 import { wallClockString, zoned } from '../lib/timezone'
+import { useAgentAllows } from '../lib/access'
+import { useAgents } from '../stores/agents'
 
 const FORM = 'task-form'
 
 /** Creating (`/tasks/new/edit`) or editing a task, on its own page: the instruction gets the room. */
+/** The editor, or a refusal for someone who may only read; the server refuses a save either way. */
 export default function TaskEdit() {
+    const { agentId = '' } = useParams()
+    const known = useAgents((s) => s.agents.some((a) => a.agent_id === agentId))
+    const writes = useAgentAllows(agentId, 'manage_tasks')
+    if (known && !writes) {
+        return (
+            <PageFrame title="Task">
+                <EmptyState kind="error" title="You may not change tasks" message="Ask the agent’s owner, or for Full access." />
+            </PageFrame>
+        )
+    }
+    return <TaskEditForm />
+}
+
+function TaskEditForm() {
     const { agentId = '', slug = '' } = useParams()
     const navigate = useNavigate()
     const mobile = useMobile()

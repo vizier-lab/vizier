@@ -29,7 +29,7 @@ import { useAgents } from '../../stores/agents'
 import { topicKey, useConnection } from '../../stores/connection'
 import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
-import { canManageArtifacts } from '../../lib/access'
+import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
 import { conversationTitle } from '../../lib/conversations'
 
@@ -124,7 +124,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     const [topics, setTopics] = useState<Topic[]>([])
     const userId = useSession((s) => s.user?.user_id)
-    const canOverrideModel = useSession((s) => s.user?.permissions.includes('model_override') ?? false)
+    const canOverrideModel = useAgentAllows(agentId, 'override_model')
     const preferenceKey = useMemo(() => userId && topicId ? {
         userId,
         agentId,

@@ -12,7 +12,7 @@ import {
     type ArtifactItem,
     type ArtifactKind,
 } from '../../api/endpoints/artifacts'
-import { canManageArtifacts, canViewArtifacts } from '../../lib/access'
+import { canManageArtifacts, canViewArtifacts, type AgentAccess } from '../../lib/access'
 import { bytesLabel, kindLabel, plural, unavailableLabel } from '../../lib/artifacts'
 import { absoluteTime, relativeTime } from '../../lib/format'
 import { PageFrame } from '../shared/PageFrame'
@@ -46,7 +46,7 @@ const KINDS: (ArtifactKind | 'all')[] = [
 
 export function ArtifactsGallery() {
     const { agentId = '' } = useParams()
-    const [agent, setAgent] = useState<{ owner_id?: string } | null>(null)
+    const [agent, setAgent] = useState<{ access?: AgentAccess | null } | null>(null)
     const [search, setSearch] = useState('')
     const [q, setQ] = useState('')
     const [kind, setKind] = useState<ArtifactKind | 'all'>('all')

@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detailsAccess, detailsHref, detailsPath } from './agentDetails'
-
-describe('detailsAccess', () => {
-    it('shows every page to a person with every right', () => {
-        expect(detailsAccess({ viewArtifacts: true, manageSecrets: true, viewTriggers: true, editAgent: true })).toEqual({ hidden: [], disabled: [] })
-    })
-
-    it('hides Artifacts, Secrets and Triggers, and disables Config, as the agent menu does', () => {
-        expect(detailsAccess({ viewArtifacts: false, manageSecrets: false, viewTriggers: false, editAgent: false })).toEqual({
-            hidden: ['artifacts', 'secrets', 'triggers'],
-            disabled: ['config'],
-        })
-    })
-})
+import { detailsHref, detailsPath } from './agentDetails'
 
 describe('detailsHref', () => {
     it('sends Core to the identity memory', () => {

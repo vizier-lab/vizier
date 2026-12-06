@@ -6,6 +6,7 @@ import { useMobile } from '../lib/useMobile'
 import { usePagedList } from '../lib/usePagedList'
 import { PagedTable } from '../screens/shared/PagedTable'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { useAgentAllows } from '../lib/access'
 
 const SORTS = [
     { value: 'name', label: 'Name' },
@@ -21,6 +22,7 @@ export default function Skills() {
     const list = usePagedList<Skill>(`/agents/${agentId}/skills?scope=all`, { sort: 'name' })
     const counts = list.data?.counts
     const create = () => navigate(`/${agentId}/skills/new/edit?scope=agent`)
+    const writes = useAgentAllows(agentId, 'write_memory')
     // A phone keeps the name and scope; the rest is on the skill's page.
     const mobile = useMobile()
     const keep = <T,>(cells: T[]) => (mobile ? cells.slice(0, 2) : cells)
@@ -30,9 +32,11 @@ export default function Skills() {
             title="Skills"
             meta={counts ? `${counts.all ?? 0} skill${counts.all === 1 ? '' : 's'} · ${counts.agent ?? 0} on this agent · ${counts.global ?? 0} global` : undefined}
             actions={
-                <Button variant="primary" icon="plus" onClick={create}>
-                    New skill
-                </Button>
+                writes && (
+                    <Button variant="primary" icon="plus" onClick={create}>
+                        New skill
+                    </Button>
+                )
             }
         >
             <PagedTable<Skill>
@@ -67,11 +71,11 @@ export default function Skills() {
                     icon: 'skills',
                     title: 'No skills yet',
                     message: 'A skill is a reusable behaviour the agent, or you, can invoke by name.',
-                    action: (
+                    action: writes ? (
                         <Button variant="primary" icon="plus" onClick={create}>
                             New skill
                         </Button>
-                    ),
+                    ) : undefined,
                 }}
             />
         </PageFrame>

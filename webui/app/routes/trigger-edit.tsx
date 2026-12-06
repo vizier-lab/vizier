@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { createTrigger, getTrigger, updateTrigger, type Trigger, type TriggerInput, type TriggerKind } from '../api/endpoints/triggers'
-import { canManageTriggers, canPublishWebhooks } from '../lib/access'
+import { canManageTriggers, canPublishWebhooks, useAgentAllows } from '../lib/access'
 import { useCarry, useReturnTo } from '../lib/returnTo'
 import { slugOf } from '../lib/tasks'
 import { fieldValues, holdSecret, kindOf, missingFields, settingsFrom, wholeNumber, type FieldValues } from '../lib/triggers'
@@ -14,7 +14,6 @@ import { KindFields } from '../screens/triggers/KindFields'
 import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
 import { useTriggerKinds } from '../screens/triggers/useTrigger'
 import { useAgents } from '../stores/agents'
-import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
 import { useTriggers } from '../stores/triggers'
 
@@ -114,7 +113,7 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
     const carry = useCarry()
     const fromList = useReturnTo(`/${agentId}/triggers`)
     const [params] = useSearchParams()
-    const choosesModel = useSession((s) => s.user?.permissions.includes('model_override') ?? false)
+    const choosesModel = useAgentAllows(agentId, 'override_model')
     const creating = !trigger
     const [start] = useState(() => startingDraft(kinds, trigger, params.get('kind'), publishes))
     const [d, setDraft] = useState(start)

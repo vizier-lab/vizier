@@ -9,10 +9,12 @@ import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
 import { toast } from '../stores/toasts'
+import { useAgentAllows } from '../lib/access'
 
 /** One skill: its SKILL.md as it reads, with what invokes it beside it. */
 export default function SkillPage() {
     const { agentId = '', slug = '' } = useParams()
+    const writes = useAgentAllows(agentId, 'write_memory')
     const [params] = useSearchParams()
     const navigate = useNavigate()
     const scope = params.get('scope') === 'global' ? 'global' : 'agent'
@@ -63,6 +65,7 @@ export default function SkillPage() {
             title={`/${slug}`}
             meta={skill ? `${scope === 'agent' ? 'This agent' : 'Global'} · version ${skill.version}${skill.updated ? ` · updated ${relativeTime(skill.updated)}` : ''}` : undefined}
             actions={
+                writes && (
                 <>
                     <Button variant="ghost" icon="trash" disabled={!skill} onClick={() => setDeleting(true)}>
                         Delete
@@ -71,6 +74,7 @@ export default function SkillPage() {
                         Edit
                     </Button>
                 </>
+                )
             }
         >
             <Panes

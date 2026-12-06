@@ -1,13 +1,12 @@
 import { AgentDetailsList, Sigil, Status, agentStatusLabel } from '@vizier/design'
 import { Navigate, useParams } from 'react-router'
 import { agentState } from '../api/endpoints/agents'
-import { canManageSecrets, canViewArtifacts, canViewTriggers } from '../lib/access'
-import { detailsAccess, detailsHref } from '../lib/agentDetails'
+import { hiddenAgentPages } from '../lib/access'
+import { detailsHref } from '../lib/agentDetails'
 import { assetSrc } from '../lib/fileUrls'
 import { relativeTime } from '../lib/format'
 import { useMobile } from '../lib/useMobile'
 import { useAgents } from '../stores/agents'
-import { useSession } from '../stores/session'
 
 /**
  * Everything about one agent, on a phone: reached from the button beside the agent in
@@ -17,7 +16,6 @@ import { useSession } from '../stores/session'
 export default function AgentDetails() {
     const { agentId = '' } = useParams()
     const mobile = useMobile()
-    const { canEditAgent } = useSession()
     const { agents, health } = useAgents()
     const agent = agents.find((a) => a.agent_id === agentId)
 
@@ -25,12 +23,7 @@ export default function AgentDetails() {
 
     const h = health[agentId]
     const state = agentState(h)
-    const { hidden, disabled } = detailsAccess({
-        viewArtifacts: agent ? canViewArtifacts(agent) : false,
-        manageSecrets: agent ? canManageSecrets(agent) : false,
-        viewTriggers: agent ? canViewTriggers(agent) : false,
-        editAgent: agent ? canEditAgent(agent) : false,
-    })
+    const hidden = hiddenAgentPages(agent)
 
     return (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -58,7 +51,6 @@ export default function AgentDetails() {
                 <AgentDetailsList
                     hrefFor={(page) => detailsHref(agentId, page)}
                     hiddenPages={hidden}
-                    disabledPages={disabled}
                 />
             </div>
         </div>
