@@ -3427,3 +3427,98 @@ print(app_save())
     assert_eq!(rows().await, 4, "nothing ran");
     assert_eq!(failures().await, 1);
 }
+
+// ---- Spec 074: share grants ------------------------------------------------------------
+
+/// Grants limit what a person may do through the API, not what the agent may do in a turn: a
+/// Chat sharee's message makes the agent write memory, while that sharee's own memory read is
+/// refused and names the missing grant.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_chat_sharees_turn_writes_memory_but_the_sharee_cannot_read_it() {
+    use vizier_core::{
+        access::AgentAction,
+        auth::AuthMethod,
+        schema::{Preset, Share},
+        service::{self, Services},
+        storage::agent::AgentStorage as _,
+    };
+
+    let Some(dummyplug) = Dummyplug::start() else {
+        return;
+    };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = memory_runtime(dir.path()).await;
+    let storage = &runtime.deps().storage;
+    storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials { base_url: Some(dummyplug.base_url()), ..Default::default() },
+        })
+        .await
+        .unwrap();
+    // Both hold an empty role: everything below comes from owning or from the share.
+    let role = storage.create_role("member", vec![], false).await.unwrap();
+    let owner = storage.create_user("owner", "", &role.role_id).await.unwrap();
+    let bob = storage.create_user("bob", "", &role.role_id).await.unwrap();
+
+    let mut config = memory_agent("plug");
+    config.owner_id = Some(owner.user_id.clone());
+    config.shared_to = vec![Share::new(bob.user_id.clone(), Preset::Chat)];
+    let (resp, created) = tokio::sync::oneshot::channel();
+    runtime
+        .transport()
+        .send_agent_command(AgentCommand::Create { agent_id: "plug".into(), config, resp })
+        .await
+        .unwrap();
+    match tokio::time::timeout(TURN_TIMEOUT, created).await.unwrap().unwrap() {
+        AgentCommandResult::Ok(_) => {}
+        AgentCommandResult::Error(e) => panic!("create failed: {e}"),
+    }
+    assert_eq!(storage.get_agent("plug").await.unwrap().unwrap().shared_to.len(), 1, "the share is stored");
+
+    let services = Services::new(runtime.deps().clone());
+    let as_bob = services.resolve(&bob.user_id, AuthMethod::Jwt).await.unwrap();
+    let as_owner = services.resolve(&owner.user_id, AuthMethod::Jwt).await.unwrap();
+
+    // Bob sees the agent at the Chat level and may chat.
+    let listed = service::agents::list(&services, &as_bob, false).await.unwrap();
+    let access = serde_json::to_value(&listed.iter().find(|a| a.summary.agent_id == "plug").expect("bob sees plug").access).unwrap();
+    assert_eq!(access["level"], "chat", "{access}");
+    assert_eq!(access["actions"], serde_json::json!(["chat"]), "{access}");
+    service::agents::authorize(&services, &as_bob, "plug", AgentAction::Chat).await.unwrap();
+
+    // Bob's message: the agent writes memory with its own tool.
+    let session = VizierSession("plug".into(), VizierChannelId::HTTP("bob".into(), "notes".into()), Some("notes".into()));
+    let wrote = call_tool(
+        &runtime,
+        &session,
+        "memory_write",
+        serde_json::json!({ "bundle": "notes", "path": "kettle", "title": "Kettle", "content": "The kettle is in the left cupboard." }),
+    )
+    .await;
+    assert!(wrote.contains("\"ok\": true") || wrote.contains("\"ok\":true"), "{wrote}");
+    assert!(document(&runtime, "notes", "kettle").await.is_some(), "the agent wrote it");
+
+    // Bob's own read is refused, naming the grant; the owner reads it.
+    let params = || serde_json::from_value(serde_json::json!({})).unwrap();
+    let refused = service::memory::list(&services, &as_bob, "plug", params()).await.unwrap_err();
+    assert_eq!(refused.message(), "Your share doesn't include memory:read");
+    let mine = service::memory::list(&services, &as_owner, "plug", params()).await.unwrap();
+    assert!(serde_json::to_string(&mine).unwrap().contains("kettle"), "the owner sees the note");
+
+    // Raised to Collaborator, bob reads it but still may not write.
+    service::agents::update_sharing(
+        &services,
+        &as_owner,
+        "plug",
+        serde_json::from_value(serde_json::json!({ "set": [{ "user_id": bob.user_id, "preset": "collaborator" }] })).unwrap(),
+    )
+    .await
+    .unwrap();
+    service::memory::list(&services, &as_bob, "plug", params()).await.unwrap();
+    let write = service::memory::authorize(&services, &as_bob, "plug").await.unwrap_err();
+    assert_eq!(write.message(), "Your share doesn't include memory:write");
+
+    runtime.shutdown().await.unwrap();
+}

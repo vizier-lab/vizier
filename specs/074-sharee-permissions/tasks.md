@@ -57,7 +57,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 ### Tests for User Story 1
 
 - [ ] T011 [P] [US1] Add a Chat sharee and a Full sharee fixture beside the three existing users in `crates/vizier-http/tests/conformance/` (fixture setup in `groups/mod.rs`)
-- [ ] T012 [P] [US1] Add a `sharing` dummyplug e2e test to `crates/vizier-core/tests/dummyplug_e2e.rs`: a Chat sharee's chat runs `write_memory` through the agent (grants don't restrict the agent's tools), and that sharee's direct memory read is refused
+- [X] T012 [P] [US1] Add a `sharing` dummyplug e2e test to `crates/vizier-core/tests/dummyplug_e2e.rs`: a Chat sharee's chat runs `write_memory` through the agent (grants don't restrict the agent's tools), and that sharee's direct memory read is refused
 
 ### Implementation for User Story 1
 
@@ -77,7 +77,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
   - `UpdateSharingRequest` and `SharingResponse` change per contracts/http-api.md.
 - [X] T023 [US1] Make `delete` in `core/service/users.rs` remove the deleted user's share from every agent; a failure is logged and does not block the delete
 - [X] T024 [US1] Replace the `require(&principal, "model_override")` in `http/topic.rs` with a core call that decides `OverrideModel` for the conversation's agent, added to `core/service/topics.rs`
-- [ ] T025 [US1] Update the OpenAPI types of the sharing routes in `http/api/v1/agents/mod.rs`, and the response types in `webui/app/api/endpoints/agents.ts` (`getSharing`, `updateSharing` with `set`)
+- [X] T025 [US1] Update the OpenAPI types of the sharing routes in `http/api/v1/agents/mod.rs`, and the response types in `webui/app/api/endpoints/agents.ts` (`getSharing`, `updateSharing` with `set`)
 - [X] T026 [US1] Add a per-person preset menu to `design/src/components/ShareList/ShareList.tsx` as approved in T002, with a story covering each preset and the "not available" mark, in both themes (after T005)
 - [X] T027 [US1] Use the new `ShareList` in the sharing tab of `webui/app/routes/agent-config.tsx`: show each person's preset, change it through `set`, and add new people at Chat
 - [ ] T028 [US1] Re-record the conformance baselines with `CONFORMANCE_RECORD=1 cargo test -p vizier-http --test conformance`, and review every diff in `target/038-baseline/conformance/` as an intended change
@@ -164,7 +164,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 - [ ] T053 Add three checklist entries to #82 for the lenient `shared_to` reader, `migrate_role_permissions_v1` and the `agents:shell_config` alias. Draft them and post only after the user says so.
 - [ ] T054 Lint hygiene (constitution): zero clippy warnings for the root workspace (`cargo clippy --workspace --all-targets`, on Linux/WSL) and for `app/`; no new token-lint findings; no spec or task ids or commented-out code in comments; format only lines written
 - [ ] T055 [P] Run `cargo test --workspace`, `cargo test -p vizier-core --no-default-features --features utoipa`, `just web-check`, and an `app/` build (it hosts core)
-- [ ] T056 End-to-end check with a `dummyplug` agent on a running binary (constitution e2e gate): walk quickstart.md §1–§6
+- [X] T056 End-to-end check with a `dummyplug` agent on a running binary (constitution e2e gate): walk quickstart.md §1–§6
 - [ ] T057 Manual verification (constitution: storage migrations): copy a real workspace with old roles and shares, `just run` against it, and confirm the role rewrite, Chat shares and owner and admin access in the WebUI
 
 ---
