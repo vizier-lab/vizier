@@ -86,7 +86,8 @@ export type ComposerProps = {
 /**
  * Where a person writes. Attach, "/", voice and the context ring on the
  * left; a host's switch and Send on the right; a host's toggle can end the
- * left group. "/" opens the skill menu. Text entry focuses emerald. Enter
+ * left group. "/" opens the skill menu. At rest an emerald ring turns
+ * round its border; text entry focuses solid emerald. Enter
  * sends, Shift+Enter breaks the line; while busy, Ctrl/Cmd+Enter queues.
  */
 export function Composer({
@@ -226,7 +227,7 @@ export function Composer({
           className={cx(
             "flex flex-col gap-10 rounded-xl border px-14 pt-14 pb-12",
             lifted ? "bg-surface shadow-lift" : "bg-surface/70 backdrop-blur-md",
-            disabled ? "border-border" : "border-border-strong focus-within:border-live",
+            disabled ? "border-border" : "idle-ring border-border-strong focus-within:border-live",
           )}
         >
           {call}

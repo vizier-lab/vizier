@@ -148,6 +148,16 @@ export const Uploading: Story = {
   },
 };
 
+/** Focused: the turning ring of the idle composer gives way to a solid emerald border. */
+export const Focused: Story = {
+  args: { value: "" },
+  play: async ({ canvasElement }) => {
+    const field = canvasElement.querySelector<HTMLTextAreaElement>("textarea");
+    if (!field) throw new Error("the composer has no text field");
+    field.focus();
+  },
+};
+
 /** Recorded: listen back, then send or discard. */
 export const VoiceRecorded: Story = {
   args: { voice: <VoiceRecorder mode="recorded" elapsed={12} onDiscard={() => {}} /> },
