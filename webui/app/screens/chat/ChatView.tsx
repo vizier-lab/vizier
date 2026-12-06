@@ -26,6 +26,7 @@ import { ModelOverridePicker } from './ModelOverridePicker'
 import { readModelOverride, writeModelOverride } from '../../lib/modelOverride'
 import type { ModelOverride } from '../../api/frames'
 import { useAgents } from '../../stores/agents'
+import { assetSrc } from '../../lib/fileUrls'
 import { topicKey, useConnection } from '../../stores/connection'
 import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
@@ -91,6 +92,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const samples = useAgents((s) => s.samples[agentId])
     const agent = agents.find((a) => a.agent_id === agentId)
     const agentName = agent?.name ?? agentId
+    const agentImage = assetSrc(agent?.avatar_url)
 
     // The mic needs the agent's Speech-to-Text and "Ask for a spoken reply" its Text-to-Speech;
     // each is offered only once the agent is known to have it.
@@ -350,7 +352,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     compact={narrow}
                     onScrollbarWidth={setScrollbarWidth}
                     state={state}
-                    agent={{ id: agentId, name: agentName, live: ['live', 'running'].includes(agentState(health)) }}
+                    agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
                     greeting={chrome?.greeting ?? opening}
                     greetingMeta={chrome?.greetingMeta}
                     hasOlder={!!meta?.loaded && !meta.exhausted}
@@ -458,6 +460,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                               onClose={closeSideChat}
                                               agentId={agentId}
                                               agentName={agentName}
+                                              agentImage={agentImage}
                                               modelName={modelName}
                                               channelId={channel}
                                               topicId={topicId ?? ''}

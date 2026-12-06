@@ -56,7 +56,7 @@ type Props = {
     topicId?: string
     state: TopicState
     /** `live`: the agent is up (live or running), which lights its sigil's dot. */
-    agent: { id: string; name: string; live?: boolean }
+    agent: { id: string; name: string; live?: boolean; image?: string }
     /** What an empty topic opens with. */
     greeting?: string
     /** The line under it; "Nothing sent yet" by default. */
@@ -333,7 +333,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                         {personMessage(block.entry)}
                         {resumes && (
                             <div className="mt-10">
-                                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} time={time(block.entry.timestamp)} />
+                                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(block.entry.timestamp)} />
                             </div>
                         )}
                     </div>
@@ -360,7 +360,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     // One turn: the agent's head, then its parts, then what it said at the end.
     const block = (turn: Turn, key: string) => (
         <div key={key} className="flex flex-col gap-10">
-            <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} time={time(turn.outcome?.timestamp)} />
+            <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(turn.outcome?.timestamp)} />
             {parts(turn, false)}
             {clientCalls?.(turn, false)}
             {pages?.(turn)}
@@ -495,7 +495,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     if (open && (running || open.blocks.length || open.clientCalls.length || open.questions.length || open.pages.length)) {
         items.push(
             <div key="live" className="flex flex-col gap-10">
-                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} />
+                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} />
                 {parts(open, running)}
                 {/* Between rounds there is no open trail yet, but the agent is still working. */}
                 {running && open.blocks[open.blocks.length - 1]?.kind !== 'trail' && <Trail trail={[]} live agentName={agent.name} />}
@@ -507,7 +507,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     } else if (running) {
         items.push(
             <div key="live-empty" className="flex flex-col gap-10">
-                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} />
+                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} />
                 <Trail trail={[]} live agentName={agent.name} />
             </div>
         )
@@ -651,7 +651,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running ? (
                         <div className="my-auto flex flex-col items-center gap-20">
-                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
+                            <ChatGreeting agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} greeting={greeting} meta={greetingMeta ?? 'Nothing sent yet'} />
                         </div>
                     ) : (
                         items

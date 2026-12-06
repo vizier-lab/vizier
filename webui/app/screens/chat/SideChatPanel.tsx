@@ -11,6 +11,8 @@ type Props = {
     onClose: () => void
     agentId: string
     agentName: string
+    /** The agent's uploaded picture, in place of its sigil. */
+    agentImage?: string
     /** The model the agent answers with, shown read-only. */
     modelName?: string
     channelId: string
@@ -37,6 +39,7 @@ export function SideChatPanel({
     onClose,
     agentId,
     agentName,
+    agentImage,
     modelName,
     channelId,
     topicId,
@@ -100,7 +103,7 @@ export function SideChatPanel({
     const body = (
         <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-16 py-16">
             <div className="flex flex-col gap-10">
-                <AgentHeader agentId={agentId} name={agentName} time={modelName} />
+                <AgentHeader agentId={agentId} name={agentName} image={agentImage} time={modelName} />
                 {problem ? (
                     <p className="text-sm text-fg">{problem}</p>
                 ) : turn?.answer != null ? (

@@ -11,14 +11,16 @@ export type ChatGreetingProps = {
   meta?: ReactNode;
   /** Lights the sigil's signal dot while the agent is live. */
   live?: boolean;
+  /** The agent's uploaded picture, drawn in place of its sigil. */
+  image?: string;
 } & HTMLAttributes<HTMLDivElement>;
 
 /** What an empty topic shows in place of history (X34). */
-export function ChatGreeting({ agentId, name, greeting = "What shall we deliberate?", meta, live, className, ...rest }: ChatGreetingProps) {
+export function ChatGreeting({ agentId, name, greeting = "What shall we deliberate?", meta, live, image, className, ...rest }: ChatGreetingProps) {
   return (
     <div className={cx("flex flex-col items-center gap-6 text-center", className)} {...rest}>
       <span className="flex items-center gap-8">
-        <Sigil agentId={agentId} size="sm" live={live} />
+        <Sigil agentId={agentId} size="sm" live={live} image={image} />
         <span className="type-body-medium text-fg">{name}</span>
       </span>
       <h2 className="type-title text-fg">{greeting}</h2>

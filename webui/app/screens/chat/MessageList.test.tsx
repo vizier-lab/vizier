@@ -294,3 +294,14 @@ describe('a reply that carries an audio file', () => {
         expect(html).toContain('Here is the note.')
     })
 })
+
+describe("the agent's picture", () => {
+    it('heads its turns and the greeting in place of the sigil', () => {
+        const props = { agent: { id: 'oz', name: 'Oz', image: '/pic.png' }, hasOlder: false, loadingOlder: false, onLoadOlder: () => {}, onReact: () => {} }
+        const empty = renderToString(<MemoryRouter><MessageList {...props} state={emptyTopic(session)} /></MemoryRouter>)
+        expect(empty).toContain('/pic.png')
+        const reply = entry('end', { Response: { timestamp: '2026-10-23T10:00:01Z', content: { message: { content: 'Hello.', stats: { duration: { secs: 1, nanos: 0 }, total_input_tokens: 1, total_output_tokens: 1 } as never } } } }, '2026-10-23T10:00:01Z')
+        const turn = renderToString(<MessageList {...props} state={{ ...emptyTopic(session), entries: [entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }), reply] }} />)
+        expect(turn).toContain('/pic.png')
+    })
+})

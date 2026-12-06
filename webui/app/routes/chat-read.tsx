@@ -7,6 +7,7 @@ import { emptyTopic, reduce, type TopicState } from '../lib/frames'
 import { ConversationHeader } from '../screens/chat/ConversationHeader'
 import { MessageList } from '../screens/chat/MessageList'
 import { useAgents } from '../stores/agents'
+import { assetSrc } from '../lib/fileUrls'
 
 const PAGE = 50
 
@@ -125,7 +126,7 @@ export default function ChatRead() {
             ) : (
                 <MessageList
                     state={state}
-                    agent={{ id: agentId, name: agentName }}
+                    agent={{ id: agentId, name: agentName, image: assetSrc(agent?.avatar_url) }}
                     hasOlder={!exhausted}
                     loadingOlder={loadingOlder}
                     onLoadOlder={() => void loadOlder()}
