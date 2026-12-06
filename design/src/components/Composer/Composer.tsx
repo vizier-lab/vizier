@@ -77,7 +77,7 @@ export type ComposerProps = {
   tokenText?: string;
   /** Replaces "Message {agentName} — type / for skills", e.g. in a Workspace topic. */
   placeholder?: string;
-  /** In a ComposerDeck: a solid box casting its shadow upward onto the back panel standing on it. */
+  /** In a ComposerDeck: a solid box in front of the back panel standing on it, casting its shadow down. */
   lifted?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
 

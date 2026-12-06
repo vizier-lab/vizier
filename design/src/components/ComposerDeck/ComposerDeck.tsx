@@ -43,7 +43,8 @@ export type ComposerDeckProps = {
  * The composer and its back panel (D62, drawn on "Composer · two panels"). The back panel is
  * an inset card of frosted glass, in the deck's colour, standing on the composer's top edge; an
  * open sheet is a solid card in the composer's own colour, inset so a glass rim frames it. The composer, solid,
- * casts its shadow up onto it. Closed, only its lip shows, with the status strip; an item
+ * stands in front of it: both cast their shadows down, lit from above, and the back panel's foot is shaded
+ * where it goes behind the composer. Closed, only its lip shows, with the status strip; an item
  * opens its sheet by growing the card upward over the conversation, and the strip becomes the sheet's header (the open
  * item pressed, the x at the right). The composer never moves.
  * The sheet closes on its x, on Escape and on a press outside the deck.
@@ -53,6 +54,14 @@ export type ComposerDeckProps = {
  * sections glides between the two heights while the new section fades in. With reduced
  * motion the height snaps and only the fades remain.
  */
+/**
+ * The shade at a back panel's foot, where it goes behind the composer: what puts the composer in
+ * front without casting a shadow upward. Drawn over the panel's content, inside its positioned box.
+ */
+export function DeckTuck() {
+  return <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 shadow-tuck" />;
+}
+
 export function ComposerDeck({ items, open, onOpenChange, sheet, aside, trailing, children, className }: ComposerDeckProps) {
   const deck = useRef<HTMLDivElement>(null);
   const indicator = `deck-tab-${useId()}`;
@@ -177,6 +186,7 @@ export function ComposerDeck({ items, open, onOpenChange, sheet, aside, trailing
             </StatusPanelInDeck.Provider>
           )}
         </motion.div>
+        <DeckTuck />
       </div>
       <div className="relative z-10">{children}</div>
     </div>

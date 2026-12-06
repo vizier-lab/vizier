@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
+import { DeckTuck } from "./ComposerDeck";
 
 export type DeckFrameProps = {
   /** The header's label: "Commands and skills", "Files". */
@@ -35,12 +36,13 @@ export function DeckFrame({ label, footer, children, className, ...rest }: DeckF
         className,
       )}
     >
-      <div className="flex flex-col" {...rest}>
+      <div className="relative flex flex-col" {...rest}>
         <span className="flex h-36 shrink-0 items-center px-12 type-label uppercase text-fg">{label}</span>
         <div className="mx-6 flex min-h-0 flex-col rounded-t-lg border border-b-0 border-border bg-surface p-6">
           {children}
           {footer && <p className="px-8 pt-6 pb-2 type-mono-xs text-faint">{footer}</p>}
         </div>
+        <DeckTuck />
       </div>
     </motion.div>
   );
