@@ -1,6 +1,7 @@
 //! One file per route group, so ports in parallel never edit the same lines. Paths use the
 //! fixture ids: agents `agent-a` (owned by `olive`) and `agent-b` (owned by `root`); users
-//! `root` (system), `olive` (owned_agents:view/edit/core) and `nobody` (no permissions).
+//! `root` (system), `olive` (owns `agent-a`, no permissions), `nobody` (no permissions), and
+//! `chester` and `fiona`, who reach `agent-a` through a Chat and a Full share.
 use crate::common::Vector;
 use serde_json::json;
 use crate::common::v;

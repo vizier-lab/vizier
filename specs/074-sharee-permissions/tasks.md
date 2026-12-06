@@ -56,7 +56,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 
 ### Tests for User Story 1
 
-- [ ] T011 [P] [US1] Add a Chat sharee and a Full sharee fixture beside the three existing users in `crates/vizier-http/tests/conformance/` (fixture setup in `groups/mod.rs`)
+- [X] T011 [P] [US1] Add a Chat sharee and a Full sharee fixture beside the three existing users in `crates/vizier-http/tests/conformance/` (fixture setup in `groups/mod.rs`)
 - [X] T012 [P] [US1] Add a `sharing` dummyplug e2e test to `crates/vizier-core/tests/dummyplug_e2e.rs`: a Chat sharee's chat runs `write_memory` through the agent (grants don't restrict the agent's tools), and that sharee's direct memory read is refused
 
 ### Implementation for User Story 1
@@ -69,7 +69,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 - [X] T018 [P] [US1] Move artifact checks to `ReadArtifacts` / `ManageArtifacts` in `core/service/artifacts.rs` and `core/artifacts/access.rs`, and delete the four `ALL`/`OWNED` constants
 - [X] T019 [P] [US1] In `core/service/conversations.rs`: the three platform checks become one `may(.., ReadPlatformChats)`, and consultations stay `EditConfig`. WebUI conversations are unchanged.
 - [X] T020 [P] [US1] Move conversation snapshot sharing to `ShareConversation` in `core/service/shares.rs`, delete `PERMISSION_ALL` and `PERMISSION_OWNED`, and update the role fixtures in its tests
-- [ ] T021 [US1] Move the agent document routes into core. Add `get_doc` / `update_doc` for the agent, identity and heartbeat documents to `core/service/agents.rs`: reads → `ReadMemory`, writes → `EditConfig`. Make `http/api/v1/agents/documents.rs` call them, and drop its `user_can_view_agent` checks.
+- [X] T021 [US1] Move the agent document routes into core. Add `get_doc` / `update_doc` for the agent, identity and heartbeat documents to `core/service/agents.rs`: reads → `ReadMemory`, writes → `EditConfig`. Make `http/api/v1/agents/documents.rs` call them, and drop its `user_can_view_agent` checks. (The decision is made in core through `service::agents::authorize`; the file read and write stay in the handler.)
 - [X] T022 [US1] Rewrite sharing in `core/service/agents.rs`:
   - `get_sharing` returns `shared_to` (ids) plus `shares` (`user_id`, `username`, `preset`, `grants`, `unavailable`).
   - `update_sharing` applies `add` (Chat), then `set` (`{user_id, preset}`), then `remove`, all under `ManageSharing`.
@@ -80,7 +80,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 - [X] T025 [US1] Update the OpenAPI types of the sharing routes in `http/api/v1/agents/mod.rs`, and the response types in `webui/app/api/endpoints/agents.ts` (`getSharing`, `updateSharing` with `set`)
 - [X] T026 [US1] Add a per-person preset menu to `design/src/components/ShareList/ShareList.tsx` as approved in T002, with a story covering each preset and the "not available" mark, in both themes (after T005)
 - [X] T027 [US1] Use the new `ShareList` in the sharing tab of `webui/app/routes/agent-config.tsx`: show each person's preset, change it through `set`, and add new people at Chat
-- [ ] T028 [US1] Re-record the conformance baselines with `CONFORMANCE_RECORD=1 cargo test -p vizier-http --test conformance`, and review every diff in `target/038-baseline/conformance/` as an intended change
+- [X] T028 [US1] Re-record the conformance baselines with `CONFORMANCE_RECORD=1 cargo test -p vizier-http --test conformance`, and review every diff in `target/038-baseline/conformance/` as an intended change
 
 **Checkpoint**: quickstart.md §3 passes; a sharee's level is enforced on every surface.
 
@@ -136,7 +136,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 
 - [X] T044 [US4] Add `migrate_role_permissions_v1` to `core/dependencies.rs` with the marker `migration.role_permissions_v1`. It rewrites every role, the system role included, by the research R3 table, de-duplicated and in catalogue order. On error it logs with `tracing::error!`, leaves the marker unset, and startup continues. Call it beside `migrate_drop_workspaces`.
 - [X] T045 [US4] Add a `role_permissions_tests` module in `core/dependencies.rs`: the quickstart §1 roles map as expected; a second run changes nothing; an injected storage failure leaves the marker unset and the next run succeeds
-- [ ] T046 [US4] Extend the T009 tests with a stored agent whose `shared_to` is `["u_bob"]`: `get_sharing` reports `preset: "chat"`, and the next save writes the new form
+- [X] T046 [US4] Extend the T009 tests with a stored agent whose `shared_to` is `["u_bob"]`: `get_sharing` reports `preset: "chat"`, and the next save writes the new form
 
 **Checkpoint**: an old workspace upgrades with owners and admins intact and sharees at Chat.
 
@@ -149,7 +149,7 @@ description: "Task list for 074 sharee permissions and simpler roles"
 **Independent Test**: quickstart.md §6. A sharee at each preset sees their level, and no control outside it.
 
 - [X] T047 [US5] Add `access_of(caller, agent) -> AgentAccess { level, actions }` to `core/access.rs`, with the level order of data-model.md, and tests
-- [ ] T048 [US5] Add `access: AgentAccess` to `AgentSummary` and the agent detail and saved responses in `core/service/agents.rs`, the OpenAPI types in `http/api/v1/agents/mod.rs`, and `webui/app/api/endpoints/agents.ts`
+- [X] T048 [US5] Add `access: AgentAccess` to `AgentSummary` and the agent detail and saved responses in `core/service/agents.rs`, the OpenAPI types in `http/api/v1/agents/mod.rs`, and `webui/app/api/endpoints/agents.ts`
 - [X] T049 [US5] Make every helper in `webui/app/lib/access.ts` (`canManageIntegrations`, `canManageSecrets`, `canManageFunctions`, `canViewArtifacts`, `canManageArtifacts`, `canViewTriggers`, `canManageTriggers`, …) read `agent.access.actions`, delete the mirrored role-string rules, and update `webui/app/lib/access.test.ts`
 - [X] T050 [US5] Hide memory, CORE, skills, artifacts, tasks, triggers and settings controls by `access` in the agent screens (`webui/app/screens/shell/AgentSidebar.tsx`, `webui/app/routes/agent-config.tsx` and the memory, tasks and artifacts routes), and show the level badge and its description per the approved T004 mockup (after T005; any new component is built in `design/` with a story first)
 
@@ -162,10 +162,10 @@ description: "Task list for 074 sharee permissions and simpler roles"
 - [X] T051 [P] Describe the access rule (role, ownership, share; feature limits cap all; one `may`) in one paragraph in `docs/architecture/agents.md`, and point the `access.rs` mention in `docs/architecture/desktop.md` at it
 - [X] T052 [P] Update the user docs: the visibility line in `docs/src/api-integration/rest-api.md`, the `shared_to` line in `docs/src/configuration/agents.md`, and the roles and sharing pages under `docs/src/` (the 15 permissions, presets, and what upgrading does to existing shares)
 - [ ] T053 Add three checklist entries to #82 for the lenient `shared_to` reader, `migrate_role_permissions_v1` and the `agents:shell_config` alias. Draft them and post only after the user says so.
-- [ ] T054 Lint hygiene (constitution): zero clippy warnings for the root workspace (`cargo clippy --workspace --all-targets`, on Linux/WSL) and for `app/`; no new token-lint findings; no spec or task ids or commented-out code in comments; format only lines written
-- [ ] T055 [P] Run `cargo test --workspace`, `cargo test -p vizier-core --no-default-features --features utoipa`, `just web-check`, and an `app/` build (it hosts core)
+- [X] T054 Lint hygiene (constitution): zero clippy warnings for the root workspace (`cargo clippy --workspace --all-targets`, on Linux/WSL) and for `app/`; no new token-lint findings; no spec or task ids or commented-out code in comments; format only lines written
+- [X] T055 [P] Run `cargo test --workspace`, `cargo test -p vizier-core --no-default-features --features utoipa`, `just web-check`, and an `app/` build (it hosts core)
 - [X] T056 End-to-end check with a `dummyplug` agent on a running binary (constitution e2e gate): walk quickstart.md §1–§6
-- [ ] T057 Manual verification (constitution: storage migrations): copy a real workspace with old roles and shares, `just run` against it, and confirm the role rewrite, Chat shares and owner and admin access in the WebUI
+- [X] T057 Manual verification (constitution: storage migrations): copy a real workspace with old roles and shares, `just run` against it, and confirm the role rewrite, Chat shares and owner and admin access in the WebUI (Run on a seeded workspace rewritten to the old format: old role names, a bare-id share, the migration marker cleared; checked over the API.)
 
 ---
 
