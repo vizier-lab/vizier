@@ -123,7 +123,10 @@ pub async fn create(
     let storage = &services.deps().storage;
     let role_id = match role_id {
         Some(role_id) => match storage.get_role(&role_id).await {
-            Ok(Some(_)) => role_id,
+            Ok(Some(role)) => {
+                refuse_second_superadmin(&role)?;
+                role_id
+            }
             Ok(None) => return Err(bad("Role not found")),
             Err(e) => return Err(fail("Internal server error", e)),
         },
@@ -158,6 +161,15 @@ pub async fn create(
     Ok((user, role_name))
 }
 
+/// The system role belongs to the one person who set up the install. Its holder cannot be
+/// changed or deleted, so nobody else may be given it.
+fn refuse_second_superadmin(role: &Role) -> Result<(), ServiceError> {
+    if role.is_system {
+        return Err(bad(format!("Only one person can hold the {} role", role.name)));
+    }
+    Ok(())
+}
+
 pub async fn update(
     services: &Services,
     principal: &Principal,
@@ -182,7 +194,7 @@ pub async fn update(
     }
     if let Some(role_id) = role_id {
         match storage.get_role(role_id).await {
-            Ok(Some(_)) => {}
+            Ok(Some(role)) => refuse_second_superadmin(&role)?,
             Ok(None) => return Err(bad("Role not found")),
             Err(e) => return Err(fail("Internal server error", e)),
         }
@@ -245,5 +257,49 @@ async fn remove_agent_shares(services: &Services, user_id: &str) {
         {
             tracing::error!(agent_id, "Failed to remove a deleted user's share: {e}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::VizierConfig;
+
+    async fn services() -> (Services, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let deps = crate::dependencies::VizierDependencies::new(VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        (Services::new(deps), dir)
+    }
+
+    #[tokio::test]
+    async fn only_one_person_holds_the_superadmin_role() {
+        let (s, _dir) = services().await;
+        let (root, system) = crate::service::setup::first_user(&s, "root", "password1").await.unwrap();
+        let admin = Principal {
+            user_id: root.user_id.clone(),
+            username: root.username.clone(),
+            role: system.clone(),
+            permissions: system.permissions.clone(),
+            method: AuthMethod::Jwt,
+        };
+
+        let err = create(&s, &admin, "second", "password1", Some(system.role_id.clone()))
+            .await
+            .unwrap_err();
+        assert_eq!(err.status(), 400);
+
+        let (bob, _) = create(&s, &admin, "bob", "password1", None).await.unwrap();
+        let err = update(&s, &admin, &bob.user_id, None, Some(&system.role_id), None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.status(), 400);
+
+        let holders = s.deps().storage.list_users().await.unwrap();
+        assert_eq!(holders.iter().filter(|u| u.role_id == system.role_id).count(), 1);
     }
 }

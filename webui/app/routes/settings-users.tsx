@@ -32,8 +32,9 @@ export default function SettingsUsers() {
     const [deleting, setDeleting] = useState<UserSummary | null>(null)
 
     const roleOptions = (current?: UserSummary) => {
-        const options = roles.map((r) => ({ value: r.role_id, label: r.name }))
-        // A role beyond the first hundred stays visible on the person who has it.
+        // The system role belongs to the one person who set up this Vizier: nobody else is offered it.
+        const options = roles.filter((r) => !r.is_system).map((r) => ({ value: r.role_id, label: r.name }))
+        // A role left out above (the system role, or one beyond the first hundred) stays visible on the person who has it.
         return current && !options.some((o) => o.value === current.role_id) ? [...options, { value: current.role_id, label: current.role_name ?? current.role_id }] : options
     }
 
