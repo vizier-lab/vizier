@@ -20,14 +20,16 @@ use crate::{
     },
     llm::types::ToolDefinition,
     schema::{
-        ClientCallOutcome, SessionHistoryContent, VizierResponse, VizierResponseContent,
-        VizierSession,
+        ClientCallOutcome, SessionHistoryContent, VizierAttachment, VizierAttachmentContent,
+        VizierResponse, VizierResponseContent, VizierSession,
     },
-    storage::{VizierStorage, client_call::ClientCallStorage},
+    storage::{VizierStorage, client_call::ClientCallStorage, session_file::SessionFileStorage},
     transport::{SessionEvent, SessionFrame, VizierTransport},
+    utils::get_mime_type,
 };
 
 pub mod connection;
+pub mod files;
 
 /// The person's client tools as a per-turn source: offered
 /// only while `ToolContext.client` is set, answered by the declaring connection.
@@ -85,12 +87,17 @@ impl crate::agents::tools::turn_source::TurnToolSource for ClientSource {
         if let Ok(mut slot) = env.call_id.lock() {
             *slot = id;
         }
+        // Images the client asked to be seen reach the model as `read_image_file`'s do.
+        if let Ok(response) = &result {
+            let seen = client.seen(&response.attachments);
+            ctx.loaded_images.lock().await.extend(seen);
+        }
         result
     }
 }
 pub mod declare;
 
-pub use connection::{ClientAnswer, ClientConnection};
+pub use connection::{ClientAnswer, ClientConnection, ClientFile};
 pub use declare::{ClientCategoryDeclaration, ClientToolDeclaration};
 
 /// The protocol version `client_tools_resolved` announces.
@@ -208,8 +215,11 @@ pub struct ClientTools {
     session: VizierSession,
     storage: Arc<VizierStorage>,
     transport: VizierTransport,
+    /// The files this turn's answers named, by file id.
+    files: std::sync::Mutex<std::collections::HashMap<String, ClientFile>>,
 }
 
+const UPLOAD_URL: &str = "/api/v1/files/";
 const DESCRIPTION_PREFIX: &str = "(Provided by the person's client.) ";
 const DEFERRABLE_PREFIX: &str = "(Provided by the person's client. If no client is connected, the call is kept and runs when one reconnects; you then get {\"status\": \"deferred\"} instead of a result.) ";
 /// How long a reconnected client has to answer a deferred call.
@@ -310,7 +320,45 @@ impl ClientTools {
             session,
             storage,
             transport,
+            files: Default::default(),
         })
+    }
+
+    /// The file behind a tool attachment this client's answer named, if it is one.
+    pub fn handed(&self, attachment: &VizierAttachment) -> Option<ClientFile> {
+        let VizierAttachmentContent::Local(url) = &attachment.content else {
+            return None;
+        };
+        let id = url.strip_prefix(UPLOAD_URL)?;
+        self.files.lock().unwrap_or_else(|e| e.into_inner()).get(id).cloned()
+    }
+
+    /// The attachments the client asked the model to see. Only images can be shown.
+    fn seen(&self, attachments: &[VizierAttachment]) -> Vec<VizierAttachment> {
+        attachments
+            .iter()
+            .filter(|attachment| {
+                self.handed(attachment).is_some_and(|file| file.see)
+                    && get_mime_type(&attachment.filename).starts_with("image/")
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// The answer's files as the tool's attachments.
+    fn attach(&self, files: Vec<ClientFile>) -> Vec<VizierAttachment> {
+        let mut held = self.files.lock().unwrap_or_else(|e| e.into_inner());
+        files
+            .into_iter()
+            .map(|file| {
+                let attachment = VizierAttachment {
+                    filename: file.filename.clone(),
+                    content: VizierAttachmentContent::Local(format!("{UPLOAD_URL}{}", file.file_id)),
+                };
+                held.insert(file.file_id.clone(), file);
+                attachment
+            })
+            .collect()
     }
 
     pub fn catalogue(&self) -> &[CatalogueEntry] {
@@ -444,6 +492,7 @@ impl ClientTools {
             done: false,
         };
 
+        let mut files = vec![];
         let outcome = match self.connection.register(&call_id) {
             None => ClientCallOutcome::Disconnected,
             Some(answer) => {
@@ -458,7 +507,10 @@ impl ClientTools {
 
                 let limit = entry.declaration.timeout();
                 match tokio::time::timeout(limit, answer).await {
-                    Ok(Ok(ClientAnswer::Ok(result))) => ClientCallOutcome::Ok { result },
+                    Ok(Ok(ClientAnswer::Ok { result, files: named })) => {
+                        files = named;
+                        ClientCallOutcome::Ok { result }
+                    }
                     Ok(Ok(ClientAnswer::Err(message))) => ClientCallOutcome::Error { message },
                     Ok(Ok(ClientAnswer::Disconnected)) | Ok(Err(_)) => {
                         ClientCallOutcome::Disconnected
@@ -504,6 +556,7 @@ impl ClientTools {
             ClientCallOutcome::Ok { result } => Ok(VizierResponse {
                 timestamp: crate::time::now(),
                 content: VizierResponseContent::ToolResponse { response: result },
+                attachments: self.attach(files),
                 ..Default::default()
             }),
             ClientCallOutcome::Error { message } => Err(anyhow::anyhow!(message)),
@@ -583,6 +636,19 @@ pub async fn deliver_deferred(
     }
 }
 
+/// A deferred call's files still join the conversation, though no turn is waiting for them.
+async fn keep_files(storage: &VizierStorage, session: &VizierSession, files: Vec<ClientFile>) {
+    for file in files {
+        let mime_type = get_mime_type(&file.filename);
+        if let Err(e) = storage
+            .add_session_file(session, &file.filename, &mime_type, file.size, &file.file_id)
+            .await
+        {
+            tracing::warn!(file = %file.filename, "could not keep a deferred call's file: {e}");
+        }
+    }
+}
+
 /// Deliver a call whose claim is already taken, and record its answer. The caller gives
 /// the claim back when this returns.
 async fn deliver_claimed(
@@ -629,7 +695,10 @@ async fn deliver_claimed(
     connection.send(frame);
 
     let outcome = match tokio::time::timeout(DEFERRED_ANSWER_LIMIT, answer).await {
-        Ok(Ok(ClientAnswer::Ok(result))) => ClientCallOutcome::Ok { result },
+        Ok(Ok(ClientAnswer::Ok { result, files })) => {
+            keep_files(storage, session, files).await;
+            ClientCallOutcome::Ok { result }
+        }
         Ok(Ok(ClientAnswer::Err(message))) => ClientCallOutcome::Error { message },
         // Still deferred: the next connection gets it.
         Ok(Ok(ClientAnswer::Disconnected)) | Ok(Err(_)) => return,
@@ -994,7 +1063,7 @@ mod tests {
         let id = frame["call_id"].as_str().unwrap().to_string();
         assert!(
             s.connection
-                .answer(&id, ClientAnswer::Ok(json!({ "hex": "#3366ff" })))
+                .answer(&id, ClientAnswer::ok(json!({ "hex": "#3366ff" })))
         );
 
         let response = call.await.unwrap().unwrap();
@@ -1076,7 +1145,7 @@ mod tests {
             Some(ClientCallOutcome::Timeout)
         );
         // A late answer is not pending.
-        assert!(!s.connection.answer(&id, ClientAnswer::Ok(json!(1))));
+        assert!(!s.connection.answer(&id, ClientAnswer::ok(json!(1))));
     }
 
     #[tokio::test]
@@ -1098,7 +1167,7 @@ mod tests {
             outcome_of(&s.storage, &id).await,
             Some(ClientCallOutcome::Cancelled)
         );
-        assert!(!s.connection.answer(&id, ClientAnswer::Ok(json!(1))));
+        assert!(!s.connection.answer(&id, ClientAnswer::ok(json!(1))));
     }
 
     fn deferrable(name: &str) -> ClientToolDeclaration {
@@ -1193,7 +1262,7 @@ mod tests {
             })
         };
         next_call(&mut next_rx).await;
-        assert!(next.answer(&call_id, ClientAnswer::Ok(json!({ "hex": "#fff" }))));
+        assert!(next.answer(&call_id, ClientAnswer::ok(json!({ "hex": "#fff" }))));
         task.await.unwrap();
         assert_eq!(
             outcome_of(&s.storage, &call_id).await,
@@ -1330,5 +1399,65 @@ mod tests {
         let back: ClientBinding = serde_json::from_str(&serde_json::to_string(&binding).unwrap()).unwrap();
         assert_eq!(back.connection_id, binding.connection_id);
         assert_eq!(back.tools, binding.tools);
+    }
+
+    fn named(file_id: &str, filename: &str, see: bool) -> ClientFile {
+        ClientFile {
+            file_id: file_id.into(),
+            filename: filename.into(),
+            size: 3,
+            see,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_results_files_become_the_tools_attachments() {
+        let mut s = setup(vec![declaration("pick", None)], vec![]);
+        let tools = s.tools.clone();
+        let call = tokio::spawn(async move { tools.call("client_pick", json!({}), None).await.1 });
+        let id = next_call(&mut s.rx).await["call_id"].as_str().unwrap().to_string();
+        assert!(s.connection.answer(
+            &id,
+            ClientAnswer::Ok {
+                result: json!({ "page": 1 }),
+                files: vec![
+                    named("f1", "page.png", true),
+                    named("f2", "report.pdf", true),
+                    named("f3", "kept.png", false),
+                ],
+            },
+        ));
+
+        let response = call.await.unwrap().unwrap();
+        let urls: Vec<(&str, &VizierAttachmentContent)> = response
+            .attachments
+            .iter()
+            .map(|a| (a.filename.as_str(), &a.content))
+            .collect();
+        assert_eq!(urls.len(), 3);
+        assert!(matches!(urls[0], ("page.png", VizierAttachmentContent::Local(url)) if url == "/api/v1/files/f1"));
+        assert_eq!(s.tools.handed(&response.attachments[1]).unwrap().file_id, "f2");
+
+        // Only a seen image reaches the model.
+        let seen = s.tools.seen(&response.attachments);
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].filename, "page.png");
+
+        // The recorded outcome is the result alone.
+        assert_eq!(
+            outcome_of(&s.storage, &id).await,
+            Some(ClientCallOutcome::Ok { result: json!({ "page": 1 }) })
+        );
+    }
+
+    #[tokio::test]
+    async fn a_result_without_files_has_no_attachments() {
+        let mut s = setup(vec![declaration("pick", None)], vec![]);
+        let tools = s.tools.clone();
+        let call = tokio::spawn(async move { tools.call("client_pick", json!({}), None).await.1 });
+        let id = next_call(&mut s.rx).await["call_id"].as_str().unwrap().to_string();
+        assert!(s.connection.answer(&id, ClientAnswer::ok(json!("done"))));
+        let response = call.await.unwrap().unwrap();
+        assert!(response.attachments.is_empty());
     }
 }
