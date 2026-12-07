@@ -107,7 +107,9 @@ Saved pictures are PNG; live frames are JPEG (WebView2 supports it natively; els
 
 **Rationale**: This reuses both existing paths: tool attachments into session files, and loaded images into the next step. The only new code is validation and the field.
 
-**Spec alignment, to confirm with the user**: FR-035 says the file must have been "uploaded to this conversation by the same caller" and "not already used". Uploads (`POST /files/upload`, `service::files::upload`) record no owner or conversation today. A person's own message attachments are accepted on the same terms: an upload id, which is an unguessable UUID, and never an artifact reference (`topic.rs`). The plan applies those same terms. It refuses unknown ids and artifact references, and refuses a file id already named by another result in this conversation, checked against the conversation's session files. Ownership per caller would need a new upload-owner record. That isn't in this plan unless the user wants it.
+**Who may name a file (decided 2026-12-07)**: named files are accepted on the same terms as a person's message attachments: an upload id, which is an unguessable UUID, and never an artifact reference (`topic.rs`). The handler also refuses a file id already in this conversation, checked against its session files.
+- Uploads (`POST /files/upload`) record no owner or conversation, so nothing stricter can be checked without new storage.
+- The user chose not to add an upload-owner record. A file id already works as the key to its file.
 
 **Small fix in the same path**: the attachment-to-session-file step re-resolves and re-uploads each attachment, which copies the blob. For a client file, which is already an upload, it records the existing `file_id` instead.
 

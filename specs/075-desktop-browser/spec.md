@@ -89,13 +89,13 @@ Someone building a client (the desktop app here, but also any integration that d
 
 **Why this priority**: The browser's pictures and downloads depend on it (Stories 1 and 4), and it is useful to every client tool on its own.
 
-**Independent Test**: With the offline test model, declare a client tool that answers with an uploaded picture marked to be seen. The picture appears in the conversation's files as the agent's, and the agent's next step receives it as an image. A result naming an upload from another conversation is refused.
+**Independent Test**: With the offline test model, declare a client tool that answers with an uploaded picture marked to be seen. The picture appears in the conversation's files as the agent's, and the agent's next step receives it as an image. A result naming something that is not an upload is refused.
 
 **Acceptance Scenarios**:
 
 1. **Given** a client uploaded a file to this conversation, **When** its tool result names the file, **Then** the file appears among the conversation's files as produced by the agent in that call, and the agent is told its name.
 2. **Given** the result marks an image to be seen, **When** the agent's next step starts, **Then** the agent receives the image as it would an uploaded image.
-3. **Given** the result names a file that was not uploaded to this conversation by the same caller, or one already used, **When** the result arrives, **Then** it is refused with a reason, and the call stays waiting for a correct result.
+3. **Given** the result names something that is not an upload, an artifact, or a file already in this conversation, **When** the result arrives, **Then** it is refused with a reason, and the call stays waiting for a correct result.
 4. **Given** a client that does not know about files, **When** it answers its tool calls as before, **Then** nothing changes for it.
 
 ---
@@ -200,7 +200,7 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
 
 - **FR-033**: A client tool's result MAY name files that the same client uploaded to the same conversation, in the way a person's upload is sent. Each named file MUST become a conversation file produced by the agent in that call, shown with the conversation's other files, and the agent MUST be told its name in the result.
 - **FR-034**: The result MAY mark a named image to be seen. The agent MUST then receive it in its next step the way it receives an uploaded image.
-- **FR-035**: A result naming a file that was not uploaded to this conversation by the same caller, or that is already used by a message or another result, MUST be refused with a reason. The call MUST stay waiting for a correct result, as it does for a result that is too large.
+- **FR-035**: A named file MUST be accepted on the same terms as a person's message attachment: it MUST be an existing upload, never an artifact. A file already in this conversation MUST also be refused. Anything else MUST be refused with a reason. The call MUST stay waiting for a correct result, as it does for a result that is too large.
 - **FR-036**: One result MUST name at most 10 files. A file's size limit MUST be the same as for a person's upload.
 - **FR-037**: Clients that never name files MUST see no change. The client tools protocol documentation MUST describe the new field and its refusals.
 
