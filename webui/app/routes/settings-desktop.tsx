@@ -1,9 +1,11 @@
-import { Button, Card, Dialog, Notice, Skeleton, Switch, TextField } from '@vizier/design'
+import { Button, Card, Dialog, Notice, ProgressBar, Skeleton, Switch, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { transport, type DesktopSettings } from '../api/transport'
 import { errorCode, errorText, validPort } from '../lib/desktop'
+import { installView } from '../lib/updateInstall'
 import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { useDesktop } from '../stores/desktop'
 import { toast } from '../stores/toasts'
 
 function Row({ label, hint, control }: { label: string; hint?: string; control: React.ReactNode }) {
@@ -30,6 +32,10 @@ export default function SettingsDesktop() {
     const [url, setUrl] = useState<string>()
     const [update, setUpdate] = useState<string>()
     const [checking, setChecking] = useState(false)
+    /** The version the last check offered; '' when it gave none. */
+    const [available, setAvailable] = useState<string>()
+    const install = useDesktop((s) => s.install)
+    const installUpdate = useDesktop((s) => s.installUpdate)
 
     useEffect(() => {
         if (!shell) return
@@ -106,30 +112,41 @@ export default function SettingsDesktop() {
                                     />
                                 }
                             />
-                            <div className="flex items-center gap-12">
-                                <Button
-                                    variant="secondary"
-                                    loading={checking}
-                                    onClick={async () => {
-                                        setChecking(true)
-                                        try {
-                                            const info = await shell.updateCheck()
-                                            setUpdate(info.available ? `Version ${info.version} is available.` : 'Vizier is up to date.')
-                                            if (info.available) toast.info(`Vizier ${info.version} is available`)
-                                        } catch (e) {
-                                            setUpdate(errorText(e, 'The update check failed.'))
-                                        } finally {
-                                            setChecking(false)
-                                        }
-                                    }}
-                                >
-                                    Check for updates
+                            {install && <ProgressBar {...installView(install)} />}
+                            {install?.progress.stage === 'failed' ? (
+                                <Button className="self-start" onClick={() => void installUpdate(install.version)}>
+                                    Try again
                                 </Button>
-                                {update && <span className="type-ui text-muted" role="status">{update}</span>}
-                                {update?.includes('available') && (
-                                    <Button onClick={() => void shell.updateInstall()}>Install and restart</Button>
-                                )}
-                            </div>
+                            ) : (
+                                !install && (
+                                    <div className="flex items-center gap-12">
+                                        <Button
+                                            variant="secondary"
+                                            loading={checking}
+                                            onClick={async () => {
+                                                setChecking(true)
+                                                try {
+                                                    const info = await shell.updateCheck()
+                                                    setAvailable(info.available ? info.version ?? '' : undefined)
+                                                    setUpdate(info.available ? `Version ${info.version} is available.` : 'Vizier is up to date.')
+                                                    if (info.available) toast.info(`Vizier ${info.version} is available`)
+                                                } catch (e) {
+                                                    setAvailable(undefined)
+                                                    setUpdate(errorText(e, 'The update check failed.'))
+                                                } finally {
+                                                    setChecking(false)
+                                                }
+                                            }}
+                                        >
+                                            Check for updates
+                                        </Button>
+                                        {update && <span className="type-ui text-muted" role="status">{update}</span>}
+                                        {available !== undefined && (
+                                            <Button onClick={() => void installUpdate(available || undefined)}>Install and restart</Button>
+                                        )}
+                                    </div>
+                                )
+                            )}
                         </Card>
 
                         <Card title="Web access" description="Open Vizier in a browser too. Off by default." aria-label="Web access">

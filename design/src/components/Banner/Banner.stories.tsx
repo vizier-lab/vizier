@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Button } from "../Button/Button";
+import { ProgressBar } from "../ProgressBar/ProgressBar";
 import { Banner } from "./Banner";
 
 const meta = {
@@ -8,7 +9,7 @@ const meta = {
   tags: ["approved"],
   parameters: { vizier: { id: "D26", replaces: null } },
   args: { tone: "offline", title: "Connection lost · reconnecting in 3 s", actions: <Button variant="ghost" size="sm">Retry now</Button> },
-  argTypes: { tone: { control: "inline-radio", options: ["offline", "reconnected", "failed"] } },
+  argTypes: { tone: { control: "inline-radio", options: ["offline", "reconnected", "working", "failed"] } },
   decorators: [(Story) => <div className="w-860">{Story()}</div>],
 } satisfies Meta<typeof Banner>;
 
@@ -35,6 +36,26 @@ export const Offline: Story = {
 };
 
 export const Reconnected: Story = { args: { tone: "reconnected", title: "Back online · 2 queued messages sent", actions: undefined } };
+
+/** Work under way that ends on its own, such as the desktop app updating itself. */
+export const Working: Story = {
+  args: {
+    tone: "working",
+    title: "Updating Vizier to 0.18.0",
+    actions: undefined,
+    children: <ProgressBar compact label="Downloading Vizier 0.18.0" value={62} detail="62% · 41.2 MB of 66.5 MB" />,
+  },
+};
+
+/** The same, at a stage with no measure: the bar runs without a number. */
+export const WorkingUnmeasured: Story = {
+  args: {
+    tone: "working",
+    title: "Installing Vizier 0.18.0…",
+    actions: undefined,
+    children: <ProgressBar compact label="Installing Vizier 0.18.0" />,
+  },
+};
 
 /** The agent-failed banner, with its actions. */
 export const Failed: Story = {

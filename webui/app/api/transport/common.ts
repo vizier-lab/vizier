@@ -56,6 +56,9 @@ export type DesktopSettings = {
 
 export type UpdateInfo = { available: boolean; version?: string; notes?: string }
 
+/** Where an update install has got to. `total` is absent when the server sends no size. */
+export type UpdateProgress = { stage: 'downloading'; downloaded: number; total?: number | null } | { stage: 'installing' } | { stage: 'restarting' }
+
 export interface DesktopShell {
     state(): Promise<DesktopState>
     onState(fn: (s: DesktopState) => void): Promise<() => void>
@@ -73,7 +76,8 @@ export interface DesktopShell {
     theme(appearance: 'dark' | 'light', frame?: string): Promise<void>
     updateCheck(): Promise<UpdateInfo>
     onUpdate(fn: (u: UpdateInfo) => void): Promise<() => void>
-    updateInstall(): Promise<void>
+    /** Downloads, installs and relaunches; resolves without relaunching when there is no update. */
+    updateInstall(onProgress?: (p: UpdateProgress) => void): Promise<void>
 }
 
 export interface RequestInit2 {
