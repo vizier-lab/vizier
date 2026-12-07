@@ -9,8 +9,8 @@ All commands are refused unless they come from the `main` window. The invoke gua
 | Command | Arguments | Returns |
 |---|---|---|
 | `browser_call` | `{ agentId, topicId, tool, args }` | `{ ok: <result> }` or `{ error: "<code>: <message>" }`. `tool` is one of the nine in `browser-tools.md`, without the category. A result that carries a picture or a finished download also carries `blobs: [{ name, mime, base64, see }]` for the WebUI to upload (`client-tool-files.md`). |
-| `browser_watch` | `{ agentId, topicId, frames: Channel }` | `{ watching: bool }`: false if this conversation has no open browser. Frames arrive on the channel until `browser_unwatch` or the browser closes. |
-| `browser_unwatch` | `{ agentId, topicId }` | — |
+| `browser_watch` | `{ agentId, topicId, frames: Channel }` | `{ watching: bool, watch: number or null }`: `watching` is false if this conversation has no open browser. Frames arrive on the channel until `browser_unwatch` names the watch, another watch replaces it, or the browser closes. |
+| `browser_unwatch` | `{ agentId, topicId, watch }` | — |
 | `browser_status` | `{ agentId, topicId }` | `{ open, state, page, tabs }`, or `{ open: false }` |
 | `browser_take_over` | `{ agentId, topicId }` | `{ shown: true }`: shows and focuses the current tab's window |
 | `browser_hand_back` | `{ agentId, topicId }` | `{ page }`: hides the window |

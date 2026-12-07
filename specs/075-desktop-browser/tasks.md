@@ -31,9 +31,9 @@ description: "Task list for the desktop browser"
 **Purpose**: Branches, dependencies and the empty module layout.
 
 - [ ] T001 Create the spec branch in the submodules with `just checkout 075-desktop-browser`, after the person deals with the uncommitted change in `dummyplug` (ask first; never stash or discard it)
-- [ ] T002 Add the per-target dependencies to `app/src-tauri/Cargo.toml`: Windows `webview2-com = "0.39"` and `windows` features `Win32_System_Com`, `Win32_UI_Shell`; Linux `webkit2gtk = "2.0"`, `gio = "0.18"`, `cairo-rs = { version = "0.18", features = ["png"] }`; macOS `objc2-web-kit`, at the version already in `app/Cargo.lock`. Check `app/Cargo.lock` gains no new crate.
-- [ ] T003 [P] Add `happy-dom` as a dev dependency in `webui/package.json` (driver tests only, research R15)
-- [ ] T004 Create the module skeleton `app/src-tauri/src/browser/{mod,page,tools,live,handoff,downloads,guard}.rs`, `app/src-tauri/src/browser/picture/{mod,windows,macos,linux}.rs` and `app/src-tauri/assets/browser/driver.js`, and declare `mod browser;` behind the `shell` feature in `app/src-tauri/src/lib.rs`
+- [X] T002 Add the per-target dependencies to `app/src-tauri/Cargo.toml`: Windows `webview2-com = "0.39"` and `windows` features `Win32_System_Com`, `Win32_UI_Shell`; Linux `webkit2gtk = "2.0"`, `gio = "0.18"`, `cairo-rs = { version = "0.18", features = ["png"] }`; macOS `objc2-web-kit`, at the version already in `app/Cargo.lock`. Check `app/Cargo.lock` gains no new crate.
+- [X] T003 [P] Add `happy-dom` as a dev dependency in `webui/package.json` (driver tests only, research R15)
+- [X] T004 Create the module skeleton `app/src-tauri/src/browser/{mod,page,tools,live,handoff,downloads,guard}.rs`, `app/src-tauri/src/browser/picture/{mod,windows,macos,linux}.rs` and `app/src-tauri/assets/browser/driver.js`, and declare `mod browser;` behind the `shell` feature in `app/src-tauri/src/lib.rs`
 
 ---
 
@@ -78,49 +78,53 @@ description: "Task list for the desktop browser"
 
 ### Tests for User Story 1
 
-- [ ] T015 [P] [US1] Driver unit tests in `webui/app/lib/browser/driver.test.ts` (`// @vitest-environment happy-dom`), loading `app/src-tauri/assets/browser/driver.js`:
+- [X] T015 [P] [US1] Driver unit tests in `webui/app/lib/browser/driver.test.ts` (`// @vitest-environment happy-dom`), loading `app/src-tauri/assets/browser/driver.js`:
   - snapshot refs for links, buttons, inputs, selects, `[role]` and contenteditable;
   - a stale ref after a new read;
   - typing into a React-style controlled input (native setter + `input`/`change`);
   - Enter submits a form;
   - a change report (`changed`, `navigated`);
   - the driver still works after the page replaces `JSON.stringify` and `Array.prototype.map`.
-- [ ] T016 [P] [US1] Browser manager unit tests in `app/src-tauri/src/browser/mod.rs` (`#[cfg(test)]`, no webview): one browser per `(agent, topic)`, refs epoch bumps, and the result shapes of `contracts/browser-tools.md`
+- [X] T016 [P] [US1] Browser manager unit tests in `app/src-tauri/src/browser/mod.rs` (`#[cfg(test)]`, no webview): one browser per `(agent, topic)`, refs epoch bumps, and the result shapes of `contracts/browser-tools.md`
 
 ### Implementation for User Story 1 — the app
 
-- [ ] T017 [US1] Write the page driver in `app/src-tauri/assets/browser/driver.js` (research R3):
+- [X] T017 [US1] Write the page driver in `app/src-tauri/assets/browser/driver.js` (research R3):
   - **Setup:** capture built-ins at load; install under a random per-window name; keep a `MutationObserver` mutation counter.
   - **Snapshot:** `snapshot({ text, maxChars, within })` returning `page_content` and `elements` with refs in a `WeakMap`.
   - **Actions:** `act({ action, ref | x,y, text, clear, submit, key, dx, dy })` covering click, type, select, key, scroll and hover, plus `elementFromPoint`.
   - **Reports:** a change report after every action.
   - **Async work:** `startWait(id, spec)` and `takeResult(id)` for park-and-poll.
-- [ ] T018 [US1] Implement `app/src-tauri/src/browser/page.rs`:
+  - *Note:* Done without park-and-poll: the driver is synchronous and the app does the polling.
+- [X] T018 [US1] Implement `app/src-tauri/src/browser/page.rs`:
   - `eval` wraps every script in try/catch returning `{ok}|{err}`, and treats `""` as "could not run";
   - `eval_async(spec, deadline)` starts the work and polls every 20 ms;
   - load waiting for `open`/`go` uses `document.readyState` with a 15 s cap.
-- [ ] T019 [US1] Implement the `PagePicture` trait and the factory in `app/src-tauri/src/browser/picture/mod.rs`: `png(&WebviewWindow)` for saved pictures and `jpeg(&WebviewWindow)` for live frames
-- [ ] T020 [P] [US1] Windows picture in `app/src-tauri/src/browser/picture/windows.rs`: WebView2 `CapturePreview` (PNG and JPEG) through `with_webview` → `controller().CoreWebView2()`, using `SHCreateMemStream`. Port it from the trial program, then add the JPEG format.
-- [ ] T021 [P] [US1] macOS picture in `app/src-tauri/src/browser/picture/macos.rs`: WKWebView `takeSnapshotWithConfiguration:completionHandler:` via `objc2-web-kit`, encoded to PNG or JPEG through `NSBitmapImageRep`
-- [ ] T022 [P] [US1] Linux picture in `app/src-tauri/src/browser/picture/linux.rs`: WebKitGTK `snapshot(SnapshotRegion::Visible)`, then cairo `ImageSurface::write_to_png`. Use PNG for live frames too, if JPEG would need a new crate.
-- [ ] T023 [US1] Implement `BrowserManager` in `app/src-tauri/src/browser/mod.rs`:
+- [X] T019 [US1] Implement the `PagePicture` trait and the factory in `app/src-tauri/src/browser/picture/mod.rs`: `png(&WebviewWindow)` for saved pictures and `jpeg(&WebviewWindow)` for live frames
+- [X] T020 [P] [US1] Windows picture in `app/src-tauri/src/browser/picture/windows.rs`: WebView2 `CapturePreview` (PNG and JPEG) through `with_webview` → `controller().CoreWebView2()`, using `SHCreateMemStream`. Port it from the trial program, then add the JPEG format.
+- [X] T021 [P] [US1] macOS picture in `app/src-tauri/src/browser/picture/macos.rs`: WKWebView `takeSnapshotWithConfiguration:completionHandler:` via `objc2-web-kit`, encoded to PNG or JPEG through `NSBitmapImageRep`
+  - *Note:* Written, not yet compiled or run.
+- [X] T022 [P] [US1] Linux picture in `app/src-tauri/src/browser/picture/linux.rs`: WebKitGTK `snapshot(SnapshotRegion::Visible)`, then cairo `ImageSurface::write_to_png`. Use PNG for live frames too, if JPEG would need a new crate.
+  - *Note:* Written, not yet compiled or run.
+- [X] T023 [US1] Implement `BrowserManager` in `app/src-tauri/src/browser/mod.rs`:
   - browsers keyed by `(agent_id, topic_id)`;
   - each tab is a hidden `WebviewWindow` labelled `browser-<n>`, with `data_directory(<workspace>/.runtime/browser/<agent_id>)` and the driver as `initialization_script`;
   - the state field (`working`/`idle`, the rest in later stories);
   - `last_used`;
   - all browsers closed on app exit.
-- [ ] T024 [US1] Implement the navigation and invoke guards in `app/src-tauri/src/browser/guard.rs` (research R5), and register the invoke guard in `app/src-tauri/src/lib.rs`:
+- [X] T024 [US1] Implement the navigation and invoke guards in `app/src-tauri/src/browser/guard.rs` (research R5), and register the invoke guard in `app/src-tauri/src/lib.rs`:
   - **`on_navigation`:** refuse `tauri:`, `ipc:`, `asset:`, `vizier-asset:`, `vizier-app:` and their `*.localhost` aliases;
   - **invoke guard:** refuse every command from a webview whose label starts with `browser-`.
-- [ ] T025 [US1] Implement the tools in `app/src-tauri/src/browser/tools.rs`, per `contracts/browser-tools.md`, with the error codes from that contract:
+- [X] T025 [US1] Implement the tools in `app/src-tauri/src/browser/tools.rs`, per `contracts/browser-tools.md`, with the error codes from that contract:
   - `open` and `go`, each with a PNG `picture` blob;
   - `read`, returning `page_content` under the untrusted-content wording;
   - `act`, with a PNG `picture` blob on navigation;
   - `wait`, for `settle`, `element`, `text` and `navigation`;
   - `screenshot`;
   - `close`.
-- [ ] T026 [US1] Add the Tauri commands `browser_call`, `browser_status`, `browser_close`, `browser_watch` and `browser_unwatch` in `app/src-tauri/src/browser/mod.rs`, per `contracts/app-ipc.md`. Register them in `app/src-tauri/src/lib.rs` and allow them only from the `main` window.
-- [ ] T027 [US1] Implement live frames in `app/src-tauri/src/browser/live.rs` (research R7):
+- [X] T026 [US1] Add the Tauri commands `browser_call`, `browser_status`, `browser_close`, `browser_watch` and `browser_unwatch` in `app/src-tauri/src/browser/mod.rs`, per `contracts/app-ipc.md`. Register them in `app/src-tauri/src/lib.rs` and allow them only from the `main` window.
+  - *Note:* The commands are in `browser/commands.rs`, registered in `shell.rs`.
+- [X] T027 [US1] Implement live frames in `app/src-tauri/src/browser/live.rs` (research R7):
   - while watched, send a JPEG at most every 150 ms while the mutation counter, scroll or an action changes, and otherwise at least once a second;
   - send `action` frames with the target rect after each `act`;
   - send `state` frames on state, page or tab changes;
@@ -128,39 +132,39 @@ description: "Task list for the desktop browser"
 
 ### Implementation for User Story 1 — the WebUI
 
-- [ ] T028 [US1] Add `transport.desktop.browser` (`call`, `status`, `close`, `watch`, `unwatch`) in `webui/app/api/transport/common.ts` (types) and `webui/app/api/transport/tauri.ts` (invoke + `Channel`). Leave it absent in `webui/app/api/transport/http.ts`. Keep `boundary.test.ts` passing.
-- [ ] T029 [US1] Extend `webui/app/lib/clientTools.ts`:
+- [X] T028 [US1] Add `transport.desktop.browser` (`call`, `status`, `close`, `watch`, `unwatch`) in `webui/app/api/transport/common.ts` (types) and `webui/app/api/transport/tauri.ts` (invoke + `Channel`). Leave it absent in `webui/app/api/transport/http.ts`. Keep `boundary.test.ts` passing.
+- [X] T029 [US1] Extend `webui/app/lib/clientTools.ts`:
   - an `offered?(agentId)` predicate on `ClientToolRegistration`, applied in `declaredClientTools` (give it the conversation's agent id);
   - a `placement?: 'trail'` option;
   - result files: a handler may return `{ result, files: [{ file_id, see }] }`, and `handleClientCall` sends them as `client_tool_result.files`;
   - tests in `webui/app/lib/clientTools.test.ts` (or next to it).
-- [ ] T030 [US1] Write the `browser` registrations in `webui/app/lib/clientTools/browser.ts`:
+- [X] T030 [US1] Write the `browser` registrations in `webui/app/lib/clientTools/browser.ts`:
   - registered only when `isDesktop`, `offered` only when the agent's `tools.browser.enabled`;
   - the nine declarations with the descriptions, timeouts and `ends_turn` from `contracts/browser-tools.md`; `ask_person` is completed in US2;
   - `handle` calls `transport.desktop.browser.call`, uploads every returned blob with the existing file upload (`webui/app/api/endpoints/`), and returns `{ result, files }`.
   Load it where the WebUI loads its built-in client tools (`webui/app/lib/clientTools/builtin.tsx`).
-- [ ] T031 [US1] Track live browser state in `webui/app/lib/browser/live.ts` (a small store):
+- [X] T031 [US1] Track live browser state in `webui/app/lib/browser/live.ts` (a small store):
   - per conversation: watch and unwatch while the card is mounted and the conversation is on screen;
   - hold the latest frame, action and state;
   - word the caption from the call's arguments in the trail's wording.
-- [ ] T032 [US1] Build page records and the card model in `webui/app/lib/browser/cards.ts`, with tests:
+- [X] T032 [US1] Build page records and the card model in `webui/app/lib/browser/cards.ts`, with tests:
   - from a turn's browser calls, one entry per distinct navigation (title, URL, time, picture file name);
   - whether the turn's card is live (latest turn to use a browser that is still open) or recorded.
-- [ ] T033 [US1] Draw `placement: 'trail'` client calls under the trail block they belong to (matched by time) in `webui/app/screens/chat/MessageList.tsx`, next to where the block's `FileStrip` is drawn. Leave them out of `renderClientCalls` (`webui/app/screens/chat/ClientCalls.tsx`).
+- [X] T033 [US1] Draw `placement: 'trail'` client calls under the trail block they belong to (matched by time) in `webui/app/screens/chat/MessageList.tsx`, next to where the block's `FileStrip` is drawn. Leave them out of `renderClientCalls` (`webui/app/screens/chat/ClientCalls.tsx`).
 
 ### Implementation for User Story 1 — design, then UI
 
-- [ ] T034 [P] [US1] Build `BrowserCard` in `design/src/components/BrowserCard/`, with `BrowserCard.stories.tsx`, from the approved card mockup in both themes:
+- [X] T034 [P] [US1] Build `BrowserCard` in `design/src/components/BrowserCard/`, with `BrowserCard.stories.tsx`, from the approved card mockup in both themes:
   - the header: site emphasized, the path quieter, the state mark, the tab count, and the bigger, window and close buttons;
   - the viewport, with the frame image, action marker and caption;
   - the Working and Closed states; Needs you and You are driving come in US2.
   Export it from `design/src/index.ts`.
-- [ ] T035 [P] [US1] Build `BrowserPages` in `design/src/components/BrowserPages/`, with stories: the closed line (thumbnail, "Browsed N pages", last time) opening to page cards built on `FileCard`/`AttachmentStrip`. Export it from `design/src/index.ts`.
-- [ ] T036 [US1] Render the card in the browser registration's `render` (`webui/app/lib/clientTools/browser.ts`):
+- [X] T035 [P] [US1] Build `BrowserPages` in `design/src/components/BrowserPages/`, with stories: the closed line (thumbnail, "Browsed N pages", last time) opening to page cards built on `FileCard`/`AttachmentStrip`. Export it from `design/src/index.ts`.
+- [X] T036 [US1] Render the card in the browser registration's `render` (`webui/app/lib/clientTools/browser.ts`):
   - one card per turn: the live `BrowserCard` while the turn's card is live, otherwise `BrowserPages`;
   - pictures loaded from the conversation's files;
   - the bigger view opens with design's `Dialog`/`SlideOver`, which give close on Escape and on an outside press (FR-031).
-- [ ] T037 [US1] Add the browser switch to the agent's tool settings, shown only when `isDesktop` (FR-001, FR-002), in `webui/app/screens/agents/` (the screen that edits `tools.*`, via `webui/app/lib/agentForm.ts`)
+- [X] T037 [US1] Add the browser switch to the agent's tool settings, shown only when `isDesktop` (FR-001, FR-002), in `webui/app/screens/agents/` (the screen that edits `tools.*`, via `webui/app/lib/agentForm.ts`)
 
 **Checkpoint**: Quickstart B and C pass in the desktop app. The MVP is usable.
 
@@ -174,29 +178,30 @@ description: "Task list for the desktop browser"
 
 ### Tests for User Story 2
 
-- [ ] T038 [P] [US2] Driver test in `webui/app/lib/browser/driver.test.ts`: `type` into `input[type=password]` or `autocomplete=current-password|new-password` is refused with `refused:` (FR-014)
-- [ ] T039 [P] [US2] Hand-off state tests in `webui/app/lib/browser/handoff.test.ts`: the waiting, driving, handed_back, declined and closed transitions (data-model.md), and the trail wording reading "waiting" for a waiting ask
+- [X] T038 [P] [US2] Driver test in `webui/app/lib/browser/driver.test.ts`: `type` into `input[type=password]` or `autocomplete=current-password|new-password` is refused with `refused:` (FR-014)
+- [X] T039 [P] [US2] Hand-off state tests in `webui/app/lib/browser/handoff.test.ts`: the waiting, driving, handed_back, declined and closed transitions (data-model.md), and the trail wording reading "waiting" for a waiting ask
 
 ### Implementation for User Story 2
 
-- [ ] T040 [US2] Refuse password fields in `app/src-tauri/assets/browser/driver.js` `act`, with the contract's message
-- [ ] T041 [US2] Implement `browser_take_over` and `browser_hand_back` in `app/src-tauri/src/browser/handoff.rs`:
+- [X] T040 [US2] Refuse password fields in `app/src-tauri/assets/browser/driver.js` `act`, with the contract's message
+- [X] T041 [US2] Implement `browser_take_over` and `browser_hand_back` in `app/src-tauri/src/browser/handoff.rs`:
   - take over shows and focuses the current tab's window and sets the state to `driving`;
   - hand back hides it and returns the page;
   - a window closed by hand while driving counts as hand back.
   Emit `state` frames and register the commands in `app/src-tauri/src/lib.rs`.
-- [ ] T042 [US2] Implement `browser_forget_signins` in `app/src-tauri/src/browser/mod.rs`: close the agent's browsers, then delete `<workspace>/.runtime/browser/<agent_id>/`. Also add the startup sweep of profiles of agents that no longer exist, and the sweep on the inbox's agent-deleted event (research R12).
-- [ ] T043 [US2] Add `takeOver`, `handBack` and `forgetSignins` to `transport.desktop.browser` in `webui/app/api/transport/common.ts` and `webui/app/api/transport/tauri.ts`
-- [ ] T044 [US2] Implement `browser_ask_person` in `webui/app/lib/clientTools/browser.ts`: `ends_turn`. Its `handle` saves the call state `{ handoff: "waiting", reason, need, at }` and returns `{ status: "waiting" }`.
-- [ ] T045 [US2] Implement the hand-off flow in `webui/app/lib/browser/handoff.ts`:
+- [X] T042 [US2] Implement `browser_forget_signins` in `app/src-tauri/src/browser/mod.rs`: close the agent's browsers, then delete `<workspace>/.runtime/browser/<agent_id>/`. Also add the startup sweep of profiles of agents that no longer exist, and the sweep on the inbox's agent-deleted event (research R12).
+  - *Note:* A periodic sweep removes deleted agents' profiles, instead of the inbox event.
+- [X] T043 [US2] Add `takeOver`, `handBack` and `forgetSignins` to `transport.desktop.browser` in `webui/app/api/transport/common.ts` and `webui/app/api/transport/tauri.ts`
+- [X] T044 [US2] Implement `browser_ask_person` in `webui/app/lib/clientTools/browser.ts`: `ends_turn`. Its `handle` saves the call state `{ handoff: "waiting", reason, need, at }` and returns `{ status: "waiting" }`.
+- [X] T045 [US2] Implement the hand-off flow in `webui/app/lib/browser/handoff.ts`:
   - **Take over:** save `driving`; if the conversation's turn is running, send the existing stop.
   - **Hand back:** hide the window; save `handed_back`; send a `client_event` "Handed the browser back" with `{ url, title }` and `source_call_id` = the ask call.
   - **Decline:** save `declined`; send a `client_event` "Declined to take over".
   - **A message while driving:** hand back before the message is sent (`webui/app/stores/turns.ts` or wherever chat messages are sent).
-- [ ] T046 [P] [US2] Add the Needs you and You are driving states to `design/src/components/BrowserCard/` (scrim, reason sentence, Take over / Decline, the Hand back bar), with stories, from the approved mockup
-- [ ] T047 [US2] Wire the states into the card's `render` in `webui/app/lib/clientTools/browser.ts`
-- [ ] T048 [US2] Make the trail line read "waiting for you…" without shimmer while the latest ask is waiting (FR-029), in the trail heading (`webui/app/screens/chat/` Trail, or `design/src/components/TrailHead/` if the wording lives there, with a story)
-- [ ] T049 [US2] Add **Forget sign-ins** and the FR-019b note under the browser switch in `webui/app/screens/agents/` (desktop only), calling `transport.desktop.browser.forgetSignins`
+- [X] T046 [P] [US2] Add the Needs you and You are driving states to `design/src/components/BrowserCard/` (scrim, reason sentence, Take over / Decline, the Hand back bar), with stories, from the approved mockup
+- [X] T047 [US2] Wire the states into the card's `render` in `webui/app/lib/clientTools/browser.ts`
+- [X] T048 [US2] Make the trail line read "waiting for you…" without shimmer while the latest ask is waiting (FR-029), in the trail heading (`webui/app/screens/chat/` Trail, or `design/src/components/TrailHead/` if the wording lives there, with a story)
+- [X] T049 [US2] Add **Forget sign-ins** and the FR-019b note under the browser switch in `webui/app/screens/agents/` (desktop only), calling `transport.desktop.browser.forgetSignins`
 
 **Checkpoint**: Quickstart D passes.
 
@@ -208,9 +213,9 @@ description: "Task list for the desktop browser"
 
 **Independent test**: Quickstart A1–A6.
 
-- [ ] T050 [P] [US3] Add the files case to `scripts/client-tools-e2e.mjs` against a dummyplug agent: steps A1–A6 of `quickstart.md`
-- [ ] T051 [P] [US3] Document `files` and `invalid_file` in `docs/src/api-integration/client-tools.md`: §4 result, refusals table, the message list, and a note on deferred calls (per `contracts/client-tool-files.md`)
-- [ ] T052 [P] [US3] Add the files paragraph to the Client tools section of `docs/architecture/tools.md`: the result's `files` → attachments → session files with the upload id kept, and `see` → `loaded_images`
+- [X] T050 [P] [US3] Add the files case to `scripts/client-tools-e2e.mjs` against a dummyplug agent: steps A1–A6 of `quickstart.md`
+- [X] T051 [P] [US3] Document `files` and `invalid_file` in `docs/src/api-integration/client-tools.md`: §4 result, refusals table, the message list, and a note on deferred calls (per `contracts/client-tool-files.md`)
+- [X] T052 [P] [US3] Add the files paragraph to the Client tools section of `docs/architecture/tools.md`: the result's `files` → attachments → session files with the upload id kept, and `see` → `loaded_images`
 
 **Checkpoint**: Quickstart A passes, in the server build too.
 
@@ -222,18 +227,18 @@ description: "Task list for the desktop browser"
 
 **Independent test**: Quickstart E1–E4 and E6.
 
-- [ ] T053 [P] [US4] Manager tests in `app/src-tauri/src/browser/mod.rs`: LRU eviction of the least recently used idle browser at 4, `limit_reached` when all are busy, the idle close at 10 minutes (with a fake clock), and `too_many_tabs` at 8
-- [ ] T054 [US4] Implement the cap, eviction and idle close in `app/src-tauri/src/browser/mod.rs` (data-model.md limits). An evicted or idle-closed browser emits a `closed` state frame.
-- [ ] T055 [US4] Implement tabs in `app/src-tauri/src/browser/tools.rs` and `mod.rs`:
+- [X] T053 [P] [US4] Manager tests in `app/src-tauri/src/browser/mod.rs`: LRU eviction of the least recently used idle browser at 4, `limit_reached` when all are busy, the idle close at 10 minutes (with a fake clock), and `too_many_tabs` at 8
+- [X] T054 [US4] Implement the cap, eviction and idle close in `app/src-tauri/src/browser/mod.rs` (data-model.md limits). An evicted or idle-closed browser emits a `closed` state frame.
+- [X] T055 [US4] Implement tabs in `app/src-tauri/src/browser/tools.rs` and `mod.rs`:
   - `on_new_window` opens the page as a new hidden tab window in the same profile, and reports it as `new_tab`;
   - `browser_tabs` lists, switches and closes;
   - the tab count goes into `state` frames.
-- [ ] T056 [US4] Implement downloads in `app/src-tauri/src/browser/downloads.rs`:
+- [X] T056 [US4] Implement downloads in `app/src-tauri/src/browser/downloads.rs`:
   - `on_download` saves to `<workspace>/.runtime/browser-downloads/<topic>/`;
   - finished downloads are queued and reported as `downloads` plus blobs on the next call's result;
   - `browser_wait { for: "download" }`;
   - the staged copy is deleted after it's handed over, plus a startup sweep.
-- [ ] T057 [US4] Upload reported downloads as result files, not `see`, in `webui/app/lib/clientTools/browser.ts`
+- [X] T057 [US4] Upload reported downloads as result files, not `see`, in `webui/app/lib/clientTools/browser.ts`
 
 **Checkpoint**: Quickstart E1–E4 and E6 pass.
 
@@ -241,18 +246,20 @@ description: "Task list for the desktop browser"
 
 ## Phase 7: Polish & cross-cutting
 
-- [ ] T058 [P] Add the static test site `app/src-tauri/tests/browser-site/` (`form.html`, `results.html`, `signin.html`, `download.html` + `report.pdf`, `inject.html`, `escape.html`) used by quickstart C–E
-- [ ] T059 [P] Write the desktop browser section in `docs/architecture/desktop.md`: where the browser lives, the client-tool seam, the guards, profiles, limits and live frames. Link it from `docs/architecture/README.md`.
-- [ ] T060 [P] Write the user page for the desktop browser in `docs/src/` (switch, watching, take over, Forget sign-ins, what it cannot do), and add it to the book's `SUMMARY.md`
+- [X] T058 [P] Add the static test site `app/src-tauri/tests/browser-site/` (`form.html`, `results.html`, `signin.html`, `download.html` + `report.pdf`, `inject.html`, `escape.html`) used by quickstart C–E
+- [X] T059 [P] Write the desktop browser section in `docs/architecture/desktop.md`: where the browser lives, the client-tool seam, the guards, profiles, limits and live frames. Link it from `docs/architecture/README.md`.
+- [X] T060 [P] Write the user page for the desktop browser in `docs/src/` (switch, watching, take over, Forget sign-ins, what it cannot do), and add it to the book's `SUMMARY.md`
 - [ ] T061 Decide the mockup reference with the person: commit the card mockup with the feature, or remove its path from `specs/075-desktop-browser/spec.md` (constitution: no local design paths in project files)
 - [ ] T062 Run the whole of `quickstart.md` (A–F) in the desktop app on Windows, and in the server build for A and F. Record the results in `specs/075-desktop-browser/quickstart.md`.
-- [ ] T063 Lint and test with zero warnings:
+  - Windows desktop run done and recorded. Open: A and F against a server build (A ran over the app's web access), and B4, F1, F2.
+- [X] T063 Lint and test with zero warnings:
   - `cargo clippy --workspace --all-targets` (Linux or WSL);
   - `cd app && cargo clippy --all-targets`;
   - `cargo test --workspace`;
   - `cd app && cargo test`;
   - `just web-check`, with no new `lint:tokens` findings.
   Format only the lines written; never `cargo fmt` the workspace.
+  - `cargo test --workspace` ran in parts: core, HTTP, schema, derive and fleet on Windows, the `vizier` crate on Linux.
 
 ---
 
