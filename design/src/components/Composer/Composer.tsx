@@ -234,8 +234,9 @@ export function Composer({
             disabled ? "border-border" : "border-border-strong focus-within:border-live",
           )}
         >
+          {/* Hidden on focus, and paused too: its dashes animate on the main thread, which typing shares. */}
           {inviting && !disabled && (
-            <CometRing className="transition-opacity duration-(--vz-duration-slow) group-focus-within/composer:opacity-0" />
+            <CometRing className="transition-opacity duration-(--vz-duration-slow) group-focus-within/composer:opacity-0 group-focus-within/composer:[&_rect]:[animation-play-state:paused]" />
           )}
           {call}
           {attachments && <div className="flex flex-wrap gap-6">{attachments}</div>}
