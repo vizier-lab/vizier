@@ -567,17 +567,17 @@ pub fn live_voice_missing(config: &AgentConfig) -> Option<&'static str> {
     None
 }
 
-/// Apply the live voice block of an update: `Some` sets it, `None` leaves what is stored.
-///
-/// Extracted so the rule can be tested without a `Services` handle. The "leave it" half is the one
-/// that matters: the agent form does not send the block, and a save that quietly ended a call would
-/// look like the feature breaking a second time.
 fn merge_browser(config: &mut AgentConfig, said: Option<bool>, existing: &AgentConfig) {
     if said.is_none() {
         config.tools.browser = existing.tools.browser.clone();
     }
 }
 
+/// Apply the live voice block of an update: `Some` sets it, `None` leaves what is stored.
+///
+/// Extracted so the rule can be tested without a `Services` handle. The "leave it" half is the one
+/// that matters: the agent form does not send the block, and a save that quietly ended a call would
+/// look like the feature breaking a second time.
 fn merge_live_voice(
     config: &mut AgentConfig,
     input: Option<LiveVoiceInput>,
