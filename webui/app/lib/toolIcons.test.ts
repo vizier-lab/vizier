@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { ExecutionReport } from '../api/frames'
-import { callItems, describeRun, guessGlyph, kindOf, toolRowLabel, words, type ToolContext } from './toolIcons'
+import type { ExecutionReport, TrailEvent } from '../api/frames'
+import { callItems, describeRun, guessGlyph, kindOf, toolRowLabel, words, workKinds, type ToolContext } from './toolIcons'
 
 const report = (calls: [string, boolean?][]): ExecutionReport => ({
     ok: true,
@@ -163,5 +163,16 @@ describe('toolRowLabel', () => {
         expect(toolRowLabel('list_tool_functions', { category: 'memory' })).toBe('Looked up its memory tools')
         expect(toolRowLabel('list_tool_functions', {})).toBe('Looked up its tools')
         expect(toolRowLabel('describe_tool_function', { name: 'fetch' })).toBe("Read a tool's guide")
+    })
+})
+
+const run = (calls: string[]): TrailEvent => ({ kind: 'python', id: calls.join(), intent: null, code: null, report: report(calls.map((c) => [c])) })
+const direct = (name: string): TrailEvent => ({ kind: 'tool', id: name, name, args: {} })
+
+describe('workKinds', () => {
+    it('keeps the order first used and marks the one used last', () => {
+        const { kinds, newest } = workKinds([run(['memory_search', 'fetch']), run(['memory_read'])])
+        expect(kinds.map((k) => k.key)).toEqual(['memory', 'web'])
+        expect(newest).toBe('memory')
     })
 })

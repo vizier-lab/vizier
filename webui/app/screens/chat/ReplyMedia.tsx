@@ -1,11 +1,10 @@
-import { AudioPlayer, FilePeek, ImageGallery, VideoPlayer } from '@vizier/design'
-import { useRef, useState } from 'react'
+import { AudioPlayer, VideoPlayer } from '@vizier/design'
+import { useRef, useState, type ReactNode } from 'react'
 import type { VizierAttachment } from '../../api/frames'
 import { artifactContentUrl } from '../../api/endpoints/artifacts'
 import { relativeToApi } from '../../api/transport'
-import { downloadFile } from '../../lib/download'
 import { assetPath } from '../../lib/fileUrls'
-import { FilePreviewModal, type PreviewFile } from '../shared/FilePreviewModal'
+import { FileStrip, type StripFile } from '../shared/FileStrip'
 import { Markdown } from '../shared/Markdown'
 import { replySeconds, useCallLevels } from './useLiveVoice'
 import type { Spoken } from '../../lib/messages'
@@ -50,26 +49,6 @@ export function attachmentPath(a: VizierAttachment): string | null {
         return `/agents/${c.artifact.agent_id}/artifacts/${encodeURIComponent(c.artifact.artifact_id)}/content`
     }
     return c.local ? relativeToApi(c.local) : null
-}
-
-function asPreview(a: VizierAttachment, path: string): PreviewFile {
-    const ext = EXT(a.filename)
-    return {
-        key: path,
-        name: a.filename,
-        mimeType: IMAGE.has(ext) ? `image/${ext}` : (MIME[ext] ?? 'application/octet-stream'),
-        size: 0,
-        url: path,
-    }
-}
-
-const openElsewhere = (src: string) => window.open(src, '_blank', 'noopener')
-
-/** A file downloads through the transport when it is ours; a remote one opens where it lives. */
-function download(a: VizierAttachment, src: string) {
-    const path = attachmentPath(a)
-    if (path) return void downloadFile(path, a.filename)
-    openElsewhere(src)
 }
 
 /**
@@ -166,12 +145,16 @@ export function Video({ a, src }: { a: Pick<VizierAttachment, 'filename'>; src: 
     )
 }
 
-/** What a reply carries: images side by side, audio and video players, other files as peeks. */
+/**
+ * What a message carries: audio and video as players, every other file as a card in one row. Also
+ * a person's message, where the row sits inside the bubble (`onSurface`).
+ */
 export function ReplyMedia({
     attachments,
     spoken,
     transcribing,
     openTranscript,
+    onSurface,
 }: {
     attachments: VizierAttachment[]
     /**
@@ -184,77 +167,43 @@ export function ReplyMedia({
     transcribing?: boolean
     /** A spoken reply: its transcript shows as it arrives, without a press. */
     openTranscript?: boolean
+    /** In a person's bubble: the cards stand off its colour. */
+    onSurface?: boolean
 }) {
-    const [open, setOpen] = useState<number | null>(null)
-    const items = attachments
-        .map((a) => ({ a, url: attachmentUrl(a) }))
-        .filter((x): x is { a: VizierAttachment; url: string } => x.url !== null)
-    const unavailable = attachments.filter((a) => {
+    const players: ReactNode[] = []
+    const files: StripFile[] = []
+    attachments.forEach((a, i) => {
+        const url = attachmentUrl(a)
+        const ext = EXT(a.filename)
         const c = a.content as { artifact?: { available?: boolean } }
-        return c.artifact?.available === false
+        if (url && AUDIO.has(ext)) {
+            // The words belong to the recording they were said in: only that one shows them.
+            const words = spoken && sameRecording(spoken.attachment, a) ? spoken : null
+            players.push(
+                <Audio
+                    key={url}
+                    src={url}
+                    transcript={words?.transcript ?? undefined}
+                    transcribing={words ? transcribing : undefined}
+                    openTranscript={words ? openTranscript : undefined}
+                />,
+            )
+        } else if (url && VIDEO.has(ext)) players.push(<Video key={url} a={a} src={url} />)
+        else if (url || c.artifact?.available === false)
+            files.push({
+                key: url ?? `unavailable-${i}-${a.filename}`,
+                name: a.filename,
+                mimeType: IMAGE.has(ext) ? `image/${ext}` : MIME[ext],
+                path: attachmentPath(a),
+                src: IMAGE.has(ext) ? url : null,
+                failed: !url,
+            })
     })
-    if (items.length === 0 && unavailable.length === 0) return null
-
-    const images = items.filter((x) => IMAGE.has(EXT(x.a.filename)))
-    const others = items.filter((x) => !IMAGE.has(EXT(x.a.filename)))
-    // The preview reads through the transport, so only files of ours can open in it.
-    const previews = items.flatMap((x) => {
-        const path = attachmentPath(x.a)
-        return path ? [{ url: x.url, file: asPreview(x.a, path) }] : []
-    })
-    const openFile = (url: string) => {
-        const index = previews.findIndex((p) => p.url === url)
-        if (index >= 0) setOpen(index)
-        else openElsewhere(url)
-    }
-
+    if (players.length === 0 && files.length === 0) return null
     return (
-        <div className="flex flex-col gap-8">
-            {unavailable.map((a) => (
-                <FilePeek
-                    key={`unavailable-${a.filename}`}
-                    name={a.filename}
-                    meta="artifact unavailable"
-                    failed
-                    action={{ label: 'Retry', onClick: () => window.location.reload() }}
-                />
-            ))}
-            {images.length > 0 && (
-                <ImageGallery
-                    images={images.map((x) => ({ src: x.url, name: x.a.filename }))}
-                    onOpen={(i) => openFile(images[i].url)}
-                />
-            )}
-            {others.map(({ a, url }) => {
-                const ext = EXT(a.filename)
-                // The words belong to the recording they were said in: only that one shows them.
-                const words = spoken && sameRecording(spoken.attachment, a) ? spoken : null
-                if (AUDIO.has(ext))
-                    return (
-                        <Audio
-                            key={url}
-                            src={url}
-                            transcript={words?.transcript ?? undefined}
-                            transcribing={words ? transcribing : undefined}
-                            openTranscript={words ? openTranscript : undefined}
-                        />
-                    )
-                if (VIDEO.has(ext)) return <Video key={url} a={a} src={url} />
-                const previewable = ext in MIME && ext !== 'pdf'
-                return (
-                    <FilePeek
-                        key={url}
-                        name={a.filename}
-                        meta={previewable ? undefined : 'no preview for this type'}
-                        action={
-                            previewable
-                                ? { label: 'Open', onClick: () => openFile(url) }
-                                : { label: 'Download', onClick: () => download(a, url) }
-                        }
-                    />
-                )
-            })}
-            {open !== null && <FilePreviewModal files={previews.map((p) => p.file)} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />}
+        <div className="flex max-w-full min-w-0 flex-col gap-8">
+            {players}
+            <FileStrip files={files} onSurface={onSurface} />
         </div>
     )
 }

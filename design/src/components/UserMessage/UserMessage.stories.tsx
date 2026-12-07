@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Attachment } from "../Attachment/Attachment";
+import { AttachmentStrip } from "../AttachmentStrip/AttachmentStrip";
+import { FileCard } from "../FileCard/FileCard";
 import { MentionChip } from "../MentionChip/MentionChip";
 import { UserMessage } from "./UserMessage";
 
@@ -23,10 +24,10 @@ export const WithAttachments: Story = {
   args: {
     children: "What changed between these two runs?",
     attachments: (
-      <>
-        <Attachment name="bench-old.csv" detail="12 KB" />
-        <Attachment name="bench-new.csv" detail="9 KB" />
-      </>
+      <AttachmentStrip label="2 files" onSurface>
+        <FileCard name="bench-old.csv" size="12 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "19"], ["pgvector", "48"]] }} />
+        <FileCard name="bench-new.csv" size="9 KB" action="open" preview={{ kind: "table", rows: [["db", "p99"], ["qdrant", "14"], ["pgvector", "31"]] }} />
+      </AttachmentStrip>
     ),
   },
 };
@@ -35,7 +36,11 @@ export const WithAttachments: Story = {
 export const FromAnApp: Story = {
   args: {
     children: "Import these ticks from my old tracker.",
-    attachments: <Attachment name="habits-export.csv" detail="2 KB" />,
+    attachments: (
+      <AttachmentStrip label="1 file" onSurface>
+        <FileCard name="habits-export.csv" size="2 KB" action="open" />
+      </AttachmentStrip>
+    ),
     from: { name: "Habits", icon: "square-check" },
   },
 };

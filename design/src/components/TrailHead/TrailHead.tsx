@@ -1,42 +1,75 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 
 export type TrailHeadProps = {
-  /** Live while the turn works; done once it answered; failed when it ended in an error. */
+  /** Live while the work runs; done once it finished; failed when it ended in an error. */
   state: "live" | "done" | "failed";
-  /** "Worked 18.4s", "Failed after 12.0s"; while live, a line like "Archivist is gathering thoughts" (three dots follow it). */
+  /**
+   * The line in words, after the name. Live: what the agent is doing now ("Look up open issues for
+   * the 0.9 milestone"). Done: "worked"; the tools beside it say with what.
+   */
   title: ReactNode;
-  /** "3 python runs · 4 passages". */
+  /** The agent's name, in bold before the words: "Archivist" used its memory. */
+  agentName?: ReactNode;
+  /** Beside a finished line: how long it took ("4.5s"), or a short count. */
   counts?: ReactNode;
-  /** The trail is open below. Collapsed shows ›, open shows ⌄. */
+  /**
+   * The glyphs of the kinds of tool used, in the order first used. While live the newest is drawn
+   * live, so the line says what is being used now.
+   */
+  tools?: ReactNode;
+  /** The steps are open below. Collapsed shows ›, open shows ⌄. */
   expanded?: boolean;
   /** Nothing to open yet: no chevron, and the line isn't a button. */
   plain?: boolean;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "title">;
 
-/** The summary line of an activity trail; it opens and closes the trail. */
-export function TrailHead({ state, title, counts, expanded = true, plain, type = "button", className, ...rest }: TrailHeadProps) {
+const FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+
+/** A braille spinner: one frame every 80ms. Still under reduced motion. */
+function Spinner() {
+  const [frame, setFrame] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const id = window.setInterval(() => setFrame((f) => (f + 1) % FRAMES.length), 80);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <span aria-hidden className="w-10 shrink-0 text-center type-mono-sm leading-none text-live-text">
+      {FRAMES[frame]}
+    </span>
+  );
+}
+
+/**
+ * The line a stretch of work is drawn as, between the person's message and the agent's reply; it
+ * opens and folds the steps. While the work runs a spinner leads it, its words shimmer and the tools
+ * used so far follow them. Once done it stands still, with the tools it used and its time.
+ */
+export function TrailHead({ state, title, agentName, counts, tools, expanded = true, plain, type = "button", className, ...rest }: TrailHeadProps) {
+  const live = state === "live";
   return (
     <button
       type={type}
       aria-expanded={plain ? undefined : expanded}
       disabled={plain}
-      className={cx("flex w-full items-center gap-8 rounded-xs text-left", className)}
+      className={cx("group flex w-full min-w-0 items-center gap-6 rounded-xs text-left", className)}
       {...rest}
     >
-      {state === "failed" && <span aria-hidden className="size-6 shrink-0 rounded-pill bg-failed" />}
-      <span className={cx("type-small-medium", state === "failed" ? "text-failed-text" : "text-fg")}>{title}</span>
-      {state === "live" && (
-        // Three dots; the same wave as Thinking, brightest in the live colour.
-        <span aria-hidden className="flex shrink-0 gap-4">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="size-5 rounded-pill bg-muted animate-dot-wave-live motion-reduce:animate-none motion-reduce:last:bg-live" style={{ animationDelay: `${i * 0.2}s` }} />
-          ))}
-        </span>
-      )}
-      {counts && <span className="min-w-0 flex-1 truncate type-mono-xs text-faint">{counts}</span>}
-      {!plain && <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} tone="faint" className="ml-auto" />}
+      {live && <Spinner />}
+      {agentName && <span className="shrink-0 type-small-strong text-fg">{agentName}</span>}
+      <span
+        className={cx(
+          "min-w-0 truncate type-small",
+          live ? "text-sweep" : state === "failed" ? "text-failed-text" : "text-muted group-enabled:group-hover:text-soft",
+        )}
+      >
+        {title}
+      </span>
+      {tools && <span className="flex shrink-0 items-center gap-6 pl-2 text-faint">{tools}</span>}
+      {!live && counts && <span className="shrink-0 type-mono-xs text-faint">{counts}</span>}
+      {!plain && <Icon name={expanded ? "chevron-down" : "chevron-right"} size={13} tone="faint" className="shrink-0" />}
     </button>
   );
 }

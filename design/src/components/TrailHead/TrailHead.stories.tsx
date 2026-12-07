@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { CallGlyphIcon } from "../CallIcons/CallIcons";
 import { TrailHead } from "./TrailHead";
 
 const meta = {
@@ -6,7 +7,7 @@ const meta = {
   component: TrailHead,
   tags: ["approved"],
   parameters: { vizier: { id: "D50", replaces: null } },
-  args: { state: "live", title: "Archivist is gathering thoughts", counts: "2 python runs" },
+  args: { state: "live", agentName: "Archivist", title: "Look up the 0.9 milestone" },
   argTypes: { state: { control: "inline-radio", options: ["live", "done", "failed"] } },
   decorators: [(Story) => <div className="w-480">{Story()}</div>],
 } satisfies Meta<typeof TrailHead>;
@@ -14,14 +15,32 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Live: Story = {};
+/** Working: a spinner, words that shimmer, the tools used so far with the newest live. */
+export const Live: Story = {
+  args: {
+    tools: (
+      <>
+        <CallGlyphIcon glyph={{ icon: "memory" }} size={13} />
+        <CallGlyphIcon glyph={{ brand: "github" }} size={13} className="text-live-text" />
+      </>
+    ),
+  },
+};
 
-export const Done: Story = { args: { state: "done", title: "Worked 18.4s", counts: "3 python runs · 4 passages" } };
+const used = (
+  <>
+    <CallGlyphIcon glyph={{ icon: "globe" }} size={13} />
+    <CallGlyphIcon glyph={{ icon: "memory" }} size={13} />
+    <CallGlyphIcon glyph={{ brand: "github" }} size={13} />
+  </>
+);
 
-export const Failed: Story = { args: { state: "failed", title: "Failed after 12.0s", counts: "1 python run · provider unavailable" } };
+/** Done: "worked", the tools it used and how long, still. */
+export const Done: Story = { args: { state: "done", title: "worked", tools: used, counts: "4.5s" } };
 
-/** Stopped by a limit: the count says so. */
-export const Stopped: Story = { args: { state: "done", title: "Worked 30.2s", counts: "1 python run · stopped" } };
+export const Failed: Story = { args: { state: "failed", title: "failed after 12.0s" } };
+
+export const Stopped: Story = { args: { state: "done", title: "stopped", counts: "30.2s" } };
 
 /** Collapsed: one line with ›. */
-export const Collapsed: Story = { args: { state: "done", title: "Worked 18.4s", counts: "3 python runs · 4 passages", expanded: false } };
+export const Collapsed: Story = { args: { state: "done", title: "worked", tools: used, counts: "18.4s", expanded: false } };

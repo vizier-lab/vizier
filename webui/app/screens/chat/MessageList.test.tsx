@@ -77,9 +77,19 @@ describe('a command the person ran', () => {
         ])
         expect(html).not.toContain('text-live-text')
     })
+
+    it('leaves the stop to the trail, which says it stopped', () => {
+        const html = draw([
+            entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }),
+            entry('c1', { ToolCall: { call_id: 'c1', name: 'memory_search', arguments: { query: 'x' } } }, '2026-10-23T10:00:01Z'),
+            entry('cmd', { Command: 'abort' }, '2026-10-23T10:00:02Z'),
+        ])
+        expect(html).toContain('>stopped<')
+        expect(html).not.toContain('Stopped by you')
+    })
 })
 
-describe('a turn that spoke while it worked (spec 053, revised)', () => {
+describe('a turn that spoke while it worked', () => {
     const report = JSON.stringify({ ok: true, result: 1, stdout: '', tool_calls: [], duration_ms: 3 })
     const turn: ChatMessage[] = [
         entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }),
@@ -94,11 +104,27 @@ describe('a turn that spoke while it worked (spec 053, revised)', () => {
         entry('end', { Response: { timestamp: '2026-10-23T10:00:09Z', content: { message: { content: 'All done.', stats: { duration: { secs: 9, nanos: 0 }, total_input_tokens: 1, total_output_tokens: 1 } as never } } } }, '2026-10-23T10:00:09Z'),
     ]
 
-    // One trail for the whole turn: the prose is a step of it, not a second one below it.
-    it('draws one trail for the turn, then the reply', () => {
+    // What it said on the way is a message of its own, under the agent's name, splitting the work.
+    it('draws a trail, the message, a trail, then the reply', () => {
         const html = draw(finished)
-        expect(html.match(/Worked/g) ?? []).toHaveLength(1)
-        expect(html.indexOf('All done.')).toBeGreaterThan(html.indexOf('Worked'))
+        const worked = [...html.matchAll(/>worked</g)].map((m) => m.index!)
+        expect(worked).toHaveLength(2)
+        const said = html.indexOf('The log points at the deploy.')
+        expect(said).toBeGreaterThan(worked[0])
+        expect(worked[1]).toBeGreaterThan(said)
+        expect(html.indexOf('All done.')).toBeGreaterThan(worked[1])
+    })
+
+    it('lets a message said on the way be copied', () => {
+        const html = draw(finished)
+        expect(html.match(/aria-label="Copy message"/g) ?? []).toHaveLength(1)
+    })
+
+    it('names the agent once, at the top of the turn', () => {
+        const html = draw(finished)
+        const heads = [...html.matchAll(/type-body-strong text-fg">Oz</g)].map((m) => m.index!)
+        expect(heads).toHaveLength(1)
+        expect(heads[0]).toBeLessThan(html.indexOf('>worked<'))
     })
 
     it('keeps stats on the final message, with the whole time there', () => {
@@ -107,8 +133,7 @@ describe('a turn that spoke while it worked (spec 053, revised)', () => {
         expect(html.indexOf('in ·')).toBeGreaterThan(html.indexOf('All done.'))
     })
 
-    // A finished turn folds its trail, so its prose is one click away; a running one shows it.
-    it('shows the prose inside the open trail of a turn still running', () => {
+    it('shows what it said before the open trail of a turn still running', () => {
         const state = { ...emptyTopic(session), entries: turn, phase: 'running' as never }
         const html = renderToString(
             <MessageList state={state} agent={{ id: 'oz', name: 'Oz' }} hasOlder={false} loadingOlder={false} onLoadOlder={() => {}} onReact={() => {}} />
@@ -117,7 +142,7 @@ describe('a turn that spoke while it worked (spec 053, revised)', () => {
         expect(html).not.toContain('Oz is ')
         const head = html.indexOf('>second<')
         expect(head).toBeGreaterThan(-1)
-        expect(html.indexOf('The log points at the deploy.')).toBeGreaterThan(head)
+        expect(html.indexOf('The log points at the deploy.')).toBeLessThan(head)
     })
 })
 
@@ -136,7 +161,7 @@ describe('a message the turn read while it worked (spec 062)', () => {
 
     it('draws trail, the message, trail, then the one reply', () => {
         const html = draw(finished)
-        const worked = [...html.matchAll(/Worked/g)].map((m) => m.index)
+        const worked = [...html.matchAll(/>worked</g)].map((m) => m.index)
         expect(worked).toHaveLength(2)
         const message = html.indexOf('keep the old token format')
         expect(message).toBeGreaterThan(worked[0]!)
@@ -147,14 +172,14 @@ describe('a message the turn read while it worked (spec 062)', () => {
 
     it('starts the part after the message with the agent, as the turn starts', () => {
         const html = draw(finished)
-        const heads = [...html.matchAll(/>Oz</g)].map((m) => m.index!)
+        const heads = [...html.matchAll(/type-body-strong text-fg">Oz</g)].map((m) => m.index!)
         expect(heads).toHaveLength(2)
         const message = html.indexOf('keep the old token format')
         expect(heads[0]).toBeLessThan(message)
         expect(heads[1]).toBeGreaterThan(message)
-        expect(heads[1]).toBeLessThan(html.lastIndexOf('Worked'))
+        expect(heads[1]).toBeLessThan(html.lastIndexOf('>worked<'))
         // The second head says when the agent read the message (10:00:04), the row's own time.
-        const second = html.slice(heads[1], html.lastIndexOf('Worked'))
+        const second = html.slice(heads[1], html.lastIndexOf('>worked<'))
         expect(second).toMatch(/type-mono-xs text-faint">\d{2}:\d{2}</)
     })
 

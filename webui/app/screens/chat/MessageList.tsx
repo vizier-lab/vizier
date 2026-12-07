@@ -1,6 +1,7 @@
 import {
     AgentHeader,
     AgentReply,
+    IconButton,
     BackgroundReportCard,
     ChatGreeting,
     CheckpointDivider,
@@ -14,7 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
-import type { ChatMessage, Turn } from '../../api/frames'
+import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
 import type { TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
@@ -32,7 +33,7 @@ import {
 } from '../../lib/messages'
 import { parseDelivery } from '../../lib/detached'
 import { splitDelivery } from '../../lib/subagents'
-import { Enter, stagger } from '../../lib/motion'
+import { Focus } from '../../lib/motion'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
 import { shownSender } from '../../lib/connect'
@@ -42,10 +43,15 @@ import { Markdown } from '../shared/Markdown'
 import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
 import { DeliveryRow, Trail, WorkerUpdateRow } from './Trail'
+import { FileStrip, type StripFile } from '../shared/FileStrip'
+import { filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark } from '../../lib/prompts'
+
+/** A file the agent saved, as a card. */
+const savedFile = (f: SessionFileRecord): StripFile => ({ key: f.id, name: f.filename, size: f.size, mimeType: f.mime_type, path: `/files/${f.file_id}` })
 
 type Props = {
     /** A live voice call is running here: its newest spoken reply draws as a waiting player. */
@@ -65,10 +71,6 @@ type Props = {
     hasOlder: boolean
     /** Height of the composer floating over the bottom of the list, which the content scrolls clear of. */
     bottomInset?: number
-    /** Height of a header floating over the top of the list, which the content starts below. */
-    topInset?: number
-    /** Told whether the list is scrolled off its top, so a floating header can draw its edge. */
-    onScrolledChange?: (scrolled: boolean) => void
     /** Room kept free at the right edge for a panel floating over the list. */
     insetRight?: number
     /** The chat is narrow on a wide screen: tighter sides and no prompt ruler (Alt+↑/↓ still steps). */
@@ -129,12 +131,14 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, onScrolledChange, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
+    // What the agent saved while it worked, shown under the stretch of work that saved it.
+    const saved = useMemo(() => filesByTrail(turns, state.files), [turns, state.files])
     const prices = usePrices()
 
     // Entity wiki links on the page: the store's index answers what it can, one
@@ -197,6 +201,13 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     const [pinned, setPinned] = useState(true)
     const [unseen, setUnseen] = useState(0)
     const lastCount = useRef(entries.length)
+    // The turns drawn while they ran: when one finishes, it settles in place instead of arriving.
+    const seenLive = useRef(new Set<string>())
+    // The entries already drawn, as of the last render that reached the screen.
+    const shown = useRef(new Set<string>())
+    useEffect(() => {
+        shown.current = new Set(entries.map((e) => e.uid))
+    }, [entries])
 
     // Stay at the bottom while it grows, unless the person scrolled up.
     useEffect(() => {
@@ -252,6 +263,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                         <ReplyMedia
                             attachments={attachments}
                             spoken={spoken}
+                            onSurface
                             // A drawn voice message with no text yet is still being recognised.
                             transcribing={!!spoken && !spoken.transcript && e.uid.startsWith('live-')}
                         />
@@ -267,6 +279,10 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
             </UserMessage>
         )
     }
+
+    // The agent's name line, once at the top of a turn (and again where it carries on after a
+    // message the person sent mid-turn).
+    const head = (at?: string) => <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(at)} />
 
     const reply = (turn: Turn) => {
         const outcome = turn.outcome
@@ -303,7 +319,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                             )
                         }
                     >
-                        <div className="flex flex-col gap-16">
+                        <div className="flex flex-col gap-16 pl-14">
                             {/* A spoken reply's transcript is open in its player, read along as it is heard. */}
                             {text != null && text !== '' && !spoken && !waitingForAudio && (
                                 <Markdown>{rewriteEntityLinks(agent.id, text)}</Markdown>
@@ -325,29 +341,43 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         const lastTrail = lastBlockOf(turn, 'trail')
         const failed = !!(turn.outcome && replyError(turn.outcome.content.Response!.content))
         return turn.blocks.map((block, i) => {
-            if (block.kind === 'message') return <Markdown key={block.id}>{rewriteEntityLinks(agent.id, block.text)}</Markdown>
+            if (block.kind === 'message')
+                return (
+                    // Said on the way: no footer of its own, but it can be copied, from a button that
+                    // shows on hover or focus in a gutter the text leaves free.
+                    <div key={block.id} className="group relative pr-32">
+                        <Markdown>{rewriteEntityLinks(agent.id, block.text)}</Markdown>
+                        {/* Placed by its wrapper: the button sets its own position, relative, for its badge. */}
+                        <span className="absolute top-0 right-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+                            <IconButton
+                                variant="ghost"
+                                size="sm"
+                                icon="copy"
+                                aria-label="Copy message"
+                                onClick={() => void navigator.clipboard?.writeText(block.text)}
+                            />
+                        </span>
+                    </div>
+                )
             if (block.kind === 'steer') {
-                // The agent carries on after the person's message: its head starts the next part,
-                // as it starts the turn. Only after the last of messages read together.
-                // Spaced like separate messages (20px), not like the parts of one turn (10px); the
-                // head's time is when the agent read the message, the row's own time.
+                // The person's message read mid-turn, between the work before it and the work after.
+                // The agent carries on after it: its name line starts the next part, as it starts the
+                // turn, only after the last of messages read together. Its time is when the agent read it.
                 const resumes = turn.blocks[i + 1]?.kind !== 'steer'
                 return (
-                    <div key={block.id} className="mt-10 flex flex-col gap-10">
+                    <div key={block.id} className="flex flex-col gap-20">
                         {personMessage(block.entry)}
-                        {resumes && (
-                            <div className="mt-10">
-                                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(block.entry.timestamp)} />
-                            </div>
-                        )}
+                        {/* Out of the indent, where the turn's own name line sits. */}
+                        {resumes && <div className="-ml-14">{head(block.entry.timestamp)}</div>}
                     </div>
                 )
             }
             const open = live && i === turn.blocks.length - 1
+            const made = saved.get(trailKey(block.events) ?? '')
             return (
+                // Kept when it stops being the open one, so a trail opened while it ran stays open.
+                <div key={block.events[0]?.id ?? i} className="flex flex-col gap-8">
                 <Trail
-                    // A trail that stops being the open one folds, which only a new mount does.
-                    key={`${block.events[0]?.id ?? i}-${open ? 'open' : 'done'}`}
                     trail={block.events}
                     live={open}
                     turnRunning={live}
@@ -357,32 +387,50 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     agentName={agent.name}
                     agentId={agent.id}
                 />
+                {made && <FileStrip files={made.map(savedFile)} />}
+                </div>
             )
         })
     }
 
-    // One turn: the agent's head, then its parts, then what it said at the end.
-    const block = (turn: Turn, key: string) => (
+    // One turn: its parts (work, and what the agent said on the way), then what it said at the end.
+    // `settle`: the turn was on screen while it ran, so only its reply is new and arrives.
+    const block = (turn: Turn, key: string | undefined, settle = false) => {
+        // Everything above the reply; drawn inset only when there is any.
+        const body = [...parts(turn, false), clientCalls?.(turn, false), pages?.(turn), questions?.(turn)].filter(Boolean)
+        return (
         <div key={key} className="flex flex-col gap-10">
-            <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} time={time(turn.outcome?.timestamp)} />
-            {parts(turn, false)}
-            {clientCalls?.(turn, false)}
-            {pages?.(turn)}
-            {/* The card is part of what the agent said, so the reply's reactions and model line close the turn below it. */}
-            {questions?.(turn)}
-            {turn.outcome && reply(turn)}
+            {head(turn.outcome?.timestamp)}
+            <div className="flex flex-col gap-20">
+                {body.length > 0 && (
+                    // Inset as far as a person's bubble pads its text; the reply's text is too, its
+                    // footer is not. A question card is part of what the agent said, so the reply's
+                    // reactions and model line close the turn below it.
+                    <div className="flex flex-col gap-20 pl-14">{body}</div>
+                )}
+                {turn.outcome && (settle ? <Focus>{reply(turn)}</Focus> : reply(turn))}
+            </div>
         </div>
-    )
+        )
+    }
 
     const items: ReactNode[] = []
-    // Arrivals wait a beat on one another, so a batch of history reads as one
-    // movement instead of a pile-up.
-    let order = 0
+    // A turn's identity on screen, kept across its end: its first step, which arrives already
+    // stored. Its request is a stand-in until the history is read back, and changes id then.
+    const turnId = (turn: Turn) => {
+        const first = turn.blocks[0]
+        if (!first) return turn.key
+        return first.kind === 'trail' ? (first.events[0]?.id ?? turn.key) : first.id
+    }
+    // What just arrived comes into focus. History that loads as a batch (the page opening, an older
+    // page) was already there, so it is simply drawn.
+    const fresh = entries.filter((e) => !shown.current.has(e.uid)).length
+    const batch = fresh > 3
     const arrive = (node: ReactNode, key: string) => {
         items.push(
-            <Enter key={key} delay={stagger(order++)}>
+            <Focus key={key} instant={batch}>
                 {node}
-            </Enter>
+            </Focus>
         )
     }
     for (const e of entries) {
@@ -473,8 +521,14 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         if (turn && (c.Response || c.Checkpoint !== undefined || c.Command !== undefined)) {
             // The finished turn settles in as one piece: the work it did and
             // what it said arrive together.
-            if (c.Response || turn.blocks.length || turn.clientCalls.length || turn.questions.length || turn.pages.length) arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
-            if (c.Command === 'abort' && turn.aborted) arrive(<StoppedNote key={`stop-${e.uid}`}>Stopped by you at {stopTime(e)}</StoppedNote>, `stop-${e.uid}`)
+            if (c.Response || turn.blocks.length || turn.clientCalls.length || turn.questions.length || turn.pages.length) {
+                // Seen while it ran: the same element as the live turn, so what was already on
+                // screen stays put rather than arriving again.
+                if (seenLive.current.has(turnId(turn))) items.push(<div key={`turn-${turnId(turn)}`}>{block(turn, undefined, true)}</div>)
+                else arrive(block(turn, `turn-${e.uid}`), `turn-${e.uid}`)
+            }
+            // A trail already says it stopped; the note is left only for a turn stopped before any step.
+            if (c.Command === 'abort' && turn.aborted && !turn.blocks.some((b) => b.kind === 'trail')) arrive(<StoppedNote key={`stop-${e.uid}`}>Stopped by you at {stopTime(e)}</StoppedNote>, `stop-${e.uid}`)
         }
         if (c.Checkpoint !== undefined) {
             const handover = typeof c.Checkpoint === 'string' ? c.Checkpoint : c.Checkpoint?.handover
@@ -497,22 +551,32 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     }
 
     if (open && (running || open.blocks.length || open.clientCalls.length || open.questions.length || open.pages.length)) {
+        seenLive.current.add(turnId(open))
         items.push(
-            <div key="live" className="flex flex-col gap-10">
-                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} />
-                {parts(open, running)}
-                {/* Between rounds there is no open trail yet, but the agent is still working. */}
-                {running && open.blocks[open.blocks.length - 1]?.kind !== 'trail' && <Trail trail={[]} live agentName={agent.name} />}
-                {clientCalls?.(open, true)}
-                {pages?.(open)}
-                {questions?.(open)}
+            // The same shape as a finished turn's block, so it settles in place when it ends.
+            <div key={`turn-${turnId(open)}`}>
+                <div className="flex flex-col gap-10">
+                    {head()}
+                    <div className="flex flex-col gap-20">
+                        <div className="flex flex-col gap-20 pl-14">
+                            {parts(open, running)}
+                            {/* Between rounds there is no open trail yet, but the agent is still working. */}
+                            {running && open.blocks[open.blocks.length - 1]?.kind !== 'trail' && <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />}
+                            {clientCalls?.(open, true)}
+                            {pages?.(open)}
+                            {questions?.(open)}
+                        </div>
+                    </div>
+                </div>
             </div>
         )
     } else if (running) {
         items.push(
             <div key="live-empty" className="flex flex-col gap-10">
-                <AgentHeader agentId={agent.id} name={agent.name} live={agent.live} image={agent.image} />
-                <Trail trail={[]} live agentName={agent.name} />
+                {head()}
+                <div className="pl-14">
+                    <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />
+                </div>
             </div>
         )
     }
@@ -557,7 +621,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         const box = el.getBoundingClientRect()
         const atStart = el.scrollTop < 4
         const atEnd = !atStart && el.scrollHeight - el.scrollTop - el.clientHeight < 4
-        const line = box.top + (atStart ? topInset + 32 : atEnd ? el.clientHeight - 48 : el.clientHeight / 3)
+        const line = box.top + (atStart ? 32 : atEnd ? el.clientHeight - 48 : el.clientHeight / 3)
         const next = new Map<string, number>()
         el.querySelectorAll<HTMLElement>('[data-prompt-uid]').forEach((n) => {
             if (n.dataset.promptUid) next.set(n.dataset.promptUid, n.getBoundingClientRect().top - line)
@@ -567,7 +631,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         // the page cannot scroll it to the reading line, a neighbour would otherwise take over.
         const kept = held.current ? index.findIndex((m) => m.uid === held.current) : -1
         setCurrent(kept >= 0 ? kept : currentPrompt(index, next))
-    }, [index, topInset])
+    }, [index])
     const frame = useRef(0)
     const measureSoon = useCallback(() => {
         cancelAnimationFrame(frame.current)
@@ -637,8 +701,8 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         <div className="relative flex min-h-0 flex-1 flex-col">
             <div
                 ref={attachScroller}
-                className={`flex min-h-0 flex-1 flex-col overflow-y-auto [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
-                style={{ paddingTop: topInset + 24, scrollPaddingTop: topInset, paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
+                className={`flex min-h-0 flex-1 flex-col overflow-y-auto pt-24 [--list-pad:24px] ${compact ? 'md:[--list-pad:16px]' : showRuler ? 'md:[--list-pad:56px]' : ''}`}
+                style={{ paddingLeft: 'var(--list-pad)', paddingRight: `calc(var(--list-pad) + ${insetRight}px)` }}
                 // The person scrolling themself lets go of a prompt jumped to.
                 onWheel={release}
                 onTouchStart={release}
@@ -647,7 +711,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 onScroll={(e) => {
                     const el = e.currentTarget
                     setPinned(el.scrollHeight - el.scrollTop - el.clientHeight < 48)
-                    onScrolledChange?.(el.scrollTop > 4)
                     measureSoon()
                 }}
             >
@@ -667,7 +730,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 <div aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
             {showRuler && !compact && (
-                <div className="pointer-events-none absolute left-8 hidden items-center md:flex" style={{ top: topInset, bottom: bottomInset }}>
+                <div className="pointer-events-none absolute top-0 left-8 hidden items-center md:flex" style={{ bottom: bottomInset }}>
                     <PromptRuler className="pointer-events-auto" total={index.length} current={current} preview={describe} onJump={jump} />
                 </div>
             )}

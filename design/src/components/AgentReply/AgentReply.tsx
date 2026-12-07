@@ -22,7 +22,7 @@ export type AgentReplyProps = {
  *  so the text keeps the column's full width, as wide as the activity trail above it. */
 export function AgentReply({ children, state = "default", error, reactions, stats, onCopy, onMore, className, ...rest }: AgentReplyProps) {
   return (
-    <div className={cx("group relative flex flex-col gap-10", className)} {...rest}>
+    <div className={cx("group relative flex flex-col gap-4", className)} {...rest}>
       <div className="type-prose text-fg" aria-busy={state === "streaming" || undefined}>
         {children}
         {state === "streaming" && (

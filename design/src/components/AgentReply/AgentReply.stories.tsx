@@ -58,7 +58,7 @@ export const Turn: Story = {
   render: (args) => (
     <div className="flex flex-col gap-12">
       <AgentHeader agentId="archivist" name="Archivist" time="14:02" />
-      <ActivityTrail state="done" title="Worked 18.4s" counts="3 python runs · 4 passages recalled" />
+      <ActivityTrail state="done" title="Archivist used its memory and browsed the web" counts="18.4s" />
       <AgentReply {...args}>
         <Prose>
           <p>All three handled our 2.1M-passage corpus; the difference is in tail latency and how they grow.</p>
