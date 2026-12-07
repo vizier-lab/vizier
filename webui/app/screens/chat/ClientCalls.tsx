@@ -19,7 +19,7 @@ export function renderClientCalls(
     // trace in the reply; only a call this client has no registration for gets a chip.
     const calls = visibleClientCalls(turn.clientCalls, running).filter((call) => {
         const registration = findClientTool(call.category, call.tool)
-        return !registration || registration.render
+        return !registration || (registration.render && registration.placement !== 'trail')
     })
     if (calls.length === 0) return null
     return (
@@ -30,4 +30,46 @@ export function renderClientCalls(
             })}
         </div>
     )
+}
+
+const inTrail = (call: ClientCallView) => findClientTool(call.category, call.tool)?.placement === 'trail'
+
+/** The last stretch of work that had started when the call was made, or -1. */
+export function trailBlockOf(turn: Turn, call: ClientCallView): number {
+    const at = call.at ? Date.parse(call.at) : Infinity
+    let home = -1
+    turn.blocks.forEach((block, i) => {
+        if (block.kind === 'trail' && !(block.startedAt && Date.parse(block.startedAt) > at)) home = i
+    })
+    return home
+}
+
+/**
+ * The views that sit under a turn's work: one per category, after the stretch of work that made
+ * the category's last call.
+ */
+export function renderTrailCalls(
+    turns: Turn[],
+    turn: Turn,
+    running: boolean,
+    contextFor: (call: ClientCallView) => ClientCallContext
+): Map<number, ReactNode[]> {
+    const views = new Map<number, ReactNode[]>()
+    const placed = turn.clientCalls.filter(inTrail)
+    if (placed.length === 0) return views
+    const later = turns.slice(turns.findIndex((t) => t.key === turn.key) + 1)
+    for (const category of new Set(placed.map((c) => c.category))) {
+        const calls = placed.filter((c) => c.category === category)
+        const last = calls[calls.length - 1]
+        const node = findClientTool(category, last.tool)?.render?.(last, contextFor(last), {
+            calls,
+            latest: !later.some((t) => t.clientCalls.some((c) => c.category === category)),
+            running,
+            contextFor,
+        })
+        if (!node) continue
+        const at = trailBlockOf(turn, last)
+        views.set(at, [...(views.get(at) ?? []), <div key={`${turn.key}-${category}`}>{node}</div>])
+    }
+    return views
 }

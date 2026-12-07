@@ -10043,7 +10043,8 @@
               "live_voice",
               "live_voice_end_of_utterance_ms",
               "read_image",
-              "image_gen"
+              "image_gen",
+              "browser"
             ],
             "properties": {
               "access": {
@@ -10065,6 +10066,10 @@
                   "string",
                   "null"
                 ]
+              },
+              "browser": {
+                "type": "boolean",
+                "description": "Whether the desktop app offers this agent its browser."
               },
               "checkpoint_threshold": {
                 "type": "number",
@@ -16952,7 +16957,8 @@
           "live_voice",
           "live_voice_end_of_utterance_ms",
           "read_image",
-          "image_gen"
+          "image_gen",
+          "browser"
         ],
         "properties": {
           "access": {
@@ -16974,6 +16980,10 @@
               "string",
               "null"
             ]
+          },
+          "browser": {
+            "type": "boolean",
+            "description": "Whether the desktop app offers this agent its browser."
           },
           "checkpoint_threshold": {
             "type": "number",
@@ -19960,6 +19970,13 @@
       "CreateAgentTools": {
         "type": "object",
         "properties": {
+          "browser": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The desktop app's browser. `None` on an update leaves it as it is: a client that has no\nsuch switch (the server's WebUI) must not turn it off by saving."
+          },
           "fetch": {
             "type": [
               "boolean",

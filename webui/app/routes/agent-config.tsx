@@ -216,7 +216,7 @@ export default function AgentConfig() {
                         {behaviour}
                     </TwoColumn>
                 )}
-                {tab === 'models' && <ModelsFields form={form} errors={errors} set={set} />}
+                {tab === 'models' && <ModelsFields form={form} errors={errors} set={set} saved />}
                 {tab === 'prompt' && (
                     <Card title="System prompt" description="Who the agent is and how it should work.">
                         <MarkdownEditor look="compact" value={form.systemPrompt} onChange={(systemPrompt) => set({ systemPrompt })} className="h-640" />

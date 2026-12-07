@@ -400,7 +400,7 @@ export function reduce(state: TopicState, action: Action): TopicState {
                     }
                     if ('client_error' in f) return refusedAnswer(state, f.client_error) ?? state
                     if ('client_tool_call' in f) {
-                        return { ...state, entries: appendClientCall(state.entries, f.client_tool_call, state.session) }
+                        return { ...state, entries: appendClientCall(state.entries, f.client_tool_call, state.session, action.now) }
                     }
                     if ('client_tool_outcome' in f) {
                         return { ...state, entries: applyClientOutcome(state.entries, f.client_tool_outcome) }
