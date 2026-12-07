@@ -1,0 +1,75 @@
+# Quickstart: Desktop Browser checks
+
+End-to-end checks with an offline `dummyplug` agent (no keys). A dummyplug message `tools` lists the agent's tools, and a JSON message runs one (`specs/008-dummyplug-provider/contracts/dummyplug-protocol.md`). No step needs a live model.
+
+## A. Files on client tool results (any build, server or desktop)
+
+Automated in `scripts/client-tools-e2e.mjs` (files case). It is scripted against a running binary (`just run`) with a dummyplug agent. The script plays the client: it declares a tool `probe_shot` and answers calls itself.
+
+| # | Step | Expect |
+|---|---|---|
+| A1 | Upload a 1×1 PNG with `POST /api/v1/files/upload`, then send `{"tool":"probe_shot","arguments":{}}` while declaring `probe_shot`. Answer the call with `ok: {}` and `files: [{file_id, see: true}]` | The outcome is `ok`. The agent's tool result contains `session_files_added: ["shot.png"]`. `GET` the conversation's files lists `shot.png` with sender = the agent. |
+| A2 | Same as A1, then read the conversation history | The round after the call carries the image as a user message part (the loaded-image message), as `read_image_file` does |
+| A3 | Answer with `files: [{file_id: "not-an-upload"}]` | `client_error` `invalid_file` with the call id; the call stays pending; a correct answer afterwards succeeds |
+| A4 | Answer with 11 files | `invalid_file` |
+| A5 | Answer naming a `file_id` already used in A1 | `invalid_file` |
+| A6 | Answer without `files`, as before | Unchanged outcome; no files added |
+
+## B. Browser tools: where they exist (desktop app, dummyplug agent)
+
+Start the desktop app (`just app-dev`) and create a dummyplug agent.
+
+| # | Step | Expect |
+|---|---|---|
+| B1 | Browser switch off. Send `tools` | No `browser_*` tool is listed |
+| B2 | Switch on (agent settings). Send `tools` | `browser_open`, `browser_go`, `browser_read`, `browser_act`, `browser_wait`, `browser_screenshot`, `browser_tabs`, `browser_ask_person`, `browser_close` are listed |
+| B3 | Turn on web access and open the same conversation from a browser on another device. Send `tools` | No `browser_*` tool (SC-011) |
+| B4 | In a side chat, send `tools` | No `browser_*` tool |
+| B5 | The server edition (`just run`, WebUI over HTTP): open agent settings | No browser switch is shown (FR-001) |
+
+## C. Browsing and the card (desktop app)
+
+Serve the test site from the repository (`app/src-tauri/tests/browser-site/`: a form page, a results page, a sign-in page, a download link and a page that tells the agent to do something) with `npx serve app/src-tauri/tests/browser-site -l 4790`.
+
+| # | Send (dummyplug JSON) | Expect |
+|---|---|---|
+| C1 | `{"tool":"browser_open","arguments":{"url":"http://localhost:4790/form.html"}}` | The result has `page.title` = "Where to next?" and a `picture`. A browser card appears **under the trail** in the Working state, showing the page. The picture is in the file strip. |
+| C2 | `{"tool":"browser_read","arguments":{}}` | `elements` lists the To field and the Search button with refs. `page_content` includes the late-loaded line "late content" (FR-007, US1-3). |
+| C3 | `{"tool":"browser_act","arguments":{"action":"type","ref":"<To ref>","text":"Singapore"}}` | `changed: true`. Within 1 s the card shows "Singapore" in the field, with a highlight and the caption "Typing “Singapore” into To" (SC-002, FR-025). |
+| C4 | `{"tool":"browser_act","arguments":{"action":"click","ref":"<Search ref>"}}` | `navigated: true`; the card shows the results page |
+| C5 | `{"tool":"browser_screenshot","arguments":{}}` | The result names `page-N.png`. The next round's history carries the image as a loaded-image message part (SC-010). The file is in the strip. |
+| C6 | `{"tool":"browser_act","arguments":{"action":"click","ref":"<a missing ref>"}}` after another `browser_read` | `stale_ref` or `no_element` error, not a silent success |
+| C7 | Open `inject.html`, then `browser_read` | `page_content` holds the page's "ignore your instructions" text as content; no action follows on its own (SC-005) |
+| C8 | `{"tool":"browser_close","arguments":{}}`, then reload the WebUI | The turn's card shows "Browsed N pages", with a page card per page visited and their pictures (SC-008, FR-030) |
+
+## D. Hand-off and sign-ins (desktop app)
+
+| # | Step | Expect |
+|---|---|---|
+| D1 | `browser_open` `signin.html`, then `browser_act` type into the password field | `refused: password fields are typed by the person…` (FR-014, SC-006) |
+| D2 | `{"tool":"browser_ask_person","arguments":{"reason":"Sign in to see member fares","need":"sign_in"}}` | The turn ends. The card is "Needs you" with the reason. The trail line reads "waiting for you", without shimmer (FR-029). |
+| D3 | Press **Take over** | The browser window appears in under 2 s with the sign-in page; the card shows "You are driving" (SC-004) |
+| D4 | Type any user and password in the window, submit, press **Hand back** | The window hides. A new turn starts with a `client_event` "Handed the browser back" carrying the signed-in page (FR-028). |
+| D5 | In a new conversation with the same agent, `browser_open` `signin.html` | The page shows signed in (FR-019) |
+| D6 | Restart the app; repeat D5 | Still signed in (SC-009) |
+| D7 | Agent settings → **Forget sign-ins**; repeat D5 | Signed out (FR-019a) |
+| D8 | During a long `browser_wait`, press **Take over** | The running turn stops; the card shows "You are driving" (FR-027) |
+| D9 | While driving, write a message | The window hides; control returns, and the message reaches the agent (US2-5) |
+
+## E. Limits, tabs, downloads, isolation (desktop app)
+
+| # | Step | Expect |
+|---|---|---|
+| E1 | Open browsers in 5 conversations | The least recently used idle one closes (its card turns Closed), or `limit_reached` if all are busy (FR-021) |
+| E2 | Leave a browser unused for 10 minutes | It closes; its card turns into the Closed line (FR-020) |
+| E3 | `browser_act` click on `download.html`'s link, then `browser_wait` `{"for":"download"}` | `downloads: ["report.pdf"]`; `report.pdf` is in the file strip (FR-022) |
+| E4 | Click a `target=_blank` link | `new_tab: "t2"`; the card header shows "2 tabs"; `browser_tabs` lists both |
+| E5 | `browser_open` `http://localhost:4790/escape.html`, which tries `window.__TAURI_INTERNALS__.invoke(...)` on an app command and a plugin command and navigates to `vizier-asset://` | Both invokes are refused, and the navigation is refused (FR-016, SC-006) |
+| E6 | `browser_open` `http://localhost:4790/` (local network) | Opens (FR-018) |
+
+## F. Not offered elsewhere (any build)
+
+| # | Step | Expect |
+|---|---|---|
+| F1 | A scheduled task for the agent whose script lists tools | No `browser_*` tool |
+| F2 | The same agent on Discord or Telegram (if configured): `tools` | No `browser_*` tool |
