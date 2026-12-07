@@ -14,8 +14,7 @@ import { highlightCode } from '../../lib/highlight'
 import { useThinkingWord } from '../../lib/thinkingWords'
 import type { ExecutionReport, TrailEvent } from '../../api/frames'
 import { duration } from '../../lib/format'
-import { latestIntent, miniDots, trailSummary } from '../../lib/trail'
-import { useMobile } from '../../lib/useMobile'
+import { latestIntent } from '../../lib/trail'
 import { detachedScript } from '../../api/endpoints/chat'
 import type { DetachedScriptDetail } from '../../api/frames'
 import { detachedReport, type DeliveredScript } from '../../lib/detached'
@@ -64,26 +63,6 @@ import type { WorkerUpdate } from '../../lib/subagents'
 /** Past this many steps a trail shows its newest and folds the rest behind a toggle. */
 const VISIBLE = 8
 
-function counts(trail: TrailEvent[]): string {
-    const python = trail.filter((e) => e.kind === 'python').length
-    const failed = trail.filter(
-        (e) => e.kind === 'python' && e.report && !e.report.ok
-    ).length
-    const parts: string[] = []
-    if (python)
-        parts.push(
-            `${python} step${python === 1 ? '' : 's'}${failed ? ` (${failed} failed)` : ''}`
-        )
-    const tools = trail.filter((e) => e.kind === 'tool').length
-    if (tools) parts.push(`${tools} lookup${tools === 1 ? '' : 's'}`)
-    const delivered = trail.filter((e) => e.kind === 'delivery').length
-    if (delivered)
-        parts.push(`${delivered} background result${delivered === 1 ? '' : 's'}`)
-    const updates = trail.filter((e) => e.kind === 'worker_update').length
-    if (updates) parts.push(`${updates} subagent update${updates === 1 ? '' : 's'}`)
-    return parts.join(' · ')
-}
-
 /** Argument names that say what a call was about, in the order they are looked for. */
 const HEADLINE_KEYS = ['query', 'q', 'path', 'url', 'title', 'name', 'number', 'id']
 
@@ -110,24 +89,6 @@ function pythonState(
     if (!event.report) return live ? ('running' as const) : ('failed' as const)
     if (event.report.error?.kind === 'limit') return 'limit' as const
     return event.report.ok ? ('done' as const) : ('failed' as const)
-}
-
-/** One dot of the phone trail's summary line. */
-function miniDot(
-    event: TrailEvent,
-    live: boolean
-): 'done' | 'running' | 'failed' {
-    if (event.kind === 'python') {
-        const state = pythonState(event, live)
-        return state === 'running'
-            ? 'running'
-            : state === 'done'
-              ? 'done'
-              : 'failed'
-    }
-    if (event.kind === 'delivery') return deliveryState(event.state) === 'done' ? 'done' : 'failed'
-    if (event.kind === 'worker_update') return workerUpdateState(event.state) === 'failed' ? 'failed' : 'done'
-    return event.kind === 'tool' && event.stopped ? 'failed' : 'done'
 }
 
 /** A delivered script's dot: done on its own, failed, or stopped by its time limit. */
@@ -363,7 +324,6 @@ export function Trail({
     // stated one, an idle word that changes while the turn works.
     const word = useThinkingWord(live)
     const intent = live ? latestIntent(trail) : null
-    const mobile = useMobile()
     if (trail.length === 0 && !live) return null
     const hidden = !all && trail.length > VISIBLE ? trail.length - VISIBLE : 0
     const shown = hidden ? trail.slice(hidden) : trail
@@ -386,11 +346,9 @@ export function Trail({
         <AgentOf.Provider value={agentId}>
         <ActivityTrail
             state={live ? 'live' : failed || aborted ? 'failed' : 'done'}
-            // On a phone the name is in the one-line sentence rather than bold before it.
-            title={mobile || !agentName ? sentence : words}
-            agentName={mobile ? undefined : agentName}
-            // A phone's one-line head has no room for the steps, so it counts them.
-            counts={mobile ? counts(trail) || trailSummary(trail).replace('Reasoning · ', '') : time}
+            title={agentName ? words : sentence}
+            agentName={agentName}
+            counts={time}
             tools={
                 kinds.length > 0 ? (
                     <>
@@ -408,25 +366,6 @@ export function Trail({
             }
             // Folded by default, live too: the line says what it is doing; the steps are a click away.
             defaultExpanded={false}
-            // On a phone the head carries a dot per call instead of the spine, capped so a
-            // hundred calls cannot stretch the line off the screen.
-            mini={
-                mobile
-                    ? {
-                          ...miniDots(
-                              trail
-                                  .filter(
-                                      (e) =>
-                                          e.kind === 'python' ||
-                                          e.kind === 'tool' ||
-                                          e.kind === 'delivery' ||
-                                          e.kind === 'worker_update'
-                                  )
-                                  .map((e) => miniDot(e, live || !!turnRunning))
-                          ),
-                      }
-                    : undefined
-            }
         >
             {hidden > 0 && (
                 <Fold
