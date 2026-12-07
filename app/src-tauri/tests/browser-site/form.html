@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Where to next?</title>
+<style>body { font: 16px system-ui, sans-serif; margin: 32px; } label { display: block; margin: 8px 0; }</style>
+<h1>Where to next?</h1>
+<form action="results.html">
+  <label>From <input name="from" value="Jakarta (CGK)"></label>
+  <label>To <input name="to" required></label>
+  <button>Search</button>
+</form>
+<p><a href="results.html" target="_blank">Results in a new tab</a></p>
+<p id="late">…</p>
+<script>setTimeout(() => (document.getElementById('late').textContent = 'late content'), 800)</script>

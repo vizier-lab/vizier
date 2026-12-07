@@ -13,7 +13,10 @@ use vizier_core::{
         storage::{ObjectsConfig, StorageConfig},
     },
     runtime::{RuntimeEvent, RuntimeOptions, VizierRuntime},
-    storage::user::{AVAILABLE_PERMISSIONS, UserStorage},
+    storage::{
+        agent::AgentStorage,
+        user::{AVAILABLE_PERMISSIONS, UserStorage},
+    },
 };
 use vizier_http::embedded::Dispatcher;
 
@@ -384,6 +387,16 @@ impl Engine {
     #[doc(hidden)]
     pub async fn owner_id(&self) -> Option<String> {
         self.inner.running.lock().await.owner.clone()
+    }
+
+    /// The ids of the engine's agents, or `None` while it is not serving.
+    pub async fn agent_ids(&self) -> Option<Vec<String>> {
+        if !self.state().is_serving() {
+            return None;
+        }
+        let storage = self.inner.running.lock().await.runtime.as_ref()?.deps().storage.clone();
+        let agents = storage.list_agents().await.ok()?;
+        Some(agents.into_iter().map(|(id, _)| id).collect())
     }
 
     /// The running engine's storage, for tests that need to set up an older workspace's state.

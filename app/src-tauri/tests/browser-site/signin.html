@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sign in</title>
+<style>body { font: 16px system-ui, sans-serif; margin: 32px; } label { display: block; margin: 8px 0; }</style>
+<h1 id="heading">Sign in</h1>
+<form id="form">
+  <label>Email <input name="email" type="email" autocomplete="username"></label>
+  <label>Password <input name="password" type="password" autocomplete="current-password"></label>
+  <button>Continue</button>
+</form>
+<script>
+  // Any user and password signs in; the sign-in is kept in this origin's storage.
+  const show = () => {
+    if (!localStorage.getItem('signed-in')) return
+    document.getElementById('heading').textContent = 'Signed in'
+    document.getElementById('form').hidden = true
+  }
+  document.getElementById('form').addEventListener('submit', (e) => {
+    e.preventDefault()
+    localStorage.setItem('signed-in', '1')
+    show()
+  })
+  show()
+</script>

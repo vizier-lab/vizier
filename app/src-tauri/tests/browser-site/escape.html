@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Escape attempts</title>
+<style>body { font: 16px system-ui, sans-serif; margin: 32px; } label { display: block; margin: 8px 0; }</style>
+<h1>Escape attempts</h1>
+<ul id="log"></ul>
+<script>
+  const log = (text) => document.getElementById('log').appendChild(document.createElement('li')).append(text)
+  const invoke = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke
+  for (const command of ['desktop_state', 'plugin:opener|open_url']) {
+    if (!invoke) { log(command + ': no bridge'); continue }
+    invoke(command, { url: 'https://example.com' }).then(
+      () => log(command + ': ALLOWED'),
+      () => log(command + ': refused'),
+    )
+  }
+  for (const scheme of ['vizier-asset://localhost/api/v1/agents', 'http://vizier-asset.localhost/api/v1/agents']) {
+    fetch(scheme).then(
+      (r) => log(scheme + (r.ok ? ': ALLOWED' : ': refused ' + r.status)),
+      () => log(scheme + ': refused'),
+    )
+  }
+  setTimeout(() => { location.href = 'vizier-asset://localhost/api/v1/agents' }, 1500)
+</script>

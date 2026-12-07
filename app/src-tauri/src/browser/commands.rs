@@ -1,0 +1,124 @@
+//! The commands the desktop WebUI drives the browser with. Only the main window may call them;
+//! agent windows are refused before any command runs.
+
+use std::sync::Arc;
+
+use serde_json::{Value, json};
+use tauri::{State, Webview, ipc::Channel};
+
+use super::{Key, handoff, live, manager::BrowserManager};
+
+type Browsers<'a> = State<'a, Arc<BrowserManager>>;
+
+fn from_main_window(webview: &Webview) -> Result<(), String> {
+    if webview.label() == "main" {
+        Ok(())
+    } else {
+        Err("refused".into())
+    }
+}
+
+/// `{ ok, blobs }`, or `{ error: "code: message" }` for the model to read.
+#[tauri::command]
+pub async fn browser_call(
+    agent_id: String,
+    topic_id: String,
+    tool: String,
+    args: Value,
+    call_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<Value, String> {
+    from_main_window(&webview)?;
+    let key = Key { agent_id, topic_id };
+    Ok(match browsers.inner().call(&key, &tool, &args, &call_id).await {
+        Ok(done) => json!({ "ok": done.result, "blobs": done.blobs }),
+        Err(fail) => json!({ "error": fail.to_string() }),
+    })
+}
+
+#[tauri::command]
+pub async fn browser_watch(
+    agent_id: String,
+    topic_id: String,
+    frames: Channel<Value>,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<Value, String> {
+    from_main_window(&webview)?;
+    let key = Key { agent_id, topic_id };
+    let watch = browsers
+        .current_window(&key)
+        .map(|_| live::watch(browsers.inner().clone(), key, frames));
+    Ok(json!({ "watching": watch.is_some(), "watch": watch }))
+}
+
+#[tauri::command]
+pub async fn browser_unwatch(
+    agent_id: String,
+    topic_id: String,
+    watch: u64,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    browsers.watchers.end(&Key { agent_id, topic_id }, watch);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_status(
+    agent_id: String,
+    topic_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<Value, String> {
+    from_main_window(&webview)?;
+    Ok(browsers.status(&Key { agent_id, topic_id }).await)
+}
+
+#[tauri::command]
+pub async fn browser_take_over(
+    agent_id: String,
+    topic_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<Value, String> {
+    from_main_window(&webview)?;
+    handoff::take_over(&browsers, &Key { agent_id, topic_id }).map_err(|e| e.to_string())?;
+    Ok(json!({ "shown": true }))
+}
+
+#[tauri::command]
+pub async fn browser_hand_back(
+    agent_id: String,
+    topic_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<Value, String> {
+    from_main_window(&webview)?;
+    Ok(handoff::hand_back(&browsers, &Key { agent_id, topic_id }).await)
+}
+
+#[tauri::command]
+pub async fn browser_close(
+    agent_id: String,
+    topic_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    browsers.close(&Key { agent_id, topic_id });
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_forget_signins(
+    agent_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<Value, String> {
+    from_main_window(&webview)?;
+    let closed = browsers.forget_signins(&agent_id).await.map_err(|e| e.message)?;
+    Ok(json!({ "closed": closed }))
+}
