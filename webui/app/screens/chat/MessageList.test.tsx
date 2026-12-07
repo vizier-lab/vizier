@@ -77,6 +77,16 @@ describe('a command the person ran', () => {
         ])
         expect(html).not.toContain('text-live-text')
     })
+
+    it('leaves the stop to the trail, which says it stopped', () => {
+        const html = draw([
+            entry('req', { Request: { timestamp: '2026-10-23T10:00:00Z', user: 'me', content: { chat: 'hi' } } }),
+            entry('c1', { ToolCall: { call_id: 'c1', name: 'memory_search', arguments: { query: 'x' } } }, '2026-10-23T10:00:01Z'),
+            entry('cmd', { Command: 'abort' }, '2026-10-23T10:00:02Z'),
+        ])
+        expect(html).toContain('>stopped<')
+        expect(html).not.toContain('Stopped by you')
+    })
 })
 
 describe('a turn that spoke while it worked', () => {
