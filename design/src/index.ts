@@ -37,6 +37,8 @@ export * from "./components/BackgroundWork";
 export * from "./components/BackgroundReportCard";
 export * from "./components/Badge";
 export * from "./components/Banner";
+export * from "./components/BrowserCard";
+export * from "./components/BrowserPages";
 export * from "./components/BarList";
 export * from "./components/Breadcrumb";
 export * from "./components/Button";

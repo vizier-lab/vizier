@@ -134,6 +134,7 @@ import {
   Utensils,
   Sprout,
   GraduationCap,
+  Hand,
   type LucideIcon,
 } from "lucide-react";
 
@@ -288,6 +289,8 @@ export const icons = {
   "graduation-cap": GraduationCap,
   // Live voice: the composer's Talk button and the call pill
   "audio-lines": AudioLines,
+  // The browser card: give control back to the agent
+  "hand": Hand,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -431,6 +434,7 @@ export const lucideNames: Record<IconName, string> = {
   "sprout": "sprout",
   "graduation-cap": "graduation-cap",
   "audio-lines": "audio-lines",
+  "hand": "hand",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];
