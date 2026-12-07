@@ -45,26 +45,26 @@ description: "Task list for the desktop browser"
 
 ### Files on client tool results (engine)
 
-- [ ] T005 Change `ClientAnswer::Ok(Value)` to `ClientAnswer::Ok { result: Value, files: Vec<ClientFile> }`, with `ClientFile { file_id: String, see: bool }`, in `crates/vizier-core/src/agents/client/connection.rs`. Update every construction and match (`agents/client/mod.rs`, `deliver_deferred`, tests).
-- [ ] T006 In `ClientTools::round_trip` (`crates/vizier-core/src/agents/client/mod.rs`), turn `files` into `VizierResponse.attachments`: one `VizierAttachment` per file, `filename` from the upload record and `content` pointing at the upload. Return the `see` file names beside the response so `ClientSource::call` can use them.
-- [ ] T007 In `ClientSource::call` (`crates/vizier-core/src/agents/client/mod.rs`), push each `see` file whose MIME type is `image/*` into `ctx.loaded_images`, as `read_image_file` does (`agents/tools/read_image/mod.rs`)
-- [ ] T008 In the "Store tool attachments in SessionFiles" step of `crates/vizier-core/src/agents/agent/mod.rs` (both the chat path and the resumed path that call `add_session_file`), record an attachment that is already an upload under its existing `file_id`, instead of resolving and re-uploading it. Other attachments keep today's path.
-- [ ] T009 Make `client_tool_result` async in `crates/vizier-http/src/api/v1/agents/channel.rs` and validate `files` per `contracts/client-tool-files.md`:
+- [X] T005 Change `ClientAnswer::Ok(Value)` to `ClientAnswer::Ok { result: Value, files: Vec<ClientFile> }`, with `ClientFile { file_id: String, see: bool }`, in `crates/vizier-core/src/agents/client/connection.rs`. Update every construction and match (`agents/client/mod.rs`, `deliver_deferred`, tests).
+- [X] T006 In `ClientTools::round_trip` (`crates/vizier-core/src/agents/client/mod.rs`), turn `files` into `VizierResponse.attachments`: one `VizierAttachment` per file, `filename` from the upload record and `content` pointing at the upload. Return the `see` file names beside the response so `ClientSource::call` can use them.
+- [X] T007 In `ClientSource::call` (`crates/vizier-core/src/agents/client/mod.rs`), push each `see` file whose MIME type is `image/*` into `ctx.loaded_images`, as `read_image_file` does (`agents/tools/read_image/mod.rs`)
+- [X] T008 In the "Store tool attachments in SessionFiles" step of `crates/vizier-core/src/agents/agent/mod.rs` (both the chat path and the resumed path that call `add_session_file`), record an attachment that is already an upload under its existing `file_id`, instead of resolving and re-uploading it. Other attachments keep today's path.
+- [X] T009 Make `client_tool_result` async in `crates/vizier-http/src/api/v1/agents/channel.rs` and validate `files` per `contracts/client-tool-files.md`:
   - an array of at most 10 objects, each with a `file_id`;
   - each `file_id` an existing upload (`service::files::locate`), not an artifact, and not already a session file of this conversation.
   On a failure, answer `client_error("invalid_file", call_id, …)` and leave the call pending.
-- [ ] T010 Await the now-async `client_tool_result` where `crates/vizier-http/src/topic.rs` dispatches `client_tool_result` frames, passing the storage and session it needs
-- [ ] T011 [P] Engine tests in `crates/vizier-core/src/agents/client/` (next to the existing client tests):
+- [X] T010 Await the now-async `client_tool_result` where `crates/vizier-http/src/topic.rs` dispatches `client_tool_result` frames, passing the storage and session it needs
+- [X] T011 [P] Engine tests in `crates/vizier-core/src/agents/client/` (next to the existing client tests):
   - files become attachments with the upload's `file_id`;
   - `see` images reach `ctx.loaded_images`;
   - non-image `see` files are kept only as files;
   - a result without `files` is unchanged.
-- [ ] T012 [P] HTTP tests in `crates/vizier-http/tests/` (next to the existing client tool tests): `invalid_file` for an unknown id, an artifact, 11 entries and an id already in the conversation. Each time the call stays pending, and a correct answer afterwards succeeds.
+- [X] T012 [P] HTTP tests in `crates/vizier-http/tests/` (next to the existing client tool tests): `invalid_file` for an unknown id, an artifact, 11 entries and an id already in the conversation. Each time the call stays pending, and a correct answer afterwards succeeds.
 
 ### Browser switch
 
-- [ ] T013 Add `browser: ToolConfig<()>` with `#[serde(default)]` to `AgentToolsConfig` in `crates/vizier-core/src/schema/agent.rs`. Add a test that an agent stored without it reads `enabled: false`.
-- [ ] T014 [P] Add `tools.browser` to the agent types and form model in `webui/app/api/frames.ts` (or the generated `webui/app/api/schema.d.ts`, whichever holds `AgentToolsConfig`) and `webui/app/lib/agentForm.ts`
+- [X] T013 Add `browser: ToolConfig<()>` with `#[serde(default)]` to `AgentToolsConfig` in `crates/vizier-core/src/schema/agent.rs`. Add a test that an agent stored without it reads `enabled: false`.
+- [X] T014 [P] Add `tools.browser` to the agent types and form model in `webui/app/api/frames.ts` (or the generated `webui/app/api/schema.d.ts`, whichever holds `AgentToolsConfig`) and `webui/app/lib/agentForm.ts`
 
 **Checkpoint**: Files on client tool results work for any client, and agents carry the switch.
 

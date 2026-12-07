@@ -673,6 +673,7 @@ mod tests {
                 live_voice: Default::default(),
                 read_image: Default::default(),
                 image_gen: Default::default(),
+                browser: Default::default(),
             },
             silent_read_initiative_chance: 0.0,
             max_tokens: None,
