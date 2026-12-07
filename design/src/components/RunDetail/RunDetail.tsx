@@ -1,4 +1,4 @@
-import { useState, type HTMLAttributes, type ReactNode } from "react";
+import { Children, useState, type HTMLAttributes, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { CodeBlock, type CodeLine } from "../CodeBlock/CodeBlock";
 import { Eyebrow } from "../Eyebrow/Eyebrow";
@@ -34,7 +34,10 @@ function Section({ label, children }: { label: ReactNode; children: ReactNode })
   );
 }
 
-/** Everything a python run did (X48): the script, the calls it made, what it printed and returned. */
+/**
+ * Everything a python run did (X48): first the calls it made, then any error or limit that stopped
+ * it; the script itself, what it printed and returned, on request.
+ */
 export function RunDetail({
   description,
   code,
@@ -50,18 +53,15 @@ export function RunDetail({
   ...rest
 }: RunDetailProps) {
   const [full, setFull] = useState(false);
+  const [script, setScript] = useState(false);
   const lines = code.replace(/\n$/, "").split("\n").length;
   return (
-    <div className={cx("flex flex-col gap-16", className)} {...rest}>
+    <div className={cx("flex flex-col gap-12", className)} {...rest}>
       {description && <p className="type-ui-para text-soft">{description}</p>}
-      <Section label={`Code · ${lines} lines`}>
-        <CodeBlock code={code} tokens={codeTokens} language="python" lineNumbers />
-      </Section>
-      {calls && <Section label={callCount != null ? `Calls inside · ${callCount}` : "Calls inside"}>{calls}</Section>}
-      {output && (
-        <Section label={`Output · ${output.replace(/\n$/, "").split("\n").length} lines`}>
-          <pre className="whitespace-pre-wrap break-words rounded-md bg-ground px-12 py-10 type-code-block text-soft">{output}</pre>
-        </Section>
+      {Children.count(calls) > 0 && (
+        <div aria-label={callCount != null ? `${callCount} calls inside` : "Calls inside"} className="flex flex-col border-l border-border pl-12">
+          {calls}
+        </div>
       )}
       {traceback && (
         <div role="alert" className="flex flex-col gap-4 rounded-md border border-failed-line bg-failed-bg px-12 py-10">
@@ -87,10 +87,27 @@ export function RunDetail({
           </div>
         </div>
       )}
-      {result && !traceback && (
-        <Section label="Result">
-          <CodeBlock code={result} tokens={resultTokens} language="json" />
-        </Section>
+      <div>
+        <TextLink onClick={() => setScript(!script)} aria-expanded={script}>
+          {script ? "Hide script" : `Show script · ${lines} lines`}
+        </TextLink>
+      </div>
+      {script && (
+        <div className="flex flex-col gap-16">
+          <Section label="Code">
+            <CodeBlock code={code} tokens={codeTokens} language="python" lineNumbers />
+          </Section>
+          {output && (
+            <Section label={`Output · ${output.replace(/\n$/, "").split("\n").length} lines`}>
+              <pre className="whitespace-pre-wrap break-words rounded-md bg-ground px-12 py-10 type-code-block text-soft">{output}</pre>
+            </Section>
+          )}
+          {result && !traceback && (
+            <Section label="Result">
+              <CodeBlock code={result} tokens={resultTokens} language="json" />
+            </Section>
+          )}
+        </div>
       )}
     </div>
   );

@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Icon } from "../../icons/Icon";
+import { CallArguments } from "../CallArguments/CallArguments";
 import { ScriptCall } from "../ScriptCall/ScriptCall";
 import { RunDetail } from "./RunDetail";
 
@@ -14,13 +16,15 @@ rows`;
 
 const calls = (
   <div className="flex flex-col gap-4">
-    <ScriptCall name="memory_search" args='"vector db benchmark"' duration="0.4s" />
-    <ScriptCall name="memory_read" repeat={4} args="infra/qdrant.md, +3" duration="0.9s" />
+    <ScriptCall icon={<Icon name="memory" size={13} tone="faint" />} name="memory_search" args='"vector db benchmark"' more={1} duration="0.4s" />
+    <ScriptCall icon={<Icon name="memory" size={13} tone="faint" />} name="memory_read" repeat={4} args="infra/qdrant.md" more={1} duration="0.9s" />
     <ScriptCall
+      icon={<Icon name="memory" size={13} tone="faint" />}
       name="memory_write"
-      args="infra/vector-dbs/summary.md"
+      args="vector-dbs/summary.md"
+      more={2}
       duration="0.2s"
-      details={<pre className="whitespace-pre-wrap">{'bundle  "infra"\npath    "vector-dbs/summary.md"\nbody    "| Database | p50 | p99 | RAM |…"'}</pre>}
+      details={<CallArguments value={{ bundle: "infra", path: "vector-dbs/summary.md", body: "| Database | p50 | p99 | RAM |" }} onCopy={() => {}} />}
     />
   </div>
 );
@@ -50,7 +54,7 @@ export const Ok: Story = {};
 export const Raised: Story = {
   args: {
     output: undefined,
-    calls: <ScriptCall name="memory_read" repeat={4} args="infra/qdrant.md, +3" duration="0.1s" />,
+    calls: <ScriptCall name="memory_read" repeat={4} args="infra/qdrant.md" duration="0.1s" />,
     callCount: 4,
     traceback: {
       where: 'line 4, in <module>\n    p99 = float(row["p99"])',

@@ -10,6 +10,7 @@ import {
   Bell,
   Bold,
   Book,
+  Brain,
   Briefcase,
   Bot,
   CalendarDays,
@@ -261,6 +262,7 @@ export const icons = {
   "newspaper": Newspaper,
   "plane": Plane,
   "lightbulb": Lightbulb,
+  "brain": Brain,
   "app-window": AppWindow,
   // Glyphs an app's tile may use: the driver picks one by name
   "square-check": SquareCheck,
@@ -406,6 +408,7 @@ export const lucideNames: Record<IconName, string> = {
   "newspaper": "newspaper",
   "plane": "plane",
   "lightbulb": "lightbulb",
+  "brain": "brain",
   "app-window": "app-window",
   "square-check": "square-check",
   "book": "book",

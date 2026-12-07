@@ -39,6 +39,7 @@ export * from "./components/Banner";
 export * from "./components/BarList";
 export * from "./components/Breadcrumb";
 export * from "./components/Button";
+export * from "./components/CallArguments";
 export * from "./components/CallChip";
 export * from "./components/Callout";
 export * from "./components/Card";

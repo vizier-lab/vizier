@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { CallGlyphIcon, CallIcons, type CallIconItem } from "../CallIcons/CallIcons";
+import { CallGlyphIcon } from "../CallIcons/CallIcons";
 import { ScriptCall } from "../ScriptCall/ScriptCall";
 import { TrailCall } from "./TrailCall";
 
@@ -27,54 +27,44 @@ export const Limit: Story = { args: { state: "limit", intent: "re-run p99 on all
 /** A lookup: quieter, no time. */
 export const Lookup: Story = { args: { state: "lookup", name: "list_tool_functions", intent: "memory · 8 functions" } };
 
-const memory: CallIconItem = { key: "memory", label: "Memory", glyph: { icon: "memory" }, count: 3 };
-const web: CallIconItem = { key: "web", label: "Web", glyph: { icon: "globe" }, count: 4 };
-const github: CallIconItem = { key: "mcp:github", label: "GitHub (MCP)", glyph: { brand: "github" }, count: 1 };
+const memory = <CallGlyphIcon glyph={{ icon: "memory" }} size={13} />;
+const web = <CallGlyphIcon glyph={{ icon: "globe" }} size={13} />;
+const github = <CallGlyphIcon glyph={{ brand: "github" }} size={13} />;
 
-/** In plain words: the run's intent as the row, and what it used beside the time. */
+/** In plain words: the run's intent as the row, marked by what it used most; +N for the rest. */
 export const Plain: Story = {
   args: {
     name: undefined,
     intent: undefined,
     label: "Find the latest release notes online",
-    icons: <CallIcons items={[web, memory]} total={7} duration="2.4s" />,
+    icon: web,
+    more: 1,
     duration: "2.4s",
   },
 };
 
-/** No intent was stated: a sentence made from what it used, in a softer tone. */
+/** No intent was stated: a sentence made from what it used. */
 export const PlainNoIntent: Story = {
-  args: { ...Plain.args, label: "Searched the web and memory", labelTone: "soft" },
+  args: { ...Plain.args, label: "Searched the web and memory" },
 };
 
-/** Failed: the category of the call that failed is red. */
+/** Failed: the marker and time are red. */
 export const PlainFailed: Story = {
-  args: {
-    ...Plain.args,
-    label: "Look up open issues for the 0.9 milestone",
-    state: "failed",
-    duration: "1.6s",
-    icons: <CallIcons items={[{ ...github, failed: true }, memory]} total={4} />,
-  },
+  args: { ...Plain.args, label: "Look up open issues for the 0.9 milestone", icon: github, state: "failed", duration: "1.6s" },
 };
 
 /** A trail of plain rows: the times line up whatever each row used. */
 export const PlainTrail: Story = {
   render: () => (
     <>
-      <TrailCall label="Check what we discussed last week" icons={<CallIcons items={[memory]} total={3} />} duration="0.8s">
-        <ScriptCall name="memory_search" icon={<CallGlyphIcon glyph={{ icon: "memory" }} />} args="last week" duration="0.3s" />
+      <TrailCall label="Check what we discussed last week" icon={memory} duration="0.8s">
+        <ScriptCall name="memory_search" icon={memory} args='"last week"' duration="0.3s" />
       </TrailCall>
-      <TrailCall label="Find the latest release notes online" icons={<CallIcons items={[web, memory]} total={7} />} duration="2.4s" />
-      <TrailCall label="Work out how long until the launch" icons={<CallIcons items={[]} />} duration="0.1s" />
-      <TrailCall label="Look up open issues for the 0.9 milestone" icons={<CallIcons items={[github]} total={1} />} duration="1.6s" />
-      <TrailCall label="Draft the weekly summary" state="running" icons={<CallIcons items={[memory]} total={1} />} />
+      <TrailCall label="Find the latest release notes online" icon={web} more={1} duration="2.4s" />
+      {/* A script that called no tool: the code icon. */}
+      <TrailCall label="Work out how long until the launch" icon={<CallGlyphIcon glyph={{ icon: "code" }} size={13} />} duration="0.1s" />
+      <TrailCall label="Look up open issues for the 0.9 milestone" icon={github} duration="1.6s" />
+      <TrailCall label="Draft the weekly summary" state="running" icon={memory} />
     </>
   ),
-};
-
-/** A phone row: one glyph and a count. */
-export const PlainCompact: Story = {
-  args: { ...Plain.args, icons: <CallIcons items={[web, memory, github]} compact total={8} /> },
-  decorators: [(Story) => <div className="w-343">{Story()}</div>],
 };

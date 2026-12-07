@@ -1,16 +1,23 @@
-import type { HTMLAttributes } from "react";
+import { useState, type HTMLAttributes } from "react";
+import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 
 /**
- * The model's own reasoning, quoted on the trail. A list item, so it sits on the spine between
- * calls: the spine runs on through it to the next call, and the text lines up with the call names.
+ * The model's own reasoning, as a step on the trail like a call: the brain as its marker and its
+ * first line. The row opens to the whole thought.
  */
-export function Thought({ className, children, ...rest }: HTMLAttributes<HTMLQuoteElement>) {
+export function Thought({ className, children, ...rest }: HTMLAttributes<HTMLLIElement>) {
+  const [open, setOpen] = useState(false);
   return (
-    <li className="relative py-4 pl-24 not-last:after:absolute not-last:after:top-0 not-last:after:-bottom-8 not-last:after:left-6 not-last:after:w-px not-last:after:bg-border-strong not-last:after:content-['']">
-      <blockquote className={cx("type-ui-para text-muted", className)} {...rest}>
-        {children}
-      </blockquote>
+    <li className={cx("flex flex-col", className)} {...rest}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-28 w-full items-center gap-10 rounded-xs text-left">
+        <span aria-hidden className="flex size-14 shrink-0 items-center justify-center">
+          <Icon name="brain" size={13} tone="faint" />
+        </span>
+        <span className="min-w-0 flex-1 truncate type-small text-faint">{open ? "Thought" : children}</span>
+        <Icon name={open ? "chevron-down" : "chevron-right"} size={13} tone="faint" className="shrink-0" />
+      </button>
+      {open && <blockquote className="pb-6 pl-24 type-ui-para text-muted">{children}</blockquote>}
     </li>
   );
 }

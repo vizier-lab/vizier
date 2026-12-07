@@ -6,21 +6,26 @@ export type ActivityTrailProps = {
   state: TrailHeadProps["state"];
   title: ReactNode;
   counts?: ReactNode;
+  /** The glyphs of the tools used (see TrailHead). */
+  tools?: ReactNode;
+  /** The agent's name, leading the line in bold (see TrailHead). */
+  agentName?: ReactNode;
   /** Open by default while live; a finished turn folds to its head. */
   defaultExpanded?: boolean;
   /** TrailCalls, Thoughts, a Fold; Notices for failures. */
   children?: ReactNode;
   /**
-   * Mobile: one line instead of the spine. A dot per call, at most a few of each state, and `more`
+   * Mobile: one line instead of the steps. A dot per call, at most a few of each state, and `more`
    * for the calls past that — a dot for every call would stretch the line with the work done.
    */
   mini?: { dots: ("done" | "running" | "failed")[]; more?: number };
-  /** Inside an agent's turn, as the start of its reply: no card around it. */
-  bare?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
-/** A turn's work, on a timeline: TrailHead over a spine of calls. */
-export function ActivityTrail({ state, title, counts, defaultExpanded, children, mini, bare, className, ...rest }: ActivityTrailProps) {
+/**
+ * A stretch of an agent's work, as an entry of its own in the conversation: no card, a TrailHead
+ * line over its steps, each marked by the icon of what it used. What the agent says is a message beside it, not part of it.
+ */
+export function ActivityTrail({ state, title, agentName, counts, tools, defaultExpanded, children, mini, className, ...rest }: ActivityTrailProps) {
   const empty = Children.toArray(children).length === 0;
   const [expanded, setExpanded] = useState(defaultExpanded ?? state === "live");
   if (mini) {
@@ -44,12 +49,11 @@ export function ActivityTrail({ state, title, counts, defaultExpanded, children,
     );
   }
   return (
-    <div className={cx("flex flex-col gap-10", !bare && "rounded-lg border border-border bg-surface px-16 py-12", className)} {...rest}>
-      <TrailHead state={state} title={title} counts={counts} expanded={expanded} plain={empty} onClick={() => setExpanded(!expanded)} />
+    <div className={cx("flex flex-col gap-6", className)} {...rest}>
+      <TrailHead state={state} title={title} agentName={agentName} counts={counts} tools={tools} expanded={expanded} plain={empty} onClick={() => setExpanded(!expanded)} />
       {expanded && !empty && (
-        // While live, each step rises in as it arrives. It is the li itself that animates, so the spine's
-        // not-last rule still sees its siblings.
-        <ul className={cx("relative flex flex-col", state === "live" && "[&>li]:animate-rise-in motion-reduce:[&>li]:animate-none")}>
+        // While live, each step rises in as it arrives.
+        <ul className={cx("flex flex-col", state === "live" && "[&>li]:animate-rise-in motion-reduce:[&>li]:animate-none")}>
           {children}
         </ul>
       )}
@@ -57,17 +61,7 @@ export function ActivityTrail({ state, title, counts, defaultExpanded, children,
   );
 }
 
-/** A non-call item on the spine (a Thought, a Notice), aligned with the call names. */
+/** A step that is not a call (a Notice, a note), its text aligned with the steps' words. */
 export function TrailItem({ className, ...rest }: HTMLAttributes<HTMLLIElement>) {
-  return (
-    <li
-      className={cx(
-        "relative py-4 pl-24",
-        // The spine runs on through it to the next call, as it does through a Thought.
-        "not-last:after:absolute not-last:after:top-0 not-last:after:-bottom-8 not-last:after:left-6 not-last:after:w-px not-last:after:bg-border-strong not-last:after:content-['']",
-        className,
-      )}
-      {...rest}
-    />
-  );
+  return <li className={cx("py-4 pl-24", className)} {...rest} />;
 }
