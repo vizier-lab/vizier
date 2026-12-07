@@ -55,8 +55,7 @@ const python = (call_id: string, args: Record<string, unknown>) =>
 
 const toolResult = (call_id: string, content: string) => entry({ ToolResult: { call_id, content } })
 
-// Prose between rounds reads as a thought on the spine, so the shape helpers name it so.
-const kinds = (trail: TrailEvent[]) => trail.map((e) => (e.kind === 'narration' ? 'thought' : e.kind))
+const kinds = (trail: TrailEvent[]) => trail.map((e) => e.kind)
 
 // T1 — the storage layer already ordered the entries; the grouping must not re-derive one.
 test('T1 entry order in equals event order out', () => {
@@ -108,7 +107,7 @@ const at = (message: ChatMessage, timestamp: string) => ({ ...message, timestamp
 const shape = (blocks: TurnBlock[]) =>
   blocks.map((b) => (b.kind === 'trail' ? kinds(b.events).join('+') : b.kind === 'message' ? `"${b.text}"` : `you: ${b.entry.content.Request?.content && 'chat' in b.entry.content.Request.content ? b.entry.content.Request.content.chat : ''}`))
 
-test('text between two rounds stays in the one trail, where it was written', () => {
+test('text between two rounds is a message that splits the work', () => {
   const turns = groupHistory([
     request('go'),
     tool('memory_search'),
@@ -118,13 +117,11 @@ test('text between two rounds stays in the one trail, where it was written', () 
   ])
 
   assert.equal(turns.length, 1)
-  assert.deepEqual(shape(turns[0].blocks), ['tool+thought+tool'])
-  const said = turnEvents(turns[0])[1]
-  assert.equal(said.kind === 'narration' && said.text, 'The log points at the deploy.')
+  assert.deepEqual(shape(turns[0].blocks), ['tool', '"The log points at the deploy."', 'tool'])
   assert.ok(turns[0].outcome)
 })
 
-test('a turn never shows more than one trail, however much it says on the way', () => {
+test('each thing said on the way starts a new stretch of work', () => {
   const turns = groupHistory([
     request('go'),
     say('Checking first.'),
@@ -134,17 +131,18 @@ test('a turn never shows more than one trail, however much it says on the way', 
     say('Almost there.'),
     response('done'),
   ])
-  assert.deepEqual(shape(turns[0].blocks), ['thought+tool+thought+tool+thought'])
+  assert.deepEqual(shape(turns[0].blocks), ['"Checking first."', 'tool', '"Now the log."', 'tool', '"Almost there."'])
 })
 
-test('text first opens the trail rather than sitting above it', () => {
-  const turns = groupHistory([request('go'), say('Checking first.'), tool('fetch'), response('done')])
-  assert.deepEqual(shape(turns[0].blocks), ['thought+tool'])
+test('a message keeps the time it was written', () => {
+  const turns = groupHistory([request('go'), say('Checking first.', '2026-10-03T00:00:05Z'), tool('fetch'), response('done')])
+  const said = turns[0].blocks[0]
+  assert.equal(said.kind === 'message' && said.at, '2026-10-03T00:00:05Z')
 })
 
-test('text with no call at all still makes a trail of its own', () => {
+test('text with no call at all is only messages', () => {
   const turns = groupHistory([request('go'), say('one'), say('two'), response('done')])
-  assert.deepEqual(shape(turns[0].blocks), ['thought+thought'])
+  assert.deepEqual(shape(turns[0].blocks), ['"one"', '"two"'])
 })
 
 test('an empty message makes no step', () => {
@@ -163,7 +161,7 @@ test('a report pairs with its call across the text written while it ran', () => 
   ])
   const run = turnEvents(turns[0])[0]
   assert.equal(run.kind === 'python' && run.report?.result, 1)
-  assert.deepEqual(shape(turns[0].blocks), ['python+thought'])
+  assert.deepEqual(shape(turns[0].blocks), ['python', '"A message written while the script ran."'])
 })
 
 test('a stopped turn keeps its work and marks the cut-off call', () => {
@@ -176,12 +174,12 @@ test('a stopped turn keeps its work and marks the cut-off call', () => {
     entry({ Command: 'abort' }),
   ])
   assert.equal(turns[0].aborted, true)
-  assert.deepEqual(shape(turns[0].blocks), ['tool+thought+python'])
-  const run = turnEvents(turns[0])[2]
+  assert.deepEqual(shape(turns[0].blocks), ['tool', '"Looking further."', 'python'])
+  const run = turnEvents(turns[0])[1]
   assert.equal(run.kind === 'python' && run.stopped, true)
 })
 
-test('the trail spans the whole turn, text included', () => {
+test('each stretch of work spans only its own steps', () => {
   const turns = groupHistory([
     request('go'),
     at(python('c1', { code: '1' }), '2026-10-03T00:00:10Z'),
@@ -192,11 +190,12 @@ test('the trail spans the whole turn, text included', () => {
     response('done'),
   ])
   const trails = turns[0].blocks.filter((b) => b.kind === 'trail')
-  assert.equal(trails.length, 1)
-  assert.equal(trails[0].kind === 'trail' && blockDurationMs(trails[0]), 11000)
+  assert.equal(trails.length, 2)
+  assert.equal(trails[0].kind === 'trail' && blockDurationMs(trails[0]), 4000)
+  assert.equal(trails[1].kind === 'trail' && blockDurationMs(trails[1]), 1000)
 })
 
-test('old saved history with text between rounds folds into one trail, with no migration', () => {
+test('old saved history with text between rounds reads the same, with no migration', () => {
   const saved = JSON.parse(
     JSON.stringify([
       request('go'),
@@ -206,7 +205,7 @@ test('old saved history with text between rounds folds into one trail, with no m
       response('done'),
     ])
   ) as ChatMessage[]
-  assert.deepEqual(shape(groupHistory(saved)[0].blocks), ['thought+tool'])
+  assert.deepEqual(shape(groupHistory(saved)[0].blocks), ['"From before the change."', 'tool'])
 })
 
 test('a bare newline a model sends beside each call is not a step', () => {
@@ -241,12 +240,12 @@ test('the text a turn-ending call wrote is drawn once, as the reply', () => {
     toolResult('c1', '{}'),
     endedBy('Here is the page.', 'ui_render'),
   ])
-  assert.deepEqual(shape(turns[0].blocks), ['tool+thought+python'])
+  assert.deepEqual(shape(turns[0].blocks), ['tool+python'])
 })
 
 test('a genuine repeat in an ordinary turn is kept', () => {
   const turns = groupHistory([request('go'), say('same'), tool('fetch'), endedBy('same', null)])
-  assert.deepEqual(shape(turns[0].blocks), ['thought+tool'])
+  assert.deepEqual(shape(turns[0].blocks), ['"same"', 'tool'])
 })
 
 // T11 — an agent-initiated turn (a scheduled task, a dream cycle) has no request. Its trail

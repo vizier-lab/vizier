@@ -1,5 +1,5 @@
 import type { BrandName, CallGlyph, CallIconItem, IconName } from '@vizier/design'
-import type { ExecutionReport } from '../api/frames'
+import type { ExecutionReport, TrailEvent } from '../api/frames'
 import {
     ADDON_IDS,
     BUILTIN_TOOLS,
@@ -333,6 +333,34 @@ export function describeRun(report: ExecutionReport | null, ctx: ToolContext = E
     const text =
         named.length === 1 ? named[0] : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`
     return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The model's own lookups, which say nothing about what the work used. */
+const LOOKUPS = new Set(['list_tool_functions', 'describe_tool_function'])
+
+/** Every call a stretch of work made, in order: the calls inside its runs and its direct tool rows. */
+function workCalls(trail: TrailEvent[]): string[] {
+    const names: string[] = []
+    for (const event of trail) {
+        if (event.kind === 'python') names.push(...(event.report?.tool_calls.map((c) => c.name) ?? []))
+        else if (event.kind === 'tool' && !LOOKUPS.has(event.name)) names.push(event.name)
+    }
+    return names
+}
+
+/**
+ * The kinds of tool a stretch of work has used so far, in the order first used (so they hold
+ * still as it goes on), and the key of the one it used last.
+ */
+export function workKinds(trail: TrailEvent[], ctx: ToolContext = EMPTY_CONTEXT): { kinds: CallKind[]; newest: string | null } {
+    const kinds = new Map<string, CallKind>()
+    let newest: string | null = null
+    for (const name of workCalls(trail)) {
+        const kind = kindOf(name, ctx)
+        if (!kinds.has(kind.key)) kinds.set(kind.key, kind)
+        newest = kind.key
+    }
+    return { kinds: [...kinds.values()], newest }
 }
 
 /** The words of a direct tool row (the model's own lookups), in place of its name. */

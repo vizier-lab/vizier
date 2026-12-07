@@ -1,18 +1,16 @@
 import {
     ActivityTrail,
+    CallArguments,
     CallGlyphIcon,
-    CallIcons,
     Fold,
     Notice,
     RunDetail,
     ScriptCall,
     Thought,
     TrailCall,
-    TrailItem,
 } from '@vizier/design'
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { highlightCode } from '../../lib/highlight'
-import { Markdown } from '../shared/Markdown'
 import { useThinkingWord } from '../../lib/thinkingWords'
 import type { ExecutionReport, TrailEvent } from '../../api/frames'
 import { duration } from '../../lib/format'
@@ -22,7 +20,7 @@ import { detachedScript } from '../../api/endpoints/chat'
 import type { DetachedScriptDetail } from '../../api/frames'
 import { detachedReport, type DeliveredScript } from '../../lib/detached'
 import { DetachedSource } from './detachedSource'
-import { callItems, describeRun, EMPTY_CONTEXT, kindOf, toolRowLabel, type ToolContext } from '../../lib/toolIcons'
+import { callItems, describeRun, EMPTY_CONTEXT, kindOf, toolRowLabel, workKinds, type ToolContext } from '../../lib/toolIcons'
 import { useToolContext } from '../../lib/useToolContext'
 import { usageCalls, type MediaCall } from '../../api/endpoints/usage'
 import { mediaCallLine } from '../../lib/usage'
@@ -86,10 +84,20 @@ function counts(trail: TrailEvent[]): string {
     return parts.join(' · ')
 }
 
-function previewArgs(args: Record<string, unknown>): string {
-    const first = Object.values(args).find((v) => typeof v === 'string') as
-        string | undefined
-    return first ? (first.length > 48 ? first.slice(0, 47) + '…' : first) : ''
+/** Argument names that say what a call was about, in the order they are looked for. */
+const HEADLINE_KEYS = ['query', 'q', 'path', 'url', 'title', 'name', 'number', 'id']
+
+/** The one argument shown beside a call, cut short, and how many others it has. */
+function headline(args: Record<string, unknown>): { text: string; more: number } {
+    const entries = Object.entries(args)
+    const shown = (v: unknown) => typeof v === 'string' || typeof v === 'number'
+    const found =
+        HEADLINE_KEYS.map((k) => entries.find(([key, v]) => key === k && shown(v))).find(Boolean) ??
+        entries.find(([, v]) => typeof v === 'string' && v.length <= 80) ??
+        entries.find(([, v]) => shown(v))
+    if (!found) return { text: '', more: entries.length }
+    const raw = typeof found[1] === 'string' ? `"${found[1]}"` : String(found[1])
+    return { text: raw.length > 48 ? raw.slice(0, 47) + '…' : raw, more: entries.length - 1 }
 }
 
 function pythonState(
@@ -178,6 +186,7 @@ export function DeliveryRow({ script }: { script: DeliveredScript }) {
     return (
         <TrailCall
             name="background"
+            icon={<CallGlyphIcon glyph={{ icon: 'code' }} size={13} />}
             intent={script.intent}
             state={deliveryState(script.state)}
             duration={`${script.handle} · ${script.state} in ${script.took}`}
@@ -229,41 +238,43 @@ export function Run({
                     ? { title: e.message, detail: e.limit ?? '' }
                     : undefined
             }
-            calls={report?.tool_calls.map((c) => (
-                <ScriptCall
-                    key={c.seq}
-                    name={c.name}
-                    icon={<CallGlyphIcon glyph={kindOf(c.name, tools).glyph} size={12} />}
-                    state={c.ok ? 'ok' : 'failed'}
-                    duration={duration(c.duration_ms)}
-                    args={c.arguments ? previewArgs(c.arguments) : undefined}
-                />
-            ))}
+            calls={report?.tool_calls.length ? report.tool_calls.map((c) => {
+                const head = c.arguments ? headline(c.arguments) : null
+                const args = c.arguments
+                return (
+                    <ScriptCall
+                        key={c.seq}
+                        name={c.name}
+                        icon={<CallGlyphIcon glyph={kindOf(c.name, tools).glyph} size={12} />}
+                        state={c.ok ? 'ok' : 'failed'}
+                        duration={duration(c.duration_ms)}
+                        args={head?.text || undefined}
+                        more={head?.more || undefined}
+                        details={
+                            args && Object.keys(args).length > 0 ? (
+                                <CallArguments
+                                    value={args}
+                                    onCopy={() => void navigator.clipboard?.writeText(JSON.stringify(args, null, 2))}
+                                />
+                            ) : undefined
+                        }
+                    />
+                )
+            }) : undefined}
         />
     )
 }
 
-function Event({ event, live, compact }: { event: TrailEvent; live: boolean; compact: boolean }) {
+function Event({ event, live }: { event: TrailEvent; live: boolean }) {
     const tools = useContext(Tools)
-    const agentId = useContext(AgentOf)
     switch (event.kind) {
         case 'thought':
             return <Thought>{event.text}</Thought>
-        // Prose the agent wrote between rounds, at the point it wrote it: on the spine, where a
-        // thought sits, rather than as a message that splits the turn.
-        case 'narration':
-            return (
-                <TrailItem>
-                    <Markdown size="document" tone="muted" entities={agentId}>
-                        {event.text}
-                    </Markdown>
-                </TrailItem>
-            )
         case 'tool':
             return (
                 <TrailCall
                     label={toolRowLabel(event.name, event.args, tools)}
-                    labelTone="soft"
+                    icon={<CallGlyphIcon glyph={kindOf(event.name, tools).glyph} size={13} />}
                     state={event.stopped ? 'failed' : 'lookup'}
                 />
             )
@@ -278,19 +289,15 @@ function Event({ event, live, compact }: { event: TrailEvent; live: boolean; com
                 : event.report
                   ? duration(event.report.duration_ms)
                   : undefined
+            // Marked by what the run used most; the other kinds are counted beside its time.
+            const used = callItems(event.report, tools)
             // In words: the intent the agent stated, or a sentence made from what the run used.
             return (
                 <TrailCall
                     label={event.intent || describeRun(event.report, tools)}
-                    labelTone={event.intent ? 'default' : 'soft'}
-                    icons={
-                        <CallIcons
-                            items={callItems(event.report, tools)}
-                            compact={compact}
-                            total={event.report?.tool_calls.length}
-                            duration={time}
-                        />
-                    }
+                    // A script that called no tool still ran code.
+                    icon={<CallGlyphIcon glyph={used[0]?.glyph ?? { icon: 'code' }} size={13} />}
+                    more={used.length > 1 ? used.length - 1 : undefined}
                     state={state}
                     duration={time}
                 >
@@ -325,7 +332,7 @@ type Props = {
     durationMs?: number
     failed?: boolean
     aborted?: boolean
-    /** The agent's name, for the line shown while it works. */
+    /** The agent's name, leading the line. */
     agentName?: string
     /** The agent whose trail this is: its functions and MCP servers name the calls. */
     agentId?: string
@@ -335,6 +342,9 @@ type Props = {
      */
     turnRunning?: boolean
 }
+
+/** Glyphs shown on the line before the rest are counted. */
+const LINE_TOOLS = 3
 
 /** The agent's working: live while it runs, folding to a summary row when it answers. */
 export function Trail({
@@ -357,25 +367,47 @@ export function Trail({
     if (trail.length === 0 && !live) return null
     const hidden = !all && trail.length > VISIBLE ? trail.length - VISIBLE : 0
     const shown = hidden ? trail.slice(hidden) : trail
-    const title = live
-        ? intent ?? `${agentName ? `${agentName} is ` : ''}${word}`
+    // The words after the agent's name: "used its memory and browsed the web".
+    const words = live
+        ? intent ?? `is ${word}`
         : failed
-          ? `Failed${durationMs != null ? ` after ${duration(durationMs)}` : ''}`
+          ? `failed${durationMs != null ? ` after ${duration(durationMs)}` : ''}`
           : aborted
-            ? 'Stopped'
-            : `Worked${durationMs != null ? ` ${duration(durationMs)}` : ''}`
+            ? 'stopped'
+            : 'worked'
+    const sentence = agentName ? `${agentName} ${words}` : words.charAt(0).toUpperCase() + words.slice(1)
+    const time = !failed && durationMs != null ? duration(durationMs) : undefined
+    // The kinds of tool used; while it works, the one in use now is live.
+    const { kinds, newest } = workKinds(trail, tools)
+    const more = kinds.length - LINE_TOOLS
 
     return (
         <Tools.Provider value={tools}>
         <AgentOf.Provider value={agentId}>
         <ActivityTrail
             state={live ? 'live' : failed || aborted ? 'failed' : 'done'}
-            title={title}
-            counts={
-                counts(trail) ||
-                trailSummary(trail).replace('Reasoning · ', '')
+            // On a phone the name is in the one-line sentence rather than bold before it.
+            title={mobile || !agentName ? sentence : words}
+            agentName={mobile ? undefined : agentName}
+            // A phone's one-line head has no room for the steps, so it counts them.
+            counts={mobile ? counts(trail) || trailSummary(trail).replace('Reasoning · ', '') : time}
+            tools={
+                kinds.length > 0 ? (
+                    <>
+                        {kinds.slice(0, LINE_TOOLS).map((k) => (
+                            <span
+                                key={k.key}
+                                className={live && k.key === newest ? 'flex text-live-text motion-safe:animate-pulse' : 'flex'}
+                            >
+                                <CallGlyphIcon glyph={k.glyph} size={13} />
+                            </span>
+                        ))}
+                        {more > 0 && <span className="type-mono-xs">+{more}</span>}
+                    </>
+                ) : undefined
             }
-            defaultExpanded={live}
+            // Folded by default, live too: the line says what it is doing; the steps are a click away.
+            defaultExpanded={false}
             // On a phone the head carries a dot per call instead of the spine, capped so a
             // hundred calls cannot stretch the line off the screen.
             mini={
@@ -413,7 +445,7 @@ export function Trail({
                 // The steps stay direct children of the list: the spine's
                 // not-last rule needs them as siblings. ActivityTrail animates
                 // their arrival while live.
-                return <Event key={e.id} event={e} live={live || !!turnRunning} compact={mobile} />
+                return <Event key={e.id} event={e} live={live || !!turnRunning} />
             })}
         </ActivityTrail>
         </AgentOf.Provider>

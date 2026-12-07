@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import { motionDurations, motionEases } from '@vizier/design'
 
 /**
@@ -56,6 +56,29 @@ export function Pop({ delay = 0, className, children }: Omit<EnterProps, 'y'>) {
                     ease: motionEases.arrive,
                     delay,
                 },
+            }}
+        >
+            {children}
+        </motion.div>
+    )
+}
+
+/**
+ * A message that arrives in the chat: it comes into focus, fading in while a slight blur clears,
+ * with no movement, so nothing shifts under the reader's eye. `instant`: it was already there
+ * (history that loaded with the page), so it is simply drawn.
+ */
+export function Focus({ instant = false, className, children }: { instant?: boolean; className?: string; children: ReactNode }) {
+    // The blur is motion too: under reduced motion only the fade is left.
+    const still = useReducedMotion()
+    return (
+        <motion.div
+            className={className}
+            initial={instant ? false : { opacity: 0, filter: still ? 'none' : 'blur(6px)' }}
+            animate={{
+                opacity: 1,
+                filter: 'none',
+                transition: { duration: motionDurations.slow, ease: motionEases.arrive },
             }}
         >
             {children}
