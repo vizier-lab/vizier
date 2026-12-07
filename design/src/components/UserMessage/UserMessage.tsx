@@ -23,7 +23,7 @@ export type UserMessageProps = {
   skill?: string;
   /** An app's page sent it for the person: "from <app>" under the bubble. */
   from?: { name: string; icon?: string | null };
-  /** Attachment chips above the text. */
+  /** Files under the text: an AttachmentStrip with `onSurface`. */
   attachments?: ReactNode;
   /**
    * Sent while the agent works: outlined, with what happens to it. `steer` (the default) goes into
@@ -78,8 +78,8 @@ export function UserMessage({ name = "You", seed, sender, time, avatarSrc, skill
         )}
       >
         {skill && <SkillChip skill={skill} />}
-        {attachments && <div className="flex w-full flex-col gap-6">{attachments}</div>}
         <div className={cx("type-prose min-w-0 max-w-full", queued ? "text-muted" : "text-fg")}>{children}</div>
+        {attachments && <div className="mt-2 flex max-w-full min-w-0 flex-col gap-6">{attachments}</div>}
       </div>
       {from && (
         <span className="flex max-w-full items-center gap-6 type-mono-xs text-rank-text">
