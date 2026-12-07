@@ -12,6 +12,7 @@ import { watchForUpdate } from './lib/pwa/update'
 import { PRE_PAINT_SCRIPT, THEME_COLORS } from './lib/themes/apply'
 import { Bootstrap } from './screens/desktop/Bootstrap'
 import { RuntimeBanner } from './screens/desktop/RuntimeBanner'
+import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { useAppearance } from './stores/appearance'
 import { useDesktop } from './stores/desktop'
 import { useNotifications } from './stores/notifications'
@@ -95,7 +96,7 @@ export default function App() {
                 tone: 'info',
                 title: `Vizier ${update.version ?? ''} is available`.replace('  ', ' '),
                 message: 'Select to install and restart.',
-                onSelect: () => void transport.desktop?.updateInstall(),
+                onSelect: () => void useDesktop.getState().installUpdate(update.version),
             },
             12000
         )
@@ -106,6 +107,7 @@ export default function App() {
     return (
         <>
             {desktop && <RuntimeBanner />}
+            {desktop && <UpdateBanner />}
             <Outlet />
         </>
     )

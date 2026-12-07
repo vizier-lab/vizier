@@ -13,6 +13,7 @@ import {
     type InboxOptions,
     type Transport,
     type UpdateInfo,
+    type UpdateProgress,
     type TopicHandle,
     type TopicOptions,
 } from './common'
@@ -51,7 +52,11 @@ export const tauriShell: DesktopShell = {
     theme: (appearance, frame) => invoke('desktop_theme', { appearance, frame }),
     onUpdate: (fn) => listen<UpdateInfo>('desktop://update', (e) => fn(e.payload)),
     updateCheck: () => invoke('update_check'),
-    updateInstall: () => invoke('update_install'),
+    updateInstall: (onProgress) => {
+        const progress = new Channel<UpdateProgress>()
+        if (onProgress) progress.onmessage = onProgress
+        return invoke('update_install', { progress })
+    },
 }
 
 export const tauri: Transport = {

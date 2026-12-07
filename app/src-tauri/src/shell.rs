@@ -319,11 +319,33 @@ async fn update_check(app: AppHandle) -> Result<Value, String> {
     }
 }
 
+/// Downloads, installs and relaunches, telling `progress` each stage so the window can show it:
+/// `{ stage: "downloading", downloaded, total? }`, then `installing`, then `restarting`.
 #[tauri::command]
-async fn update_install(app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
+async fn update_install(progress: Channel<Value>, app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
     let updater = app.updater().map_err(|e| e.to_string())?;
     let Some(update) = updater.check().await.map_err(|e| e.to_string())? else { return Ok(()) };
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    let mut downloaded: u64 = 0;
+    // The updater reports every chunk; a few updates a second are enough to move a bar.
+    let mut last_sent: Option<std::time::Instant> = None;
+    let finished = progress.clone();
+    update
+        .download_and_install(
+            |chunk, total| {
+                downloaded += chunk as u64;
+                let due = last_sent.is_none_or(|at| at.elapsed() >= std::time::Duration::from_millis(100));
+                if due || total == Some(downloaded) {
+                    last_sent = Some(std::time::Instant::now());
+                    let _ = progress.send(json!({ "stage": "downloading", "downloaded": downloaded, "total": total }));
+                }
+            },
+            move || {
+                let _ = finished.send(json!({ "stage": "installing" }));
+            },
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    let _ = progress.send(json!({ "stage": "restarting" }));
     shell.topics.close_all();
     shell.inboxes.close_all();
     shell.engine.shutdown().await;
