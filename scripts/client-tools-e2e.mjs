@@ -440,6 +440,65 @@ current = '§8 turns without a client'
   N.close()
 }
 
+// §9 files on a result (specs/075-desktop-browser/quickstart.md §A) -----------------------
+current = '§9 files on a result'
+{
+  const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const upload = async () => {
+    const res = await fetch(`${HTTP}/api/v1/files/upload`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ file: PIXEL, filename: 'shot.png' }),
+    })
+    return (await res.json()).data.file_id
+  }
+  const filesOf = async (topic) => {
+    const res = await fetch(`${HTTP}/api/v1/agents/${AGENT}/channel/${CHANNEL}/topic/${topic}/files?limit=100`, {
+      headers: { authorization: `Bearer ${TOKEN}` },
+    })
+    const { data } = await res.json()
+    return data.items ?? data
+  }
+  const topic = fresh()
+  const F = connect(topic)
+  await F.opened
+
+  // A refused answer leaves the call pending, so the same call is answered again.
+  let from = F.frames.length
+  const call = await triggerCall(F, "palette_pick_color(prompt='shot')")
+  const answer = (files) => F.send({ client_tool_result: { call_id: call.call_id, ok: {}, files } })
+  const refused = async (name, files) => {
+    const at = F.frames.length
+    answer(files)
+    const err = await F.next(isError('invalid_file'), 5000, at)
+    check(name, err.client_error.call_id === call.call_id, err)
+  }
+  await refused('something that is not an upload is refused', [{ file_id: 'not-an-upload' }])
+  await refused('eleven files are refused', Array.from({ length: 11 }, () => ({ file_id: crypto.randomUUID() })))
+  const shot = await upload()
+  answer([{ file_id: shot, see: true }])
+  const outcome = await F.next((f) => kind(f, 'client_tool_outcome') && f.client_tool_outcome.call_id === call.call_id, 10000, from)
+  check('a correct answer afterwards succeeds', outcome.client_tool_outcome.outcome.status === 'ok', outcome)
+  await F.next(isReply, 15000, from)
+
+  const entries = await historyUntil(topic, (es) => es.some((e) => entryKind(e) === 'Response'))
+  check('the agent is told the name', JSON.stringify(entries).includes('session_files_added'), entries)
+  const files = await filesOf(topic)
+  const kept = files.find((file) => file.file_id === shot)
+  check("kept as the agent's conversation file", kept?.filename === 'shot.png' && kept.sender === AGENT, files)
+
+  from = F.frames.length
+  const again = await triggerCall(F, "palette_pick_color(prompt='again')")
+  F.send({ client_tool_result: { call_id: again.call_id, ok: {}, files: [{ file_id: shot }] } })
+  await F.next(isError('invalid_file'), 5000, from)
+  check('a file already in the conversation is refused', true)
+
+  F.send({ client_tool_result: { call_id: again.call_id, ok: { hex: '#010101' } } })
+  await F.next(isReply, 15000, from)
+  check('an answer without files adds none', (await filesOf(topic)).length === files.length)
+  F.close()
+}
+
 A.close()
 B.close()
 console.log('\nall checks passed')
