@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.17.1] - 2026-12-07
+
+### 🚀 Features
+
+- *(app)* Show progress while an update installs (#238)
+- *(webui)* A quieter activity trail, and files as a strip of cards (#239)
+
+### 🐛 Bug Fixes
+
+- *(users)* Allow only one superadmin (#237)
+
+### 🧪 Testing
+
+- *(bedrock)* Read the reference limits from the shipped catalogue
 ## [0.17.0] - 2026-12-06
 
 ### 🚀 Features
@@ -42,6 +56,7 @@ All notable changes to this project will be documented in this file.
 - Trim agent guidance and readme, drop spec citations, fix clippy
 - *(app)* Sync Cargo.lock with vizier-core dependencies
 - Build flags and roles alone only on full runs, and keep caches under the limit
+- Bump version to 0.17.0
 ## [0.17.0-rc.3] - 2026-12-04
 
 ### 🚀 Features
