@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
 
 use super::{
-    Browser, Hold, Key, Registry, Tab, downloads, guard, live::Watchers, page, picture,
+    Browser, Hold, Key, Registry, Tab, dock, downloads, guard, live::Watchers, page, picture,
     tools::{self, Blob, Done, Fail, Go, PageState, TabsAction, WaitFor},
 };
 use crate::{desktop::safe_filename, engine::Engine};
@@ -32,6 +32,7 @@ pub struct BrowserManager {
     /// One tool call at a time per conversation.
     turns: Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>,
     pub watchers: Watchers,
+    pub dock: dock::Dock,
     pub(super) staging: downloads::Staging,
     pub driver: String,
 }
@@ -44,6 +45,7 @@ impl BrowserManager {
             registry: Default::default(),
             turns: Default::default(),
             watchers: Default::default(),
+            dock: Default::default(),
             staging: Default::default(),
             driver: page::driver_name(),
         })
@@ -141,6 +143,7 @@ impl BrowserManager {
 
     fn destroy(&self, key: &Key, browser: &Browser) {
         for window in self.windows(&browser.tabs) {
+            self.dock.release(&self.app, Some(window.label().to_string()));
             let _ = window.destroy();
         }
         self.staging.forget(&browser.tabs);
@@ -238,7 +241,13 @@ impl BrowserManager {
                     return;
                 }
                 let driving = self.registry().get(key).is_some_and(|browser| browser.hold == Hold::Driving);
-                if driving {
+                if driving && dock::SUPPORTED {
+                    // The new tab takes the old one's place in the app, if it is being shown.
+                    let area = previous.and_then(|previous| self.dock.area_of(previous.label()));
+                    if let Some(area) = area {
+                        self.dock.place(&self.app, tab.label, area, || true);
+                    }
+                } else if driving {
                     let _ = window.set_skip_taskbar(false);
                     let _ = window.show();
                     let _ = window.set_focus();
@@ -257,7 +266,10 @@ impl BrowserManager {
     pub fn publish_state(&self, key: &Key, page: Option<(&PageState, &str)>) {
         let Some((state, tabs)) = self.registry().get(key).map(|b| (b.state(), b.tabs.len())) else { return };
         let page = page.map(|(page, tab)| tools::page_json(page, tab));
-        self.watchers.state(key, json!({ "kind": "state", "state": state, "page": page, "tabs": tabs }));
+        self.watchers.state(
+            key,
+            json!({ "kind": "state", "state": state, "page": page, "tabs": tabs, "docks": dock::SUPPORTED }),
+        );
     }
 
     /// `{ open, state, page, tabs }` of the conversation's browser.
@@ -267,7 +279,13 @@ impl BrowserManager {
         };
         let page = page::state(&window, &self.driver).await.ok().map(|page| tools::page_json(&page, &tab));
         match self.registry().get(key) {
-            Some(browser) => json!({ "open": true, "state": browser.state(), "page": page, "tabs": browser.tabs.len() }),
+            Some(browser) => json!({
+                "open": true,
+                "state": browser.state(),
+                "page": page,
+                "tabs": browser.tabs.len(),
+                "docks": dock::SUPPORTED,
+            }),
             None => json!({ "open": false }),
         }
     }

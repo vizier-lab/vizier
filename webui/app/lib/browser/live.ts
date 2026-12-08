@@ -10,6 +10,10 @@ export type LiveBrowser = {
     tabs?: number
     frame?: { src: string; w: number; h: number }
     action?: { callId: string; action: string; target?: BrowserTarget | null }
+    /** Taking over shows the browser inside the app. */
+    docks?: boolean
+    /** The panel showing the browser the person drives is open in this window. */
+    panel?: boolean
     /** This window gave the browser back itself, so the change is not the person closing it. */
     releasedHere?: boolean
 }
@@ -38,7 +42,7 @@ export function applyFrame(live: LiveBrowser, frame: BrowserFrame): LiveBrowser 
         case 'state':
             // A closed browser keeps nothing to show.
             if (frame.state === 'closed') return { state: 'closed' }
-            return { ...live, state: frame.state, page: frame.page ?? live.page, tabs: frame.tabs ?? live.tabs }
+            return { ...live, state: frame.state, page: frame.page ?? live.page, tabs: frame.tabs ?? live.tabs, docks: frame.docks ?? live.docks }
     }
 }
 

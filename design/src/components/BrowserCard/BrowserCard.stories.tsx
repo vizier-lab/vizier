@@ -35,7 +35,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The page updates as the agent works, with its pointer and a caption. */
+/** The page updates as the agent works, with its pointer and a caption. Hovering offers take over. */
 export const Working: Story = {};
 
 /** Open, with nothing happening: after the turn, before the browser closes. */
@@ -54,5 +54,8 @@ export const NeedsYou: Story = {
   },
 };
 
-/** The real window is open; one button gives control back. */
+/** The person drives the browser in its own window; one button gives control back. */
 export const Driving: Story = { args: { state: "driving", path: "/login", onHandBack: noop } };
+
+/** Where the app shows the browser itself and its panel is closed: open it again, or hand back. */
+export const DrivingPanelHidden: Story = { args: { state: "driving", path: "/login", onHandBack: noop, onShow: noop } };

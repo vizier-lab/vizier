@@ -39,6 +39,7 @@ export * from "./components/Badge";
 export * from "./components/Banner";
 export * from "./components/BrowserCard";
 export * from "./components/BrowserPages";
+export * from "./components/BrowserPanel";
 export * from "./components/BarList";
 export * from "./components/Breadcrumb";
 export * from "./components/Button";

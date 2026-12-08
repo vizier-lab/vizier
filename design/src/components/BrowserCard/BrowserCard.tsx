@@ -28,6 +28,8 @@ export type BrowserCardProps = {
   onTakeOver?: () => void;
   onDecline?: () => void;
   onHandBack?: () => void;
+  /** While driving, where the app shows the browser itself: open it again. */
+  onShow?: () => void;
   onClose?: () => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
@@ -73,6 +75,7 @@ export function BrowserCard({
   onTakeOver,
   onDecline,
   onHandBack,
+  onShow,
   onClose,
   className,
   ...rest
@@ -104,7 +107,7 @@ export function BrowserCard({
           <IconButton variant="ghost" size="sm" icon="app-window" aria-label="Take over the browser" onClick={onTakeOver} />
         )}
         {onClose && state !== "driving" && (
-          <IconButton variant="ghost" size="sm" icon="square" aria-label="Close the browser" onClick={onClose} />
+          <IconButton variant="ghost" size="sm" icon="close" aria-label="Close the browser" onClick={onClose} />
         )}
       </div>
       <div
@@ -124,6 +127,22 @@ export function BrowserCard({
             <span aria-hidden className="size-6 shrink-0 rounded-pill bg-live" />
             <span className="truncate">{caption}</span>
           </span>
+        )}
+        {onTakeOver && (state === "working" || state === "idle") && (
+          // The picture looks clickable, so it answers a click. A mouse shortcut only: the
+          // keyboard has the button in the header.
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden
+            onClick={onTakeOver}
+            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-panel/60 opacity-0 transition-opacity hover:opacity-100 motion-reduce:transition-none"
+          >
+            <span className="inline-flex h-28 items-center gap-6 rounded-sm bg-ink pr-10 pl-8 type-small-strong text-ground shadow-dialog">
+              <Icon name="app-window" size={13} />
+              {state === "working" ? "Take over (stops the agent)" : "Take over"}
+            </span>
+          </button>
         )}
         {waiting && (
           <div className="absolute inset-0 flex items-center justify-center overflow-y-auto bg-panel/80 p-16 backdrop-blur-[2px]">
@@ -147,7 +166,12 @@ export function BrowserCard({
         )}
         {state === "driving" && (
           <div className="absolute bottom-10 left-10 flex max-w-[calc(100%-20px)] items-center gap-8 rounded-lg border border-border-strong surface-float py-6 pr-6 pl-12 shadow-dialog">
-            <span className="truncate type-small text-soft">You’re in the browser window</span>
+            <span className="truncate type-small text-soft">{onShow ? "You’re driving" : "You’re in the browser window"}</span>
+            {onShow && (
+              <Button size="sm" icon="app-window" onClick={onShow}>
+                Show browser
+              </Button>
+            )}
             {onHandBack && (
               <Button variant="primary" size="sm" icon="hand" onClick={onHandBack}>
                 Hand back

@@ -7,12 +7,13 @@ import type { SessionFileRecord } from '../../../api/frames'
 import { transport, type BrowserState } from '../../../api/transport'
 import { caption, closedByAgent, lastAsk, pageRecords, site, type PageRecord } from '../../../lib/browser/cards'
 import { cardMode, decline, handBack, reportHandedBack, saveHandoff, takeOver, wasReleased, type HandoffContext } from '../../../lib/browser/handoff'
-import { browserKey, useBrowserLive, watchBrowser } from '../../../lib/browser/live'
+import { browserKey, patchBrowser, useBrowserLive, watchBrowser } from '../../../lib/browser/live'
 import type { TrailGroup } from '../../../lib/clientTools'
 import { time } from '../../../lib/messages'
 import { topicKey } from '../../../stores/connection'
 import { useTurns } from '../../../stores/turns'
 import { FilePreviewModal, type PreviewFile } from '../../shared/FilePreviewModal'
+import { DockedBrowser } from './DockedBrowser'
 
 const NEEDS: Record<string, string> = {
     sign_in: 'Sign in to',
@@ -120,9 +121,13 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
             caption={running ? caption(lastCall.outcome?.status === 'pending' ? lastCall : (acted ?? lastCall)) : undefined}
             ask={ask && mode === 'waiting' ? { title: `${NEEDS[String(ask.call.args.need)] ?? 'Help with'} ${host}`, detail: ask.reason } : undefined}
             onExpand={large ? undefined : () => setBigger(true)}
-            onTakeOver={() => void takeOver(context)}
+            onTakeOver={() => {
+                setBigger(false)
+                void takeOver(context)
+            }}
             onDecline={ask?.handoff === 'waiting' ? () => void decline(context) : undefined}
             onHandBack={() => void handBack(context)}
+            onShow={browser?.docks ? () => patchBrowser(key, { panel: true }) : undefined}
             onClose={large ? undefined : () => void transport.desktop?.browser.close(key)}
         />
     )
@@ -130,6 +135,16 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
     return (
         <>
             {card(false)}
+            {browser?.docks && (
+                <DockedBrowser
+                    browserKey={key}
+                    open={mode === 'driving' && !!browser.panel}
+                    host={host}
+                    path={path}
+                    onHandBack={() => void handBack(context)}
+                    onHide={() => patchBrowser(key, { panel: false })}
+                />
+            )}
             <Modal open={bigger} onClose={() => setBigger(false)} label="The agent's browser">
                 <div className="flex w-[min(1100px,92vw)] flex-col items-end gap-8">
                     <IconButton icon="close" aria-label="Close the bigger view" onClick={() => setBigger(false)} />

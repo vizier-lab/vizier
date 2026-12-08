@@ -72,15 +72,19 @@ export type BrowserAnswer = { ok?: Record<string, unknown>; blobs?: BrowserBlob[
 
 export type BrowserState = 'working' | 'waiting' | 'driving' | 'idle' | 'closed'
 
+/** A box of the app's window, in physical pixels. `radius` rounds its bottom corners. */
+export type BrowserArea = { x: number; y: number; width: number; height: number; radius: number }
+
 /** Where an action happened, in CSS pixels of the page. */
 export type BrowserTarget = { x: number; y: number; w: number; h: number }
 
 export type BrowserFrame =
     | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string }
     | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
-    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number }
+    /** `docks`: taking over shows the browser inside the app, not in a window of its own. */
+    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; docks?: boolean }
 
-export type BrowserStatus = { open: boolean; state?: BrowserState; page?: BrowserPage | null; tabs?: number }
+export type BrowserStatus = { open: boolean; state?: BrowserState; page?: BrowserPage | null; tabs?: number; docks?: boolean }
 
 /** The agent's browser, which only the desktop app has. */
 export interface DesktopBrowser {
@@ -89,6 +93,10 @@ export interface DesktopBrowser {
     /** Frames of an open browser until `stop`; `watching` is false when there is none. */
     watch(key: BrowserKey, onFrame: (frame: BrowserFrame) => void): Promise<{ watching: boolean; stop(): void }>
     takeOver(key: BrowserKey): Promise<void>
+    /** Show the browser the person drives inside the app, over `area`, or move it there. */
+    dock(key: BrowserKey, area: BrowserArea): Promise<void>
+    /** Hide it again, without handing it back. */
+    undock(key: BrowserKey): Promise<void>
     /** Also how a request to take over is declined. */
     handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
     close(key: BrowserKey): Promise<void>

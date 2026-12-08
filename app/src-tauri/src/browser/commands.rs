@@ -6,7 +6,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use tauri::{State, Webview, ipc::Channel};
 
-use super::{Key, handoff, live, manager::BrowserManager};
+use super::{Key, dock, handoff, live, manager::BrowserManager};
 
 type Browsers<'a> = State<'a, Arc<BrowserManager>>;
 
@@ -87,6 +87,32 @@ pub async fn browser_take_over(
     from_main_window(&webview)?;
     handoff::take_over(&browsers, &Key { agent_id, topic_id }).map_err(|e| e.to_string())?;
     Ok(json!({ "shown": true }))
+}
+
+/// Show the browser the person is driving inside the app, at `area`.
+#[tauri::command]
+pub async fn browser_dock(
+    agent_id: String,
+    topic_id: String,
+    area: dock::Area,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    handoff::show_in(browsers.inner(), &Key { agent_id, topic_id }, area);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn browser_undock(
+    agent_id: String,
+    topic_id: String,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    handoff::hide(&browsers, &Key { agent_id, topic_id });
+    Ok(())
 }
 
 #[tauri::command]

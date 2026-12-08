@@ -12,6 +12,8 @@ pub mod tools;
 #[cfg(feature = "shell")]
 pub mod commands;
 #[cfg(feature = "shell")]
+pub mod dock;
+#[cfg(feature = "shell")]
 pub mod downloads;
 #[cfg(feature = "shell")]
 pub mod handoff;

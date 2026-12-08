@@ -11,6 +11,7 @@ use tauri::{
     ipc::{Channel, InvokeBody, Request},
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    webview::PageLoadEvent,
 };
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_dialog::DialogExt;
@@ -453,6 +454,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close,
+        browser::commands::browser_dock, browser::commands::browser_undock,
         browser::commands::browser_forget_signins
     ]);
     #[cfg(not(debug_assertions))]
@@ -465,6 +467,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close,
+        browser::commands::browser_dock, browser::commands::browser_undock,
         browser::commands::browser_forget_signins
     ]);
 
@@ -544,6 +547,14 @@ pub fn run() {
                     }
                     tauri::webview::NewWindowResponse::Deny
                 })
+                // A reload drops the panel a docked browser belongs to, so the browser goes too.
+                .on_page_load(|window, payload| {
+                    if matches!(payload.event(), PageLoadEvent::Started)
+                        && let Some(browsers) = window.try_state::<Arc<BrowserManager>>()
+                    {
+                        browsers.dock.release(window.app_handle(), None);
+                    }
+                })
                 .build()?;
             // The default look is the dark shell; the WebUI repaints this if its theme is light.
             #[cfg(windows)]
@@ -587,6 +598,7 @@ pub fn run() {
             }
             let shell = app.state::<Shell>();
             match event {
+                WindowEvent::Moved(_) => app.state::<Arc<BrowserManager>>().dock.moved(app),
                 WindowEvent::CloseRequested { api, .. } => {
                     if shell.engine.settings().close_to_tray {
                         api.prevent_close();

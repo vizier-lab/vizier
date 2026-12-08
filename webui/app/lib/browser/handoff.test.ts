@@ -35,6 +35,8 @@ describe('the hand-off', () => {
         expect(ctx.stopTurn).toHaveBeenCalled()
         expect(browser.takeOver).toHaveBeenCalledWith(key)
         expect(liveBrowser(key)?.state).toBe('driving')
+        // Where the app can show the browser itself, taking over opens its panel.
+        expect(liveBrowser(key)?.panel).toBe(true)
         expect(ctx.saveState).toHaveBeenCalledWith(expect.objectContaining({ handoff: 'driving', need: 'sign_in' }))
         expect(ctx.sendEvent).not.toHaveBeenCalled()
     })

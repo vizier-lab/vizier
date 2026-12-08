@@ -61,7 +61,7 @@ uuid = { version = "1", features = ["v4"] }
 
 # The title bar is painted with the app shell's colour (only the window frame needs this).
 [target."cfg(windows)".dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_System_Com", "Win32_UI_Shell"], optional = true }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"], optional = true }
 webview2-com = { version = "0.39", optional = true }
 
 [target."cfg(target_os = \"linux\")".dependencies]
