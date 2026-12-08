@@ -54,8 +54,5 @@ export const NeedsYou: Story = {
   },
 };
 
-/** The person drives the browser in its own window; one button gives control back. */
+/** The real window is open; one button gives control back. */
 export const Driving: Story = { args: { state: "driving", path: "/login", onHandBack: noop } };
-
-/** Where the app shows the browser itself and its panel is closed: open it again, or hand back. */
-export const DrivingPanelHidden: Story = { args: { state: "driving", path: "/login", onHandBack: noop, onShow: noop } };

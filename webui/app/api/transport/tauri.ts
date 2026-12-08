@@ -55,8 +55,6 @@ const tauriBrowser: DesktopBrowser = {
         }
     },
     takeOver: async (key) => void (await invoke('browser_take_over', { ...key })),
-    dock: (key, area) => invoke('browser_dock', { ...key, area }),
-    undock: (key) => invoke('browser_undock', { ...key }),
     handBack: (key) => invoke('browser_hand_back', { ...key }),
     close: (key) => invoke('browser_close', { ...key }),
     forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),

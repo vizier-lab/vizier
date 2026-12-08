@@ -51,7 +51,7 @@ export async function takeOver(ctx: HandoffContext) {
     // The agent and the person never use the window at once.
     ctx.stopTurn()
     await browser.takeOver(ctx.key)
-    patchBrowser(ctx.key, { state: 'driving', releasedHere: false, panel: true })
+    patchBrowser(ctx.key, { state: 'driving', releasedHere: false })
     save(ctx, 'driving')
 }
 

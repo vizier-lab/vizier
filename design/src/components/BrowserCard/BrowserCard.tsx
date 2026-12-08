@@ -28,8 +28,6 @@ export type BrowserCardProps = {
   onTakeOver?: () => void;
   onDecline?: () => void;
   onHandBack?: () => void;
-  /** While driving, where the app shows the browser itself: open it again. */
-  onShow?: () => void;
   onClose?: () => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
@@ -75,7 +73,6 @@ export function BrowserCard({
   onTakeOver,
   onDecline,
   onHandBack,
-  onShow,
   onClose,
   className,
   ...rest
@@ -166,12 +163,7 @@ export function BrowserCard({
         )}
         {state === "driving" && (
           <div className="absolute bottom-10 left-10 flex max-w-[calc(100%-20px)] items-center gap-8 rounded-lg border border-border-strong surface-float py-6 pr-6 pl-12 shadow-dialog">
-            <span className="truncate type-small text-soft">{onShow ? "You’re driving" : "You’re in the browser window"}</span>
-            {onShow && (
-              <Button size="sm" icon="app-window" onClick={onShow}>
-                Show browser
-              </Button>
-            )}
+            <span className="truncate type-small text-soft">You’re in the browser window</span>
             {onHandBack && (
               <Button variant="primary" size="sm" icon="hand" onClick={onHandBack}>
                 Hand back
