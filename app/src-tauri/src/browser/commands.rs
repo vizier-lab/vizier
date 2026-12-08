@@ -90,6 +90,19 @@ pub async fn browser_take_over(
 }
 
 #[tauri::command]
+pub async fn browser_mute(
+    agent_id: String,
+    topic_id: String,
+    muted: bool,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    browsers.set_muted(&Key { agent_id, topic_id }, muted);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn browser_hand_back(
     agent_id: String,
     topic_id: String,

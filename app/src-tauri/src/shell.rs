@@ -452,7 +452,7 @@ pub fn run() {
         update_install, runtime_debug_stop_scheduler,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
-        browser::commands::browser_hand_back, browser::commands::browser_close,
+        browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
         browser::commands::browser_forget_signins
     ]);
     #[cfg(not(debug_assertions))]
@@ -464,7 +464,7 @@ pub fn run() {
         update_install,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
-        browser::commands::browser_hand_back, browser::commands::browser_close,
+        browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
         browser::commands::browser_forget_signins
     ]);
 

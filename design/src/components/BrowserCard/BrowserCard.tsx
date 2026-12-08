@@ -16,6 +16,9 @@ export type BrowserCardProps = {
   path?: string;
   /** Shown from two tabs. */
   tabs?: number;
+  /** Whether the page's sound is off. Left out, there is no sound button. */
+  muted?: boolean;
+  onToggleSound?: () => void;
   /** The latest picture of the page. Left out, the viewport waits for one. */
   frame?: { src: string; width: number; height: number };
   /** Where the agent last acted, in the page's own pixels. */
@@ -24,7 +27,6 @@ export type BrowserCardProps = {
   caption?: ReactNode;
   /** While waiting: what the agent needs. */
   ask?: { title: ReactNode; detail?: ReactNode };
-  onExpand?: () => void;
   onTakeOver?: () => void;
   onDecline?: () => void;
   onHandBack?: () => void;
@@ -65,11 +67,12 @@ export function BrowserCard({
   host,
   path,
   tabs,
+  muted,
+  onToggleSound,
   frame,
   target,
   caption,
   ask,
-  onExpand,
   onTakeOver,
   onDecline,
   onHandBack,
@@ -99,9 +102,17 @@ export function BrowserCard({
           <span aria-hidden className={cx("size-6 rounded-pill", mark.dot)} />
           {mark.word}
         </span>
-        {onExpand && <IconButton variant="ghost" size="sm" icon="maximize" aria-label="Bigger view" onClick={onExpand} />}
+        {muted != null && onToggleSound && (
+          <IconButton
+            variant="ghost"
+            size="sm"
+            icon={muted ? "volume-x" : "volume-2"}
+            aria-label={muted ? "Turn sound on" : "Mute"}
+            onClick={onToggleSound}
+          />
+        )}
         {onTakeOver && !waiting && state !== "driving" && (
-          <IconButton variant="ghost" size="sm" icon="app-window" aria-label="Take over the browser" onClick={onTakeOver} />
+          <IconButton variant="ghost" size="sm" icon="hand" aria-label="Take over the browser" onClick={onTakeOver} />
         )}
         {onClose && state !== "driving" && (
           <IconButton variant="ghost" size="sm" icon="close" aria-label="Close the browser" onClick={onClose} />
@@ -133,10 +144,10 @@ export function BrowserCard({
             tabIndex={-1}
             aria-hidden
             onClick={onTakeOver}
-            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-panel/60 opacity-0 transition-opacity hover:opacity-100 motion-reduce:transition-none"
+            className="absolute inset-0 flex cursor-pointer items-center justify-center bg-panel/30 opacity-0 backdrop-blur-[6px] backdrop-saturate-150 transition-opacity hover:opacity-100 motion-reduce:transition-none"
           >
             <span className="inline-flex h-28 items-center gap-6 rounded-sm bg-ink pr-10 pl-8 type-small-strong text-ground shadow-dialog">
-              <Icon name="app-window" size={13} />
+              <Icon name="hand" size={13} />
               {state === "working" ? "Take over (stops the agent)" : "Take over"}
             </span>
           </button>
@@ -148,7 +159,7 @@ export function BrowserCard({
               {ask?.detail && <span className="type-small-para text-muted">{ask.detail}</span>}
               <span className="flex flex-wrap justify-center gap-8">
                 {onTakeOver && (
-                  <Button variant="primary" size="sm" icon="app-window" onClick={onTakeOver}>
+                  <Button variant="primary" size="sm" icon="hand" onClick={onTakeOver}>
                     Take over
                   </Button>
                 )}
@@ -165,7 +176,7 @@ export function BrowserCard({
           <div className="absolute bottom-10 left-10 flex max-w-[calc(100%-20px)] items-center gap-8 rounded-lg border border-border-strong surface-float py-6 pr-6 pl-12 shadow-dialog">
             <span className="truncate type-small text-soft">You’re in the browser window</span>
             {onHandBack && (
-              <Button variant="primary" size="sm" icon="hand" onClick={onHandBack}>
+              <Button variant="primary" size="sm" icon="undo" onClick={onHandBack}>
                 Hand back
               </Button>
             )}

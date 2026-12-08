@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
 
 use super::{
-    Browser, Hold, Key, Registry, Tab, downloads, guard, live::Watchers, page, picture,
+    Browser, Hold, Key, Registry, Tab, downloads, guard, live::Watchers, page, picture, sound,
     tools::{self, Blob, Done, Fail, Go, PageState, TabsAction, WaitFor},
 };
 use crate::{desktop::safe_filename, engine::Engine};
@@ -129,10 +129,27 @@ impl BrowserManager {
     /// Record a finished window, or destroy it when its browser closed while it was being made.
     fn keep(&self, key: &Key, window: &WebviewWindow) -> bool {
         let kept = self.registry().built(key, window.label());
-        if !kept {
+        if kept {
+            self.apply_sound(key);
+        } else {
             let _ = window.destroy();
         }
         kept
+    }
+
+    /// Silence or sound every tab of the browser, as it should be now.
+    pub(super) fn apply_sound(&self, key: &Key) {
+        let Some((muted, tabs)) = self.registry().get(key).map(|b| (b.muted(), b.tabs.clone())) else { return };
+        for window in self.windows(&tabs) {
+            sound::set_muted(&window, muted);
+        }
+    }
+
+    pub fn set_muted(&self, key: &Key, muted: bool) {
+        if let Some(browser) = self.registry().get_mut(key) {
+            browser.set_muted(muted);
+        }
+        self.apply_sound(key);
     }
 
     fn windows<'a>(&'a self, tabs: &'a [Tab]) -> impl Iterator<Item = WebviewWindow> + 'a {
@@ -255,19 +272,27 @@ impl BrowserManager {
     }
 
     pub fn publish_state(&self, key: &Key, page: Option<(&PageState, &str)>) {
-        let Some((state, tabs)) = self.registry().get(key).map(|b| (b.state(), b.tabs.len())) else { return };
+        let Some((state, tabs, muted)) = self.registry().get(key).map(|b| (b.state(), b.tabs.len(), b.muted())) else {
+            return;
+        };
         let page = page.map(|(page, tab)| tools::page_json(page, tab));
-        self.watchers.state(key, json!({ "kind": "state", "state": state, "page": page, "tabs": tabs }));
+        self.watchers.state(key, json!({ "kind": "state", "state": state, "page": page, "tabs": tabs, "muted": muted }));
     }
 
-    /// `{ open, state, page, tabs }` of the conversation's browser.
+    /// `{ open, state, page, tabs, muted }` of the conversation's browser.
     pub async fn status(&self, key: &Key) -> Value {
         let Some((window, tab)) = self.current_window(key) else {
             return json!({ "open": false });
         };
         let page = page::state(&window, &self.driver).await.ok().map(|page| tools::page_json(&page, &tab));
         match self.registry().get(key) {
-            Some(browser) => json!({ "open": true, "state": browser.state(), "page": page, "tabs": browser.tabs.len() }),
+            Some(browser) => json!({
+                "open": true,
+                "state": browser.state(),
+                "page": page,
+                "tabs": browser.tabs.len(),
+                "muted": browser.muted(),
+            }),
             None => json!({ "open": false }),
         }
     }

@@ -65,7 +65,7 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dw
 webview2-com = { version = "0.39", optional = true }
 
 [target."cfg(target_os = \"linux\")".dependencies]
-webkit2gtk = { version = "2.0", optional = true }
+webkit2gtk = { version = "2.0", features = ["v2_30"], optional = true }
 gio = { version = "0.18", optional = true }
 cairo-rs = { version = "0.18", features = ["png"], optional = true }
 

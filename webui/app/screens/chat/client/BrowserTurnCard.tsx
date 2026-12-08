@@ -1,13 +1,13 @@
 // The browser of one turn, under its activity trail: live while it is the conversation's latest
 // browsing turn and the browser is open, otherwise the pages it visited.
 
-import { AttachmentStrip, BrowserCard, BrowserPages, FileCard, IconButton, Modal } from '@vizier/design'
+import { AttachmentStrip, BrowserCard, BrowserPages, FileCard } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import type { SessionFileRecord } from '../../../api/frames'
 import { transport, type BrowserState } from '../../../api/transport'
 import { caption, closedByAgent, lastAsk, pageRecords, site, type PageRecord } from '../../../lib/browser/cards'
 import { cardMode, decline, handBack, reportHandedBack, saveHandoff, takeOver, wasReleased, type HandoffContext } from '../../../lib/browser/handoff'
-import { browserKey, useBrowserLive, watchBrowser } from '../../../lib/browser/live'
+import { browserKey, patchBrowser, useBrowserLive, watchBrowser } from '../../../lib/browser/live'
 import type { TrailGroup } from '../../../lib/clientTools'
 import { time } from '../../../lib/messages'
 import { topicKey } from '../../../stores/connection'
@@ -68,7 +68,6 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
     const files = useTurns((s) => s.topics[topicKey(agentId, topicId)]?.files) ?? NO_FILES
     const live = latest && !!transport.desktop?.browser && !closedByAgent(calls)
     const browser = useBrowserLive((s) => (live ? s.browsers[browserKey(key)] : undefined))
-    const [bigger, setBigger] = useState(false)
 
     useEffect(() => (live ? watchBrowser({ agentId, topicId }) : undefined), [live, agentId, topicId])
 
@@ -109,36 +108,26 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
     const { host, path } = site(url.includes('://') ? url : `https://${url}`)
     const acted = calls.find((c) => c.callId === browser?.action?.callId)
 
-    const card = (large: boolean) => (
+    return (
         <BrowserCard
             state={mode}
             host={host}
             path={path}
             tabs={browser?.tabs}
+            muted={browser?.muted}
+            onToggleSound={() => {
+                const muted = !browser?.muted
+                patchBrowser(key, { muted })
+                void transport.desktop?.browser.mute(key, muted)
+            }}
             frame={browser?.frame && { src: browser.frame.src, width: browser.frame.w, height: browser.frame.h }}
             target={browser?.action?.target ?? undefined}
             caption={running ? caption(lastCall.outcome?.status === 'pending' ? lastCall : (acted ?? lastCall)) : undefined}
             ask={ask && mode === 'waiting' ? { title: `${NEEDS[String(ask.call.args.need)] ?? 'Help with'} ${host}`, detail: ask.reason } : undefined}
-            onExpand={large ? undefined : () => setBigger(true)}
-            onTakeOver={() => {
-                setBigger(false)
-                void takeOver(context)
-            }}
+            onTakeOver={() => void takeOver(context)}
             onDecline={ask?.handoff === 'waiting' ? () => void decline(context) : undefined}
             onHandBack={() => void handBack(context)}
-            onClose={large ? undefined : () => void transport.desktop?.browser.close(key)}
+            onClose={() => void transport.desktop?.browser.close(key)}
         />
-    )
-
-    return (
-        <>
-            {card(false)}
-            <Modal open={bigger} onClose={() => setBigger(false)} label="The agent's browser">
-                <div className="flex w-[min(1100px,92vw)] flex-col items-end gap-8">
-                    <IconButton icon="close" aria-label="Close the bigger view" onClick={() => setBigger(false)} />
-                    <div className="w-full">{bigger && card(true)}</div>
-                </div>
-            </Modal>
-        </>
     )
 }

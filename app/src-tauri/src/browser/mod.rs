@@ -23,6 +23,8 @@ pub mod manager;
 pub mod page;
 #[cfg(feature = "shell")]
 pub mod picture;
+#[cfg(feature = "shell")]
+pub mod sound;
 
 use std::{
     collections::HashMap,
@@ -79,6 +81,10 @@ pub struct Browser {
     pub tabs: Vec<Tab>,
     current: usize,
     pub hold: Hold,
+    /// The person turned the sound on while the agent has the browser.
+    sound: bool,
+    /// The person muted it while driving.
+    hushed: bool,
     /// Tool calls in flight.
     calls: u32,
     last_used: Instant,
@@ -98,6 +104,29 @@ impl Browser {
 
     pub fn is_building(&self) -> bool {
         self.tabs.iter().any(|tab| !tab.built)
+    }
+
+    /// The agent browses in silence unless the person turns the sound on; a browser the
+    /// person drives is heard.
+    pub fn muted(&self) -> bool {
+        match self.hold {
+            Hold::Driving => self.hushed,
+            _ => !self.sound,
+        }
+    }
+
+    /// The person's choice, kept for whoever has the browser now.
+    pub fn set_muted(&mut self, muted: bool) {
+        match self.hold {
+            Hold::Driving => self.hushed = muted,
+            _ => self.sound = !muted,
+        }
+    }
+
+    /// The person takes the browser over.
+    pub fn drive(&mut self) {
+        self.hold = Hold::Driving;
+        self.hushed = false;
     }
 
     /// The card's state word.
@@ -173,6 +202,8 @@ impl Registry {
                 }],
                 current: 0,
                 hold: Hold::None,
+                sound: false,
+                hushed: false,
                 calls: 0,
                 last_used: now,
                 next_ref: 1,
@@ -295,6 +326,24 @@ mod tests {
             agent_id: "agent".into(),
             topic_id: topic.into(),
         }
+    }
+
+    #[test]
+    fn the_agent_browses_in_silence_and_the_person_who_drives_hears() {
+        let mut registry = Registry::default();
+        registry.open(&key("a"), Instant::now()).unwrap();
+        let browser = registry.get_mut(&key("a")).unwrap();
+        assert!(browser.muted());
+        browser.drive();
+        assert!(!browser.muted());
+        browser.set_muted(true);
+        browser.hold = Hold::None;
+        assert!(browser.muted());
+        browser.set_muted(false);
+        browser.drive();
+        assert!(!browser.muted(), "taking over again is heard");
+        browser.hold = Hold::None;
+        assert!(!browser.muted(), "the choice made for the agent stays");
     }
 
     #[test]

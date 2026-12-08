@@ -18,9 +18,10 @@ pub fn take_over(manager: &BrowserManager, key: &Key) -> Result<(), tools::Fail>
         let mut registry = manager.registry();
         registry.touch(key, Instant::now());
         if let Some(browser) = registry.get_mut(key) {
-            browser.hold = Hold::Driving;
+            browser.drive();
         }
     }
+    manager.apply_sound(key);
     let failed = |e: tauri::Error| tools::Fail::new("unsupported", e.to_string());
     window.set_skip_taskbar(false).map_err(failed)?;
     window.show().map_err(failed)?;
@@ -41,6 +42,7 @@ fn release(manager: &BrowserManager, key: &Key) {
             None => return,
         }
     };
+    manager.apply_sound(key);
     for tab in tabs {
         if let Some(window) = manager.app.get_webview_window(&tab.label) {
             put_away(&window);

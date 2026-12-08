@@ -86,6 +86,8 @@ import {
   User,
   Users,
   Volume2,
+  VolumeX,
+  Undo2,
   WandSparkles,
   X,
   ZoomIn,
@@ -291,6 +293,9 @@ export const icons = {
   "audio-lines": AudioLines,
   // The browser card: give control back to the agent
   "hand": Hand,
+  // The browser card's sound, and giving the browser back
+  "volume-x": VolumeX,
+  "undo": Undo2,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof icons;
@@ -435,6 +440,8 @@ export const lucideNames: Record<IconName, string> = {
   "graduation-cap": "graduation-cap",
   "audio-lines": "audio-lines",
   "hand": "hand",
+  "volume-x": "volume-x",
+  "undo": "undo-2",
 };
 
 export const iconNames = Object.keys(icons) as IconName[];

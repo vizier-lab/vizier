@@ -78,9 +78,9 @@ export type BrowserTarget = { x: number; y: number; w: number; h: number }
 export type BrowserFrame =
     | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string }
     | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
-    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number }
+    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
 
-export type BrowserStatus = { open: boolean; state?: BrowserState; page?: BrowserPage | null; tabs?: number }
+export type BrowserStatus = { open: boolean; state?: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
 
 /** The agent's browser, which only the desktop app has. */
 export interface DesktopBrowser {
@@ -89,6 +89,8 @@ export interface DesktopBrowser {
     /** Frames of an open browser until `stop`; `watching` is false when there is none. */
     watch(key: BrowserKey, onFrame: (frame: BrowserFrame) => void): Promise<{ watching: boolean; stop(): void }>
     takeOver(key: BrowserKey): Promise<void>
+    /** The sound of the browser, for whoever has it now. */
+    mute(key: BrowserKey, muted: boolean): Promise<void>
     /** Also how a request to take over is declined. */
     handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
     close(key: BrowserKey): Promise<void>

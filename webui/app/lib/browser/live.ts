@@ -8,6 +8,7 @@ export type LiveBrowser = {
     state?: BrowserState
     page?: BrowserPage | null
     tabs?: number
+    muted?: boolean
     frame?: { src: string; w: number; h: number }
     action?: { callId: string; action: string; target?: BrowserTarget | null }
     /** This window gave the browser back itself, so the change is not the person closing it. */
@@ -38,7 +39,7 @@ export function applyFrame(live: LiveBrowser, frame: BrowserFrame): LiveBrowser 
         case 'state':
             // A closed browser keeps nothing to show.
             if (frame.state === 'closed') return { state: 'closed' }
-            return { ...live, state: frame.state, page: frame.page ?? live.page, tabs: frame.tabs ?? live.tabs }
+            return { ...live, state: frame.state, page: frame.page ?? live.page, tabs: frame.tabs ?? live.tabs, muted: frame.muted ?? live.muted }
     }
 }
 
