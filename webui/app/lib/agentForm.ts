@@ -47,8 +47,6 @@ export type AgentForm = {
     imageGenModel: string
     /** Such as `1024x1024`; empty means the provider's default. */
     imageGenSize: string
-    /** The desktop app's browser. */
-    browser: boolean
 }
 
 export const TTS_PROVIDERS = ['openai', 'openrouter', 'elevenlabs', 'xai', 'hyperbolic', 'kokoro']
@@ -196,7 +194,6 @@ export const emptyForm = (): AgentForm => ({
     imageGenProvider: 'openai',
     imageGenModel: '',
     imageGenSize: '',
-    browser: false,
 })
 
 /** "Meeting Notes" → "meeting-notes": the agent id a name suggests. */
@@ -337,7 +334,6 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
             image_gen_settings: f.imageGen
                 ? { ...keep(base?.image_gen_settings, f.imageGenProvider), model: f.imageGenModel.trim() || null, size: f.imageGenSize.trim() || null }
                 : (base?.image_gen_settings ?? null),
-            browser: f.browser,
         },
     }
 }
@@ -392,6 +388,5 @@ export function fromDetail(d: AgentDetail): AgentForm {
         imageGenProvider: str(d.image_gen_settings?.provider, 'openai'),
         imageGenModel: str(d.image_gen_settings?.model),
         imageGenSize: str(d.image_gen_settings?.size),
-        browser: d.browser ?? false,
     }
 }

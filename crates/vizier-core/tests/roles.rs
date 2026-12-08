@@ -43,6 +43,7 @@ async fn start(
         roles,
         gate,
         apps: false,
+        addons: vec![],
     })
     .await
     .unwrap()

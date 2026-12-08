@@ -2,6 +2,8 @@ import { Button, Dialog, Select, SwitchRow, Textarea, TextField, ToolList } from
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { IntegrationItem, Kind, KindField } from '../../api/endpoints/integrations'
+import { transport } from '../../api/transport'
+import { WEB_BROWSER_ADDON } from '../../lib/clientTools/browser'
 import { ADDON_TOOLS } from '../../lib/integrations'
 
 export type SaveAddon = (kind: Kind, settings: Record<string, unknown>) => Promise<void>
@@ -14,6 +16,7 @@ export function AddonDialog({
     onClose,
     onSave,
     onRemove,
+    onForgetSignins,
 }: {
     kind: Kind | null
     mode: 'install' | 'manage'
@@ -21,6 +24,8 @@ export function AddonDialog({
     onClose: () => void
     onSave: SaveAddon
     onRemove?: () => void
+    /** For the Web browser addon, in the desktop app. */
+    onForgetSignins?: () => void
 }) {
     return (
         <Dialog
@@ -31,12 +36,39 @@ export function AddonDialog({
             onConfirm={() => {}}
             onCancel={onClose}
         >
-            {kind && <AddonForm key={`${mode}-${item?.id ?? kind.id}`} kind={kind} mode={mode} item={item} onClose={onClose} onSave={onSave} onRemove={onRemove} />}
+            {kind && (
+                <AddonForm
+                    key={`${mode}-${item?.id ?? kind.id}`}
+                    kind={kind}
+                    mode={mode}
+                    item={item}
+                    onClose={onClose}
+                    onSave={onSave}
+                    onRemove={onRemove}
+                    onForgetSignins={onForgetSignins}
+                />
+            )}
         </Dialog>
     )
 }
 
-function AddonForm({ kind, mode, item, onClose, onSave, onRemove }: { kind: Kind; mode: 'install' | 'manage'; item?: IntegrationItem; onClose: () => void; onSave: SaveAddon; onRemove?: () => void }) {
+function AddonForm({
+    kind,
+    mode,
+    item,
+    onClose,
+    onSave,
+    onRemove,
+    onForgetSignins,
+}: {
+    kind: Kind
+    mode: 'install' | 'manage'
+    item?: IntegrationItem
+    onClose: () => void
+    onSave: SaveAddon
+    onRemove?: () => void
+    onForgetSignins?: () => void
+}) {
     const [values, setValues] = useState<Record<string, unknown>>(() => {
         if (mode === 'manage' && item) {
             // Secrets stay out of the fields: the masked value is the placeholder, and an empty
@@ -51,6 +83,7 @@ function AddonForm({ kind, mode, item, onClose, onSave, onRemove }: { kind: Kind
     const [problem, setProblem] = useState<string>()
     const ready = kind.fields.every((f) => !f.required || String(values[f.key] ?? '').trim() !== '')
     const tools = ADDON_TOOLS[kind.id]
+    const signins = kind.id === WEB_BROWSER_ADDON && mode === 'manage' && transport.desktop ? onForgetSignins : undefined
 
     // A secret left blank means "keep the stored one": it is left out of the request.
     const settings = Object.fromEntries(
@@ -79,7 +112,7 @@ function AddonForm({ kind, mode, item, onClose, onSave, onRemove }: { kind: Kind
         >
             <p className="-mt-4 type-ui-para text-muted">{kind.description}</p>
             {kind.fields.length === 0 ? (
-                <p className="rounded-lg border border-border bg-ground px-16 py-12 type-small text-muted">This addon needs nothing else. Its tools are ready the moment it is added.</p>
+                !signins && <p className="rounded-lg border border-border bg-ground px-16 py-12 type-small text-muted">This addon needs nothing else. Its tools are ready the moment it is added.</p>
             ) : (
                 <div className="flex flex-col gap-16">
                     {kind.fields.map((f) => (
@@ -91,6 +124,15 @@ function AddonForm({ kind, mode, item, onClose, onSave, onRemove }: { kind: Kind
                             onChange={(value) => setValues((s) => ({ ...s, [f.key]: value }))}
                         />
                     ))}
+                </div>
+            )}
+            {signins && (
+                <div className="flex flex-col items-start gap-8">
+                    <span className="type-ui-medium text-soft">Sign-ins</span>
+                    <span className="type-small text-muted">A site you sign in to stays signed in for this agent, in all its conversations.</span>
+                    <Button type="button" size="sm" onClick={signins}>
+                        Forget sign-ins
+                    </Button>
                 </div>
             )}
             {tools && (

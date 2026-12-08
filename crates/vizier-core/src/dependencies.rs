@@ -160,6 +160,14 @@ struct LegacyMemoryRow {
 
 impl VizierDependencies {
     pub async fn new(config: VizierConfig) -> Result<Self> {
+        Self::with_kinds(config, vec![]).await
+    }
+
+    /// [`Self::new`] with integration kinds of the host's own beside the built-in ones.
+    pub async fn with_kinds(
+        config: VizierConfig,
+        kinds: Vec<Arc<dyn crate::integrations::kind::IntegrationKind>>,
+    ) -> Result<Self> {
         let sql = crate::storage::open_store(&config)?;
 
         let blobs = crate::storage::blob::open(&config).await?;
@@ -177,7 +185,7 @@ impl VizierDependencies {
             &sql.lock()?,
             &crate::encryption::KeyRequest::from_env(),
         )?;
-        let integration_kinds = Arc::new(crate::integrations::IntegrationKinds::builtin());
+        let integration_kinds = Arc::new(crate::integrations::IntegrationKinds::builtin().with(kinds));
         let secret_paths: Arc<dyn crate::encryption::IntegrationSecretPaths> =
             integration_kinds.clone();
 

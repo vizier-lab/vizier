@@ -1,9 +1,9 @@
 // The `browser` client tools: the agent's own web browser inside the desktop app. They are
-// declared only there, and only for agents whose browser switch is on, which is what keeps the
-// browser out of every other client.
+// declared only there, and only for agents with the Web browser addon switched on, which is what
+// keeps the browser out of every other client.
 
 import { request } from '../../api/client'
-import { getAgent } from '../../api/endpoints/agents'
+import { listIntegrations, type IntegrationItem } from '../../api/endpoints/integrations'
 import type { ClientCategoryDeclaration, JsonSchemaObject } from '../../api/frames'
 import { transport } from '../../api/transport'
 import { withFiles, type ClientCallContext, type ClientResultFile, type ClientToolRegistration } from '../clientTools'
@@ -17,23 +17,25 @@ export const BROWSER_CATEGORY: ClientCategoryDeclaration = {
 /** A result names at most this many files. */
 const MAX_FILES = 10
 
-// ── The agent's browser switch ─────────────────────────────────────────────
+// ── The agent's Web browser addon ──────────────────────────────────────────
 
-// Requests declare tools without waiting, so the switches are read ahead of time.
-const switched = new Set<string>()
+export const WEB_BROWSER_ADDON = 'web_browser'
 
-export const browserSwitchedOn = (agentId: string) => switched.has(agentId)
+// Requests declare tools without waiting, so who has the addon is read ahead of time.
+const withBrowser = new Set<string>()
 
-export function setBrowserSwitch(agentId: string, on: boolean) {
-    if (on) switched.add(agentId)
-    else switched.delete(agentId)
+export const browserSwitchedOn = (agentId: string) => withBrowser.has(agentId)
+
+export function setBrowserAddon(agentId: string, addons: Pick<IntegrationItem, 'kind' | 'enabled'>[]) {
+    if (addons.some((addon) => addon.kind === WEB_BROWSER_ADDON && addon.enabled)) withBrowser.add(agentId)
+    else withBrowser.delete(agentId)
 }
 
-export async function loadBrowserSwitches(agentIds: string[]) {
+export async function loadBrowserAddons(agentIds: string[]) {
     await Promise.all(
         agentIds.map(async (id) => {
             try {
-                setBrowserSwitch(id, !!(await getAgent(id)).browser)
+                setBrowserAddon(id, (await listIntegrations(id, 'addon')).items)
             } catch {
                 /* an agent this person may not read keeps no browser */
             }

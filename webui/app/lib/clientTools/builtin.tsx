@@ -12,8 +12,9 @@ import { BrowserTurnCard } from '../../screens/chat/client/BrowserTurnCard'
 import { GenerativeUi } from '../../screens/chat/client/GenerativeUi'
 import { InteractivePage } from '../../screens/chat/client/InteractivePage'
 import { useAgents } from '../../stores/agents'
+import { useTurns } from '../../stores/turns'
 import { registerClientCategory, registerClientTool } from '../clientTools'
-import { BROWSER_CATEGORY, browserTools, loadBrowserSwitches } from './browser'
+import { BROWSER_CATEGORY, browserTools, loadBrowserAddons } from './browser'
 import { INTERFACE_CATEGORY, INTERFACE_TOOLS } from './interface'
 
 registerClientCategory(INTERFACE_CATEGORY)
@@ -28,10 +29,16 @@ for (const tool of browserTools({
 registerClientCategory(BROWSER_CATEGORY)
 
 if (isDesktop) {
-    const load = (agents: { agent_id: string }[]) => void loadBrowserSwitches(agents.map((a) => a.agent_id))
+    const load = (agents: { agent_id: string }[]) => void loadBrowserAddons(agents.map((a) => a.agent_id))
     load(useAgents.getState().agents)
     useAgents.subscribe((state, before) => {
         if (state.agents !== before.agents) load(state.agents)
+    })
+    // An agent may add or remove the addon itself, during a turn.
+    useTurns.subscribe((state, before) => {
+        for (const [key, topic] of Object.entries(state.topics)) {
+            if (topic.phase === 'idle' && (before.topics[key]?.phase ?? 'idle') !== 'idle') void loadBrowserAddons([key.split('/')[0]])
+        }
     })
 }
 

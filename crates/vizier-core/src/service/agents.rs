@@ -97,8 +97,6 @@ pub struct AgentDetail {
     pub read_image_settings: Option<ReadImageToolSettings>,
     pub image_gen: bool,
     pub image_gen_settings: Option<ImageGenToolSettings>,
-    /// Whether the desktop app offers this agent its browser.
-    pub browser: bool,
     pub embedding: Option<EmbeddingConfig>,
     pub indexer: Option<IndexerConfig>,
     /// What the signed-in person may do on this agent.
@@ -203,10 +201,6 @@ pub struct CreateAgentTools {
     /// "leave it as it is", which is what keeps saving an agent from silently ending the session.
     #[serde(default)]
     pub live_voice: Option<LiveVoiceInput>,
-    /// The desktop app's browser. `None` on an update leaves it as it is: a client that has no
-    /// such switch (the server's WebUI) must not turn it off by saving.
-    #[serde(default)]
-    pub browser: Option<bool>,
 }
 
 impl CreateAgentRequest {
@@ -225,7 +219,6 @@ impl CreateAgentRequest {
             image_gen: None,
             image_gen_settings: None,
             live_voice: None,
-            browser: None,
         });
 
         AgentConfig {
@@ -279,10 +272,6 @@ impl CreateAgentRequest {
                 image_gen: ToolConfig {
                     enabled: tools.image_gen.unwrap_or(false),
                     settings: tools.image_gen_settings.unwrap_or_default(),
-                },
-                browser: ToolConfig {
-                    enabled: tools.browser.unwrap_or(false),
-                    settings: (),
                 },
             },
             silent_read_initiative_chance: self.silent_read_initiative_chance.unwrap_or(0.0),
@@ -567,12 +556,6 @@ pub fn live_voice_missing(config: &AgentConfig) -> Option<&'static str> {
     None
 }
 
-fn merge_browser(config: &mut AgentConfig, said: Option<bool>, existing: &AgentConfig) {
-    if said.is_none() {
-        config.tools.browser = existing.tools.browser.clone();
-    }
-}
-
 /// Apply the live voice block of an update: `Some` sets it, `None` leaves what is stored.
 ///
 /// Extracted so the rule can be tested without a `Services` handle. The "leave it" half is the one
@@ -670,7 +653,6 @@ pub async fn detail(
             None
         },
         image_gen: config.tools.image_gen.enabled,
-        browser: config.tools.browser.enabled,
         image_gen_settings: if config.tools.image_gen.settings.provider
             != crate::schema::agent::ImageGenProvider::default()
             || config.tools.image_gen.settings.model.is_some()
@@ -772,7 +754,6 @@ pub async fn update(
         .tools
         .as_ref()
         .and_then(|tools| tools.live_voice.clone());
-    let browser = body.tools.as_ref().and_then(|tools| tools.browser);
 
     let mut config = body.into_config();
 
@@ -783,7 +764,6 @@ pub async fn update(
         may(who, &existing, AgentAction::Shell)?;
     }
     merge_live_voice(&mut config, live_voice, &existing);
-    merge_browser(&mut config, browser, &existing);
 
     let speech_before = speech_of(&existing);
     config.owner_id = existing.owner_id;
@@ -1390,19 +1370,6 @@ mod live_voice_input_tests {
             "tools": tools,
         }))
         .expect("a request with tools")
-    }
-
-    #[test]
-    fn a_save_that_says_nothing_about_the_browser_keeps_it() {
-        let existing = body(serde_json::json!({ "browser": true })).into_config();
-
-        let mut silent = body(serde_json::json!({ "fetch": true })).into_config();
-        merge_browser(&mut silent, None, &existing);
-        assert!(silent.tools.browser.enabled);
-
-        let mut off = body(serde_json::json!({ "browser": false })).into_config();
-        merge_browser(&mut off, Some(false), &existing);
-        assert!(!off.tools.browser.enabled);
     }
 
     #[test]

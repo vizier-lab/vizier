@@ -1,7 +1,6 @@
 import { Card, Checkbox, Select, TextField, ToggleSection } from '@vizier/design'
 import { useRef } from 'react'
 import type { ModelSummary } from '../../api/endpoints/catalogue'
-import { isDesktop } from '../../api/transport'
 import {
     EMBEDDING_DEFAULT_MODELS,
     EMBEDDING_PROVIDERS,
@@ -21,7 +20,6 @@ import {
     refilledLimits,
     type AgentForm,
 } from '../../lib/agentForm'
-import { BrowserSettings } from './BrowserSettings'
 import { MediaModelSelect } from './MediaModelSelect'
 import { MediaProviderSelect } from './MediaProviderSelect'
 import { MediaVoiceSelect } from './MediaVoiceSelect'
@@ -32,8 +30,6 @@ type Props = {
     form: AgentForm
     errors: Record<string, string>
     set: (patch: Partial<AgentForm>) => void
-    /** Editing a saved agent, whose browser may be signed in somewhere. */
-    saved?: boolean
 }
 
 /** The list, plus the saved value when it is not in it (an older name stays visible). */
@@ -44,7 +40,7 @@ const withCurrent = (list: { value: string; label: string }[], current: string) 
  * Every model an agent can use, in one section: the language model and its limits,
  * the dream cycle with its schedule and model, voice and pictures, and the memory index's embeddings.
  */
-export function ModelsFields({ form, errors, set, saved }: Props) {
+export function ModelsFields({ form, errors, set }: Props) {
     // One per capability, shared by its model and voice pickers. Mounting them makes no
     // request: each fetches when its picker is first opened.
     const ttsMedia = useMediaModels('speech')
@@ -239,9 +235,6 @@ export function ModelsFields({ form, errors, set, saved }: Props) {
                     </ToggleSection>
                 </div>
             </Card>
-
-            {/* Only the desktop app has a browser to switch on. */}
-            {isDesktop && <BrowserSettings enabled={form.browser} onChange={(browser) => set({ browser })} agentId={saved ? form.agentId : undefined} />}
 
             <Card title="Memory index" description="Embeddings let the agent find passages from its memory. Changing them re-indexes memory when the agent starts.">
                 <div className="flex flex-col gap-16">

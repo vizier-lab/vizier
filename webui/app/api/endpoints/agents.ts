@@ -112,8 +112,6 @@ export type AgentDetail = {
     read_image_settings?: ReadImageSettings | null
     image_gen: boolean
     image_gen_settings?: Record<string, unknown> | null
-    /** The desktop app's browser switch. Absent on a server older than the field. */
-    browser?: boolean
     embedding?: { provider: string; model: string } | null
     indexer?: { kind: string } | null
 }
@@ -158,8 +156,6 @@ export type AgentInput = {
          * session by saving.
          */
         live_voice?: LiveVoiceInput
-        /** The desktop app's browser. Absent means "leave it as it is". */
-        browser?: boolean
     }
 }
 

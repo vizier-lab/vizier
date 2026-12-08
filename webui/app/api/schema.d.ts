@@ -2343,8 +2343,6 @@ export interface components {
                 access?: components["schemas"]["AgentAccess"] | null;
                 agent_id: string;
                 avatar_url?: string | null;
-                /** @description Whether the desktop app offers this agent its browser. */
-                browser: boolean;
                 /** Format: double */
                 checkpoint_threshold: number;
                 /** Format: int64 */
@@ -4214,8 +4212,6 @@ export interface components {
             access?: components["schemas"]["AgentAccess"] | null;
             agent_id: string;
             avatar_url?: string | null;
-            /** @description Whether the desktop app offers this agent its browser. */
-            browser: boolean;
             /** Format: double */
             checkpoint_threshold: number;
             /** Format: int64 */
@@ -5094,11 +5090,6 @@ export interface components {
             tools?: components["schemas"]["CreateAgentTools"] | null;
         };
         CreateAgentTools: {
-            /**
-             * @description The desktop app's browser. `None` on an update leaves it as it is: a client that has no
-             *     such switch (the server's WebUI) must not turn it off by saving.
-             */
-            browser?: boolean | null;
             fetch?: boolean | null;
             http_client?: boolean | null;
             image_gen?: boolean | null;

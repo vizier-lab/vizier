@@ -9,7 +9,9 @@ import {
     type IntegrationItem,
     type Kind,
 } from '../api/endpoints/integrations'
+import { isDesktop, transport } from '../api/transport'
 import { PERMISSIONS, useCan } from '../lib/access'
+import { setBrowserAddon, WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
 import { cardState, stateDetail } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { ActivityCard } from '../screens/integrations/ActivityCard'
@@ -33,10 +35,25 @@ export default function IntegrationsAddons() {
     const [adding, setAdding] = useState<string>()
     const [managing, setManaging] = useState<IntegrationItem | null>(null)
     const [removing, setRemoving] = useState<IntegrationItem | null>(null)
+    const [forgetting, setForgetting] = useState(false)
 
     useEffect(() => {
         integrationKinds('addon').then(setKinds, () => setKinds([]))
     }, [])
+
+    // So the next message offers the browser, or stops offering it.
+    useEffect(() => {
+        if (isDesktop && data) setBrowserAddon(agentId, data.items)
+    }, [agentId, data])
+
+    const forgetSignins = async () => {
+        try {
+            await transport.desktop?.browser.forgetSignins(agentId)
+            toast.success('Sign-ins forgotten')
+        } catch (e) {
+            toast.error('The sign-ins were not forgotten', String(e))
+        }
+    }
 
     const q = query.trim().toLowerCase()
     const matches = (name: string, description: string) => !q || name.toLowerCase().includes(q) || description.toLowerCase().includes(q)
@@ -196,6 +213,10 @@ export default function IntegrationsAddons() {
                     setManaging(null)
                     if (target) setRemoving(target)
                 }}
+                onForgetSignins={() => {
+                    setManaging(null)
+                    setForgetting(true)
+                }}
                 onSave={async (_kind, settings) => {
                     if (!managing) return
                     await updateIntegration(managing.id, { settings })
@@ -207,14 +228,34 @@ export default function IntegrationsAddons() {
             <ConfirmDialog
                 open={removing !== null}
                 title={`Remove ${kindOf(removing?.kind ?? '')?.name ?? 'addon'}?`}
-                message="The agent loses its tools from the next turn. Its settings are forgotten."
+                message={
+                    isDesktop && removing?.kind === WEB_BROWSER_ADDON
+                        ? 'The agent loses its tools from the next turn, and its browser is signed out of every site.'
+                        : 'The agent loses its tools from the next turn. Its settings are forgotten.'
+                }
                 confirmLabel="Remove addon"
                 onConfirm={() => {
                     const target = removing
                     setRemoving(null)
-                    if (target) void change(removeIntegration(agentId, target.id), 'Couldn’t remove the addon')
+                    if (!target) return
+                    void change(
+                        removeIntegration(agentId, target.id).then(() => (target.kind === WEB_BROWSER_ADDON ? forgetSignins() : undefined)),
+                        'Couldn’t remove the addon'
+                    )
                 }}
                 onCancel={() => setRemoving(null)}
+            />
+
+            <ConfirmDialog
+                open={forgetting}
+                title="Forget sign-ins?"
+                message="This closes the agent’s open browsers and signs it out of every site. It cannot be undone."
+                confirmLabel="Forget sign-ins"
+                onConfirm={() => {
+                    setForgetting(false)
+                    void forgetSignins()
+                }}
+                onCancel={() => setForgetting(false)}
             />
         </PageFrame>
     )

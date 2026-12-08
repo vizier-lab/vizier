@@ -89,6 +89,16 @@ impl BrowserManager {
 
     async fn sweep_profiles(&self) {
         let Some(agents) = self.engine.agent_ids().await else { return };
+        // The addon can be removed from web access or by the agent itself, where no window
+        // forgets its sign-ins.
+        let Some(with_browser) = self.engine.browser_agent_ids().await else { return };
+        for agent in agents.iter().filter(|id| !with_browser.contains(id)) {
+            if self.profiles_dir().join(safe_filename(agent)).exists()
+                && let Err(e) = self.forget_signins(agent).await
+            {
+                tracing::warn!("could not remove the sign-ins of an agent without a browser: {}", e.message);
+            }
+        }
         let kept: Vec<String> = agents.iter().map(|id| safe_filename(id)).collect();
         let Ok(entries) = std::fs::read_dir(self.profiles_dir()) else { return };
         for entry in entries.flatten() {

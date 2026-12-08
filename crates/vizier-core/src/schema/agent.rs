@@ -207,10 +207,6 @@ pub struct AgentToolsConfig {
     pub read_image: ToolConfig<ReadImageToolSettings>,
     #[serde(default)]
     pub image_gen: ToolConfig<ImageGenToolSettings>,
-    /// The desktop app's browser. The engine only stores the switch: the desktop WebUI reads it
-    /// to decide whether to declare the browser tools for this agent.
-    #[serde(default)]
-    pub browser: ToolConfig<()>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
@@ -721,17 +717,5 @@ mod media_provider_tests {
             serde_json::from_str::<ImageGenProvider>(r#""bedrock""#).unwrap(),
             ImageGenProvider::Bedrock
         );
-    }
-}
-
-#[cfg(test)]
-mod tool_switch_tests {
-    use super::*;
-
-    #[test]
-    fn an_agent_saved_before_the_browser_has_it_off() {
-        let tools: AgentToolsConfig = serde_json::from_value(serde_json::json!({ "timeout": "30m" }))
-            .expect("an older row still loads");
-        assert!(!tools.browser.enabled);
     }
 }

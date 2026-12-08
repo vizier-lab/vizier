@@ -30,6 +30,7 @@ use crate::{
     config::VizierConfig,
     dependencies::VizierDependencies,
     error::VizierError,
+    integrations::kind::IntegrationKind,
     scheduler::VizierScheduler,
     schema::AgentHealthStatus,
     server_role::{ServerRole, ServerRoleSet},
@@ -73,6 +74,8 @@ pub struct RuntimeOptions {
     /// it; the server never does. It is ignored without the `subapp` feature, and with it the
     /// storage backend must be SQLite.
     pub apps: bool,
+    /// Integration kinds only this host has, listed and installed like the built-in ones.
+    pub addons: Vec<Arc<dyn IntegrationKind>>,
 }
 
 
@@ -86,6 +89,7 @@ impl std::fmt::Debug for RuntimeOptions {
                 &self.gate.as_ref().map_or("always-yes", |_| "from the host"),
             )
             .field("apps", &self.apps)
+            .field("addons", &self.addons.iter().map(|kind| kind.id()).collect::<Vec<_>>())
             .finish()
     }
 }
@@ -169,6 +173,7 @@ impl VizierRuntime {
             roles,
             gate,
             apps,
+            addons,
         } = options;
         if config.workspace.trim().is_empty() {
             return Err(VizierError(
@@ -183,7 +188,7 @@ impl VizierRuntime {
         let _ = apps;
         let lock = WorkspaceLock::acquire(Path::new(&config.workspace))?;
         #[allow(unused_mut)]
-        let mut deps = VizierDependencies::new(config).await.map_err(err)?;
+        let mut deps = VizierDependencies::with_kinds(config, addons).await.map_err(err)?;
         // The apps service exists only when the host asked for it, and everything that offers an
         // app surface looks for it.
         #[cfg(feature = "subapp")]

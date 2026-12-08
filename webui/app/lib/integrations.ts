@@ -81,6 +81,13 @@ export const ADDON_TOOLS: Record<string, { name: string; description: string }[]
         { name: 'http_client', description: 'Call an HTTP API with any method.' },
     ],
     shell: [{ name: 'shell_exec', description: 'Run a command, starting in the home directory.' }],
+    web_browser: [
+        { name: 'browser_open', description: 'Open a web address.' },
+        { name: 'browser_read', description: 'Read the page and what can be acted on.' },
+        { name: 'browser_act', description: 'Click, type, select, press a key or scroll.' },
+        { name: 'browser_screenshot', description: 'Take a picture of the page.' },
+        { name: 'browser_ask_person', description: 'Ask you to take over, for a sign-in or a human check.' },
+    ],
     office: [
         { name: 'office_docx_read_as_md', description: 'Read a Word document as Markdown.' },
         { name: 'office_xlsx_read_as_cells', description: 'Read an Excel workbook as typed cells.' },
