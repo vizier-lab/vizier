@@ -15,7 +15,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { Presence } from '@vizier/design'
-import type { ChatMessage, SessionFileRecord, Turn } from '../../api/frames'
+import type { ChatMessage, Turn } from '../../api/frames'
 import type { TopicState } from '../../lib/frames'
 import {
     isBackgroundReport,
@@ -44,15 +44,10 @@ import { Markdown } from '../shared/Markdown'
 import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
 import { DeliveryRow, Trail, WorkerUpdateRow } from './Trail'
-import { FileStrip, type StripFile } from '../shared/FileStrip'
-import { filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
 import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark } from '../../lib/prompts'
-
-/** A file the agent saved, as a card. */
-const savedFile = (f: SessionFileRecord): StripFile => ({ key: f.id, name: f.filename, size: f.size, mimeType: f.mime_type, path: `/files/${f.file_id}` })
 
 type Props = {
     /** A live voice call is running here: its newest spoken reply draws as a waiting player. */
@@ -140,8 +135,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     // The apps' names, for the mark on a message an app's page sent.
     const apps = useApps((s) => s.apps)
     const turns = useMemo(() => orderTurnsBySent(groupHistory(entries)), [entries])
-    // What the agent saved while it worked, shown under the stretch of work that saved it.
-    const saved = useMemo(() => filesByTrail(turns, state.files), [turns, state.files])
     const prices = usePrices()
 
     // Entity wiki links on the page: the store's index answers what it can, one
@@ -377,7 +370,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 )
             }
             const open = live && i === turn.blocks.length - 1
-            const made = saved.get(trailKey(block.events) ?? '')
             return (
                 // Kept when it stops being the open one, so a trail opened while it ran stays open.
                 <div key={block.events[0]?.id ?? i} className="flex flex-col gap-8">
@@ -392,7 +384,6 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     agentId={agent.id}
                     waiting={i === lastTrail && isWaiting(turn.clientCalls.filter((c) => c.category === 'browser'))}
                 />
-                {made && <FileStrip files={made.map(savedFile)} />}
                 {under?.get(i)}
                 </div>
             )

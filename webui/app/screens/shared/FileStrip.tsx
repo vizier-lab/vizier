@@ -101,7 +101,7 @@ function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: ()
 }
 
 /**
- * Files as one row of cards: what a person sent, what the agent attached or saved while it worked.
+ * Files as one row of cards: what a person sent, or what the agent attached.
  * A card the preview can show opens there; any other downloads.
  */
 export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?: boolean }) {
