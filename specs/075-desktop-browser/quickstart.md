@@ -57,7 +57,7 @@ Serve the test site from the repository (`app/src-tauri/tests/browser-site/`: a 
 | D1 | `browser_open` `signin.html`, then `browser_act` type into the password field | `refused: password fields are typed by the person…` (FR-014, SC-006) |
 | D2 | `browser_ask_person(reason='Sign in to see member fares', need='sign_in')` | The turn ends. The card is "Needs you" with the reason. The trail line reads "waiting for you", without shimmer (FR-029). |
 | D3 | Press **Take over** | The browser window appears in under 2 s with the sign-in page; the card shows "You are driving" (SC-004) |
-| D4 | Type any user and password in the window, submit, press **Hand back** | The window hides. A new turn starts with a `client_event` "Handed the browser back" carrying the signed-in page (FR-028). |
+| D4 | Type any user and password in the window, submit, press **Hand back** | The window hides. A new turn starts with a `client_event` "I’m done with the browser. It’s yours again, carry on." carrying the signed-in page (FR-028). |
 | D5 | In a new conversation with the same agent, `browser_open` `signin.html` | The page shows signed in (FR-019) |
 | D6 | Restart the app; repeat D5 | Still signed in (SC-009) |
 | D7 | Agent settings → **Forget sign-ins**; repeat D5 | Signed out (FR-019a) |

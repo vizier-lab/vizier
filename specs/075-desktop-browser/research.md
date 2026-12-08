@@ -136,7 +136,7 @@ Browsers close when the app quits.
 **Decision**:
 - **Asking:** `browser_ask_person` is declared `ends_turn`. Its handler saves call state `{ "handoff": "waiting", reason, need }` through the existing `client_call_state`, which is persisted and broadcast.
 - **Take over:** the app shows the browser's window and focuses it. The WebUI saves `driving`. If a turn is running, the WebUI sends the existing stop for that conversation (FR-027).
-- **Hand back:** the app hides the window. The WebUI saves `handed_back` and sends a `client_event` (`source_call_id` = the ask call): "Handed the browser back", with `{ url, title }` as data. That starts the agent's next turn without a message from the person (FR-028).
+- **Hand back:** the app hides the window. The WebUI saves `handed_back` and sends a `client_event` (`source_call_id` = the ask call): "I’m done with the browser. It’s yours again, carry on.", with `{ url, title }` as data. That starts the agent's next turn without a message from the person (FR-028).
 - **Decline:** the same, with `declined`.
 - **A message while driving:** the person writing a message hides the window and saves `handed_back` before the message is sent.
 - **Wording:** the trail's waiting state reads the latest ask call's state (FR-029).

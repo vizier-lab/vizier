@@ -5,8 +5,9 @@ import { transport, type BrowserKey, type BrowserState } from '../../api/transpo
 import type { Ask, Handoff } from './cards'
 import { liveBrowser, patchBrowser } from './live'
 
-export const HANDED_BACK = 'Handed the browser back'
-export const DECLINED = 'Declined to take over'
+// The agent reads these as the person's own words, so each says who has the browser now.
+export const HANDED_BACK = 'I’m done with the browser. It’s yours again, carry on.'
+export const DECLINED = 'I won’t take over the browser. Carry on without that step.'
 
 /** What the flows need of the conversation: the call they answer and how to speak to the agent. */
 export type HandoffContext = {

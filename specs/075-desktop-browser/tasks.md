@@ -195,8 +195,8 @@ description: "Task list for the desktop browser"
 - [X] T044 [US2] Implement `browser_ask_person` in `webui/app/lib/clientTools/browser.ts`: `ends_turn`. Its `handle` saves the call state `{ handoff: "waiting", reason, need, at }` and returns `{ status: "waiting" }`.
 - [X] T045 [US2] Implement the hand-off flow in `webui/app/lib/browser/handoff.ts`:
   - **Take over:** save `driving`; if the conversation's turn is running, send the existing stop.
-  - **Hand back:** hide the window; save `handed_back`; send a `client_event` "Handed the browser back" with `{ url, title }` and `source_call_id` = the ask call.
-  - **Decline:** save `declined`; send a `client_event` "Declined to take over".
+  - **Hand back:** hide the window; save `handed_back`; send a `client_event` "I’m done with the browser. It’s yours again, carry on." with `{ url, title }` and `source_call_id` = the ask call.
+  - **Decline:** save `declined`; send a `client_event` "I won’t take over the browser. Carry on without that step.".
   - **A message while driving:** hand back before the message is sent (`webui/app/stores/turns.ts` or wherever chat messages are sent).
 - [X] T046 [P] [US2] Add the Needs you and You are driving states to `design/src/components/BrowserCard/` (scrim, reason sentence, Take over / Decline, the Hand back bar), with stories, from the approved mockup
 - [X] T047 [US2] Wire the states into the card's `render` in `webui/app/lib/clientTools/browser.ts`
