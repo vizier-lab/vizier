@@ -22,7 +22,7 @@ Clarified on 2026-12-07:
 
 Revised on 2026-12-08, after trying it:
 - The per-agent switch is replaced by a **Web browser addon**, listed only by the desktop app. This changes the description above: it is still part of the app, with nothing to install, but each agent adds it like any other addon.
-- On Windows, take over shows the real browser **inside the app**, in a panel over the conversation, instead of opening a separate window. Hiding the panel keeps the person in control.
+- Take over stays the browser's **own window on every platform**. Showing it inside the app was tried and removed, since only Windows could do it. The card's choppy picture while the agent drives is left for later (`research.md` R16).
 
 ## Context
 
@@ -193,7 +193,7 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
   - the state;
   - the number of tabs, when more than one;
   - controls to see the page larger, open the window (take over) and close the browser.
-- **FR-027**: Take over MUST show the agent's current page in the real browser, in which the person clicks and types normally: inside the app on Windows, in a window of its own elsewhere. Hiding the in-app panel MUST NOT hand the browser back. Pressing Take over while the agent works MUST interrupt its turn.
+- **FR-027**: Take over MUST open a window showing the agent's current page, in which the person clicks and types normally. Pressing Take over while the agent works MUST interrupt its turn.
 - **FR-028**: Hand back MUST return control to the agent and continue its work without the person writing a message. A message written while the person drives MUST also return control.
 - **FR-029**: While the agent waits for the person, the trail line MUST read as waiting, not working, and MUST NOT shimmer.
 - **FR-030**: Once a browser closes, its card MUST become the closed line: a thumbnail of the last page, the number of pages visited and the time of the last one. Opened, it shows one card per page visited, with its title, address and a picture of it. The pictures MUST be conversation files, so they survive a reload and are removed with the conversation or when the person clears its files.

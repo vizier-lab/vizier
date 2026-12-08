@@ -270,12 +270,10 @@ Replaces the agent switch of T013, T014, T037 and T049.
 - [X] T066 Offer the tools by the addon; Forget sign-ins in its settings; Remove forgets them
 - [X] T067 Sweep the sign-ins of agents without the addon, and check it all in the desktop app
 
-## Revision (2026-12-08): take over inside the app
+## Revision (2026-12-08): taking over
 
-- [X] T068 Offer take over by clicking the picture (`BrowserCard`)
-- [X] T069 Dock the browser window into the app on Windows, in `app/src-tauri/src/browser/dock.rs`
-- [X] T070 `BrowserPanel` in `design/`, shown from the card; **Show browser** when it is hidden
-- [X] T071 Check it in the desktop app: move, resize, minimize, dropdown, new tab, reload, hand back
+- [X] T068 Offer take over by clicking the picture, and a close icon on the card (`BrowserCard`)
+- [X] T069 Try showing the browser inside the app, then remove it: one behaviour on every platform (`trials.md` §5, `research.md` R16)
 
 ---
 

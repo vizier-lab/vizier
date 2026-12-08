@@ -137,7 +137,7 @@ Browsers close when the app quits.
 
 **Decision**:
 - **Asking:** `browser_ask_person` is declared `ends_turn`. Its handler saves call state `{ "handoff": "waiting", reason, need }` through the existing `client_call_state`, which is persisted and broadcast.
-- **Take over:** on Windows the window is docked into a panel inside the app (`trials.md` §5); elsewhere the app shows the window and focuses it. The WebUI saves `driving`. If a turn is running, the WebUI sends the existing stop for that conversation (FR-027).
+- **Take over:** the app shows the browser's window and focuses it. The WebUI saves `driving`. If a turn is running, the WebUI sends the existing stop for that conversation (FR-027).
 - **Hand back:** the app hides the window. The WebUI saves `handed_back` and sends a `client_event` (`source_call_id` = the ask call): "I’m done with the browser. It’s yours again, carry on.", with `{ url, title }` as data. That starts the agent's next turn without a message from the person (FR-028).
 - **Decline:** the same, with `declined`.
 - **A message while driving:** the person writing a message hides the window and saves `handed_back` before the message is sent.
@@ -187,3 +187,17 @@ Browsers close when the app quits.
   - Without it, the only check is the manual quickstart in the desktop app.
 - **App:** the browser manager's pure parts (LRU cap, idle timer, URL refusals) are unit-tested in the app crate.
 - **Webview:** behavior that needs a real webview is checked by `quickstart.md` in the desktop app. A Tauri test binary would need the Common Controls manifest on Windows (`trials.md`, build note).
+
+## R16. Open: a smoother card while the agent drives
+
+**Today** (2026-12-08): the card is fed pictures of the page, taken at most every 150 ms (`live.rs`). It looks choppy while the agent works; the window the person drives does not. **Decision:** leave it for a later change. A fix has to behave the same on Windows, macOS and Linux.
+
+What was looked at:
+
+| Way | Reach | Notes |
+|---|---|---|
+| Lay the window itself inside the app (`SetParent`) | Windows | Built for take over, then removed (`trials.md` §5) |
+| Have the system draw the window into the app (DWM thumbnail) | Windows | Live and it takes no input; drawn over everything, so covered parts must be cut out |
+| The page's webview inside the main window (Tauri `unstable` child webviews) | Windows, macOS | Tauri puts them in a `GtkBox` on Linux, which ignores their position. They draw over the app, and pages inside the main window need the capability narrowed to the main webview |
+| Chromium's screencast over DevTools | Windows (WebView2) | Not tried |
+| Tauri's Chromium (CEF) runtime | All three | Tauri 3 alpha; its docs say Windows runs unsandboxed, which a browser for arbitrary sites cannot accept |

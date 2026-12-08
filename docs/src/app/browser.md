@@ -18,10 +18,8 @@ Pictures and downloads are ordinary conversation files. They stay until you clea
 
 The agent never types passwords and does not solve "prove you are human" checks. When it meets one, the card says what it needs.
 
-- **Take over** puts the real browser in your hands. Sign in or do what is needed there.
-- **Hand back** returns the browser to the agent, which carries on. Sending a message does the same.
-
-On Windows the browser opens in a panel inside Vizier. Closing the panel keeps you in control: **Show browser** on the card opens it again. On macOS and Linux it opens in a window of its own, and closing that window hands the browser back.
+- **Take over** opens the real browser window. Sign in or do what is needed there.
+- **Hand back** returns the browser to the agent, which carries on. Sending a message, or closing the window, does the same.
 - **Skip this** tells the agent to do without.
 
 You can also take over while the agent is working; that stops its turn.

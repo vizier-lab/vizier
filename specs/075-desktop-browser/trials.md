@@ -87,7 +87,7 @@ Question: can take over show the agent's real browser inside a panel of the app 
 
 **Reading:** both work. Child is the better choice: Windows moves it with the app, while owned has to chase the app's events and may trail behind during a drag. Either way the window keeps its own label, so it gets none of the app's capability (unlike Tauri's child webviews).
 
-**Built as child**, and checked in the app: a dropdown opens in the right place after the app has moved (the webview is told with `NotifyParentWindowPositionChanged`), and a tab the page opens takes the old one's place. Tauri's `show` resets the window style, so `WS_CHILD` is set again after it; the throwaway app had not looked.
+**Removed the same day:** only Windows can do it, and one behaviour on every platform was preferred, so take over shows the window itself again. What was learned while it was built as child: a dropdown opens in the right place after the app has moved (the webview is told with `NotifyParentWindowPositionChanged`), and a tab the page opens takes the old one's place. Tauri's `show` resets the window style, so `WS_CHILD` is set again after it; the throwaway app had not looked.
 
 **Not checked:** dragging by hand, autofill popups, other display scales, macOS and Linux. The app's own menus and toasts cannot be drawn over the panel.
 
