@@ -274,6 +274,8 @@ Replaces the agent switch of T013, T014, T037 and T049.
 
 - [X] T068 Offer take over by clicking the picture, and a close icon on the card (`BrowserCard`)
 - [X] T069 Try showing the browser inside the app, then remove it: one behaviour on every platform (`trials.md` §5, `research.md` R16)
+- [X] T070 Drop the card's bigger view; take over is a hand icon, over a blurred picture on hover
+- [X] T071 Mute and unmute, in `app/src-tauri/src/browser/sound.rs` (FR-029a)
 
 ---
 

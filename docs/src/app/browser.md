@@ -10,7 +10,7 @@ Open the agent's **Addons**, and add **Web browser**. Each agent has it or not, 
 
 ## Watching
 
-While the agent browses, a card under its activity line shows the page as it changes, where it clicked or typed, and what it is doing. You can open a bigger view, take over by clicking the picture, or close the browser. When the browser closes, the card becomes a list of the pages it visited, with a picture of each.
+While the agent browses, a card under its activity line shows the page as it changes, where it clicked or typed, and what it is doing. You can take over by clicking the picture, or close the browser. The browser is silent while the agent uses it; the speaker button on the card turns the sound on. When you take over, you hear it. When the browser closes, the card becomes a list of the pages it visited, with a picture of each.
 
 Pictures and downloads are ordinary conversation files. They stay until you clear the conversation's files or delete the conversation.
 

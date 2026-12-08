@@ -192,10 +192,11 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
   - the page's address, with the site emphasized and the rest quieter;
   - the state;
   - the number of tabs, when more than one;
-  - controls to see the page larger, open the window (take over) and close the browser.
+  - controls to open the window (take over) and close the browser.
 - **FR-027**: Take over MUST open a window showing the agent's current page, in which the person clicks and types normally. Pressing Take over while the agent works MUST interrupt its turn.
 - **FR-028**: Hand back MUST return control to the agent and continue its work without the person writing a message. A message written while the person drives MUST also return control.
 - **FR-029**: While the agent waits for the person, the trail line MUST read as waiting, not working, and MUST NOT shimmer.
+- **FR-029a**: A browser MUST be silent while the agent has it and heard while the person drives it. The card MUST let the person turn the sound on or off, in either case, and their choice MUST be kept for that case.
 - **FR-030**: Once a browser closes, its card MUST become the closed line: a thumbnail of the last page, the number of pages visited and the time of the last one. Opened, it shows one card per page visited, with its title, address and a picture of it. The pictures MUST be conversation files, so they survive a reload and are removed with the conversation or when the person clears its files.
 - **FR-031**: The card MUST follow the WebUI's design rules: built in the design library with a story before use in the WebUI, in both themes, with a visible close on any larger view, and closing on Escape and on an outside press.
 - **FR-032**: Only people who can see the conversation MUST see its browser card. Outside the desktop app's window, the card shows only what was recorded (FR-030).
@@ -240,7 +241,7 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
 - **Each operating system's own web view** is the engine on that platform. It is good enough for reading and acting on most sites; some sites that accept only real input will need the person (Story 2). Driving the page through one browser's debugging protocol may be used where available as an improvement, never as a requirement (FR-013).
 - **The addon is the only control** (FR-002), in line with the agent's other addons. There is no new permission in roles or shares: who may add or remove it follows who may change the agent's integrations today.
 - **Not in this version**:
-  - a larger live view beyond what FR-026 opens (designed later);
+  - a larger view of the page: take over shows the real one;
   - the agent uploading files to a site (the person takes over);
   - per-step pictures inside the activity trail;
   - recording video;

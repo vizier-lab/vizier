@@ -11,8 +11,9 @@ All commands are refused unless they come from the `main` window. The invoke gua
 | `browser_call` | `{ agentId, topicId, tool, args }` | `{ ok: <result> }` or `{ error: "<code>: <message>" }`. `tool` is one of the nine in `browser-tools.md`, without the category. A result that carries a picture or a finished download also carries `blobs: [{ name, mime, base64, see }]` for the WebUI to upload (`client-tool-files.md`). |
 | `browser_watch` | `{ agentId, topicId, frames: Channel }` | `{ watching: bool, watch: number or null }`: `watching` is false if this conversation has no open browser. Frames arrive on the channel until `browser_unwatch` names the watch, another watch replaces it, or the browser closes. |
 | `browser_unwatch` | `{ agentId, topicId, watch }` | — |
-| `browser_status` | `{ agentId, topicId }` | `{ open, state, page, tabs }`, or `{ open: false }` |
+| `browser_status` | `{ agentId, topicId }` | `{ open, state, page, tabs, muted }`, or `{ open: false }` |
 | `browser_take_over` | `{ agentId, topicId }` | `{ shown: true }`: shows and focuses the current tab's window |
+| `browser_mute` | `{ agentId, topicId, muted }` | — : mutes or unmutes every tab, for whoever has the browser now |
 | `browser_hand_back` | `{ agentId, topicId }` | `{ page }`: hides the window |
 | `browser_close` | `{ agentId, topicId }` | — |
 | `browser_forget_signins` | `{ agentId }` | `{ closed: <count> }`: closes the agent's browsers, deletes its profile folder (FR-019a) |
@@ -22,7 +23,7 @@ All commands are refused unless they come from the `main` window. The invoke gua
 ```json
 { "kind": "frame", "jpeg": "<base64>", "w": 1000, "h": 640, "at": "2026-12-07T14:06:12.120+07:00" }
 { "kind": "action", "call_id": "6f1c…", "action": "type", "target": { "x": 412, "y": 118, "w": 196, "h": 34 } }
-{ "kind": "state", "state": "working" | "waiting" | "driving" | "idle" | "closed", "page": { "url": "…", "title": "…", "tab": "t1" }, "tabs": 2 }
+{ "kind": "state", "state": "working" | "waiting" | "driving" | "idle" | "closed", "page": { "url": "…", "title": "…", "tab": "t1" }, "tabs": 2, "muted": true }
 ```
 
 - `action` frames draw the cursor or highlight on the Working card (FR-025). The WebUI writes the caption itself from the call's arguments (looked up by `call_id`), in the trail's wording.
