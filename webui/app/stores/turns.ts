@@ -13,6 +13,7 @@ import { forwardLiveVoiceFrame } from '../lib/liveVoice/control'
 import { classifyFrame, type ChatMessage, type ModelOverride, type QuestionAnswerPayload, type VizierAttachment, type VizierRequestContent } from '../api/frames'
 import { emptyTopic, reduce, type Action, type QueuedMessage, type TopicState } from '../lib/frames'
 import { modelOverridePayload } from '../lib/modelOverride'
+import { releaseForMessage } from '../lib/browser/handoff'
 import { handleClientCall } from '../lib/clientTools'
 import { playNotify } from '../lib/sound'
 import { topicKey, useConnection } from './connection'
@@ -329,6 +330,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
         },
 
         send: (agentId, topicId, text, attachments, spoken, modelOverride, queue) => {
+            releaseForMessage({ agentId, topicId })
             const id = String(nextId++)
             // Sent whether or not a turn is running: the agent queues it the same way, and a
             // message held in this tab is gone the moment the page is left. The wait is drawn
@@ -340,6 +342,7 @@ export const useTurns = create<TurnStore>()((set, get) => {
 
         sendAudio: (agentId, topicId, attachment, modelOverride) => {
             // A recording is a message like any other: it goes now, and waits its turn at the agent.
+            releaseForMessage({ agentId, topicId })
             const frame = { ...request({ audio_chat: [attachment, null] } as never, undefined, undefined, modelOverride), expect_audio_reply: true }
             if (useConnection.getState().send(agentId, topicId, frame)) {
                 dispatch(agentId, topicId, {

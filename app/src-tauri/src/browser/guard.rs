@@ -1,0 +1,70 @@
+//! What a page in an agent's browser must not reach: the app itself.
+
+use url::Url;
+
+/// Agent browser windows are labelled `browser-<n>`. No capability lists them, and the app
+/// refuses their commands and its own URL schemes.
+pub const WINDOW_PREFIX: &str = "browser-";
+
+pub fn is_agent_window(label: &str) -> bool {
+    label.starts_with(WINDOW_PREFIX)
+}
+
+/// The app's own schemes. Windows serves each as `http(s)://<scheme>.localhost`.
+const APP_SCHEMES: [&str; 5] = ["tauri", "ipc", "asset", "vizier-asset", "vizier-app"];
+
+/// Whether an agent's page may load `url`. Other local addresses stay reachable.
+pub fn may_navigate(url: &Url) -> bool {
+    match url.scheme() {
+        "http" | "https" => !url.host_str().is_some_and(|host| {
+            let host = host.trim_end_matches('.').to_ascii_lowercase();
+            APP_SCHEMES
+                .iter()
+                .any(|scheme| host.strip_suffix(".localhost").is_some_and(|name| name == *scheme))
+        }),
+        "about" | "data" | "blob" => true,
+        // Anything else would open another program or read a file.
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn allowed(url: &str) -> bool {
+        may_navigate(&Url::parse(url).unwrap())
+    }
+
+    #[test]
+    fn web_and_local_pages_load() {
+        for url in [
+            "https://example.com/a",
+            "http://localhost:4790/form.html",
+            "http://app.localhost:3000/",
+            "http://192.168.1.2/",
+            "about:blank",
+        ] {
+            assert!(allowed(url), "{url}");
+        }
+    }
+
+    #[test]
+    fn the_app_and_other_programs_do_not() {
+        for url in [
+            "tauri://localhost/",
+            "http://tauri.localhost/",
+            "https://TAURI.localhost./",
+            "ipc://localhost/browser_call",
+            "http://ipc.localhost/x",
+            "vizier-asset://localhost/api/v1/files/x",
+            "http://vizier-asset.localhost/api/v1/files/x",
+            "vizier-app://localhost/",
+            "asset://localhost/x",
+            "file:///etc/passwd",
+            "mailto:someone@example.com",
+        ] {
+            assert!(!allowed(url), "{url}");
+        }
+    }
+}

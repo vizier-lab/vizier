@@ -59,7 +59,46 @@ export type UpdateInfo = { available: boolean; version?: string; notes?: string 
 /** Where an update install has got to. `total` is absent when the server sends no size. */
 export type UpdateProgress = { stage: 'downloading'; downloaded: number; total?: number | null } | { stage: 'installing' } | { stage: 'restarting' }
 
+/** A browser belongs to one conversation of one agent. */
+export type BrowserKey = { agentId: string; topicId: string }
+
+export type BrowserPage = { url: string; title: string; tab: string }
+
+/** A picture or download a browser result carries, to be uploaded into the conversation. */
+export type BrowserBlob = { name: string; mime: string; base64: string; see: boolean }
+
+/** `error` is `code: message`, for the agent to read. */
+export type BrowserAnswer = { ok?: Record<string, unknown>; blobs?: BrowserBlob[]; error?: string }
+
+export type BrowserState = 'working' | 'waiting' | 'driving' | 'idle' | 'closed'
+
+/** Where an action happened, in CSS pixels of the page. */
+export type BrowserTarget = { x: number; y: number; w: number; h: number }
+
+export type BrowserFrame =
+    | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string }
+    | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
+    | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
+
+export type BrowserStatus = { open: boolean; state?: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
+
+/** The agent's browser, which only the desktop app has. */
+export interface DesktopBrowser {
+    call(key: BrowserKey, tool: string, args: Record<string, unknown>, callId: string): Promise<BrowserAnswer>
+    status(key: BrowserKey): Promise<BrowserStatus>
+    /** Frames of an open browser until `stop`; `watching` is false when there is none. */
+    watch(key: BrowserKey, onFrame: (frame: BrowserFrame) => void): Promise<{ watching: boolean; stop(): void }>
+    takeOver(key: BrowserKey): Promise<void>
+    /** The sound of the browser, for whoever has it now. */
+    mute(key: BrowserKey, muted: boolean): Promise<void>
+    /** Also how a request to take over is declined. */
+    handBack(key: BrowserKey): Promise<{ page: BrowserPage | null }>
+    close(key: BrowserKey): Promise<void>
+    forgetSignins(agentId: string): Promise<{ closed: number }>
+}
+
 export interface DesktopShell {
+    browser: DesktopBrowser
     state(): Promise<DesktopState>
     onState(fn: (s: DesktopState) => void): Promise<() => void>
     onNavigate(fn: (href: string) => void): Promise<() => void>

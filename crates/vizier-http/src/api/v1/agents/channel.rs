@@ -15,7 +15,7 @@ use tokio::sync::mpsc;
 
 use vizier_core::{
     agents::client::{
-        ClientAnswer, ClientConnection, declare, deliver_deferred,
+        ClientAnswer, ClientConnection, declare, deliver_deferred, files::check_files,
     },
     channels::reactions::{self, ApplyOutcome, ReactionChange, ReactionKind, ReactionTarget},
     schema::{
@@ -532,7 +532,9 @@ async fn is_client_call_in(
 }
 
 /// A `client_tool_result` (protocol §4): `Err` is the `client_error` frame to send back.
-pub(crate) fn client_tool_result(
+pub(crate) async fn client_tool_result(
+    deps: &vizier_core::dependencies::VizierDependencies,
+    session: &VizierSession,
     connection: &ClientConnection,
     payload: &serde_json::Value,
 ) -> Result<(), serde_json::Value> {
@@ -551,7 +553,14 @@ pub(crate) fn client_tool_result(
                 format!("the result is larger than {MAX_RESULT_BYTES} bytes"),
             ));
         }
-        ClientAnswer::Ok(ok.clone())
+        // Refused files leave the call pending, as a result that is too large does.
+        let files = check_files(&deps.file_manager, &deps.storage, session, payload.get("files"))
+            .await
+            .map_err(|message| client_error("invalid_file", Some(call_id), message))?;
+        ClientAnswer::Ok {
+            result: ok.clone(),
+            files,
+        }
     } else if let Some(error) = payload.get("error") {
         ClientAnswer::Err(match error {
             serde_json::Value::String(message) => message.clone(),

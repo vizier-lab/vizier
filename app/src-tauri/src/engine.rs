@@ -8,16 +8,21 @@ use std::{
 use serde::Serialize;
 use tokio::{sync::{Mutex, broadcast}, task::JoinHandle};
 use vizier_core::{
+    storage::integration::IntegrationStorage,
     config::{
         VizierConfig,
         storage::{ObjectsConfig, StorageConfig},
     },
     runtime::{RuntimeEvent, RuntimeOptions, VizierRuntime},
-    storage::user::{AVAILABLE_PERMISSIONS, UserStorage},
+    storage::{
+        agent::AgentStorage,
+        user::{AVAILABLE_PERMISSIONS, UserStorage},
+    },
 };
 use vizier_http::embedded::Dispatcher;
 
 use crate::{
+    browser::addon::{self, WebBrowserKind},
     settings::{DesktopSettings, WebAccess},
     web_access::{self, WebAccessHandle, WebAccessStatus},
 };
@@ -202,6 +207,8 @@ impl Engine {
         let runtime = match VizierRuntime::start(RuntimeOptions {
             config,
             apps: true,
+            // The browser is this app's, so only here is it listed as an addon.
+            addons: vec![Arc::new(WebBrowserKind)],
             ..Default::default()
         })
         .await
@@ -384,6 +391,26 @@ impl Engine {
     #[doc(hidden)]
     pub async fn owner_id(&self) -> Option<String> {
         self.inner.running.lock().await.owner.clone()
+    }
+
+    /// The ids of the engine's agents, or `None` while it is not serving.
+    pub async fn agent_ids(&self) -> Option<Vec<String>> {
+        if !self.state().is_serving() {
+            return None;
+        }
+        let storage = self.inner.running.lock().await.runtime.as_ref()?.deps().storage.clone();
+        let agents = storage.list_agents().await.ok()?;
+        Some(agents.into_iter().map(|(id, _)| id).collect())
+    }
+
+    /// The agents that have the Web browser addon, switched on or off.
+    pub async fn browser_agent_ids(&self) -> Option<Vec<String>> {
+        if !self.state().is_serving() {
+            return None;
+        }
+        let storage = self.inner.running.lock().await.runtime.as_ref()?.deps().storage.clone();
+        let integrations = storage.list_integrations().await.ok()?;
+        Some(integrations.into_iter().filter(|i| i.kind == addon::ID).flat_map(|i| i.agents).collect())
     }
 
     /// The running engine's storage, for tests that need to set up an older workspace's state.

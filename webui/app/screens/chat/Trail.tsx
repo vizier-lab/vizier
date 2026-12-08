@@ -302,6 +302,8 @@ type Props = {
      * waiting rather than failed.
      */
     turnRunning?: boolean
+    /** The agent stopped to wait for the person, so the line says so and stands still. */
+    waiting?: boolean
 }
 
 /** Glyphs shown on the line before the rest are counted. */
@@ -310,7 +312,8 @@ const LINE_TOOLS = 3
 /** The agent's working: live while it runs, folding to a summary row when it answers. */
 export function Trail({
     trail,
-    live,
+    live: running,
+    waiting,
     durationMs,
     failed,
     aborted,
@@ -320,6 +323,7 @@ export function Trail({
 }: Props) {
     const [all, setAll] = useState(false)
     const tools = useToolContext(agentId)
+    const live = running && !waiting
     // The line says what the agent is doing: the intent of its newest script, or, before it has
     // stated one, an idle word that changes while the turn works.
     const word = useThinkingWord(live)
@@ -328,7 +332,9 @@ export function Trail({
     const hidden = !all && trail.length > VISIBLE ? trail.length - VISIBLE : 0
     const shown = hidden ? trail.slice(hidden) : trail
     // The words after the agent's name: "used its memory and browsed the web".
-    const words = live
+    const words = waiting
+        ? 'is waiting for you'
+        : live
         ? intent ?? `is ${word}`
         : failed
           ? `failed${durationMs != null ? ` after ${duration(durationMs)}` : ''}`

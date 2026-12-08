@@ -15,13 +15,36 @@ use std::{
 
 use tokio::sync::{mpsc, oneshot};
 
+/// A file named on an answer: an upload the adapter has already checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClientFile {
+    pub file_id: String,
+    pub filename: String,
+    pub size: u64,
+    /// Show it to the model in its next step.
+    pub see: bool,
+}
+
 /// How a call ended on the client's side.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ClientAnswer {
-    Ok(serde_json::Value),
+    Ok {
+        result: serde_json::Value,
+        files: Vec<ClientFile>,
+    },
     Err(String),
     /// The connection closed before it answered.
     Disconnected,
+}
+
+impl ClientAnswer {
+    /// A result with no files.
+    pub fn ok(result: serde_json::Value) -> Self {
+        Self::Ok {
+            result,
+            files: vec![],
+        }
+    }
 }
 
 pub struct ClientConnection {
@@ -136,10 +159,10 @@ mod tests {
     async fn an_answer_resolves_the_waiting_call() {
         let (conn, _rx) = ClientConnection::for_tests();
         let waiter = conn.register("c1").unwrap();
-        assert!(conn.answer("c1", ClientAnswer::Ok(serde_json::json!(1))));
-        assert_eq!(waiter.await.unwrap(), ClientAnswer::Ok(serde_json::json!(1)));
+        assert!(conn.answer("c1", ClientAnswer::ok(serde_json::json!(1))));
+        assert_eq!(waiter.await.unwrap(), ClientAnswer::ok(serde_json::json!(1)));
         // Answered once; a second answer is not pending.
-        assert!(!conn.answer("c1", ClientAnswer::Ok(serde_json::json!(2))));
+        assert!(!conn.answer("c1", ClientAnswer::ok(serde_json::json!(2))));
     }
 
     #[test]
@@ -168,6 +191,6 @@ mod tests {
         conn.cancel("c1");
         let frame = rx.recv().await.unwrap();
         assert_eq!(frame["client_tool_cancelled"]["call_id"], "c1");
-        assert!(!conn.answer("c1", ClientAnswer::Ok(serde_json::json!(null))));
+        assert!(!conn.answer("c1", ClientAnswer::ok(serde_json::json!(null))));
     }
 }

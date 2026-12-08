@@ -168,6 +168,35 @@ An answer for a call that is not pending on this connection (unknown, already an
 
 An oversized answer gets `code: "result_too_large"`, and the call stays pending.
 
+### Files on a result
+
+A tool whose answer is a file (a picture, a recording, an export) uploads it first, as a person's attachment is uploaded, and names the upload on the result:
+
+```http
+POST /api/v1/files/upload
+{ "file": "<base64>", "filename": "page-3.png" }
+```
+
+```json
+{ "client_tool_result": {
+    "call_id": "6f1c0d6e-…",
+    "ok": { "title": "3 flights" },
+    "files": [ { "file_id": "9b2e…", "see": true } ]
+} }
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `files` | no | At most 10 entries. Only with `ok`; ignored with `error`. |
+| `files[].file_id` | yes | An upload from the request above. |
+| `files[].see` | no, default `false` | Show an image to the agent in its next step, as an uploaded image is shown. Other types are kept as files only. |
+
+Each file becomes a conversation file sent by the agent, named after the upload (numbered if the name is taken), and the agent is told the names in `session_files_added`. The bytes do not count toward the 1 MB limit on `ok`.
+
+A file is accepted on the same terms as a message attachment: it must be an existing upload, not an artifact, and not already a file of this conversation. Otherwise the answer gets `code: "invalid_file"` and the call stays pending, so you can answer again.
+
+A deferred call (§4a) may name files too: they become conversation files, but the result is still not reported to the agent.
+
 ### Ways a call ends without your answer
 
 | Situation | What the agent's script sees | What the client receives |
@@ -323,6 +352,7 @@ Every refusal goes to the sending connection only. When what was refused is a re
 | `invalid_client_context` | `client_context` has too many notes or a note over 512 bytes (§1a) |
 | `not_pending` | An answer for a call not waiting on this connection (§4) |
 | `result_too_large` | An answer over 1 MB (§4) |
+| `invalid_file` | A result's `files` is malformed, names more than 10, or names something that is not a new upload (§4) |
 | `invalid_client_event` | A client event's `text` is empty or over 4 KB, or its `data` over 64 KB (§5) |
 | `rate_limited` | Too many client events in the conversation (§5), or state saves for a call (§6) |
 | `not_found` | State for a call that is not a client tool call in this conversation (§6) |
@@ -336,6 +366,7 @@ This is version 1. `client_tools_resolved.protocol` carries it. Within version 1
 
 ### Changelog
 
+- Optional `files` on a `client_tool_result`, and the `invalid_file` code (version 1).
 - Optional `request_timestamp` on a `client_error` that refuses a request, and the `not_sent` code when the server could not take the request in (version 1).
 - Optional `client_context` on a request: what the client says it can render, shown to that turn and never stored with it (version 1).
 - Optional `ends_turn` on tool declarations and in `client_tools_resolved` (version 1).

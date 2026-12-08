@@ -803,7 +803,7 @@ impl TopicConnection {
                                 send_frame(error).await;
                             }
                         } else if let Some(payload) = client_frame("client_tool_result") {
-                            if let Err(error) = client_tool_result(&self.connection, payload) {
+                            if let Err(error) = client_tool_result(self.services.deps(), &self.session, &self.connection, payload).await {
                                 send_frame(error).await;
                             }
                         } else if let Some(payload) = client_frame("client_call_state") {
@@ -1538,6 +1538,43 @@ mod tests {
             conversation,
             _dir: dir,
             out_rx,
+        }
+    }
+
+    /// A refused file leaves the call pending; a correct answer afterwards is delivered.
+    #[tokio::test]
+    async fn a_refused_file_leaves_the_client_call_pending() {
+        let socket = socket(officer(live_key()), "files", None).await;
+        let waiter = socket.conn.connection.register("c1").expect("an open connection");
+        let answer = |files: serde_json::Value| {
+            serde_json::json!({ "client_tool_result": { "call_id": "c1", "ok": {}, "files": files } })
+        };
+
+        socket
+            .conn
+            .handle_inbound(answer(serde_json::json!([{ "file_id": "not-an-upload" }])))
+            .await;
+        let refused = socket.out_rx.try_recv().expect("a refusal");
+        assert_eq!(refused["client_error"]["code"], "invalid_file");
+        assert_eq!(refused["client_error"]["call_id"], "c1");
+
+        let upload = socket
+            .conn
+            .services
+            .deps()
+            .file_manager
+            .upload("shot.png", vec![1])
+            .await
+            .unwrap();
+        socket
+            .conn
+            .handle_inbound(answer(serde_json::json!([{ "file_id": upload.id }])))
+            .await;
+        match waiter.await.expect("answered") {
+            vizier_core::agents::client::ClientAnswer::Ok { files, .. } => {
+                assert_eq!(files[0].filename, "shot.png");
+            }
+            other => panic!("{other:?}"),
         }
     }
 

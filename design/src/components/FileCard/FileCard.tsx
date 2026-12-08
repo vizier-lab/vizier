@@ -24,6 +24,8 @@ export type FileCardProps = {
   action: "open" | "download";
   /** The file can't be reached. */
   failed?: boolean;
+  /** The name is a title, not a file name (a web page): no type is read from it. */
+  untyped?: boolean;
   onOpen?: () => void;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
@@ -65,7 +67,7 @@ function Preview({ name, preview, loading }: Pick<FileCardProps, "name" | "previ
 }
 
 /** A file on a message or under the trail (D68): what it looks like, its name, type and size. */
-export function FileCard({ name, size, preview, loading, action, failed, onOpen, className, ...rest }: FileCardProps) {
+export function FileCard({ name, size, preview, loading, action, failed, untyped, onOpen, className, ...rest }: FileCardProps) {
   const onSurface = useContext(FileCardOnSurface);
   const named = !preview && !loading && !failed;
   return (
@@ -97,7 +99,7 @@ export function FileCard({ name, size, preview, loading, action, failed, onOpen,
       <span className="flex min-w-0 flex-col px-8 py-6">
         {!named && <span className="truncate type-small text-fg">{name}</span>}
         <span className={cx("flex items-center gap-4 type-mono-xs", failed ? "text-failed-text" : "text-faint")}>
-          <span className="min-w-0 truncate">{failed ? "couldn't load" : [fileExtension(name), size].filter(Boolean).join(" · ")}</span>
+          <span className="min-w-0 truncate">{failed ? "couldn't load" : [!untyped && fileExtension(name), size].filter(Boolean).join(" · ")}</span>
           {action === "download" && !failed && <Icon name="download" size={11} className="ml-auto shrink-0" />}
         </span>
       </span>

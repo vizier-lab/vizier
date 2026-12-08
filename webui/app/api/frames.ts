@@ -543,6 +543,8 @@ export interface ClientCallView {
   outcome?: ClientCallOutcome
   state?: unknown
   live: boolean
+  /** When the call was made. */
+  at?: string
 }
 
 export interface ClientToolCallFrame {

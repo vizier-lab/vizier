@@ -34,6 +34,7 @@ import {
 import { parseDelivery } from '../../lib/detached'
 import { splitDelivery } from '../../lib/subagents'
 import { Focus } from '../../lib/motion'
+import { isWaiting } from '../../lib/browser/cards'
 import { usePrices } from '../../lib/prices'
 import { blockDurationMs, groupHistory, lastBlockOf, orderTurnsBySent, outcomeDurationMs } from '../../lib/trail'
 import { shownSender } from '../../lib/connect'
@@ -84,6 +85,8 @@ type Props = {
     error?: ReactNode
     /** Client tool calls a turn made, drawn inside its reply. */
     clientCalls?: (turn: Turn, running: boolean) => ReactNode
+    /** Client tool views that sit under a stretch of a turn's work, by the block they follow. */
+    trailCalls?: (turns: Turn[], turn: Turn, running: boolean) => Map<number, ReactNode[]>
     /** The question sets the turn asked, drawn after its reply text. */
     questions?: (turn: Turn) => ReactNode
     /** The page versions the turn drew, drawn as its reply. */
@@ -131,7 +134,7 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -340,7 +343,8 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     const parts = (turn: Turn, live: boolean) => {
         const lastTrail = lastBlockOf(turn, 'trail')
         const failed = !!(turn.outcome && replyError(turn.outcome.content.Response!.content))
-        return turn.blocks.map((block, i) => {
+        const under = trailCalls?.(turns, turn, live)
+        const drawn = turn.blocks.map((block, i) => {
             if (block.kind === 'message')
                 return (
                     // Said on the way: no footer of its own, but it can be copied, from a button that
@@ -386,11 +390,15 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     aborted={i === lastTrail && turn.aborted}
                     agentName={agent.name}
                     agentId={agent.id}
+                    waiting={i === lastTrail && isWaiting(turn.clientCalls.filter((c) => c.category === 'browser'))}
                 />
                 {made && <FileStrip files={made.map(savedFile)} />}
+                {under?.get(i)}
                 </div>
             )
         })
+        // Calls no stretch of work claims go after the work.
+        return [...drawn, ...(under?.get(-1) ?? [])]
     }
 
     // One turn: its parts (work, and what the agent said on the way), then what it said at the end.

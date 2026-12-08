@@ -52,6 +52,23 @@ export const Installed: Story = {
   },
 };
 
+/** The desktop app's own addon. */
+export const WebBrowser: Story = {
+  args: {
+    kind: "web_browser",
+    name: "Web browser",
+    description: "Browse web pages while you chat in the desktop app",
+    children: (
+      <>
+        <span className="type-small text-faint">Ready to add</span>
+        <Button size="sm" icon="plus">
+          Add
+        </Button>
+      </>
+    ),
+  },
+};
+
 /** Chosen in the creation wizard: the tile carries the live border. */
 export const Chosen: Story = {
   args: {

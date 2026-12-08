@@ -26,12 +26,25 @@ export interface ClientCallContext {
   saveState(state: unknown): void
 }
 
+/** The calls of one category in one turn, for a tool drawn under the trail. */
+export interface TrailGroup {
+  calls: ClientCallView[]
+  /** No later turn of the conversation made calls of this category. */
+  latest: boolean
+  /** The turn is still running. */
+  running: boolean
+  contextFor: (call: ClientCallView) => ClientCallContext
+}
+
 export interface ClientToolRegistration {
   definition: ClientToolDefinition
   /** Runs once, on the connection that declared the tool, when the agent calls it. */
   handle(args: Record<string, unknown>, ctx: ClientCallContext): Promise<unknown> | unknown
-  /** Draws a call: live, on reload, in other tabs and browsers. Optional. */
-  render?: (call: ClientCallView, ctx: ClientCallContext) => ReactNode
+  /**
+   * Draws a call: live, on reload, in other tabs and browsers. Optional. A `trail` tool is drawn
+   * once per turn for all its category's calls, which come in `group`.
+   */
+  render?: (call: ClientCallView, ctx: ClientCallContext, group?: TrailGroup) => ReactNode
   /** Draw only once the call's turn has ended (answered, failed or aborted). */
   renderAfterTurn?: boolean
   /** Of this tool's calls in one turn, draw only the last. */
@@ -41,7 +54,29 @@ export interface ClientToolRegistration {
    * agent: it is left out of what every request declares. Default `true`.
    */
   declare?: boolean
+  /** Offer the tool to this agent's conversations only. Default: every agent's. */
+  offered?: (agentId: string) => boolean
+  /** Draw under the activity trail of the turn rather than in the reply. */
+  placement?: 'trail'
 }
+
+/** A file a call's result hands to the conversation: an upload this client made. */
+export interface ClientResultFile {
+  file_id: string
+  /** Show an image to the agent in its next step. */
+  see?: boolean
+}
+
+/** A result that carries files. A class, so a tool's own `files` field is never mistaken for it. */
+export class ResultWithFiles {
+  constructor(
+    readonly result: unknown,
+    readonly files: ClientResultFile[]
+  ) {}
+}
+
+/** Answer a call with files as well as a result. */
+export const withFiles = (result: unknown, files: ClientResultFile[]) => new ResultWithFiles(result, files)
 
 const DEFAULT_CATEGORY = 'client'
 
@@ -86,8 +121,10 @@ export function declaredClientTools(topic?: string): {
   client_categories: ClientCategoryDeclaration[]
 } {
   const own = topic ? topicTools.get(topic) : undefined
+  // A topic key is `agentId/topicId`.
+  const agentId = topic?.split('/')[0] ?? ''
   const declared = [...tools.values(), ...(own?.values() ?? [])]
-    .filter((registration) => registration.declare !== false)
+    .filter((registration) => registration.declare !== false && (registration.offered?.(agentId) ?? true))
     .map((registration) => registration.definition)
   const used = new Set(declared.map((tool) => tool.category ?? DEFAULT_CATEGORY))
   return {
@@ -106,13 +143,15 @@ export function findClientTool(category: string, tool: string, topic?: string): 
 export async function handleClientCall(
   frame: ClientToolCallFrame['client_tool_call'],
   ctx: ClientCallContext
-): Promise<{ ok: unknown } | { error: string }> {
+): Promise<{ ok: unknown; files?: ClientResultFile[] } | { error: string }> {
   const registration = findClientTool(frame.category, frame.tool, `${ctx.agentId}/${ctx.topicId}`)
   if (!registration) return { error: `this client does not provide ${frame.tool}` }
   try {
     const result = await registration.handle(frame.arguments ?? {}, ctx)
+    const [value, files] = result instanceof ResultWithFiles ? [result.result, result.files] : [result, []]
     // `undefined` is not JSON; a handle with nothing to say answers `null`.
-    return { ok: result === undefined ? null : result }
+    const ok = value === undefined ? null : value
+    return files.length ? { ok, files } : { ok }
   } catch (err) {
     return { error: err instanceof Error ? err.message : String(err) }
   }

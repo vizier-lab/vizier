@@ -48,6 +48,16 @@ impl IntegrationKinds {
         }
     }
 
+    /// Add a host's own kinds. One whose id is already taken is left out.
+    pub fn with(mut self, kinds: Vec<Arc<dyn IntegrationKind>>) -> Self {
+        for kind in kinds {
+            if self.get(kind.id()).is_none() {
+                self.kinds.push(kind);
+            }
+        }
+        self
+    }
+
     pub fn get(&self, id: &str) -> Option<Arc<dyn IntegrationKind>> {
         self.kinds.iter().find(|kind| kind.id() == id).cloned()
     }
@@ -464,5 +474,22 @@ mod tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod host_kind_tests {
+    use super::*;
+
+    #[test]
+    fn a_hosts_kind_is_added_beside_the_built_in_ones() {
+        let count = IntegrationKinds::builtin().all().len();
+        let taken = IntegrationKinds::builtin().with(vec![Arc::new(kinds::shell::ShellKind)]);
+        assert_eq!(taken.all().len(), count);
+        let mut without = IntegrationKinds::builtin();
+        without.kinds.retain(|kind| kind.id() != kinds::shell::ID);
+        assert!(without.get(kinds::shell::ID).is_none());
+        let added = without.with(vec![Arc::new(kinds::shell::ShellKind)]);
+        assert!(added.addon_ids().contains(&kinds::shell::ID.to_string()));
     }
 }

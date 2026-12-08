@@ -13,7 +13,7 @@ import { greeting } from '../../lib/greetings'
 import { requestText } from '../../lib/messages'
 import { ConversationHeader } from './ConversationHeader'
 import { AgentStateBanner } from './AgentStateBanner'
-import { renderClientCalls } from './ClientCalls'
+import { renderClientCalls, renderTrailCalls } from './ClientCalls'
 import { renderQuestions } from './Questions'
 import { renderPages } from './UiPages'
 import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialog'
@@ -372,6 +372,9 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     }
                     clientCalls={(turn: Turn, running) =>
                         renderClientCalls(turn, running, clientContext)
+                    }
+                    trailCalls={(turns: Turn[], turn: Turn, running) =>
+                        renderTrailCalls(turns, turn, running, clientContext)
                     }
                     questions={(turn: Turn) =>
                         renderQuestions(turn, state.refusals, (answer) =>

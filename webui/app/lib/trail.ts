@@ -388,6 +388,7 @@ export function clientCallView(entry: ChatMessage): ClientCallView {
     outcome: call.outcome,
     state: call.state,
     live: false,
+    at: entry.timestamp,
   }
 }
 
@@ -399,13 +400,15 @@ export function clientCallView(entry: ChatMessage): ClientCallView {
 export function appendClientCall(
   messages: ChatMessage[],
   frame: ClientToolCallFrame['client_tool_call'],
-  session: ChatMessage['vizier_session']
+  session: ChatMessage['vizier_session'],
+  now?: string
 ): ChatMessage[] {
   if (messages.some((m) => m.uid === frame.call_id)) return messages
   return [
     ...messages,
     {
       uid: frame.call_id,
+      ...(now ? { timestamp: now } : {}),
       vizier_session: session,
       content: {
         ClientToolCall: {

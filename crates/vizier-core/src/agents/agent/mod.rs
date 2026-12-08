@@ -1716,36 +1716,16 @@ impl VizierAgent {
                 if !tool_res.attachments.is_empty() && function_name != "read_image_file" {
                     let mut stored_files = vec![];
                     for attachment in &tool_res.attachments {
-                        if let Ok(content) =
-                            self.transport.send_file_resolve(attachment.clone()).await
-                            && let Ok(file_record) = self
-                                .transport
-                                .send_file_upload(attachment.filename.clone(), content)
-                                .await
-                            {
-                                let mime_type = get_mime_type(&attachment.filename);
-                                if let Ok(saved) = self
-                                    .storage
-                                    .add_session_file(
-                                        &ctx.session,
-                                        &attachment.filename,
-                                        &mime_type,
-                                        file_record.size,
-                                        &file_record.id,
-                                    )
-                                    .await
-                                {
-                                    stored_files.push(saved.filename);
-                                }
-                            }
+                        if let Some(name) = self.save_tool_file(ctx, attachment).await {
+                            stored_files.push(name);
+                        }
                     }
                     tool_res.attachments.clear();
                     if !stored_files.is_empty()
-                        && let VizierResponseContent::ToolResponse { response } =
-                            &mut tool_res.content
-                        {
-                            note_stored_files(response, &stored_files);
-                        }
+                        && let VizierResponseContent::ToolResponse { response } = &mut tool_res.content
+                    {
+                        note_stored_files(response, &stored_files);
+                    }
                 }
 
                 if let VizierResponseContent::ToolResponse { response } = &tool_res.content
@@ -2048,6 +2028,36 @@ impl VizierAgent {
         }
         history.push(request.clone());
         history.extend(in_progress);
+    }
+
+    /// Save one tool attachment as a session file of the turn's conversation; answers the name
+    /// it was stored under. A client tool's file is an upload already, so it is recorded under
+    /// its own id instead of being copied.
+    async fn save_tool_file(
+        &self,
+        ctx: &ToolContext,
+        attachment: &VizierAttachment,
+    ) -> Option<String> {
+        let (file_id, size) = match ctx.client.as_ref().and_then(|client| client.handed(attachment))
+        {
+            Some(file) => (file.file_id, file.size),
+            None => {
+                let content = self.transport.send_file_resolve(attachment.clone()).await.ok()?;
+                let record = self
+                    .transport
+                    .send_file_upload(attachment.filename.clone(), content)
+                    .await
+                    .ok()?;
+                (record.id, record.size)
+            }
+        };
+        let mime_type = get_mime_type(&attachment.filename);
+        let saved = self
+            .storage
+            .add_session_file(&ctx.session, &attachment.filename, &mime_type, size, &file_id)
+            .await
+            .ok()?;
+        Some(saved.filename)
     }
 
     /// Store one attachment of the request as a session file, keeping any other file of that
@@ -2469,36 +2479,16 @@ impl VizierAgent {
                     if !tool_res.attachments.is_empty() && function_name != "read_image_file" {
                         let mut stored_files = vec![];
                         for attachment in &tool_res.attachments {
-                            if let Ok(content) =
-                                self.transport.send_file_resolve(attachment.clone()).await
-                                && let Ok(file_record) = self
-                                    .transport
-                                    .send_file_upload(attachment.filename.clone(), content)
-                                    .await
-                                {
-                                    let mime_type = get_mime_type(&attachment.filename);
-                                    if let Ok(saved) = self
-                                        .storage
-                                        .add_session_file(
-                                            &ctx.session,
-                                            &attachment.filename,
-                                            &mime_type,
-                                            file_record.size,
-                                            &file_record.id,
-                                        )
-                                        .await
-                                    {
-                                        stored_files.push(saved.filename);
-                                    }
-                                }
+                            if let Some(name) = self.save_tool_file(ctx, attachment).await {
+                                stored_files.push(name);
+                            }
                         }
                         tool_res.attachments.clear();
                         if !stored_files.is_empty()
-                            && let VizierResponseContent::ToolResponse { response } =
-                                &mut tool_res.content
-                            {
-                                note_stored_files(response, &stored_files);
-                            }
+                            && let VizierResponseContent::ToolResponse { response } = &mut tool_res.content
+                        {
+                            note_stored_files(response, &stored_files);
+                        }
                     }
 
                     tool_responses.push(
@@ -2880,11 +2870,13 @@ fn note_stored_files(response: &mut serde_json::Value, stored_files: &[String]) 
         }
         other => {
             let notification = format!("\n\n[+{} to session files]", stored_files.join(", "));
-            *other = serde_json::Value::String(format!(
-                "{}{}",
-                other.as_str().unwrap_or(""),
-                notification
-            ));
+            // A client tool may answer with a number or a list: keep it beside the note.
+            let text = match &mut *other {
+                serde_json::Value::String(text) => std::mem::take(text),
+                serde_json::Value::Null => String::new(),
+                value => value.to_string(),
+            };
+            *other = serde_json::Value::String(format!("{text}{notification}"));
         }
     }
 }

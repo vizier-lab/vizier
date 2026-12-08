@@ -19,6 +19,7 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::{
+    browser::{self, manager::BrowserManager},
     desktop::{self, Navigator},
     engine::{CommandError, Engine, SettingsPatch},
     ipc::{self, Inboxes, IpcError, Topics},
@@ -58,11 +59,17 @@ fn handle_urls<'a>(app: &AppHandle, urls: impl IntoIterator<Item = &'a str>) {
     }
 }
 
+/// Browsers belong to the running workspace's agents, so they close with it.
+fn close_browsers(app: &AppHandle) {
+    app.state::<Arc<BrowserManager>>().close_all();
+}
+
 async fn quit(app: AppHandle) {
     let shell = app.state::<Shell>();
     shell.quitting.store(true, std::sync::atomic::Ordering::SeqCst);
     shell.topics.close_all();
     shell.inboxes.close_all();
+    close_browsers(&app);
     shell.engine.shutdown().await;
     app.exit(0);
 }
@@ -229,14 +236,16 @@ async fn desktop_open_workspace(path: Option<String>, app: AppHandle, shell: Sta
     let Some(path) = chosen else { return Ok(()) };
     shell.topics.close_all();
     shell.inboxes.close_all();
+    close_browsers(&app);
     shell.engine.open_workspace(path).await;
     Ok(())
 }
 
 #[tauri::command]
-async fn runtime_restart(shell: State<'_, Shell>) -> Result<(), ()> {
+async fn runtime_restart(app: AppHandle, shell: State<'_, Shell>) -> Result<(), ()> {
     shell.topics.close_all();
     shell.inboxes.close_all();
+    close_browsers(&app);
     shell.engine.restart().await;
     Ok(())
 }
@@ -348,6 +357,7 @@ async fn update_install(progress: Channel<Value>, app: AppHandle, shell: State<'
     let _ = progress.send(json!({ "stage": "restarting" }));
     shell.topics.close_all();
     shell.inboxes.close_all();
+    close_browsers(&app);
     shell.engine.shutdown().await;
     app.restart();
 }
@@ -367,6 +377,14 @@ fn asset_response(status: u16, headers: Vec<(String, String)>, body: Vec<u8>) ->
     builder.body(Cow::Owned(body)).unwrap_or_else(|_| tauri::http::Response::new(Cow::Owned(vec![])))
 }
 
+/// For a web page in an agent's browser asking for the app's own content.
+fn refused() -> tauri::http::Response<Cow<'static, [u8]>> {
+    tauri::http::Response::builder()
+        .status(403)
+        .body(Cow::Borrowed(&b"refused"[..]))
+        .unwrap_or_else(|_| tauri::http::Response::new(Cow::Borrowed(&[][..])))
+}
+
 // ---------------------------------------------------------------- entry point
 
 pub fn run() {
@@ -376,13 +394,19 @@ pub fn run() {
             handle_urls(app, argv.iter().map(String::as_str));
         }))
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_opener::init())
+        // The plugin's page script takes over every `target=_blank` click, in the agent's browser
+        // too, where its command is refused and the link does nothing. The main window opens
+        // such links from `on_new_window`.
+        .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init());
 
     builder = builder.register_asynchronous_uri_scheme_protocol("vizier-asset", |ctx, request, responder| {
+        if browser::guard::is_agent_window(ctx.webview_label()) {
+            return responder.respond(refused());
+        }
         let app = ctx.app_handle().clone();
         tauri::async_runtime::spawn(async move {
             let shell = app.state::<Shell>();
@@ -402,6 +426,9 @@ pub fn run() {
 
     // An app's frame and its files, each frame under a folder of its own ticket.
     builder = builder.register_asynchronous_uri_scheme_protocol("vizier-app", |ctx, request, responder| {
+        if browser::guard::is_agent_window(ctx.webview_label()) {
+            return responder.respond(refused());
+        }
         let app = ctx.app_handle().clone();
         tauri::async_runtime::spawn(async move {
             let shell = app.state::<Shell>();
@@ -422,7 +449,11 @@ pub fn run() {
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
-        update_install, runtime_debug_stop_scheduler
+        update_install, runtime_debug_stop_scheduler,
+        browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
+        browser::commands::browser_status, browser::commands::browser_take_over,
+        browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
+        browser::commands::browser_forget_signins
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -430,11 +461,22 @@ pub fn run() {
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
-        update_install
+        update_install,
+        browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
+        browser::commands::browser_status, browser::commands::browser_take_over,
+        browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
+        browser::commands::browser_forget_signins
     ]);
 
     let app = builder
-        .invoke_handler(handler)
+        .invoke_handler(move |invoke| {
+            // Pages the agent visits get none of the app's commands.
+            if browser::guard::is_agent_window(invoke.message.webview_ref().label()) {
+                invoke.resolver.reject("refused");
+                return true;
+            }
+            handler(invoke)
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             let config_dir = app.path().app_config_dir()?;
@@ -462,6 +504,9 @@ pub fn run() {
                     let _ = h.emit("desktop://web-access", &status);
                 }
             });
+            let browsers = BrowserManager::new(handle.clone(), engine.clone());
+            browsers.start_housekeeping();
+            app.manage(browsers);
             tauri::async_runtime::spawn(async move { engine.start().await });
 
             // Deep links: `vizier://…` focuses the window and navigates.
@@ -494,7 +539,7 @@ pub fn run() {
                     false
                 })
                 .on_new_window(move |url, _features| {
-                    if matches!(url.scheme(), "http" | "https" | "mailto") {
+                    if matches!(url.scheme(), "http" | "https" | "mailto" | "tel") {
                         let _ = new_window_opener.opener().open_url(url.as_str(), None::<&str>);
                     }
                     tauri::webview::NewWindowResponse::Deny
@@ -532,6 +577,14 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             let app = window.app_handle();
+            // An agent's browser window closing must not close the app or its streams.
+            if browser::guard::is_agent_window(window.label()) {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    browser::handoff::closed_by_person(&app.state::<Arc<BrowserManager>>(), window.label());
+                }
+                return;
+            }
             let shell = app.state::<Shell>();
             match event {
                 WindowEvent::CloseRequested { api, .. } => {

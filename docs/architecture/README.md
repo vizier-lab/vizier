@@ -8,7 +8,7 @@ Read the file for the area you are changing before you change it.
 |---|---|
 | [workspace.md](workspace.md) | Crates, their dependency rules, the WebUI build gotcha, CLI subcommands |
 | [runtime.md](runtime.md) | Process startup, `VizierRuntime`, the transport and Fleet bus, row ownership and recovery, `VizierDependencies` |
-| [desktop.md](desktop.md) | The Tauri app as a second host, identity, the service layer, the dispatcher, IPC, releases, Windows |
+| [desktop.md](desktop.md) | The Tauri app as a second host, identity, the service layer, the dispatcher, IPC, releases, Windows, the agent's browser |
 | [agents.md](agents.md) | The agent seam (`AgentsClient`), `AgentHost`/supervisor, `VizierAgent`, MCP, user-invoked skills, side chats, artifacts and session files, the identity document `core/soul` |
 | [tools.md](tools.md) | The `VizierTool` trait, categories, code mode, secrets, durable turns, steering, scratchpad, detached scripts, subagents, pruning, questions, client tools, turn-ending tools, generative UI, custom tools, shared chat, adding a tool or an addon |
 | [integrations.md](integrations.md) | Integrations and agent self-management, channel readers, reactions, platform account links |

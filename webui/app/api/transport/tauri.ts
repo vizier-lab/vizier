@@ -6,6 +6,8 @@ import {
     API_BASE,
     relativeToApi,
     settle,
+    type BrowserFrame,
+    type DesktopBrowser,
     type DesktopShell,
     type DesktopState,
     type Envelope,
@@ -37,7 +39,30 @@ async function call<T>(method: string, path: string, bytes: Uint8Array | ArrayBu
     return settle<T>(res.status, res.body, path, raw)
 }
 
+const tauriBrowser: DesktopBrowser = {
+    call: (key, tool, args, callId) => invoke('browser_call', { ...key, tool, args, callId }),
+    status: (key) => invoke('browser_status', { ...key }),
+    async watch(key, onFrame) {
+        const frames = new Channel<BrowserFrame>()
+        frames.onmessage = onFrame
+        const { watching, watch } = await invoke<{ watching: boolean; watch: number | null }>('browser_watch', { ...key, frames })
+        return {
+            watching,
+            stop() {
+                frames.onmessage = () => {}
+                if (watch !== null) void invoke('browser_unwatch', { ...key, watch })
+            },
+        }
+    },
+    takeOver: async (key) => void (await invoke('browser_take_over', { ...key })),
+    handBack: (key) => invoke('browser_hand_back', { ...key }),
+    mute: (key, muted) => invoke('browser_mute', { ...key, muted }),
+    close: (key) => invoke('browser_close', { ...key }),
+    forgetSignins: (agentId) => invoke('browser_forget_signins', { agentId }),
+}
+
 export const tauriShell: DesktopShell = {
+    browser: tauriBrowser,
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),
     onNavigate: (fn) => listen<{ href: string }>('desktop://navigate', (e) => fn(e.payload.href)),
