@@ -103,7 +103,7 @@ impl VizierTool for LoadPathAsSessionFile {
     }
 
     fn description(&self) -> String {
-        "Copy a file from any filesystem path into the current session as a session file, so it can be read with read_document_file / read_image_file or sent with send_attachment. An existing session file with the same name is replaced.".to_string()
+        "Copy a file from any filesystem path into the current session as a session file, so it can be read with read_document_file / read_image_file, sent with send_session_file, or kept with promote_artifact and sent with send_attachment. An existing session file with the same name is replaced.".to_string()
     }
 
     async fn call(

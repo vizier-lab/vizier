@@ -67,7 +67,7 @@ impl VizierTool for ImageGenerate {
             None => "With no size given, the provider's default size is used.".to_string(),
         };
         format!(
-            "Generate an image from a text prompt. The image file is saved to the session files; its default extension follows the format the provider returns. {size} Pass `reference_images` with session image filenames to edit, restyle, or take a reference from existing images instead of generating from text alone. After generation, call send_attachment with the returned filename to deliver the image to the user."
+            "Generate an image from a text prompt. The image file is saved to the session files; its default extension follows the format the provider returns. {size} Pass `reference_images` with session image filenames to edit, restyle, or take a reference from existing images instead of generating from text alone. To deliver the image to the user, call send_session_file with the returned filename, or, if it should be kept, promote_artifact and then send_attachment."
         )
     }
 

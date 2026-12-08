@@ -81,7 +81,7 @@ impl VizierTool for HttpClient {
     }
 
     fn description(&self) -> String {
-        "Make HTTP requests to interact with REST APIs. Construct your own headers and choose the appropriate HTTP method. Supports GET, POST, PUT, DELETE, PATCH, HEAD, and OPTIONS. Set save_as_session_file to download the response as a file of this conversation (read it with read_document_file / read_image_file, send it with send_attachment).".to_string()
+        "Make HTTP requests to interact with REST APIs. Construct your own headers and choose the appropriate HTTP method. Supports GET, POST, PUT, DELETE, PATCH, HEAD, and OPTIONS. Set save_as_session_file to download the response as a file of this conversation (read it with read_document_file / read_image_file, send it with send_session_file, or keep it with promote_artifact and send it with send_attachment).".to_string()
     }
 
     async fn call(

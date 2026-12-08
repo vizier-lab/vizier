@@ -461,7 +461,7 @@ fn the_pdf_descriptions_state_what_an_agent_must_know() {
     assert!(read.contains("next_page_start") && read.contains("scanned_likely") && read.contains("password"));
     assert!(render.contains("0.1 to 4.0") && render.contains("read_image_file") && render.contains("output_filename"));
     for d in [&html, &docx] {
-        assert!(d.contains("replaced") && d.contains("new filename") && d.contains("send_attachment"), "{d}");
+        assert!(d.contains("replaced") && d.contains("new filename") && d.contains("send_session_file") && d.contains("send_attachment"), "{d}");
     }
     assert!(html.contains("scripts do not run") && html.contains("5 MB"));
     assert!(docx.contains("headers and footers") && docx.contains("unchanged"));

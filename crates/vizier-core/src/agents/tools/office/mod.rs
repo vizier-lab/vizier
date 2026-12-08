@@ -523,7 +523,7 @@ impl VizierTool for OfficeDocxWrite {
     }
 
     fn description(&self) -> String {
-        "Create a new Word document (.docx) from Markdown and save it as a file in this conversation. It always generates a new file and never edits an existing one: editing in place would silently lose the original's styles, headers, images and tracked changes. If a file with the same name already exists in this conversation it is replaced, so to make a version of an existing file, use a new filename and the original is kept. To deliver the result, call send_attachment with the returned filename. For a long document, compose the text first with the scratchpad tools (write_tmp, append_tmp), then pass it here."
+        "Create a new Word document (.docx) from Markdown and save it as a file in this conversation. It always generates a new file and never edits an existing one: editing in place would silently lose the original's styles, headers, images and tracked changes. If a file with the same name already exists in this conversation it is replaced, so to make a version of an existing file, use a new filename and the original is kept. To deliver the result, call send_session_file with the returned filename, or, if it should be kept, promote_artifact and then send_attachment. For a long document, compose the text first with the scratchpad tools (write_tmp, append_tmp), then pass it here."
             .to_string()
     }
 
@@ -575,7 +575,7 @@ impl VizierTool for OfficeXlsxWrite {
     }
 
     fn description(&self) -> String {
-        "Create a new Excel workbook (.xlsx) from sheets of rows and save it as a file in this conversation. It always generates a new file and never edits an existing one: editing in place would silently lose the original's formulas, formatting, charts and macros. If a file with the same name already exists in this conversation it is replaced, so to make a version of an existing file, use a new filename and the original is kept. Cells are text, numbers, booleans, {\"date\": \"YYYY-MM-DD\"} or null. The first row of each sheet is written bold and frozen as the header. Text is always stored as text and formulas are not written: a value like \"=SUM(A1:A9)\" stays that literal text. To deliver the result, call send_attachment with the returned filename. For a large table, compose the data first with the scratchpad tools."
+        "Create a new Excel workbook (.xlsx) from sheets of rows and save it as a file in this conversation. It always generates a new file and never edits an existing one: editing in place would silently lose the original's formulas, formatting, charts and macros. If a file with the same name already exists in this conversation it is replaced, so to make a version of an existing file, use a new filename and the original is kept. Cells are text, numbers, booleans, {\"date\": \"YYYY-MM-DD\"} or null. The first row of each sheet is written bold and frozen as the header. Text is always stored as text and formulas are not written: a value like \"=SUM(A1:A9)\" stays that literal text. To deliver the result, call send_session_file with the returned filename, or, if it should be kept, promote_artifact and then send_attachment. For a large table, compose the data first with the scratchpad tools."
             .to_string()
     }
 
@@ -768,7 +768,7 @@ impl VizierTool for OfficePdfWriteFromHtml {
     }
 
     fn description(&self) -> String {
-        "Create a new PDF file from HTML and CSS and save it as a file in this conversation. Put the styling in a <style> element: layout, typography, tables, borders and colours are supported (HTML up to 5 MB). Nothing outside the HTML is loaded: images and stylesheets by URL or from other files in the conversation are not available, and scripts do not run, so describe visuals with CSS and text. It always generates a new file and never edits an existing PDF. If a file with the same name already exists in this conversation it is replaced, so to make a version of an existing file use a new filename and the original is kept. .pdf is added to the name if missing. To deliver the result, call send_attachment with the returned filename."
+        "Create a new PDF file from HTML and CSS and save it as a file in this conversation. Put the styling in a <style> element: layout, typography, tables, borders and colours are supported (HTML up to 5 MB). Nothing outside the HTML is loaded: images and stylesheets by URL or from other files in the conversation are not available, and scripts do not run, so describe visuals with CSS and text. It always generates a new file and never edits an existing PDF. If a file with the same name already exists in this conversation it is replaced, so to make a version of an existing file use a new filename and the original is kept. .pdf is added to the name if missing. To deliver the result, call send_session_file with the returned filename, or, if it should be kept, promote_artifact and then send_attachment."
             .to_string()
     }
 
@@ -817,7 +817,7 @@ impl VizierTool for OfficePdfWriteFromDocx {
     }
 
     fn description(&self) -> String {
-        "Convert a Word document (.docx) in this conversation to a new PDF file. Headings, bold and italic, lists, tables and links are carried over from the document's text; images, headers and footers, page numbers and tracked changes are not, and the layout is a clean document layout, not Word's own. The Word file is left unchanged. title is optional and is also shown as the first heading. It always generates a new file and never edits an existing PDF. If a file with the same name already exists in this conversation it is replaced, so use a new filename to keep the original. .pdf is added to the name if missing. To deliver the result, call send_attachment with the returned filename."
+        "Convert a Word document (.docx) in this conversation to a new PDF file. Headings, bold and italic, lists, tables and links are carried over from the document's text; images, headers and footers, page numbers and tracked changes are not, and the layout is a clean document layout, not Word's own. The Word file is left unchanged. title is optional and is also shown as the first heading. It always generates a new file and never edits an existing PDF. If a file with the same name already exists in this conversation it is replaced, so use a new filename to keep the original. .pdf is added to the name if missing. To deliver the result, call send_session_file with the returned filename, or, if it should be kept, promote_artifact and then send_attachment."
             .to_string()
     }
 

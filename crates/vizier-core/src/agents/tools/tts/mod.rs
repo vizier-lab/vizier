@@ -55,7 +55,7 @@ impl VizierTool for TtsGenerate {
 
     fn description(&self) -> String {
         format!(
-            "Generate speech audio from text using TTS. The audio file is saved to the session files. Default voice: \"{}\", speed: {}.",
+            "Generate speech audio from text using TTS. The audio file is saved to the session files. To deliver it to the user, call send_session_file with the returned filename, or, if it should be kept, promote_artifact and then send_attachment. Default voice: \"{}\", speed: {}.",
             self.voice, self.speed
         )
     }
