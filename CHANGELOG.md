@@ -16,6 +16,10 @@ All notable changes to this project will be documented in this file.
 ### 🧪 Testing
 
 - *(bedrock)* Read the reference limits from the shipped catalogue
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.17.1
 ## [0.17.0] - 2026-12-06
 
 ### 🚀 Features
