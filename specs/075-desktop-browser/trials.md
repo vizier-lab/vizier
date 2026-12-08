@@ -71,6 +71,26 @@ Two windows with different `data_directory`s, plus one with the app's default.
 - One data directory per agent, under the workspace.
 - Forget sign-ins (FR-019a) closes that agent's windows, then deletes the directory.
 
+## 5. Taking over inside the app
+
+**Date**: 2026-12-08 · **Platform run**: Windows 11 only, at 100% display scaling
+
+Question: can take over show the agent's real browser inside a panel of the app instead of as a separate window? A throwaway app docked a hidden webview window over a panel two ways: **child** (`SetParent` into the app window, `WS_CHILD`) and **owned** (still top-level and borderless, with the app as its owner, repositioned on the app's `Moved` and `Resized`).
+
+| Check | Child | Owned |
+|---|---|---|
+| Lines up with the panel after docking, moving and resizing the app | Exact | Exact |
+| Page resizes to the panel and takes keyboard focus on docking | Yes | Yes |
+| Hides with a minimized app and comes back in place | Yes | Yes |
+| After restore, the page has keyboard focus | No, one click needed | No, one click needed |
+| Hand back: hidden again at its old size, still scriptable | Yes | Yes |
+
+**Reading:** both work. Child is the better choice: Windows moves it with the app, while owned has to chase the app's events and may trail behind during a drag. Either way the window keeps its own label, so it gets none of the app's capability (unlike Tauri's child webviews).
+
+**Built as child**, and checked in the app: a dropdown opens in the right place after the app has moved (the webview is told with `NotifyParentWindowPositionChanged`), and a tab the page opens takes the old one's place. Tauri's `show` resets the window style, so `WS_CHILD` is set again after it; the throwaway app had not looked.
+
+**Not checked:** dragging by hand, autofill popups, other display scales, macOS and Linux. The app's own menus and toasts cannot be drawn over the panel.
+
 ## Security notes
 
 - **Tauri's internals are visible to the page.** `window.__TAURI_INTERNALS__` is defined on the agent's pages. Calling a plugin command (`plugin:app|version`) was refused because the window has no capability ("not allowed on window … allowed on: main, URL: local"). The plan must confirm that the **app's own commands** (its `invoke_handler`) are refused for these windows too. The trial registered none, so it didn't test them. Sites can also see the object and recognize the app; that's acceptable, but worth knowing.

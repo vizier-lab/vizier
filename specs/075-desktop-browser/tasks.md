@@ -261,6 +261,22 @@ description: "Task list for the desktop browser"
   Format only the lines written; never `cargo fmt` the workspace.
   - `cargo test --workspace` ran in parts: core, HTTP, schema, derive and fleet on Windows, the `vizier` crate on Linux.
 
+## Revision (2026-12-08): the browser as an addon
+
+Replaces the agent switch of T013, T014, T037 and T049.
+
+- [X] T064 `RuntimeOptions::addons`: a host's own integration kinds, in `crates/vizier-core/src/{runtime,dependencies,integrations/mod}.rs`
+- [X] T065 The `web_browser` kind and its logo; remove `tools.browser` and its switch
+- [X] T066 Offer the tools by the addon; Forget sign-ins in its settings; Remove forgets them
+- [X] T067 Sweep the sign-ins of agents without the addon, and check it all in the desktop app
+
+## Revision (2026-12-08): take over inside the app
+
+- [X] T068 Offer take over by clicking the picture (`BrowserCard`)
+- [X] T069 Dock the browser window into the app on Windows, in `app/src-tauri/src/browser/dock.rs`
+- [X] T070 `BrowserPanel` in `design/`, shown from the card; **Show browser** when it is hidden
+- [X] T071 Check it in the desktop app: move, resize, minimize, dropdown, new tab, reload, hand back
+
 ---
 
 ## Dependencies & execution order

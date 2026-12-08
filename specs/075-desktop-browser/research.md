@@ -113,11 +113,13 @@ Saved pictures are PNG; live frames are JPEG (WebView2 supports it natively; els
 
 **Small fix in the same path**: the attachment-to-session-file step re-resolves and re-uploads each attachment, which copies the blob. For a client file, which is already an upload, it records the existing `file_id` instead.
 
-## R9. The browser switch
+## R9. The Web browser addon
 
-**Decision**: `AgentToolsConfig.browser: ToolConfig<()>` (`schema/agent.rs`), defaulting to disabled like `fetch` (FR-002). The desktop WebUI's agent tool settings show it only when `isDesktop` (FR-001). The browser registrations are offered only for agents with it on: `ClientToolRegistration` gains an optional `offered(agentId)` predicate, read by `declaredClientTools`. The server keeps and ignores the field.
+**Decision** (revised 2026-12-08): the desktop app registers an integration kind `web_browser` through `RuntimeOptions::addons`. It contributes no engine tools. The WebUI reads the agent's addons and offers its client tool registrations (`offered(agentId)`) only where the addon is switched on. The app's sweep removes the sign-ins of an agent that no longer has it, so removal from web access or by the agent itself counts too.
 
-**Rationale**: It follows the existing per-agent tool switches. No migration is needed (`#[serde(default)]`), and nothing goes on #82, since this is a new field rather than compatibility code.
+**Rationale**: Addons are how an agent gains abilities, and registering from the host keeps the server edition free of it with no branch on a kind id in core.
+
+**Replaced**: a `tools.browser` switch in the agent's config. It was never released, so nothing is migrated.
 
 ## R10. Lifetime and limits
 
@@ -135,7 +137,7 @@ Browsers close when the app quits.
 
 **Decision**:
 - **Asking:** `browser_ask_person` is declared `ends_turn`. Its handler saves call state `{ "handoff": "waiting", reason, need }` through the existing `client_call_state`, which is persisted and broadcast.
-- **Take over:** the app shows the browser's window and focuses it. The WebUI saves `driving`. If a turn is running, the WebUI sends the existing stop for that conversation (FR-027).
+- **Take over:** on Windows the window is docked into a panel inside the app (`trials.md` §5); elsewhere the app shows the window and focuses it. The WebUI saves `driving`. If a turn is running, the WebUI sends the existing stop for that conversation (FR-027).
 - **Hand back:** the app hides the window. The WebUI saves `handed_back` and sends a `client_event` (`source_call_id` = the ask call): "I’m done with the browser. It’s yours again, carry on.", with `{ url, title }` as data. That starts the agent's next turn without a message from the person (FR-028).
 - **Decline:** the same, with `declined`.
 - **A message while driving:** the person writing a message hides the window and saves `handed_back` before the message is sent.

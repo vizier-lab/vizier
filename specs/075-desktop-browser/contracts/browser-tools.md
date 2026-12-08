@@ -1,6 +1,6 @@
 # Contract: Browser client tools
 
-The desktop WebUI declares these tools on a request only when it runs in the desktop app (`isDesktop`) and the conversation's agent has `tools.browser.enabled` (FR-002, FR-004). The category is `browser`, so the model sees `browser_open`, `browser_read`, ….
+The desktop WebUI declares these tools on a request only when it runs in the desktop app (`isDesktop`) and the conversation's agent has the `web_browser` addon switched on (FR-002, FR-004). The category is `browser`, so the model sees `browser_open`, `browser_read`, ….
 
 **Category description**:
 

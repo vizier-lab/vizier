@@ -4,15 +4,17 @@ The feature adds no table. Persistent state reuses what exists: agent config, `c
 
 ## Persisted
 
-### Agent browser switch: `AgentToolsConfig.browser`
+### The Web browser addon: an integration
 
-| Field | Type | Default | Notes |
-|---|---|---|---|
-| `enabled` | bool | `false` | FR-002. Read by the desktop WebUI to decide whether to declare the `browser` tools for this agent. |
-| `settings` | `()` | | Reserved shape of `ToolConfig<()>`, like `fetch`. |
+An `Integration` of kind `web_browser`, family `addon`, on one agent. It has no settings. The kind is registered by the desktop app alone.
 
-- An agent saved before this feature reads `enabled: false` through `#[serde(default)]`.
-- The server keeps the field and ignores it.
+| State | The desktop window |
+|---|---|
+| Present and `enabled` | Declares the `browser` tools for this agent |
+| Present, switched off | Declares nothing; sign-ins are kept |
+| Absent | Declares nothing; the agent's sign-ins are removed |
+
+The kind's id is not `browser`, because addon ids are reserved tool category names and the client tools use that category.
 
 ### Client tool file (on a client tool result)
 

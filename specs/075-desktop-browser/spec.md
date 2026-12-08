@@ -20,6 +20,10 @@ Clarified on 2026-12-07:
 - The browser's tools are **client tools of the desktop app's own chat**, so they exist only while the person chats in the desktop app.
 - **A client tool's result may hand back files**, which become conversation files the agent sees the way it sees an upload. Pictures of pages and downloads use this; any other client tool may too.
 
+Revised on 2026-12-08, after trying it:
+- The per-agent switch is replaced by a **Web browser addon**, listed only by the desktop app. This changes the description above: it is still part of the app, with nothing to install, but each agent adds it like any other addon.
+- On Windows, take over shows the real browser **inside the app**, in a panel over the conversation, instead of opening a separate window. Hiding the panel keeps the person in control.
+
 ## Context
 
 Agents can already search the web and fetch a page's text, but they cannot *use* a site: fill a form, click through results, get past a page that needs JavaScript, or show the person what they are looking at. Today the person does that part by hand and pastes the result back.
@@ -49,17 +53,17 @@ I'm chatting with an agent in the desktop app, and I ask for something that need
 
 **Why this priority**: This is the feature. Without it nothing else here has a page to show.
 
-**Independent Test**: In the desktop app, with the browser switched on for an agent, ask it to search a test site and report a result from the results page. The card appears under the trail and updates while the agent types and clicks, and the answer matches the page.
+**Independent Test**: In the desktop app, with the browser addon on an agent, ask it to search a test site and report a result from the results page. The card appears under the trail and updates while the agent types and clicks, and the answer matches the page.
 
 **Acceptance Scenarios**:
 
-1. **Given** an agent with the browser switched on and a conversation open in the desktop app, **When** I ask for something that needs a site, **Then** the agent opens a page, and a browser card appears in the conversation directly under that turn's activity trail.
+1. **Given** an agent with the browser addon switched on and a conversation open in the desktop app, **When** I ask for something that needs a site, **Then** the agent opens a page, and a browser card appears in the conversation directly under that turn's activity trail.
 2. **Given** the agent is working in its browser, **When** it types, clicks or navigates, **Then** the card shows the changed page within a second, with the action marked on the page and described in a caption.
 3. **Given** the agent read a page, **When** it answers, **Then** what it says matches what the page showed, including content that only appears after the page's own scripts run.
 4. **Given** the agent takes a picture of the page, **When** its next step starts, **Then** it sees the picture the way it would see an image I uploaded, and the picture appears among the conversation's files.
 5. **Given** the browser is closed, **When** I look at the conversation, **Then** the card is one line with a thumbnail of the last page and the number of pages visited. Opening it shows a card per page with its title and address.
 6. **Given** I reload the WebUI or reopen the conversation later, **When** I look at a turn that used the browser, **Then** the closed card and its page cards are still there.
-7. **Given** an agent with the browser switched off, or a conversation reached any way other than the desktop app's own window, **When** I ask it to browse, **Then** it has no browser tools and says it cannot browse, as it would for any tool it lacks.
+7. **Given** an agent without the browser addon, or with it switched off, or a conversation reached any way other than the desktop app's own window, **When** I ask it to browse, **Then** it has no browser tools and says it cannot browse, as it would for any tool it lacks.
 
 ---
 
@@ -142,10 +146,10 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
 
 **Availability**
 
-- **FR-001**: The browser MUST be a built-in feature of the desktop edition. The server edition MUST offer no browser tools, show no browser setting and show no live browser card.
-- **FR-002**: Each agent MUST have a browser switch in its tool settings, like its other tools, **off by default**.
+- **FR-001**: The browser MUST be a built-in feature of the desktop edition. The server edition MUST offer no browser tools, list no browser addon and show no live browser card.
+- **FR-002**: The browser MUST be an **addon** each agent adds on its Addons page, like its other addons. No agent has it until someone (or the agent itself, if allowed to manage its addons) adds it. Removing it MUST forget the agent's sign-ins; switching it off keeps them.
 - **FR-003**: The browser MUST need nothing installed beyond the desktop app itself.
-- **FR-004**: The browser tools MUST exist only for a turn the person starts from the desktop app's own window, with an agent whose switch is on. They MUST NOT exist anywhere else:
+- **FR-004**: The browser tools MUST exist only for a turn the person starts from the desktop app's own window, with an agent that has the addon switched on. They MUST NOT exist anywhere else:
   - the WebUI reached through web access or the server;
   - Discord, Telegram or other channels;
   - scheduled runs, tasks and triggers;
@@ -189,7 +193,7 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
   - the state;
   - the number of tabs, when more than one;
   - controls to see the page larger, open the window (take over) and close the browser.
-- **FR-027**: Take over MUST open a window showing the agent's current page, in which the person clicks and types normally. Pressing Take over while the agent works MUST interrupt its turn.
+- **FR-027**: Take over MUST show the agent's current page in the real browser, in which the person clicks and types normally: inside the app on Windows, in a window of its own elsewhere. Hiding the in-app panel MUST NOT hand the browser back. Pressing Take over while the agent works MUST interrupt its turn.
 - **FR-028**: Hand back MUST return control to the agent and continue its work without the person writing a message. A message written while the person drives MUST also return control.
 - **FR-029**: While the agent waits for the person, the trail line MUST read as waiting, not working, and MUST NOT shimmer.
 - **FR-030**: Once a browser closes, its card MUST become the closed line: a thumbnail of the last page, the number of pages visited and the time of the last one. Opened, it shows one card per page visited, with its title, address and a picture of it. The pictures MUST be conversation files, so they survive a reload and are removed with the conversation or when the person clears its files.
@@ -234,7 +238,7 @@ The agent downloads a file a site offers (a receipt, a report), and it lands in 
 - **Desktop edition only.** The server edition, and how it browses, are a separate spec. This spec does not decide the server's engine.
 - **The browser's tools are client tools of the desktop app's own chat.** That is what limits them to the desktop app (FR-004), with no new rule in the engine for which turns may browse. The only engine change is that client tools may hand back files (FR-033–FR-037), which every client gains.
 - **Each operating system's own web view** is the engine on that platform. It is good enough for reading and acting on most sites; some sites that accept only real input will need the person (Story 2). Driving the page through one browser's debugging protocol may be used where available as an improvement, never as a requirement (FR-013).
-- **A per-agent switch is the only control** (FR-002), in line with the agent's other tools. There is no new permission in roles or shares. Who may change the switch follows who may change the agent's tools today.
+- **The addon is the only control** (FR-002), in line with the agent's other addons. There is no new permission in roles or shares: who may add or remove it follows who may change the agent's integrations today.
 - **Not in this version**:
   - a larger live view beyond what FR-026 opens (designed later);
   - the agent uploading files to a site (the person takes over);

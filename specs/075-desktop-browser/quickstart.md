@@ -29,11 +29,13 @@ Start the desktop app (`just app-dev`) and create a dummyplug agent.
 
 | # | Step | Expect |
 |---|---|---|
-| B1 | Browser switch off. Run `browser_open(url='http://localhost:4790/form.html')` | `NameError: name 'browser_open' is not defined` |
-| B2 | Switch on (agent settings) and save. Run it again | The page opens |
+| B1 | No browser addon. Run `browser_open(url='http://localhost:4790/form.html')` | `NameError: name 'browser_open' is not defined` |
+| B2 | Add **Web browser** on the agent's Addons page. Run it again | The page opens |
 | B3 | Turn on web access and open the same conversation from a web browser. Run it | `NameError` (SC-011); the pages already visited still show as a record |
 | B4 | A side chat | It declares no client tools at all |
-| B5 | The server edition (`just run`, WebUI over HTTP): open agent settings | No browser switch is shown (FR-001) |
+| B5 | The server edition (`just run`, WebUI over HTTP): open the Addons page | No Web browser addon is listed (FR-001) |
+| B6 | Switch the addon off and run it; switch it on, sign in, use **Forget sign-ins** in its settings | `NameError` while off; signed out afterwards |
+| B7 | Signed in, **Remove** the addon (and again through the API) | The sign-ins are gone at once from the window, within 5 minutes from the API |
 
 ## C. Browsing and the card (desktop app)
 
@@ -56,7 +58,8 @@ Serve the test site from the repository (`app/src-tauri/tests/browser-site/`: a 
 |---|---|---|
 | D1 | `browser_open` `signin.html`, then `browser_act` type into the password field | `refused: password fields are typed by the person…` (FR-014, SC-006) |
 | D2 | `browser_ask_person(reason='Sign in to see member fares', need='sign_in')` | The turn ends. The card is "Needs you" with the reason. The trail line reads "waiting for you", without shimmer (FR-029). |
-| D3 | Press **Take over** | The browser window appears in under 2 s with the sign-in page; the card shows "You are driving" (SC-004) |
+| D3 | Press **Take over** | The sign-in page appears in under 2 s, in a panel inside the app on Windows and in its own window elsewhere; the card shows "You are driving" (SC-004) |
+| D3a | Windows: close the panel (✕, Esc, outside click), then **Show browser** | The panel hides and returns; no turn starts while it is hidden |
 | D4 | Type any user and password in the window, submit, press **Hand back** | The window hides. A new turn starts with a `client_event` "I’m done with the browser. It’s yours again, carry on." carrying the signed-in page (FR-028). |
 | D5 | In a new conversation with the same agent, `browser_open` `signin.html` | The page shows signed in (FR-019) |
 | D6 | Restart the app; repeat D5 | Still signed in (SC-009) |
@@ -89,7 +92,9 @@ Run on Windows 11 (WebView2), 2026-12-08, with a build under a test identifier a
 | Checks | Result |
 |---|---|
 | A1–A6 | Pass (`client-tools-e2e.mjs`, all sections, over the app's web access) |
-| B1–B3, B5 | Pass |
+| B1–B3 | Pass |
+| B1, B2, B6, B7 with the addon (2026-12-08) | Pass |
+| B5 | Not run with the addon: only the app registers the kind |
 | C1–C8 | Pass |
 | D1–D9, and closing the window by hand | Pass |
 | E1–E6 | Pass |

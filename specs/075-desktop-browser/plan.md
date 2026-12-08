@@ -6,7 +6,7 @@
 
 ## Summary
 
-In the desktop app, each agent gets a browser of its own: a hidden webview window, driven by a script injected into its pages and watched live in a card under the activity trail. The browser's tools are **client tools** that the desktop WebUI declares only for agents with the browser switch on. So the engine offers them only in a live chat from the desktop app's own window, and nowhere else. The WebUI answers each call by asking the app (Tauri IPC through the transport seam).
+In the desktop app, each agent gets a browser of its own: a hidden webview window, driven by a script injected into its pages and watched live in a card under the activity trail. The browser's tools are **client tools** that the desktop WebUI declares only for agents with the Web browser addon switched on. So the engine offers them only in a live chat from the desktop app's own window, and nowhere else. The WebUI answers each call by asking the app (Tauri IPC through the transport seam).
 
 To hand pictures and downloads back the way a person's upload arrives, the client tool protocol gains an optional `files` list on a result. The engine checks the named uploads, stores them as conversation files through the existing tool-attachment path, and shows images marked `see` to the model through the existing loaded-image path. Everything else is new code in `app/src-tauri/src/browser/`, the desktop WebUI's `browser` registration, and two design components.
 
@@ -23,7 +23,7 @@ To hand pictures and downloads back the way a person's upload arrives, the clien
 - No new tables. Conversation files reuse `session_file` and the blob store.
 - Hand-off state reuses `client_tool_call.state`. Page records are the calls' saved results.
 - Per-agent browser profiles live in `<workspace>/.runtime/browser/<agent_id>/`; downloads are staged in `<workspace>/.runtime/browser-downloads/`.
-- One new agent config field, `tools.browser` (serde default, no migration).
+- One integration kind, `web_browser`, registered by the desktop app (`RuntimeOptions::addons`); no config field, no migration.
 
 **Testing**: `cargo test -p vizier-core`, `cargo test -p vizier-http`, `cd app && cargo test`, `just web-check`, `node scripts/client-tools-e2e.mjs`. End-to-end: the dummyplug steps in `quickstart.md`, in the desktop app for the browser and against a running binary for files in client tool results.
 
@@ -121,7 +121,7 @@ webui/app/
 ├── lib/browser/                           # card state from calls, page records, live store
 │   └── driver.test.ts                     # driver unit tests (happy-dom)
 ├── screens/chat/MessageList.tsx           # draws trail-placed client calls under their trail block
-└── screens/agents/…, lib/agentForm.ts     # the browser switch and Forget sign-ins (desktop only)
+└── screens/integrations/, routes/integrations-addons.tsx  # Forget sign-ins (desktop only)
 
 design/src/components/
 ├── BrowserCard/                       # Working / Needs you / You are driving / Closed, + stories
@@ -143,7 +143,7 @@ scripts/client-tools-e2e.mjs           # files case
 ## Build order
 
 1. **Protocol: files on client tool results.** Engine, HTTP, protocol docs, e2e case. This is independently useful, and nothing depends on the browser.
-2. **Agent switch.** The `tools.browser` field, and the desktop-only switch in agent settings (with Forget sign-ins wired in step 4).
+2. **The addon.** The `web_browser` kind, and Forget sign-ins in its settings (wired in step 4).
 3. **App browser core.** Manager, driver, page eval, tools, guard and pictures for all three OSes. Unit-tested in the app crate and with the driver's tests.
 4. **IPC and WebUI registrations.** Transport methods, `browser` client tools, files on results, hand-off state and events.
 5. **Design components** (`BrowserCard`, `BrowserPages`) with stories, from the approved mockup, then the WebUI card under the trail with live frames.
