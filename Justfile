@@ -346,7 +346,7 @@ install-app:
   case "$(uname -s)" in
     Linux)
       if command -v apt-get >/dev/null 2>&1; then
-        pkgs="libgtk-3-dev libgtk-4-dev librsvg2-dev patchelf libssl-dev build-essential cmake ninja-build curl wget file libnss3 libatk-bridge2.0-0 libxkbcommon0 libgbm1 libasound2"
+        pkgs="libgtk-3-dev libgtk-4-dev librsvg2-dev patchelf libssl-dev build-essential cmake ninja-build curl wget file libnss3-dev libatk-bridge2.0-dev libxkbcommon-dev libgbm-dev libasound2-dev"
         missing=""
         for p in $pkgs; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
         if [ -n "$missing" ]; then

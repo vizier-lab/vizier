@@ -91,7 +91,7 @@ jobs:
         # (GitHub evaluates jobs.<id>.if before applying the matrix), so it is narrowed here.
         run: |
           # One line on purpose: a multi-line value needs the `key<<EOF` form in $GITHUB_OUTPUT.
-          targets='[{"name":"macos-arm64","os":"macos-latest","args":"--target aarch64-apple-darwin","rust_targets":"aarch64-apple-darwin"},{"name":"macos-x64","os":"macos-15-intel","args":"--target x86_64-apple-darwin","rust_targets":"x86_64-apple-darwin"},{"name":"linux-amd64","os":"ubuntu-22.04","args":"","rust_targets":""},{"name":"linux-aarch64","os":"ubuntu-22.04-arm","args":"","rust_targets":""},{"name":"windows-x64","os":"windows-latest","args":"","rust_targets":""}]'
+          targets='[{"name":"macos-arm64","os":"macos-latest","args":"--target aarch64-apple-darwin","rust_targets":"aarch64-apple-darwin"},{"name":"macos-x64","os":"macos-15-intel","args":"--target x86_64-apple-darwin","rust_targets":"x86_64-apple-darwin"},{"name":"linux-amd64","os":"ubuntu-24.04","args":"","rust_targets":""},{"name":"linux-aarch64","os":"ubuntu-24.04-arm","args":"","rust_targets":""},{"name":"windows-x64","os":"windows-latest","args":"","rust_targets":""}]'
           only="${{ inputs.only }}"
           if [ -n "$only" ] && [ "${{ inputs.dry_run }}" = "false" ]; then
             echo "::error::only is for dry runs; a release builds every desktop target"
@@ -397,7 +397,7 @@ jobs:
           sudo apt-get install -y \
             libgtk-3-dev libgtk-4-dev librsvg2-dev patchelf pkg-config libssl-dev python3-dev \
             libclang-dev clang perl make cmake ninja-build \
-            libnss3 libatk-bridge2.0-0 libxkbcommon0 libgbm1 libasound2
+            libnss3-dev libatk-bridge2.0-dev libxkbcommon-dev libgbm-dev libasound2-dev
 
       # CEF's wrapper library is built with CMake and Ninja.
       - name: Install macOS dependencies
@@ -411,6 +411,13 @@ jobs:
       # Ninja finds the compiler only in a developer prompt's environment.
       - uses: ilammy/msvc-dev-cmd@v1
         if: runner.os == 'Windows'
+
+      # Git Bash puts its own `link` ahead of MSVC's on PATH, and with a developer environment
+      # rustc takes whichever `link.exe` comes first; name MSVC's for the bash steps below.
+      - name: Use MSVC's linker
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$((Get-Command link.exe).Source)" >> $env:GITHUB_ENV'
 
       # Chromium's binary distribution is a large download; the CLI keeps it here.
       - name: Read the CEF version
