@@ -69,3 +69,17 @@ export function keyInput(
     modifiers: modifiers(e),
   };
 }
+
+/** The largest of the boxes the page is drawn in, in device pixels: what the picture should be sized to. */
+export function viewSize(
+  boxes: Array<{ width: number; height: number } | undefined>,
+  pixelRatio: number,
+): { width: number; height: number } | undefined {
+  const drawn = boxes.filter((box): box is { width: number; height: number } => !!box && box.width > 0 && box.height > 0);
+  if (!drawn.length) return undefined;
+  const ratio = pixelRatio > 0 ? pixelRatio : 1;
+  return {
+    width: Math.round(Math.max(...drawn.map((box) => box.width)) * ratio),
+    height: Math.round(Math.max(...drawn.map((box) => box.height)) * ratio),
+  };
+}

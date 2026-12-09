@@ -513,7 +513,7 @@ pub fn run() {
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
         update_install, runtime_debug_stop_scheduler,
-        browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
+        browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
         browser::commands::browser_forget_signins, browser::commands::browser_input
@@ -525,7 +525,7 @@ pub fn run() {
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
         update_install,
-        browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
+        browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
         browser::commands::browser_forget_signins, browser::commands::browser_input

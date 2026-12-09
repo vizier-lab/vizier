@@ -42,15 +42,23 @@ async function call<T>(method: string, path: string, bytes: Uint8Array | ArrayBu
 const tauriBrowser: DesktopBrowser = {
     call: (key, tool, args, callId) => invoke('browser_call', { ...key, tool, args, callId }),
     status: (key) => invoke('browser_status', { ...key }),
-    async watch(key, onFrame) {
+    async watch(key, onFrame, size) {
         const frames = new Channel<BrowserFrame>()
         frames.onmessage = onFrame
-        const { watching, watch } = await invoke<{ watching: boolean; watch: number | null }>('browser_watch', { ...key, frames })
+        const { watching, watch } = await invoke<{ watching: boolean; watch: number | null }>('browser_watch', {
+            ...key,
+            frames,
+            width: size?.width,
+            height: size?.height,
+        })
         return {
             watching,
             stop() {
                 frames.onmessage = () => {}
                 if (watch !== null) void invoke('browser_unwatch', { ...key, watch })
+            },
+            resize(next) {
+                if (watch !== null) void invoke('browser_watch_size', { ...key, watch, width: next.width, height: next.height })
             },
         }
     },

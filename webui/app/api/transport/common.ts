@@ -75,6 +75,9 @@ export type BrowserState = 'working' | 'waiting' | 'driving' | 'idle' | 'closed'
 /** Where an action happened, in CSS pixels of the page. */
 export type BrowserTarget = { x: number; y: number; w: number; h: number }
 
+/** How large a card draws the page, in device pixels. */
+export type BrowserViewSize = { width: number; height: number }
+
 export type BrowserFrame =
     | { kind: 'frame'; mime?: string; jpeg: string; w: number; h: number; at: string }
     | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
@@ -89,8 +92,15 @@ export type BrowserStatus = { open: boolean; state?: BrowserState; page?: Browse
 export interface DesktopBrowser {
     call(key: BrowserKey, tool: string, args: Record<string, unknown>, callId: string): Promise<BrowserAnswer>
     status(key: BrowserKey): Promise<BrowserStatus>
-    /** Frames of an open browser until `stop`; `watching` is false when there is none. */
-    watch(key: BrowserKey, onFrame: (frame: BrowserFrame) => void): Promise<{ watching: boolean; stop(): void }>
+    /**
+     * Frames of an open browser until `stop`; `watching` is false when there is none. `size` is how
+     * large the page is drawn, in device pixels, and `resize` says it changed: the picture is sized to it.
+     */
+    watch(
+        key: BrowserKey,
+        onFrame: (frame: BrowserFrame) => void,
+        size?: BrowserViewSize,
+    ): Promise<{ watching: boolean; stop(): void; resize(size: BrowserViewSize): void }>
     takeOver(key: BrowserKey): Promise<void>
     /** Replay the person's input on the page; only while they drive. */
     input(key: BrowserKey, input: BrowserInput): Promise<void>

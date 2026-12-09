@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keyInput, modifiers, mouseButton, pagePoint } from "./pageInput";
+import { keyInput, modifiers, mouseButton, pagePoint, viewSize } from "./pageInput";
 
 const none = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
 
@@ -21,5 +21,11 @@ describe("pageInput", () => {
   it("names buttons and modifiers as the browser does", () => {
     expect([0, 1, 2, 5].map(mouseButton)).toEqual(["left", "middle", "right", "none"]);
     expect(modifiers({ altKey: true, ctrlKey: true, metaKey: true, shiftKey: true })).toBe(15);
+  });
+
+  it("sizes the picture to the largest place it is drawn, in device pixels", () => {
+    expect(viewSize([{ width: 640, height: 410 }, { width: 1000, height: 640 }], 2)).toEqual({ width: 2000, height: 1280 });
+    expect(viewSize([{ width: 640.4, height: 409.6 }, undefined], 1)).toEqual({ width: 640, height: 410 });
+    expect(viewSize([undefined, { width: 0, height: 0 }], 2)).toBeUndefined();
   });
 });

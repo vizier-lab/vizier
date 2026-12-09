@@ -12,16 +12,45 @@ use serde_json::{Value, json};
 use tauri::ipc::Channel;
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{Key, cdp::Event, manager::BrowserManager, page, sound};
+use super::{
+    Key,
+    cdp::{Cdp, Event},
+    manager::BrowserManager,
+    page, sound,
+};
 
 /// How often the browser's state is looked at, and a switch of tab noticed.
 const STATE_EVERY: Duration = Duration::from_millis(500);
+
+/// The picture's size in device pixels, before a card says how large it draws it.
+const DEFAULT_SIZE: Size = Size { width: 1000, height: 640 };
+
+/// How large the card draws the page, in device pixels: the screencast is sized to it, so a
+/// small card is not sent a large picture and a large one gets a sharp one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Size {
+    pub fn new(width: f64, height: f64) -> Self {
+        let clamp = |v: f64, low: f64, high: f64| v.round().clamp(low, high) as u32;
+        Self { width: clamp(width, 320.0, 2560.0), height: clamp(height, 200.0, 1600.0) }
+    }
+
+    /// A card that grows or shrinks a little keeps its stream: restarting costs a frame.
+    fn differs(self, other: Self) -> bool {
+        self.width.abs_diff(other.width) > 64 || self.height.abs_diff(other.height) > 64
+    }
+}
 
 struct Watch {
     channel: Channel<Value>,
     generation: u64,
     /// The last state sent, so only changes are.
     sent: Option<Value>,
+    size: Size,
 }
 
 #[derive(Default)]
@@ -38,7 +67,7 @@ impl Watchers {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn add(&self, key: &Key, channel: Channel<Value>) -> u64 {
+    fn add(&self, key: &Key, channel: Channel<Value>, size: Option<Size>) -> u64 {
         let mut generations = self.generations.lock().unwrap_or_else(|e| e.into_inner());
         *generations += 1;
         let generation = *generations;
@@ -48,9 +77,21 @@ impl Watchers {
                 channel,
                 generation,
                 sent: None,
+                size: size.unwrap_or(DEFAULT_SIZE),
             },
         );
         generation
+    }
+
+    /// The card of watch `generation` now draws the page at `size`.
+    pub fn resize(&self, key: &Key, generation: u64, size: Size) {
+        if let Some(watch) = self.map().get_mut(key).filter(|watch| watch.generation == generation) {
+            watch.size = size;
+        }
+    }
+
+    fn size(&self, key: &Key) -> Size {
+        self.map().get(key).map_or(DEFAULT_SIZE, |watch| watch.size)
     }
 
     fn watched(&self, key: &Key) -> bool {
@@ -109,13 +150,14 @@ impl Watchers {
 
 /// Send frames of `key`'s browser to `channel` until it closes or is no longer watched.
 /// Answers the number of this watch.
-pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) -> u64 {
-    let generation = manager.watchers.add(&key, channel);
+pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>, size: Option<Size>) -> u64 {
+    let generation = manager.watchers.add(&key, channel, size);
     tauri::async_runtime::spawn(async move {
         // The tab being streamed: its id, its connection and its frames.
         let mut streaming: Option<(String, Arc<page::Tab>, tokio::sync::broadcast::Receiver<Event>)> = None;
-        // A page still loading refuses a screencast; it is asked again on the next round.
-        let mut started = false;
+        // A page still loading refuses a screencast; it is asked again on the next round. The
+        // size it was started at, so a card drawn larger restarts it.
+        let mut started: Option<Size> = None;
         loop {
             let ours = manager.watchers.map().get(&key).is_some_and(|watch| watch.generation == generation);
             if !ours {
@@ -131,13 +173,14 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) ->
                     stop(&old).await;
                 }
                 streaming = Some((id.clone(), tab.clone(), tab.cdp.frames()));
-                started = false;
+                started = None;
             }
-            if !started {
+            let size = manager.watchers.size(&key);
+            if started.is_none_or(|at| at.differs(size)) {
                 sound::keep_shown(&window);
                 let _casting = manager.watchers.casting(&key).lock_owned().await;
-                match start(&tab).await {
-                    Ok(()) => started = true,
+                match start(&tab, size).await {
+                    Ok(()) => started = Some(size),
                     Err(e) => tracing::debug!("the card cannot show the page yet: {e}"),
                 }
             }
@@ -146,25 +189,11 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) ->
             }
             let Some((_, tab, events)) = streaming.as_mut() else { continue };
             let until = tokio::time::Instant::now() + STATE_EVERY;
-            loop {
-                let event = match tokio::time::timeout_at(until, events.recv()).await {
-                    Err(_) => break,
-                    Ok(Ok(event)) => event,
-                    // A frame was lost unacknowledged, and the screencast waits for it.
-                    Ok(Err(RecvError::Lagged(_))) => {
-                        let _casting = manager.watchers.casting(&key).lock_owned().await;
-                        stop(tab).await;
-                        started = false;
-                        break;
-                    }
-                    Ok(Err(RecvError::Closed)) => break,
-                };
-                if let Some(frame) = frame(&event.params) {
-                    manager.watchers.send(&key, frame);
-                }
-                // Acknowledged once the card has it, so frames never pile up.
-                let ack = json!({ "sessionId": event.params["sessionId"] });
-                let _ = tab.cdp.call("Page.screencastFrameAck", ack, None).await;
+            let pumped = pump(&tab.cdp, events, until, |frame| manager.watchers.send(&key, frame)).await;
+            if pumped == Pumped::Lost {
+                let _casting = manager.watchers.casting(&key).lock_owned().await;
+                stop(tab).await;
+                started = None;
             }
         }
         // A card that took over this watch streams the same page: it is left streaming.
@@ -178,8 +207,39 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) ->
     generation
 }
 
-async fn start(tab: &page::Tab) -> Result<(), super::tools::Fail> {
-    let params = json!({ "format": "jpeg", "quality": 70, "maxWidth": 1000, "maxHeight": 640, "everyNthFrame": 1 });
+#[derive(Debug, PartialEq)]
+enum Pumped {
+    /// The time was up, or the browser closed.
+    Done,
+    /// A frame was lost unacknowledged, and the screencast waits for it.
+    Lost,
+}
+
+/// Hand the screencast's frames to `send` until `until`. Each frame is acknowledged once it is
+/// sent, and the next is read only after the browser took the acknowledgement, so frames never
+/// pile up behind a slow card: Chromium paints the next one only then.
+async fn pump(
+    cdp: &Cdp,
+    frames: &mut tokio::sync::broadcast::Receiver<Event>,
+    until: tokio::time::Instant,
+    send: impl Fn(Value),
+) -> Pumped {
+    loop {
+        let event = match tokio::time::timeout_at(until, frames.recv()).await {
+            Err(_) | Ok(Err(RecvError::Closed)) => return Pumped::Done,
+            Ok(Err(RecvError::Lagged(_))) => return Pumped::Lost,
+            Ok(Ok(event)) => event,
+        };
+        if let Some(frame) = frame(&event.params) {
+            send(frame);
+        }
+        let ack = json!({ "sessionId": event.params["sessionId"] });
+        let _ = cdp.call("Page.screencastFrameAck", ack, None).await;
+    }
+}
+
+async fn start(tab: &page::Tab, size: Size) -> Result<(), super::tools::Fail> {
+    let params = json!({ "format": "jpeg", "quality": 70, "maxWidth": size.width, "maxHeight": size.height, "everyNthFrame": 1 });
     tab.cdp.call("Page.startScreencast", params, None).await.map(|_| ())
 }
 
@@ -213,12 +273,97 @@ mod tests {
             agent_id: "agent".into(),
             topic_id: "topic".into(),
         };
-        let first = watchers.add(&key, Channel::new(|_| Ok(())));
-        let second = watchers.add(&key, Channel::new(|_| Ok(())));
+        let first = watchers.add(&key, Channel::new(|_| Ok(())), None);
+        let second = watchers.add(&key, Channel::new(|_| Ok(())), None);
         watchers.end(&key, first);
         assert_eq!(watchers.map().get(&key).map(|watch| watch.generation), Some(second));
         watchers.end(&key, second);
         assert!(watchers.map().is_empty());
+    }
+
+    /// A session whose wire records what was sent, with ids counting from 1.
+    fn session() -> (Arc<Cdp>, Arc<Mutex<Vec<Value>>>) {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let log = sent.clone();
+        let next = Arc::new(std::sync::atomic::AtomicI32::new(1));
+        let cdp = Cdp::new(
+            Arc::new(move |bytes| {
+                log.lock().unwrap().push(serde_json::from_slice(&bytes).unwrap());
+                Ok(())
+            }),
+            Arc::new(move || Some(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))),
+        );
+        (cdp, sent)
+    }
+
+    fn screencast_frame(cdp: &Cdp, n: i64) {
+        let frame = json!({ "method": "Page.screencastFrame", "params": { "data": format!("frame-{n}"), "sessionId": n, "metadata": {} } });
+        cdp.deliver(frame.to_string().as_bytes());
+    }
+
+    async fn settle() {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    #[tokio::test]
+    async fn a_frame_waits_until_the_last_one_is_acknowledged() {
+        let (cdp, sent) = session();
+        let mut frames = cdp.frames();
+        screencast_frame(&cdp, 1);
+        screencast_frame(&cdp, 2);
+        let forwarded = Arc::new(Mutex::new(Vec::new()));
+        let pumping = {
+            let (cdp, forwarded) = (cdp.clone(), forwarded.clone());
+            tokio::spawn(async move {
+                let until = tokio::time::Instant::now() + Duration::from_secs(2);
+                pump(&cdp, &mut frames, until, |frame| forwarded.lock().unwrap().push(frame["jpeg"].clone())).await
+            })
+        };
+        settle().await;
+        assert_eq!(*forwarded.lock().unwrap(), [json!("frame-1")], "the second waits for the first ack");
+        let ack = sent.lock().unwrap()[0].clone();
+        assert_eq!((ack["method"].as_str(), ack["params"]["sessionId"].as_i64()), (Some("Page.screencastFrameAck"), Some(1)));
+        cdp.deliver(json!({ "id": ack["id"], "result": {} }).to_string().as_bytes());
+        settle().await;
+        assert_eq!(*forwarded.lock().unwrap(), [json!("frame-1"), json!("frame-2")]);
+        pumping.abort();
+    }
+
+    #[tokio::test]
+    async fn a_lost_frame_is_reported_so_the_screencast_restarts() {
+        let (cdp, _) = session();
+        let mut frames = cdp.frames();
+        for n in 0..32 {
+            screencast_frame(&cdp, n);
+        }
+        let until = tokio::time::Instant::now() + Duration::from_secs(1);
+        assert_eq!(pump(&cdp, &mut frames, until, |_| {}).await, Pumped::Lost);
+    }
+
+    #[test]
+    fn the_screencast_stops_only_when_the_last_watch_ends() {
+        let watchers = Watchers::default();
+        let key = Key { agent_id: "agent".into(), topic_id: "topic".into() };
+        let first = watchers.add(&key, Channel::new(|_| Ok(())), None);
+        let second = watchers.add(&key, Channel::new(|_| Ok(())), None);
+        watchers.end(&key, first);
+        assert!(watchers.watched(&key), "the card that replaced it still streams");
+        watchers.end(&key, second);
+        assert!(!watchers.watched(&key));
+    }
+
+    #[test]
+    fn the_card_sizes_the_picture_within_bounds() {
+        let watchers = Watchers::default();
+        let key = Key { agent_id: "agent".into(), topic_id: "topic".into() };
+        let watch = watchers.add(&key, Channel::new(|_| Ok(())), Some(Size::new(1400.4, 896.0)));
+        assert_eq!(watchers.size(&key), Size { width: 1400, height: 896 });
+        watchers.resize(&key, watch + 1, Size::new(800.0, 500.0));
+        assert_eq!(watchers.size(&key).width, 1400, "another watch's size is ignored");
+        watchers.resize(&key, watch, Size::new(9000.0, 10.0));
+        assert_eq!(watchers.size(&key), Size { width: 2560, height: 200 });
+        assert!(!Size::new(1000.0, 640.0).differs(Size::new(1040.0, 660.0)), "a small change keeps the stream");
+        assert!(Size::new(1000.0, 640.0).differs(Size::new(1800.0, 1150.0)));
     }
 
     #[test]

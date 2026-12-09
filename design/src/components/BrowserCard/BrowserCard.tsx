@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { Button } from "../Button/Button";
 import { Modal } from "../Dialog/Dialog";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { IconButton } from "../IconButton/IconButton";
-import { keyInput, modifiers, mouseButton, pagePoint, type PageInput } from "./pageInput";
+import { keyInput, modifiers, mouseButton, pagePoint, viewSize, type PageInput } from "./pageInput";
 
 /** `idle`: open, with nothing happening in it. */
 export type BrowserCardState = "working" | "idle" | "waiting" | "driving";
@@ -39,6 +39,8 @@ export type BrowserCardProps = {
   onNavigate?: (to: "back" | "forward" | "reload") => void;
   /** While driving: start in the larger view. */
   defaultExpanded?: boolean;
+  /** How large the page is drawn, in device pixels, each time it changes: the picture can be sized to it. */
+  onViewSize?: (size: { width: number; height: number }) => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
 const STATES: Record<BrowserCardState, { word: string; text: string; dot: string }> = {
@@ -47,6 +49,25 @@ const STATES: Record<BrowserCardState, { word: string; text: string; dot: string
   waiting: { word: "paused", text: "text-faint", dot: "bg-dot-off" },
   driving: { word: "you", text: "text-fg", dot: "bg-ink" },
 };
+
+/** The size `ref` is drawn at, while it is on the page. */
+function useBox(ref: RefObject<HTMLElement | null>, on: boolean): { width: number; height: number } | undefined {
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  useEffect(() => {
+    const element = ref.current;
+    if (!on || !element || typeof ResizeObserver === "undefined") {
+      setBox(undefined);
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setBox((last) => (last?.width === width && last?.height === height ? last : { width, height }));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, on]);
+  return box;
+}
 
 const percent = (part: number, whole: number) => `${Math.min(100, Math.max(0, (part / whole) * 100))}%`;
 
@@ -210,6 +231,7 @@ export function BrowserCard({
   onPageInput,
   onNavigate,
   defaultExpanded = false,
+  onViewSize,
   className,
   ...rest
 }: BrowserCardProps) {
@@ -220,6 +242,18 @@ export function BrowserCard({
   useEffect(() => {
     if (state !== "driving") setExpanded(false);
   }, [state]);
+  const inline = useRef<HTMLDivElement>(null);
+  const larger = useRef<HTMLDivElement>(null);
+  const inlineBox = useBox(inline, !!onViewSize);
+  const largerBox = useBox(larger, !!onViewSize && driving && expanded);
+  const reported = useRef("");
+  useEffect(() => {
+    const size = onViewSize && viewSize([inlineBox, largerBox], typeof window === "undefined" ? 1 : window.devicePixelRatio);
+    const key = size ? `${size.width}x${size.height}` : "";
+    if (!size || key === reported.current) return;
+    reported.current = key;
+    onViewSize!(size);
+  }, [inlineBox, largerBox, onViewSize]);
   return (
     <div
       role="group"
@@ -267,6 +301,7 @@ export function BrowserCard({
         />
       )}
       <div
+        ref={inline}
         className="relative overflow-hidden border-t border-border bg-panel"
         style={{ aspectRatio: frame ? `${frame.width} / ${frame.height}` : "16 / 10" }}
       >
@@ -360,7 +395,7 @@ export function BrowserCard({
               onNavigate={onNavigate}
               onHandBack={onHandBack}
             />
-            <div className="border-t border-border bg-panel">
+            <div ref={larger} className="border-t border-border bg-panel">
               <DrivenPage frame={frame!} host={host} onPageInput={onPageInput!} escape autoFocus={expanded} />
             </div>
           </div>
