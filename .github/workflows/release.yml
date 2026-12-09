@@ -597,6 +597,8 @@ jobs:
             - Linux arm64: `Vizier_${{ needs.prepare-release.outputs.version }}_aarch64.AppImage`
             - Windows 10/11 x64: `Vizier_${{ needs.prepare-release.outputs.version }}_x64-setup.exe`
 
+            Updating from a release before the Chromium engine? Agents sign in to sites again once; see [Updating to the Chromium engine](https://github.com/vizier-lab/vizier/blob/master/docs/src/app/installation.md#updating-to-the-chromium-engine).
+
             The Windows installer is not code-signed yet: if SmartScreen warns, choose **More info** then **Run anyway**. The macOS build is not signed or notarized yet (#132). On first launch, open System Settings > Privacy & Security and choose **Open Anyway** next to the Vizier message. On Linux, `chmod +x` the AppImage and run it. Installed apps update themselves.
 
             ### macOS / Linux

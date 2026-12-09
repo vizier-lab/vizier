@@ -56,3 +56,12 @@ When the window is hidden or unfocused, notifications arrive as operating system
 ## Updates
 
 The app checks for a new release when it starts (switch this off in **Settings → Desktop**, or use **Check for updates** at any time). When one is available, choose **Install and restart**. Only stable releases are offered.
+
+### Updating to the Chromium engine
+
+From this release on, the app brings its own browser engine, Chromium, on every platform, instead of the one the system provides. Updating keeps your workspace, agents, conversations and files. A few things change once:
+
+- **The download is larger**, because the engine comes with the app.
+- **macOS has two downloads**, one for Apple silicon and one for Intel, and needs macOS 12 or later. The updater picks the right one.
+- **Agents sign in to sites again.** Sign-ins kept by the old engine are removed when the app first starts; an agent asks you when a site needs one. The app tells you this once.
+- **On Windows the agent's browser runs without Chromium's sandbox**, and on Linux it does when the system does not allow it (Ubuntu 23.10 and later restrict it unless an AppArmor profile allows the app). The app tells you this once.
