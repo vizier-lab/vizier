@@ -70,6 +70,15 @@ impl BrowserManager {
         }
     }
 
+    /// Where the WebKit build kept each agent's data store on macOS. Nowhere else had one.
+    fn webkit_stores(&self) -> Option<PathBuf> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        let identifier = &self.app.config().identifier;
+        dirs::home_dir().map(|home| home.join("Library/WebKit").join(identifier).join("WebsiteDataStore"))
+    }
+
     /// A short stable name for this workspace, so two workspaces' agents never share sign-ins.
     fn workspace_key(&self) -> String {
         let workspace = &self.engine.settings().workspace;
@@ -110,6 +119,9 @@ impl BrowserManager {
 
     async fn sweep_profiles(&self) {
         let Some(agents) = self.engine.agent_ids().await else { return };
+        let workspace = self.engine.settings().workspace;
+        let webkit_stores = self.webkit_stores();
+        crate::notices::Notices::new(&workspace).remove_old_signins(&workspace, &agents, webkit_stores.as_deref());
         // The addon can be removed from web access or by the agent itself, where no window
         // forgets its sign-ins.
         let Some(with_browser) = self.engine.browser_agent_ids().await else { return };

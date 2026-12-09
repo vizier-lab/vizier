@@ -23,6 +23,8 @@ use crate::{
     desktop::{self, Navigator},
     engine::{CommandError, Engine, SettingsPatch},
     ipc::{self, Inboxes, IpcError, Topics},
+    notices::Notices,
+    sandbox,
     settings::DesktopSettings,
 };
 
@@ -157,6 +159,17 @@ fn inbox_close(id: u64, shell: State<'_, Shell>) {
 #[tauri::command]
 fn desktop_state(shell: State<'_, Shell>) -> Value {
     shell.engine.state().to_json()
+}
+
+/// The one-time notices the person has not seen yet.
+#[tauri::command]
+fn desktop_notices(shell: State<'_, Shell>) -> Value {
+    json!(Notices::new(&shell.engine.settings().workspace).to_show(sandbox::state()))
+}
+
+#[tauri::command]
+fn desktop_notice_seen(key: String, shell: State<'_, Shell>) -> Result<(), String> {
+    Notices::new(&shell.engine.settings().workspace).seen(&key).map_err(|e| e.to_string())
 }
 
 /// Paint the window frame in the app shell's colour, so the title bar reads as part of the rail
@@ -508,7 +521,8 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
+        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_notices,
+        desktop_notice_seen, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
@@ -520,7 +534,8 @@ pub fn run() {
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
+        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_notices,
+        desktop_notice_seen, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
