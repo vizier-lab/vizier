@@ -1,6 +1,16 @@
-# Windows: one C runtime for every native piece. `esaxx-rs` (through fastembed's tokenizers) hard-codes
-# the static CRT (`/MT`) while whisper.cpp, onnxruntime and Rust itself use the dynamic one (`/MD`),
-# and the linker refuses to mix them (LNK2038). `cc` appends `CXXFLAGS` after the flags a build script
-# sets, so the last `/MD` wins and the whole app links against the dynamic CRT.
+# Windows: one C runtime for every native piece, and it has to be the static one (`/MT`): the
+# Chromium runtime's wrapper library (`cef-dll-sys`) is always built with it, and `esaxx-rs`
+# (through fastembed's tokenizers) hard-codes it too. The linker refuses to mix runtimes
+# (LNK2038, LNK2005), so Rust links the static runtime and every C/C++ build follows:
+# - `+crt-static` makes `cc` choose `/MT`; `CXXFLAGS` is appended after a build script's own
+#   flags, so a build that asks for `/MD` still ends on `/MT`.
+# - whisper.cpp is built with CMake, whose runtime setting would otherwise add `/MD`;
+#   `whisper-rs-sys` passes every `CMAKE_*` variable on as a definition. Other platforms ignore it.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
 [env]
-CXXFLAGS_x86_64_pc_windows_msvc = "/MD"
+CXXFLAGS_x86_64_pc_windows_msvc = "/MT"
+CFLAGS_x86_64_pc_windows_msvc = "/MT"
+CMAKE_MSVC_RUNTIME_LIBRARY = "MultiThreaded"
+CMAKE_POLICY_DEFAULT_CMP0091 = "NEW"
