@@ -312,6 +312,14 @@ async fn runtime_debug_stop_scheduler(shell: State<'_, Shell>) -> Result<bool, (
     Ok(shell.engine.run_debug_stop("scheduler").await)
 }
 
+/// Saves pictures of the WebUI's screens for `scripts/parity-compare.mjs`; returns the folder.
+#[cfg(debug_assertions)]
+#[tauri::command]
+async fn desktop_parity_capture(agent_id: String, window: tauri::WebviewWindow, shell: State<'_, Shell>) -> Result<String, String> {
+    let workspace = shell.engine.settings().workspace.clone();
+    desktop::parity::capture(&window, &workspace, &agent_id).await.map(|dir| dir.display().to_string())
+}
+
 #[tauri::command]
 async fn save_file(path: String, filename: String, app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
     let picker = app.clone();
@@ -526,7 +534,7 @@ pub fn run() {
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
-        update_install, runtime_debug_stop_scheduler,
+        update_install, runtime_debug_stop_scheduler, desktop_parity_capture,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
