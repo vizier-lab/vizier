@@ -27,6 +27,9 @@ pub const LOAD_LIMIT: Duration = Duration::from_secs(15);
 const POLL: Duration = Duration::from_millis(100);
 const WORLD: &str = "vizier";
 
+/// A frame's visible text.
+const FRAME_TEXT: &str = "(()=>{const b=document.body;return b?''+b.innerText:''})()";
+
 /// Counts the page's changes, in the isolated world, from the start of every document.
 const COUNTER: &str = "(()=>{if(globalThis.__vz)return;const s={m:0};globalThis.__vz=s;const b=()=>{s.m++};\
 new MutationObserver(b).observe(document,{subtree:true,childList:true,attributes:true,characterData:true});\
@@ -204,11 +207,26 @@ impl Tab {
                 .as_str()
                 .unwrap_or("")
                 .to_string();
-            // Out-of-process frames are other documents; their text follows the page's.
+            // Frames are other documents; their text follows the page's. Those sharing the page's
+            // process are in its frame tree, the others answer on their own sessions.
+            let tree = self.cdp.call("Page.getFrameTree", json!({}), None).await?;
+            let mut stack: Vec<&Value> = tree["frameTree"]["childFrames"].as_array().into_iter().flatten().collect();
+            let page_origin = origin(&self.state().await.map(|s| s.url).unwrap_or_default());
+            while let Some(node) = stack.pop() {
+                stack.extend(node["childFrames"].as_array().into_iter().flatten());
+                let (Some(id), url) = (node["frame"]["id"].as_str(), node["frame"]["url"].as_str().unwrap_or("")) else { continue };
+                // A frame in another process has no world here, and is read below.
+                if let Ok(inner) = self.evaluate(id, FRAME_TEXT, None).await
+                    && let Some(inner) = inner.as_str().filter(|s| !s.trim().is_empty())
+                {
+                    let from = origin(url).filter(|o| Some(o) != page_origin.as_ref()).unwrap_or_else(|| url.to_string());
+                    text.push_str(&format!("\n\n[frame {from}]\n{inner}"));
+                }
+            }
             for (session, _, url) in self.frames() {
                 let Ok(tree) = self.cdp.call("Page.getFrameTree", json!({}), Some(&session)).await else { continue };
                 let Some(id) = tree["frameTree"]["frame"]["id"].as_str() else { continue };
-                if let Ok(inner) = self.evaluate(id, "(()=>{const b=document.body;return b?''+b.innerText:''})()", Some(&session)).await
+                if let Ok(inner) = self.evaluate(id, FRAME_TEXT, Some(&session)).await
                     && let Some(inner) = inner.as_str().filter(|s| !s.trim().is_empty())
                 {
                     text.push_str(&format!("\n\n[frame {}]\n{inner}", origin(&url).unwrap_or(url)));
