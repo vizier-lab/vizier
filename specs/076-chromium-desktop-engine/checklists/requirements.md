@@ -34,3 +34,4 @@
 - "Chromium" and Tauri are named on purpose: the engine is the feature itself.
 - Engine delivery and Windows were settled by Tauri's Chromium runtime docs: Chromium is bundled, and every desktop platform uses it.
 - FR-005 records the runtime's sandbox gaps: Windows in the alpha, and Linux without user namespaces.
+- Revised 2026-12-09: the main work is moving the browser addon onto the DevTools Protocol (FR-009 to FR-018). That includes a pushed screencast instead of the 150 ms screenshot loop for the card. The protocol is named because it is the requirement.
