@@ -87,3 +87,12 @@ The app's own `browser/{cdp,settle,outline,page,input,sound,tools,guard}.rs`, co
 - Enter submits a form and the next document loads; history back; an unknown host is `unreachable` with `net::ERR_NAME_NOT_RESOLVED`
 
 The first run found that a frame's document request ends in the frame's own session, which kept `settle` from ever finishing. In-flight requests are now keyed by request id alone (research R6).
+
+## macOS runs of the finished browser (2026-12-10)
+
+The same harness, now with `live.rs` and `downloads.rs`, against `tests/browser-site/` served on `localhost:8787` and `:8788`:
+
+- **Fixtures, 8 of 8**: a trusted click and trusted typing on `trusted.html`; the field of `frame.html`'s frame from `:8788` listed with its origin, and typing into it; the closed shadow root of `shadow.html` read and typed into; `late.html`'s results found with `browser_wait` after `open` settled at about 0.5 s; the sign-in's password listed without a value, and typing into it refused. Same-site frames (`localhost:8787` and `:8788`) share the page's process, so their text is read through the page's frame tree.
+- **Screencast across navigation**: frames keep coming after a same-site and a cross-site navigation. A start while the page is loading fails with "Not attached to an active page" and is now tried again. The freeze people saw (open page A, go to page B, the card stops) was the old watch's late stop ending the new watch's stream; starts and stops are now serialized per browser, and a stop waits until no card watches.
+- **Pop-ups and downloads**: `on_new_window` fires for a `target=_blank` link, and a download goes from requested to finished with a path under CEF.
+- **App checks**: `cargo test` 69 passed; `cargo clippy --all-targets` clean with and without the `shell` feature.

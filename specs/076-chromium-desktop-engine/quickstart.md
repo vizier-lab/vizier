@@ -21,7 +21,7 @@ Use an agent with the dummyplug provider and the **Web browser** addon. Serve th
 | `browser_open` `{"url":"http://localhost:8787/frame.html"}` then `browser_read` | The cross-origin frame's field is listed, with `frame: "http://localhost:8788"` |
 | `browser_act` type into that field | The text appears in the frame |
 | `browser_open` `.../shadow.html` then `browser_read` | The field inside the closed shadow root is listed |
-| `browser_open` `.../late.html` | Returns after the late content is in, with `settled: true`, and `browser_read` sees it |
+| `browser_open` `.../late.html` | Returns once the page is still (the 1.5 s timer cannot be seen), then `browser_wait` for the results' text sees them |
 | `browser_open` `.../signin.html`, then `browser_act` type into the password field | `refused`, and the outline shows no password value |
 | `browser_screenshot` `{}` | A PNG comes back as a conversation file the agent sees |
 
