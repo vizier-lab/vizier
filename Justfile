@@ -346,7 +346,7 @@ install-app:
   case "$(uname -s)" in
     Linux)
       if command -v apt-get >/dev/null 2>&1; then
-        pkgs="libgtk-4-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev build-essential cmake ninja-build curl wget file libnss3 libatk-bridge2.0-0 libxkbcommon0 libgbm1 libasound2"
+        pkgs="libgtk-3-dev libgtk-4-dev librsvg2-dev patchelf libssl-dev build-essential cmake ninja-build curl wget file libnss3 libatk-bridge2.0-0 libxkbcommon0 libgbm1 libasound2"
         missing=""
         for p in $pkgs; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
         if [ -n "$missing" ]; then
@@ -355,7 +355,7 @@ install-app:
           sudo apt-get install -y $missing
         fi
       else
-        echo "no apt-get here: install gtk4, libayatana-appindicator3, librsvg2, patchelf, cmake, ninja, nss, atk-bridge, xkbcommon, gbm and alsa with your package manager"
+        echo "no apt-get here: install gtk3, gtk4, librsvg2, patchelf, cmake, ninja, nss, atk-bridge, xkbcommon, gbm and alsa with your package manager"
       fi
       ;;
     Darwin)
