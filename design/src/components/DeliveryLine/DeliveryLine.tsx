@@ -5,7 +5,7 @@ import { TrailHead } from "../TrailHead/TrailHead";
 export type DeliveryLineProps = {
   /** Who or what came back, in bold: "Background work", "Subagent", "researcher", "3 results". */
   subject: ReactNode;
-  /** "finished · run the test suite". */
+  /** What happened, plainly: "finished", "answered", "is asking". */
   words: ReactNode;
   /** Drawn in the failed tone. */
   failed?: boolean;

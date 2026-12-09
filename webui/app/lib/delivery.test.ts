@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrivalsHead, scriptArrival, workerArrival } from './delivery'
+import { arrivalLabel, arrivalsHead, scriptArrival, workerArrival } from './delivery'
 import type { DeliveredScript } from './detached'
 import type { WorkerUpdate } from './subagents'
 
@@ -25,20 +25,26 @@ describe('work coming back to the chat', () => {
     it('says what a script did', () => {
         expect(scriptArrival(script('succeeded'))).toMatchObject({
             subject: 'Background work',
-            words: 'finished · run the tests',
+            words: 'finished',
             failed: false,
         })
-        expect(scriptArrival(script('timed out'))).toMatchObject({ words: 'timed out · run the tests', failed: true })
+        expect(scriptArrival(script('timed out'))).toMatchObject({ words: 'timed out', failed: true })
     })
 
     it('names a consulted agent, and a worker plainly', () => {
-        expect(workerArrival(update('answered'))).toMatchObject({ subject: 'Subagent', words: 'answered · compare prices' })
+        expect(workerArrival(update('answered'))).toMatchObject({ subject: 'Subagent', words: 'answered' })
         expect(workerArrival(update('asking', 'researcher'))).toMatchObject({
             subject: 'researcher',
-            words: 'is asking · compare prices',
+            words: 'is asking',
             failed: false,
         })
-        expect(workerArrival(update('timed_out'))).toMatchObject({ words: 'timed out · compare prices', failed: true })
+        expect(workerArrival(update('timed_out'))).toMatchObject({ words: 'timed out', failed: true })
+    })
+
+    it('keeps the task for a row among several, not for the line', () => {
+        expect(workerArrival(update('answered')).about).toBe('compare prices')
+        expect(arrivalLabel(workerArrival(update('answered')))).toBe('Subagent answered · compare prices')
+        expect(arrivalLabel(scriptArrival(script('succeeded')))).toBe('Background work finished · run the tests')
     })
 
     it('counts several, and is red only when all of them failed', () => {

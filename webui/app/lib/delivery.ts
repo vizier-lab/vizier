@@ -6,20 +6,24 @@ export type Arrival = {
     icon: 'code' | 'agent' | 'consult'
     /** "Background work", "Subagent", or the consulted agent. */
     subject: string
-    /** "finished · run the test suite". */
+    /** "finished", "answered", "is asking". */
     words: string
+    /** What it was about: the intent or the task. Said on a row among several, not on the line. */
+    about: string
     failed: boolean
     asking: boolean
 }
 
-const said = (verb: string, about: string) => (about ? `${verb} · ${about}` : verb)
+/** A row's label, where several arrived together and the task tells them apart. */
+export const arrivalLabel = (a: Arrival) => `${a.subject} ${a.words}${a.about ? ` · ${a.about}` : ''}`
 
 export function scriptArrival(script: DeliveredScript): Arrival {
     const ok = script.state === 'succeeded'
     return {
         icon: 'code',
         subject: 'Background work',
-        words: said(ok ? 'finished' : script.state, script.intent),
+        words: ok ? 'finished' : script.state,
+        about: script.intent,
         failed: !ok,
         asking: false,
     }
@@ -30,7 +34,8 @@ export function workerArrival(update: WorkerUpdate): Arrival {
     return {
         icon: update.agent ? 'consult' : 'agent',
         subject: update.agent ?? 'Subagent',
-        words: said(asking ? 'is asking' : update.state.replaceAll('_', ' '), update.title),
+        words: asking ? 'is asking' : update.state.replaceAll('_', ' '),
+        about: update.title,
         failed: !asking && update.state !== 'answered',
         asking,
     }

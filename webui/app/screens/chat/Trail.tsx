@@ -24,7 +24,7 @@ import type { DetachedScriptDetail } from '../../api/frames'
 import { detachedReport, type DeliveredScript } from '../../lib/detached'
 import { DetachedSource } from './detachedSource'
 import { OpenWork } from './openWork'
-import { arrivalsHead, scriptArrival, workerArrival, type Arrival } from '../../lib/delivery'
+import { arrivalLabel, arrivalsHead, scriptArrival, workerArrival, type Arrival } from '../../lib/delivery'
 import { namedWorkers } from '../../lib/composerStatus'
 import { callItems, describeRun, EMPTY_CONTEXT, kindOf, toolRowLabel, workKinds, type ToolContext } from '../../lib/toolIcons'
 import { useToolContext } from '../../lib/useToolContext'
@@ -127,7 +127,7 @@ export function WorkerUpdateRow({ update }: { update: WorkerUpdate }) {
     return (
         <TrailCall
             onOpen={work ? () => work.open(update.handle) : undefined}
-            label={`${arrival.subject} ${arrival.words}`}
+            label={arrivalLabel(arrival)}
             icon={arrivalIcon(arrival)}
             state={arrival.failed ? 'failed' : 'done'}
         >
@@ -169,7 +169,7 @@ export function DeliveryRow({ script }: { script: DeliveredScript }) {
     const arrival = scriptArrival(script)
     return (
         <TrailCall
-            label={`${arrival.subject} ${arrival.words}`}
+            label={arrivalLabel(arrival)}
             icon={arrivalIcon(arrival)}
             state={arrival.failed ? 'failed' : 'done'}
             duration={script.took}

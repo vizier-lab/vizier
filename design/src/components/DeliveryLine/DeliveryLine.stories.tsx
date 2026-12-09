@@ -11,7 +11,7 @@ const meta = {
   parameters: { vizier: { id: "059-B", replaces: null } },
   args: {
     subject: "Background work",
-    words: "finished · run the test suite",
+    words: "finished",
     tools: <Icon name="code" size={13} />,
     time: "3:20",
     children: (
