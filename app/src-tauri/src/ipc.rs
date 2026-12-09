@@ -150,13 +150,8 @@ pub fn app_frame_ticket(path: &str) -> Option<&str> {
 }
 
 /// The origin the webview gives a `vizier-app` document, which the frame's policy must name.
-/// WebView2 and Android serve custom schemes as `http://{scheme}.localhost` and hand the
-/// handler the URI rewritten back to `vizier-app://localhost`, so the request URI cannot tell.
-pub const APP_FRAME_ORIGIN: &str = if cfg!(any(windows, target_os = "android")) {
-    "http://vizier-app.localhost"
-} else {
-    "vizier-app://localhost"
-};
+/// Chromium serves custom schemes as `http://{scheme}.localhost` on every platform.
+pub const APP_FRAME_ORIGIN: &str = "http://vizier-app.localhost";
 
 /// A GET of the `vizier-app` scheme: an app frame's document or one of its files, served from
 /// `/api/v1/ui-frames/` and nothing else, with a policy naming its folder under
@@ -367,9 +362,6 @@ mod tests {
 
     #[test]
     fn the_policy_names_the_origin_the_webview_loads_the_frame_from() {
-        #[cfg(windows)]
         assert_eq!(APP_FRAME_ORIGIN, "http://vizier-app.localhost");
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
-        assert_eq!(APP_FRAME_ORIGIN, "vizier-app://localhost");
     }
 }
