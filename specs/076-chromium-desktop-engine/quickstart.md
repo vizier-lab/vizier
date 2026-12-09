@@ -34,7 +34,7 @@ Use an agent with the dummyplug provider and the **Web browser** addon. Serve th
 ## 4. Sign-ins and profiles
 
 - **Separate sign-ins**: two agents sign in on `signin.html` as different users; each sees only its own (works on macOS 11–13 too).
-- **Forget sign-ins**: removes `<cache>/rs.vizier.app/cef/agents/<workspace key>/<agent id>/`.
+- **Forget sign-ins**: removes `<cache>/rs.vizier.app/cef/agent-<workspace key>-<agent id>/`.
 
 ## 5. The update
 

@@ -36,7 +36,7 @@ The nine tools the model sees keep their names, inputs and results.
 
 **Storage**:
 - **No change to the database.**
-- **Agent profiles** move to `<OS app cache>/rs.vizier.app/cef/agents/<workspace key>/<agent id>/` (R10).
+- **Agent profiles** move to `<OS app cache>/rs.vizier.app/cef/agent-<workspace key>-<agent id>/` (R10).
 - **One-time notices** go in `<workspace>/.runtime/notices.json` (R11).
 - **Old profiles**: `<workspace>/.runtime/browser/` is deleted once (R11).
 

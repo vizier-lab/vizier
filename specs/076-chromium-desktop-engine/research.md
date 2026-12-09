@@ -142,7 +142,7 @@ Capturing a picture of a hidden window has the same painting question as R7, so 
 
 **Decision**:
 - **Cache root**: `root_cache_path` is `<OS app cache>/rs.vizier.app/cef`, the runtime's default made explicit. It is process-wide and fixed before any window exists, before a workspace is chosen.
-- **Agent profiles**: live under it at `agents/<workspace key>/<agent id>/`, passed as an absolute `data_directory` *inside* the root. Any path outside the root is hashed (`resolve_request_context_cache_path`), which would make Forget sign-ins delete the wrong folder.
+- **Agent profiles**: live directly in it as `agent-<workspace key>-<agent id>/`, passed as an absolute `data_directory`. Chromium makes a profile only as a direct child of the root ("Cannot create profile at path" otherwise, and the window falls back to a throwaway profile). Any path outside the root is hashed (`resolve_request_context_cache_path`), which would make Forget sign-ins delete the wrong folder.
 - **Workspace key**: a short stable hash of the canonical workspace path. Workspaces have no id of their own, and the profiles can no longer sit inside the workspace.
 - **Forget sign-ins, agent deletion and the sweep**: work on that folder exactly as in 075. The macOS data-store branch (`data_store_identifier`) and its "macOS before 14" caveat go away.
 

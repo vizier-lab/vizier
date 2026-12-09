@@ -38,7 +38,7 @@ No database tables change. Everything below lives in the desktop app's memory or
 
 ## Agent browser profile (files)
 
-`<OS app cache>/rs.vizier.app/cef/agents/<workspace key>/<agent id>/`
+`<OS app cache>/rs.vizier.app/cef/agent-<workspace key>-<agent id>/`
 
 - **`workspace key`**: a stable hash of the canonical workspace path.
 - **Removed by** Forget sign-ins, removing the addon, deleting the agent, or the periodic sweep, as in 075.
