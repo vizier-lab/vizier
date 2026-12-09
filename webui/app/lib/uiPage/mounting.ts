@@ -1,7 +1,7 @@
 // The crash-loop marker (specs/063-html-generative-ui FR-016a, tasks T045–T046).
 //
-// Where a page's frame shares the WebUI's thread (WebKit, and Chromium when it keeps the frame in
-// process), a page that loops forever freezes the whole tab, and a reload would run it again. So a
+// Where a page's frame shares the WebUI's thread (Chromium keeps a frame in process when it
+// chooses to, and Safari always does), a page that loops forever freezes the whole tab, and a reload would run it again. So a
 // version is marked in `localStorage` before it mounts and unmarked once it has beaten three
 // times (it runs) or when it unmounts or the page is left normally. A marker still there when the
 // WebUI loads means that version froze the last tab: it is drawn paused until the person runs it

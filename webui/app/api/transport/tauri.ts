@@ -20,8 +20,8 @@ import {
     type TopicOptions,
 } from './common'
 
-// WebView2 serves a custom scheme as `http://<scheme>.localhost`; the other webviews as `<scheme>://localhost`.
-// `convertFileSrc` knows which, so the base is asked for rather than written down.
+// The runtime decides how a custom scheme is served (Chromium: `http://<scheme>.localhost`), and
+// `convertFileSrc` knows it, so the base is asked for rather than written down.
 const assetBase = () => convertFileSrc('', 'vizier-asset').replace(/\/$/, '')
 const appBase = () => convertFileSrc('', 'vizier-app').replace(/\/$/, '')
 const encoder = new TextEncoder()

@@ -11,7 +11,7 @@ const invoke = vi.fn()
 let windows = false
 vi.mock('@tauri-apps/api/core', () => ({
     invoke: (...a: unknown[]) => invoke(...a),
-    // What the real helper returns: WebView2 maps a custom scheme onto http://<scheme>.localhost.
+    // What the real helper returns: Chromium maps a custom scheme onto http://<scheme>.localhost.
     convertFileSrc: (path: string, scheme: string) => (windows ? `http://${scheme}.localhost/${path}` : `${scheme}://localhost/${path}`),
     Channel: class {
         onmessage: ((m: unknown) => void) | null = null
