@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.17.3] - 2026-12-09
+
+### 🚀 Features
+
+- *(app)* Give agents a browser of their own (#240)
+- *(webui)* Replace the composer deck with status pills (#242)
+
+### 🐛 Bug Fixes
+
+- *(webui)* Drop the saved-file cards under the activity trail
+- *(tools)* Tell the agent both ways to send a file
+## [0.17.2] - 2026-12-08
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.17.2
 ## [0.17.1] - 2026-12-07
 
 ### 🚀 Features
