@@ -55,6 +55,7 @@ const tauriBrowser: DesktopBrowser = {
         }
     },
     takeOver: async (key) => void (await invoke('browser_take_over', { ...key })),
+    input: (key, input) => invoke('browser_input', { ...key, input }),
     handBack: (key) => invoke('browser_hand_back', { ...key }),
     mute: (key, muted) => invoke('browser_mute', { ...key, muted }),
     close: (key) => invoke('browser_close', { ...key }),

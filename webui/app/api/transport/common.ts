@@ -80,6 +80,9 @@ export type BrowserFrame =
     | { kind: 'action'; call_id: string; action: string; target?: BrowserTarget | null }
     | { kind: 'state'; state: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
 
+/** What the person does on the card's page while driving it, or back, forward and reload. */
+export type BrowserInput = { kind: string } & Record<string, unknown>
+
 export type BrowserStatus = { open: boolean; state?: BrowserState; page?: BrowserPage | null; tabs?: number; muted?: boolean }
 
 /** The agent's browser, which only the desktop app has. */
@@ -89,6 +92,8 @@ export interface DesktopBrowser {
     /** Frames of an open browser until `stop`; `watching` is false when there is none. */
     watch(key: BrowserKey, onFrame: (frame: BrowserFrame) => void): Promise<{ watching: boolean; stop(): void }>
     takeOver(key: BrowserKey): Promise<void>
+    /** Replay the person's input on the page; only while they drive. */
+    input(key: BrowserKey, input: BrowserInput): Promise<void>
     /** The sound of the browser, for whoever has it now. */
     mute(key: BrowserKey, muted: boolean): Promise<void>
     /** Also how a request to take over is declined. */

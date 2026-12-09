@@ -58,20 +58,28 @@ impl BrowserManager {
         self.engine.settings().workspace.join(".runtime")
     }
 
-    /// Agents' sign-ins. Chromium keeps a profile only under its own cache folder, so they live
-    /// there, apart for each workspace the app has opened.
+    /// Chromium's own folder. It makes a profile only directly inside it, so each agent's
+    /// sign-ins are a folder there, named for the workspace and the agent.
     fn profiles_dir(&self) -> PathBuf {
-        let workspace = &self.engine.settings().workspace;
-        let canonical = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.clone());
-        let digest = ring::digest::digest(&ring::digest::SHA256, canonical.to_string_lossy().as_bytes());
-        let key: String = digest.as_ref()[..6].iter().map(|b| format!("{b:02x}")).collect();
         match self.app.path().app_cache_dir() {
-            Ok(cache) => cache.join("cef").join("agents").join(key),
+            Ok(cache) => cache.join("cef"),
             Err(e) => {
                 tracing::warn!("no cache folder for the browser's sign-ins: {e}");
                 self.runtime_dir().join("browser")
             }
         }
+    }
+
+    /// A short stable name for this workspace, so two workspaces' agents never share sign-ins.
+    fn workspace_key(&self) -> String {
+        let workspace = &self.engine.settings().workspace;
+        let canonical = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.clone());
+        let digest = ring::digest::digest(&ring::digest::SHA256, canonical.to_string_lossy().as_bytes());
+        digest.as_ref()[..6].iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    fn profile_dir(&self, agent_id: &str) -> PathBuf {
+        self.profiles_dir().join(profile_name(&self.workspace_key(), agent_id))
     }
 
     pub(super) fn downloads_dir(&self, key: &Key) -> PathBuf {
@@ -106,17 +114,20 @@ impl BrowserManager {
         // forgets its sign-ins.
         let Some(with_browser) = self.engine.browser_agent_ids().await else { return };
         for agent in agents.iter().filter(|id| !with_browser.contains(id)) {
-            if self.profiles_dir().join(safe_filename(agent)).exists()
+            if self.profile_dir(agent).exists()
                 && let Err(e) = self.forget_signins(agent).await
             {
                 tracing::warn!("could not remove the sign-ins of an agent without a browser: {}", e.message);
             }
         }
         let kept: Vec<String> = agents.iter().map(|id| safe_filename(id)).collect();
+        let workspace = self.workspace_key();
         let Ok(entries) = std::fs::read_dir(self.profiles_dir()) else { return };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if !kept.contains(&name)
+            // Chromium's own folders and other workspaces' agents are left alone.
+            let Some(agent) = profile_agent(&name, &workspace) else { continue };
+            if !kept.iter().any(|kept| kept == agent)
                 && let Err(e) = std::fs::remove_dir_all(entry.path())
             {
                 tracing::warn!("could not remove the browser profile of a deleted agent: {e}");
@@ -221,7 +232,7 @@ impl BrowserManager {
         for key in &keys {
             self.close(key);
         }
-        let profile = self.profiles_dir().join(safe_filename(agent_id));
+        let profile = self.profile_dir(agent_id);
         // The browser holds the folder for a moment after its last window closes.
         let mut attempts = 0;
         loop {
@@ -252,7 +263,7 @@ impl BrowserManager {
             .focused(false)
             .skip_taskbar(true)
             .disable_drag_drop_handler()
-            .data_directory(self.profiles_dir().join(safe_filename(&key.agent_id)))
+            .data_directory(self.profile_dir(&key.agent_id))
             .on_navigation(guard::may_navigate)
             .on_new_window(move |url, _features| {
                 if let Some(manager) = new_tabs.upgrade() {
@@ -265,6 +276,7 @@ impl BrowserManager {
             .on_download(downloads::handler(Arc::downgrade(self), key.clone()))
             .build()
             .map_err(|e| Fail::new("unsupported", format!("no browser window: {e}")))?;
+        sound::keep_shown(&window);
         let connected = async {
             let page = page::Tab::attach(&window).await?;
             self.pages.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), page.clone());
@@ -289,7 +301,6 @@ impl BrowserManager {
         if !guard::may_navigate(&url) {
             return;
         }
-        let previous = self.current_window(key).map(|(window, _)| window);
         let added = self.registry().add_tab(key);
         let tab = match added {
             Ok(tab) => tab,
@@ -299,19 +310,9 @@ impl BrowserManager {
             }
         };
         match self.build(key, &tab.label, url).await {
+            // The card follows the new tab, whoever has the browser.
             Ok(window) => {
-                if !self.keep(key, &window) {
-                    return;
-                }
-                let driving = self.registry().get(key).is_some_and(|browser| browser.hold == Hold::Driving);
-                if driving {
-                    let _ = window.set_skip_taskbar(false);
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                    if let Some(previous) = previous {
-                        let _ = previous.hide();
-                    }
-                }
+                self.keep(key, &window);
             }
             Err(e) => {
                 tracing::warn!("could not open a page's new window: {e}");
@@ -682,6 +683,24 @@ impl BrowserManager {
         Ok(Done { result, blobs: vec![] })
     }
 
+    /// Replay what the person did on the card's page. Only while they drive, and one at a time,
+    /// so a press and its release reach the page in order.
+    pub async fn person_input(&self, key: &Key, input: &tools::PersonInput) -> Result<(), Fail> {
+        let turn = self.turns.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone();
+        let _turn = turn.lock().await;
+        {
+            let mut registry = self.registry();
+            match registry.get(key) {
+                Some(browser) if browser.hold == Hold::Driving => {}
+                Some(_) => return Err(Fail::new("refused", "take the browser over first")),
+                None => return Err(Fail::no_browser()),
+            }
+            registry.touch(key, Instant::now());
+        }
+        let (page, _) = self.window(key)?;
+        input::replay(&page, input).await
+    }
+
     /// Put the finished downloads on a result.
     fn hand_over_downloads(&self, key: &Key, tool: &str, done: &mut Done) {
         let finished = self
@@ -701,11 +720,35 @@ impl BrowserManager {
     }
 }
 
+/// The profile folder of an agent of a workspace, directly inside Chromium's folder.
+fn profile_name(workspace: &str, agent_id: &str) -> String {
+    format!("agent-{workspace}-{}", safe_filename(agent_id))
+}
+
+/// The agent a profile folder belongs to, when it is one of this workspace's.
+fn profile_agent<'a>(name: &'a str, workspace: &str) -> Option<&'a str> {
+    name.strip_prefix("agent-")?.strip_prefix(workspace)?.strip_prefix('-')
+}
+
 fn blob(name: String, png: &[u8], see: bool) -> Blob {
     Blob {
         name,
         mime: "image/png".into(),
         base64: base64::engine::general_purpose::STANDARD.encode(png),
         see,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profiles_are_named_for_their_workspace_and_agent() {
+        let name = profile_name("777afa161485", "oz");
+        assert_eq!(name, "agent-777afa161485-oz");
+        assert_eq!(profile_agent(&name, "777afa161485"), Some("oz"));
+        assert_eq!(profile_agent(&name, "000000000000"), None, "another workspace's");
+        assert_eq!(profile_agent("Default", "777afa161485"), None, "Chromium's own");
     }
 }

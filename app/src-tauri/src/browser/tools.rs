@@ -160,6 +160,44 @@ pub struct TabsArgs {
     pub tab: Option<String>,
 }
 
+/// What the person does on the card's page while they drive it, in the page's CSS pixels.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum PersonInput {
+    #[serde(rename_all = "camelCase")]
+    Mouse {
+        #[serde(rename = "type")]
+        action: Press,
+        x: f64,
+        y: f64,
+        button: String,
+        buttons: i64,
+        click_count: i64,
+        modifiers: i64,
+    },
+    Wheel { x: f64, y: f64, dx: f64, dy: f64, modifiers: i64 },
+    #[serde(rename_all = "camelCase")]
+    Key {
+        #[serde(rename = "type")]
+        action: Press,
+        key: String,
+        code: String,
+        key_code: i64,
+        text: Option<String>,
+        modifiers: i64,
+    },
+    Text { text: String },
+    Nav { to: Go },
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Press {
+    Down,
+    Up,
+    Move,
+}
+
 /// Read a tool's input.
 pub fn input<T: serde::de::DeserializeOwned>(args: &Value) -> Result<T, Fail> {
     serde_json::from_value(args.clone()).map_err(|e| Fail::new("unsupported", format!("bad input: {e}")))
@@ -218,6 +256,22 @@ mod tests {
                 "downloads": [],
             })
         );
+    }
+
+    #[test]
+    fn the_persons_input_reads_as_the_card_sends_it() {
+        let click: PersonInput = input(&json!({
+            "kind": "mouse", "type": "down", "x": 10, "y": 20, "button": "left", "buttons": 1, "clickCount": 2, "modifiers": 0
+        }))
+        .unwrap();
+        assert!(matches!(click, PersonInput::Mouse { action: Press::Down, click_count: 2, .. }));
+        let key: PersonInput = input(&json!({
+            "kind": "key", "type": "up", "key": "a", "code": "KeyA", "keyCode": 65, "modifiers": 4
+        }))
+        .unwrap();
+        assert!(matches!(key, PersonInput::Key { action: Press::Up, text: None, key_code: 65, .. }));
+        assert_eq!(input::<PersonInput>(&json!({ "kind": "nav", "to": "back" })).unwrap(), PersonInput::Nav { to: Go::Back });
+        assert!(input::<PersonInput>(&json!({ "kind": "script", "source": "alert(1)" })).is_err());
     }
 
     #[test]

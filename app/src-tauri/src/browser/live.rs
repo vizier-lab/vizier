@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tauri::ipc::Channel;
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{Key, cdp::Event, manager::BrowserManager, page};
+use super::{Key, cdp::Event, manager::BrowserManager, page, sound};
 
 /// How often the browser's state is looked at, and a switch of tab noticed.
 const STATE_EVERY: Duration = Duration::from_millis(500);
@@ -28,6 +28,9 @@ struct Watch {
 pub struct Watchers {
     inner: Mutex<HashMap<Key, Watch>>,
     generations: Mutex<u64>,
+    /// Starting and stopping a browser's screencast, one at a time. A card replaced by another
+    /// ends its watch while the new one starts: its stop must not land after the new start.
+    casting: Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl Watchers {
@@ -48,6 +51,14 @@ impl Watchers {
             },
         );
         generation
+    }
+
+    fn watched(&self, key: &Key) -> bool {
+        self.map().contains_key(key)
+    }
+
+    fn casting(&self, key: &Key) -> Arc<tokio::sync::Mutex<()>> {
+        self.casting.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone()
     }
 
     pub fn remove(&self, key: &Key) {
@@ -101,26 +112,34 @@ impl Watchers {
 pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) -> u64 {
     let generation = manager.watchers.add(&key, channel);
     tauri::async_runtime::spawn(async move {
-        // The tab being streamed: its id, its connection and its events.
+        // The tab being streamed: its id, its connection and its frames.
         let mut streaming: Option<(String, Arc<page::Tab>, tokio::sync::broadcast::Receiver<Event>)> = None;
+        // A page still loading refuses a screencast; it is asked again on the next round.
+        let mut started = false;
         loop {
             let ours = manager.watchers.map().get(&key).is_some_and(|watch| watch.generation == generation);
             if !ours {
                 break;
             }
-            let Some((_, tab, id)) = manager.current(&key) else {
+            let Some((window, tab, id)) = manager.current(&key) else {
                 manager.watchers.closed(&key);
                 break;
             };
             if streaming.as_ref().is_none_or(|(streamed, _, _)| *streamed != id) {
                 if let Some((_, old, _)) = streaming.take() {
+                    let _casting = manager.watchers.casting(&key).lock_owned().await;
                     stop(&old).await;
                 }
-                let events = tab.cdp.events();
-                if let Err(e) = start(&tab).await {
-                    tracing::warn!("the card cannot show the page: {e}");
+                streaming = Some((id.clone(), tab.clone(), tab.cdp.frames()));
+                started = false;
+            }
+            if !started {
+                sound::keep_shown(&window);
+                let _casting = manager.watchers.casting(&key).lock_owned().await;
+                match start(&tab).await {
+                    Ok(()) => started = true,
+                    Err(e) => tracing::debug!("the card cannot show the page yet: {e}"),
                 }
-                streaming = Some((id.clone(), tab.clone(), events));
             }
             if let Ok(state) = tab.state().await {
                 manager.publish_state(&key, Some((&state, &id)));
@@ -131,12 +150,15 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) ->
                 let event = match tokio::time::timeout_at(until, events.recv()).await {
                     Err(_) => break,
                     Ok(Ok(event)) => event,
-                    Ok(Err(RecvError::Lagged(_))) => continue,
+                    // A frame was lost unacknowledged, and the screencast waits for it.
+                    Ok(Err(RecvError::Lagged(_))) => {
+                        let _casting = manager.watchers.casting(&key).lock_owned().await;
+                        stop(tab).await;
+                        started = false;
+                        break;
+                    }
                     Ok(Err(RecvError::Closed)) => break,
                 };
-                if event.session.is_some() || event.method != "Page.screencastFrame" {
-                    continue;
-                }
                 if let Some(frame) = frame(&event.params) {
                     manager.watchers.send(&key, frame);
                 }
@@ -145,8 +167,12 @@ pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) ->
                 let _ = tab.cdp.call("Page.screencastFrameAck", ack, None).await;
             }
         }
+        // A card that took over this watch streams the same page: it is left streaming.
         if let Some((_, tab, _)) = streaming {
-            stop(&tab).await;
+            let _casting = manager.watchers.casting(&key).lock_owned().await;
+            if !manager.watchers.watched(&key) {
+                stop(&tab).await;
+            }
         }
     });
     generation

@@ -12,6 +12,8 @@ full = ["vizier-core/full"]
 shell = [
   "dep:tauri",
   "dep:tauri-runtime-cef",
+  "dep:dirs",
+  "dep:tauri-runtime",
   "dep:tauri-build",
   "dep:tauri-plugin-single-instance",
   "dep:tauri-plugin-dialog",
@@ -33,6 +35,9 @@ vizier-http = { path = "../../crates/vizier-http" }
 # Tauri 3 alphas, pinned exactly: an engine bump is its own reviewed change.
 tauri = { version = "=3.0.0-alpha.6", features = ["tray-icon"], optional = true }
 tauri-runtime-cef = { version = "=3.0.0-alpha.7", features = ["unstable"], optional = true }
+dirs = { version = "6", optional = true }
+# Only to recognise the runtime's error for a second launch.
+tauri-runtime = { version = "=3.0.0-alpha.5", optional = true }
 # The CEF version the runtime pins, for the browser host calls (mute).
 cef = { version = "=154.5.0", optional = true }
 tauri-plugin-single-instance = { version = "=3.0.0-alpha.3", optional = true }

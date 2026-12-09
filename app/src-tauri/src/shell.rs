@@ -51,9 +51,14 @@ fn navigate(app: &AppHandle, href: String) {
     }
 }
 
+/// Sent by a second launch to bring the running app forward; it navigates nowhere.
+const FOCUS_LINK: &str = "vizier://focus";
+
 fn handle_urls<'a>(app: &AppHandle, urls: impl IntoIterator<Item = &'a str>) {
     for url in urls {
-        if let Some(href) = desktop::deep_link_href(url) {
+        if url.trim_end_matches('/') == FOCUS_LINK {
+            focus_main(app);
+        } else if let Some(href) = desktop::deep_link_href(url) {
             navigate(app, href);
         }
     }
@@ -163,18 +168,36 @@ fn desktop_state(shell: State<'_, Shell>) -> Value {
 fn desktop_theme(appearance: String, frame: Option<String>, window: tauri::WebviewWindow) -> Result<(), String> {
     #[cfg(windows)]
     paint_caption(&window, appearance != "light", frame.as_deref()).map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    paint_title_bar(&window, appearance != "light", frame.as_deref()).map_err(|e| e.to_string())?;
     Ok(())
 }
 
-/// `#rrggbb` as a COLORREF, 0x00BBGGRR. Anything else is None.
-#[cfg(windows)]
-fn colorref(hex: &str) -> Option<u32> {
+/// Vizier's own `--vz-shell`, until the WebUI says which scheme is in use.
+const SHELL_DARK: [u8; 3] = [0x07, 0x07, 0x08];
+const SHELL_LIGHT: [u8; 3] = [0xF1, 0xF1, 0xF3];
+
+/// `#rrggbb` as its three channels. Anything else is None.
+fn rgb(hex: &str) -> Option<[u8; 3]> {
     let digits = hex.strip_prefix('#')?;
     if digits.len() != 6 || !digits.is_ascii() {
         return None;
     }
-    let channel = |at: usize| u32::from_str_radix(&digits[at..at + 2], 16).ok();
-    Some(channel(4)? << 16 | channel(2)? << 8 | channel(0)?)
+    let channel = |at: usize| u8::from_str_radix(&digits[at..at + 2], 16).ok();
+    Some([channel(0)?, channel(2)?, channel(4)?])
+}
+
+fn shell_color(dark: bool, frame: Option<&str>) -> [u8; 3] {
+    frame.and_then(rgb).unwrap_or(if dark { SHELL_DARK } else { SHELL_LIGHT })
+}
+
+/// macOS: the title bar is transparent over the window's background, so painting the background
+/// in the shell's colour paints the bar. The theme keeps the title and buttons readable on it.
+#[cfg(target_os = "macos")]
+fn paint_title_bar(window: &tauri::WebviewWindow, dark: bool, frame: Option<&str>) -> tauri::Result<()> {
+    let [r, g, b] = shell_color(dark, frame);
+    window.set_theme(Some(if dark { tauri::Theme::Dark } else { tauri::Theme::Light }))?;
+    window.set_background_color(Some(tauri::window::Color(r, g, b, 255)))
 }
 
 #[cfg(windows)]
@@ -183,8 +206,9 @@ fn paint_caption(window: &tauri::WebviewWindow, dark: bool, frame: Option<&str>)
         DwmSetWindowAttribute,
     };
     let hwnd = window.hwnd()?;
-    // Until the WebUI says otherwise, Vizier's own `--vz-shell` (#070708 dark, #F1F1F3 light).
-    let color: u32 = frame.and_then(colorref).unwrap_or(if dark { 0x0008_0707 } else { 0x00F3_F1F1 });
+    // A COLORREF is 0x00BBGGRR.
+    let [r, g, b] = shell_color(dark, frame);
+    let color = u32::from(b) << 16 | u32::from(g) << 8 | u32::from(r);
     let immersive: i32 = i32::from(dark);
     // Unsupported attributes (a Windows 10 caption) return an error that is safe to ignore.
     unsafe {
@@ -390,8 +414,39 @@ fn refused() -> tauri::http::Response<Cow<'static, [u8]>> {
 /// The bundled Chromium. Its defaults are what the app wants: the sandbox wherever the platform
 /// allows one, no remote debugging port (DevTools messages stay inside the process), and the
 /// profile root at `{user cache}/rs.vizier.app/cef`, under which the agents' profiles live.
+/// The agents' pages live in windows nobody sees while the card shows them. Chromium would
+/// throttle a hidden page's timers and stop drawing its video, which freezes the card.
 fn chromium() -> tauri_runtime_cef::Cef {
-    tauri_runtime_cef::Cef::default()
+    tauri_runtime_cef::Cef::default().command_line_args([
+        ("--disable-renderer-backgrounding", None::<String>),
+        ("--disable-background-timer-throttling", None),
+        ("--disable-backgrounding-occluded-windows", None),
+    ])
+}
+
+/// Whether another Vizier holds Chromium's profile. Chromium allows one browser per profile: a
+/// second launch hands its command line to the first and fails to start, and the runtime reports
+/// that as a missing webview runtime. A lock left by a crash does not stop a launch, so a lock
+/// here means a live instance.
+fn already_running(identifier: &str) -> bool {
+    let Some(root) = dirs::cache_dir().map(|cache| cache.join(identifier).join("cef")) else {
+        return false;
+    };
+    // `SingletonLock` is a symlink on macOS and Linux; Windows holds `lockfile` open.
+    ["SingletonLock", "lockfile"]
+        .iter()
+        .any(|name| std::fs::symlink_metadata(root.join(name)).is_ok())
+}
+
+/// This launch went to the running instance. A `vizier://` link reached it as an opened URL; a
+/// plain launch did nothing there, so it is sent again as a link that brings the window forward.
+/// On macOS a launch from the Dock or Finder reactivates the running app and never gets here.
+#[cfg(not(target_os = "macos"))]
+fn hand_over_launch() {
+    let plain = !std::env::args().skip(1).any(|arg| arg.starts_with("vizier://"));
+    if plain && let Err(e) = tauri_plugin_opener::open_url(FOCUS_LINK, None::<&str>) {
+        tracing::warn!("could not bring the running Vizier forward: {e}");
+    }
 }
 
 pub fn run() {
@@ -461,7 +516,7 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_forget_signins
+        browser::commands::browser_forget_signins, browser::commands::browser_input
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
@@ -473,10 +528,10 @@ pub fn run() {
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
         browser::commands::browser_hand_back, browser::commands::browser_close, browser::commands::browser_mute,
-        browser::commands::browser_forget_signins
+        browser::commands::browser_forget_signins, browser::commands::browser_input
     ]);
 
-    let app = builder
+    let builder = builder
         .invoke_handler(move |invoke| {
             // Pages the agent visits get none of the app's commands.
             if browser::guard::is_agent_window(invoke.message.webview_ref().label()) {
@@ -531,8 +586,15 @@ pub fn run() {
             let new_window_opener = handle.clone();
             let dev_url = app.config().build.dev_url.as_ref().map(|u| u.to_string());
             // Only Windows reads it back, to paint the caption (as in `desktop_theme`).
+            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default());
+            // The title bar shows the window's background, painted in the shell's colour.
+            #[cfg(target_os = "macos")]
+            let builder = builder
+                .title_bar_style(tauri::TitleBarStyle::Transparent)
+                .theme(Some(tauri::Theme::Dark))
+                .background_color(tauri::window::Color(SHELL_DARK[0], SHELL_DARK[1], SHELL_DARK[2], 255));
             #[allow(unused_variables)]
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
+            let window = builder
                 .title("Vizier")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(900.0, 600.0)
@@ -616,9 +678,19 @@ pub fn run() {
                 }
                 _ => {}
             }
-        })
-        .build(tauri::generate_context!())
-        .expect("error while building the vizier app");
+        });
+    let context = tauri::generate_context!();
+    let identifier = context.config().identifier.clone();
+    let app = match builder.build(context) {
+        Ok(app) => app,
+        Err(tauri::Error::Runtime(tauri_runtime::Error::WebviewRuntimeNotInstalled)) if already_running(&identifier) => {
+            tracing::info!("Vizier is already running; this launch was handed to it");
+            #[cfg(not(target_os = "macos"))]
+            hand_over_launch();
+            return;
+        }
+        Err(e) => panic!("error while building the vizier app: {e}"),
+    };
 
     app.run(|app, event| {
         if let RunEvent::ExitRequested { api, .. } = event {
@@ -631,22 +703,23 @@ pub fn run() {
     });
 }
 
-#[cfg(all(test, windows))]
+#[cfg(test)]
 mod caption_tests {
-    use super::colorref;
+    use super::{SHELL_DARK, rgb, shell_color};
 
     #[test]
-    fn reads_rrggbb_as_a_colorref() {
-        assert_eq!(colorref("#070708"), Some(0x0008_0707));
-        assert_eq!(colorref("#f1f1f3"), Some(0x00F3_F1F1));
-        assert_eq!(colorref("#1D2021"), Some(0x0021_201D));
+    fn reads_rrggbb() {
+        assert_eq!(rgb("#070708"), Some([0x07, 0x07, 0x08]));
+        assert_eq!(rgb("#f1f1f3"), Some([0xF1, 0xF1, 0xF3]));
+        assert_eq!(rgb("#1D2021"), Some([0x1D, 0x20, 0x21]));
     }
 
     #[test]
     fn refuses_anything_else() {
         for bad in ["", "#fff", "070708", "#07070g", "#0707080", "red", "#é70708"] {
-            assert_eq!(colorref(bad), None, "{bad}");
+            assert_eq!(rgb(bad), None, "{bad}");
         }
+        assert_eq!(shell_color(true, Some("red")), SHELL_DARK);
     }
 }
 

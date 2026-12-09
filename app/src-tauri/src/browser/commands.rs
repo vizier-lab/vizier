@@ -86,7 +86,24 @@ pub async fn browser_take_over(
 ) -> Result<Value, String> {
     from_main_window(&webview)?;
     handoff::take_over(&browsers, &Key { agent_id, topic_id }).map_err(|e| e.to_string())?;
-    Ok(json!({ "shown": true }))
+    Ok(json!({ "driving": true }))
+}
+
+/// What the person did on the card's page while driving it.
+#[tauri::command]
+pub async fn browser_input(
+    agent_id: String,
+    topic_id: String,
+    input: Value,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    let input = super::tools::input(&input).map_err(|e| e.to_string())?;
+    browsers
+        .person_input(&Key { agent_id, topic_id }, &input)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

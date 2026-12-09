@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use super::{
     outline::{Target, index_dom},
     page::Tab,
-    tools::Fail,
+    tools::{Fail, Go, PersonInput, Press},
 };
 
 /// A box in the page's viewport, in CSS pixels.
@@ -320,6 +320,16 @@ impl Key {
 }
 
 pub async fn press(tab: &Tab, key: &Key) -> Result<(), Fail> {
+    key_event(tab, key, true).await?;
+    key_event(tab, key, false).await
+}
+
+/// One half of a key press.
+async fn key_event(tab: &Tab, key: &Key, pressed: bool) -> Result<(), Fail> {
+    if !pressed {
+        let up = json!({ "type": "keyUp", "key": key.key, "code": key.code, "windowsVirtualKeyCode": key.vk, "modifiers": key.modifiers });
+        return tab.cdp.call("Input.dispatchKeyEvent", up, None).await.map(|_| ());
+    }
     let mut down = json!({
         "type": if key.text.is_some() { "keyDown" } else { "rawKeyDown" },
         "key": key.key,
@@ -334,9 +344,58 @@ pub async fn press(tab: &Tab, key: &Key) -> Result<(), Fail> {
     if let Some(command) = key.command() {
         down["commands"] = json!([command]);
     }
-    tab.cdp.call("Input.dispatchKeyEvent", down, None).await?;
-    let up = json!({ "type": "keyUp", "key": key.key, "code": key.code, "windowsVirtualKeyCode": key.vk, "modifiers": key.modifiers });
-    tab.cdp.call("Input.dispatchKeyEvent", up, None).await.map(|_| ())
+    tab.cdp.call("Input.dispatchKeyEvent", down, None).await.map(|_| ())
+}
+
+/// Replay what the person did on the card. Unlike the agent's actions, nothing is refused: the
+/// person may type a password.
+pub async fn replay(tab: &Tab, input: &PersonInput) -> Result<(), Fail> {
+    match input {
+        PersonInput::Mouse {
+            action,
+            x,
+            y,
+            button,
+            buttons,
+            click_count,
+            modifiers,
+        } => {
+            let kind = match action {
+                Press::Down => "mousePressed",
+                Press::Up => "mouseReleased",
+                Press::Move => "mouseMoved",
+            };
+            let button = if ["left", "middle", "right"].contains(&button.as_str()) { button.as_str() } else { "none" };
+            let extra = json!({ "button": button, "buttons": buttons, "clickCount": click_count, "modifiers": modifiers });
+            mouse(tab, kind, *x, *y, extra).await
+        }
+        PersonInput::Wheel { x, y, dx, dy, modifiers } => {
+            mouse(tab, "mouseWheel", *x, *y, json!({ "deltaX": dx, "deltaY": dy, "modifiers": modifiers })).await
+        }
+        PersonInput::Key {
+            action,
+            key,
+            code,
+            key_code,
+            text,
+            modifiers,
+        } => {
+            let key = Key {
+                key: key.clone(),
+                code: code.clone(),
+                vk: *key_code,
+                text: text.clone().filter(|t| !t.is_empty()),
+                modifiers: *modifiers,
+            };
+            key_event(tab, &key, *action != Press::Up).await
+        }
+        PersonInput::Text { text } => tab.cdp.call("Input.insertText", json!({ "text": text }), None).await.map(|_| ()),
+        PersonInput::Nav { to } => match to {
+            Go::Back => tab.step(-1).await.map(|_| ()),
+            Go::Forward => tab.step(1).await.map(|_| ()),
+            Go::Reload => tab.reload().await,
+        },
+    }
 }
 
 /// What an action is about: a ref of the last read, or a point of the visible page.

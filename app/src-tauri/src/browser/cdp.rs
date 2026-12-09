@@ -22,6 +22,9 @@ use super::tools::Fail;
 /// How long a call is given unless it says otherwise.
 pub const CALL_LIMIT: Duration = Duration::from_secs(10);
 const EVENT_BACKLOG: usize = 1024;
+/// The screencast sends its next frame only once the last is acknowledged, so few wait.
+const FRAME_BACKLOG: usize = 8;
+const SCREENCAST_FRAME: &str = "Page.screencastFrame";
 
 /// An event of the page (`session` is `None`) or of one of its out-of-process frames.
 #[derive(Debug, Clone, PartialEq)]
@@ -44,6 +47,10 @@ pub struct Cdp {
     ids: Ids,
     pending: Mutex<HashMap<i32, oneshot::Sender<Answer>>>,
     events: broadcast::Sender<Event>,
+    /// The page's screencast frames, apart from the other events: a busy page's network
+    /// events could push a frame out of the backlog, and a frame never acknowledged ends the
+    /// screencast.
+    frames: broadcast::Sender<Event>,
     closed: AtomicBool,
 }
 
@@ -54,6 +61,7 @@ impl Cdp {
             ids,
             pending: Mutex::default(),
             events: broadcast::channel(EVENT_BACKLOG).0,
+            frames: broadcast::channel(FRAME_BACKLOG).0,
             closed: AtomicBool::new(false),
         })
     }
@@ -64,6 +72,10 @@ impl Cdp {
 
     pub fn events(&self) -> broadcast::Receiver<Event> {
         self.events.subscribe()
+    }
+
+    pub fn frames(&self) -> broadcast::Receiver<Event> {
+        self.frames.subscribe()
     }
 
     pub fn is_closed(&self) -> bool {
@@ -130,8 +142,9 @@ impl Cdp {
             params: message.get_mut("params").map(Value::take).unwrap_or(Value::Null),
             method,
         };
+        let channel = if event.session.is_none() && event.method == SCREENCAST_FRAME { &self.frames } else { &self.events };
         // Nobody listening is fine.
-        let _ = self.events.send(event);
+        let _ = channel.send(event);
     }
 
     /// The window is gone: every call still waiting fails, and later calls fail at once.
@@ -244,5 +257,19 @@ mod tests {
             let frame = listener.recv().await.unwrap();
             assert_eq!(frame.session.as_deref(), Some("frame-2"));
         }
+    }
+    #[tokio::test]
+    async fn screencast_frames_are_not_pushed_out_by_a_busy_page() {
+        let (cdp, _) = session();
+        let mut frames = cdp.frames();
+        let mut events = cdp.events();
+        let frame = json!({ "method": SCREENCAST_FRAME, "params": { "sessionId": 1 } }).to_string();
+        cdp.deliver(frame.as_bytes());
+        for n in 0..EVENT_BACKLOG * 2 {
+            cdp.deliver(json!({ "method": "Network.dataReceived", "params": { "n": n } }).to_string().as_bytes());
+        }
+        let got = frames.recv().await.unwrap();
+        assert_eq!((got.method.as_str(), got.params["sessionId"].clone()), (SCREENCAST_FRAME, json!(1)));
+        assert!(matches!(events.recv().await, Err(broadcast::error::RecvError::Lagged(_))), "the frame is not an ordinary event");
     }
 }

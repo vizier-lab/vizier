@@ -2,11 +2,12 @@
 // browsing turn and the browser is open, otherwise the pages it visited.
 
 import { AttachmentStrip, BrowserCard, BrowserPages, FileCard } from '@vizier/design'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { SessionFileRecord } from '../../../api/frames'
 import { transport, type BrowserState } from '../../../api/transport'
 import { caption, closedByAgent, lastAsk, pageRecords, site, type PageRecord } from '../../../lib/browser/cards'
 import { cardMode, decline, handBack, reportHandedBack, saveHandoff, takeOver, wasReleased, type HandoffContext } from '../../../lib/browser/handoff'
+import { inputSender } from '../../../lib/browser/input'
 import { browserKey, patchBrowser, useBrowserLive, watchBrowser } from '../../../lib/browser/live'
 import type { TrailGroup } from '../../../lib/clientTools'
 import { time } from '../../../lib/messages'
@@ -70,6 +71,10 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
     const browser = useBrowserLive((s) => (live ? s.browsers[browserKey(key)] : undefined))
 
     useEffect(() => (live ? watchBrowser({ agentId, topicId }) : undefined), [live, agentId, topicId])
+    const sendInput = useMemo(
+        () => inputSender((input) => transport.desktop?.browser.input({ agentId, topicId }, input) ?? Promise.resolve()),
+        [agentId, topicId],
+    )
 
     const ask = lastAsk(calls)
     const lastCall = calls[calls.length - 1]
@@ -127,6 +132,8 @@ export function BrowserTurnCard({ agentId, topicId, group }: { agentId: string; 
             onTakeOver={() => void takeOver(context)}
             onDecline={ask?.handoff === 'waiting' ? () => void decline(context) : undefined}
             onHandBack={() => void handBack(context)}
+            onPageInput={sendInput}
+            onNavigate={(to) => sendInput({ kind: 'nav', to })}
             onClose={() => void transport.desktop?.browser.close(key)}
         />
     )
