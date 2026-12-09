@@ -40,8 +40,7 @@ optionally, a recogniser or voice that differs from the tools'. Its `enabled` fl
 ## The call
 
 With the message box empty, the composer's Send button shows a **voice icon**: press it to start a
-call (typing anything turns it back into Send). The call is a **pill in the composer's status strip**,
-ahead of the counts, and the composer itself never moves:
+call (typing anything turns it back into Send). The call is a **row inside the composer**:
 
 | The pill says | What is happening |
 |---|---|
@@ -167,6 +166,6 @@ mono, in 100 ms chunks; a client that declares anything else is refused rather t
 ## In the composer
 
 While the message box is empty, Send shows the voice icon: press it to start a call. Typing anything
-turns it back into Send. A call is a pill in the composer's status strip (state, level, time, stop);
+turns it back into Send. A call is a row inside the composer (state, level, time, stop);
 what the agent is doing meanwhile shows in the conversation's activity trail like any turn. The
 dictation mic and the spoken-reply toggle stay as they were.

@@ -71,6 +71,8 @@ type Props = {
     onSideChat?: (question: string) => void
     /** In front of the status strip's back panel: a solid box casting its shadow up onto it. */
     lifted?: boolean
+    /** How full the model's context is: the ring in the tool row. */
+    context?: { used: number; window: number; detail?: string }
     /** A new, empty conversation: the idle box invites a first message. */
     inviting?: boolean
     /** At the right of the line under the box, beside the busy hint: the model picker. */
@@ -79,7 +81,7 @@ type Props = {
 
 let pendingId = 1
 
-/** The library Composer wired to uploads, voice and the slash menu. The context ring rides the deck's lip. */
+/** The library Composer wired to uploads, voice and the slash menu. */
 
 /** Under the composer: what Enter does now. While the agent works, Enter adds to its reply and
  * Ctrl/Cmd+Enter waits for it to finish. Never on a phone, which has no such keys. */
@@ -109,6 +111,7 @@ export function Composer({
     onStop,
     onSideChat,
     lifted,
+    context,
     inviting,
     footTrailing,
 }: Props) {
@@ -477,6 +480,7 @@ export function Composer({
         >
             <LibraryComposer
                 lifted={lifted}
+                context={context}
                 inviting={inviting}
                 agentName={agentName}
                 suggest={

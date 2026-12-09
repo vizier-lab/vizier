@@ -22,6 +22,8 @@ export function requestText(content: VizierRequestContent): string {
     if ('silent_read' in content) return content.silent_read
     if ('prompt' in content) return content.prompt
     if ('unattended' in content) return content.unattended
+    if ('subagent_task' in content) return content.subagent_task.text
+    if ('subagent_reply' in content) return content.subagent_reply.text
     if ('command' in content) return `/${content.command}`
     return ''
 }

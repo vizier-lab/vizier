@@ -4,17 +4,7 @@ import { SideChatPanel } from './SideChatPanel'
 
 /** The panel as the chat draws it, with one question in flight. */
 const draw = () =>
-    renderToString(
-        <SideChatPanel
-            open
-            onClose={() => {}}
-            agentId="oz"
-            agentName="Archivist"
-            channelId="c1"
-            topicId="t1"
-            question="What is the parser doing?"
-        />
-    )
+    renderToString(<SideChatPanel agentId="oz" agentName="Archivist" question="What is the parser doing?" />)
 
 describe('the side chat while it waits for an answer', () => {
     it('says what the agent is doing, as the activity trail does', () => {

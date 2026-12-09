@@ -80,7 +80,7 @@ export type ComposerProps = {
   tokenText?: string;
   /** Replaces "Message {agentName} — type / for skills", e.g. in a Workspace topic. */
   placeholder?: string;
-  /** In a ComposerDeck: a solid box in front of the back panel standing on it, casting its shadow down. */
+  /** A solid box with a shadow, over a conversation that scrolls behind it. */
   lifted?: boolean;
   /** Invites a first message: while idle, a comet circles the border (a new, empty conversation). */
   inviting?: boolean;
@@ -211,7 +211,7 @@ export function Composer({
             footer={suggest.footer}
             active={suggestIndex}
             onPick={suggest.onPick}
-            // Where the composer deck stands: inset, on the composer's top edge, over its lip.
+            // Inset, on the composer's top edge.
             className="absolute inset-x-24 bottom-full z-20 max-lg:inset-x-12"
           />
         )}

@@ -1,5 +1,5 @@
 import { DeleteConversation, type DeleteTarget } from './DeleteConversation'
-import { ContextRing, IconButton } from '@vizier/design'
+import { IconButton } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { agentState, getAgent } from '../../api/endpoints/agents'
@@ -7,7 +7,6 @@ import { CHANNEL, listTopics, restartAgent } from '../../api/endpoints/chat'
 import type { Topic, Turn } from '../../api/frames'
 import type { ClientCallView } from '../../api/frames'
 import { emptyTopic } from '../../lib/frames'
-import { abbreviate } from '../../lib/format'
 import { useMobile } from '../../lib/useMobile'
 import { greeting } from '../../lib/greetings'
 import { requestText } from '../../lib/messages'
@@ -18,10 +17,11 @@ import { renderQuestions } from './Questions'
 import { renderPages } from './UiPages'
 import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialog'
 import { Composer } from './Composer'
-import { SideChatPanel } from './SideChatPanel'
+import { SideChatPanel, useSideAsk } from './SideChatPanel'
 import { ErrorNotice, unsentMessage } from './ErrorNotice'
 import { MessageList } from './MessageList'
 import { ChatStatusStrip } from './ChatStatusStrip'
+import { OpenWork } from './openWork'
 import { useLiveVoice } from './useLiveVoice'
 import { LiveCallRow } from './LiveCallRow'
 import { ModelOverridePicker } from './ModelOverridePicker'
@@ -167,6 +167,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const [sideChat, setSideChat] = useState<{ open: boolean; id: string; question?: string }>({ open: false, id: '' })
     // A side chat belongs to the conversation it was opened on.
     useEffect(() => setSideChat((s) => (s.open ? { ...s, open: false } : s)), [agentId, topicId])
+    // A worker opened from its row in the chat, shown in the panel above the composer.
+    const [openedWork, setOpenedWork] = useState<string | null>(null)
+    const closeOpenedWork = useCallback(() => setOpenedWork(null), [])
+    useEffect(() => setOpenedWork(null), [agentId, topicId])
 
     useEffect(() => {
         let alive = true
@@ -231,6 +235,19 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     const scripts = useMemo(() => Object.values(state.scripts), [state.scripts])
     const workers = useMemo(() => Object.values(state.workers), [state.workers])
+    const openWork = useMemo(
+        () => ({
+            open: (id: string) => {
+                setOpenedWork(id)
+            },
+            title: (id: string) => {
+                const worker = state.workers[id]
+                return worker && (worker.consultee ? `${worker.consultee} · ${worker.task}` : worker.task)
+            },
+        }),
+        [state.workers]
+    )
+    const sideAsk = useSideAsk(sideChat.open ? sideChat : null, agentId, channel, topicId ?? '')
 
     const lastRequestText = () => {
         for (let i = state.entries.length - 1; i >= 0; i--) {
@@ -351,75 +368,77 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
                 <div className="relative flex min-h-0 flex-1">
                 <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-                <MessageList
-                    liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
-                    liveSpeaking={call.speaking}
-                    topicId={topicId}
-                    bottomInset={composerHeight}
-                    compact={narrow}
-                    onScrollbarWidth={setScrollbarWidth}
-                    state={state}
-                    agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
-                    greeting={chrome?.greeting ?? opening}
-                    greetingMeta={chrome?.greetingMeta}
-                    hasOlder={!!meta?.loaded && !meta.exhausted}
-                    loadingOlder={!!meta?.loadingOlder}
-                    onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
-                    prompts={prompts}
-                    onLoadThrough={(mark) => loadThrough(agentId, topicId ?? '', mark)}
-                    onReact={(uid, emoji, action) =>
-                        react(agentId, topicId ?? '', uid, emoji, action)
-                    }
-                    clientCalls={(turn: Turn, running) =>
-                        renderClientCalls(turn, running, clientContext)
-                    }
-                    trailCalls={(turns: Turn[], turn: Turn, running) =>
-                        renderTrailCalls(turns, turn, running, clientContext)
-                    }
-                    questions={(turn: Turn) =>
-                        renderQuestions(turn, state.refusals, (answer) =>
-                            answerQuestions(agentId, topicId ?? '', answer)
-                        )
-                    }
-                    pages={(turn: Turn) =>
-                        renderPages(turn, {
-                            agentId,
-                            topicId: topicId ?? '',
-                            channel,
-                            pageStates: state.pageStates,
-                        })
-                    }
-                    error={
-                        (state.error || state.unsent) && (
-                            <div className="flex flex-col gap-8">
-                                {state.error && (
-                                    <ErrorNotice
-                                        kind={state.error.kind}
-                                        message={state.error.message}
-                                        agentName={agentName}
-                                        onRetry={() => {
-                                            const text = lastRequestText()
-                                            if (text) send(agentId, topicId ?? '', text)
-                                        }}
-                                        configHref={`/${agentId}/config`}
-                                        providersHref="/settings/providers"
-                                        healthHref={`/${agentId}/config`}
-                                    />
-                                )}
-                                {state.unsent && (
-                                    <ErrorNotice
-                                        kind="not_sent"
-                                        message={unsentMessage(state.unsent)}
-                                        agentName={agentName}
-                                        configHref={`/${agentId}/config`}
-                                        providersHref="/settings/providers"
-                                        healthHref={`/${agentId}/config`}
-                                    />
-                                )}
-                            </div>
-                        )
-                    }
-                />
+                <OpenWork.Provider value={openWork}>
+                    <MessageList
+                        liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
+                        liveSpeaking={call.speaking}
+                        topicId={topicId}
+                        bottomInset={composerHeight}
+                        compact={narrow}
+                        onScrollbarWidth={setScrollbarWidth}
+                        state={state}
+                        agent={{ id: agentId, name: agentName, image: agentImage, live: ['live', 'running'].includes(agentState(health)) }}
+                        greeting={chrome?.greeting ?? opening}
+                        greetingMeta={chrome?.greetingMeta}
+                        hasOlder={!!meta?.loaded && !meta.exhausted}
+                        loadingOlder={!!meta?.loadingOlder}
+                        onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
+                        prompts={prompts}
+                        onLoadThrough={(mark) => loadThrough(agentId, topicId ?? '', mark)}
+                        onReact={(uid, emoji, action) =>
+                            react(agentId, topicId ?? '', uid, emoji, action)
+                        }
+                        clientCalls={(turn: Turn, running) =>
+                            renderClientCalls(turn, running, clientContext)
+                        }
+                        trailCalls={(turns: Turn[], turn: Turn, running) =>
+                            renderTrailCalls(turns, turn, running, clientContext)
+                        }
+                        questions={(turn: Turn) =>
+                            renderQuestions(turn, state.refusals, (answer) =>
+                                answerQuestions(agentId, topicId ?? '', answer)
+                            )
+                        }
+                        pages={(turn: Turn) =>
+                            renderPages(turn, {
+                                agentId,
+                                topicId: topicId ?? '',
+                                channel,
+                                pageStates: state.pageStates,
+                            })
+                        }
+                        error={
+                            (state.error || state.unsent) && (
+                                <div className="flex flex-col gap-8">
+                                    {state.error && (
+                                        <ErrorNotice
+                                            kind={state.error.kind}
+                                            message={state.error.message}
+                                            agentName={agentName}
+                                            onRetry={() => {
+                                                const text = lastRequestText()
+                                                if (text) send(agentId, topicId ?? '', text)
+                                            }}
+                                            configHref={`/${agentId}/config`}
+                                            providersHref="/settings/providers"
+                                            healthHref={`/${agentId}/config`}
+                                        />
+                                    )}
+                                    {state.unsent && (
+                                        <ErrorNotice
+                                            kind="not_sent"
+                                            message={unsentMessage(state.unsent)}
+                                            agentName={agentName}
+                                            configHref={`/${agentId}/config`}
+                                            providersHref="/settings/providers"
+                                            healthHref={`/${agentId}/config`}
+                                        />
+                                    )}
+                                </div>
+                            )
+                        }
+                    />
+                </OpenWork.Provider>
 
                 {/* The composer floats over the messages: its box is the frosted glass, over a fade to the page colour so the toggle below stays readable. */}
                 <div
@@ -432,12 +451,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         className={`pointer-events-auto relative pt-24 pb-16 max-lg:pt-16 max-lg:pb-12 ${narrow ? 'pl-12 pr-[calc(12px+var(--scrollbar))]' : 'pl-24 pr-[calc(24px+var(--scrollbar))] max-lg:pl-12 max-lg:pr-[calc(12px+var(--scrollbar))]'}`}
                         style={{ '--scrollbar': `${scrollbarWidth}px` } as CSSProperties}
                     >
-                    {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside the deck. */}
+                    {/* The composer stays max-w-4xl plus its own 28px; the messages are narrower (max-w-3xl), inside it. */}
                     <div className="mx-auto w-full max-w-[calc(var(--container-4xl)+28px)]">
                     {chrome?.note && <div className="mb-8">{chrome.note}</div>}
-                    {/* The composer and its back panel: the status strip and the context ring ride the
-                        panel's lip, an open item (or a /btw aside) grows it upward into a sheet. The model
-                        picker sits under the box. */}
+                    {/* Pills for what is not finished with, and the panel they open, above the box. */}
                     <ChatStatusStrip
                         agentId={agentId}
                         topicId={topicId ?? ''}
@@ -448,117 +465,103 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         files={state.files}
                         canPromote={agent ? canManageArtifacts(agent) : false}
                         onFilesCleared={() => dispatch(agentId, topicId ?? '', { type: 'files', files: [] })}
-                        trailing={
-                            usage && (
-                                // 24px high, the pills' height, so the ring sits on the lip's line. A phone or a narrow panel shows the ring alone.
-                                <span className="flex h-24 shrink-0 items-center gap-6 pl-6">
-                                    {!mobile && !narrow && (
-                                        <span className="type-mono-xs text-fg whitespace-nowrap">
-                                            {abbreviate(usage.used)} / {abbreviate(usage.window)}
-                                        </span>
-                                    )}
-                                    <span className="flex size-24 items-center justify-center">
-                                        <ContextRing used={usage.used} window={usage.window} detail={modelName} />
-                                    </span>
-                                </span>
-                            )
-                        }
+                        opened={openedWork}
+                        onOpenedClose={closeOpenedWork}
+                        sheet={mobile}
                         aside={
                             sideChat.open
                                 ? {
-                                      label: '/btw',
+                                      id: sideChat.id,
+                                      pending: sideAsk.pending,
                                       onClose: closeSideChat,
                                       content: (
                                           <SideChatPanel
-                                              key={sideChat.id}
-                                              embedded
-                                              open={sideChat.open}
-                                              onClose={closeSideChat}
                                               agentId={agentId}
                                               agentName={agentName}
                                               agentImage={agentImage}
                                               modelName={modelName}
-                                              channelId={channel}
-                                              topicId={topicId ?? ''}
                                               question={sideChat.question}
+                                              turn={sideAsk.turn}
+                                              problem={sideAsk.problem}
+                                              onRetry={sideAsk.retry}
                                           />
                                       ),
                                   }
                                 : null
                         }
-                    >
-                        <Composer
-                            lifted
-                            // Only once the history is in, so an old conversation still loading does not flash it.
-                            inviting={!!meta?.loaded && state.entries.length === 0 && state.phase === 'idle'}
-                            footTrailing={
-                                canOverrideModel && userId && topicId ? (
-                                    <ModelOverridePicker
-                                        defaultModel={health?.model ?? null}
-                                        value={modelOverride}
-                                        onChange={changeModelOverride}
-                                        onAvailabilityChange={setModelChoiceAvailable}
-                                    />
-                                ) : undefined
-                            }
-                            onTalk={voice?.liveVoice && topicId && !call.state ? call.start : undefined}
-                            call={
-                                call.state && (
-                                    <LiveCallRow
-                                        aria-label="Live voice"
-                                        role="group"
-                                        state={call.state}
-                                        elapsedSeconds={call.elapsedSeconds}
-                                        reason={call.reason}
-                                        onEnd={call.end}
-                                        onRestart={call.start}
-                                        onDismiss={call.dismiss}
-                                    />
-                                )
-                            }
-                            agentId={agentId}
-                            agentName={agentName}
-                            sttEnabled={voice?.stt ?? false}
-                            ttsEnabled={voice?.tts ?? false}
-                            busy={state.phase !== 'idle'}
-                            placeholder={chrome?.placeholder}
-                            disabledReason={
-                                chrome?.disabledReason
-                                    ? chrome.disabledReason
-                                    : failed
-                                    ? `${agentName} can't answer until it restarts`
-                                    : connection === 'offline'
-                                      ? "You're offline"
-                                      : canOverrideModel && modelOverride && !modelChoiceAvailable
-                                        ? 'The selected model is unavailable. Choose another model or Agent default.'
-                                        : undefined
-                            }
-                            onSend={(text, attachments, spoken, queue) =>
-                                send(
-                                    agentId,
-                                    topicId ?? '',
-                                    text,
-                                    attachments,
-                                    spoken,
-                                    canOverrideModel && channel && userId ? modelOverride : null,
-                                    queue
-                                )
-                            }
-                            onSendAudio={(attachment) =>
-                                sendAudio(
-                                    agentId,
-                                    topicId ?? '',
-                                    attachment,
-                                    canOverrideModel && channel && userId ? modelOverride : null
-                                )
-                            }
-                            onCommand={(c) => command(agentId, topicId ?? '', c)}
-                            onStop={() => command(agentId, topicId ?? '', 'abort')}
-                            onSideChat={(question) =>
-                                setSideChat({ open: true, id: nanoid(), question })
-                            }
-                        />
-                    </ChatStatusStrip>
+                    />
+                    <Composer
+                        lifted
+                        context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
+                        // Only once the history is in, so an old conversation still loading does not flash it.
+                        inviting={!!meta?.loaded && state.entries.length === 0 && state.phase === 'idle'}
+                        footTrailing={
+                            canOverrideModel && userId && topicId ? (
+                                <ModelOverridePicker
+                                    defaultModel={health?.model ?? null}
+                                    value={modelOverride}
+                                    onChange={changeModelOverride}
+                                    onAvailabilityChange={setModelChoiceAvailable}
+                                />
+                            ) : undefined
+                        }
+                        onTalk={voice?.liveVoice && topicId && !call.state ? call.start : undefined}
+                        call={
+                            call.state && (
+                                <LiveCallRow
+                                    aria-label="Live voice"
+                                    role="group"
+                                    state={call.state}
+                                    elapsedSeconds={call.elapsedSeconds}
+                                    reason={call.reason}
+                                    onEnd={call.end}
+                                    onRestart={call.start}
+                                    onDismiss={call.dismiss}
+                                />
+                            )
+                        }
+                        agentId={agentId}
+                        agentName={agentName}
+                        sttEnabled={voice?.stt ?? false}
+                        ttsEnabled={voice?.tts ?? false}
+                        busy={state.phase !== 'idle'}
+                        placeholder={chrome?.placeholder}
+                        disabledReason={
+                            chrome?.disabledReason
+                                ? chrome.disabledReason
+                                : failed
+                                ? `${agentName} can't answer until it restarts`
+                                : connection === 'offline'
+                                  ? "You're offline"
+                                  : canOverrideModel && modelOverride && !modelChoiceAvailable
+                                    ? 'The selected model is unavailable. Choose another model or Agent default.'
+                                    : undefined
+                        }
+                        onSend={(text, attachments, spoken, queue) =>
+                            send(
+                                agentId,
+                                topicId ?? '',
+                                text,
+                                attachments,
+                                spoken,
+                                canOverrideModel && channel && userId ? modelOverride : null,
+                                queue
+                            )
+                        }
+                        onSendAudio={(attachment) =>
+                            sendAudio(
+                                agentId,
+                                topicId ?? '',
+                                attachment,
+                                canOverrideModel && channel && userId ? modelOverride : null
+                            )
+                        }
+                        onCommand={(c) => command(agentId, topicId ?? '', c)}
+                        onStop={() => command(agentId, topicId ?? '', 'abort')}
+                        onSideChat={(question) =>
+                            setSideChat({ open: true, id: nanoid(), question })
+                        }
+                    />
                     </div>
                     </div>
                 </div>

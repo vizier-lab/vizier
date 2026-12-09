@@ -6,12 +6,11 @@ import { TextLink } from "../TextLink/TextLink";
 export type BackgroundReportCardProps = {
   /** The agent that reported, for its sigil. */
   agentId: string;
-  /** The heading. Default "Background job reported"; a detached script's delivery says "Background work finished". */
+  /** The heading. Default "Background job reported". */
   title?: ReactNode;
   /** "delegate_agent → Scout · 2m 14s". */
   meta: ReactNode;
-  /** "Open Scout's conversation". With `details`, the toggle's label instead ("What each piece found").
-   * A detached script's delivery has neither: its rows (TrailCalls) are the children. */
+  /** "Open Scout's conversation". With `details`, the toggle's label instead ("What each piece found"). */
   linkLabel?: ReactNode;
   /** Where the conversation is, when it can be opened. */
   href?: string;
@@ -19,7 +18,7 @@ export type BackgroundReportCardProps = {
   details?: ReactNode;
 } & HTMLAttributes<HTMLDivElement>;
 
-/** Background work arriving in the conversation (X44): a detached script's delivery, or a pre-058 job report. */
+/** Work the agent was given or an old job report (X44). Work coming back is a DeliveryLine. */
 export function BackgroundReportCard({ agentId, title = "Background job reported", meta, linkLabel, href, details, className, children, ...rest }: BackgroundReportCardProps) {
   const [open, setOpen] = useState(false);
   return (

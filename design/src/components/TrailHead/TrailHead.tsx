@@ -28,7 +28,7 @@ export type TrailHeadProps = {
 const FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
 /** A braille spinner: one frame every 80ms. Still under reduced motion. */
-function Spinner() {
+export function Spinner() {
   const [frame, setFrame] = useState(0);
   useEffect(() => {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;

@@ -21,11 +21,14 @@ export function useBackdropDismiss(onDismiss: () => void) {
 
 /**
  * A popup that is not a modal closes on Escape and on a press outside `ref` (and outside
- * `ignore`, usually the control that opens it, which toggles it itself).
+ * `ignore`, usually the control that opens it, which toggles it itself). Give `onEscape` when
+ * Escape means something else first, such as going back a step.
  */
-export function useDismiss(open: boolean, onDismiss: () => void, ref: RefObject<HTMLElement | null>, ignore?: RefObject<HTMLElement | null>) {
+export function useDismiss(open: boolean, onDismiss: () => void, ref: RefObject<HTMLElement | null>, ignore?: RefObject<HTMLElement | null>, onEscape?: () => void) {
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
   useEffect(() => {
     if (!open) return;
     const down = (e: globalThis.PointerEvent) => {
@@ -33,7 +36,7 @@ export function useDismiss(open: boolean, onDismiss: () => void, ref: RefObject<
       if (ref.current?.contains(t) || ignore?.current?.contains(t)) return;
       dismiss.current();
     };
-    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && dismiss.current();
+    const key = (e: globalThis.KeyboardEvent) => e.key === "Escape" && (escape.current ?? dismiss.current)();
     document.addEventListener("pointerdown", down);
     document.addEventListener("keydown", key);
     return () => {

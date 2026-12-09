@@ -130,7 +130,7 @@ Not affected: `/abort` (stops the turn and drops anything waiting), side chats, 
 
 ## Side chats (`/btw`)
 
-`/btw` asks the agent you are talking to a quick, off-the-record question without disturbing the conversation. The agent answers as itself, with the conversation so far as context, then **forgets the exchange**: nothing is written to the conversation's history, title or memory, and the agent has no tools in a side chat, so it cannot act. A side chat is one aside with follow-ups, and ends when you close it or it goes idle. In the WebUI it is a single question and its answer, in a small window with no input of its own, so it stays out of the way: it floats over the conversation without dimming it, you can drag it, resize it, and keep using the conversation behind it.
+`/btw` asks the agent you are talking to a quick, off-the-record question without disturbing the conversation. The agent answers as itself, with the conversation so far as context, then **forgets the exchange**: nothing is written to the conversation's history, title or memory, and the agent has no tools in a side chat, so it cannot act. A side chat is one aside with follow-ups, and ends when you close it or it goes idle. In the WebUI it is a single question and its answer, with no input of its own, under a **/btw** pill above the message box. The answer stays up while you carry on typing. Closing it (**×**, Escape or the pill again) discards it, pill and all, as does leaving the conversation; opening another pill keeps it to come back to.
 
 What "not saved" means depends on the channel:
 

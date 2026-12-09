@@ -1,49 +1,15 @@
-import type { DetachedScriptSnapshot, SessionFileRecord } from '../api/frames'
+import type { SessionFileRecord } from '../api/frames'
 
-/** The sections the chat's status strip holds. */
-export type StatusSection = 'work' | 'files'
+/** A row in the files list. */
+export type StatusRow = { kind: 'file'; key: string; file: SessionFileRecord }
 
-/** A row in a section's list, flattened for the shared row renderer. */
-export type StatusRow =
-  | { kind: 'script'; key: string; script: DetachedScriptSnapshot }
-  | { kind: 'file'; key: string; file: SessionFileRecord }
-
-/** How many rows a section shows at once; the panel scrolls for the rest. */
+/** How many rows the list shows at once; the panel scrolls for the rest. */
 export const PAGE = 25
 
 const matches = (query: string, ...parts: (string | undefined | null)[]) => {
   const q = query.trim().toLowerCase()
   if (!q) return true
   return parts.some((p) => (p ?? '').toLowerCase().includes(q))
-}
-
-export type WorkTab = 'running' | 'done' | 'stopped'
-
-/** Which tab a script falls under: done is ended on its own, stopped is cut short. */
-export function workTab(state: DetachedScriptSnapshot['state']): WorkTab {
-  if (state === 'running') return 'running'
-  if (state === 'succeeded' || state === 'failed') return 'done'
-  return 'stopped'
-}
-
-/** The counts the Background work tabs show. */
-export function workCounts(scripts: DetachedScriptSnapshot[]) {
-  const counts = { running: 0, done: 0, stopped: 0, total: scripts.length }
-  for (const s of scripts) counts[workTab(s.state)] += 1
-  return counts
-}
-
-/** The scripts the Background work panel shows, newest first: the query narrows them by intent
- * or handle, the tab picks a state. */
-export function filterWork(scripts: DetachedScriptSnapshot[], query: string, tab: WorkTab): StatusRow[] {
-  const rows: StatusRow[] = []
-  const newest = [...scripts].sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
-  for (const s of newest) {
-    if (workTab(s.state) !== tab) continue
-    if (!matches(query, s.intent, s.id)) continue
-    rows.push({ kind: 'script', key: s.id, script: s })
-  }
-  return rows
 }
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp'])

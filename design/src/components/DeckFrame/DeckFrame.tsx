@@ -2,7 +2,14 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
-import { DeckTuck } from "./ComposerDeck";
+
+/**
+ * The shade at the frame's foot, where it goes behind the composer: what puts the composer in
+ * front without casting a shadow upward.
+ */
+function DeckTuck() {
+  return <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-16 shadow-tuck" />;
+}
 
 export type DeckFrameProps = {
   /** The header's label: "Commands and skills", "Files". */
@@ -15,12 +22,12 @@ export type DeckFrameProps = {
 } & Omit<HTMLAttributes<HTMLDivElement>, "children" | "className">;
 
 /**
- * The composer deck's look for a popup that stands on the composer (the slash and "@" menus):
- * a frosted frame in the deck's colour whose 36px header carries the label, and the content in
- * a solid card in the composer's colour, inset 6px so a glass rim frames it. Place it where the
- * deck stands (inset 24px, on the composer's top edge) so it opens like a deck sheet.
+ * The frame of a popup that stands on the composer (the slash and "@" menus):
+ * a frosted frame in the deck colour whose 36px header carries the label, and the content in
+ * a solid card in the composer's colour, inset 6px so a glass rim frames it. Place it inset
+ * 24px, on the composer's top edge.
  *
- * Motion, as the deck's sheet: it rises out of the composer to its height on the arrive ease and
+ * Motion: it rises out of the composer to its height on the arrive ease and
  * folds back faster on the standard ease. Mount it inside `Presence` so it is seen leaving. With
  * reduced motion only the fade remains.
  */

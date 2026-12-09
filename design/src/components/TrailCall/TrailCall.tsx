@@ -25,6 +25,8 @@ export type TrailCallProps = {
   children?: ReactNode;
   /** Start with the details open (a failure you want seen). Default: folded. */
   defaultOpen?: boolean;
+  /** The step opens something elsewhere (a worker's conversation) instead of unfolding here. */
+  onOpen?: () => void;
 } & HTMLAttributes<HTMLLIElement>;
 
 const TONE: Record<TrailCallState, string> = {
@@ -50,6 +52,7 @@ export function TrailCall({
   state = "done",
   children,
   defaultOpen = false,
+  onOpen,
   className,
   ...rest
 }: TrailCallProps) {
@@ -76,8 +79,8 @@ export function TrailCall({
         </span>
       )}
       {/* A step with nothing to open keeps the chevron's place, so the times stay in one column. */}
-      {children ? (
-        <Icon name={open ? "chevron-down" : "chevron-right"} size={13} tone="faint" className="shrink-0" />
+      {children || onOpen ? (
+        <Icon name={open && !onOpen ? "chevron-down" : "chevron-right"} size={13} tone="faint" className="shrink-0" />
       ) : (
         <span aria-hidden className="size-13 shrink-0" />
       )}
@@ -85,14 +88,18 @@ export function TrailCall({
   );
   return (
     <li className={cx("flex flex-col", className)} {...rest}>
-      {children ? (
+      {onOpen ? (
+        <button type="button" aria-haspopup="dialog" onClick={onOpen} className="flex min-h-28 w-full items-center gap-10 rounded-xs text-left">
+          {inner}
+        </button>
+      ) : children ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-28 w-full items-center gap-10 rounded-xs text-left">
           {inner}
         </button>
       ) : (
         <div className="flex min-h-28 items-center gap-10">{inner}</div>
       )}
-      {children && open && <div className="flex flex-col gap-4 pb-6 pl-24">{children}</div>}
+      {!onOpen && children && open && <div className="flex flex-col gap-4 pb-6 pl-24">{children}</div>}
     </li>
   );
 }
