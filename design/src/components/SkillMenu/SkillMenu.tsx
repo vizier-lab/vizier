@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
 import { HighlightMatch } from "../Picker/Picker";
-import { DeckFrame } from "../ComposerDeck/DeckFrame";
+import { DeckFrame } from "../DeckFrame/DeckFrame";
 
 export type SkillMenuItem = {
   name: string;
@@ -23,7 +23,7 @@ export type SkillMenuProps = {
 
 /**
  * The slash menu above the composer (X33): built-in commands and the agent's
- * skills, filtered as you type, in the composer deck's frame. The composer owns the keys
+ * skills, filtered as you type, in a `DeckFrame`. The composer owns the keys
  * (↑ ↓ Tab Enter).
  */
 export function SkillMenu({ items, query, active, onPick, id, className, ...rest }: SkillMenuProps) {

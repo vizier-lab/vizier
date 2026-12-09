@@ -1,95 +1,77 @@
-import { createContext, useContext, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { IconButton } from "../IconButton/IconButton";
 import { cx } from "../../lib/cx";
+import { motionDurations, motionEases } from "../../tokens/tokens";
 
 export type StatusPanelProps = {
-  /** The panel's title: "Recalled memory", "Background work", "Session files". */
+  /** "Background work", or the item's own words once one is open. */
   title: ReactNode;
-  /** Right-aligned mono meta: "1,248 passages", "2 running". */
+  /** Mono meta after the title: "2 running · 1 to deliver", or an item's time. */
   meta?: ReactNode;
-  /** A control between the meta and the x: the language-server switch. */
-  headerAction?: ReactNode;
+  /** Before the title: whose item this is (a `WorkFace` or a sigil). */
+  face?: ReactNode;
+  /** One item of a list is showing: the arrow back to it. */
+  onBack?: () => void;
   onClose: () => void;
   /** A search field above the list. */
   search?: ReactNode;
   /** Filter tabs under the search. */
   tabs?: ReactNode;
-  /** The list itself; it scrolls. */
+  /** The list or the item; it scrolls. */
   children: ReactNode;
-  /** A footer line under the list. */
+  /** A footer line under it. */
   footer?: ReactNode;
-  /** The panel's width. Unset, it fills the box it floats in. */
-  width?: number | string;
+  /** The name for assistive tech when `title` is not plain text. */
+  label?: string;
   className?: string;
 };
 
-/**
- * Inside the composer deck, a panel is the deck's sheet: the deck draws the card, names the
- * open section and closes it, so the panel drops its own border, title and x.
- */
-export const StatusPanelInDeck = createContext(false);
-
-/**
- * The panel a status-strip item opens: a title, a search, filters, a scrolling
- * list and a footer, floating above the strip. It closes on its x, on Escape and on a
- * press outside it.
- */
+/** What a status pill opens: a header with its close, a scrolling body and perhaps a footer. */
 export function StatusPanel({
   title,
   meta,
-  headerAction,
+  face,
+  onBack,
   onClose,
   search,
   tabs,
   children,
   footer,
-  width,
+  label,
   className,
 }: StatusPanelProps) {
-  const inDeck = useContext(StatusPanelInDeck);
-  if (inDeck) {
-    return (
-      <div
-        role="region"
-        aria-label={typeof title === "string" ? title : undefined}
-        className={cx("flex max-h-[min(436px,55vh)] flex-col", className)}
-      >
-        {/* The deck's pressed pill already carries the count, so the meta is not repeated here. */}
-        {headerAction && <div className="flex items-center justify-end gap-8 px-16 pt-10">{headerAction}</div>}
-        {search && <div className="px-16 pt-10">{search}</div>}
-        {tabs && <div className="px-16 pt-10">{tabs}</div>}
-        <div className="min-h-0 flex-1 overflow-y-auto px-16 py-8">{children}</div>
-        {footer && (
-          <div className="flex items-center justify-between gap-12 border-t border-border px-16 py-10">{footer}</div>
-        )}
-      </div>
-    );
-  }
+  const reduced = useReducedMotion();
   return (
     <div
       role="dialog"
-      aria-label={typeof title === "string" ? title : undefined}
-      style={width === undefined ? undefined : { width }}
+      aria-label={label ?? (typeof title === "string" ? title : undefined)}
       className={cx(
-        "flex max-h-436 flex-col overflow-hidden rounded-xl border border-border-strong surface-float shadow-popover",
-        width === undefined && "w-full",
+        "flex min-h-0 w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-popover",
         className,
       )}
     >
-      <div className="flex items-center gap-8 px-16 pt-14 pb-10">
-        <span className="min-w-0 flex-1 truncate type-ui-strong text-fg">{title}</span>
-        {meta != null && <span className="type-mono-xs text-faint whitespace-nowrap">{meta}</span>}
-        {headerAction}
+      <div className="flex shrink-0 items-center gap-8 border-b border-border py-8 pr-8 pl-14">
+        {onBack && <IconButton variant="ghost" size="sm" icon="chevron-left" aria-label="Back to the list" className="-ml-8" onClick={onBack} />}
+        {face}
+        <span className="min-w-0 truncate type-ui-strong text-fg">{title}</span>
+        {meta != null && <span className="shrink-0 type-mono-xs text-faint">{meta}</span>}
+        <span className="flex-1" />
         <IconButton variant="ghost" size="sm" icon="close" aria-label="Close panel" onClick={onClose} />
       </div>
-      {search && <div className="px-16 pb-10">{search}</div>}
-      {tabs && <div className="px-16 pb-12">{tabs}</div>}
-      <div className="min-h-0 flex-1 overflow-y-auto px-16 py-8">{children}</div>
-      {footer && (
-        <div className="flex items-center justify-between gap-12 border-t border-border px-16 py-10">
-          {footer}
-        </div>
-      )}
+      {search && <div className="shrink-0 px-14 pt-10">{search}</div>}
+      {tabs && <div className="shrink-0 px-14 pt-10">{tabs}</div>}
+      {/* An item slides in from the list; the list itself simply is there. */}
+      <motion.div
+        key={onBack ? "item" : "list"}
+        initial={onBack && !reduced ? { opacity: 0, x: 10 } : false}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: motionDurations.base, ease: motionEases.arrive }}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto px-14 py-8"
+      >
+        {children}
+      </motion.div>
+      {footer && <div className="flex shrink-0 items-center justify-between gap-12 border-t border-border px-14 py-10">{footer}</div>}
     </div>
   );
 }

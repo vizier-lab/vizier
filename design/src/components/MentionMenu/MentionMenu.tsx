@@ -4,7 +4,7 @@ import { Sigil } from "../../brand/Sigil/Sigil";
 import { cx } from "../../lib/cx";
 import { Avatar } from "../Avatar/Avatar";
 import { HighlightMatch } from "../Picker/Picker";
-import { DeckFrame } from "../ComposerDeck/DeckFrame";
+import { DeckFrame } from "../DeckFrame/DeckFrame";
 
 /** An agent or person to mention, or an entity of the chat's agent. */
 export type MentionMenuItem = MentionMenuMember | MentionMenuEntity;

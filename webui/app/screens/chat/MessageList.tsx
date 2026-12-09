@@ -43,7 +43,7 @@ import { useSession } from '../../stores/session'
 import { Markdown } from '../shared/Markdown'
 import { PendingAudio, ReplyMedia } from './ReplyMedia'
 import { Reactions } from './Reactions'
-import { DeliveryRow, Trail, WorkerUpdateRow } from './Trail'
+import { Arrivals, Trail } from './Trail'
 import { DetachedSource } from './detachedSource'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
@@ -217,6 +217,18 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         }
         lastCount.current = entries.length
     }, [entries, state.phase, state.queued.length, pinned])
+    // The composer can grow after the list scrolled (its pills arrive with their data): stay at
+    // the end through the spacer's own transition.
+    const spacer = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        const el = scroller.current
+        if (!el || !spacer.current || !pinned) return
+        const ro = new ResizeObserver(() => {
+            el.scrollTop = el.scrollHeight
+        })
+        ro.observe(spacer.current)
+        return () => ro.disconnect()
+    }, [scrollEl, pinned])
 
     const byAnchor = new Map<string, Turn>()
     let open: Turn | undefined
@@ -457,34 +469,12 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
             if ('unattended' in content) continue
             if (isDetachedDelivery(content)) {
                 // Delivered mid-turn, it is a step of that turn's trail (`groupHistory`); only a
-                // delivery that woke an idle agent is drawn here, as the card its turn answers.
+                // delivery that woke an idle agent is drawn here, as the line its turn answers.
                 if (!wakers.has(e.uid)) continue
                 // One delivery may carry finished scripts and worker updates.
                 const parts = splitDelivery(content.detached_delivery)
-                const scripts = parseDelivery(parts.scripts)
-                const workers = parts.workers
-                const meta = [
-                    scripts.length ? (scripts.length === 1 ? '1 script' : `${scripts.length} scripts`) : null,
-                    workers.length ? (workers.length === 1 ? '1 subagent' : `${workers.length} subagents`) : null,
-                ]
-                    .filter(Boolean)
-                    .join(' · ')
                 arrive(
-                    <BackgroundReportCard
-                        key={e.uid}
-                        agentId={agent.id}
-                        title={workers.length && !scripts.length ? 'Subagent update' : 'Background work finished'}
-                        meta={meta || '0 scripts'}
-                    >
-                        <ul className="flex flex-col gap-8">
-                            {scripts.map((script) => (
-                                <DeliveryRow key={script.handle} script={script} />
-                            ))}
-                            {workers.map((update) => (
-                                <WorkerUpdateRow key={update.handle} update={update} />
-                            ))}
-                        </ul>
-                    </BackgroundReportCard>,
+                    <Arrivals key={e.uid} scripts={parseDelivery(parts.scripts)} workers={parts.workers} />,
                     e.uid
                 )
                 continue
@@ -713,7 +703,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     measureSoon()
                 }}
             >
-                {/* max-w-3xl: the messages sit well inside the composer deck, which is narrower than the composer. */}
+                {/* max-w-3xl: the messages sit well inside the composer. */}
                 <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-20">
                     {hasOlder && <LoadMore look="auto" label="Load older" loading={loadingOlder} onLoad={onLoadOlder} />}
                     {items.length === 0 && !running ? (
@@ -726,7 +716,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 </div>
                 {/* Room for the composer floating over the list. A spacer, not padding-bottom: WebKit
                     leaves a flex scroll container's end padding out of what can be scrolled to. */}
-                <div aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
+                <div ref={spacer} aria-hidden className="shrink-0 transition-[height] duration-[var(--vz-duration-slow)]" style={{ height: bottomInset + 16 }} />
             </div>
             {showRuler && !compact && (
                 <div className="pointer-events-none absolute top-0 left-8 hidden items-center md:flex" style={{ bottom: bottomInset }}>

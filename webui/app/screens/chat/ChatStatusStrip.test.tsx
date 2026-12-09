@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { ChatStatusStrip } from './ChatStatusStrip'
 import type { DetachedScriptSnapshot, SessionFileRecord, SubagentSnapshot } from '../../api/frames'
 
-const job = (state: DetachedScriptSnapshot['state']): DetachedScriptSnapshot => ({
+const job = (state: DetachedScriptSnapshot['state'], delivered = state !== 'running'): DetachedScriptSnapshot => ({
   id: `d_${state}`,
   intent: 'run the tests',
   state,
@@ -12,7 +12,7 @@ const job = (state: DetachedScriptSnapshot['state']): DetachedScriptSnapshot => 
   finished_at: state === 'running' ? null : '2026-11-04T09:01:00Z',
   timeout_secs: 600,
   parent_id: null,
-  delivered: state !== 'running',
+  delivered,
   tool_call_count: 1,
 })
 
@@ -27,56 +27,7 @@ const file: SessionFileRecord = {
   added_at: '2026-11-04T09:00:00Z',
 }
 
-const draw = (
-  jobs: DetachedScriptSnapshot[] = [],
-  files: SessionFileRecord[] = [],
-  workers: SubagentSnapshot[] = []
-) =>
-  renderToString(
-    <MemoryRouter initialEntries={['/oz/chat/t1']}>
-      <ChatStatusStrip
-        agentId="oz"
-        topicId="t1"
-        scripts={jobs}
-        workers={workers}
-        agentName="Oz"
-        files={files}
-        canPromote={false}
-        onFilesCleared={() => {}}
-      >
-        <div />
-      </ChatStatusStrip>
-    </MemoryRouter>
-  )
-
-describe("the chat's status strip", () => {
-  it('draws a count for what the agent runs and what it left', () => {
-    const html = draw([job('running')], [file])
-    expect(html).toContain('aria-label="1 background work running"')
-    expect(html).toContain('aria-label="1 session files"')
-    expect(html).not.toContain('recalled passages')
-  })
-
-  it('shows every section, even the empty ones', () => {
-    const html = draw([], [])
-    expect(html).toContain('aria-label="0 background work running"')
-    expect(html).toContain('aria-label="0 session files"')
-  })
-
-  it('counts only the scripts that are running, and marks them live', () => {
-    const html = draw([job('running'), job('succeeded')])
-    expect(html).toContain('aria-label="1 background work running"')
-    expect(html).toContain('bg-live')
-  })
-
-  it('shows zeroes when nothing has happened yet', () => {
-    const html = draw([], [])
-    expect(html).toContain('aria-label="0 background work running"')
-    expect(html).toContain('aria-label="0 session files"')
-  })
-})
-
-const worker = (id: string, state: SubagentSnapshot['state']): SubagentSnapshot => ({
+const worker = (id: string, state: SubagentSnapshot['state'], handed_over = false): SubagentSnapshot => ({
   id,
   position: 1,
   group_size: 2,
@@ -92,41 +43,59 @@ const worker = (id: string, state: SubagentSnapshot['state']): SubagentSnapshot 
   topic: `w_${id}`,
   group: 'g_1',
   parent_detached_id: null,
-  handed_over: false,
+  handed_over,
   updated_at: '2026-11-04T09:00:00Z',
 })
 
-describe('the subagents item', () => {
-  it('is its own item, apart from background work', () => {
-    const html = draw([job('running')], [], [worker('s_1', 'running')])
-    expect(html).toContain('aria-label="1 subagents at work"')
-    expect(html).toContain('aria-label="1 background work running"')
+const draw = (
+  jobs: DetachedScriptSnapshot[] = [],
+  files: SessionFileRecord[] = [],
+  workers: SubagentSnapshot[] = [],
+  aside?: { id: string; content: null; pending: boolean; onClose: () => void }
+) =>
+  renderToString(
+    <MemoryRouter initialEntries={['/oz/chat/t1']}>
+      <ChatStatusStrip
+        agentId="oz"
+        topicId="t1"
+        scripts={jobs}
+        workers={workers}
+        agentName="Oz"
+        files={files}
+        canPromote={false}
+        onFilesCleared={() => {}}
+        aside={aside}
+      />
+    </MemoryRouter>
+  )
+
+describe("the chat's status pills", () => {
+  it('draws a pill for what the agent runs and one for what it left', () => {
+    const html = draw([job('running')], [file])
+    expect(html).toContain('aria-label="1 Background work, running"')
+    expect(html).toContain('aria-label="1 Session files"')
+    expect(html).not.toContain('Subagents')
   })
 
-  it('counts running and asking workers, and says when one is asking', () => {
-    const html = draw([], [], [worker('s_1', 'running'), worker('s_2', 'asking'), worker('s_3', 'answered')])
-    expect(html).toContain('aria-label="2 subagents at work, one is asking"')
-    expect(html).toContain('bg-retrying')
+  it('draws nothing when there is nothing to show', () => {
+    expect(draw([job('succeeded')], [], [worker('s_1', 'answered', true)])).not.toContain('<button')
   })
 
-  it('shows zero with no workers', () => {
-    expect(draw()).toContain('aria-label="0 subagents at work"')
-  })
-})
-
-describe('the consultations item', () => {
-  const consultation = (id: string, state: SubagentSnapshot['state']): SubagentSnapshot => ({
-    ...worker(id, state),
-    consultee: 'researcher',
+  it('keeps finished work until it is delivered', () => {
+    expect(draw([job('succeeded', false)])).toContain('aria-label="1 Background work, not delivered yet"')
+    expect(draw([], [], [worker('s_1', 'answered')])).toContain('aria-label="1 Subagents, not delivered yet"')
   })
 
-  it('counts consultations apart from workers, and says when one is asking', () => {
-    const html = draw([], [], [worker('s_1', 'running'), consultation('c_1', 'asking'), consultation('c_2', 'answered')])
-    expect(html).toContain('aria-label="1 subagents at work"')
-    expect(html).toContain('aria-label="1 consultations open, one is asking"')
+  it('counts workers and consultations apart, and says when one is asking', () => {
+    const consultation = { ...worker('c_1', 'asking'), consultee: 'researcher' }
+    const html = draw([], [], [worker('s_1', 'running'), worker('s_2', 'answered', true), consultation])
+    expect(html).toContain('aria-label="1 Subagents, running"')
+    expect(html).toContain('aria-label="1 Consultations, asking"')
   })
 
-  it('shows zero with no consultations', () => {
-    expect(draw([], [], [worker('s_1', 'running')])).toContain('aria-label="0 consultations open"')
+  it('gives a side question a pill of its own', () => {
+    const aside = { id: 'q1', content: null, pending: true, onClose: () => {} }
+    expect(draw([], [], [], aside)).toContain('aria-label="Side chat, running"')
+    expect(draw([], [], [], { ...aside, pending: false })).toContain('aria-label="Side chat"')
   })
 })

@@ -2,14 +2,18 @@ import {
     ActivityTrail,
     CallArguments,
     CallGlyphIcon,
+    DeliveryLine,
     Fold,
+    Icon,
     Notice,
     RunDetail,
     ScriptCall,
     Thought,
+    TextLink,
     TrailCall,
+    TrailItem,
 } from '@vizier/design'
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { highlightCode } from '../../lib/highlight'
 import { useThinkingWord } from '../../lib/thinkingWords'
 import type { ExecutionReport, TrailEvent } from '../../api/frames'
@@ -19,6 +23,9 @@ import { detachedScript } from '../../api/endpoints/chat'
 import type { DetachedScriptDetail } from '../../api/frames'
 import { detachedReport, type DeliveredScript } from '../../lib/detached'
 import { DetachedSource } from './detachedSource'
+import { OpenWork } from './openWork'
+import { arrivalsHead, scriptArrival, workerArrival, type Arrival } from '../../lib/delivery'
+import { namedWorkers } from '../../lib/composerStatus'
 import { callItems, describeRun, EMPTY_CONTEXT, kindOf, toolRowLabel, workKinds, type ToolContext } from '../../lib/toolIcons'
 import { useToolContext } from '../../lib/useToolContext'
 import { usageCalls, type MediaCall } from '../../api/endpoints/usage'
@@ -91,32 +98,40 @@ function pythonState(
     return event.report.ok ? ('done' as const) : ('failed' as const)
 }
 
-/** A delivered script's dot: done on its own, failed, or stopped by its time limit. */
-function deliveryState(state: string) {
-    if (state === 'succeeded') return 'done' as const
-    if (state === 'timed out') return 'limit' as const
-    return 'failed' as const
+/** The workers a run's calls name (a wait, a read), each as a way into its conversation: one
+ * waited for has no delivery row of its own. */
+function WorkerLinks({ ids }: { ids: string[] }) {
+    const work = useContext(OpenWork)
+    if (!work || ids.length === 0) return null
+    return (
+        <ul className="flex flex-col items-start gap-4">
+            {ids.map((id) => (
+                <li key={id} className="max-w-full">
+                    <TextLink onClick={() => work.open(id)}>{work.title(id) ?? `Open ${id}`}</TextLink>
+                </li>
+            ))}
+        </ul>
+    )
 }
 
-/** A worker update's dot: answered, asking (amber: it waits on the agent), or failed. */
-function workerUpdateState(state: string) {
-    if (state === 'answered') return 'done' as const
-    if (state === 'asking') return 'limit' as const
-    return 'failed' as const
+const arrivalIcon = (a: Arrival) => <Icon name={a.icon} size={13} />
+
+function UpdateBody({ body }: { body: string }) {
+    return <pre className="whitespace-pre-wrap break-words type-code-block text-soft">{body}</pre>
 }
 
-/** One worker's answer, question or failure on the trail, or in the card of an update that woke the agent. */
+/** One worker's answer, question or failure, as a row: on the trail, or among several that arrived. */
 export function WorkerUpdateRow({ update }: { update: WorkerUpdate }) {
+    const work = useContext(OpenWork)
+    const arrival = workerArrival(update)
     return (
         <TrailCall
-            name={update.agent ? 'consultation' : 'subagent'}
-            intent={update.agent ? `${update.agent} · ${update.position} · ${update.title}` : `${update.position} · ${update.title}`}
-            state={workerUpdateState(update.state)}
-            duration={`${update.handle} · ${update.state.replace('_', ' ')}`}
+            onOpen={work ? () => work.open(update.handle) : undefined}
+            label={`${arrival.subject} ${arrival.words}`}
+            icon={arrivalIcon(arrival)}
+            state={arrival.failed ? 'failed' : 'done'}
         >
-            {update.body ? (
-                <pre className="whitespace-pre-wrap break-words type-code-block text-soft">{update.body}</pre>
-            ) : null}
+            {update.body ? <UpdateBody body={update.body} /> : null}
         </TrailCall>
     )
 }
@@ -136,25 +151,87 @@ function DeliveredRun({ handle, body }: { handle: string; body: string }) {
             live = false
         }
     }, [source, handle])
-    if (detail) return <Run report={detachedReport(detail)} code={detail.code} intent={null} />
+    if (detail)
+        return (
+            <>
+                <Run report={detachedReport(detail)} code={detail.code} intent={null} />
+                {/* What the agent calls it by, when its reply mentions it. */}
+                <p className="type-mono-xs text-faint">{handle}</p>
+            </>
+        )
     if (!source || failed)
         return body ? <pre className="whitespace-pre-wrap break-words type-code-block text-soft">{body}</pre> : null
     return <p className="type-small text-faint">Loading...</p>
 }
 
-/** One delivered script on the trail, or in the card of a delivery that woke the agent. */
+/** One delivered script, as a row: on the trail, or among several that arrived. */
 export function DeliveryRow({ script }: { script: DeliveredScript }) {
+    const arrival = scriptArrival(script)
     return (
         <TrailCall
-            name="background"
-            icon={<CallGlyphIcon glyph={{ icon: 'code' }} size={13} />}
-            intent={script.intent}
-            state={deliveryState(script.state)}
-            duration={`${script.handle} · ${script.state} in ${script.took}`}
+            label={`${arrival.subject} ${arrival.words}`}
+            icon={arrivalIcon(arrival)}
+            state={arrival.failed ? 'failed' : 'done'}
+            duration={script.took}
         >
             <DeliveredRun handle={script.handle} body={script.body} />
         </TrailCall>
     )
+}
+
+/** What a delivery that woke an idle agent brought: one quiet line over the turn that answers it. */
+export function Arrivals({ scripts, workers }: { scripts: DeliveredScript[]; workers: WorkerUpdate[] }) {
+    const work = useContext(OpenWork)
+    const all = [...scripts.map(scriptArrival), ...workers.map(workerArrival)]
+    if (all.length === 0) return null
+    if (all.length === 1) {
+        const [only] = all
+        const script = scripts[0]
+        const update = workers[0]
+        return (
+            <DeliveryLine
+                subject={only.subject}
+                words={only.words}
+                failed={only.failed}
+                tools={arrivalIcon(only)}
+                time={script?.took}
+                onOpen={update && work ? () => work.open(update.handle) : undefined}
+            >
+                {script ? (
+                    <TrailItem className="flex flex-col gap-4">
+                        <DeliveredRun handle={script.handle} body={script.body} />
+                    </TrailItem>
+                ) : update.body ? (
+                    <TrailItem>
+                        <UpdateBody body={update.body} />
+                    </TrailItem>
+                ) : null}
+            </DeliveryLine>
+        )
+    }
+    const head = arrivalsHead(all)
+    return (
+        <DeliveryLine
+            subject={head.subject}
+            words={head.words}
+            failed={head.failed}
+            tools={[...new Map(all.map((a) => [a.icon, a])).values()].map((a) => (
+                <Icon key={a.icon} name={a.icon} size={13} />
+            ))}
+        >
+            {scripts.map((script) => (
+                <DeliveryRow key={script.handle} script={script} />
+            ))}
+            {workers.map((update) => (
+                <WorkerUpdateRow key={update.handle} update={update} />
+            ))}
+        </DeliveryLine>
+    )
+}
+
+/** Names a run's calls by the agent's own tools, where a run is drawn outside a trail. */
+export function RunTools({ agentId, children }: { agentId: string; children: ReactNode }) {
+    return <Tools.Provider value={useToolContext(agentId)}>{children}</Tools.Provider>
 }
 
 export function Run({
@@ -180,7 +257,10 @@ export function Run({
         () => (result ? highlightCode(result, 'json') : undefined),
         [result]
     )
+    const named = [...new Set((report?.tool_calls ?? []).flatMap((c) => namedWorkers(c.arguments)))]
     return (
+        <>
+        <WorkerLinks ids={named} />
         <RunDetail
             description={intent ?? undefined}
             code={source}
@@ -223,6 +303,7 @@ export function Run({
                 )
             }) : undefined}
         />
+        </>
     )
 }
 
@@ -309,6 +390,28 @@ type Props = {
 /** Glyphs shown on the line before the rest are counted. */
 const LINE_TOOLS = 3
 
+/** The kinds of tool used; while it works, the one in use now is live. */
+function glyphs(trail: TrailEvent[], tools: ToolContext, live: boolean): ReactNode {
+    const { kinds, newest } = workKinds(trail, tools)
+    if (kinds.length === 0) return undefined
+    const more = kinds.length - LINE_TOOLS
+    return (
+        <>
+            {kinds.slice(0, LINE_TOOLS).map((k) => (
+                <span key={k.key} className={live && k.key === newest ? 'flex text-live-text motion-safe:animate-pulse' : 'flex'}>
+                    <CallGlyphIcon glyph={k.glyph} size={13} />
+                </span>
+            ))}
+            {more > 0 && <span className="type-mono-xs">+{more}</span>}
+        </>
+    )
+}
+
+/** A line of work's glyphs, for a row that is not itself a trail. */
+export function useLineGlyphs(agentId: string, trail: TrailEvent[], live: boolean): ReactNode {
+    return glyphs(trail, useToolContext(agentId), live)
+}
+
 /** The agent's working: live while it runs, folding to a summary row when it answers. */
 export function Trail({
     trail,
@@ -343,10 +446,6 @@ export function Trail({
             : 'worked'
     const sentence = agentName ? `${agentName} ${words}` : words.charAt(0).toUpperCase() + words.slice(1)
     const time = !failed && durationMs != null ? duration(durationMs) : undefined
-    // The kinds of tool used; while it works, the one in use now is live.
-    const { kinds, newest } = workKinds(trail, tools)
-    const more = kinds.length - LINE_TOOLS
-
     return (
         <Tools.Provider value={tools}>
         <AgentOf.Provider value={agentId}>
@@ -355,21 +454,7 @@ export function Trail({
             title={agentName ? words : sentence}
             agentName={agentName}
             counts={time}
-            tools={
-                kinds.length > 0 ? (
-                    <>
-                        {kinds.slice(0, LINE_TOOLS).map((k) => (
-                            <span
-                                key={k.key}
-                                className={live && k.key === newest ? 'flex text-live-text motion-safe:animate-pulse' : 'flex'}
-                            >
-                                <CallGlyphIcon glyph={k.glyph} size={13} />
-                            </span>
-                        ))}
-                        {more > 0 && <span className="type-mono-xs">+{more}</span>}
-                    </>
-                ) : undefined
-            }
+            tools={glyphs(trail, tools, live)}
             // Folded by default, live too: the line says what it is doing; the steps are a click away.
             defaultExpanded={false}
         >

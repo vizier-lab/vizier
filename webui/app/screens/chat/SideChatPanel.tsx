@@ -1,70 +1,36 @@
-import { AgentHeader, AgentReply, Button, IconButton, Thinking } from '@vizier/design'
+import { AgentHeader, AgentReply, Button, Thinking } from '@vizier/design'
 import { useEffect, useReducer, useRef } from 'react'
 import { ApiError } from '../../api/client'
 import { askSideChat } from '../../api/endpoints/chat'
-import { initialSideChat, mapAskError, refusal, sideChatReducer } from '../../lib/sideChat'
+import { initialSideChat, mapAskError, refusal, sideChatReducer, type SideChatTurn } from '../../lib/sideChat'
 import { useThinkingWord } from '../../lib/thinkingWords'
 import { Markdown } from '../shared/Markdown'
 
-type Props = {
-    open: boolean
-    onClose: () => void
-    agentId: string
-    agentName: string
-    /** The agent's uploaded picture, in place of its sigil. */
-    agentImage?: string
-    /** The model the agent answers with, shown read-only. */
-    modelName?: string
-    channelId: string
-    topicId: string
-    /** The question typed after `/btw`, asked as soon as the panel opens. */
-    question?: string
-    /**
-     * Drawn as the composer deck's sheet: the deck's header names it and closes it, so the
-     * panel draws only the question and the answer.
-     */
-    embedded?: boolean
-}
-
 /**
- * `/btw`: the agent's answer to one throwaway question, shown in the conversation's own
- * message style and anchored directly above the composer, so the conversation stays visible
- * and usable above it. It has no input of its own: another question is another `/btw`. The
- * answer lives in component state only; closing, switching conversation or unmounting
- * discards it, and an ask still in flight is aborted so a late answer never shows in a
- * reopened panel.
+ * `/btw`'s one question and its answer. Held by the chat, not by the panel that shows it, so
+ * folding the panel away or looking at another pill keeps it. Closing the side chat or leaving
+ * the conversation discards it, and an ask still in flight is aborted so a late answer never
+ * shows beside the next one.
  */
-export function SideChatPanel({
-    open,
-    onClose,
-    agentId,
-    agentName,
-    agentImage,
-    modelName,
-    channelId,
-    topicId,
-    question,
-    embedded,
-}: Props) {
+export function useSideAsk(
+    /** The side chat that is up, if any. `id` changes with each `/btw`. */
+    aside: { id: string; question?: string } | null,
+    agentId: string,
+    channelId: string,
+    topicId: string
+) {
     const [state, dispatch] = useReducer(sideChatReducer, initialSideChat)
     const controller = useRef<AbortController | null>(null)
-
-    const turn = state.turns[0]
+    const question = aside?.question?.trim() ?? ''
     // A question the server would refuse is said so, without a request.
-    const problem = question?.trim() ? refusal(question) : null
-    // Waiting on the answer: the line says what the agent is doing, and changes as it waits.
-    const waiting = open && !problem && turn?.answer == null && !turn?.error
-    const word = useThinkingWord(waiting)
+    const problem = question ? refusal(question) : null
+    const turn = state.turns[0]
 
     const run = (text: string) => {
         controller.current?.abort()
         const own = new AbortController()
         controller.current = own
-        askSideChat(
-            agentId,
-            { channel_id: channelId, topic_id: topicId, question: text, turns: [] },
-            own.signal
-        )
+        askSideChat(agentId, { channel_id: channelId, topic_id: topicId, question: text, turns: [] }, own.signal)
             .then((res) => {
                 if (!own.signal.aborted) dispatch({ type: 'answered', index: 0, answer: res.answer })
             })
@@ -75,34 +41,61 @@ export function SideChatPanel({
             })
     }
 
-    // The panel belongs to one open `/btw` on one conversation: leaving either discards it.
     useEffect(() => {
-        if (!open || !question?.trim() || problem) return
+        if (!question || problem) return
         dispatch({ type: 'ask', question })
-        run(question.trim())
+        run(question)
         return () => {
             controller.current?.abort()
             controller.current = null
             dispatch({ type: 'reset' })
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [open, agentId, topicId, question])
+    }, [aside?.id, agentId, topicId])
 
-    // Escape closes it from anywhere in the page, since focus stays in the composer.
-    useEffect(() => {
-        if (!open) return
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose()
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-    }, [open, onClose])
+    return {
+        turn,
+        problem,
+        pending: !!question && !problem && turn?.answer == null && !turn?.error,
+        retry: () => {
+            if (!turn) return
+            dispatch({ type: 'retry', index: 0 })
+            run(turn.question)
+        },
+    }
+}
 
-    if (!open) return null
+type Props = {
+    agentId: string
+    agentName: string
+    /** The agent's uploaded picture, in place of its sigil. */
+    agentImage?: string
+    /** The model the agent answers with, shown read-only. */
+    modelName?: string
+    /** The question typed after `/btw`. */
+    question?: string
+    turn?: SideChatTurn
+    /** Why the question can't be asked. */
+    problem?: string | null
+    onRetry?: () => void
+}
 
-    const body = (
-        <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto px-16 py-16">
-            <div className="flex flex-col gap-10">
+/**
+ * The question and the agent's answer in the conversation's own message style, drawn inside the
+ * composer's status panel, which names it, closes it and scrolls. It has no input of its own:
+ * another question is another `/btw`.
+ */
+export function SideChatPanel({ agentId, agentName, agentImage, modelName, question, turn, problem, onRetry }: Props) {
+    // Waiting on the answer: the line says what the agent is doing, and changes as it waits.
+    const word = useThinkingWord(!problem && turn?.answer == null && !turn?.error)
+    return (
+        <div className="flex flex-col">
+            {question?.trim() && (
+                <p className="mt-6 line-clamp-4 max-w-[80%] self-end rounded-lg bg-raised px-12 py-8 type-ui text-fg [overflow-wrap:anywhere]">
+                    {question.trim()}
+                </p>
+            )}
+            <div className="flex flex-col gap-10 py-12">
                 <AgentHeader agentId={agentId} name={agentName} image={agentImage} time={modelName} />
                 {problem ? (
                     <p className="text-sm text-fg">{problem}</p>
@@ -117,14 +110,7 @@ export function SideChatPanel({
                             <span className="flex items-center gap-8">
                                 {turn.error.message}
                                 {turn.error.retryable && (
-                                    <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => {
-                                            dispatch({ type: 'retry', index: 0 })
-                                            run(turn.question)
-                                        }}
-                                    >
+                                    <Button size="sm" variant="secondary" onClick={onRetry}>
                                         Retry
                                     </Button>
                                 )}
@@ -138,36 +124,5 @@ export function SideChatPanel({
                 )}
             </div>
         </div>
-    )
-
-    if (embedded) {
-        return (
-            <div className="flex max-h-[50vh] min-h-0 flex-col">
-                {question?.trim() && (
-                    <p className="mx-16 mt-14 line-clamp-4 max-w-[80%] self-end rounded-lg bg-raised px-12 py-8 type-ui text-fg [overflow-wrap:anywhere]">
-                        {question.trim()}
-                    </p>
-                )}
-                {body}
-            </div>
-        )
-    }
-
-    return (
-        <section
-            aria-label="Side chat"
-            className="mb-8 flex max-h-[50vh] flex-col overflow-hidden rounded-xl border border-border-strong surface-float shadow-dialog"
-        >
-            <header className="flex shrink-0 items-center gap-12 border-b border-border px-16 py-8">
-                <span className="type-code font-medium text-live-text">/btw</span>
-                <span className="min-w-0 flex-1 truncate text-muted" title={question?.trim()}>
-                    {question?.trim()}
-                </span>
-                <span className="type-code text-muted">esc</span>
-                <IconButton variant="ghost" size="sm" icon="close" aria-label="Close side chat" onClick={onClose} />
-            </header>
-
-            {body}
-        </section>
     )
 }

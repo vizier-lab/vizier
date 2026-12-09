@@ -1,116 +1,71 @@
 import {
-  BackgroundWork,
-  ComposerDeck,
   EmptyState,
   FileRow,
   FileTypeTag,
   FilterTabs,
   SearchField,
   StatusPanel,
+  StatusStrip,
   TextLink,
-  type ComposerDeckAside,
   type StatusStripItem,
   type StatusStripItemId,
 } from '@vizier/design'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { DetachedScriptDetail, DetachedScriptSnapshot, SessionFileRecord, SubagentSnapshot } from '../../api/frames'
-import { detachedScript } from '../../api/endpoints/chat'
-import { detachedReport, scriptElapsed } from '../../lib/detached'
-import { Run } from './Trail'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { DetachedScriptSnapshot, SessionFileRecord, SubagentSnapshot } from '../../api/frames'
+import { CHANNEL } from '../../api/endpoints/chat'
 import { clearTopicFiles, promoteTopicFile } from '../../api/endpoints/artifacts'
+import {
+  scriptPending,
+  scriptPill,
+  scriptsMeta,
+  workerPending,
+  workerPill,
+  workersMeta,
+  type Pill,
+} from '../../lib/composerStatus'
 import { time } from '../../lib/messages'
 import { fileSize } from '../../lib/upload'
-import {
-  PAGE,
-  fileKinds,
-  fileType,
-  filterFiles,
-  filterWork,
-  workCounts,
-  type WorkTab,
-} from '../../lib/statusFilters'
+import { PAGE, fileKinds, fileType, filterFiles } from '../../lib/statusFilters'
+import { isConsultation } from '../../lib/subagents'
 import { toast } from '../../stores/toasts'
-import { SubagentsPanel } from './SubagentsPanel'
-import { isConsultation, workerStrip } from '../../lib/subagents'
 import { FilePreviewDialog } from './FilePreviewDialog'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { ScriptList, ScriptPanel, WorkerList, WorkerPanel, type WorkSource } from './WorkPanels'
 
 type Props = {
   agentId: string
   topicId: string
   /** The topic's detached scripts. */
   scripts: DetachedScriptSnapshot[]
-  /** The workers the topic hired: their own item and panel, apart from Background work. */
+  /** The workers the topic hired: temporary workers and consultations. */
   workers: SubagentSnapshot[]
   /** The agent's name, for "Waiting for <name>". */
   agentName: string
-  /** The conversation's channel, for the worker reads. */
+  /** The conversation's channel, for the reads. */
   channel?: string
   files: SessionFileRecord[]
   canPromote: boolean
   onFilesCleared: () => void
-  /** At the right end of the deck's header: the context ring. */
-  trailing?: ReactNode
-  /** A `/btw` aside: it takes the deck's pressed slot and sheet. */
-  aside?: ComposerDeckAside | null
-  /** The composer, drawn in front of the strip's back panel. */
-  children: ReactNode
-  className?: string
+  /** A worker opened from its row in the chat, and its closing. */
+  opened?: string | null
+  onOpenedClose?: () => void
+  /** A `/btw` aside, with a pill of its own until it is closed. `id` changes with each one. */
+  aside?: { id: string; content: ReactNode; pending: boolean; onClose: () => void } | null
+  /** A phone: the panel is a bottom sheet. */
+  sheet?: boolean
+}
+
+const TITLES: Record<StatusStripItemId, string> = {
+  work: 'Background work',
+  subagents: 'Subagents',
+  consultations: 'Consultations',
+  files: 'Session files',
+  btw: 'Side chat',
 }
 
 /**
- * One detached script in the Background work panel: collapsed to a line, expanded to the
- * activity trail's run detail. The detail is read on first expand and again whenever a frame
- * says the script changed. No cancel control: only the agent cancels.
- */
-function WorkEntry({
-  agentId,
-  topicId,
-  script,
-  now,
-}: {
-  agentId: string
-  topicId: string
-  script: DetachedScriptSnapshot
-  now: number
-}) {
-  const [expanded, setExpanded] = useState(false)
-  const [detail, setDetail] = useState<DetachedScriptDetail | null>(null)
-  const [failed, setFailed] = useState(false)
-  useEffect(() => {
-    if (!expanded) return
-    let live = true
-    detachedScript(agentId, topicId, script.id)
-      .then((d) => live && (setDetail(d), setFailed(false)))
-      .catch(() => live && setFailed(true))
-    return () => {
-      live = false
-    }
-  }, [expanded, agentId, topicId, script.id, script.state, script.tool_call_count, script.delivered])
-  return (
-    <BackgroundWork
-      intent={script.intent}
-      handle={script.id}
-      state={script.state}
-      elapsed={scriptElapsed(script, now)}
-      callCount={script.tool_call_count}
-      delivered={script.delivered}
-      expanded={expanded}
-      onExpandedChange={setExpanded}
-    >
-      {detail ? (
-        <Run report={detachedReport(detail)} code={detail.code} intent={null} />
-      ) : (
-        <p className="type-small text-faint">{failed ? "Couldn't load this script." : 'Loading...'}</p>
-      )}
-    </BackgroundWork>
-  )
-}
-
-/**
- * The chat's status strip on the composer's back panel: the counts of what the agent is
- * still working on and what it left in the conversation. Each count grows the back panel into
- * its sheet, with the strip as the sheet's header.
+ * The pills above the composer: the work the agent is not yet finished with, and the files the
+ * conversation holds. Each opens a panel; a row in it turns the panel into that item.
  */
 export function ChatStatusStrip({
   agentId,
@@ -118,67 +73,188 @@ export function ChatStatusStrip({
   scripts,
   workers,
   agentName,
-  channel,
+  channel = CHANNEL,
   files,
   canPromote,
   onFilesCleared,
+  opened,
+  onOpenedClose,
   aside,
-  trailing,
-  children,
-  className,
+  sheet,
 }: Props) {
   const [now, setNow] = useState(() => Date.now())
-  // The strip owns which panel is open, so the panel's x can close it.
   const [open, setOpen] = useState<StatusStripItemId | null>(null)
-  const [query, setQuery] = useState('')
-  const [tab, setTab] = useState<string | null>(null)
-  const [preview, setPreview] = useState<number | null>(null)
-  const [confirmClear, setConfirmClear] = useState(false)
-  const [clearing, setClearing] = useState(false)
+  // The item of the open section's list being read.
+  const [item, setItem] = useState<string | null>(null)
 
-  const running = scripts.filter((s) => s.state === 'running')
-  const counts = workCounts(scripts)
+  const source: WorkSource = { agentId, topicId, channel, agentName }
   // One list from the server: temporary workers and consultations of other agents.
   const hired = useMemo(() => workers.filter((w) => !isConsultation(w)), [workers])
   const consulted = useMemo(() => workers.filter(isConsultation), [workers])
-  const atWork = workerStrip(hired)
-  const consulting = workerStrip(consulted)
 
-  // The elapsed times tick while work runs, and stop when nothing does.
+  const leaveSection = () => {
+    setOpen(null)
+    setItem(null)
+  }
+  // A side chat is never saved, so closing it ends it, pill and all. Looking elsewhere does not.
+  const close = () => {
+    if (open === 'btw') aside?.onClose()
+    leaveSection()
+    onOpenedClose?.()
+  }
+
+  // Leaving the conversation leaves its panel.
+  useEffect(leaveSection, [agentId, topicId])
+  // What is opened from the chat takes the panel from the section. Only on its arrival: pressing
+  // a pill closes it and opens a section in the same breath.
+  const taken = !!opened
   useEffect(() => {
-    if (running.length === 0 && atWork.count === 0 && consulting.count === 0) return
+    if (taken) leaveSection()
+  }, [taken])
+  // A new side question comes up open.
+  useEffect(() => {
+    if (!aside) return setOpen((was) => (was === 'btw' ? null : was))
+    onOpenedClose?.()
+    setItem(null)
+    setOpen('btw')
+  }, [aside?.id])
+
+  // A row never leaves an open panel because its work ended: what was listed stays until it closes.
+  const listed = useRef(new Set<string>())
+  if (!open) listed.current.clear()
+  const keep = <T extends { id: string }>(all: T[], pending: (x: T) => boolean) => {
+    const shown = all.filter((x) => pending(x) || listed.current.has(x.id))
+    for (const x of shown) listed.current.add(x.id)
+    return shown
+  }
+
+  const ticking =
+    !!opened || scripts.some((s) => s.state === 'running') || workers.some((w) => w.state === 'running' || w.state === 'asking')
+  useEffect(() => {
+    if (!ticking) return
+    setNow(Date.now())
     const t = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(t)
-  }, [running.length, atWork.count, consulting.count])
+  }, [ticking])
 
-  const items: StatusStripItem[] = [
-    {
-      id: 'work',
-      icon: 'briefcase',
-      label: 'background work running',
-      count: running.length,
-      busy: running.length > 0,
-    },
-    {
-      id: 'subagents',
-      icon: 'agent',
-      label: atWork.dot === 'warn' ? 'subagents at work, one is asking' : 'subagents at work',
-      count: atWork.count,
-      dot: atWork.dot,
-    },
-    {
-      id: 'consultations',
-      icon: 'consult',
-      label: consulting.dot === 'warn' ? 'consultations open, one is asking' : 'consultations open',
-      count: consulting.count,
-      dot: consulting.dot,
-    },
-    { id: 'files', icon: 'attach', label: 'session files', count: files.length },
+  const counted: [StatusStripItemId, StatusStripItem['icon'], Pill][] = [
+    ['work', 'briefcase', scriptPill(scripts)],
+    ['subagents', 'agent', workerPill(hired)],
+    ['consultations', 'consult', workerPill(consulted)],
+    ['files', 'attach', { count: files.length }],
   ]
-  const kinds = useMemo(() => fileKinds(files), [files])
+  // Only what has something to show, and the open one until it is closed.
+  const items: StatusStripItem[] = counted
+    .filter(([id, , pill]) => pill.count > 0 || open === id)
+    .map(([id, icon, pill]) => ({ id, icon, label: TITLES[id], count: pill.count, state: pill.state }))
+  if (aside) items.push({ id: 'btw', text: '/btw', label: TITLES.btw, state: aside.pending ? 'running' : undefined })
 
-  const workRows = useMemo(() => filterWork(scripts, query, (tab ?? 'running') as WorkTab), [scripts, query, tab])
-  const fileRows = useMemo(() => filterFiles(files, query, tab), [files, query, tab])
+  const back = item ? () => setItem(null) : undefined
+
+  const sectionPanel = (section: StatusStripItemId) => {
+    if (section === 'btw')
+      return (
+        aside && (
+          <StatusPanel title="/btw" meta="never saved" label="Side chat" onClose={close}>
+            {aside.content}
+          </StatusPanel>
+        )
+      )
+    if (section === 'files')
+      return (
+        <FilesPanel
+          agentId={agentId}
+          topicId={topicId}
+          files={files}
+          canPromote={canPromote}
+          onFilesCleared={onFilesCleared}
+          onClose={close}
+        />
+      )
+    if (section === 'work') {
+      const script = item ? scripts.find((s) => s.id === item) : undefined
+      if (script) return <ScriptPanel source={source} script={script} now={now} onBack={back} onClose={close} />
+      return (
+        <StatusPanel title={TITLES.work} meta={scriptsMeta(scripts) || 'finished'} onClose={close}>
+          <ScriptList source={source} scripts={keep(scripts, scriptPending)} now={now} onOpen={setItem} />
+        </StatusPanel>
+      )
+    }
+    const all = section === 'subagents' ? hired : consulted
+    if (item)
+      return (
+        <WorkerPanel
+          key={item}
+          source={source}
+          id={item}
+          snapshot={all.find((w) => w.id === item)}
+          now={now}
+          onBack={back}
+          onClose={close}
+        />
+      )
+    return (
+      <StatusPanel title={TITLES[section]} meta={workersMeta(all) || 'finished'} onClose={close}>
+        <WorkerList source={source} workers={keep(all, workerPending)} now={now} onOpen={setItem} />
+      </StatusPanel>
+    )
+  }
+
+  const panel = opened ? (
+    <WorkerPanel
+      key={opened}
+      source={source}
+      id={opened}
+      snapshot={workers.find((w) => w.id === opened)}
+      now={now}
+      onClose={close}
+    />
+  ) : open ? (
+    sectionPanel(open)
+  ) : null
+
+  return (
+    <StatusStrip
+      items={items}
+      open={taken ? null : open}
+      onToggle={(id) => {
+        if (id === null) return close()
+        onOpenedClose?.()
+        setItem(null)
+        setOpen(id)
+      }}
+      panel={panel}
+      onClose={close}
+      onBack={taken ? undefined : back}
+      // A press beside it, such as back into the message box, must not lose the answer.
+      persistent={open === 'btw' && !taken}
+      sheet={sheet}
+    />
+  )
+}
+
+function FilesPanel({
+  agentId,
+  topicId,
+  files,
+  canPromote,
+  onFilesCleared,
+  onClose,
+}: {
+  agentId: string
+  topicId: string
+  files: SessionFileRecord[]
+  canPromote: boolean
+  onFilesCleared: () => void
+  onClose: () => void
+}) {
+  const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<string | null>(null)
+  const [preview, setPreview] = useState<number | null>(null)
+  const [confirmClear, setConfirmClear] = useState(false)
+  const [clearing, setClearing] = useState(false)
+  const kinds = useMemo(() => fileKinds(files), [files])
+  const rows = useMemo(() => filterFiles(files, query, kind), [files, query, kind])
 
   const doClear = async () => {
     setClearing(true)
@@ -203,77 +279,25 @@ export function ChatStatusStrip({
     }
   }
 
-  const WORK_EMPTY: Record<WorkTab, string> = { running: 'running', done: 'done yet', stopped: 'stopped' }
-
-  const workPanel = (close: () => void) => (
+  return (
     <StatusPanel
-      title="Background work"
-      meta={counts.running ? `${counts.running} running` : `${counts.total}`}
-      onClose={close}
-      search={
-        <SearchField
-          value={query}
-          onValueChange={setQuery}
-          aria-label="Search background work"
-          placeholder="Search calls..."
-          count={workRows.length}
-        />
-      }
-      tabs={
-        <FilterTabs
-          aria-label="Filter background work by state"
-          value={tab ?? 'running'}
-          onChange={(v) => setTab(v === 'running' ? null : v)}
-          options={[
-            { value: 'running', label: 'Running', count: counts.running, tone: 'live' },
-            { value: 'done', label: 'Done', count: counts.done },
-            { value: 'stopped', label: 'Stopped', count: counts.stopped },
-          ]}
-        />
-      }
-    >
-      {workRows.length === 0 ? (
-        <EmptyState
-          kind="empty"
-          icon="briefcase"
-          title={
-            scripts.length === 0 ? 'No background work' : `Nothing ${WORK_EMPTY[(tab ?? 'running') as WorkTab]}`
-          }
-          message="Scripts the agent runs in the background appear here."
-        />
-      ) : (
-        <ul className="flex flex-col gap-6 py-6">
-          {workRows.slice(0, PAGE).map((row) =>
-            row.kind === 'script' ? (
-              <li key={row.key}>
-                <WorkEntry agentId={agentId} topicId={topicId} script={row.script} now={now} />
-              </li>
-            ) : null
-          )}
-        </ul>
-      )}
-    </StatusPanel>
-  )
-
-  const filesPanel = (close: () => void) => (
-    <StatusPanel
-      title="Session files"
+      title={TITLES.files}
       meta={`${files.length}`}
-      onClose={close}
+      onClose={onClose}
       search={
         <SearchField
           value={query}
           onValueChange={setQuery}
           aria-label="Search session files"
           placeholder="Search files..."
-          count={fileRows.length}
+          count={rows.length}
         />
       }
       tabs={
         <FilterTabs
           aria-label="Filter session files by kind"
-          value={tab ?? 'all'}
-          onChange={(v) => setTab(v === 'all' ? null : v)}
+          value={kind ?? 'all'}
+          onChange={(v) => setKind(v === 'all' ? null : v)}
           options={[
             { value: 'all', label: 'All', count: files.length },
             ...kinds.slice(0, 4).map((k) => ({ value: k.value, label: k.label, count: k.count })),
@@ -288,7 +312,7 @@ export function ChatStatusStrip({
         ) : undefined
       }
     >
-      {fileRows.length === 0 ? (
+      {rows.length === 0 ? (
         <EmptyState
           kind="empty"
           icon="attach"
@@ -296,27 +320,23 @@ export function ChatStatusStrip({
           message="Files the agent makes or you attach appear here."
         />
       ) : (
-        <ul className="flex flex-col py-6">
-          {fileRows.slice(0, PAGE).map((row) =>
-            row.kind === 'file' ? (
-              <li key={row.key}>
-                <FileRow
-                  name={row.file.filename}
-                  size={fileSize(row.file.size)}
-                  subtitle={`${row.file.sender ? `${row.file.sender} - ` : ''}${time(row.file.added_at)}`}
-                  onSelect={() => setPreview(files.indexOf(row.file))}
-                  actions={
-                    <span className="flex items-center gap-8">
-                      {canPromote && (
-                        <TextLink onClick={() => void doPromote(row.file.filename)}>Promote</TextLink>
-                      )}
-                      <FileTypeTag file={fileType(row.file) ?? 'file'} />
-                    </span>
-                  }
-                />
-              </li>
-            ) : null
-          )}
+        <ul className="flex flex-col">
+          {rows.slice(0, PAGE).map((row) => (
+            <li key={row.key}>
+              <FileRow
+                name={row.file.filename}
+                size={fileSize(row.file.size)}
+                subtitle={`${row.file.sender ? `${row.file.sender} - ` : ''}${time(row.file.added_at)}`}
+                onSelect={() => setPreview(files.indexOf(row.file))}
+                actions={
+                  <span className="flex items-center gap-8">
+                    {canPromote && <TextLink onClick={() => void doPromote(row.file.filename)}>Promote</TextLink>}
+                    <FileTypeTag file={fileType(row.file) ?? 'file'} />
+                  </span>
+                }
+              />
+            </li>
+          ))}
         </ul>
       )}
       {preview !== null && files[preview] && (
@@ -333,47 +353,5 @@ export function ChatStatusStrip({
         onCancel={() => setConfirmClear(false)}
       />
     </StatusPanel>
-  )
-
-  const panelFor = (id: StatusStripItem['id'], close: () => void) =>
-    id === 'work' ? (
-      workPanel(close)
-    ) : id === 'subagents' ? (
-      <SubagentsPanel
-        agentId={agentId}
-        topicId={topicId}
-        channel={channel}
-        agentName={agentName}
-        workers={hired}
-        now={now}
-        onClose={close}
-      />
-    ) : id === 'consultations' ? (
-      <SubagentsPanel
-        kind="consultations"
-        agentId={agentId}
-        topicId={topicId}
-        channel={channel}
-        agentName={agentName}
-        workers={consulted}
-        now={now}
-        onClose={close}
-      />
-    ) : (
-      filesPanel(close)
-    )
-
-  return (
-    <ComposerDeck
-      items={items}
-      className={className}
-      open={open}
-      onOpenChange={setOpen}
-      aside={aside}
-      trailing={trailing}
-      sheet={(item, close) => panelFor(item.id, close)}
-    >
-      {children}
-    </ComposerDeck>
   )
 }

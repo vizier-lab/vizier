@@ -39,7 +39,7 @@
   --color-soft: var(--vz-text-soft);
   --color-fg: var(--vz-text);
   --color-accent: var(--vz-accent-text);
-  /* Text on the live colour (the composer deck's open pill): the white made for the green selection. */
+  /* Text on the live colour (a menu's active row): the white made for the green selection. */
   --color-on-live: var(--vz-selection-text);
   --color-ink: var(--vz-ink);
   --color-ink-hover: var(--vz-ink-hover);

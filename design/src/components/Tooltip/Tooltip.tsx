@@ -37,7 +37,7 @@ function place(side: NonNullable<TooltipProps["side"]>, r: DOMRect, w: number, h
 /**
  * A short label on hover or keyboard focus. Ink on ground: light-on-dark
  * in light mode, dark-on-light in dark mode. Esc hides it. Open, it is drawn on the body with
- * fixed coordinates, so a parent that clips its overflow (the composer deck) never crops it.
+ * fixed coordinates, so a parent that clips its overflow (a card) never crops it.
  */
 export function Tooltip({ label, shortcut, detail, side = "top", children }: TooltipProps) {
   const id = useId();

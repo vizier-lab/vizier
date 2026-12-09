@@ -134,6 +134,9 @@ export type VizierRequestContent =
   // A turn the agent started in this conversation itself: the work it was given,
   // and the agent's own doing — not a message from a person.
   | { woken: string }
+  // A worker's task, or its main agent's reply or follow-up to it: only in its own conversation.
+  | { subagent_task: { text: string } }
+  | { subagent_reply: { text: string } }
   // An app's schedule asking its driver, in the schedule's own conversation.
   | { app_scheduled: { schedule: string; instruction: string } }
 
