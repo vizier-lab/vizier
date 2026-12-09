@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Icon } from "../../icons/Icon";
 import { TrailItem } from "../ActivityTrail/ActivityTrail";
 import { Notice } from "../Notice/Notice";
+import { TextLink } from "../TextLink/TextLink";
 import { TrailCall } from "../TrailCall/TrailCall";
 import { DeliveryLine } from "./DeliveryLine";
 
@@ -29,18 +30,23 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 export const Failed: Story = {
-  args: { words: "failed · fetch the changelog", failed: true, time: "0:12" },
+  args: { words: "failed", failed: true, time: "0:12" },
 };
 
-/** A subagent's or consultation's line opens its conversation. */
+/** A subagent's or consultation's line unfolds its task and what it said, with a way into the whole conversation. */
 export const Worker: Story = {
   args: {
     subject: "researcher",
-    words: "is asking · check the price sheet",
+    words: "is asking",
     tools: <Icon name="consult" size={13} />,
     time: undefined,
-    children: undefined,
-    onOpen: () => {},
+    children: (
+      <TrailItem className="flex flex-col items-start gap-6">
+        <p className="type-small text-faint">Check the price sheet</p>
+        <p className="type-body-para text-muted">Which region's prices do you want, eu-west or us-east?</p>
+        <TextLink>Open conversation</TextLink>
+      </TrailItem>
+    ),
   },
 };
 
@@ -64,7 +70,9 @@ export const Several: Story = {
         <TrailCall label="Background work failed · fetch the changelog" icon={<Icon name="code" size={13} />} state="failed" duration="0:12">
           <Notice compact tone="failed">HTTP 403</Notice>
         </TrailCall>
-        <TrailCall label="Subagent answered · compare the retry settings" icon={<Icon name="agent" size={13} />} onOpen={() => {}} />
+        <TrailCall label="Subagent answered · compare the retry settings" icon={<Icon name="agent" size={13} />}>
+          <p className="type-small text-faint">Compare the retry settings</p>
+        </TrailCall>
       </>
     ),
   },

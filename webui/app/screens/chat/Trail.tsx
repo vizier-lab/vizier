@@ -23,6 +23,7 @@ import { detachedScript } from '../../api/endpoints/chat'
 import type { DetachedScriptDetail } from '../../api/frames'
 import { detachedReport, type DeliveredScript } from '../../lib/detached'
 import { DetachedSource } from './detachedSource'
+import { Markdown } from '../shared/Markdown'
 import { OpenWork } from './openWork'
 import { arrivalLabel, arrivalsHead, scriptArrival, workerArrival, type Arrival } from '../../lib/delivery'
 import { namedWorkers } from '../../lib/composerStatus'
@@ -116,22 +117,28 @@ function WorkerLinks({ ids }: { ids: string[] }) {
 
 const arrivalIcon = (a: Arrival) => <Icon name={a.icon} size={13} />
 
-function UpdateBody({ body }: { body: string }) {
-    return <pre className="whitespace-pre-wrap break-words type-code-block text-soft">{body}</pre>
+/** What a worker brought, read where it arrived: its task and what it said, with the way into the whole conversation. */
+function UpdateDetail({ update }: { update: WorkerUpdate }) {
+    const work = useContext(OpenWork)
+    return (
+        <div className="flex flex-col items-start gap-6">
+            {update.title && <p className="type-small text-faint [overflow-wrap:anywhere]">{update.title}</p>}
+            {update.body && (
+                <Markdown size="document" tone="muted">
+                    {update.body}
+                </Markdown>
+            )}
+            {work && <TextLink onClick={() => work.open(update.handle)}>Open conversation</TextLink>}
+        </div>
+    )
 }
 
 /** One worker's answer, question or failure, as a row: on the trail, or among several that arrived. */
 export function WorkerUpdateRow({ update }: { update: WorkerUpdate }) {
-    const work = useContext(OpenWork)
     const arrival = workerArrival(update)
     return (
-        <TrailCall
-            onOpen={work ? () => work.open(update.handle) : undefined}
-            label={arrivalLabel(arrival)}
-            icon={arrivalIcon(arrival)}
-            state={arrival.failed ? 'failed' : 'done'}
-        >
-            {update.body ? <UpdateBody body={update.body} /> : null}
+        <TrailCall label={arrivalLabel(arrival)} icon={arrivalIcon(arrival)} state={arrival.failed ? 'failed' : 'done'}>
+            <UpdateDetail update={update} />
         </TrailCall>
     )
 }
@@ -181,7 +188,6 @@ export function DeliveryRow({ script }: { script: DeliveredScript }) {
 
 /** What a delivery that woke an idle agent brought: one quiet line over the turn that answers it. */
 export function Arrivals({ scripts, workers }: { scripts: DeliveredScript[]; workers: WorkerUpdate[] }) {
-    const work = useContext(OpenWork)
     const all = [...scripts.map(scriptArrival), ...workers.map(workerArrival)]
     if (all.length === 0) return null
     if (all.length === 1) {
@@ -195,17 +201,16 @@ export function Arrivals({ scripts, workers }: { scripts: DeliveredScript[]; wor
                 failed={only.failed}
                 tools={arrivalIcon(only)}
                 time={script?.took}
-                onOpen={update && work ? () => work.open(update.handle) : undefined}
             >
                 {script ? (
                     <TrailItem className="flex flex-col gap-4">
                         <DeliveredRun handle={script.handle} body={script.body} />
                     </TrailItem>
-                ) : update.body ? (
+                ) : (
                     <TrailItem>
-                        <UpdateBody body={update.body} />
+                        <UpdateDetail update={update} />
                     </TrailItem>
-                ) : null}
+                )}
             </DeliveryLine>
         )
     }
