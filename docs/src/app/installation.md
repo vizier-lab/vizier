@@ -64,5 +64,5 @@ From this release on, the app brings its own browser engine, Chromium, on every 
 - **The download is larger**, because the engine comes with the app.
 - **Linux needs Ubuntu 24.04, Debian 13, Fedora 40 or later**: the engine needs GTK 4.14.
 - **macOS has two downloads**, one for Apple silicon and one for Intel, and needs macOS 12 or later. The updater picks the right one.
-- **Agents sign in to sites again.** Sign-ins kept by the old engine are removed when the app first starts; an agent asks you when a site needs one. The app tells you this once.
-- **On Windows the agent's browser runs without Chromium's sandbox**, and on Linux it does when the system does not allow it (Ubuntu 23.10 and later restrict it unless an AppArmor profile allows the app). The app tells you this once.
+- **Agents sign in to sites again.** Sign-ins kept by the old engine are removed when the app first starts; an agent asks you when a site needs one.
+- **On Windows the agent's browser runs without Chromium's sandbox**, and on Linux it does when the system does not allow it (Ubuntu 23.10 and later restrict it unless an AppArmor profile allows the app).

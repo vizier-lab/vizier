@@ -86,12 +86,12 @@ I update from the WebKit build and everything is still there. The app tells me o
 
 **Why this priority**: The switch must not cost people their data. Losing browser sign-ins is acceptable if people are told.
 
-**Independent Test**: Update a populated workspace through the in-app updater and check its data and the one-time notice.
+**Independent Test**: Update a populated workspace through the in-app updater and check its data and that the old profiles are gone.
 
 **Acceptance Scenarios**:
 
 1. **Given** a workspace used with the previous build, **When** the app updates, **Then** every agent, conversation, file and setting is intact.
-2. **Given** agents with browser sign-ins, **When** the app first starts on the new engine, **Then** one notice says they must sign in again, and the old browser profiles are removed.
+2. **Given** agents with browser sign-ins, **When** the app first starts on the new engine, **Then** the old browser profiles are removed, and the agent asks for a sign-in when a site needs one.
 
 ---
 
@@ -114,9 +114,9 @@ I update from the WebKit build and everything is still there. The app tells me o
 - **FR-002**: The agent's browser MUST run on that same engine.
 - **FR-003**: Every desktop feature that works today MUST keep working: tray, notifications, deep links, file dialogs, single instance, updater, file streaming, web access, the desktop transport and the 075 browser.
 - **FR-004**: Browser features that work on only some platforms today MUST work on all three: page pictures, a smooth live card, mute, per-agent sign-ins, downloads and take over.
-- **FR-005**: Pages opened by the agent's browser MUST be sandboxed wherever the engine can sandbox them. Where it cannot (Windows in the current alpha; Linux without user namespaces), the app MUST tell the person once that the agent's browser runs without a sandbox on this system.
+- **FR-005**: Pages opened by the agent's browser MUST be sandboxed wherever the engine can sandbox them. Where it cannot (Windows in the current alpha; Linux without user namespaces), the install guide says so. *(Changed 2026-12-10: the person decided against an in-app notice.)*
 - **FR-006**: Everything spec 075 keeps out of a page's reach MUST stay out of reach: app commands, the app's schemes, and navigation to them. The interface's content-security rules MUST apply unchanged.
-- **FR-007**: Updating from the WebKit build MUST keep all workspace data. The app MUST show the "sign in again" notice once and MUST remove the old browser profiles.
+- **FR-007**: Updating from the WebKit build MUST keep all workspace data. The app MUST remove the old browser profiles. *(The "sign in again" notice was dropped on 2026-12-10; the install guide says it instead.)*
 - **FR-008**: WebKit-only workarounds in the WebUI, design library and app MUST be removed.
 
 **The agent's browser on the automation protocol**
@@ -155,7 +155,7 @@ I update from the WebKit build and everything is still there. The app tells me o
 - The app moves to the Tauri 3 alpha, because the Chromium runtime is not available in Tauri 2. The alpha's API may change before the stable release.
 - Downloads grow by a few hundred megabytes and the app uses more memory. Both are accepted in exchange for uniformity.
 - Minimum OS versions follow what the engine supports.
-- The only new UI is the one-time sign-in notice, the sandbox notice and the startup error. They reuse existing components and are mocked up before they are built.
+- The only new UI is the startup error. The one-time notices were dropped (2026-12-10).
 - Mobile is out of scope.
 - This spec reverses 075's choice to stay off any one browser's automation protocol. That choice existed only because each platform had a different engine.
 - Take over stays the browser's own window, as in 075. Taking over inside the card, by sending the person's input to the page through the protocol, is a follow-up and not part of this spec.

@@ -121,7 +121,7 @@ impl BrowserManager {
         let Some(agents) = self.engine.agent_ids().await else { return };
         let workspace = self.engine.settings().workspace;
         let webkit_stores = self.webkit_stores();
-        crate::notices::Notices::new(&workspace).remove_old_signins(&workspace, &agents, webkit_stores.as_deref());
+        crate::old_signins::remove(&workspace, &agents, webkit_stores.as_deref());
         // The addon can be removed from web access or by the agent itself, where no window
         // forgets its sign-ins.
         let Some(with_browser) = self.engine.browser_agent_ids().await else { return };

@@ -179,23 +179,23 @@ US3 comes before US2 because the card needs a working CDP browser to show.
 
 **Independent Test**: quickstart §5.
 
-- [ ] T047 [US4] Mock up the two one-time banners, "Agents need to sign in to sites again" and "On this computer the agent's browser runs without a sandbox", in light and dark, from the existing `design/src/components/Banner/Banner.tsx` variants. Use an HTML or ASCII mockup in `specs/076-chromium-desktop-engine/mockups.md`, and get the person's approval before T050. *(Mockup in `mockups.html` / `mockups.md`; waiting for approval.)*
-- [X] T048 [P] [US4] Create `app/src-tauri/src/sandbox.rs` with `pub fn state() -> SandboxState { Sandboxed | Unsandboxed(Reason) }` (research R2):
+- [X] ~~T047 [US4] Mock up the two one-time banners, "Agents need to sign in to sites again" and "On this computer the agent's browser runs without a sandbox", in light and dark, from the existing `design/src/components/Banner/Banner.tsx` variants. Use an HTML or ASCII mockup in `specs/076-chromium-desktop-engine/mockups.md`, and get the person's approval before T050.~~ *(Dropped: the person decided against the notices.)*
+- [X] T048 [P] [US4] Create `app/src-tauri/src/sandbox.rs` with `pub fn state() -> SandboxState { Sandboxed | Unsandboxed(Reason) }` (research R2): *(Later removed with the notices it fed.)*
   - **Windows**: always unsandboxed.
   - **macOS**: always sandboxed.
   - **Linux**: sandboxed if `chrome-sandbox` beside the executable is setuid root, if `CHROME_DEVEL_SANDBOX` is set, or if `/proc/sys/kernel/unprivileged_userns_clone` is not `0` and `/proc/sys/kernel/apparmor_restrict_unprivileged_userns` is missing or `0`.
 
   Keep the file reads behind a small function that tests can feed. Add unit tests for each Linux case.
-- [X] T049 [US4] Create `app/src-tauri/src/notices.rs`: *(Done, with one change: CEF's data-store calls do nothing, so the WebKit stores are removed from disk by name (research R11). It runs from the periodic profile sweep.)*
+- [X] T049 [US4] Create `app/src-tauri/src/notices.rs`: *(Done, with one change: CEF's data-store calls do nothing, so the WebKit stores are removed from disk by name (research R11). It runs from the periodic profile sweep.)* *(Later reduced to the sign-in removal, `old_signins.rs`, when the notices were dropped.)*
   - **Notices file**: read and write `<workspace>/.runtime/notices.json` (`engine-chromium-signins`, `unsandboxed`). An unreadable file counts as empty.
   - **`cleanup_legacy_profiles(workspace)`**: deletes `<workspace>/.runtime/browser/` and, on macOS, every WebKit data store the app created (via the runtime's `fetch_data_store_identifiers` and its remove call). Run it in a background task from `app/src-tauri/src/engine.rs` once the workspace is ready. It logs and retries on the next start, never blocking startup, and carries a `// #82` comment.
   - **Desktop commands**: `desktop_notices` returns the notices to show (the sign-in one only if legacy profiles existed; the sandbox one only if `sandbox::state()` is unsandboxed). `desktop_notice_seen(key)` records a shown notice. Register both in `app/src-tauri/src/shell.rs`.
-- [ ] T050 [US4] After T047's approval: if a new Banner variant is needed, add it to `design/src/components/Banner/` with a story in `Banner.stories.tsx`. Then show the notices in `webui/`:
+- [X] ~~T050 [US4] After T047's approval: if a new Banner variant is needed, add it to `design/src/components/Banner/` with a story in `Banner.stories.tsx`. Then show the notices in `webui/`:~~ *(Dropped with T047.)*
   - **Fetching**: ask `desktop_notices` through `webui/app/api/transport/tauri.ts`; only the transport may invoke commands.
   - **Display**: render each as a dismissible `Banner` at the top of the main layout, with a visible close and Escape to dismiss, per the WebUI dismissal rule.
   - **Dismissal**: call `desktop_notice_seen` on close.
   - **Tests**: add a test beside the component.
-- [ ] T051 [US4] Run quickstart §5 by building the last WebKit release, making a workspace with agents, conversations, files and browser sign-ins, then updating through the in-app updater on each platform. Confirm the data is intact, the notice shows once and `.runtime/browser/` is gone. Also check the sandbox notice on Windows and on an Ubuntu 24.04 AppImage without the AppArmor exception.
+- [ ] T051 [US4] *(The notices were dropped: check only that the data is intact and `.runtime/browser/` is gone.)* Run quickstart §5 by building the last WebKit release, making a workspace with agents, conversations, files and browser sign-ins, then updating through the in-app updater on each platform. Confirm the data is intact, the notice shows once and `.runtime/browser/` is gone. Also check the sandbox notice on Windows and on an Ubuntu 24.04 AppImage without the AppArmor exception.
 
 **Checkpoint**: The update path is safe.
 
