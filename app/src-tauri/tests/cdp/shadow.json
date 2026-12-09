@@ -1,0 +1,860 @@
+{
+ "frames": [
+  {
+   "ax": [
+    {
+     "backendDOMNodeId": 68,
+     "childIds": [
+      "69"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 144
+     },
+     "frameId": "B4F1BAA135774F61FCBFE71C8D779708",
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "attribute": "aria-label",
+        "superseded": true,
+        "type": "attribute"
+       },
+       {
+        "nativeSource": "title",
+        "type": "relatedElement",
+        "value": {
+         "type": "computedString",
+         "value": "Closed shadow root"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Closed shadow root"
+     },
+     "nodeId": "68",
+     "properties": [
+      {
+       "name": "focusable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "focused",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "url",
+       "value": {
+        "type": "string",
+        "value": "http://localhost:8787/shadow.html"
+       }
+      }
+     ],
+     "role": {
+      "type": "internalRole",
+      "value": "RootWebArea"
+     }
+    },
+    {
+     "backendDOMNodeId": 69,
+     "childIds": [
+      "73"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 0
+     },
+     "ignored": true,
+     "ignoredReasons": [
+      {
+       "name": "uninteresting",
+       "value": {
+        "type": "boolean",
+        "value": true
+       }
+      }
+     ],
+     "nodeId": "69",
+     "parentId": "68",
+     "role": {
+      "type": "role",
+      "value": "none"
+     }
+    },
+    {
+     "backendDOMNodeId": 73,
+     "childIds": [
+      "74",
+      "61",
+      "63"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 0
+     },
+     "ignored": true,
+     "ignoredReasons": [
+      {
+       "name": "uninteresting",
+       "value": {
+        "type": "boolean",
+        "value": true
+       }
+      }
+     ],
+     "nodeId": "73",
+     "parentId": "69",
+     "role": {
+      "type": "role",
+      "value": "none"
+     }
+    },
+    {
+     "backendDOMNodeId": 74,
+     "childIds": [
+      "64"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 96
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Closed shadow root"
+        }
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": "Closed shadow root"
+     },
+     "nodeId": "74",
+     "parentId": "73",
+     "properties": [
+      {
+       "name": "level",
+       "value": {
+        "type": "integer",
+        "value": 1
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "heading"
+     }
+    },
+    {
+     "backendDOMNodeId": 61,
+     "childIds": [
+      "66",
+      "62"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 104
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "attribute": "title",
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": ""
+     },
+     "nodeId": "61",
+     "parentId": "73",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "LabelText"
+     }
+    },
+    {
+     "backendDOMNodeId": 63,
+     "childIds": [
+      "65"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 9
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "nativeSource": "label",
+        "type": "relatedElement"
+       },
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Search"
+        }
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": "Search"
+     },
+     "nodeId": "63",
+     "parentId": "73",
+     "properties": [
+      {
+       "name": "invalid",
+       "value": {
+        "type": "token",
+        "value": "false"
+       }
+      },
+      {
+       "name": "focusable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "button"
+     }
+    },
+    {
+     "backendDOMNodeId": 64,
+     "childIds": [
+      "-1000000032"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 158
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Closed shadow root"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Closed shadow root"
+     },
+     "nodeId": "64",
+     "parentId": "74",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "StaticText"
+     }
+    },
+    {
+     "backendDOMNodeId": 66,
+     "childIds": [
+      "-1000000034"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 158
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Destination "
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Destination "
+     },
+     "nodeId": "66",
+     "parentId": "61",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "StaticText"
+     }
+    },
+    {
+     "backendDOMNodeId": 62,
+     "childIds": [
+      "76"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 170
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "nativeSource": "labelwrapped",
+        "nativeSourceValue": {
+         "relatedNodes": [
+          {
+           "backendDOMNodeId": 61,
+           "text": "Destination "
+          }
+         ],
+         "type": "nodeList"
+        },
+        "type": "relatedElement",
+        "value": {
+         "type": "computedString",
+         "value": "Destination"
+        }
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       },
+       {
+        "attribute": "placeholder",
+        "superseded": true,
+        "type": "placeholder"
+       },
+       {
+        "attribute": "aria-placeholder",
+        "superseded": true,
+        "type": "placeholder"
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": "Destination"
+     },
+     "nodeId": "62",
+     "parentId": "61",
+     "properties": [
+      {
+       "name": "invalid",
+       "value": {
+        "type": "token",
+        "value": "false"
+       }
+      },
+      {
+       "name": "focusable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "editable",
+       "value": {
+        "type": "token",
+        "value": "plaintext"
+       }
+      },
+      {
+       "name": "settable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "multiline",
+       "value": {
+        "type": "boolean",
+        "value": false
+       }
+      },
+      {
+       "name": "readonly",
+       "value": {
+        "type": "boolean",
+        "value": false
+       }
+      },
+      {
+       "name": "required",
+       "value": {
+        "type": "boolean",
+        "value": false
+       }
+      },
+      {
+       "name": "labelledby",
+       "value": {
+        "relatedNodes": [
+         {
+          "backendDOMNodeId": 61,
+          "text": "Destination "
+         }
+        ],
+        "type": "nodeList"
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "textbox"
+     }
+    },
+    {
+     "backendDOMNodeId": 65,
+     "childIds": [
+      "-1000000033"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 158
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Search"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Search"
+     },
+     "nodeId": "65",
+     "parentId": "63",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "StaticText"
+     }
+    },
+    {
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 101
+     },
+     "ignored": false,
+     "name": {
+      "type": "computedString",
+      "value": "Closed shadow root"
+     },
+     "nodeId": "-1000000032",
+     "parentId": "64",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "InlineTextBox"
+     }
+    },
+    {
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 101
+     },
+     "ignored": false,
+     "name": {
+      "type": "computedString",
+      "value": "Destination "
+     },
+     "nodeId": "-1000000034",
+     "parentId": "66",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "InlineTextBox"
+     }
+    },
+    {
+     "backendDOMNodeId": 76,
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 88
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": ""
+     },
+     "nodeId": "76",
+     "parentId": "62",
+     "properties": [
+      {
+       "name": "editable",
+       "value": {
+        "type": "token",
+        "value": "plaintext"
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "generic"
+     }
+    },
+    {
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 101
+     },
+     "ignored": false,
+     "name": {
+      "type": "computedString",
+      "value": "Search"
+     },
+     "nodeId": "-1000000033",
+     "parentId": "65",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "InlineTextBox"
+     }
+    }
+   ],
+   "dom": {
+    "backendNodeId": 68,
+    "baseURL": "http://localhost:8787/shadow.html",
+    "childNodeCount": 2,
+    "children": [
+     {
+      "backendNodeId": 78,
+      "localName": "",
+      "nodeId": 2,
+      "nodeName": "html",
+      "nodeType": 10,
+      "nodeValue": "",
+      "parentId": 1,
+      "publicId": "",
+      "systemId": ""
+     },
+     {
+      "attributes": [],
+      "backendNodeId": 69,
+      "childNodeCount": 2,
+      "children": [
+       {
+        "attributes": [],
+        "backendNodeId": 70,
+        "childNodeCount": 2,
+        "children": [
+         {
+          "attributes": [
+           "charset",
+           "utf-8"
+          ],
+          "backendNodeId": 71,
+          "childNodeCount": 0,
+          "children": [],
+          "localName": "meta",
+          "nodeId": 5,
+          "nodeName": "META",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 4
+         },
+         {
+          "attributes": [],
+          "backendNodeId": 72,
+          "childNodeCount": 1,
+          "children": [
+           {
+            "backendNodeId": 79,
+            "localName": "",
+            "nodeId": 7,
+            "nodeName": "#text",
+            "nodeType": 3,
+            "nodeValue": "Closed shadow root",
+            "parentId": 6
+           }
+          ],
+          "localName": "title",
+          "nodeId": 6,
+          "nodeName": "TITLE",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 4
+         }
+        ],
+        "localName": "head",
+        "nodeId": 4,
+        "nodeName": "HEAD",
+        "nodeType": 1,
+        "nodeValue": "",
+        "parentId": 3
+       },
+       {
+        "attributes": [],
+        "backendNodeId": 73,
+        "childNodeCount": 3,
+        "children": [
+         {
+          "attributes": [],
+          "backendNodeId": 74,
+          "childNodeCount": 1,
+          "children": [
+           {
+            "backendNodeId": 64,
+            "localName": "",
+            "nodeId": 10,
+            "nodeName": "#text",
+            "nodeType": 3,
+            "nodeValue": "Closed shadow root",
+            "parentId": 9
+           }
+          ],
+          "localName": "h1",
+          "nodeId": 9,
+          "nodeName": "H1",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 8
+         },
+         {
+          "attributes": [],
+          "backendNodeId": 75,
+          "childNodeCount": 0,
+          "children": [],
+          "localName": "search-box",
+          "nodeId": 11,
+          "nodeName": "SEARCH-BOX",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 8,
+          "shadowRoots": [
+           {
+            "backendNodeId": 80,
+            "childNodeCount": 2,
+            "children": [
+             {
+              "attributes": [],
+              "backendNodeId": 61,
+              "childNodeCount": 2,
+              "children": [
+               {
+                "backendNodeId": 66,
+                "localName": "",
+                "nodeId": 14,
+                "nodeName": "#text",
+                "nodeType": 3,
+                "nodeValue": "Destination ",
+                "parentId": 13
+               },
+               {
+                "attributes": [
+                 "id",
+                 "destination"
+                ],
+                "backendNodeId": 62,
+                "childNodeCount": 0,
+                "children": [],
+                "localName": "input",
+                "nodeId": 15,
+                "nodeName": "INPUT",
+                "nodeType": 1,
+                "nodeValue": "",
+                "parentId": 13,
+                "shadowRoots": [
+                 {
+                  "backendNodeId": 81,
+                  "childNodeCount": 1,
+                  "children": [
+                   {
+                    "attributes": [],
+                    "backendNodeId": 76,
+                    "childNodeCount": 0,
+                    "children": [],
+                    "localName": "div",
+                    "nodeId": 17,
+                    "nodeName": "DIV",
+                    "nodeType": 1,
+                    "nodeValue": "",
+                    "parentId": 16
+                   }
+                  ],
+                  "localName": "",
+                  "nodeId": 16,
+                  "nodeName": "#document-fragment",
+                  "nodeType": 11,
+                  "nodeValue": "",
+                  "shadowRootType": "user-agent"
+                 }
+                ]
+               }
+              ],
+              "localName": "label",
+              "nodeId": 13,
+              "nodeName": "LABEL",
+              "nodeType": 1,
+              "nodeValue": "",
+              "parentId": 12
+             },
+             {
+              "attributes": [],
+              "backendNodeId": 63,
+              "childNodeCount": 1,
+              "children": [
+               {
+                "backendNodeId": 65,
+                "localName": "",
+                "nodeId": 19,
+                "nodeName": "#text",
+                "nodeType": 3,
+                "nodeValue": "Search",
+                "parentId": 18
+               }
+              ],
+              "localName": "button",
+              "nodeId": 18,
+              "nodeName": "BUTTON",
+              "nodeType": 1,
+              "nodeValue": "",
+              "parentId": 12
+             }
+            ],
+            "localName": "",
+            "nodeId": 12,
+            "nodeName": "#document-fragment",
+            "nodeType": 11,
+            "nodeValue": "",
+            "shadowRootType": "closed"
+           }
+          ]
+         },
+         {
+          "attributes": [],
+          "backendNodeId": 77,
+          "childNodeCount": 1,
+          "children": [
+           {
+            "backendNodeId": 82,
+            "localName": "",
+            "nodeId": 21,
+            "nodeName": "#text",
+            "nodeType": 3,
+            "nodeValue": "\n  customElements.define(\"search-box\", class extends HTMLElement {\n    constructor() {\n      super();\n      const root = this.attachShadow({ mode: \"closed\" });\n      root.innerHTML = '<label>Destination <input id=\"destination\"></label> <button>Search</button>';\n    }\n  });\n",
+            "parentId": 20
+           }
+          ],
+          "localName": "script",
+          "nodeId": 20,
+          "nodeName": "SCRIPT",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 8
+         }
+        ],
+        "localName": "body",
+        "nodeId": 8,
+        "nodeName": "BODY",
+        "nodeType": 1,
+        "nodeValue": "",
+        "parentId": 3
+       }
+      ],
+      "frameId": "B4F1BAA135774F61FCBFE71C8D779708",
+      "localName": "html",
+      "nodeId": 3,
+      "nodeName": "HTML",
+      "nodeType": 1,
+      "nodeValue": "",
+      "parentId": 1
+     }
+    ],
+    "compatibilityMode": "NoQuirksMode",
+    "documentURL": "http://localhost:8787/shadow.html",
+    "localName": "",
+    "nodeId": 1,
+    "nodeName": "#document",
+    "nodeType": 9,
+    "nodeValue": "",
+    "xmlVersion": ""
+   },
+   "session": null,
+   "url": "http://localhost:8787/shadow.html"
+  }
+ ]
+}

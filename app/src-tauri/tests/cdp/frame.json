@@ -1,0 +1,1135 @@
+{
+ "frames": [
+  {
+   "ax": [
+    {
+     "backendDOMNodeId": 31,
+     "childIds": [
+      "35"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 144
+     },
+     "frameId": "B4F1BAA135774F61FCBFE71C8D779708",
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "attribute": "aria-label",
+        "superseded": true,
+        "type": "attribute"
+       },
+       {
+        "nativeSource": "title",
+        "type": "relatedElement",
+        "value": {
+         "type": "computedString",
+         "value": "Frame from another site"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Frame from another site"
+     },
+     "nodeId": "31",
+     "properties": [
+      {
+       "name": "focusable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "focused",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "url",
+       "value": {
+        "type": "string",
+        "value": "http://localhost:8787/frame.html"
+       }
+      }
+     ],
+     "role": {
+      "type": "internalRole",
+      "value": "RootWebArea"
+     }
+    },
+    {
+     "backendDOMNodeId": 35,
+     "childIds": [
+      "39"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 0
+     },
+     "ignored": true,
+     "ignoredReasons": [
+      {
+       "name": "uninteresting",
+       "value": {
+        "type": "boolean",
+        "value": true
+       }
+      }
+     ],
+     "nodeId": "35",
+     "parentId": "31",
+     "role": {
+      "type": "role",
+      "value": "none"
+     }
+    },
+    {
+     "backendDOMNodeId": 39,
+     "childIds": [
+      "40",
+      "41",
+      "42"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 0
+     },
+     "ignored": true,
+     "ignoredReasons": [
+      {
+       "name": "uninteresting",
+       "value": {
+        "type": "boolean",
+        "value": true
+       }
+      }
+     ],
+     "nodeId": "39",
+     "parentId": "35",
+     "role": {
+      "type": "role",
+      "value": "none"
+     }
+    },
+    {
+     "backendDOMNodeId": 40,
+     "childIds": [
+      "29"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 96
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Frame from another site"
+        }
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": "Frame from another site"
+     },
+     "nodeId": "40",
+     "parentId": "39",
+     "properties": [
+      {
+       "name": "level",
+       "value": {
+        "type": "integer",
+        "value": 1
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "heading"
+     }
+    },
+    {
+     "backendDOMNodeId": 41,
+     "childIds": [
+      "30"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 133
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": ""
+     },
+     "nodeId": "41",
+     "parentId": "39",
+     "properties": [],
+     "role": {
+      "type": "role",
+      "value": "paragraph"
+     }
+    },
+    {
+     "backendDOMNodeId": 42,
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 97
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "attribute": "title",
+        "attributeValue": {
+         "type": "string",
+         "value": "Booking"
+        },
+        "type": "attribute",
+        "value": {
+         "type": "computedString",
+         "value": "Booking"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Booking"
+     },
+     "nodeId": "42",
+     "parentId": "39",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "Iframe"
+     }
+    },
+    {
+     "backendDOMNodeId": 29,
+     "childIds": [
+      "-1000000021"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 158
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Frame from another site"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Frame from another site"
+     },
+     "nodeId": "29",
+     "parentId": "40",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "StaticText"
+     }
+    },
+    {
+     "backendDOMNodeId": 30,
+     "childIds": [
+      "-1000000022"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 158
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "The form below is served from a second origin (port 8788)."
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "The form below is served from a second origin (port 8788)."
+     },
+     "nodeId": "30",
+     "parentId": "41",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "StaticText"
+     }
+    },
+    {
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 101
+     },
+     "ignored": false,
+     "name": {
+      "type": "computedString",
+      "value": "Frame from another site"
+     },
+     "nodeId": "-1000000021",
+     "parentId": "29",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "InlineTextBox"
+     }
+    },
+    {
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 101
+     },
+     "ignored": false,
+     "name": {
+      "type": "computedString",
+      "value": "The form below is served from a second origin (port 8788)."
+     },
+     "nodeId": "-1000000022",
+     "parentId": "30",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "InlineTextBox"
+     }
+    }
+   ],
+   "dom": {
+    "backendNodeId": 31,
+    "baseURL": "http://localhost:8787/frame.html",
+    "childNodeCount": 2,
+    "children": [
+     {
+      "backendNodeId": 43,
+      "localName": "",
+      "nodeId": 2,
+      "nodeName": "html",
+      "nodeType": 10,
+      "nodeValue": "",
+      "parentId": 1,
+      "publicId": "",
+      "systemId": ""
+     },
+     {
+      "attributes": [],
+      "backendNodeId": 35,
+      "childNodeCount": 2,
+      "children": [
+       {
+        "attributes": [],
+        "backendNodeId": 36,
+        "childNodeCount": 2,
+        "children": [
+         {
+          "attributes": [
+           "charset",
+           "utf-8"
+          ],
+          "backendNodeId": 37,
+          "childNodeCount": 0,
+          "children": [],
+          "localName": "meta",
+          "nodeId": 5,
+          "nodeName": "META",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 4
+         },
+         {
+          "attributes": [],
+          "backendNodeId": 38,
+          "childNodeCount": 1,
+          "children": [
+           {
+            "backendNodeId": 44,
+            "localName": "",
+            "nodeId": 7,
+            "nodeName": "#text",
+            "nodeType": 3,
+            "nodeValue": "Frame from another site",
+            "parentId": 6
+           }
+          ],
+          "localName": "title",
+          "nodeId": 6,
+          "nodeName": "TITLE",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 4
+         }
+        ],
+        "localName": "head",
+        "nodeId": 4,
+        "nodeName": "HEAD",
+        "nodeType": 1,
+        "nodeValue": "",
+        "parentId": 3
+       },
+       {
+        "attributes": [],
+        "backendNodeId": 39,
+        "childNodeCount": 3,
+        "children": [
+         {
+          "attributes": [],
+          "backendNodeId": 40,
+          "childNodeCount": 1,
+          "children": [
+           {
+            "backendNodeId": 29,
+            "localName": "",
+            "nodeId": 10,
+            "nodeName": "#text",
+            "nodeType": 3,
+            "nodeValue": "Frame from another site",
+            "parentId": 9
+           }
+          ],
+          "localName": "h1",
+          "nodeId": 9,
+          "nodeName": "H1",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 8
+         },
+         {
+          "attributes": [],
+          "backendNodeId": 41,
+          "childNodeCount": 1,
+          "children": [
+           {
+            "backendNodeId": 30,
+            "localName": "",
+            "nodeId": 12,
+            "nodeName": "#text",
+            "nodeType": 3,
+            "nodeValue": "The form below is served from a second origin (port 8788).",
+            "parentId": 11
+           }
+          ],
+          "localName": "p",
+          "nodeId": 11,
+          "nodeName": "P",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 8
+         },
+         {
+          "attributes": [
+           "src",
+           "http://localhost:8788/frame-inner.html",
+           "width",
+           "420",
+           "height",
+           "160",
+           "title",
+           "Booking"
+          ],
+          "backendNodeId": 42,
+          "childNodeCount": 0,
+          "children": [],
+          "contentDocument": {
+           "backendNodeId": 34,
+           "baseURL": "http://localhost:8788/frame-inner.html",
+           "childNodeCount": 2,
+           "children": [
+            {
+             "backendNodeId": 45,
+             "localName": "",
+             "nodeId": 15,
+             "nodeName": "html",
+             "nodeType": 10,
+             "nodeValue": "",
+             "parentId": 14,
+             "publicId": "",
+             "systemId": ""
+            },
+            {
+             "attributes": [],
+             "backendNodeId": 46,
+             "childNodeCount": 2,
+             "children": [
+              {
+               "attributes": [],
+               "backendNodeId": 47,
+               "childNodeCount": 2,
+               "children": [
+                {
+                 "attributes": [
+                  "charset",
+                  "utf-8"
+                 ],
+                 "backendNodeId": 48,
+                 "childNodeCount": 0,
+                 "children": [],
+                 "localName": "meta",
+                 "nodeId": 18,
+                 "nodeName": "META",
+                 "nodeType": 1,
+                 "nodeValue": "",
+                 "parentId": 17
+                },
+                {
+                 "attributes": [],
+                 "backendNodeId": 49,
+                 "childNodeCount": 1,
+                 "children": [
+                  {
+                   "backendNodeId": 50,
+                   "localName": "",
+                   "nodeId": 20,
+                   "nodeName": "#text",
+                   "nodeType": 3,
+                   "nodeValue": "Booking",
+                   "parentId": 19
+                  }
+                 ],
+                 "localName": "title",
+                 "nodeId": 19,
+                 "nodeName": "TITLE",
+                 "nodeType": 1,
+                 "nodeValue": "",
+                 "parentId": 17
+                }
+               ],
+               "localName": "head",
+               "nodeId": 17,
+               "nodeName": "HEAD",
+               "nodeType": 1,
+               "nodeValue": "",
+               "parentId": 16
+              },
+              {
+               "attributes": [],
+               "backendNodeId": 51,
+               "childNodeCount": 3,
+               "children": [
+                {
+                 "attributes": [],
+                 "backendNodeId": 52,
+                 "childNodeCount": 2,
+                 "children": [
+                  {
+                   "backendNodeId": 53,
+                   "localName": "",
+                   "nodeId": 23,
+                   "nodeName": "#text",
+                   "nodeType": 3,
+                   "nodeValue": "Passenger name ",
+                   "parentId": 22
+                  },
+                  {
+                   "attributes": [
+                    "id",
+                    "passenger"
+                   ],
+                   "backendNodeId": 33,
+                   "childNodeCount": 0,
+                   "children": [],
+                   "localName": "input",
+                   "nodeId": 24,
+                   "nodeName": "INPUT",
+                   "nodeType": 1,
+                   "nodeValue": "",
+                   "parentId": 22,
+                   "shadowRoots": [
+                    {
+                     "backendNodeId": 54,
+                     "childNodeCount": 1,
+                     "children": [
+                      {
+                       "attributes": [],
+                       "backendNodeId": 55,
+                       "childNodeCount": 0,
+                       "children": [],
+                       "localName": "div",
+                       "nodeId": 26,
+                       "nodeName": "DIV",
+                       "nodeType": 1,
+                       "nodeValue": "",
+                       "parentId": 25
+                      }
+                     ],
+                     "localName": "",
+                     "nodeId": 25,
+                     "nodeName": "#document-fragment",
+                     "nodeType": 11,
+                     "nodeValue": "",
+                     "shadowRootType": "user-agent"
+                    }
+                   ]
+                  }
+                 ],
+                 "localName": "label",
+                 "nodeId": 22,
+                 "nodeName": "LABEL",
+                 "nodeType": 1,
+                 "nodeValue": "",
+                 "parentId": 21
+                },
+                {
+                 "attributes": [
+                  "id",
+                  "typed"
+                 ],
+                 "backendNodeId": 56,
+                 "childNodeCount": 0,
+                 "children": [],
+                 "localName": "p",
+                 "nodeId": 27,
+                 "nodeName": "P",
+                 "nodeType": 1,
+                 "nodeValue": "",
+                 "parentId": 21
+                },
+                {
+                 "attributes": [],
+                 "backendNodeId": 57,
+                 "childNodeCount": 1,
+                 "children": [
+                  {
+                   "backendNodeId": 58,
+                   "localName": "",
+                   "nodeId": 29,
+                   "nodeName": "#text",
+                   "nodeType": 3,
+                   "nodeValue": "\n  document.getElementById(\"passenger\").addEventListener(\"input\", (e) => {\n    document.getElementById(\"typed\").textContent = \"typed: \" + e.target.value;\n  });\n",
+                   "parentId": 28
+                  }
+                 ],
+                 "localName": "script",
+                 "nodeId": 28,
+                 "nodeName": "SCRIPT",
+                 "nodeType": 1,
+                 "nodeValue": "",
+                 "parentId": 21
+                }
+               ],
+               "localName": "body",
+               "nodeId": 21,
+               "nodeName": "BODY",
+               "nodeType": 1,
+               "nodeValue": "",
+               "parentId": 16
+              }
+             ],
+             "frameId": "8F91C5D8D9BD83A980CA229E9750B9E2",
+             "localName": "html",
+             "nodeId": 16,
+             "nodeName": "HTML",
+             "nodeType": 1,
+             "nodeValue": "",
+             "parentId": 14
+            }
+           ],
+           "compatibilityMode": "NoQuirksMode",
+           "documentURL": "http://localhost:8788/frame-inner.html",
+           "localName": "",
+           "nodeId": 14,
+           "nodeName": "#document",
+           "nodeType": 9,
+           "nodeValue": "",
+           "xmlVersion": ""
+          },
+          "frameId": "8F91C5D8D9BD83A980CA229E9750B9E2",
+          "localName": "iframe",
+          "nodeId": 13,
+          "nodeName": "IFRAME",
+          "nodeType": 1,
+          "nodeValue": "",
+          "parentId": 8
+         }
+        ],
+        "localName": "body",
+        "nodeId": 8,
+        "nodeName": "BODY",
+        "nodeType": 1,
+        "nodeValue": "",
+        "parentId": 3
+       }
+      ],
+      "frameId": "B4F1BAA135774F61FCBFE71C8D779708",
+      "localName": "html",
+      "nodeId": 3,
+      "nodeName": "HTML",
+      "nodeType": 1,
+      "nodeValue": "",
+      "parentId": 1
+     }
+    ],
+    "compatibilityMode": "NoQuirksMode",
+    "documentURL": "http://localhost:8787/frame.html",
+    "localName": "",
+    "nodeId": 1,
+    "nodeName": "#document",
+    "nodeType": 9,
+    "nodeValue": "",
+    "xmlVersion": ""
+   },
+   "session": null,
+   "url": "http://localhost:8787/frame.html"
+  },
+  {
+   "ax": [
+    {
+     "backendDOMNodeId": 34,
+     "childIds": [
+      "46"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 144
+     },
+     "frameId": "8F91C5D8D9BD83A980CA229E9750B9E2",
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "attribute": "aria-label",
+        "superseded": true,
+        "type": "attribute"
+       },
+       {
+        "nativeSource": "title",
+        "type": "relatedElement",
+        "value": {
+         "type": "computedString",
+         "value": "Booking"
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Booking"
+     },
+     "nodeId": "34",
+     "properties": [
+      {
+       "name": "focusable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "url",
+       "value": {
+        "type": "string",
+        "value": "http://localhost:8788/frame-inner.html"
+       }
+      }
+     ],
+     "role": {
+      "type": "internalRole",
+      "value": "RootWebArea"
+     }
+    },
+    {
+     "backendDOMNodeId": 46,
+     "childIds": [
+      "51"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 0
+     },
+     "ignored": true,
+     "ignoredReasons": [
+      {
+       "name": "uninteresting",
+       "value": {
+        "type": "boolean",
+        "value": true
+       }
+      }
+     ],
+     "nodeId": "46",
+     "parentId": "34",
+     "role": {
+      "type": "role",
+      "value": "none"
+     }
+    },
+    {
+     "backendDOMNodeId": 51,
+     "childIds": [
+      "52",
+      "56"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 0
+     },
+     "ignored": true,
+     "ignoredReasons": [
+      {
+       "name": "uninteresting",
+       "value": {
+        "type": "boolean",
+        "value": true
+       }
+      }
+     ],
+     "nodeId": "51",
+     "parentId": "46",
+     "role": {
+      "type": "role",
+      "value": "none"
+     }
+    },
+    {
+     "backendDOMNodeId": 52,
+     "childIds": [
+      "53",
+      "33"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 104
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "attribute": "title",
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": ""
+     },
+     "nodeId": "52",
+     "parentId": "51",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "LabelText"
+     }
+    },
+    {
+     "backendDOMNodeId": 56,
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 133
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": ""
+     },
+     "nodeId": "56",
+     "parentId": "51",
+     "properties": [],
+     "role": {
+      "type": "role",
+      "value": "paragraph"
+     }
+    },
+    {
+     "backendDOMNodeId": 53,
+     "childIds": [
+      "-1000000023"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 158
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "type": "contents",
+        "value": {
+         "type": "computedString",
+         "value": "Passenger name "
+        }
+       }
+      ],
+      "type": "computedString",
+      "value": "Passenger name "
+     },
+     "nodeId": "53",
+     "parentId": "52",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "StaticText"
+     }
+    },
+    {
+     "backendDOMNodeId": 33,
+     "childIds": [
+      "55"
+     ],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 170
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       },
+       {
+        "nativeSource": "labelwrapped",
+        "nativeSourceValue": {
+         "relatedNodes": [
+          {
+           "backendDOMNodeId": 52,
+           "text": "Passenger name "
+          }
+         ],
+         "type": "nodeList"
+        },
+        "type": "relatedElement",
+        "value": {
+         "type": "computedString",
+         "value": "Passenger name"
+        }
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       },
+       {
+        "attribute": "placeholder",
+        "superseded": true,
+        "type": "placeholder"
+       },
+       {
+        "attribute": "aria-placeholder",
+        "superseded": true,
+        "type": "placeholder"
+       },
+       {
+        "attribute": "title",
+        "superseded": true,
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": "Passenger name"
+     },
+     "nodeId": "33",
+     "parentId": "52",
+     "properties": [
+      {
+       "name": "invalid",
+       "value": {
+        "type": "token",
+        "value": "false"
+       }
+      },
+      {
+       "name": "focusable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "editable",
+       "value": {
+        "type": "token",
+        "value": "plaintext"
+       }
+      },
+      {
+       "name": "settable",
+       "value": {
+        "type": "booleanOrUndefined",
+        "value": true
+       }
+      },
+      {
+       "name": "multiline",
+       "value": {
+        "type": "boolean",
+        "value": false
+       }
+      },
+      {
+       "name": "readonly",
+       "value": {
+        "type": "boolean",
+        "value": false
+       }
+      },
+      {
+       "name": "required",
+       "value": {
+        "type": "boolean",
+        "value": false
+       }
+      },
+      {
+       "name": "labelledby",
+       "value": {
+        "relatedNodes": [
+         {
+          "backendDOMNodeId": 52,
+          "text": "Passenger name "
+         }
+        ],
+        "type": "nodeList"
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "textbox"
+     }
+    },
+    {
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 101
+     },
+     "ignored": false,
+     "name": {
+      "type": "computedString",
+      "value": "Passenger name "
+     },
+     "nodeId": "-1000000023",
+     "parentId": "53",
+     "properties": [],
+     "role": {
+      "type": "internalRole",
+      "value": "InlineTextBox"
+     }
+    },
+    {
+     "backendDOMNodeId": 55,
+     "childIds": [],
+     "chromeRole": {
+      "type": "internalRole",
+      "value": 88
+     },
+     "ignored": false,
+     "name": {
+      "sources": [
+       {
+        "attribute": "aria-labelledby",
+        "type": "relatedElement"
+       },
+       {
+        "attribute": "aria-label",
+        "type": "attribute"
+       }
+      ],
+      "type": "computedString",
+      "value": ""
+     },
+     "nodeId": "55",
+     "parentId": "33",
+     "properties": [
+      {
+       "name": "editable",
+       "value": {
+        "type": "token",
+        "value": "plaintext"
+       }
+      }
+     ],
+     "role": {
+      "type": "role",
+      "value": "generic"
+     }
+    }
+   ],
+   "dom": null,
+   "session": null,
+   "url": "http://localhost:8788/frame-inner.html"
+  }
+ ]
+}

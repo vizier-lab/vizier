@@ -403,6 +403,106 @@ mod tests {
         assert!(read.truncated);
     }
 
+    /// A page's trees as Chromium gave them, recorded from `tests/browser-site/` by running each
+    /// page in the app's browser: the page, then each frame. A frame in the page's process shares
+    /// the page's DOM, as `Tab::trees` reads it.
+    struct Recorded {
+        frames: Vec<RecordedFrame>,
+    }
+
+    struct RecordedFrame {
+        session: Option<String>,
+        origin: Option<String>,
+        ax: Vec<Value>,
+        dom: HashMap<i64, NodeInfo>,
+    }
+
+    impl Recorded {
+        fn load(json: &str) -> Self {
+            let raw: Value = serde_json::from_str(json).unwrap();
+            let frames = raw["frames"].as_array().unwrap();
+            let page_dom = index_dom(&frames[0]["dom"]);
+            let origin = |url: &str| url.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+            let page_origin = origin(frames[0]["url"].as_str().unwrap());
+            Self {
+                frames: frames
+                    .iter()
+                    .map(|frame| {
+                        let frame_origin = origin(frame["url"].as_str().unwrap());
+                        let dom = if frame["dom"].is_null() { page_dom.clone() } else { index_dom(&frame["dom"]) };
+                        RecordedFrame {
+                            session: frame["session"].as_str().map(str::to_string),
+                            origin: (frame_origin != page_origin).then_some(frame_origin),
+                            ax: frame["ax"].as_array().unwrap().clone(),
+                            dom,
+                        }
+                    })
+                    .collect(),
+            }
+        }
+
+        fn read(&self, from: u64) -> Outline {
+            let frames: Vec<FrameRead<'_>> = self
+                .frames
+                .iter()
+                .map(|f| FrameRead { session: f.session.clone(), origin: f.origin.clone(), ax: &f.ax, dom: &f.dom })
+                .collect();
+            outline(&frames, from, None)
+        }
+    }
+
+    fn named<'a>(read: &'a Outline, name: &str) -> &'a Value {
+        read.elements.iter().find(|e| e["name"] == name).unwrap_or_else(|| panic!("no {name} in {:?}", read.elements))
+    }
+
+    #[test]
+    fn a_recorded_form_lists_its_fields_button_and_link() {
+        let read = Recorded::load(include_str!("../../tests/cdp/form.json")).read(1);
+        assert_eq!(named(&read, "From")["value"], "Jakarta (CGK)");
+        assert_eq!(named(&read, "To")["required"], true);
+        assert_eq!(named(&read, "Search")["role"], "button");
+        assert_eq!(named(&read, "Results in a new tab")["href"], "results.html");
+    }
+
+    #[test]
+    fn a_recorded_password_is_flagged_and_never_shown() {
+        let read = Recorded::load(include_str!("../../tests/cdp/signin.json")).read(1);
+        let field = named(&read, "Password");
+        assert_eq!(field["role"], "password");
+        assert!(field.get("value").is_none());
+        let reference = field["ref"].as_str().unwrap();
+        assert!(read.refs.iter().any(|(r, target)| r == reference && target.password && !target.takes_text()));
+        assert!(named(&read, "Email").get("value").is_some(), "only the password is hidden");
+    }
+
+    #[test]
+    fn a_recorded_closed_shadow_root_is_read() {
+        let read = Recorded::load(include_str!("../../tests/cdp/shadow.json")).read(1);
+        assert_eq!(named(&read, "Destination")["role"], "textbox");
+        assert_eq!(named(&read, "Search")["role"], "button");
+    }
+
+    #[test]
+    fn a_recorded_frame_of_another_origin_says_where_it_is_from() {
+        let read = Recorded::load(include_str!("../../tests/cdp/frame.json")).read(1);
+        assert_eq!(named(&read, "Passenger name")["frame"], "http://localhost:8788");
+    }
+
+    #[test]
+    fn refs_are_never_reused_and_a_removed_element_goes_stale() {
+        let mut page = Recorded::load(include_str!("../../tests/cdp/form.json"));
+        let first = page.read(1);
+        let to = named(&first, "To")["ref"].as_str().unwrap().to_string();
+        // The field leaves the page before the next read.
+        let gone = first.refs.iter().find(|(r, _)| *r == to).unwrap().1.backend;
+        page.frames[0].ax.retain(|node| node["backendDOMNodeId"].as_i64() != Some(gone));
+        let second = page.read(first.next);
+        let before: Vec<&String> = first.refs.iter().map(|(r, _)| r).collect();
+        assert!(second.refs.iter().all(|(r, _)| !before.contains(&r)), "numbering goes on from the last read");
+        assert!(second.refs.iter().all(|(_, target)| target.backend != gone), "the removed field has no ref");
+        assert_eq!(second.elements.len(), first.elements.len() - 1);
+    }
+
     #[test]
     fn clipping_collapses_space_and_marks_the_cut() {
         assert_eq!(clip("  a \n b  ", 10), "a b");
