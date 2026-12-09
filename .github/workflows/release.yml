@@ -439,6 +439,12 @@ jobs:
       - name: Install tauri-cli
         run: npm install --global @tauri-apps/cli@3.0.0-alpha.6
 
+      - name: Fetch onnxruntime
+        # The Windows app loads it at run time and bundles it beside the executable.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/onnxruntime-dll.ps1
+
       - name: Build app
         working-directory: app
         env:

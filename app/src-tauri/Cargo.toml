@@ -63,6 +63,10 @@ uuid = { version = "1", features = ["v4"] }
 # The title bar is painted with the app shell's colour (only the window frame needs this).
 [target."cfg(windows)".dependencies]
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"], optional = true }
+# fastembed's onnxruntime, loaded from `onnxruntime.dll` beside the executable instead of linked:
+# the prebuilt static library uses the dynamic C runtime, which cannot link with the Chromium
+# runtime's static one (see `.cargo/config.toml`). `scripts/onnxruntime-dll.ps1` fetches the DLL.
+ort = { version = "=2.0.0-rc.9", default-features = false, features = ["load-dynamic"] }
 
 [dev-dependencies]
 tempfile = "3"

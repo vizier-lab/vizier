@@ -39,3 +39,6 @@ crates/vizier-http/webui-dist/
 
 # desktop app
 app/target/
+# onnxruntime for the Windows app, fetched by scripts/onnxruntime-dll.ps1
+app/src-tauri/onnxruntime.dll
+app/src-tauri/onnxruntime.dll.version

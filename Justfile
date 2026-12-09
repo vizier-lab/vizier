@@ -375,6 +375,7 @@ install-app:
 install-app:
   if ((cargo tauri --version 2>$null) -ne "tauri-cli 3.0.0-alpha.6") { cargo install tauri-cli --version '=3.0.0-alpha.6' --locked }
   cd app; cargo fetch
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/onnxruntime-dll.ps1
   cd design; npm ci
   cd webui; npm ci
 

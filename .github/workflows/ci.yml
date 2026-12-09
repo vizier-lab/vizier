@@ -779,6 +779,11 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: '"CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$((Get-Command link.exe).Source)" >> $env:GITHUB_ENV'
+      - name: Fetch onnxruntime
+        # The Windows app loads it at run time and bundles it beside the executable.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/onnxruntime-dll.ps1
       - name: Build the WebUI
         shell: bash
         run: |
