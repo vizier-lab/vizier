@@ -10,12 +10,13 @@ Every [GitHub release](https://github.com/vizier-lab/vizier/releases/latest) car
 
 | Platform | File |
 |---|---|
-| macOS 11+ (Apple Silicon and Intel) | `Vizier_<version>_universal.dmg` |
+| macOS 12+ Apple silicon | `Vizier_<version>_aarch64.dmg` |
+| macOS 12+ Intel | `Vizier_<version>_x64.dmg` |
 | Linux x86_64 | `Vizier_<version>_amd64.AppImage` |
 | Linux arm64 | `Vizier_<version>_aarch64.AppImage` |
 | Windows 10/11 x64 | `Vizier_<version>_x64-setup.exe` |
 
-**Windows.** Run the installer. It installs for your user without asking for administrator rights, adds a Start menu entry, and installs the WebView2 runtime if your PC lacks it (Windows 11 has it). The installer is not code-signed yet, so SmartScreen may warn: choose **More info**, then **Run anyway**. Windows on ARM runs the x64 build under emulation. Uninstalling removes the app but keeps your workspace. To build it yourself, see [Building from Source](../getting-started/contributing.md#developing-the-desktop-app-on-windows).
+**Windows.** Run the installer. It installs for your user without asking for administrator rights, and adds a Start menu entry. The app brings its own browser engine (Chromium), so nothing else is installed. The installer is not code-signed yet, so SmartScreen may warn: choose **More info**, then **Run anyway**. Windows on ARM runs the x64 build under emulation. Uninstalling removes the app but keeps your workspace. To build it yourself, see [Building from Source](../getting-started/contributing.md#developing-the-desktop-app-on-windows).
 
 **macOS.** The build is not signed or notarized yet. Open the `.dmg`, drag Vizier to Applications and open it once. macOS will refuse; open **System Settings → Privacy & Security** and choose **Open Anyway** next to the Vizier message. This is only needed the first time.
 
