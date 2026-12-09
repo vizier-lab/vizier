@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>076 notices</title>
+<!-- Mockup for T047: the two one-time desktop notices, in the place RuntimeBanner and UpdateBanner use (top of the app, above the outlet). Colours are design/src/tokens/tokens.css. -->
+<style>
+  .light {
+    --ground: #ffffff; --surface: #f4f4f5; --panel: #ffffff; --border: #e4e4e7; --border-strong: #d4d4d8;
+    --text: #111114; --soft: #3f3f46; --muted: #5b5b66; --faint: #6e6e78; --dot-off: #e4e4e7; --live: #059669;
+    --retrying: #a86a12; --retrying-bg: #fbf4e6; --retrying-line: #ebd9b0; --ink: #111114;
+  }
+  .dark {
+    --ground: #0b0b0c; --surface: #151518; --panel: #0b0b0c; --border: #242428; --border-strong: #303036;
+    --text: #ededef; --soft: #d6d6dc; --muted: #a0a0aa; --faint: #8b8b96; --dot-off: #26262b; --live: #10b981;
+    --retrying: #e2b04a; --retrying-bg: #2a2213; --retrying-line: #4a3d22; --ink: #f2f2f5;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: #e9e9ec; color: #111114; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 32px 0 8px; }
+  p.lede { margin: 0 0 16px; color: #5b5b66; max-width: 760px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .app { background: var(--ground); color: var(--text); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .app > .label { font-size: 11px; color: var(--faint); padding: 8px 12px 0; font-family: ui-monospace, monospace; }
+  .stack { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; }
+  .shell { display: flex; gap: 0; border-top: 1px solid var(--border); min-height: 120px; }
+  .rail { width: 44px; border-right: 1px solid var(--border); background: var(--panel); }
+  .page { flex: 1; padding: 14px; color: var(--muted); }
+  .page .line { height: 8px; border-radius: 4px; background: var(--surface); margin: 8px 0; }
+  .banner { display: flex; align-items: flex-start; gap: 8px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); padding: 8px 6px 8px 12px; }
+  .banner.caution { border-color: var(--retrying-line); background: var(--retrying-bg); }
+  .dot { width: 7px; height: 7px; border-radius: 999px; flex: none; margin-top: 5px; background: var(--faint); }
+  .banner.caution .dot { background: var(--retrying); }
+  .banner.live .dot { background: var(--live); }
+  .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .title { font-size: 12.5px; font-weight: 500; color: var(--text); }
+  .msg { font-size: 13px; color: var(--muted); }
+  .msg a { color: var(--text); text-underline-offset: 2px; }
+  .actions { display: flex; align-items: center; gap: 4px; flex: none; }
+  .btn { height: 24px; padding: 0 8px; border-radius: 6px; border: 0; background: transparent; color: var(--soft); font: 500 12.5px/1 inherit; font-family: inherit; }
+  .x { width: 24px; height: 24px; border-radius: 6px; border: 0; background: transparent; color: var(--faint); font-size: 14px; line-height: 1; }
+  .note { font-size: 12px; color: #5b5b66; margin: 6px 0 0; max-width: 760px; }
+</style>
+<body>
+<h1>Desktop notices after the move to Chromium (T047)</h1>
+<p class="lede">Each shows once, at the top of the app where the runtime and update banners sit, and goes away for good when closed (close button, Escape or "Got it"). The sign-in notice shows only after an update that removed old browser sign-ins; the sandbox notice only on a computer where Chromium runs unsandboxed.</p>
+
+<h2>Option A (recommended): a new neutral <code>notice</code> tone, plus the existing amber look for the sandbox</h2>
+<div class="row">
+  <div class="app light"><div class="label">light</div>
+    <div class="stack">
+      <div class="banner"><span class="dot"></span><div class="body"><span class="title">Agents need to sign in to sites again</span><span class="msg">Vizier's browser is now Chromium, and sign-ins kept by the old one were removed. An agent asks you when a site needs one.</span></div><div class="actions"><button class="btn">Got it</button><button class="x" aria-label="Close">✕</button></div></div>
+      <div class="banner caution"><span class="dot"></span><div class="body"><span class="title">The agent's browser runs without a sandbox on this computer</span><span class="msg">Pages your agents open are not walled off from your files as well as in Chrome. <a href="#">How to turn the sandbox on</a></span></div><div class="actions"><button class="btn">Got it</button><button class="x" aria-label="Close">✕</button></div></div>
+    </div>
+    <div class="shell"><div class="rail"></div><div class="page"><div class="line" style="width:60%"></div><div class="line" style="width:85%"></div><div class="line" style="width:40%"></div></div></div>
+  </div>
+  <div class="app dark"><div class="label">dark</div>
+    <div class="stack">
+      <div class="banner"><span class="dot"></span><div class="body"><span class="title">Agents need to sign in to sites again</span><span class="msg">Vizier's browser is now Chromium, and sign-ins kept by the old one were removed. An agent asks you when a site needs one.</span></div><div class="actions"><button class="btn">Got it</button><button class="x" aria-label="Close">✕</button></div></div>
+      <div class="banner caution"><span class="dot"></span><div class="body"><span class="title">The agent's browser runs without a sandbox on this computer</span><span class="msg">Pages your agents open are not walled off from your files as well as in Chrome. <a href="#">How to turn the sandbox on</a></span></div><div class="actions"><button class="btn">Got it</button><button class="x" aria-label="Close">✕</button></div></div>
+    </div>
+    <div class="shell"><div class="rail"></div><div class="page"><div class="line" style="width:60%"></div><div class="line" style="width:85%"></div><div class="line" style="width:40%"></div></div></div>
+  </div>
+</div>
+<p class="note"><code>Banner</code> gains <code>tone="notice"</code> (surface, strong border, faint dot) and an <code>onDismiss</code> prop that draws the close button. The sandbox notice uses the offline tone's amber colours with a message line, which <code>Banner</code> already draws. On Windows the link is left out: there is nothing the person can change.</p>
+
+<h2>Option B: existing tones only, no new variant</h2>
+<div class="row">
+  <div class="app light"><div class="label">light</div>
+    <div class="stack">
+      <div class="banner live"><span class="dot"></span><div class="body"><span class="title">Agents need to sign in to sites again</span></div><div class="actions"><button class="btn">Got it</button></div></div>
+      <div class="banner caution"><span class="dot"></span><div class="body"><span class="title">The agent's browser runs without a sandbox on this computer</span><span class="msg">Pages your agents open are not walled off from your files as well as in Chrome.</span></div><div class="actions"><button class="btn">Got it</button></div></div>
+    </div>
+    <div class="shell"><div class="rail"></div><div class="page"><div class="line" style="width:60%"></div><div class="line" style="width:85%"></div></div></div>
+  </div>
+  <div class="app dark"><div class="label">dark</div>
+    <div class="stack">
+      <div class="banner live"><span class="dot"></span><div class="body"><span class="title">Agents need to sign in to sites again</span></div><div class="actions"><button class="btn">Got it</button></div></div>
+      <div class="banner caution"><span class="dot"></span><div class="body"><span class="title">The agent's browser runs without a sandbox on this computer</span><span class="msg">Pages your agents open are not walled off from your files as well as in Chrome.</span></div><div class="actions"><button class="btn">Got it</button></div></div>
+    </div>
+    <div class="shell"><div class="rail"></div><div class="page"><div class="line" style="width:60%"></div><div class="line" style="width:85%"></div></div></div>
+  </div>
+</div>
+<p class="note">The sign-in notice reuses the "reconnected" tone: its green dot reads as good news, and it has no message line, so the reason is lost. No close button: "Got it" is the only way out, which misses the dismissal rule's visible close.</p>
+</body>
+</html>

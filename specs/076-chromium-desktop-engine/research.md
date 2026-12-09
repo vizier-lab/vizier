@@ -154,6 +154,7 @@ Capturing a picture of a hidden window has the same painting question as R7, so 
 - **Data**: workspace data is untouched, because the engine never stored it.
 - **Old profiles**: on first start, the app deletes `<workspace>/.runtime/browser/` (WebKit/WebView2 profiles) and on macOS the per-agent `WKWebsiteDataStore`s (`fetch_data_store_identifiers` + remove, which the runtime still answers). It does this in the background, logging and retrying at the next start if it fails. This is a temporary migration: it never blocks startup, and it gets a checklist entry in #82.
 - **One-time notices**: the "sign in again" and sandbox notices are recorded in `<workspace>/.runtime/notices.json` (`{"engine-chromium-signins": true, "unsandboxed": true}`) once shown.
+- **As built**: the CEF runtime answers `fetch_data_store_identifiers` with nothing and `remove_data_store` without doing anything, so the macOS stores are removed from disk: `~/Library/WebKit/rs.vizier.app/WebsiteDataStore/<id>/`, where `<id>` is the store id the WebKit build derived from each agent id (its first 16 SHA-256 bytes, as a lowercase UUID). Only the workspace's own agents' stores go. The cleanup runs with the periodic profile sweep, so a workspace opened later is cleaned too (`notices.rs`, `remove_old_signins`).
 - **WebUI local storage**: the main window's `localStorage` (the remembered panel sizes, drafts, `vz.mounting`) does not move between engines. It holds per-viewer conveniences only (CLAUDE.md, the WebUI's storage rule), so losing them once is accepted and not migrated.
 
 ## R12. Custom schemes, CSP and the main window
@@ -174,6 +175,17 @@ The WebUI is still served to Safari through web access, so `-webkit-` prefixes a
 | `webui/app/screens/chat/MessageList.tsx:717` | Spacer instead of end padding (WebKit) | **Keep**: Safari through web access has the same bug |
 
 Implementation greps for `WebKit`, `WKWebView`, `webkit2gtk` and `desktop` checks in `webui/` and `design/` once more, and lists each one as removed or kept, with a reason.
+
+**As built** (grep of `webui/app` and `design/src` for `WebKit`, `WKWebView`, `webkit2gtk`, `WebKitGTK`, `WebView2` and `authMode === 'desktop'`):
+
+| Hit | Outcome |
+|---|---|
+| `stores/appearance.ts`, view transitions off in the desktop window | Removed |
+| `lib/uiPage/mounting.ts`, header comment | Reworded: Chromium may keep a frame in process, Safari always does |
+| `api/transport/tauri.ts` and `transport.test.ts`, comments naming WebView2 | Reworded for Chromium; the code still asks `convertFileSrc` |
+| `screens/chat/MessageList.tsx:717`, spacer instead of end padding | Kept: Safari through web access |
+| `design/src/styles.css:232`, scrollbar pseudo-elements | Kept: Blink and Safari both draw from them |
+| The other `authMode === 'desktop'` checks (session, settings, sign-out, share, webhooks, file URLs, notifications) | Kept: they are about the desktop edition, not its engine |
 
 ## R14. Build, bundle and CI
 
