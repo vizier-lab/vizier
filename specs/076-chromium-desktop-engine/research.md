@@ -43,6 +43,8 @@ The facts below come from reading `tauri-runtime-cef` 3.0.0-alpha.7 itself (`~/.
 
 It replaces `page.rs`'s `eval_with_callback` and the injected `driver.js`. On creation the session enables `Page`, `Network`, `DOM`, `Accessibility`, `Runtime`, and `Page.setLifecycleEventsEnabled`. It also runs `Target.setAutoAttach {autoAttach: true, flatten: true}`, so out-of-process frames arrive as child sessions (`sessionId`).
 
+**Trial note (T2)**: results to child-session calls arrive as `DevToolsProtocol::Message` (raw JSON with `sessionId`), not `MethodResult`, so the observer matches ids in both. A frame attaches before it loads, so its tree is read after its `load` lifecycle event.
+
 **Rationale**:
 - The runtime warns that a hand-made id can consume another caller's result, because the runtime drives its own startup over the same channel. The allocator is mandatory.
 - One observer per browser is all the API offers, and popups opened by CEF itself are never reported. R9 keeps popups as Tauri windows for that reason.
@@ -100,6 +102,8 @@ It returns anyway at the call's limit (075's existing per-tool timeout), with `s
 2. **If not: agent browsers become windowless (offscreen rendering)**, which the runtime supports since alpha.6 (`Offscreen`, Alloy style). They paint whether shown or not, and the same screencast works. Take over can then no longer be the browser's own window. It becomes the card (or an expanded card) forwarding the person's input through `Input.*`. **That changes the spec** (its assumption "Take over stays the browser's own window") and needs a mockup first. It is raised with the person before it is built.
 
 **Rationale**: Option 1 keeps the spec as written and is a few lines. Option 2 is deterministic on every platform but moves take over, which the spec explicitly keeps.
+
+**Trial result (macOS, 2026-12-09, `trials.md`)**: a window hidden through Tauri streams at about 93 frames/s and takes pictures in 36–60 ms with **no** `was_hidden(0)` and **no** switches. A still page sends one frame, then nothing. So on macOS no `was_hidden` handling or switch is added. Linux and Windows are still to be tried, and the switches and `was_hidden(0)` are kept in reserve for them.
 
 ## R8. Pictures and mute (FR-014)
 
