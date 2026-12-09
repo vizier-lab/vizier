@@ -32,7 +32,7 @@ VIZIER_JWT_SECRET=$(openssl rand -hex 32) vizier run
 
 Open http://localhost:9999, create the first user, add a provider under **Settings → Providers**, and create an agent. See [Quick Start](docs/src/server/quick-start.md) and the [CLI reference](docs/src/configuration/cli.md).
 
-**Desktop app**: download it from the [latest release](https://github.com/vizier-lab/vizier/releases/latest) (macOS `.dmg`, Linux `.AppImage`, Windows `-setup.exe`). It runs the same engine in a window, signs you in automatically and opens no port by default. The builds are unsigned for now; see [Install the Desktop App](docs/src/app/installation.md).
+**Desktop app**: download it from the [latest release](https://github.com/vizier-lab/vizier/releases/latest) (macOS `.dmg` for Apple silicon or Intel, macOS 12 or later; Linux `.AppImage`; Windows `-setup.exe`). It runs the same engine in a window, signs you in automatically and opens no port by default. The builds are unsigned for now; see [Install the Desktop App](docs/src/app/installation.md).
 
 **Docker**:
 
