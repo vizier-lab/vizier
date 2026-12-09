@@ -937,8 +937,17 @@ impl Inner {
         if ids.is_empty() {
             return;
         }
-        if let Err(e) = self.storage.mark_subagents_seen(&ids).await {
-            tracing::warn!("could not mark worker outcomes seen: {e}");
+        match self.storage.mark_subagents_seen(&ids).await {
+            // A page keeps a finished worker in view until its agent has the outcome. Read
+            // again, so a change since the wait's own read is not published over.
+            Ok(marked) => {
+                for id in marked {
+                    if let Some(row) = self.read(&id).await {
+                        self.publish(&row);
+                    }
+                }
+            }
+            Err(e) => tracing::warn!("could not mark worker outcomes seen: {e}"),
         }
     }
 

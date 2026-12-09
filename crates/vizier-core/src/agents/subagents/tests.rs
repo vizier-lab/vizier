@@ -104,6 +104,7 @@ mod service {
 
     struct Fixture {
         subagents: Subagents,
+        transport: VizierTransport,
         inbox: Inbox,
         _dir: tempfile::TempDir,
     }
@@ -117,7 +118,8 @@ mod service {
         )));
         let transport = VizierTransport::new();
         let inbox = transport.register_agent("agent-1".into()).await;
-        Fixture { subagents: Subagents::new(storage, transport), inbox, _dir: dir }
+        let subagents = Subagents::new(storage, transport.clone());
+        Fixture { subagents, transport, inbox, _dir: dir }
     }
 
     fn chat() -> VizierSession {
@@ -173,6 +175,34 @@ mod service {
         f.subagents
             .turn_ended(&worker.worker_session(), TurnEnd::Replied(text.into()))
             .await;
+    }
+
+    /// A page keeps a finished worker in view until its main agent has the outcome, so reading
+    /// one has to be published like a delivery is.
+    #[tokio::test]
+    async fn reading_an_outcome_publishes_that_the_main_agent_has_it() {
+        let f = fixture().await;
+        let hirer = ctx(chat(), 1);
+        let workers = f.subagents.spawn(&hirer, vec!["one".into()], 600).await.unwrap();
+        reply(&f, &workers[0], "done").await;
+
+        let mut events = f.transport.subscribe_session_events();
+        f.subagents.get(&hirer, &workers[0].id).await.unwrap().unwrap();
+
+        // Events arrive through the transport's pump, behind the earlier changes' own.
+        let seen = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let event = events.recv().await.expect("the transport is alive");
+                if let crate::transport::SessionFrame::Subagent(snapshot) = event.frame
+                    && snapshot.handed_over
+                {
+                    return event.session;
+                }
+            }
+        })
+        .await
+        .expect("a frame saying the main agent has the outcome");
+        assert_eq!(seen, chat());
     }
 
     #[tokio::test]
