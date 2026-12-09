@@ -174,10 +174,13 @@ fn desktop_theme(appearance: String, frame: Option<String>, window: tauri::Webvi
 }
 
 /// Vizier's own `--vz-shell`, until the WebUI says which scheme is in use.
+#[cfg(any(windows, target_os = "macos"))]
 const SHELL_DARK: [u8; 3] = [0x07, 0x07, 0x08];
+#[cfg(any(windows, target_os = "macos"))]
 const SHELL_LIGHT: [u8; 3] = [0xF1, 0xF1, 0xF3];
 
 /// `#rrggbb` as its three channels. Anything else is None.
+#[cfg(any(windows, target_os = "macos"))]
 fn rgb(hex: &str) -> Option<[u8; 3]> {
     let digits = hex.strip_prefix('#')?;
     if digits.len() != 6 || !digits.is_ascii() {
@@ -187,6 +190,7 @@ fn rgb(hex: &str) -> Option<[u8; 3]> {
     Some([channel(0)?, channel(2)?, channel(4)?])
 }
 
+#[cfg(any(windows, target_os = "macos"))]
 fn shell_color(dark: bool, frame: Option<&str>) -> [u8; 3] {
     frame.and_then(rgb).unwrap_or(if dark { SHELL_DARK } else { SHELL_LIGHT })
 }
@@ -711,7 +715,7 @@ pub fn run() {
     });
 }
 
-#[cfg(test)]
+#[cfg(all(test, any(windows, target_os = "macos")))]
 mod caption_tests {
     use super::{SHELL_DARK, rgb, shell_color};
 
