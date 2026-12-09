@@ -62,6 +62,12 @@ It replaces `page.rs`'s `eval_with_callback` and the injected `driver.js`. On cr
 - **`DOMSnapshot.captureSnapshot`**: one call for the whole tree, but no roles or names. The AX tree is what the outline already approximates by hand.
 - **Keep `driver.js` and run it with `Runtime.evaluate`**: keeps the shadow-root and cross-origin gaps (FR-011).
 
+**As built**:
+- **Page state, text and changes** come from a fixed probe in an isolated world named `vizier`. `Page.addScriptToEvaluateOnNewDocument {worldName}` installs a mutation counter in every document, and `Page.createIsolatedWorld` plus `Runtime.evaluate` read the URL, title, `readyState`, scroll and text. The world shares the page's DOM but not its JavaScript, so nothing the page defines changes what is read. This replaces the injected `driver.js`.
+- **The outline is the elements list** the driver returned, `{ref, role, name, value?, checked?, options?, href?, required?, disabled?, frame?}`. It is not a text outline, so `browser_read`'s result is unchanged.
+- **Refs**: the table is replaced on each read, so an older ref is `stale_ref`, as the driver did. The counter only rises.
+
+
 ## R5. Acting (FR-010)
 
 **Decision**: Every action is real browser input:
@@ -74,6 +80,13 @@ The card's last-action mark (075) is drawn from the same quad, so it marks exact
 
 **Rationale**: Events from the `Input` domain are trusted (`isTrusted: true`), which is the whole point of FR-010.
 
+**As built**:
+- **Typing**: the field is focused and its text selected (or the caret put at the end) by a fixed function called on the node. `Input.insertText` then types. A label or wrapper resolves to the field inside it, and that field is checked for a password again.
+- **Select**: sets the option through `HTMLSelectElement`'s own value setter and fires `input` and `change`. Key events on a closed `<select>` behave differently on each platform; the setter is what frameworks observe.
+- **Shortcuts**: `Control`/`Meta` with `a`, `c`, `x`, `v` or `z` carry the matching editing command (`selectAll` and so on), because synthesized keys do not reach macOS's shortcut handling.
+- **Points**: an `x, y` target is resolved with `DOM.getNodeForLocation`, and the input lands on the point itself.
+
+
 ## R6. Waiting for a page to settle (FR-012)
 
 **Decision**: An action or navigation returns when all three of these hold:
@@ -84,6 +97,11 @@ The card's last-action mark (075) is drawn from the same quad, so it marks exact
 It returns anyway at the call's limit (075's existing per-tool timeout), with `settled: false` in the result, as today.
 
 **Rationale**: These are the signals the script used to guess, now read from the engine.
+
+**As built**:
+- **Layout stable**: the isolated world's mutation counter and the document's loader id stay unchanged for 300 ms, instead of `Performance.getMetrics`. The counter also sees `input` and `change`.
+- **Request ids**: in-flight requests are keyed by request id alone. A frame's document request starts in the page's session and ends in the frame's own one (seen in the macOS smoke run). Chromium's ids are unique across the page's processes.
+
 
 ## R7. The live card: CDP screencast (FR-013)
 

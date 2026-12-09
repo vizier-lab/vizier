@@ -1,5 +1,6 @@
-//! What the card watches: frames of the page while it changes, where the agent acts, and the
-//! browser's state. Frames go to the watching card only and are never stored.
+//! What the card watches: the page as Chromium paints it, where the agent acts, and the
+//! browser's state. Frames come from the page's screencast, so none are sent while it is still,
+//! and they go to the watching card only, never stored.
 
 use std::{
     collections::HashMap,
@@ -7,21 +8,18 @@ use std::{
     time::Duration,
 };
 
-use base64::Engine as _;
 use serde_json::{Value, json};
 use tauri::ipc::Channel;
-use tokio::time::Instant;
+use tokio::sync::broadcast::error::RecvError;
 
-use super::{Key, manager::BrowserManager, page, picture};
+use super::{Key, cdp::Event, manager::BrowserManager, page};
 
-const FRAME_EVERY: Duration = Duration::from_millis(150);
-const STILL_EVERY: Duration = Duration::from_secs(1);
+/// How often the browser's state is looked at, and a switch of tab noticed.
+const STATE_EVERY: Duration = Duration::from_millis(500);
 
 struct Watch {
     channel: Channel<Value>,
     generation: u64,
-    /// An action ran: the next frame is taken even if nothing else changed.
-    acted: bool,
     /// The last state sent, so only changes are.
     sent: Option<Value>,
 }
@@ -46,7 +44,6 @@ impl Watchers {
             Watch {
                 channel,
                 generation,
-                acted: true,
                 sent: None,
             },
         );
@@ -77,9 +74,6 @@ impl Watchers {
 
     /// Where an action happened, for the card's marker.
     pub fn action(&self, key: &Key, call_id: &str, action: &str, target: &Value) {
-        if let Some(watch) = self.map().get_mut(key) {
-            watch.acted = true;
-        }
         self.send(key, json!({ "kind": "action", "call_id": call_id, "action": action, "target": target }));
     }
 
@@ -107,45 +101,79 @@ impl Watchers {
 pub fn watch(manager: Arc<BrowserManager>, key: Key, channel: Channel<Value>) -> u64 {
     let generation = manager.watchers.add(&key, channel);
     tauri::async_runtime::spawn(async move {
-        let mut drawn = None;
-        let mut drawn_at = Instant::now() - STILL_EVERY;
+        // The tab being streamed: its id, its connection and its events.
+        let mut streaming: Option<(String, Arc<page::Tab>, tokio::sync::broadcast::Receiver<Event>)> = None;
         loop {
-            let acted = {
-                let mut map = manager.watchers.map();
-                match map.get_mut(&key) {
-                    Some(watch) if watch.generation == generation => std::mem::take(&mut watch.acted),
-                    _ => break,
-                }
-            };
-            let Some((window, tab)) = manager.current_window(&key) else {
+            let ours = manager.watchers.map().get(&key).is_some_and(|watch| watch.generation == generation);
+            if !ours {
+                break;
+            }
+            let Some((_, tab, id)) = manager.current(&key) else {
                 manager.watchers.closed(&key);
                 break;
             };
-            if let Ok(page) = page::state(&window, &manager.driver).await {
-                manager.publish_state(&key, Some((&page, &tab)));
-                let look = (page.doc.clone(), page.url.clone(), page.mutations, page.x as i64, page.y as i64);
-                if (acted || drawn.as_ref() != Some(&look) || drawn_at.elapsed() >= STILL_EVERY)
-                    && let Ok(picture) = picture::take(&window, picture::Format::Jpeg).await
-                {
-                    drawn = Some(look);
-                    drawn_at = Instant::now();
-                    manager.watchers.send(
-                        &key,
-                        json!({
-                            "kind": "frame",
-                            "mime": picture.mime,
-                            "jpeg": base64::engine::general_purpose::STANDARD.encode(&picture.bytes),
-                            "w": page.w,
-                            "h": page.h,
-                            "at": vizier_core::time::now().to_rfc3339(),
-                        }),
-                    );
+            if streaming.as_ref().is_none_or(|(streamed, _, _)| *streamed != id) {
+                if let Some((_, old, _)) = streaming.take() {
+                    stop(&old).await;
                 }
+                let events = tab.cdp.events();
+                if let Err(e) = start(&tab).await {
+                    tracing::warn!("the card cannot show the page: {e}");
+                }
+                streaming = Some((id.clone(), tab.clone(), events));
             }
-            tokio::time::sleep(FRAME_EVERY).await;
+            if let Ok(state) = tab.state().await {
+                manager.publish_state(&key, Some((&state, &id)));
+            }
+            let Some((_, tab, events)) = streaming.as_mut() else { continue };
+            let until = tokio::time::Instant::now() + STATE_EVERY;
+            loop {
+                let event = match tokio::time::timeout_at(until, events.recv()).await {
+                    Err(_) => break,
+                    Ok(Ok(event)) => event,
+                    Ok(Err(RecvError::Lagged(_))) => continue,
+                    Ok(Err(RecvError::Closed)) => break,
+                };
+                if event.session.is_some() || event.method != "Page.screencastFrame" {
+                    continue;
+                }
+                if let Some(frame) = frame(&event.params) {
+                    manager.watchers.send(&key, frame);
+                }
+                // Acknowledged once the card has it, so frames never pile up.
+                let ack = json!({ "sessionId": event.params["sessionId"] });
+                let _ = tab.cdp.call("Page.screencastFrameAck", ack, None).await;
+            }
+        }
+        if let Some((_, tab, _)) = streaming {
+            stop(&tab).await;
         }
     });
     generation
+}
+
+async fn start(tab: &page::Tab) -> Result<(), super::tools::Fail> {
+    let params = json!({ "format": "jpeg", "quality": 70, "maxWidth": 1000, "maxHeight": 640, "everyNthFrame": 1 });
+    tab.cdp.call("Page.startScreencast", params, None).await.map(|_| ())
+}
+
+async fn stop(tab: &page::Tab) {
+    let _ = tab.cdp.call("Page.stopScreencast", json!({}), None).await;
+}
+
+/// The card's message for one `Page.screencastFrame`.
+fn frame(params: &Value) -> Option<Value> {
+    let data = params["data"].as_str()?;
+    let meta = &params["metadata"];
+    Some(json!({
+        "kind": "frame",
+        "mime": "image/jpeg",
+        "jpeg": data,
+        "w": meta["deviceWidth"],
+        "h": meta["deviceHeight"],
+        "scroll": { "x": meta["scrollOffsetX"], "y": meta["scrollOffsetY"] },
+        "at": vizier_core::time::now().to_rfc3339(),
+    }))
 }
 
 #[cfg(test)]
@@ -165,5 +193,21 @@ mod tests {
         assert_eq!(watchers.map().get(&key).map(|watch| watch.generation), Some(second));
         watchers.end(&key, second);
         assert!(watchers.map().is_empty());
+    }
+
+    #[test]
+    fn a_screencast_frame_becomes_the_cards_message() {
+        let params = json!({
+            "data": "/9j/AAA",
+            "sessionId": 3,
+            "metadata": { "deviceWidth": 1000, "deviceHeight": 640, "scrollOffsetX": 0, "scrollOffsetY": 120, "timestamp": 1_765_000_000.5 },
+        });
+        let message = frame(&params).unwrap();
+        assert_eq!(
+            (message["kind"].clone(), message["jpeg"].clone(), message["w"].clone(), message["scroll"]["y"].clone()),
+            (json!("frame"), json!("/9j/AAA"), json!(1000), json!(120))
+        );
+        assert!(message["at"].as_str().is_some_and(|at| at.contains('T')));
+        assert!(frame(&json!({})).is_none());
     }
 }

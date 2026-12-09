@@ -5,7 +5,7 @@ use std::time::Instant;
 use serde_json::{Value, json};
 use tauri::{Manager, WebviewWindow};
 
-use super::{Hold, Key, manager::BrowserManager, page, tools};
+use super::{Hold, Key, manager::BrowserManager, tools};
 
 fn put_away(window: &WebviewWindow) {
     let _ = window.hide();
@@ -53,11 +53,8 @@ fn release(manager: &BrowserManager, key: &Key) {
 /// `{ page }` as the person left it. Also how a request to take over is declined.
 pub async fn hand_back(manager: &BrowserManager, key: &Key) -> Value {
     release(manager, key);
-    let page = match manager.current_window(key) {
-        Some((window, tab)) => page::state(&window, &manager.driver)
-            .await
-            .ok()
-            .map(|page| tools::page_json(&page, &tab)),
+    let page = match manager.current(key) {
+        Some((_, page, tab)) => page.state().await.ok().map(|state| tools::page_json(&state, &tab)),
         None => None,
     };
     json!({ "page": page })

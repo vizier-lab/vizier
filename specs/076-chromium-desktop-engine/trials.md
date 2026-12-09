@@ -72,3 +72,18 @@ The trial program's source is short and in `research.md` terms only. To reproduc
 
 - **macOS**: research R7 option 1 is confirmed, and is simpler than planned. No `was_hidden` handling and no switches are needed.
 - **Linux and Windows**: open. The plan proceeds with option 1 and keeps the switch and `was_hidden(0)` fallback ready for those two platforms if their trial shows a hidden window going quiet.
+
+## macOS smoke run of the CDP browser (2026-12-09)
+
+The app's own `browser/{cdp,settle,outline,page,input,sound,tools,guard}.rs`, compiled into a throwaway binary inside a CEF debug bundle, against a local page with a form, a `contenteditable`, a long page and a cross-origin (`localhost` vs `127.0.0.1`) iframe. The window stays hidden throughout. 25 of 25 checks pass:
+
+- attach before the first load; navigate, `loaded`, `settle`
+- the outline lists the password field with role `password` and no value, and the iframe's button with `frame: "http://localhost:18790"`
+- typing replaces and appends (`Ada L`); a password field is refused; a ref from an older read is `stale_ref`
+- select by label; checkbox click; typing into `contenteditable`; `Meta+a`
+- a trusted click changes the page; waiting for text and for a selector; a bad selector is `no_element`
+- a click inside the cross-origin iframe lands; a far element is scrolled into view (y 1511) before the click; a wheel scroll back to 0
+- PNG screenshot; a screencast frame from the hidden window
+- Enter submits a form and the next document loads; history back; an unknown host is `unreachable` with `net::ERR_NAME_NOT_RESOLVED`
+
+The first run found that a frame's document request ends in the frame's own session, which kept `settle` from ever finishing. In-flight requests are now keyed by request id alone (research R6).

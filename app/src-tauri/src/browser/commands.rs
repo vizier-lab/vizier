@@ -48,7 +48,7 @@ pub async fn browser_watch(
     from_main_window(&webview)?;
     let key = Key { agent_id, topic_id };
     let watch = browsers
-        .current_window(&key)
+        .current(&key)
         .map(|_| live::watch(browsers.inner().clone(), key, frames));
     Ok(json!({ "watching": watch.is_some(), "watch": watch }))
 }

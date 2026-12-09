@@ -44,19 +44,19 @@ Paths are from the repository root. The desktop app is its own Cargo workspace: 
 
 **⚠️ CRITICAL**: No user story work begins until this phase is complete.
 
-- [ ] T009 In `app/src-tauri/Cargo.toml`:
+- [X] T009 In `app/src-tauri/Cargo.toml`:
   - Pin `tauri = { version = "=3.0.0-alpha.6", features = ["tray-icon"] }` and add `tauri-runtime-cef = { version = "=3.0.0-alpha.7", features = ["unstable"] }` under the `shell` feature.
   - Move the seven plugins to the v3 versions T006 confirmed, and `tauri-build` to its v3 alpha.
   - Remove `webview2-com`, `webkit2gtk`, `gio`, `cairo-rs`, `block2`, `objc2`, `objc2-app-kit`, `objc2-foundation` and `objc2-web-kit` from `[dependencies]` and from the `shell` feature list. Remove `windows` too if nothing outside `browser/` uses it.
   - Run `cd app && cargo update -p tauri`.
-- [ ] T010 Add `#[tauri_runtime_cef::cef_entry_point]` to `main` in `app/src-tauri/src/main.rs`, so CEF's helper processes exit before the app starts.
-- [ ] T011 In `app/src-tauri/src/shell.rs`, build the app with `.runtime(cef())`. The new `fn cef() -> tauri_runtime_cef::Cef`:
+- [X] T010 Add `#[tauri_runtime_cef::cef_entry_point]` to `main` in `app/src-tauri/src/main.rs`, so CEF's helper processes exit before the app starts.
+- [X] T011 In `app/src-tauri/src/shell.rs`, build the app with `.runtime(cef())`. The new `fn cef() -> tauri_runtime_cef::Cef`: *(Done: `Cef::default()` already uses `{cache}/{identifier}/cef` and the safe defaults. No backgrounding switches, because T004 on macOS streamed from a hidden window without them; revisit after the Linux/Windows trials.)*
   - sets `root_cache_path(<dirs cache dir>/rs.vizier.app/cef)`;
   - keeps `SandboxPolicy::Auto` and the default `RemoteDebugging::Disabled`;
   - adds `--disable-renderer-backgrounding` and `--disable-backgrounding-occluded-windows` (if T008 confirmed option 1).
 
   Add a one-line comment saying why the backgrounding switches are there.
-- [ ] T012 Port `app/src-tauri/src/shell.rs`, `engine.rs`, `ipc.rs`, `desktop.rs` and `web_access.rs` to the Tauri 3 API (builder, tray, `register_asynchronous_uri_scheme_protocol`, `on_navigation`, events, `Channel`), until `cd app && cargo build` succeeds. Mark the browser addon unavailable (`browser/addon.rs` registers nothing) until Phase 4.
+- [X] T012 Port `app/src-tauri/src/shell.rs`, `engine.rs`, `ipc.rs`, `desktop.rs` and `web_access.rs` to the Tauri 3 API (builder, tray, `register_asynchronous_uri_scheme_protocol`, `on_navigation`, events, `Channel`), until `cd app && cargo build` succeeds. Mark the browser addon unavailable (`browser/addon.rs` registers nothing) until Phase 4. *(Done: `cargo check --all-targets` passes. The addon was not switched off, because Phase 4 landed alongside.)*
 - [ ] T013 [P] Update `app/src-tauri/tauri.conf.json` to the v3 schema (`$schema` https://schema.tauri.app/config/3). In the CSP, drop the bare `vizier-asset:` and `vizier-app:` forms and keep `http://vizier-asset.localhost` and `http://vizier-app.localhost` (research R12).
 - [ ] T014 [P] Update `app/src-tauri/capabilities/main.json` to the v3 permission identifiers of each plugin. Keep the main window as the only webview with a capability.
 - [ ] T015 [P] Update `webui/package.json`: set `@tauri-apps/api` to `3.0.0-alpha.3` and `@tauri-apps/plugin-notification` to its v3 alpha. Run `npm i` in `webui/`. Fix the imports in `webui/app/api/transport/tauri.ts` (the only file allowed to import `@tauri-apps/*`) until `cd webui && npm run typecheck` passes.
@@ -71,14 +71,14 @@ Paths are from the repository root. The desktop app is its own Cargo workspace: 
   - Apply the T016 Linux packages and the T017 CEF cache.
   - Write separate `darwin-aarch64` and `darwin-x86_64` entries in `latest.json`.
   - Update `scripts/app-latest-json.mjs` and its test in `scripts/*.test.mjs` to match.
-- [ ] T019 Create `app/src-tauri/src/browser/cdp.rs` per `contracts/cdp-session.md`:
+- [X] T019 Create `app/src-tauri/src/browser/cdp.rs` per `contracts/cdp-session.md`: *(Done: the observer reads raw `DevToolsProtocol::Message`, which keeps `sessionId`. Domains are enabled by `page::Tab::attach`.)*
   - **`Cdp::attach(webview)`**: registers one `on_dev_tools_protocol` observer. The observer only decodes `id`, `method` and `sessionId` and pushes to an unbounded channel; it never blocks, because it runs on CEF's UI thread.
   - **`call(method, params, session, limit)`**: allocates ids only with `tauri_runtime_cef::allocate_devtools_message_id`, resolves through a `HashMap<i32, oneshot::Sender>`, fails with `Fail::Timeout` at the limit and drops late results.
   - **`events()`**: a `broadcast::Receiver<Event>`.
   - **`close()`**: fails every pending call with `Fail::Closed`.
   - **On creation**: enables the domains listed in the contract and sends `Target.setAutoAttach {flatten:true}`.
-- [ ] T020 Unit tests in `app/src-tauri/src/browser/cdp.rs` (`#[cfg(test)]`), with the transport behind a small private send function so tests can feed it: results match only their own ids, a result for an id not allocated here is ignored, timeouts fire and drop the late result, `close` fails pending calls, and events fan out to two receivers.
-- [ ] T021 In `app/src-tauri/src/browser/manager.rs`, give each agent window a `Cdp`, attached right after the window is built and before its first navigation. Store it beside the window, call `Cdp::close` when the window closes, and remove `.initialization_script(page::driver_script(..))`.
+- [X] T020 Unit tests in `app/src-tauri/src/browser/cdp.rs` (`#[cfg(test)]`), with the transport behind a small private send function so tests can feed it: results match only their own ids, a result for an id not allocated here is ignored, timeouts fire and drop the late result, `close` fails pending calls, and events fan out to two receivers.
+- [X] T021 In `app/src-tauri/src/browser/manager.rs`, give each agent window a `Cdp`, attached right after the window is built and before its first navigation. Store it beside the window, call `Cdp::close` when the window closes, and remove `.initialization_script(page::driver_script(..))`.
 
 **Checkpoint**: `cd app && cargo build && cargo test` passes on all three platforms. The WebUI loads in the app; the browser addon is unavailable.
 
@@ -114,12 +114,12 @@ US3 comes before US2 because the card needs a working CDP browser to show.
   - `frame.html`: an iframe to `http://localhost:8788/frame-inner.html`, plus `frame-inner.html` with a labelled text field.
   - `shadow.html`: a closed shadow root holding a labelled input and a button.
   - `late.html`: inserts a "Results" heading and list after 1.5 s via `setTimeout` and `fetch` of a local JSON file.
-- [ ] T029 [US3] Create `app/src-tauri/src/browser/outline.rs` (research R4, `contracts/tool-mapping.md`):
+- [X] T029 [US3] Create `app/src-tauri/src/browser/outline.rs` (research R4, `contracts/tool-mapping.md`): *(Done: produces the driver's elements list, see research R4 "As built".)*
   - **Outline**: build it from `Accessibility.getFullAXTree` for the page and each frame session in `Cdp`, using `DOM.describeNode {pierce:true}` for `type`, `autocomplete` and the frame owner. Produce the same outline text format `driver.js` produced, which `browser/tools.rs` expects. Add optional `frame: "<origin>"` on entries from another origin.
   - **Refs**: keep a per-browser table `ref → (session, backend_node_id, password)` with a counter that only rises.
   - **Passwords**: flag a node when `type == "password"` or `autocomplete` contains `current-password` or `new-password`, and never include its value.
-- [ ] T030 [US3] Unit tests in `app/src-tauri/src/browser/outline.rs` from recorded `getFullAXTree` JSON saved as files in `app/src-tauri/tests/cdp/`: a simple form, a password field (no value, flagged), a closed shadow root, a cross-origin frame entry with `frame`, refs never reused across two reads with a removed node, and a stale ref.
-- [ ] T031 [US3] Create `app/src-tauri/src/browser/input.rs` (research R5):
+- [ ] T030 [US3] Unit tests in `app/src-tauri/src/browser/outline.rs` from recorded `getFullAXTree` JSON saved as files in `app/src-tauri/tests/cdp/`: a simple form, a password field (no value, flagged), a closed shadow root, a cross-origin frame entry with `frame`, refs never reused across two reads with a removed node, and a stale ref. *(Partly: inline JSON tests cover a password, a cross-origin frame, `within` and truncation. Not yet covered: recorded fixture files, a closed shadow root, refs across two reads.)*
+- [X] T031 [US3] Create `app/src-tauri/src/browser/input.rs` (research R5): *(Done, with the differences in research R5 "As built".)*
   - **`click(ref)`**: `DOM.scrollIntoViewIfNeeded`, `DOM.getContentQuads` centre (offset by the frame owner's quad for frame sessions), then `Input.dispatchMouseEvent` moved, pressed and released.
   - **`type(ref, text, replace)`**: a click to focus, select-all via `Input.dispatchKeyEvent` when `replace`, then `Input.insertText`.
   - **`press(key)`**: `Input.dispatchKeyEvent`.
@@ -127,24 +127,24 @@ US3 comes before US2 because the card needs a working CDP browser to show.
   - **`select(ref, option)`**: click, then key events.
   - **Passwords**: refuse any action on a ref flagged `password` before sending anything, with the existing `refused` result.
   - **Card mark**: return the quad, which feeds the card's action mark.
-- [ ] T032 [US3] Create `app/src-tauri/src/browser/settle.rs` (research R6). `settle(cdp, navigation: bool, limit)` subscribes to `Cdp::events()`:
+- [X] T032 [US3] Create `app/src-tauri/src/browser/settle.rs` (research R6). `settle(cdp, navigation: bool, limit)` subscribes to `Cdp::events()`: *(Done: stillness from the isolated world's change counter, see research R6 "As built".)*
   - **Loaded**: the main-frame `Page.lifecycleEvent` `load`, when `navigation` is set.
   - **Network quiet**: requests in flight counted from `Network.requestWillBeSent` minus `loadingFinished`/`loadingFailed`, ignoring `WebSocket` and `EventSource` types, stays at 0 for 500 ms.
   - **Layout stable**: `Performance.getMetrics` `LayoutCount` unchanged for 300 ms.
   - **Result**: returns `settled: bool`.
-- [ ] T033 [US3] Unit tests in `app/src-tauri/src/browser/settle.rs`, feeding recorded event sequences through a test `broadcast` channel: settles after quiet, waits while a request is in flight, ignores a WebSocket, returns `settled: false` at the limit.
-- [ ] T034 [US3] Rewrite `app/src-tauri/src/browser/page.rs` on `Cdp`:
+- [X] T033 [US3] Unit tests in `app/src-tauri/src/browser/settle.rs`, feeding recorded event sequences through a test `broadcast` channel: settles after quiet, waits while a request is in flight, ignores a WebSocket, returns `settled: false` at the limit.
+- [X] T034 [US3] Rewrite `app/src-tauri/src/browser/page.rs` on `Cdp`:
   - `open`/`go` use `Page.navigate`, `Page.navigateToHistoryEntry` and `Page.reload`, then `settle`.
   - `state` uses `Page.getNavigationHistory` for the URL and title.
   - Delete `driver_name`, `driver_script` and the `eval_with_callback` path.
-- [ ] T035 [US3] Rewire `app/src-tauri/src/browser/tools.rs` per `contracts/tool-mapping.md`:
+- [X] T035 [US3] Rewire `app/src-tauri/src/browser/tools.rs` per `contracts/tool-mapping.md`: *(Done: `wait` polls every 100 ms rather than re-checking on events.)*
   - `read` → `outline`; `act` → `input` then `settle`; `wait` → `settle` plus an outline query for the text or ref, re-checked on `DOM.documentUpdated` and lifecycle events until the limit.
   - `screenshot` → `Page.captureScreenshot {format:"png", captureBeyondViewport: full_page}`, handed back as a file as today.
   - Keep every tool's input and result shape.
-- [ ] T036 [P] [US3] Replace `app/src-tauri/src/browser/sound.rs` with one function that calls `webview.browser().host().set_audio_muted(muted)`. No `cfg` and no platform imports.
-- [ ] T037 [P] [US3] Delete `app/src-tauri/src/browser/picture/` and `app/src-tauri/assets/browser/driver.js`, remove `mod picture` from `app/src-tauri/src/browser/mod.rs`, and delete `webui/app/lib/browser/driver.test.ts` and the `happy-dom` dev dependency in `webui/package.json` if nothing else uses it.
-- [ ] T038 [US3] In `app/src-tauri/src/browser/manager.rs`, keep `on_new_window` returning Tauri's create response so each pop-up is a Tauri window with its own `Cdp`, under the 4-browser/8-tab limits. Confirm `downloads.rs`'s `on_download` handler still stages files under the CEF runtime, and fix it if not.
-- [ ] T039 [US3] In `app/src-tauri/src/browser/manager.rs`, move profiles to `<root_cache_path>/agents/<workspace key>/<agent id>/` (research R10). The workspace key is a short stable hash of the canonical workspace path. Pass it as an absolute `data_directory` inside the root. Delete the `#[cfg(target_os = "macos")]` `data_store_identifier` branch, and point `profiles_dir()`, Forget sign-ins (`commands.rs` `browser_forget_signins`) and the periodic sweep at the new folder.
+- [X] T036 [P] [US3] Replace `app/src-tauri/src/browser/sound.rs` with one function that calls `webview.browser().host().set_audio_muted(muted)`. No `cfg` and no platform imports.
+- [ ] T037 [P] [US3] Delete `app/src-tauri/src/browser/picture/` and `app/src-tauri/assets/browser/driver.js`, remove `mod picture` from `app/src-tauri/src/browser/mod.rs`, and delete `webui/app/lib/browser/driver.test.ts` and the `happy-dom` dev dependency in `webui/package.json` if nothing else uses it. *(Rust side and `driver.test.ts` done. `happy-dom` stays: `liveVoice/control.test.ts` uses it.)*
+- [ ] T038 [US3] In `app/src-tauri/src/browser/manager.rs`, keep `on_new_window` returning Tauri's create response so each pop-up is a Tauri window with its own `Cdp`, under the 4-browser/8-tab limits. Confirm `downloads.rs`'s `on_download` handler still stages files under the CEF runtime, and fix it if not. *(Open: pop-ups still become tabs as in 075 (`Deny`, then our own window). Downloads under CEF not yet checked.)*
+- [X] T039 [US3] In `app/src-tauri/src/browser/manager.rs`, move profiles to `<root_cache_path>/agents/<workspace key>/<agent id>/` (research R10). The workspace key is a short stable hash of the canonical workspace path. Pass it as an absolute `data_directory` inside the root. Delete the `#[cfg(target_os = "macos")]` `data_store_identifier` branch, and point `profiles_dir()`, Forget sign-ins (`commands.rs` `browser_forget_signins`) and the periodic sweep at the new folder.
 - [ ] T040 [US3] Update the tool descriptions in `webui/app/lib/clientTools/browser.ts` only where behavior changed ("reads inside frames"; "typing is real keyboard input"). Keep names and input schemas. Update `webui/app/lib/browser/*.test.ts` where they assert descriptions.
 - [ ] T041 [US3] Turn the browser addon back on in `app/src-tauri/src/browser/addon.rs`, then run quickstart §2 and §4 on macOS, Linux and Windows with dummyplug. Fix what fails.
 
@@ -158,7 +158,7 @@ US3 comes before US2 because the card needs a working CDP browser to show.
 
 **Independent Test**: quickstart §3 (SC-004).
 
-- [ ] T042 [US2] Rewrite the frame path of `app/src-tauri/src/browser/live.rs` per `contracts/live-frames.md` and data-model `ScreencastWatch`:
+- [ ] T042 [US2] Rewrite the frame path of `app/src-tauri/src/browser/live.rs` per `contracts/live-frames.md` and data-model `ScreencastWatch`: *(Mostly: screencast start, ack after send, stop on leave or tab switch, generation rule kept, old loop gone. The message keeps 075's `kind`/`w`/`h`/`mime` names plus `scroll`, so `live.ts` works unchanged. Fixed 1000×640 until T043 passes the card's size.)*
   - **Start**: on the first watcher, send `Page.startScreencast {format:"jpeg", quality:70, maxWidth, maxHeight, everyNthFrame:1}`, sized from the card's size times the device pixel ratio.
   - **Each frame**: forward `Page.screencastFrame` as `{type:"frame", jpeg, width, height, scroll:{x,y}, at}` and send `Page.screencastFrameAck` after the channel send returns.
   - **Stop**: send `Page.stopScreencast` when the last watcher leaves or the window closes.

@@ -9,7 +9,7 @@ use std::{
 
 use base64::Engine as _;
 use serde_json::json;
-use tauri::{Webview, Wry, webview::DownloadEvent};
+use tauri::{DynRuntime, Webview, webview::DownloadEvent};
 
 use super::{
     Download, Key, Tab,
@@ -55,7 +55,7 @@ fn free_path(dir: &Path, name: &str, taken: impl Fn(&Path) -> bool) -> PathBuf {
 pub fn handler(
     manager: Weak<BrowserManager>,
     key: Key,
-) -> impl Fn(Webview<Wry>, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
+) -> impl Fn(Webview<DynRuntime>, DownloadEvent<'_>) -> bool + Send + Sync + 'static {
     move |webview, event| {
         let Some(manager) = manager.upgrade() else { return false };
         let window = webview.label().to_string();

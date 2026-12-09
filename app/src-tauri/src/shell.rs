@@ -387,8 +387,16 @@ fn refused() -> tauri::http::Response<Cow<'static, [u8]>> {
 
 // ---------------------------------------------------------------- entry point
 
+/// The bundled Chromium. Its defaults are what the app wants: the sandbox wherever the platform
+/// allows one, no remote debugging port (DevTools messages stay inside the process), and the
+/// profile root at `{user cache}/rs.vizier.app/cef`, under which the agents' profiles live.
+fn chromium() -> tauri_runtime_cef::Cef {
+    tauri_runtime_cef::Cef::default()
+}
+
 pub fn run() {
     let mut builder = tauri::Builder::default()
+        .runtime(chromium())
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             focus_main(app);
             handle_urls(app, argv.iter().map(String::as_str));
@@ -444,7 +452,7 @@ pub fn run() {
     });
 
     #[cfg(debug_assertions)]
-    let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
+    let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
@@ -456,7 +464,7 @@ pub fn run() {
         browser::commands::browser_forget_signins
     ]);
     #[cfg(not(debug_assertions))]
-    let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
+    let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
         api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
