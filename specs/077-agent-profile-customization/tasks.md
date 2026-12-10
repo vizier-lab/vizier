@@ -5,7 +5,7 @@ description: "Task list for agent profile customization"
 
 # Tasks: Agent Profile Customization
 
-**Input**: Design documents from `specs/076-agent-profile-customization/`
+**Input**: Design documents from `specs/077-agent-profile-customization/`
 
 **Prerequisites**: [plan.md](plan.md), [spec.md](spec.md), [research.md](research.md), [data-model.md](data-model.md), [contracts/profile-api.md](contracts/profile-api.md), [quickstart.md](quickstart.md)
 
@@ -23,7 +23,7 @@ description: "Task list for agent profile customization"
 
 ## Phase 1: Setup
 
-- [ ] T001 (skipped: `just checkout` would reset the modified `dummyplug` pointer and nothing in a submodule changes) Run `just checkout 076-agent-profile-customization` so the branch exists in `landing` and `dummyplug` as well as the workspace (the git hook only made the workspace branch); change nothing in either submodule.
+- [ ] T001 (skipped: `just checkout` would reset the modified `dummyplug` pointer and nothing in a submodule changes) Run `just checkout 077-agent-profile-customization` so the branch exists in `landing` and `dummyplug` as well as the workspace (the git hook only made the workspace branch); change nothing in either submodule.
 - [X] T002 Re-read the themes section of `docs/architecture/webui.md` and `docs/architecture/agents.md`, and keep their rules: a new `--vz-*` color token needs a role (`vizier.test.ts`), only `webui/app/api/transport/` may call `fetch`, authorization stays in `vizier_core::service`.
 
 ---

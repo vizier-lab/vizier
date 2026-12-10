@@ -3546,7 +3546,7 @@ async fn a_chat_sharees_turn_writes_memory_but_the_sharee_cannot_read_it() {
     runtime.shutdown().await.unwrap();
 }
 
-// ---- Spec 076: agent profile -----------------------------------------------------------------
+// ---- Spec 077: agent profile -----------------------------------------------------------------
 
 /// A face change is saved to storage and shown by the next read without touching the agent: the
 /// turn that was running while it was written finishes with its own reply. A form save then keeps

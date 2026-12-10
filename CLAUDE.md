@@ -95,5 +95,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/076-agent-profile-customization/plan.md`.
+`specs/077-agent-profile-customization/plan.md`.
 <!-- SPECKIT END -->

@@ -1,6 +1,6 @@
 # Feature Specification: Agent Profile Customization
 
-**Feature Branch**: `076-agent-profile-customization`
+**Feature Branch**: `077-agent-profile-customization`
 
 **Created**: 2026-12-11
 

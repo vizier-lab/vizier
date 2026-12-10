@@ -1,8 +1,8 @@
 # Implementation Plan: Agent Profile Customization
 
-**Branch**: `076-agent-profile-customization` | **Date**: 2026-12-11 | **Spec**: [spec.md](spec.md)
+**Branch**: `077-agent-profile-customization` | **Date**: 2026-12-11 | **Spec**: [spec.md](spec.md)
 
-**Input**: Feature specification from `specs/076-agent-profile-customization/spec.md`
+**Input**: Feature specification from `specs/077-agent-profile-customization/spec.md`
 
 ## Summary
 
@@ -46,7 +46,7 @@ Drawing is entirely in the WebUI. `design/` gains the eight agent-color tokens (
 | E2E through a dummyplug agent | Required and planned: [quickstart.md](quickstart.md), `dummyplug_e2e.rs`. |
 | Verify what a change touches | Shared crate `vizier-core` changes, so the full CI matrix runs; run `cargo test --workspace` and the `web` job locally. |
 | Lint hygiene / comments | Clippy zero warnings in both workspaces; comments carry the why only; no spec ids in code. |
-| Matching submodule branches | **To do**: `just checkout 076-agent-profile-customization` creates the branch in `landing` and `dummyplug`; the git hook only made the workspace branch. No submodule is changed by this feature. |
+| Matching submodule branches | **To do**: `just checkout 077-agent-profile-customization` creates the branch in `landing` and `dummyplug`; the git hook only made the workspace branch. No submodule is changed by this feature. |
 
 No violations; Complexity Tracking is empty.
 
@@ -57,7 +57,7 @@ No violations; Complexity Tracking is empty.
 ### Documentation (this feature)
 
 ```text
-specs/076-agent-profile-customization/
+specs/077-agent-profile-customization/
 ├── plan.md              # This file
 ├── research.md          # Decisions and rejected alternatives
 ├── data-model.md        # The profile, its states, how a face is resolved
