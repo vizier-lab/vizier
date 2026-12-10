@@ -55,5 +55,10 @@ export const NeedsYou: Story = {
   },
 };
 
-/** The real window is open; one button gives control back. */
-export const Driving: Story = { args: { state: "driving", path: "/login", onHandBack: noop } };
+/** The person drives the page in the card: their pointer and keys go to the page. */
+export const Driving: Story = {
+  args: { state: "driving", path: "/login", target: undefined, onHandBack: noop, onNavigate: noop, onPageInput: noop },
+};
+
+/** The same page, driven in the larger view over the chat. Escape brings it back to the card. */
+export const DrivingLarger: Story = { args: { ...Driving.args, defaultExpanded: true } };

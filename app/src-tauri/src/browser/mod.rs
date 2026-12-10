@@ -1,12 +1,17 @@
 //! The desktop browser: each conversation's agent gets webview windows of its own, hidden
-//! until the person takes over, and driven through a script injected into their pages.
+//! until the person takes over, and driven through Chromium's DevTools protocol inside the
+//! process.
 //!
-//! The bookkeeping here, the tools' input and result shapes ([`tools`]) and what a page may
-//! not reach ([`guard`]) are plain Rust, tested without a webview. The rest is behind the
+//! The bookkeeping here, the tools' input and result shapes ([`tools`]), what a page may not
+//! reach ([`guard`]), the page outline ([`outline`]) and when a page has settled ([`settle`])
+//! are plain Rust, tested without a webview. The rest is behind the
 //! `shell` feature.
 
 pub mod addon;
+pub mod cdp;
 pub mod guard;
+pub mod outline;
+pub mod settle;
 pub mod tools;
 
 #[cfg(feature = "shell")]
@@ -16,13 +21,13 @@ pub mod downloads;
 #[cfg(feature = "shell")]
 pub mod handoff;
 #[cfg(feature = "shell")]
+pub mod input;
+#[cfg(feature = "shell")]
 pub mod live;
 #[cfg(feature = "shell")]
 pub mod manager;
 #[cfg(feature = "shell")]
 pub mod page;
-#[cfg(feature = "shell")]
-pub mod picture;
 #[cfg(feature = "shell")]
 pub mod sound;
 

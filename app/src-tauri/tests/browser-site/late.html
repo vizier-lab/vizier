@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Late results</title>
+<h1>Late results</h1>
+<p id="status">Searching…</p>
+<script>
+  setTimeout(async () => {
+    const cities = await (await fetch("late.json")).json();
+    const heading = document.createElement("h2");
+    heading.textContent = "Results";
+    const list = document.createElement("ul");
+    for (const city of cities) list.append(Object.assign(document.createElement("li"), { textContent: city }));
+    document.getElementById("status").replaceWith(heading, list);
+  }, 1500);
+</script>

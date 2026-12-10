@@ -42,15 +42,34 @@ pub async fn browser_watch(
     agent_id: String,
     topic_id: String,
     frames: Channel<Value>,
+    width: Option<f64>,
+    height: Option<f64>,
     webview: Webview,
     browsers: Browsers<'_>,
 ) -> Result<Value, String> {
     from_main_window(&webview)?;
     let key = Key { agent_id, topic_id };
+    let size = width.zip(height).map(|(width, height)| live::Size::new(width, height));
     let watch = browsers
-        .current_window(&key)
-        .map(|_| live::watch(browsers.inner().clone(), key, frames));
+        .current(&key)
+        .map(|_| live::watch(browsers.inner().clone(), key, frames, size));
     Ok(json!({ "watching": watch.is_some(), "watch": watch }))
+}
+
+/// The card now draws the page at `width` × `height` device pixels.
+#[tauri::command]
+pub async fn browser_watch_size(
+    agent_id: String,
+    topic_id: String,
+    watch: u64,
+    width: f64,
+    height: f64,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    browsers.watchers.resize(&Key { agent_id, topic_id }, watch, live::Size::new(width, height));
+    Ok(())
 }
 
 #[tauri::command]
@@ -86,7 +105,24 @@ pub async fn browser_take_over(
 ) -> Result<Value, String> {
     from_main_window(&webview)?;
     handoff::take_over(&browsers, &Key { agent_id, topic_id }).map_err(|e| e.to_string())?;
-    Ok(json!({ "shown": true }))
+    Ok(json!({ "driving": true }))
+}
+
+/// What the person did on the card's page while driving it.
+#[tauri::command]
+pub async fn browser_input(
+    agent_id: String,
+    topic_id: String,
+    input: Value,
+    webview: Webview,
+    browsers: Browsers<'_>,
+) -> Result<(), String> {
+    from_main_window(&webview)?;
+    let input = super::tools::input(&input).map_err(|e| e.to_string())?;
+    browsers
+        .person_input(&Key { agent_id, topic_id }, &input)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

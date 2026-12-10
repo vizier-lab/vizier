@@ -22,16 +22,6 @@ impl Fail {
     pub fn no_browser() -> Self {
         Self::new("no_browser", "no browser is open in this conversation; open a page first")
     }
-
-    /// An error the page driver threw.
-    pub fn from_page(error: &str) -> Self {
-        match error.split_once(": ") {
-            Some((code, message)) if ["stale_ref", "no_element", "refused", "unsupported"].contains(&code) => {
-                Self::new(code, message)
-            }
-            _ => Self::new("unsupported", error),
-        }
-    }
 }
 
 impl std::fmt::Display for Fail {
@@ -40,7 +30,7 @@ impl std::fmt::Display for Fail {
     }
 }
 
-/// What the driver says about a page.
+/// What the page's probe says about it.
 #[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct PageState {
     pub url: String,
@@ -56,7 +46,7 @@ pub struct PageState {
 }
 
 impl PageState {
-    /// The webview's own page for an address it could not load.
+    /// Chromium's own page for an address it could not load.
     pub fn failed_to_load(&self) -> bool {
         self.url.starts_with("chrome-error:")
     }
@@ -122,13 +112,8 @@ pub struct ReadArgs {
 }
 
 impl ReadArgs {
-    pub fn driver_options(&self, from: u64) -> Value {
-        json!({
-            "text": self.text.unwrap_or(true),
-            "maxChars": self.max_chars.unwrap_or(20_000).clamp(1, 100_000),
-            "within": self.within,
-            "from": from,
-        })
+    pub fn max_chars(&self) -> usize {
+        self.max_chars.unwrap_or(20_000).clamp(1, 100_000) as usize
     }
 }
 
@@ -173,6 +158,44 @@ pub enum TabsAction {
 pub struct TabsArgs {
     pub action: TabsAction,
     pub tab: Option<String>,
+}
+
+/// What the person does on the card's page while they drive it, in the page's CSS pixels.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum PersonInput {
+    #[serde(rename_all = "camelCase")]
+    Mouse {
+        #[serde(rename = "type")]
+        action: Press,
+        x: f64,
+        y: f64,
+        button: String,
+        buttons: i64,
+        click_count: i64,
+        modifiers: i64,
+    },
+    Wheel { x: f64, y: f64, dx: f64, dy: f64, modifiers: i64 },
+    #[serde(rename_all = "camelCase")]
+    Key {
+        #[serde(rename = "type")]
+        action: Press,
+        key: String,
+        code: String,
+        key_code: i64,
+        text: Option<String>,
+        modifiers: i64,
+    },
+    Text { text: String },
+    Nav { to: Go },
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Press {
+    Down,
+    Up,
+    Move,
 }
 
 /// Read a tool's input.
@@ -236,15 +259,25 @@ mod tests {
     }
 
     #[test]
-    fn a_page_error_keeps_its_code() {
-        assert_eq!(Fail::from_page("stale_ref: ref_1 is old").to_string(), "stale_ref: ref_1 is old");
-        assert_eq!(Fail::from_page("TypeError: x is not a function").code, "unsupported");
+    fn the_persons_input_reads_as_the_card_sends_it() {
+        let click: PersonInput = input(&json!({
+            "kind": "mouse", "type": "down", "x": 10, "y": 20, "button": "left", "buttons": 1, "clickCount": 2, "modifiers": 0
+        }))
+        .unwrap();
+        assert!(matches!(click, PersonInput::Mouse { action: Press::Down, click_count: 2, .. }));
+        let key: PersonInput = input(&json!({
+            "kind": "key", "type": "up", "key": "a", "code": "KeyA", "keyCode": 65, "modifiers": 4
+        }))
+        .unwrap();
+        assert!(matches!(key, PersonInput::Key { action: Press::Up, text: None, key_code: 65, .. }));
+        assert_eq!(input::<PersonInput>(&json!({ "kind": "nav", "to": "back" })).unwrap(), PersonInput::Nav { to: Go::Back });
+        assert!(input::<PersonInput>(&json!({ "kind": "script", "source": "alert(1)" })).is_err());
     }
 
     #[test]
     fn limits_hold() {
         let read: ReadArgs = input(&json!({ "max_chars": 10_000_000 })).unwrap();
-        assert_eq!(read.driver_options(3)["maxChars"], 100_000);
+        assert_eq!(read.max_chars(), 100_000);
         let wait: WaitArgs = input(&json!({ "for": "text", "timeout_ms": 5 })).unwrap();
         assert_eq!(wait.timeout().as_millis(), 1_000);
         assert_eq!(input::<GoArgs>(&json!({ "to": "sideways" })).unwrap_err().code, "unsupported");

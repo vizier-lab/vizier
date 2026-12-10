@@ -74,7 +74,7 @@ const TOOLS: Declared[] = [
     },
     {
         name: 'read',
-        description: 'Read the current page: its visible text and the elements you can act on, each with a ref. Refs are valid until the next read or navigation.',
+        description: 'Read the current page: its visible text and the elements you can act on, each with a ref, including those inside frames from other sites. Refs are valid until the next read or navigation.',
         input: object({
             text: boolean('Include the visible text. Default true.'),
             max_chars: number('How much text to return. Default 20000, at most 100000.'),
@@ -84,7 +84,7 @@ const TOOLS: Declared[] = [
     },
     {
         name: 'act',
-        description: 'Do one thing on the page: click, type, select, press a key, scroll or hover. Point at it with a ref from browser_read, or with x and y. The result says whether anything changed. Password fields are refused.',
+        description: 'Do one thing on the page: click, type, select, press a key, scroll or hover. It is real mouse and keyboard input, as a person\'s would be. Point at it with a ref from browser_read, or with x and y. The result says whether anything changed. Password fields are refused.',
         input: object(
             {
                 action: choice(['click', 'type', 'select', 'key', 'scroll', 'hover'], 'What to do.'),

@@ -20,8 +20,8 @@ import {
     type TopicOptions,
 } from './common'
 
-// WebView2 serves a custom scheme as `http://<scheme>.localhost`; the other webviews as `<scheme>://localhost`.
-// `convertFileSrc` knows which, so the base is asked for rather than written down.
+// The runtime decides how a custom scheme is served (Chromium: `http://<scheme>.localhost`), and
+// `convertFileSrc` knows it, so the base is asked for rather than written down.
 const assetBase = () => convertFileSrc('', 'vizier-asset').replace(/\/$/, '')
 const appBase = () => convertFileSrc('', 'vizier-app').replace(/\/$/, '')
 const encoder = new TextEncoder()
@@ -42,19 +42,28 @@ async function call<T>(method: string, path: string, bytes: Uint8Array | ArrayBu
 const tauriBrowser: DesktopBrowser = {
     call: (key, tool, args, callId) => invoke('browser_call', { ...key, tool, args, callId }),
     status: (key) => invoke('browser_status', { ...key }),
-    async watch(key, onFrame) {
+    async watch(key, onFrame, size) {
         const frames = new Channel<BrowserFrame>()
         frames.onmessage = onFrame
-        const { watching, watch } = await invoke<{ watching: boolean; watch: number | null }>('browser_watch', { ...key, frames })
+        const { watching, watch } = await invoke<{ watching: boolean; watch: number | null }>('browser_watch', {
+            ...key,
+            frames,
+            width: size?.width,
+            height: size?.height,
+        })
         return {
             watching,
             stop() {
                 frames.onmessage = () => {}
                 if (watch !== null) void invoke('browser_unwatch', { ...key, watch })
             },
+            resize(next) {
+                if (watch !== null) void invoke('browser_watch_size', { ...key, watch, width: next.width, height: next.height })
+            },
         }
     },
     takeOver: async (key) => void (await invoke('browser_take_over', { ...key })),
+    input: (key, input) => invoke('browser_input', { ...key, input }),
     handBack: (key) => invoke('browser_hand_back', { ...key }),
     mute: (key, muted) => invoke('browser_mute', { ...key, muted }),
     close: (key) => invoke('browser_close', { ...key }),

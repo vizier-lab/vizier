@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Trusted input</title>
+<h1>Trusted input</h1>
+<p>Only a real click or real typing changes this page; a script's events are ignored.</p>
+<button id="go">Press me</button>
+<p id="clicked">not clicked</p>
+<label>Echo <input id="field"></label>
+<p id="echo"></p>
+<script>
+  document.getElementById("go").addEventListener("click", (e) => {
+    if (e.isTrusted) document.getElementById("clicked").textContent = "trusted click";
+  });
+  document.getElementById("field").addEventListener("input", (e) => {
+    if (e.isTrusted) document.getElementById("echo").textContent = e.target.value;
+  });
+</script>

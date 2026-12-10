@@ -1,9 +1,11 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { Button } from "../Button/Button";
+import { Modal } from "../Dialog/Dialog";
 import { DotLoader } from "../DotLoader/DotLoader";
 import { IconButton } from "../IconButton/IconButton";
+import { keyInput, modifiers, mouseButton, pagePoint, viewSize, type PageInput } from "./pageInput";
 
 /** `idle`: open, with nothing happening in it. */
 export type BrowserCardState = "working" | "idle" | "waiting" | "driving";
@@ -31,6 +33,14 @@ export type BrowserCardProps = {
   onDecline?: () => void;
   onHandBack?: () => void;
   onClose?: () => void;
+  /** While driving: what the person does on the page, to replay in the browser. */
+  onPageInput?: (input: PageInput) => void;
+  /** While driving: back, forward or reload. */
+  onNavigate?: (to: "back" | "forward" | "reload") => void;
+  /** While driving: start in the larger view. */
+  defaultExpanded?: boolean;
+  /** How large the page is drawn, in device pixels, each time it changes: the picture can be sized to it. */
+  onViewSize?: (size: { width: number; height: number }) => void;
 } & Omit<HTMLAttributes<HTMLDivElement>, "title">;
 
 const STATES: Record<BrowserCardState, { word: string; text: string; dot: string }> = {
@@ -39,6 +49,25 @@ const STATES: Record<BrowserCardState, { word: string; text: string; dot: string
   waiting: { word: "paused", text: "text-faint", dot: "bg-dot-off" },
   driving: { word: "you", text: "text-fg", dot: "bg-ink" },
 };
+
+/** The size `ref` is drawn at, while it is on the page. */
+function useBox(ref: RefObject<HTMLElement | null>, on: boolean): { width: number; height: number } | undefined {
+  const [box, setBox] = useState<{ width: number; height: number }>();
+  useEffect(() => {
+    const element = ref.current;
+    if (!on || !element || typeof ResizeObserver === "undefined") {
+      setBox(undefined);
+      return;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setBox((last) => (last?.width === width && last?.height === height ? last : { width, height }));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, on]);
+  return box;
+}
 
 const percent = (part: number, whole: number) => `${Math.min(100, Math.max(0, (part / whole) * 100))}%`;
 
@@ -55,6 +84,128 @@ function Marker({ frame, target }: Required<Pick<BrowserCardProps, "frame" | "ta
         <path d="M3 2l15 9-6.5 1.5L8 19z" />
       </svg>
     </span>
+  );
+}
+
+/**
+ * The live page as the person drives it: pointer, wheel and keys go to the page, not the app.
+ * `escape` leaves Escape to the surface around it (the larger view closes on it).
+ */
+function DrivenPage({
+  frame,
+  host,
+  onPageInput,
+  escape,
+  autoFocus,
+}: {
+  frame: NonNullable<BrowserCardProps["frame"]>;
+  host: string;
+  onPageInput: (input: PageInput) => void;
+  escape?: boolean;
+  autoFocus?: boolean;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const at = (e: { clientX: number; clientY: number }) =>
+    pagePoint({ x: e.clientX, y: e.clientY }, ref.current!.getBoundingClientRect(), frame);
+  const mouse = (type: "down" | "up" | "move", e: React.PointerEvent) =>
+    onPageInput({
+      kind: "mouse",
+      type,
+      ...at(e),
+      button: type === "move" ? "none" : mouseButton(e.button),
+      buttons: e.buttons,
+      clickCount: type === "move" ? 0 : Math.max(1, e.detail),
+      modifiers: modifiers(e),
+    });
+  // React's wheel listener is passive, and the chat must not scroll under the page.
+  useEffect(() => {
+    const viewport = ref.current;
+    if (!viewport) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      onPageInput({ kind: "wheel", ...at(e), dx: e.deltaX, dy: e.deltaY, modifiers: modifiers(e) });
+    };
+    viewport.addEventListener("wheel", wheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", wheel);
+  });
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus({ preventScroll: true });
+  }, [autoFocus]);
+  const key = (type: "down" | "up", e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || (escape && e.key === "Escape")) return;
+    e.preventDefault();
+    onPageInput(keyInput(e, type));
+  };
+  return (
+    <div
+      ref={ref}
+      tabIndex={0}
+      role="application"
+      aria-label={`The page at ${host}, under your control`}
+      className="relative size-full cursor-default outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      style={{ aspectRatio: `${frame.width} / ${frame.height}` }}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.focus({ preventScroll: true });
+        e.currentTarget.setPointerCapture(e.pointerId);
+        mouse("down", e);
+      }}
+      onPointerUp={(e) => mouse("up", e)}
+      onPointerMove={(e) => mouse("move", e)}
+      onContextMenu={(e) => e.preventDefault()}
+      onKeyDown={(e) => key("down", e)}
+      onKeyUp={(e) => key("up", e)}
+      onCompositionEnd={(e) => e.data && onPageInput({ kind: "text", text: e.data })}
+    >
+      <img src={frame.src} alt="" draggable={false} className="pointer-events-none size-full select-none object-contain object-top" />
+    </div>
+  );
+}
+
+/** The person's controls while they drive: history, the address, the size of the view, hand back. */
+function DriveBar({
+  host,
+  path,
+  expanded,
+  onExpand,
+  onNavigate,
+  onHandBack,
+}: {
+  host: string;
+  path?: string;
+  expanded: boolean;
+  onExpand?: () => void;
+  onNavigate?: BrowserCardProps["onNavigate"];
+  onHandBack?: () => void;
+}) {
+  return (
+    <div className="flex h-36 items-center gap-2 border-t border-border pr-6 pl-4 text-muted">
+      {onNavigate && (
+        <>
+          <IconButton variant="ghost" size="sm" icon="chevron-left" aria-label="Back" onClick={() => onNavigate("back")} />
+          <IconButton variant="ghost" size="sm" icon="chevron-right" aria-label="Forward" onClick={() => onNavigate("forward")} />
+          <IconButton variant="ghost" size="sm" icon="refresh" aria-label="Reload" onClick={() => onNavigate("reload")} />
+        </>
+      )}
+      <span className="ml-6 min-w-0 flex-1 truncate type-mono-sm" title={`${host}${path ?? ""}`}>
+        <span className="text-fg">{host}</span>
+        {path && <span className="text-faint">{path}</span>}
+      </span>
+      {onExpand && (
+        <IconButton
+          variant="ghost"
+          size="sm"
+          icon={expanded ? "minimize" : "maximize"}
+          aria-label={expanded ? "Back to the chat" : "Larger view"}
+          onClick={onExpand}
+        />
+      )}
+      {onHandBack && (
+        <Button variant="primary" size="sm" icon="undo" onClick={onHandBack} className="ml-4">
+          Hand back
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -77,11 +228,32 @@ export function BrowserCard({
   onDecline,
   onHandBack,
   onClose,
+  onPageInput,
+  onNavigate,
+  defaultExpanded = false,
+  onViewSize,
   className,
   ...rest
 }: BrowserCardProps) {
   const mark = STATES[state];
   const waiting = state === "waiting";
+  const driving = state === "driving" && !!frame && !!onPageInput;
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  useEffect(() => {
+    if (state !== "driving") setExpanded(false);
+  }, [state]);
+  const inline = useRef<HTMLDivElement>(null);
+  const larger = useRef<HTMLDivElement>(null);
+  const inlineBox = useBox(inline, !!onViewSize);
+  const largerBox = useBox(larger, !!onViewSize && driving && expanded);
+  const reported = useRef("");
+  useEffect(() => {
+    const size = onViewSize && viewSize([inlineBox, largerBox], typeof window === "undefined" ? 1 : window.devicePixelRatio);
+    const key = size ? `${size.width}x${size.height}` : "";
+    if (!size || key === reported.current) return;
+    reported.current = key;
+    onViewSize!(size);
+  }, [inlineBox, largerBox, onViewSize]);
   return (
     <div
       role="group"
@@ -118,11 +290,24 @@ export function BrowserCard({
           <IconButton variant="ghost" size="sm" icon="close" aria-label="Close the browser" onClick={onClose} />
         )}
       </div>
+      {driving && (
+        <DriveBar
+          host={host}
+          path={path}
+          expanded={false}
+          onExpand={() => setExpanded(true)}
+          onNavigate={onNavigate}
+          onHandBack={onHandBack}
+        />
+      )}
       <div
+        ref={inline}
         className="relative overflow-hidden border-t border-border bg-panel"
         style={{ aspectRatio: frame ? `${frame.width} / ${frame.height}` : "16 / 10" }}
       >
-        {frame ? (
+        {driving && !expanded ? (
+          <DrivenPage frame={frame!} host={host} onPageInput={onPageInput!} autoFocus />
+        ) : frame ? (
           <img src={frame.src} alt={`The page at ${host}`} className="size-full object-contain object-top" />
         ) : (
           <span className="flex size-full items-center justify-center">
@@ -172,9 +357,21 @@ export function BrowserCard({
             </div>
           </div>
         )}
-        {state === "driving" && (
+        {driving && expanded && (
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="absolute inset-0 flex items-center justify-center bg-panel/70 backdrop-blur-[2px]"
+          >
+            <span className="inline-flex h-28 items-center gap-6 rounded-sm border border-border-strong surface-float px-10 type-small text-fg shadow-dialog">
+              <Icon name="minimize" size={13} />
+              In the larger view · bring it back here
+            </span>
+          </button>
+        )}
+        {state === "driving" && !driving && (
           <div className="absolute bottom-10 left-10 flex max-w-[calc(100%-20px)] items-center gap-8 rounded-lg border border-border-strong surface-float py-6 pr-6 pl-12 shadow-dialog">
-            <span className="truncate type-small text-soft">You’re in the browser window</span>
+            <span className="truncate type-small text-soft">You have the browser</span>
             {onHandBack && (
               <Button variant="primary" size="sm" icon="undo" onClick={onHandBack}>
                 Hand back
@@ -183,6 +380,27 @@ export function BrowserCard({
           </div>
         )}
       </div>
+      {driving && (
+        // Escape closes the larger view and the person keeps driving here.
+        <Modal open={expanded} onClose={() => setExpanded(false)} label={`The agent's browser on ${host}`}>
+          <div
+            className="flex flex-col overflow-hidden rounded-lg border border-border-strong bg-surface shadow-dialog"
+            style={{ width: `min(94vw, ${frame!.width}px, calc((92vh - 37px) * ${frame!.width / frame!.height}))` }}
+          >
+            <DriveBar
+              host={host}
+              path={path}
+              expanded
+              onExpand={() => setExpanded(false)}
+              onNavigate={onNavigate}
+              onHandBack={onHandBack}
+            />
+            <div ref={larger} className="border-t border-border bg-panel">
+              <DrivenPage frame={frame!} host={host} onPageInput={onPageInput!} escape autoFocus={expanded} />
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

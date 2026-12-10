@@ -1,0 +1,8 @@
+{
+  "$schema": "https://schema.tauri.app/config/3",
+  "bundle": {
+    "resources": {
+      "onnxruntime.dll": "onnxruntime.dll"
+    }
+  }
+}

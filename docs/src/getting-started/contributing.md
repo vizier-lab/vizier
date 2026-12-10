@@ -31,7 +31,8 @@ Install the system prerequisites once. `just` does not install or check them:
 ```powershell
 # C++ compiler and Windows SDK (Rust's MSVC target needs them); may show an admin prompt
 winget install --id Microsoft.VisualStudio.2022.BuildTools --override "--passive --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-winget install --id Kitware.CMake      # builds whisper.cpp
+winget install --id Kitware.CMake      # builds whisper.cpp and Chromium's wrapper library
+winget install --id Ninja-build.Ninja  # the generator Chromium's wrapper is built with
 winget install --id LLVM.LLVM          # libclang, for bindgen
 [Environment]::SetEnvironmentVariable('LIBCLANG_PATH', 'C:\Program Files\LLVM\bin', 'User')
 winget install --id Rustlang.Rustup    # then: rustup default stable-x86_64-pc-windows-msvc
@@ -39,7 +40,7 @@ winget install --id OpenJS.NodeJS      # Node 22 or newer
 winget install --id Casey.Just
 ```
 
-Open a new terminal afterwards so `PATH` and `LIBCLANG_PATH` are picked up. The WebView2 runtime is part of Windows 11; on Windows 10 install the [Evergreen runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Open a new terminal afterwards so `PATH` and `LIBCLANG_PATH` are picked up. The app brings its own Chromium, so no WebView2 runtime is needed. Build from a *Developer PowerShell for VS 2022*, where Ninja finds the compiler.
 
 ```powershell
 git clone --recurse-submodules https://github.com/vizier-lab/vizier.git

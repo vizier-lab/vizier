@@ -4,7 +4,10 @@
 // every spawn in the engine is started with `CREATE_NO_WINDOW` (`vizier_core::process`).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+// Chromium starts its helper processes from this same binary; they must exit here, before the
+// app starts.
 #[cfg(feature = "shell")]
+#[tauri_runtime_cef::cef_entry_point]
 fn main() {
     vizier_app::shell::run();
 }

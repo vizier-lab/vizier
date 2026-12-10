@@ -131,9 +131,151 @@ pub async fn open_file_path(engine: &Engine, path: &str, filename: &str) -> Resu
     Ok(dest)
 }
 
+/// Pictures of the WebUI in the desktop window, to compare the three platforms' engines
+/// (`scripts/parity-compare.mjs`). Debug builds only.
+#[cfg(debug_assertions)]
+pub mod parity {
+    #[cfg(feature = "shell")]
+    pub use capture::capture;
+
+    /// The screens compared. `{agent}` is the agent the capture is given.
+    pub const ROUTES: [&str; 20] = [
+        "/",
+        "/agents/new",
+        "/{agent}/chat",
+        "/{agent}/memory/",
+        "/{agent}/artifacts",
+        "/{agent}/tasks",
+        "/{agent}/triggers",
+        "/{agent}/skills",
+        "/{agent}/functions",
+        "/{agent}/dream",
+        "/{agent}/usage",
+        "/{agent}/secrets",
+        "/{agent}/config",
+        "/{agent}/integrations/channels",
+        "/{agent}/integrations/mcp",
+        "/settings/profile",
+        "/settings/appearance",
+        "/settings/desktop",
+        "/settings/providers",
+        "/settings/users",
+    ];
+    pub const THEMES: [&str; 2] = ["light", "dark"];
+
+    pub fn platform() -> &'static str {
+        if cfg!(target_os = "macos") {
+            "macos"
+        } else if cfg!(windows) {
+            "windows"
+        } else {
+            "linux"
+        }
+    }
+
+    /// `/chat` → `chat`, and `/` → `home`: a screen's file name, with its theme.
+    pub fn file_name(route: &str, theme: &str) -> String {
+        let name = route.trim_matches('/').replace("{agent}/", "").replace('/', "-");
+        format!("{}-{theme}.png", if name.is_empty() { "home" } else { &name })
+    }
+
+    #[cfg(feature = "shell")]
+    mod capture {
+        use std::{
+            path::{Path, PathBuf},
+            sync::{Arc, OnceLock},
+            time::Duration,
+        };
+
+        use base64::Engine as _;
+        use serde_json::json;
+        use tauri::WebviewWindow;
+        use tauri_runtime_cef::{DevToolsProtocol, WebviewCefExt, allocate_devtools_message_id};
+
+        use super::{ROUTES, THEMES, file_name, platform};
+        use crate::browser::cdp::Cdp;
+
+        /// Long enough for a screen's first data to come in and its entrance to finish.
+        const SETTLE: Duration = Duration::from_millis(2500);
+
+        /// The window's own session; the window has one observer, so it is made once.
+        fn session(window: &WebviewWindow) -> Result<Arc<Cdp>, String> {
+            static SESSION: OnceLock<Arc<Cdp>> = OnceLock::new();
+            if let Some(cdp) = SESSION.get() {
+                return Ok(cdp.clone());
+            }
+            let wire = window.clone();
+            let cdp = Cdp::new(
+                Arc::new(move |bytes: Vec<u8>| wire.send_dev_tools_message(&bytes).map_err(|e| e.to_string())),
+                Arc::new(|| allocate_devtools_message_id().ok()),
+            );
+            let observed = cdp.clone();
+            window
+                .on_dev_tools_protocol(move |protocol| {
+                    if let DevToolsProtocol::Message(raw) = protocol {
+                        observed.deliver(&raw);
+                    }
+                })
+                .map_err(|e| e.to_string())?;
+            Ok(SESSION.get_or_init(|| cdp).clone())
+        }
+
+        async fn eval(cdp: &Cdp, expression: &str) -> Result<serde_json::Value, String> {
+            let answer = cdp
+                .call("Runtime.evaluate", json!({ "expression": expression, "returnByValue": true }), None)
+                .await
+                .map_err(|e| e.message)?;
+            Ok(answer["result"]["value"].clone())
+        }
+
+        /// Walk [`ROUTES`] in both themes and save a PNG of each to `<workspace>/.runtime/parity/<platform>/`.
+        /// The person's theme is put back afterwards. Returns the folder.
+        pub async fn capture(window: &WebviewWindow, workspace: &Path, agent: &str) -> Result<PathBuf, String> {
+            let dir = workspace.join(".runtime").join("parity").join(platform());
+            tokio::fs::create_dir_all(&dir).await.map_err(|e| e.to_string())?;
+            let cdp = session(window)?;
+            let origin = eval(&cdp, "location.origin").await?;
+            let origin = origin.as_str().ok_or("the window has no origin")?.to_string();
+            let kept = eval(&cdp, "localStorage.getItem('vizier.theme')").await?;
+            for theme in THEMES {
+                eval(&cdp, &format!("localStorage.setItem('vizier.theme', '{theme}')")).await?;
+                for route in ROUTES {
+                    let url = format!("{origin}{}", route.replace("{agent}", agent));
+                    cdp.call("Page.navigate", json!({ "url": url }), None).await.map_err(|e| e.message)?;
+                    tokio::time::sleep(SETTLE).await;
+                    let shot = cdp
+                        .call("Page.captureScreenshot", json!({ "format": "png" }), None)
+                        .await
+                        .map_err(|e| e.message)?;
+                    let png = base64::engine::general_purpose::STANDARD
+                        .decode(shot["data"].as_str().unwrap_or_default())
+                        .map_err(|e| e.to_string())?;
+                    tokio::fs::write(dir.join(file_name(route, theme)), png).await.map_err(|e| e.to_string())?;
+                }
+            }
+            let restore = match kept.as_str() {
+                Some(mode) => format!("localStorage.setItem('vizier.theme', {})", json!(mode)),
+                None => "localStorage.removeItem('vizier.theme')".to_string(),
+            };
+            eval(&cdp, &restore).await?;
+            cdp.call("Page.navigate", json!({ "url": format!("{origin}/") }), None).await.map_err(|e| e.message)?;
+            Ok(dir)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn each_parity_screen_has_its_own_file() {
+        let names: std::collections::BTreeSet<_> =
+            parity::ROUTES.iter().flat_map(|r| parity::THEMES.map(|t| parity::file_name(r, t))).collect();
+        assert_eq!(names.len(), parity::ROUTES.len() * parity::THEMES.len());
+        assert!(names.contains("home-dark.png") && names.contains("integrations-mcp-light.png"));
+    }
 
     #[test]
     fn file_paths_get_the_api_prefix_once() {

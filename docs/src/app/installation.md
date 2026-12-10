@@ -10,12 +10,13 @@ Every [GitHub release](https://github.com/vizier-lab/vizier/releases/latest) car
 
 | Platform | File |
 |---|---|
-| macOS 11+ (Apple Silicon and Intel) | `Vizier_<version>_universal.dmg` |
+| macOS 12+ Apple silicon | `Vizier_<version>_aarch64.dmg` |
+| macOS 12+ Intel | `Vizier_<version>_x64.dmg` |
 | Linux x86_64 | `Vizier_<version>_amd64.AppImage` |
 | Linux arm64 | `Vizier_<version>_aarch64.AppImage` |
 | Windows 10/11 x64 | `Vizier_<version>_x64-setup.exe` |
 
-**Windows.** Run the installer. It installs for your user without asking for administrator rights, adds a Start menu entry, and installs the WebView2 runtime if your PC lacks it (Windows 11 has it). The installer is not code-signed yet, so SmartScreen may warn: choose **More info**, then **Run anyway**. Windows on ARM runs the x64 build under emulation. Uninstalling removes the app but keeps your workspace. To build it yourself, see [Building from Source](../getting-started/contributing.md#developing-the-desktop-app-on-windows).
+**Windows.** Run the installer. It installs for your user without asking for administrator rights, and adds a Start menu entry. The app brings its own browser engine (Chromium), so nothing else is installed. The installer is not code-signed yet, so SmartScreen may warn: choose **More info**, then **Run anyway**. Windows on ARM runs the x64 build under emulation. Uninstalling removes the app but keeps your workspace. To build it yourself, see [Building from Source](../getting-started/contributing.md#developing-the-desktop-app-on-windows).
 
 **macOS.** The build is not signed or notarized yet. Open the `.dmg`, drag Vizier to Applications and open it once. macOS will refuse; open **System Settings → Privacy & Security** and choose **Open Anyway** next to the Vizier message. This is only needed the first time.
 
@@ -26,7 +27,7 @@ chmod +x Vizier_<version>_amd64.AppImage
 ./Vizier_<version>_amd64.AppImage
 ```
 
-The AppImage needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
+The AppImage needs glibc 2.39 and GTK 4.14 or newer (Ubuntu 24.04, Debian 13, Fedora 40 and later).
 
 ## First run
 
@@ -55,3 +56,13 @@ When the window is hidden or unfocused, notifications arrive as operating system
 ## Updates
 
 The app checks for a new release when it starts (switch this off in **Settings → Desktop**, or use **Check for updates** at any time). When one is available, choose **Install and restart**. Only stable releases are offered.
+
+### Updating to the Chromium engine
+
+From this release on, the app brings its own browser engine, Chromium, on every platform, instead of the one the system provides. Updating keeps your workspace, agents, conversations and files. A few things change once:
+
+- **The download is larger**, because the engine comes with the app.
+- **Linux needs Ubuntu 24.04, Debian 13, Fedora 40 or later**: the engine needs GTK 4.14.
+- **macOS has two downloads**, one for Apple silicon and one for Intel, and needs macOS 12 or later. The updater picks the right one.
+- **Agents sign in to sites again.** Sign-ins kept by the old engine are removed when the app first starts; an agent asks you when a site needs one.
+- **On Windows the agent's browser runs without Chromium's sandbox**, and on Linux it does when the system does not allow it (Ubuntu 23.10 and later restrict it unless an AppArmor profile allows the app).

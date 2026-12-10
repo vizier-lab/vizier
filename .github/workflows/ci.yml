@@ -711,7 +711,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        os: [ubuntu-24.04, macos-latest, windows-latest]
     steps:
       - name: Allow long paths
         if: runner.os == 'Windows'
@@ -745,11 +745,45 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: echo "LIBCLANG_PATH=C:\Program Files\LLVM\bin" >> "$GITHUB_ENV"
+      # Chromium's binary distribution is a large download; the CLI keeps it here.
+      - name: Read the CEF version
+        shell: bash
+        run: echo "CEF_VERSION=$(grep -A1 '^name = "cef"$' app/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/tauri-cef
+            ~/Library/Caches/tauri-cef
+            ~\AppData\Local\tauri-cef
+          key: tauri-cef-${{ runner.os }}-${{ env.CEF_VERSION }}
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf             pkg-config libssl-dev python3-dev libclang-dev clang perl make
+          sudo apt-get install -y libgtk-3-dev libgtk-4-dev patchelf pkg-config libssl-dev python3-dev \
+            libclang-dev clang perl make cmake ninja-build \
+            libnss3-dev libatk-bridge2.0-dev libxkbcommon-dev libgbm-dev libasound2-dev
+      # CEF's wrapper library is built with CMake and Ninja.
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install cmake ninja
+      - name: Install Ninja
+        if: runner.os == 'Windows'
+        run: if (-not (Get-Command ninja -ErrorAction SilentlyContinue)) { choco install ninja -y }
+      # Ninja finds the compiler only in a developer prompt's environment.
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+      # Git Bash puts its own `link` ahead of MSVC's on PATH, and with a developer environment
+      # rustc takes whichever `link.exe` comes first; name MSVC's for the bash steps below.
+      - name: Use MSVC's linker
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '"CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=$((Get-Command link.exe).Source)" >> $env:GITHUB_ENV'
+      - name: Fetch onnxruntime
+        # The Windows app loads it at run time and bundles it beside the executable.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/onnxruntime-dll.ps1
       - name: Build the WebUI
         shell: bash
         run: |

@@ -346,7 +346,7 @@ install-app:
   case "$(uname -s)" in
     Linux)
       if command -v apt-get >/dev/null 2>&1; then
-        pkgs="libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf libssl-dev libxdo-dev build-essential curl wget file"
+        pkgs="libgtk-3-dev libgtk-4-dev librsvg2-dev patchelf libssl-dev build-essential cmake ninja-build curl wget file libnss3-dev libatk-bridge2.0-dev libxkbcommon-dev libgbm-dev libasound2-dev"
         missing=""
         for p in $pkgs; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
         if [ -n "$missing" ]; then
@@ -355,23 +355,27 @@ install-app:
           sudo apt-get install -y $missing
         fi
       else
-        echo "no apt-get here: install webkit2gtk-4.1, gtk3, libayatana-appindicator3, librsvg2 and patchelf with your package manager"
+        echo "no apt-get here: install gtk3, gtk4, librsvg2, patchelf, cmake, ninja, nss, atk-bridge, xkbcommon, gbm and alsa with your package manager"
       fi
       ;;
     Darwin)
       xcode-select -p >/dev/null 2>&1 || xcode-select --install || true
+      # CEF's wrapper library is built with CMake and Ninja.
+      for tool in cmake ninja; do command -v "$tool" >/dev/null 2>&1 || brew install "$tool"; done
       ;;
   esac
-  command -v cargo-tauri >/dev/null 2>&1 || cargo install tauri-cli --version '^2' --locked
+  # Tauri 3's CLI bundles Chromium (CEF) and its helpers; the app starts only from that bundle.
+  [ "$(cargo tauri --version 2>/dev/null)" = "tauri-cli 3.0.0-alpha.6" ] || cargo install tauri-cli --version '=3.0.0-alpha.6' --locked
   (cd app && cargo fetch)
   echo -e "\n\e[1;32mDone\e[0m"
 
-# Windows: the app's project dependencies only. The system prerequisites (MSVC Build Tools, CMake, LLVM,
-# WebView2) are installed by hand, see the README.
+# Windows: the app's project dependencies only. The system prerequisites (MSVC Build Tools, CMake,
+# Ninja, LLVM) are installed by hand, see the README.
 [windows]
 install-app:
-  if (-not (Get-Command cargo-tauri -ErrorAction SilentlyContinue)) { cargo install tauri-cli --version '^2' --locked }
+  if ((cargo tauri --version 2>$null) -ne "tauri-cli 3.0.0-alpha.6") { cargo install tauri-cli --version '=3.0.0-alpha.6' --locked }
   cd app; cargo fetch
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/onnxruntime-dll.ps1
   cd design; npm ci
   cd webui; npm ci
 
@@ -391,12 +395,13 @@ app-test:
 # no file watcher, so nothing restarts under you. Start it with `just app-run`.
 app-debug:
   npm --prefix webui run build
-  cd app; cargo tauri build --debug --no-bundle
+  cd app; cargo tauri build --debug {{ if os() == "macos" { "--bundles app" } else { "--no-bundle" } }}
 
 # Run the binary `just app-debug` produced. Run `just app-debug` again to see new code.
+# On macOS Chromium loads only from inside the .app bundle.
 [unix]
 app-run:
-  app/target/debug/vizier-app
+  {{ if os() == "macos" { "app/target/debug/bundle/macos/Vizier.app/Contents/MacOS/vizier-app" } else { "app/target/debug/vizier-app" } }}
 
 [windows]
 app-run:

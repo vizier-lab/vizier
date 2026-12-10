@@ -1,19 +1,15 @@
-//! The person takes the browser over in its own window, and hands it back.
+//! The person takes the browser over in the card, and hands it back. The browser's windows stay
+//! hidden throughout: the card shows the page and replays the person's input on it.
 
 use std::time::Instant;
 
 use serde_json::{Value, json};
-use tauri::{Manager, WebviewWindow};
+use tauri::Manager;
 
-use super::{Hold, Key, manager::BrowserManager, page, tools};
-
-fn put_away(window: &WebviewWindow) {
-    let _ = window.hide();
-    let _ = window.set_skip_taskbar(true);
-}
+use super::{Hold, Key, manager::BrowserManager, tools};
 
 pub fn take_over(manager: &BrowserManager, key: &Key) -> Result<(), tools::Fail> {
-    let (window, _) = manager.current_window(key).ok_or_else(tools::Fail::no_browser)?;
+    manager.current_window(key).ok_or_else(tools::Fail::no_browser)?;
     {
         let mut registry = manager.registry();
         registry.touch(key, Instant::now());
@@ -22,42 +18,27 @@ pub fn take_over(manager: &BrowserManager, key: &Key) -> Result<(), tools::Fail>
         }
     }
     manager.apply_sound(key);
-    let failed = |e: tauri::Error| tools::Fail::new("unsupported", e.to_string());
-    window.set_skip_taskbar(false).map_err(failed)?;
-    window.show().map_err(failed)?;
-    window.unminimize().map_err(failed)?;
-    window.set_focus().map_err(failed)
+    Ok(())
 }
 
-/// Hide the browser's windows and give it back to the agent.
+/// Give the browser back to the agent.
 fn release(manager: &BrowserManager, key: &Key) {
-    let tabs = {
+    {
         let mut registry = manager.registry();
         registry.touch(key, Instant::now());
         match registry.get_mut(key) {
-            Some(browser) => {
-                browser.hold = Hold::None;
-                browser.tabs.clone()
-            }
+            Some(browser) => browser.hold = Hold::None,
             None => return,
         }
-    };
-    manager.apply_sound(key);
-    for tab in tabs {
-        if let Some(window) = manager.app.get_webview_window(&tab.label) {
-            put_away(&window);
-        }
     }
+    manager.apply_sound(key);
 }
 
 /// `{ page }` as the person left it. Also how a request to take over is declined.
 pub async fn hand_back(manager: &BrowserManager, key: &Key) -> Value {
     release(manager, key);
-    let page = match manager.current_window(key) {
-        Some((window, tab)) => page::state(&window, &manager.driver)
-            .await
-            .ok()
-            .map(|page| tools::page_json(&page, &tab)),
+    let page = match manager.current(key) {
+        Some((_, page, tab)) => page.state().await.ok().map(|state| tools::page_json(&state, &tab)),
         None => None,
     };
     json!({ "page": page })

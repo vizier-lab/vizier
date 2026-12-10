@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, webview::NewWindowResponse};
 
 use super::{
-    Browser, Hold, Key, Registry, Tab, downloads, guard, live::Watchers, page, picture, sound,
+    Browser, Hold, Key, Registry, Tab, downloads, guard, input, live::Watchers, page, sound,
     tools::{self, Blob, Done, Fail, Go, PageState, TabsAction, WaitFor},
 };
 use crate::{desktop::safe_filename, engine::Engine};
@@ -33,7 +33,8 @@ pub struct BrowserManager {
     turns: Mutex<HashMap<Key, Arc<tokio::sync::Mutex<()>>>>,
     pub watchers: Watchers,
     pub(super) staging: downloads::Staging,
-    pub driver: String,
+    /// Each window's connection to its page, by window label.
+    pages: Mutex<HashMap<String, Arc<page::Tab>>>,
 }
 
 impl BrowserManager {
@@ -45,7 +46,7 @@ impl BrowserManager {
             turns: Default::default(),
             watchers: Default::default(),
             staging: Default::default(),
-            driver: page::driver_name(),
+            pages: Default::default(),
         })
     }
 
@@ -57,8 +58,37 @@ impl BrowserManager {
         self.engine.settings().workspace.join(".runtime")
     }
 
+    /// Chromium's own folder. It makes a profile only directly inside it, so each agent's
+    /// sign-ins are a folder there, named for the workspace and the agent.
     fn profiles_dir(&self) -> PathBuf {
-        self.runtime_dir().join("browser")
+        match self.app.path().app_cache_dir() {
+            Ok(cache) => cache.join("cef"),
+            Err(e) => {
+                tracing::warn!("no cache folder for the browser's sign-ins: {e}");
+                self.runtime_dir().join("browser")
+            }
+        }
+    }
+
+    /// Where the WebKit build kept each agent's data store on macOS. Nowhere else had one.
+    fn webkit_stores(&self) -> Option<PathBuf> {
+        if !cfg!(target_os = "macos") {
+            return None;
+        }
+        let identifier = &self.app.config().identifier;
+        dirs::home_dir().map(|home| home.join("Library/WebKit").join(identifier).join("WebsiteDataStore"))
+    }
+
+    /// A short stable name for this workspace, so two workspaces' agents never share sign-ins.
+    fn workspace_key(&self) -> String {
+        let workspace = &self.engine.settings().workspace;
+        let canonical = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.clone());
+        let digest = ring::digest::digest(&ring::digest::SHA256, canonical.to_string_lossy().as_bytes());
+        digest.as_ref()[..6].iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    fn profile_dir(&self, agent_id: &str) -> PathBuf {
+        self.profiles_dir().join(profile_name(&self.workspace_key(), agent_id))
     }
 
     pub(super) fn downloads_dir(&self, key: &Key) -> PathBuf {
@@ -89,21 +119,27 @@ impl BrowserManager {
 
     async fn sweep_profiles(&self) {
         let Some(agents) = self.engine.agent_ids().await else { return };
+        let workspace = self.engine.settings().workspace;
+        let webkit_stores = self.webkit_stores();
+        crate::old_signins::remove(&workspace, &agents, webkit_stores.as_deref());
         // The addon can be removed from web access or by the agent itself, where no window
         // forgets its sign-ins.
         let Some(with_browser) = self.engine.browser_agent_ids().await else { return };
         for agent in agents.iter().filter(|id| !with_browser.contains(id)) {
-            if self.profiles_dir().join(safe_filename(agent)).exists()
+            if self.profile_dir(agent).exists()
                 && let Err(e) = self.forget_signins(agent).await
             {
                 tracing::warn!("could not remove the sign-ins of an agent without a browser: {}", e.message);
             }
         }
         let kept: Vec<String> = agents.iter().map(|id| safe_filename(id)).collect();
+        let workspace = self.workspace_key();
         let Ok(entries) = std::fs::read_dir(self.profiles_dir()) else { return };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().to_string();
-            if !kept.contains(&name)
+            // Chromium's own folders and other workspaces' agents are left alone.
+            let Some(agent) = profile_agent(&name, &workspace) else { continue };
+            if !kept.iter().any(|kept| kept == agent)
                 && let Err(e) = std::fs::remove_dir_all(entry.path())
             {
                 tracing::warn!("could not remove the browser profile of a deleted agent: {e}");
@@ -123,6 +159,25 @@ impl BrowserManager {
                 }
                 None
             }
+        }
+    }
+
+    /// The conversation's current tab: its window, its page connection and its id.
+    pub fn current(&self, key: &Key) -> Option<(WebviewWindow, Arc<page::Tab>, String)> {
+        let label = self.registry().get(key).map(|browser| browser.current().label.clone())?;
+        let (window, id) = self.current_window(key)?;
+        let page = self.page(&label)?;
+        Some((window, page, id))
+    }
+
+    fn page(&self, label: &str) -> Option<Arc<page::Tab>> {
+        self.pages.lock().unwrap_or_else(|e| e.into_inner()).get(label).cloned()
+    }
+
+    /// Forget a window's page connection; calls still waiting on it fail.
+    fn drop_page(&self, label: &str) {
+        if let Some(page) = self.pages.lock().unwrap_or_else(|e| e.into_inner()).remove(label) {
+            page.close();
         }
     }
 
@@ -160,6 +215,9 @@ impl BrowserManager {
         for window in self.windows(&browser.tabs) {
             let _ = window.destroy();
         }
+        for tab in &browser.tabs {
+            self.drop_page(&tab.label);
+        }
         self.staging.forget(&browser.tabs);
         let _ = std::fs::remove_dir_all(self.downloads_dir(key));
         self.watchers.closed(key);
@@ -186,12 +244,8 @@ impl BrowserManager {
         for key in &keys {
             self.close(key);
         }
-        #[cfg(target_os = "macos")]
-        if let Err(e) = self.app.remove_data_store(data_store(agent_id)).await {
-            tracing::warn!("could not remove the agent's browser data store: {e}");
-        }
-        let profile = self.profiles_dir().join(safe_filename(agent_id));
-        // The webview's process holds the folder for a moment after its last window closes.
+        let profile = self.profile_dir(agent_id);
+        // The browser holds the folder for a moment after its last window closes.
         let mut attempts = 0;
         loop {
             match tokio::fs::remove_dir_all(&profile).await {
@@ -208,39 +262,57 @@ impl BrowserManager {
         }
     }
 
-    fn build(self: &Arc<Self>, key: &Key, label: &str, url: Url) -> Result<WebviewWindow, Fail> {
+    /// Make a tab's window and load `url` in it. The window starts blank so the page connection
+    /// is in place before anything of the page runs.
+    async fn build(self: &Arc<Self>, key: &Key, label: &str, url: Url) -> Result<WebviewWindow, Fail> {
         let new_tabs = Arc::downgrade(self);
         let tab_key = key.clone();
-        let builder = WebviewWindowBuilder::new(&self.app, label, WebviewUrl::External(url))
+        let blank = Url::parse("about:blank").map_err(|e| Fail::new("unsupported", e.to_string()))?;
+        let window = WebviewWindowBuilder::new(&self.app, label, WebviewUrl::External(blank))
             .title("Vizier browser")
             .inner_size(1000.0, 640.0)
             .visible(false)
             .focused(false)
             .skip_taskbar(true)
             .disable_drag_drop_handler()
-            .data_directory(self.profiles_dir().join(safe_filename(&key.agent_id)))
-            .initialization_script(page::driver_script(&self.driver))
+            .data_directory(self.profile_dir(&key.agent_id))
             .on_navigation(guard::may_navigate)
             .on_new_window(move |url, _features| {
                 if let Some(manager) = new_tabs.upgrade() {
                     let key = tab_key.clone();
                     // Building a window inside the webview's own callback would deadlock it.
-                    tauri::async_runtime::spawn(async move { manager.page_opened_tab(&key, url) });
+                    tauri::async_runtime::spawn(manager.page_opened_tab(key, url));
                 }
                 NewWindowResponse::Deny
             })
-            .on_download(downloads::handler(Arc::downgrade(self), key.clone()));
-        #[cfg(target_os = "macos")]
-        let builder = builder.data_store_identifier(data_store(&key.agent_id));
-        builder.build().map_err(|e| Fail::new("unsupported", format!("no browser window: {e}")))
+            .on_download(downloads::handler(Arc::downgrade(self), key.clone()))
+            .build()
+            .map_err(|e| Fail::new("unsupported", format!("no browser window: {e}")))?;
+        sound::keep_shown(&window);
+        let connected = async {
+            let page = page::Tab::attach(&window).await?;
+            self.pages.lock().unwrap_or_else(|e| e.into_inner()).insert(label.to_string(), page.clone());
+            page.navigate(url.as_str()).await
+        };
+        if let Err(e) = connected.await {
+            self.drop_page(label);
+            let _ = window.destroy();
+            return Err(e);
+        }
+        Ok(window)
     }
 
     /// A link or script of the page asked for a new window: it becomes a tab.
-    fn page_opened_tab(self: &Arc<Self>, key: &Key, url: Url) {
+    ///
+    /// Boxed: it builds a window whose own new windows come back here.
+    fn page_opened_tab(self: Arc<Self>, key: Key, url: Url) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send>> {
+        Box::pin(async move { self.open_page_tab(&key, url).await })
+    }
+
+    async fn open_page_tab(self: &Arc<Self>, key: &Key, url: Url) {
         if !guard::may_navigate(&url) {
             return;
         }
-        let previous = self.current_window(key).map(|(window, _)| window);
         let added = self.registry().add_tab(key);
         let tab = match added {
             Ok(tab) => tab,
@@ -249,20 +321,10 @@ impl BrowserManager {
                 return;
             }
         };
-        match self.build(key, &tab.label, url) {
+        match self.build(key, &tab.label, url).await {
+            // The card follows the new tab, whoever has the browser.
             Ok(window) => {
-                if !self.keep(key, &window) {
-                    return;
-                }
-                let driving = self.registry().get(key).is_some_and(|browser| browser.hold == Hold::Driving);
-                if driving {
-                    let _ = window.set_skip_taskbar(false);
-                    let _ = window.show();
-                    let _ = window.set_focus();
-                    if let Some(previous) = previous {
-                        let _ = previous.hide();
-                    }
-                }
+                self.keep(key, &window);
             }
             Err(e) => {
                 tracing::warn!("could not open a page's new window: {e}");
@@ -281,10 +343,10 @@ impl BrowserManager {
 
     /// `{ open, state, page, tabs, muted }` of the conversation's browser.
     pub async fn status(&self, key: &Key) -> Value {
-        let Some((window, tab)) = self.current_window(key) else {
+        let Some((_, page, tab)) = self.current(key) else {
             return json!({ "open": false });
         };
-        let page = page::state(&window, &self.driver).await.ok().map(|page| tools::page_json(&page, &tab));
+        let page = page.state().await.ok().map(|page| tools::page_json(&page, &tab));
         match self.registry().get(key) {
             Some(browser) => json!({
                 "open": true,
@@ -346,18 +408,18 @@ impl BrowserManager {
         }
     }
 
-    fn window(&self, key: &Key) -> Result<(WebviewWindow, String), Fail> {
-        self.current_window(key).ok_or_else(Fail::no_browser)
+    fn window(&self, key: &Key) -> Result<(Arc<page::Tab>, String), Fail> {
+        self.current(key).map(|(_, page, tab)| (page, tab)).ok_or_else(Fail::no_browser)
     }
 
     /// Keep a picture of the page on the result. A page that cannot be drawn still has its text,
     /// so a failure here is not the call's.
-    async fn keep_picture(&self, window: &WebviewWindow, done: &mut Done) {
-        match picture::take(window, picture::Format::Png).await {
+    async fn keep_picture(&self, page: &page::Tab, done: &mut Done) {
+        match page.picture("png").await {
             Ok(picture) => {
                 let name = tools::picture_name();
                 done.result["picture"] = json!(name);
-                done.blobs.push(blob(name, picture, false));
+                done.blobs.push(blob(name, &picture, false));
             }
             Err(e) => tracing::warn!("{e}"),
         }
@@ -366,7 +428,7 @@ impl BrowserManager {
     async fn open(self: &Arc<Self>, key: &Key, args: tools::OpenArgs) -> Result<Done, Fail> {
         let url = tools::address(&args.url)?;
         let unreachable = || Fail::new("unreachable", format!("{url} could not be loaded"));
-        let (window, tab, new_tab, before) = match self.current_window(key) {
+        let (page, tab, new_tab, before) = match self.current(key) {
             None => {
                 let (label, evicted) = {
                     let mut registry = self.registry();
@@ -377,76 +439,78 @@ impl BrowserManager {
                 if let Some((other, browser)) = evicted {
                     self.destroy(&other, &browser);
                 }
-                let window = self.build(key, &label, url.clone()).inspect_err(|_| self.close(key))?;
+                let window = self.build(key, &label, url.clone()).await.inspect_err(|_| self.close(key))?;
                 if !self.keep(key, &window) {
                     return Err(Fail::no_browser());
                 }
-                (window, "t1".to_string(), None, None)
+                (self.page(&label).ok_or_else(Fail::no_browser)?, "t1".to_string(), None, None)
             }
             Some(_) if args.new_tab => {
                 let tab = self.registry().add_tab(key)?;
-                let window = self.build(key, &tab.label, url.clone()).inspect_err(|_| {
+                let window = self.build(key, &tab.label, url.clone()).await.inspect_err(|_| {
                     let _ = self.registry().close_tab(key, &tab.id);
                 })?;
                 if !self.keep(key, &window) {
                     return Err(Fail::no_browser());
                 }
-                (window, tab.id.clone(), Some(tab.id), None)
+                (self.page(&tab.label).ok_or_else(Fail::no_browser)?, tab.id.clone(), Some(tab.id), None)
             }
-            Some((window, tab)) => {
-                let before = page::state(&window, &self.driver).await.ok().map(|page| page.doc);
-                window.navigate(url.clone()).map_err(|e| Fail::new("unreachable", e.to_string()))?;
-                (window, tab, None, before)
+            Some((_, page, tab)) => {
+                let before = page.state().await.ok().map(|state| state.doc);
+                page.navigate(url.as_str()).await?;
+                (page, tab, None, before)
             }
         };
-        let page = page::loaded(&window, &self.driver, before.as_deref(), SAME_DOCUMENT)
-            .await
-            .ok_or_else(unreachable)?;
-        if page.failed_to_load() {
+        let state = page.loaded(before.as_deref(), SAME_DOCUMENT).await.ok_or_else(unreachable)?;
+        if state.failed_to_load() {
             return Err(unreachable());
         }
         let mut done = Done {
-            result: tools::report(tools::page_json(&page, &tab), true, true, new_tab.as_deref()),
+            result: tools::report(tools::page_json(&state, &tab), true, true, new_tab.as_deref()),
             blobs: vec![],
         };
-        self.keep_picture(&window, &mut done).await;
+        self.keep_picture(&page, &mut done).await;
         Ok(done)
     }
 
     async fn go(&self, key: &Key, args: tools::GoArgs) -> Result<Done, Fail> {
-        let (window, tab) = self.window(key)?;
-        let before = page::state(&window, &self.driver).await?;
+        let (page, tab) = self.window(key)?;
+        let before = page.state().await?;
         let moved = match args.to {
-            Go::Back => window.eval("history.back()"),
-            Go::Forward => window.eval("history.forward()"),
-            Go::Reload => window.reload(),
+            Go::Back => page.step(-1).await?,
+            Go::Forward => page.step(1).await?,
+            Go::Reload => page.reload().await.map(|()| true)?,
         };
-        moved.map_err(|e| Fail::new("unsupported", e.to_string()))?;
-        let page = page::loaded(&window, &self.driver, Some(&before.doc), SAME_DOCUMENT)
-            .await
-            .ok_or_else(|| Fail::new("unreachable", "the page did not load"))?;
-        if page.failed_to_load() {
+        let state = if moved {
+            page.loaded(Some(&before.doc), SAME_DOCUMENT)
+                .await
+                .ok_or_else(|| Fail::new("unreachable", "the page did not load"))?
+        } else {
+            before.clone()
+        };
+        if state.failed_to_load() {
             return Err(Fail::new("unreachable", "the page could not be loaded"));
         }
-        let navigated = page.doc != before.doc || page.url != before.url;
+        let navigated = state.doc != before.doc || state.url != before.url;
         let mut done = Done {
-            result: tools::report(tools::page_json(&page, &tab), navigated, navigated, None),
+            result: tools::report(tools::page_json(&state, &tab), navigated, navigated, None),
             blobs: vec![],
         };
-        self.keep_picture(&window, &mut done).await;
+        self.keep_picture(&page, &mut done).await;
         Ok(done)
     }
 
     async fn read(&self, key: &Key, args: tools::ReadArgs) -> Result<Done, Fail> {
-        let (window, tab) = self.window(key)?;
+        let (page, tab) = self.window(key)?;
         let from = self.registry().get(key).map(|browser| browser.next_ref).ok_or_else(Fail::no_browser)?;
-        let mut snapshot: Value =
-            page::call(&window, &self.driver, "snapshot", Some(&args.driver_options(from))).await?;
+        let mut snapshot = page
+            .read(from, args.within.as_deref(), args.text.unwrap_or(true), args.max_chars())
+            .await?;
         if let (Some(next), Some(browser)) = (snapshot["next"].as_u64(), self.registry().get_mut(key)) {
             browser.next_ref = next;
         }
-        let page = page::state(&window, &self.driver).await?;
-        let mut result = tools::report(tools::page_json(&page, &tab), false, false, None);
+        let state = page.state().await?;
+        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
         for field in ["page_content", "elements", "truncated"] {
             if let Some(value) = snapshot.get_mut(field) {
                 result[field] = value.take();
@@ -456,28 +520,28 @@ impl BrowserManager {
     }
 
     async fn act(&self, key: &Key, args: &Value, call_id: &str) -> Result<Done, Fail> {
-        let (window, tab) = self.window(key)?;
+        let (page, tab) = self.window(key)?;
         let action = args
             .get("action")
             .and_then(Value::as_str)
             .ok_or_else(|| Fail::new("unsupported", "bad input: act needs an action"))?;
-        let before = page::state(&window, &self.driver).await?;
-        let acted: Value = page::call(&window, &self.driver, "act", Some(args)).await?;
+        let before = page.state().await?;
+        let acted = input::act(&page, args).await?;
         self.watchers.action(key, call_id, action, &acted["target"]);
 
-        let settled = page::settle(&window, &self.driver, ACT_SETTLE).await.0;
+        let settled = page.settle(ACT_SETTLE).await.0;
         // A tab the action opened may still be on its way.
         let waiting = tokio::time::Instant::now();
         while self.registry().get(key).is_some_and(Browser::is_building) && waiting.elapsed() < ACT_SETTLE {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
         // The action may have opened a new tab, or moved this one to another document.
-        let (window, now_tab) = self.window(key)?;
+        let (page, now_tab) = self.window(key)?;
         let new_tab = (now_tab != tab).then(|| now_tab.clone());
         let after = if new_tab.is_some() {
-            page::loaded(&window, &self.driver, None, SAME_DOCUMENT).await
-        } else if settled.as_ref().is_none_or(|page| page.doc != before.doc && page.ready != "complete") {
-            page::loaded(&window, &self.driver, Some(&before.doc), Duration::ZERO).await
+            page.loaded(None, SAME_DOCUMENT).await
+        } else if settled.as_ref().is_none_or(|state| state.doc != before.doc && state.ready != "complete") {
+            page.loaded(Some(&before.doc), Duration::ZERO).await
         } else {
             settled
         };
@@ -495,29 +559,22 @@ impl BrowserManager {
             blobs: vec![],
         };
         if navigated {
-            self.keep_picture(&window, &mut done).await;
+            self.keep_picture(&page, &mut done).await;
         }
         Ok(done)
     }
 
     async fn wait(&self, key: &Key, args: tools::WaitArgs) -> Result<Done, Fail> {
-        let (window, tab) = self.window(key)?;
+        let (page, tab) = self.window(key)?;
         let limit = args.timeout();
         let start = tokio::time::Instant::now();
         let timed_out = || Fail::new("timeout", format!("still waiting after {} ms", limit.as_millis()));
         let wanted = match args.wanted {
-            WaitFor::Element | WaitFor::Text => {
-                let value = args
-                    .value
-                    .as_deref()
-                    .ok_or_else(|| Fail::new("unsupported", "bad input: this wait needs a value"))?;
-                Some(if args.wanted == WaitFor::Text {
-                    json!({ "text": value })
-                } else {
-                    json!({ "element": value })
-                })
-            }
-            _ => None,
+            WaitFor::Element | WaitFor::Text => args
+                .value
+                .as_deref()
+                .ok_or_else(|| Fail::new("unsupported", "bad input: this wait needs a value"))?,
+            _ => "",
         };
         // A quick download is already on the result of the click that started it.
         let handed = match args.wanted {
@@ -525,21 +582,22 @@ impl BrowserManager {
             _ => vec![],
         };
         if args.wanted == WaitFor::Settle {
-            if !page::settle(&window, &self.driver, limit).await.1 {
+            if !page.settle(limit).await.1 {
                 return Err(timed_out());
             }
         } else {
-            let before = page::state(&window, &self.driver).await.ok();
+            let before = page.state().await.ok();
             loop {
                 let there = match args.wanted {
                     WaitFor::Download => {
                         !handed.is_empty() || self.registry().get(key).is_some_and(|b| !b.downloads.is_empty())
                     }
-                    WaitFor::Navigation => page::state(&window, &self.driver).await.is_ok_and(|page| {
-                        page.ready == "complete"
-                            && before.as_ref().is_none_or(|b| b.doc != page.doc || b.url != page.url)
+                    WaitFor::Navigation => page.state().await.is_ok_and(|state| {
+                        state.ready == "complete"
+                            && before.as_ref().is_none_or(|b| b.doc != state.doc || b.url != state.url)
                     }),
-                    _ => match page::call::<bool>(&window, &self.driver, "has", wanted.as_ref()).await {
+                    WaitFor::Text => page.has_text(wanted).await.unwrap_or(false),
+                    _ => match page.has_element(wanted).await {
                         Ok(there) => there,
                         // A bad selector never appears; say so at once.
                         Err(e) if e.code == "no_element" => return Err(e),
@@ -555,8 +613,8 @@ impl BrowserManager {
                 tokio::time::sleep(Duration::from_millis(100)).await;
             }
         }
-        let page = page::state(&window, &self.driver).await?;
-        let mut result = tools::report(tools::page_json(&page, &tab), false, false, None);
+        let state = page.state().await?;
+        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
         result["waited_ms"] = json!(start.elapsed().as_millis() as u64);
         if !handed.is_empty() {
             result["downloads"] = json!(handed);
@@ -565,15 +623,15 @@ impl BrowserManager {
     }
 
     async fn screenshot(&self, key: &Key, args: tools::ScreenshotArgs) -> Result<Done, Fail> {
-        let (window, tab) = self.window(key)?;
-        let page = page::state(&window, &self.driver).await?;
-        let picture = picture::take(&window, picture::Format::Png).await?;
+        let (page, tab) = self.window(key)?;
+        let state = page.state().await?;
+        let picture = page.picture("png").await?;
         let name = tools::picture_name();
-        let mut result = tools::report(tools::page_json(&page, &tab), false, false, None);
+        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
         result["picture"] = json!(name);
         Ok(Done {
             result,
-            blobs: vec![blob(name, picture, args.see.unwrap_or(true))],
+            blobs: vec![blob(name, &picture, args.see.unwrap_or(true))],
         })
     }
 
@@ -594,6 +652,7 @@ impl BrowserManager {
                 if let Some(window) = self.app.get_webview_window(&closed.label) {
                     let _ = window.destroy();
                 }
+                self.drop_page(&closed.label);
                 if last {
                     self.watchers.closed(key);
                     return Ok(Done {
@@ -611,8 +670,8 @@ impl BrowserManager {
         let mut listed = vec![];
         let mut here = Value::Null;
         for tab in tabs {
-            let state = match self.app.get_webview_window(&tab.label) {
-                Some(window) => page::state(&window, &self.driver).await.unwrap_or_default(),
+            let state = match self.page(&tab.label) {
+                Some(page) => page.state().await.unwrap_or_default(),
                 None => PageState::default(),
             };
             if tab.id == current {
@@ -626,14 +685,32 @@ impl BrowserManager {
     }
 
     async fn ask_person(&self, key: &Key) -> Result<Done, Fail> {
-        let (window, tab) = self.window(key)?;
-        let page = page::state(&window, &self.driver).await?;
+        let (page, tab) = self.window(key)?;
+        let state = page.state().await?;
         if let Some(browser) = self.registry().get_mut(key) {
             browser.hold = Hold::Waiting;
         }
-        let mut result = tools::report(tools::page_json(&page, &tab), false, false, None);
+        let mut result = tools::report(tools::page_json(&state, &tab), false, false, None);
         result["status"] = json!("waiting");
         Ok(Done { result, blobs: vec![] })
+    }
+
+    /// Replay what the person did on the card's page. Only while they drive, and one at a time,
+    /// so a press and its release reach the page in order.
+    pub async fn person_input(&self, key: &Key, input: &tools::PersonInput) -> Result<(), Fail> {
+        let turn = self.turns.lock().unwrap_or_else(|e| e.into_inner()).entry(key.clone()).or_default().clone();
+        let _turn = turn.lock().await;
+        {
+            let mut registry = self.registry();
+            match registry.get(key) {
+                Some(browser) if browser.hold == Hold::Driving => {}
+                Some(_) => return Err(Fail::new("refused", "take the browser over first")),
+                None => return Err(Fail::no_browser()),
+            }
+            registry.touch(key, Instant::now());
+        }
+        let (page, _) = self.window(key)?;
+        input::replay(&page, input).await
     }
 
     /// Put the finished downloads on a result.
@@ -655,20 +732,35 @@ impl BrowserManager {
     }
 }
 
-fn blob(name: String, picture: picture::Picture, see: bool) -> Blob {
+/// The profile folder of an agent of a workspace, directly inside Chromium's folder.
+fn profile_name(workspace: &str, agent_id: &str) -> String {
+    format!("agent-{workspace}-{}", safe_filename(agent_id))
+}
+
+/// The agent a profile folder belongs to, when it is one of this workspace's.
+fn profile_agent<'a>(name: &'a str, workspace: &str) -> Option<&'a str> {
+    name.strip_prefix("agent-")?.strip_prefix(workspace)?.strip_prefix('-')
+}
+
+fn blob(name: String, png: &[u8], see: bool) -> Blob {
     Blob {
         name,
-        mime: picture.mime.into(),
-        base64: base64::engine::general_purpose::STANDARD.encode(&picture.bytes),
+        mime: "image/png".into(),
+        base64: base64::engine::general_purpose::STANDARD.encode(png),
         see,
     }
 }
 
-/// macOS keeps a webview's data in a named store rather than a folder.
-#[cfg(target_os = "macos")]
-fn data_store(agent_id: &str) -> [u8; 16] {
-    let digest = ring::digest::digest(&ring::digest::SHA256, agent_id.as_bytes());
-    let mut id = [0; 16];
-    id.copy_from_slice(&digest.as_ref()[..16]);
-    id
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profiles_are_named_for_their_workspace_and_agent() {
+        let name = profile_name("777afa161485", "oz");
+        assert_eq!(name, "agent-777afa161485-oz");
+        assert_eq!(profile_agent(&name, "777afa161485"), Some("oz"));
+        assert_eq!(profile_agent(&name, "000000000000"), None, "another workspace's");
+        assert_eq!(profile_agent("Default", "777afa161485"), None, "Chromium's own");
+    }
 }

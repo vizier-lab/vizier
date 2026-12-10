@@ -84,6 +84,26 @@ impl std::fmt::Display for CommandError {
     }
 }
 
+/// Tell `ort` which `onnxruntime.dll` to load before the first embedding. Left to itself it falls
+/// back to the bare name, and Windows serves its own, older copy from System32. The DLL is the
+/// one bundled beside the executable; a debug build run from elsewhere (a test binary) takes the
+/// copy `scripts/onnxruntime-dll.ps1` put beside the manifest.
+#[cfg(windows)]
+fn pin_onnxruntime() {
+    static PINNED: std::sync::Once = std::sync::Once::new();
+    PINNED.call_once(|| {
+        let beside_exe = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.join("onnxruntime.dll")));
+        let path = match beside_exe {
+            Some(path) if path.exists() => path,
+            _ if cfg!(debug_assertions) => Path::new(env!("CARGO_MANIFEST_DIR")).join("onnxruntime.dll"),
+            Some(path) => path,
+            None => PathBuf::from("onnxruntime.dll"),
+        };
+        tracing::debug!("onnxruntime from {}", path.display());
+        let _ = ort::init_from(path.display().to_string());
+    });
+}
+
 #[derive(Default)]
 struct Running {
     runtime: Option<VizierRuntime>,
@@ -113,6 +133,8 @@ fn canonical(path: &Path) -> String {
 
 impl Engine {
     pub fn new(config_dir: PathBuf, settings: DesktopSettings) -> Self {
+        #[cfg(windows)]
+        pin_onnxruntime();
         let (state_tx, _) = broadcast::channel(32);
         let (web_tx, _) = broadcast::channel(32);
         Self {

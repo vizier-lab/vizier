@@ -2,7 +2,15 @@
 // memory only, and fed while a card for it is on screen.
 
 import { create } from 'zustand'
-import { transport, type BrowserFrame, type BrowserKey, type BrowserPage, type BrowserState, type BrowserTarget } from '../../api/transport'
+import {
+    transport,
+    type BrowserFrame,
+    type BrowserKey,
+    type BrowserPage,
+    type BrowserState,
+    type BrowserTarget,
+    type BrowserViewSize,
+} from '../../api/transport'
 
 export type LiveBrowser = {
     state?: BrowserState
@@ -17,6 +25,8 @@ export type LiveBrowser = {
 
 /** How often to look for a browser that is not open yet. */
 const RETRY_MS = 1000
+/** A card being resized settles before the picture is sized to it. */
+const RESIZE_MS = 250
 
 export const useBrowserLive = create<{ browsers: Record<string, LiveBrowser> }>()(() => ({ browsers: {} }))
 
@@ -43,7 +53,25 @@ export function applyFrame(live: LiveBrowser, frame: BrowserFrame): LiveBrowser 
     }
 }
 
-type Watcher = { cards: number; stop?: () => void; timer?: ReturnType<typeof setTimeout> }
+type Watcher = {
+    cards: number
+    stop?: () => void
+    resize?: (size: BrowserViewSize) => void
+    timer?: ReturnType<typeof setTimeout>
+    sizing?: ReturnType<typeof setTimeout>
+}
+
+/** How large each card draws each conversation's browser, kept apart from the watch: a card can say so before its watch starts. */
+const views = new Map<string, Map<string, BrowserViewSize>>()
+
+const largestOf = (id: string) => largestView(views.get(id)?.values() ?? [])
+
+/** The size the picture should have: the largest card's. */
+export function largestView(sizes: Iterable<BrowserViewSize>): BrowserViewSize | undefined {
+    let out: BrowserViewSize | undefined
+    for (const size of sizes) out = { width: Math.max(out?.width ?? 0, size.width), height: Math.max(out?.height ?? 0, size.height) }
+    return out
+}
 
 const watchers = new Map<string, Watcher>()
 
@@ -55,15 +83,20 @@ async function connect(key: BrowserKey, watcher: Watcher) {
         if (watchers.get(id) === watcher) watcher.timer = setTimeout(() => void connect(key, watcher), RETRY_MS)
     }
     try {
-        const watch = await browser.watch(key, (frame) => {
-            const live = applyFrame(liveBrowser(key) ?? {}, frame)
-            useBrowserLive.setState((s) => ({ browsers: { ...s.browsers, [id]: live } }))
-            // The next browser of this conversation is looked for again.
-            if (frame.kind === 'state' && frame.state === 'closed') retry()
-        })
+        const watch = await browser.watch(
+            key,
+            (frame) => {
+                const live = applyFrame(liveBrowser(key) ?? {}, frame)
+                useBrowserLive.setState((s) => ({ browsers: { ...s.browsers, [id]: live } }))
+                // The next browser of this conversation is looked for again.
+                if (frame.kind === 'state' && frame.state === 'closed') retry()
+            },
+            largestOf(id),
+        )
         if (watchers.get(id) !== watcher) return watch.stop()
         if (watch.watching) {
             watcher.stop = watch.stop
+            watcher.resize = watch.resize
         } else {
             patchBrowser(key, { state: 'closed', frame: undefined, action: undefined })
             retry()
@@ -88,7 +121,28 @@ export function watchBrowser(key: BrowserKey): () => void {
         held.cards -= 1
         if (held.cards > 0) return
         clearTimeout(held.timer)
+        clearTimeout(held.sizing)
         held.stop?.()
         if (watchers.get(id) === held) watchers.delete(id)
     }
+}
+
+/**
+ * How large one card (`card`, stable for its life) draws a conversation's browser, in device
+ * pixels, or `undefined` once it no longer does. The picture follows the largest card.
+ */
+export function viewBrowser(key: BrowserKey, card: string, size: BrowserViewSize | undefined) {
+    const id = browserKey(key)
+    const cards = views.get(id) ?? new Map<string, BrowserViewSize>()
+    if (size) cards.set(card, size)
+    else cards.delete(card)
+    if (cards.size) views.set(id, cards)
+    else views.delete(id)
+    const watcher = watchers.get(id)
+    if (!watcher) return
+    clearTimeout(watcher.sizing)
+    watcher.sizing = setTimeout(() => {
+        const largest = largestOf(id)
+        if (largest) watcher.resize?.(largest)
+    }, RESIZE_MS)
 }
