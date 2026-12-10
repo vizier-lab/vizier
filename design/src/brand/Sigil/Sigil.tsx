@@ -35,8 +35,7 @@ export const SIGIL_SIZES: Record<SigilSize, { box: number; grid: number; radius:
 };
 
 /** The styles boring-avatars draws; the sigil is drawn here. */
-const GENERATED: Record<Exclude<ProfileStyle, "sigil">, "beam" | "bauhaus" | "ring" | "pixel"> = {
-  beam: "beam",
+const GENERATED: Record<Exclude<ProfileStyle, "sigil">, "bauhaus" | "ring" | "pixel"> = {
   bauhaus: "bauhaus",
   ring: "ring",
   pixel: "pixel",

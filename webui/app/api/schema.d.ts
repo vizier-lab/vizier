@@ -6333,7 +6333,7 @@ export interface components {
             profile?: components["schemas"]["AgentProfile"] | null;
         };
         /** @enum {string} */
-        ProfileStyle: "sigil" | "beam" | "bauhaus" | "ring" | "pixel";
+        ProfileStyle: "sigil" | "bauhaus" | "ring" | "pixel";
         PromoteFileRequest: {
             filename: string;
             name?: string | null;

@@ -48,7 +48,7 @@ describe("a seed", () => {
 });
 
 describe("every style", () => {
-  for (const style of ["sigil", "beam", "bauhaus", "ring", "pixel"] as const) {
+  for (const style of ["sigil", "bauhaus", "ring", "pixel"] as const) {
     it(`${style} is drawn from the seed: two seeds, two faces; the same seed, the same face`, () => {
       const face = (seed: string) => draw({ agentId: "research", profile: { style, color: "green", seed } });
       expect(face("k3f9zq")).not.toBe(face("m7b2xw"));

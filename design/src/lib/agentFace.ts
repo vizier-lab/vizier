@@ -2,12 +2,11 @@
 // two rules that turn them into pixels (dots in the theme's lightest or darkest, five tones for the
 // other styles). Pure, so the rules are tested without a browser.
 
-export const PROFILE_STYLES = ["sigil", "beam", "bauhaus", "ring", "pixel"] as const;
+export const PROFILE_STYLES = ["sigil", "bauhaus", "ring", "pixel"] as const;
 export type ProfileStyle = (typeof PROFILE_STYLES)[number];
 
 export const STYLE_LABEL: Record<ProfileStyle, string> = {
   sigil: "Sigil",
-  beam: "Beam",
   bauhaus: "Bauhaus",
   ring: "Ring",
   pixel: "Pixel",

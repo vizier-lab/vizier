@@ -24166,7 +24166,6 @@
         "type": "string",
         "enum": [
           "sigil",
-          "beam",
           "bauhaus",
           "ring",
           "pixel"

@@ -3730,11 +3730,11 @@ async fn an_agent_is_created_with_the_face_it_was_given() {
         .unwrap()
     };
 
-    service::agents::create(&services, &as_alice, body("styled", serde_json::json!({"style": "beam", "color": "green"})))
+    service::agents::create(&services, &as_alice, body("styled", serde_json::json!({"style": "bauhaus", "color": "green"})))
         .await
         .unwrap();
     let styled = storage.get_agent("styled").await.unwrap().unwrap().profile.unwrap();
-    assert_eq!((styled.style, styled.color, styled.seed), (Some(ProfileStyle::Beam), Some(ProfileColor::Green), None));
+    assert_eq!((styled.style, styled.color, styled.seed), (Some(ProfileStyle::Bauhaus), Some(ProfileColor::Green), None));
 
     service::agents::create(&services, &as_alice, body("bare", serde_json::Value::Null)).await.unwrap();
     assert!(storage.get_agent("bare").await.unwrap().unwrap().profile.is_none());

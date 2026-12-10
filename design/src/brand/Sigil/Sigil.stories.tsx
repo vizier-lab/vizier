@@ -31,7 +31,7 @@ const meta = {
 
 **Rule** (\`sigilCells\` in \`sigil.ts\`): hash the id with 32-bit FNV-1a; read its 32 bits into the left four columns row by row; mirror them onto the right four. If fewer than ${SIGIL_MIN_LIT} or more than ${SIGIL_MAX_LIT} dots are lit, rehash with "#" appended. While the agent is live, the lit dot nearest the top right turns emerald, as on the mark.
 
-**Profile**: an owner can give the face a style (sigil, beam, bauhaus, ring, pixel), one of eight theme colors and a pattern seed. The color is a slot, so each viewer sees their own theme's shade. A sigil takes the color as its background and draws its dots in the theme's lightest color, or its darkest when the lightest would fall under 3:1. The seed replaces the agent id as what the pattern is drawn from; with none, the id is used and every existing sigil is unchanged. A live sigil's signal dot gets a ring in the dot color so it shows on every color. Only a sigil has a signal dot, as a picture has none.`,
+**Profile**: an owner can give the face a style (sigil, bauhaus, ring, pixel), one of eight theme colors and a pattern seed. The color is a slot, so each viewer sees their own theme's shade. A sigil takes the color as its background and draws its dots in the theme's lightest color, or its darkest when the lightest would fall under 3:1. The seed replaces the agent id as what the pattern is drawn from; with none, the id is used and every existing sigil is unchanged. A live sigil's signal dot gets a ring in the dot color so it shows on every color. Only a sigil has a signal dot, as a picture has none.`,
       },
     },
   },
@@ -60,7 +60,7 @@ export const Sizes: Story = {
   ),
 };
 
-/** The five styles, in one color. Beam, Bauhaus, Ring and Pixel are drawn from the same pattern seed. */
+/** The four styles, in one color. Bauhaus, Ring and Pixel are drawn from the same pattern seed. */
 export const Styles: Story = {
   args: { profile: { color: "blue" } },
   render: (args) => (
@@ -124,7 +124,7 @@ export const LiveOnEveryColor: Story = {
   ),
 };
 
-/** Every style at every size. At 14 and 22 px Beam, Bauhaus and Ring become a few broad shapes rather than detail, which still tells one agent from another by color and shape, so every style is offered at every size. */
+/** Every style at every size. At 14 and 22 px Bauhaus and Ring become a few broad shapes rather than detail, which still tells one agent from another by color and shape, so every style is offered at every size. */
 export const StylesAtEverySize: Story = {
   args: { profile: { color: "orange" } },
   render: (args) => (

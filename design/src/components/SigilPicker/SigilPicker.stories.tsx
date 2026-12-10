@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "An agent's face on Config: the face with a Reroll button and where its pattern comes from (`SigilPicker`), and the Style and Color groups under it (`ProfileControls`). Choices apply at once, so there is no Save and nothing restarts. While a picture is chosen, Color and Reroll are dimmed; choosing a style brings the generated face back.",
+          "An agent's face on Config: the face with a Reroll button and where its pattern comes from (`SigilPicker`), and the Style and Color groups under it (`ProfileControls`). Choices are a draft that the page saves with its own Save changes button. While a picture is chosen, Color and Reroll are dimmed; choosing a style brings the generated face back.",
       },
     },
   },
@@ -82,13 +82,13 @@ Playground.play = async ({ canvasElement }) => {
   }
 
   // Every option is named, including the picture tile and each color.
-  for (const name of ["Sigil", "Beam", "Bauhaus", "Ring", "Pixel", "Picture"]) expect(style.getByRole("radio", { name })).toBeVisible();
+  for (const name of ["Sigil", "Bauhaus", "Ring", "Pixel", "Picture"]) expect(style.getByRole("radio", { name })).toBeVisible();
   for (const name of ["Plain", "Red", "Orange", "Yellow", "Green", "Cyan", "Blue", "Purple", "Magenta"]) expect(color.getByRole("radio", { name })).toBeVisible();
 
   // Arrows move the choice and wrap round.
   style.getByRole("radio", { name: "Sigil" }).focus();
   await userEvent.keyboard("{ArrowRight}");
-  expect(style.getByRole("radio", { name: "Beam" })).toHaveAttribute("aria-checked", "true");
+  expect(style.getByRole("radio", { name: "Bauhaus" })).toHaveAttribute("aria-checked", "true");
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
   // The picture tile opens a file picker, so the arrows only focus it.
   expect(style.getByRole("radio", { name: "Picture" })).toHaveFocus();

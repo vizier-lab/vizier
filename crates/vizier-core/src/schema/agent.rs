@@ -105,7 +105,6 @@ pub const PROFILE_SEED_MAX: usize = 64;
 #[serde(rename_all = "snake_case")]
 pub enum ProfileStyle {
     Sigil,
-    Beam,
     Bauhaus,
     Ring,
     Pixel,

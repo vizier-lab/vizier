@@ -16,7 +16,7 @@ pub fn vectors() -> Vec<Vector> {
         v("PATCH", "/agents/agent-b/sharing", Some(json!({"add": [], "remove": []}))),
         v("PATCH", "/agents/missing/sharing", Some(json!({"add": [], "remove": []}))),
         v("PUT", "/agents/agent-a/profile", Some(json!({"style": "ring", "color": "blue", "seed": "k3f9zq"}))),
-        v("PUT", "/agents/agent-b/profile", Some(json!({"style": "beam", "color": "green"}))),
+        v("PUT", "/agents/agent-b/profile", Some(json!({"style": "bauhaus", "color": "green"}))),
         v("PUT", "/agents/agent-a/profile", Some(json!({"seed": "  "}))),
         v("PUT", "/agents/missing/profile", Some(json!({}))),
         v("GET", "/agents/agent-a/usage?start_date=2026-10-01T00:00:00Z&end_date=2026-10-10T00:00:00Z", None),
