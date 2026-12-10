@@ -47,7 +47,7 @@
 
 | Step | Do | Expect |
 |---|---|---|
-| (T) | `POST /agents` with `"profile":{"style":"beam","color":"green"}` | created; `GET` shows that profile |
+| (T) | `POST /agents` with `"profile":{"style":"bauhaus","color":"green"}` | created; `GET` shows that profile |
 | (T) | `POST /agents` with no profile | created; no `profile` field |
 | (UI) | open New agent | Sigil selected, a color already chosen, Preview shows it |
 | (UI) | type a name | the Agent ID follows it and the face in Preview changes with it |
@@ -60,8 +60,9 @@
 
 | Step | Do | Expect |
 |---|---|---|
-| (UI) | Config › Identity: pick Blue | the card, the rail and the chat header change at once; no "Unsaved changes"; Save stays disabled |
-| (UI) | edit Description, then pick Magenta | the color applies; "Unsaved changes" shows for the Description only |
+| (UI) | Config › Identity: pick Blue | the face on the card changes; "Unsaved changes" shows and Save changes enables; the rail and chat are unchanged until it is saved |
+| (UI) | press Save changes (no confirmation, the line under the face says nothing restarts) | "Saved"; the rail and the chat header change; a running turn carries on |
+| (UI) | edit Description, then pick Magenta, then Save changes | the confirmation says the agent is rebuilt; after it both are saved |
 | (UI) | Reroll three times; reload | each shows a different pattern; the last one persists across reload |
 | (UI) | "use agent ID" | the original pattern returns |
 | (UI) | choose Picture, upload, then another style | the picture is shown while chosen, Color and Reroll are dimmed; choosing a style brings the generated face back |

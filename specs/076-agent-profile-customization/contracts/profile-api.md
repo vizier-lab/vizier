@@ -21,7 +21,7 @@ Authorization: `AgentAction::EditConfig` on the agent (the owner or an `agents:m
 
 | Field | Type | Meaning |
 |---|---|---|
-| `style` | `"sigil" \| "beam" \| "bauhaus" \| "ring" \| "pixel"` or absent | absent = the default style |
+| `style` | `"sigil" \| "bauhaus" \| "ring" \| "pixel"` or absent | absent = the default style |
 | `color` | `"plain" \| "red" \| "orange" \| "yellow" \| "green" \| "cyan" \| "blue" \| "purple" \| "magenta"` or absent | absent = `plain` |
 | `seed` | string (1 to 64 characters after trimming) or absent | absent = the pattern from the agent id |
 | `avatar_url` | string or absent | the uploaded picture's file reference; absent or empty = no picture |

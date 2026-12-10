@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Let's brainstorm and mock up agent sigil/profile customization. Keep it simple: the agent's owner can pick a color from a limited list (the 8 accent colors of a base16 palette), and the color follows the current WebUI theme. They can choose between profile variants (the other boring-avatars styles), defaulting to the sigil; for a sigil the chosen color is the background and the dots are 'white' relative to the theme. They can reroll the generated sigil/profile instead of it being locked to the agent id." Refined in discussion: Plain stays as today's look and as the default for every existing agent; the styles offered are Sigil, Beam, Bauhaus, Ring and Pixel, plus the existing uploaded picture; dots take the theme's lightest color and flip to its darkest where the lightest would be hard to see; the profile applies at once and is not part of the Config form's Save, because saving rebuilds the agent and stops its running turns; a new agent starts with a random color; the agent changing its own profile is not part of this feature.
+**Input**: User description: "Let's brainstorm and mock up agent sigil/profile customization. Keep it simple: the agent's owner can pick a color from a limited list (the 8 accent colors of a base16 palette), and the color follows the current WebUI theme. They can choose between profile variants (the other boring-avatars styles), defaulting to the sigil; for a sigil the chosen color is the background and the dots are 'white' relative to the theme. They can reroll the generated sigil/profile instead of it being locked to the agent id." Refined in discussion: Plain stays as today's look and as the default for every existing agent; the styles offered are Sigil, Bauhaus, Ring and Pixel, plus the existing uploaded picture; dots take the theme's lightest color and flip to its darkest where the lightest would be hard to see; the profile applies at once and is not part of the Config form's Save, because saving rebuilds the agent and stops its running turns; a new agent starts with a random color; the agent changing its own profile is not part of this feature.
 
 ## Context
 
@@ -16,7 +16,7 @@ This feature lets the person who owns an agent give it a profile of its own:
 
 | Part | What it is | Default |
 |---|---|---|
-| **Style** | how the face is drawn: Sigil, Beam, Bauhaus, Ring or Pixel (or an uploaded picture, as today) | Sigil |
+| **Style** | how the face is drawn: Sigil, Bauhaus, Ring or Pixel (or an uploaded picture, as today) | Sigil |
 | **Color** | one of eight accent colors, or Plain | Plain for existing agents; random for a new one |
 | **Pattern** | which generated pattern the style draws | derived from the agent id, until rerolled |
 
@@ -39,9 +39,9 @@ An owner opens an agent's Config and, in the Identity card, picks a style and a 
 **Acceptance Scenarios**:
 
 1. **Given** an agent with the Plain sigil, **When** the owner picks Blue, **Then** the sigil shows a blue background with light dots, in the card, the rail and in chat.
-2. **Given** a Blue sigil, **When** the owner picks the Beam style, **Then** the face becomes a Beam drawn in tones of the same blue.
+2. **Given** a Blue sigil, **When** the owner picks the Bauhaus style, **Then** the face becomes a Bauhaus drawn in tones of the same blue.
 3. **Given** an agent is in the middle of a turn, **When** the owner changes its color, **Then** the turn carries on and the agent is not rebuilt.
-4. **Given** the owner has also edited the Description but not saved it, **When** they pick a color, **Then** the color applies at once while the Description stays unsaved.
+4. **Given** the owner has also edited the Description, **When** they pick a color and press Save changes, **Then** both are saved, and the agent restarts because of the Description. If only the color was changed, the agent does not restart.
 5. **Given** a color is chosen, **When** the owner picks Plain, **Then** the face goes back to ink dots on the page background.
 
 ---
@@ -151,10 +151,11 @@ The face is recognisable in the smallest line of chat and in the largest identit
 **The profile**
 
 - **FR-001**: An agent MUST have a profile made of a style, a color and a pattern, any of which may be unset.
-- **FR-002**: The styles offered MUST be Sigil, Beam, Bauhaus, Ring and Pixel, plus the existing uploaded picture. Sigil MUST be the default.
+- **FR-002**: The styles offered MUST be Sigil, Bauhaus, Ring and Pixel, plus the existing uploaded picture. Sigil MUST be the default.
 - **FR-003**: The colors offered MUST be eight accent slots (Red, Orange, Yellow, Green, Cyan, Blue, Purple, Magenta) and Plain. An agent MUST store the slot, never a shade.
 - **FR-004**: Plain MUST be exactly today's look (ink dots on the page background) and MUST be the profile of every agent that has not had one set.
   - Decided 2026-12-11: Plain is ink dots in every theme. A sigil no longer takes one of a palette theme's hues by agent ID, so an unset agent in Catppuccin or Gruvbox changes from a hued sigil to ink dots.
+  - Decided 2026-12-11: the agent's own name takes the slot's raw shade wherever chat names the agent (reply head, trail line, consultation, banners, greeting, switcher). It is not fitted for text contrast, so a name matches its face. Plain agents and agents with a picture keep the text color.
 - **FR-005**: Whatever the style, the face MUST be a rounded square.
 
 **Color and theme**
@@ -179,7 +180,7 @@ The face is recognisable in the smallest line of chat and in the largest identit
 **Config**
 
 - **FR-016**: The Identity card on Config MUST show the face with a Reroll control, the style choice and the color choice.
-- **FR-017**: A change to the profile on Config MUST apply at once, MUST NOT require Save changes, MUST NOT count as an unsaved change, and MUST NOT rebuild the agent or stop a running turn.
+- **FR-017**: A change to the profile on Config is part of the page's draft, shows on the page at once, and is saved by Save changes. Saving a changed profile MUST NOT rebuild the agent or stop a running turn: a save that changes only the profile skips the restart and its confirmation. Decided 2026-12-11, replacing "applies at once, outside Save".
 - **FR-018**: Choosing the picture MUST disable color and Reroll while it is chosen, and removing it MUST restore the generated profile.
 
 **Creation**
@@ -199,7 +200,7 @@ The face is recognisable in the smallest line of chat and in the largest identit
 ### Key Entities
 
 - **Agent profile**: how an agent's face looks. A style, a color slot and a pattern, each optional; it belongs to the agent and is the same for everyone who sees it.
-- **Style**: a way of drawing the face (Sigil, Beam, Bauhaus, Ring, Pixel), or an uploaded picture.
+- **Style**: a way of drawing the face (Sigil, Bauhaus, Ring, Pixel), or an uploaded picture.
 - **Color slot**: one of eight named accent colors or Plain; its shade comes from the viewer's theme.
 - **Pattern**: which generated arrangement a style draws. By default it follows the agent id; Reroll gives it one of its own.
 - **Theme**: the viewer's color scheme, in light or dark, which supplies a shade for each slot, and a lightest and darkest color for the dots.
@@ -208,7 +209,7 @@ The face is recognisable in the smallest line of chat and in the largest identit
 
 ### Measurable Outcomes
 
-- **SC-001**: An owner can change an agent's color from Config in two actions or fewer (choose, done) and see it in the agent rail within one second, with no save and no restart.
+- **SC-001**: An owner can change an agent's color from Config in two actions or fewer (choose, done) and, once they press Save changes, see it in the agent rail within one second with no restart.
 - **SC-002**: After the upgrade, 100% of existing agents look exactly as they did before, at every size, until their owner changes them.
 - **SC-003**: Changing any part of a profile never interrupts a running turn.
 - **SC-004**: In every bundled color theme, in light and dark, the dots of a colored sigil reach at least 3:1 contrast against all eight colors.

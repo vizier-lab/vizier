@@ -6,7 +6,7 @@
 
 ## Summary
 
-An agent gets a **profile**: a style (Sigil, Beam, Bauhaus, Ring, Pixel), one of eight color slots (or Plain) and a pattern seed. The profile is stored on the agent's config as one optional field, written through its own endpoint (`PUT /api/v1/agents/{id}/profile`) that saves to storage directly and never reaches the agent host, so a change applies at once with no rebuild and no interrupted turn (the same shape as the sharing endpoint). The list and detail responses carry it, so every client sees the same face.
+An agent gets a **profile**: a style (Sigil, Bauhaus, Ring, Pixel), one of eight color slots (or Plain) and a pattern seed. The profile is stored on the agent's config as one optional field, written through its own endpoint (`PUT /api/v1/agents/{id}/profile`) that saves to storage directly and never reaches the agent host, so a change applies at once with no rebuild and no interrupted turn (the same shape as the sharing endpoint). The list and detail responses carry it, so every client sees the same face.
 
 Drawing is entirely in the WebUI. `design/` gains the eight agent-color tokens (new roles in the theme system, derived for every scheme), a hook that resolves them to hex, and a `Sigil` that draws any style from a profile; the other styles come from `boring-avatars`, already a dependency. Call sites do not change one by one: `Sigil` looks the profile up by agent id through a small context the WebUI fills from the agents store. Config and the New agent dialog get the Profile controls from the approved mockups.
 
@@ -14,7 +14,7 @@ Drawing is entirely in the WebUI. `design/` gains the eight agent-color tokens (
 
 **Language/Version**: Rust (edition of the workspace) for the engine and HTTP; TypeScript 5 / React 19 for `design/` and `webui/`
 
-**Primary Dependencies**: no new crates and no new npm packages. `boring-avatars` 2.0.4 (already in `design/`) draws Beam, Bauhaus, Ring and Pixel; `utoipa` (existing, behind its flag) documents the endpoint; the WebUI types are regenerated with the existing `gen:api`.
+**Primary Dependencies**: no new crates and no new npm packages. `boring-avatars` 2.0.4 (already in `design/`) draws Bauhaus, Ring and Pixel; `utoipa` (existing, behind its flag) documents the endpoint; the WebUI types are regenerated with the existing `gen:api`.
 
 **Storage**: the agent's config document, a JSON value behind `AgentStorage::update_agent` on both SQLite and PostgreSQL. One new optional field, `profile`, with a serde default: no schema migration, no PostgreSQL migration file. An agent without it reads as Plain.
 

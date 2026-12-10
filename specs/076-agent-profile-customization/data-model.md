@@ -6,7 +6,7 @@ Stored on the agent's config as `profile`; absent means "all defaults". Each mem
 
 | Field | Type | Values | Default when absent |
 |---|---|---|---|
-| `style` | enum | `sigil`, `beam`, `bauhaus`, `ring`, `pixel` | `sigil` |
+| `style` | enum | `sigil`, `bauhaus`, `ring`, `pixel` | `sigil` |
 | `color` | enum | `plain`, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, `magenta` | `plain` |
 | `seed` | string | 1 to 64 characters, any text | the agent's id |
 
