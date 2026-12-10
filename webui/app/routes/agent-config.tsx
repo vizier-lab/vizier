@@ -3,9 +3,9 @@ import { motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { deleteAgent, getAgent, getSharing, updateAgent, updateSharing, type AgentDetail, type ShareView } from '../api/endpoints/agents'
+import { deleteAgent, getAgent, getSharing, updateAgent, updateProfile, updateSharing, type AgentDetail, type ShareView } from '../api/endpoints/agents'
 import { listUsers, type UserSummary } from '../api/endpoints/auth'
-import { fromDetail, problems, toInput, type AgentForm } from '../lib/agentForm'
+import { configChanged, faceChanged, fromDetail, problems, toInput, type AgentForm } from '../lib/agentForm'
 import { canEditAgent } from '../lib/access'
 import { assetSrc } from '../lib/fileUrls'
 import { uploadFile } from '../lib/upload'
@@ -43,10 +43,6 @@ export default function AgentConfig() {
     const [saving, setSaving] = useState(false)
     const [picture, setPicture] = useState<File>()
     const [deleting, setDeleting] = useState(false)
-    // The face is not part of the form: it is saved the moment it changes, so it is read from the
-    // list every rail and chat draws from, and what a person sees here is what they see there.
-    const stored = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
-    const setProfile = useAgents((s) => s.setProfile)
 
     const load = useCallback(() => {
         setDetail(undefined)
@@ -81,7 +77,10 @@ export default function AgentConfig() {
         setSaving(true)
         setSaveError(undefined)
         try {
-            const result = await updateAgent(toInput(form, detail))
+            // Only the config rebuilds the agent. A face saved alone is written and returns, so a change
+            // of color never stops a running turn.
+            const result = saved && configChanged(form, saved) ? await updateAgent(toInput(form, detail)) : undefined
+            if (saved && faceChanged(form, saved)) await updateProfile(agentId, { ...form.profile, avatar_url: form.avatarUrl || null })
             setConfirming(false)
             toast.success('Saved', result?.warnings?.[0]?.message)
             await useAgents.getState().refresh()
@@ -117,19 +116,18 @@ export default function AgentConfig() {
 
     const needsSave = Object.keys(errors).length === 0
 
-    const profile = stored ? stored.profile : detail.profile
-    const pictureUrl = stored ? stored.avatar_url : detail.avatar_url
+    const { profile, avatarUrl: pictureUrl } = form
     const canChangeFace = !detail.access || canEditAgent(detail)
     const identity = (
         <Card title="Identity">
             <div className="flex gap-24">
                 <SigilPicker
                     agentId={form.agentId}
-                    profile={profile ?? undefined}
+                    profile={profile}
                     imageSrc={assetSrc(pictureUrl)}
                     disabled={!canChangeFace}
-                    onReroll={() => void setProfile(agentId, { seed: newSeed(profile?.seed) })}
-                    onResetSeed={() => void setProfile(agentId, { seed: undefined })}
+                    onReroll={() => set({ profile: { ...profile, seed: newSeed(profile.seed) } })}
+                    onResetSeed={() => set({ profile: { ...profile, seed: undefined } })}
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-16">
                     <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
@@ -142,16 +140,16 @@ export default function AgentConfig() {
             <div className="mt-16 flex flex-col gap-12 border-t border-border pt-16">
                 <ProfileControls
                     agentId={form.agentId}
-                    profile={profile ?? undefined}
+                    profile={profile}
                     hasPicture={!!pictureUrl}
                     disabled={!canChangeFace}
                     // A style brings the generated face back when a picture stood in for it.
-                    onStyle={(style) => void setProfile(agentId, pictureUrl ? { style, avatarUrl: null } : { style })}
-                    onColor={(color) => void setProfile(agentId, { color })}
+                    onStyle={(style) => set({ profile: { ...profile, style }, avatarUrl: '' })}
+                    onColor={(color) => set({ profile: { ...profile, color } })}
                     onUpload={setPicture}
                 />
                 <p className="type-small text-faint">
-                    {canChangeFace ? 'Style, color and reroll apply at once. Nothing restarts.' : 'Only the agent’s owner can change its profile.'}
+                    {canChangeFace ? 'The profile is saved with Save changes. Changing only the profile doesn’t restart the agent.' : 'Only the agent’s owner can change its profile.'}
                 </p>
             </div>
         </Card>
@@ -195,14 +193,16 @@ export default function AgentConfig() {
             meta={`${form.name} · @${form.agentId}`}
             actions={
                 <>
-                    <span className="hidden type-small text-faint xl:inline">Saving rebuilds {form.name} and stops its running turns.</span>
+                    <span className="hidden type-small text-faint xl:inline">
+                        {saved && !configChanged(form, saved) && faceChanged(form, saved) ? `Saving the profile doesn’t restart ${form.name}.` : `Saving rebuilds ${form.name} and stops its running turns.`}
+                    </span>
                     {dirty && <UnsavedIndicator>Unsaved changes</UnsavedIndicator>}
                     {dirty && (
                         <Button disabled={saving} onClick={() => (setForm(saved), setSaveError(undefined))}>
                             Discard
                         </Button>
                     )}
-                    <Button variant="primary" icon="save" disabled={!dirty || !needsSave || saving} onClick={() => setConfirming(true)}>
+                    <Button variant="primary" icon="save" disabled={!dirty || !needsSave || saving} onClick={() => (saved && configChanged(form, saved) ? setConfirming(true) : void save())}>
                         Save changes
                     </Button>
                 </>
@@ -295,7 +295,7 @@ export default function AgentConfig() {
                         try {
                             const up = await uploadFile(new File([blob], 'avatar.png', { type: 'image/png' }))
                             const local = typeof up.content === 'object' && 'local' in up.content ? up.content.local : ''
-                            await setProfile(agentId, { avatarUrl: local })
+                            set({ avatarUrl: local })
                         } catch (e) {
                             toast.error('Couldn’t upload the picture', e instanceof Error ? e.message : undefined)
                         }

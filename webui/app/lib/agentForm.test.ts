@@ -2,7 +2,7 @@ import { AGENT_SLOTS } from '@vizier/design'
 import { describe, expect, it } from 'vitest'
 import type { AgentDetail } from '../api/endpoints/agents'
 import type { ModelSummary } from '../api/endpoints/catalogue'
-import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, STT_DEFAULT_MODELS, STT_PROVIDERS, TTS_DEFAULT_MODELS, TTS_DEFAULT_VOICES, TTS_PROVIDERS, emptyForm, fromDetail, modelLimits, newAgentForm, problems, refilledLimits, slugOf, toInput } from './agentForm'
+import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, STT_DEFAULT_MODELS, STT_PROVIDERS, TTS_DEFAULT_MODELS, TTS_DEFAULT_VOICES, TTS_PROVIDERS, configChanged, emptyForm, faceChanged, fromDetail, modelLimits, newAgentForm, problems, refilledLimits, slugOf, toInput } from './agentForm'
 
 const detail = (patch: Partial<AgentDetail> = {}): AgentDetail => ({
     agent_id: 'archivist',
@@ -75,8 +75,8 @@ describe('the face and saving a config', () => {
     })
 
     it('sends the chosen profile when an agent is created, and nothing when it was left plain', () => {
-        const chosen = { ...emptyForm(), profile: { style: 'beam' as const, color: 'green' as const } }
-        expect(toInput(chosen).profile).toEqual({ style: 'beam', color: 'green' })
+        const chosen = { ...emptyForm(), profile: { style: 'bauhaus' as const, color: 'green' as const } }
+        expect(toInput(chosen).profile).toEqual({ style: 'bauhaus', color: 'green' })
         expect(toInput(emptyForm()).profile).toBeNull()
     })
 
@@ -85,6 +85,34 @@ describe('the face and saving a config', () => {
         expect(colors.size).toBeGreaterThan(3)
         expect(AGENT_SLOTS).toEqual(expect.arrayContaining([...colors]))
         expect(newAgentForm().profile.seed).toBeUndefined()
+    })
+})
+
+describe('what a Config save has to do', () => {
+    const base = () => fromDetail(detail({ avatar_url: 'file://pic', profile: { color: 'blue' } }))
+
+    it('has nothing to do for an untouched form', () => {
+        expect(configChanged(base(), base())).toBe(false)
+        expect(faceChanged(base(), base())).toBe(false)
+    })
+
+    it('treats a new color, style, seed or picture as the face only, so the agent is not rebuilt', () => {
+        for (const edit of [
+            { profile: { color: 'green' as const } },
+            { profile: { color: 'blue' as const, style: 'ring' as const } },
+            { profile: { color: 'blue' as const, seed: 'k3f9zq' } },
+            { avatarUrl: '' },
+        ]) {
+            const form = { ...base(), ...edit }
+            expect(faceChanged(form, base())).toBe(true)
+            expect(configChanged(form, base())).toBe(false)
+        }
+    })
+
+    it('rebuilds for any other change, and says the face is unchanged', () => {
+        const form = { ...base(), name: 'Renamed' }
+        expect(configChanged(form, base())).toBe(true)
+        expect(faceChanged(form, base())).toBe(false)
     })
 })
 

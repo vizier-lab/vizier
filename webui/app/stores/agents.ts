@@ -1,7 +1,5 @@
 import { create } from 'zustand'
-import type { AgentProfile } from '@vizier/design'
-import { agentsHealth, listAgents, updateProfile, type Agent, type AgentHealth, type SetupState } from '../api/endpoints/agents'
-import { toast } from './toasts'
+import { agentsHealth, listAgents, type Agent, type AgentHealth, type SetupState } from '../api/endpoints/agents'
 import { TERMINAL_MS, dropTerminal, isTerminal, onHelloSetups, onSetup, onSetupCleared } from '../lib/inboxFrames'
 import { eta, setupProgress, type SetupSample } from '../lib/setupProgress'
 
@@ -12,35 +10,6 @@ const HEALTH_MS = 10_000
 
 /** The timer that drops each agent's finished setup, so a newer frame can cancel it. */
 const terminalTimers = new Map<string, ReturnType<typeof setTimeout>>()
-
-type Face = { profile: AgentProfile | null; avatar_url: string | null }
-
-/** The last face the server confirmed for each agent with a save in flight. */
-const lastSaved = new Map<string, Face>()
-/** The newest save of each agent: a later one waits for it, and only the newest paints the result. */
-const saves = new Map<string, Promise<boolean>>()
-
-/** The face an agent has once `change` is applied to it. An empty profile is none at all. */
-export function nextFace(agent: Pick<Agent, 'profile' | 'avatar_url'>, change: Partial<AgentProfile> & { avatarUrl?: string | null }): Face {
-    const profile: AgentProfile = { ...agent.profile }
-    for (const key of ['style', 'color', 'seed'] as const) {
-        if (key in change) {
-            const value = change[key]
-            if (value === undefined || value === null) delete profile[key]
-            else (profile as Record<string, unknown>)[key] = value
-        }
-    }
-    return {
-        profile: Object.keys(profile).length ? profile : null,
-        avatar_url: 'avatarUrl' in change ? (change.avatarUrl ?? null) : (agent.avatar_url ?? null),
-    }
-}
-
-function paint(set: (fn: (s: AgentStore) => Partial<AgentStore>) => void, agentId: string, profile: AgentProfile | null, avatar: string | null) {
-    set((s) => ({
-        agents: s.agents.map((a) => (a.agent_id === agentId ? { ...a, profile, avatar_url: avatar ?? undefined } : a)),
-    }))
-}
 
 /** An agent whose creation is still running on the server: shown in the rail, busy, until it lands. */
 export type CreatingAgent = { agentId: string; name: string }
@@ -64,12 +33,6 @@ type AgentStore = {
     replaceSetups: (list: SetupState[]) => void
     /** Forget every setup, e.g. on sign-out. */
     resetSetups: () => void
-    /**
-     * The owner changes an agent's face. It shows at once and is saved in the background; if the
-     * server refuses, the face goes back to what was last saved and a toast says why. `seed: undefined`
-     * is the pattern from the agent id, `avatarUrl: null` no picture.
-     */
-    setProfile: (agentId: string, change: Partial<AgentProfile> & { avatarUrl?: string | null }) => Promise<boolean>
     /** Show an agent that is being created, before the server has it. */
     startCreating: (agent: CreatingAgent) => void
     /** The creation finished, one way or another: drop the busy tile. */
@@ -134,37 +97,6 @@ export const useAgents = create<AgentStore>()((set, get) => ({
         terminalTimers.forEach((timer) => clearTimeout(timer))
         terminalTimers.clear()
         set({ setups: {}, samples: {} })
-    },
-
-    setProfile: (agentId, change) => {
-        const agent = get().agents.find((a) => a.agent_id === agentId)
-        if (!agent) return Promise.resolve(false)
-        // Each save carries the whole face, so two changes in quick succession must reach the server
-        // in order, and a failure goes back to the last face the server confirmed.
-        const confirmed = lastSaved.get(agentId) ?? { profile: agent.profile ?? null, avatar_url: agent.avatar_url ?? null }
-        lastSaved.set(agentId, confirmed)
-        const next = nextFace(agent, change)
-        paint(set, agentId, next.profile, next.avatar_url)
-        const run = (saves.get(agentId) ?? Promise.resolve()).then(async () => {
-            try {
-                const saved = await updateProfile(agentId, { ...next.profile, avatar_url: next.avatar_url })
-                const face = { profile: saved?.profile ?? null, avatar_url: saved?.avatar_url ?? null }
-                lastSaved.set(agentId, face)
-                if (saves.get(agentId) === run) {
-                    lastSaved.delete(agentId)
-                    paint(set, agentId, face.profile, face.avatar_url)
-                }
-                return true
-            } catch (e) {
-                const back = lastSaved.get(agentId) ?? confirmed
-                lastSaved.delete(agentId)
-                paint(set, agentId, back.profile, back.avatar_url)
-                toast.error('Couldn’t change the profile', e instanceof Error ? e.message : undefined)
-                return false
-            }
-        })
-        saves.set(agentId, run)
-        return run
     },
 
     startCreating: (agent) =>

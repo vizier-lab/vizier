@@ -187,7 +187,7 @@ export const updateAgent = (input: AgentInput) => api.put<AgentSaved>(`/agents/$
 export type ProfileBody = AgentProfile & { avatar_url?: string | null }
 export type ProfileSaved = { profile?: AgentProfile | null; avatar_url?: string | null }
 
-/** The owner's face change: applied at once and never rebuilds the agent. */
+/** Saves the owner's face. Unlike a config save it never rebuilds the agent. */
 export const updateProfile = (id: string, body: ProfileBody) => api.put<ProfileSaved>(`/agents/${encodeURIComponent(id)}/profile`, body)
 export const deleteAgent = (id: string) => api.delete<string>(`/agents/${encodeURIComponent(id)}`)
 /** A share level; a share whose grants match none reads `custom`. */

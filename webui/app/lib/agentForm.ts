@@ -10,8 +10,10 @@ export type AgentForm = {
     provider: string
     model: string
     systemPrompt: string
-    /** The face a new agent is created with. A saved agent's face changes through its own call, never the form. */
+    /** The face: a new agent is created with it, and Config saves it with its own call (`faceChanged`), never in the config body. */
     profile: AgentProfile
+    /** The uploaded picture's file reference; empty for none. */
+    avatarUrl: string
     contextWindow: string
     maxTokens: string
     thinkingDepth: string
@@ -158,6 +160,18 @@ export const LOCAL_EMBEDDING_MODELS = ([
     ['jina_embeddings_v2_base_code', 'balanced'],
 ] as const).map(([value, tier]) => ({ value, label: `${value} · ${tier}` }))
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Whether the face (profile or picture) differs between two forms. Saving it never rebuilds the agent. */
+export const faceChanged = (a: AgentForm, b: AgentForm) => !sameJson(a.profile, b.profile) || a.avatarUrl !== b.avatarUrl
+
+/** Whether anything but the face differs: only this needs the agent rebuilt. */
+export function configChanged(a: AgentForm, b: AgentForm) {
+    const { profile: _p, avatarUrl: _u, ...rest } = a
+    const { profile: _q, avatarUrl: _v, ...other } = b
+    return !sameJson(rest, other)
+}
+
 /** A form for a new agent: every one opens with its own random color, so a row of new agents isn't a row of plain ones. */
 export const newAgentForm = (): AgentForm => ({ ...emptyForm(), profile: { color: randomSlot() } })
 
@@ -169,6 +183,7 @@ export const emptyForm = (): AgentForm => ({
     model: '',
     systemPrompt: '',
     profile: {},
+    avatarUrl: '',
     contextWindow: '',
     maxTokens: '',
     thinkingDepth: '100',
@@ -365,6 +380,7 @@ export function fromDetail(d: AgentDetail): AgentForm {
         model: d.model,
         systemPrompt: d.system_prompt ?? '',
         profile: d.profile ?? {},
+        avatarUrl: d.avatar_url ?? '',
         contextWindow: d.context_window ? String(d.context_window) : '',
         maxTokens: d.max_tokens ? String(d.max_tokens) : '',
         thinkingDepth: String(d.thinking_depth),
