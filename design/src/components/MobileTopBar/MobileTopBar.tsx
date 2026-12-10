@@ -2,6 +2,7 @@ import type { HTMLAttributes, ReactNode } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
+import { AgentName } from "../AgentName/AgentName";
 import { IconButton } from "../IconButton/IconButton";
 import { Status, type AgentState, agentStatusLabel } from "../Status/Status";
 
@@ -82,7 +83,7 @@ export function MobileTopBar({
               <Sigil agentId={agent.agentId} image={agent.imageSrc} live={live} />
               <span className="flex min-w-0 flex-col gap-2">
                 <span className="flex min-w-0 items-center gap-6">
-                  <span className="truncate type-body-strong text-fg">{agent.name}</span>
+                  <AgentName agentId={agent.agentId} className="truncate type-body-strong text-fg">{agent.name}</AgentName>
                   <Icon name="chevron-down" size={14} tone="muted" />
                 </span>
                 <Status

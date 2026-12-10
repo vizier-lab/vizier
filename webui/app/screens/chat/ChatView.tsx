@@ -347,6 +347,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
                 <AgentStateBanner
                     agentName={agentName}
+                    agentId={agentId}
                     health={health}
                     setup={setup}
                     samples={samples}
@@ -415,6 +416,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                             kind={state.error.kind}
                                             message={state.error.message}
                                             agentName={agentName}
+                                            agentId={agentId}
                                             onRetry={() => {
                                                 const text = lastRequestText()
                                                 if (text) send(agentId, topicId ?? '', text)
@@ -429,6 +431,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                                             kind="not_sent"
                                             message={unsentMessage(state.unsent)}
                                             agentName={agentName}
+                                            agentId={agentId}
                                             configHref={`/${agentId}/config`}
                                             providersHref="/settings/providers"
                                             healthHref={`/${agentId}/config`}

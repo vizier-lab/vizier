@@ -1,4 +1,4 @@
-import { Sigil, StatusPanel, WorkAsked, WorkFace, WorkRow } from '@vizier/design'
+import { AgentName, Sigil, StatusPanel, WorkAsked, WorkFace, WorkRow } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import type {
     ChatMessage,
@@ -69,11 +69,13 @@ function useWorkerHistory(source: WorkSource, id: string, snapshot: SubagentSnap
 /** Whose work a row or a header is: its place among those hired, or the consulted agent. */
 function useFace(worker: SubagentSnapshot | undefined) {
     const consultee = useAgents((s) => s.agents.find((a) => a.agent_id === worker?.consultee))
-    if (!worker) return { face: undefined, name: undefined }
-    if (!worker.consultee) return { face: <WorkFace>{worker.position}</WorkFace>, name: undefined }
+    if (!worker) return { face: undefined, name: undefined, nameText: undefined }
+    if (!worker.consultee) return { face: <WorkFace>{worker.position}</WorkFace>, name: undefined, nameText: undefined }
+    const nameText = consultee?.name ?? worker.consultee
     return {
         face: <Sigil agentId={worker.consultee} size="sm" image={assetSrc(consultee?.avatar_url)} />,
-        name: consultee?.name ?? worker.consultee,
+        name: <AgentName agentId={worker.consultee}>{nameText}</AgentName>,
+        nameText,
     }
 }
 
@@ -292,7 +294,7 @@ export function WorkerPanel({
     const worker = snapshot ?? read ?? undefined
     const whole = read ?? snapshot
     const { turns, failed } = useWorkerHistory(source, id, worker)
-    const { face, name } = useFace(worker)
+    const { face, name, nameText } = useFace(worker)
     const who = worker?.consultee ?? agentId
     const kind = id.startsWith('c_') ? 'consultation' : 'worker'
 
@@ -303,6 +305,7 @@ export function WorkerPanel({
     return (
         <StatusPanel
             title={name ?? worker?.task ?? (kind === 'consultation' ? 'Consultation' : 'Subagent')}
+            label={nameText}
             face={face}
             meta={worker ? workerElapsed(worker, now) : undefined}
             onBack={onBack}

@@ -29,6 +29,7 @@ import { detailsPath } from '../lib/agentDetails'
 import { useSession } from '../stores/session'
 import { getInstanceZone } from '../api/endpoints/timezone'
 import { setInstanceZone } from '../lib/timezone'
+import { faceProfiles } from '../lib/faces'
 import { ToastRegion } from './ToastRegion'
 
 /**
@@ -37,7 +38,7 @@ import { ToastRegion } from './ToastRegion'
  */
 export default function AppShell() {
     const agents = useAgents((s) => s.agents)
-    const profiles = useMemo(() => new Map(agents.flatMap((a) => (a.profile ? [[a.agent_id, a.profile] as const] : []))), [agents])
+    const profiles = useMemo(() => faceProfiles(agents), [agents])
     return (
         <SigilProfilesProvider profiles={profiles}>
             <Shell />
