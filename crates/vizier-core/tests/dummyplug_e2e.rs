@@ -8,6 +8,7 @@
 //! under `CI`.
 
 use std::{
+    io::{BufRead, BufReader},
     net::TcpListener,
     path::PathBuf,
     process::{Child, Command, Stdio},
@@ -53,15 +54,15 @@ impl Dummyplug {
             eprintln!("skipping the dummyplug harness: {why}");
             return None;
         }
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let child = Command::new("node")
+        let mut child = Command::new("node")
             .arg(&server)
             .env("DUMMYPLUG_HOST", "127.0.0.1")
-            .env("DUMMYPLUG_PORT", port.to_string())
-            .stdout(Stdio::null())
+            .env("DUMMYPLUG_PORT", "0")
+            .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
             .expect("start the dummyplug server");
+        let port = listening_port(&mut child);
         Some(Self { child, port })
     }
 
@@ -86,6 +87,27 @@ impl Drop for Dummyplug {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The port dummyplug reports once it listens; a server that exits first (its port taken) fails
+/// here rather than leaving the test talking to another test's server.
+fn listening_port(child: &mut Child) -> u16 {
+    let stdout = child.stdout.take().expect("dummyplug stdout is piped");
+    let mut line = String::new();
+    let mut reader = BufReader::new(stdout);
+    reader.read_line(&mut line).expect("read dummyplug's first line");
+    // Keep draining its log: a closed pipe kills the server on its next write (EPIPE on Windows).
+    std::thread::spawn(move || {
+        let mut sink = String::new();
+        while reader.read_line(&mut sink).is_ok_and(|n| n > 0) {
+            sink.clear();
+        }
+    });
+    line.trim()
+        .rsplit(':')
+        .next()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or_else(|| panic!("dummyplug did not start listening: {line:?}"))
 }
 
 /// A dummyplug agent with the HTTP API's defaults where they matter: a zero `prompt_timeout`
@@ -118,6 +140,7 @@ fn agent_config(id: &str) -> AgentConfig {
         dream_provider: None,
         dream_model: None,
         avatar_url: None,
+        profile: None,
         embedding: None,
         indexer: None,
         chunking: Default::default(),
@@ -3519,6 +3542,208 @@ async fn a_chat_sharees_turn_writes_memory_but_the_sharee_cannot_read_it() {
     service::memory::list(&services, &as_bob, "plug", params()).await.unwrap();
     let write = service::memory::authorize(&services, &as_bob, "plug").await.unwrap_err();
     assert_eq!(write.message(), "Your share doesn't include memory:write");
+
+    runtime.shutdown().await.unwrap();
+}
+
+// ---- Spec 076: agent profile -----------------------------------------------------------------
+
+/// A face change is saved to storage and shown by the next read without touching the agent: the
+/// turn that was running while it was written finishes with its own reply. A form save then keeps
+/// the face, and only the people who may edit the config can change it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_profile_change_applies_without_interrupting_a_turn() {
+    use vizier_core::{
+        auth::AuthMethod,
+        schema::{AgentProfile, Preset, ProfileColor, ProfileStyle, Share},
+        service::{self, Services, agents::UpdateProfileRequest},
+        storage::agent::AgentStorage as _,
+    };
+
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let storage = &runtime.deps().storage;
+    let member = storage.create_role("member", vec![], false).await.unwrap();
+    let admin = storage
+        .create_role("admin", vec!["agents:manage_all".into()], false)
+        .await
+        .unwrap();
+    let alice = storage.create_user("alice", "", &member.role_id).await.unwrap();
+    let bob = storage.create_user("bob", "", &member.role_id).await.unwrap();
+    let carol = storage.create_user("carol", "", &admin.role_id).await.unwrap();
+    let dave = storage.create_user("dave", "", &member.role_id).await.unwrap();
+
+    let mut config = storage.get_agent("plug").await.unwrap().unwrap();
+    config.owner_id = Some(alice.user_id.clone());
+    config.shared_to = vec![Share::new(bob.user_id.clone(), Preset::Full)];
+    config.avatar_url = Some("files/portrait.png".into());
+    storage.update_agent("plug", &config).await.unwrap();
+
+    let services = Services::new(runtime.deps().clone());
+    let as_alice = services.resolve(&alice.user_id, AuthMethod::Jwt).await.unwrap();
+    let as_bob = services.resolve(&bob.user_id, AuthMethod::Jwt).await.unwrap();
+    let as_carol = services.resolve(&carol.user_id, AuthMethod::Jwt).await.unwrap();
+    let as_dave = services.resolve(&dave.user_id, AuthMethod::Jwt).await.unwrap();
+    let face = |style, color, seed: Option<&str>| UpdateProfileRequest {
+        style,
+        color,
+        seed: seed.map(str::to_string),
+        avatar_url: Some("files/portrait.png".into()),
+    };
+
+    // An agent that never set a face has none, and keeps the picture it had.
+    let before = service::agents::detail(&services, &as_alice, "plug").await.unwrap();
+    assert!(before.profile.is_none());
+    assert_eq!(before.avatar_url.as_deref(), Some("files/portrait.png"));
+
+    // A turn is running while the face changes.
+    let transport = runtime.transport();
+    let session = web_session("profile");
+    let running = send_message(transport, &session, &slow_tool(2000), false).await;
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    let saved = service::agents::update_profile(
+        &services,
+        &as_alice,
+        "plug",
+        face(Some(ProfileStyle::Ring), Some(ProfileColor::Blue), Some("k3f9zq")),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        saved.profile,
+        Some(AgentProfile {
+            style: Some(ProfileStyle::Ring),
+            color: Some(ProfileColor::Blue),
+            seed: Some("k3f9zq".into()),
+        })
+    );
+    assert!(
+        matches!(ending(running).await, Ending::Reply(_)),
+        "the turn finished with its own reply"
+    );
+    let history = history_of(&runtime, &session).await;
+    assert_eq!(kinds(&history), ["Request", "ToolCall", "ToolResult", "Response"], "{history:#?}");
+
+    // Everyone who sees the agent sees the face, with the summary and the detail alike.
+    let shown = service::agents::detail(&services, &as_bob, "plug").await.unwrap();
+    assert_eq!(shown.profile, saved.profile);
+    let listed = service::agents::list(&services, &as_bob, false).await.unwrap();
+    assert_eq!(listed.iter().find(|a| a.summary.agent_id == "plug").unwrap().summary.profile, saved.profile);
+
+    // A form save carries neither the face nor, here, the picture: both stay.
+    let mut body: service::agents::CreateAgentRequest = serde_json::from_value(serde_json::json!({
+        "agent_id": "plug", "name": "Renamed", "provider": "dummyplug", "model": "dummyplug"
+    }))
+    .unwrap();
+    body.description = Some("changed".into());
+    service::agents::update(&services, &as_alice, "plug", body).await.unwrap();
+    let kept = storage.get_agent("plug").await.unwrap().unwrap();
+    assert_eq!(kept.name, "Renamed");
+    assert_eq!(kept.profile, saved.profile, "a form save keeps the face");
+    assert_eq!(kept.avatar_url.as_deref(), Some("files/portrait.png"), "and the picture");
+
+    // A body that names a picture still sets it.
+    let mut body: service::agents::CreateAgentRequest = serde_json::from_value(serde_json::json!({
+        "agent_id": "plug", "name": "Renamed", "provider": "dummyplug", "model": "dummyplug",
+        "avatar_url": "files/other.png"
+    }))
+    .unwrap();
+    body.description = None;
+    service::agents::update(&services, &as_alice, "plug", body).await.unwrap();
+    assert_eq!(storage.get_agent("plug").await.unwrap().unwrap().avatar_url.as_deref(), Some("files/other.png"));
+
+    // Who may change it: an admin does, a Full sharee and a stranger do not.
+    service::agents::update_profile(&services, &as_carol, "plug", face(None, Some(ProfileColor::Green), None))
+        .await
+        .unwrap();
+    let sharee = service::agents::update_profile(&services, &as_bob, "plug", face(None, Some(ProfileColor::Red), None))
+        .await
+        .unwrap_err();
+    assert_eq!(sharee.message(), "Only the agent's owner can do that");
+    let stranger = service::agents::update_profile(&services, &as_dave, "plug", face(None, None, None))
+        .await
+        .unwrap_err();
+    assert_eq!(stranger.message(), "Access denied");
+    let missing = service::agents::update_profile(&services, &as_alice, "nobody", face(None, None, None))
+        .await
+        .unwrap_err();
+    assert!(matches!(missing, service::ServiceError::NotFound(_)));
+    assert_eq!(
+        storage.get_agent("plug").await.unwrap().unwrap().profile.unwrap().color,
+        Some(ProfileColor::Green),
+        "the refused changes stored nothing"
+    );
+
+    // A seed is 1 to 64 characters once trimmed; refused ones store nothing.
+    for seed in ["   ", &"x".repeat(65)] {
+        let refused = service::agents::update_profile(&services, &as_alice, "plug", face(None, None, Some(seed)))
+            .await
+            .unwrap_err();
+        assert!(refused.message().contains("1 to 64"), "{}", refused.message());
+    }
+    let trimmed = service::agents::update_profile(&services, &as_alice, "plug", face(None, None, Some("  abc  ")))
+        .await
+        .unwrap();
+    assert_eq!(trimmed.profile.unwrap().seed.as_deref(), Some("abc"));
+
+    // Nothing set clears the face, and an empty picture clears the picture.
+    let cleared = service::agents::update_profile(
+        &services,
+        &as_alice,
+        "plug",
+        UpdateProfileRequest { style: None, color: None, seed: None, avatar_url: Some(String::new()) },
+    )
+    .await
+    .unwrap();
+    assert!(cleared.profile.is_none() && cleared.avatar_url.is_none());
+    let stored = storage.get_agent("plug").await.unwrap().unwrap();
+    assert!(stored.profile.is_none() && stored.avatar_url.is_none());
+    assert!(!serde_json::to_string(&stored).unwrap().contains("profile"), "an unset face is not written");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// An agent created with a face has it; one created without has none; a bad seed is refused
+/// before anything is made.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_is_created_with_the_face_it_was_given() {
+    use vizier_core::{
+        auth::AuthMethod,
+        schema::{ProfileColor, ProfileStyle},
+        service::{self, Services},
+        storage::agent::AgentStorage as _,
+    };
+
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let storage = &runtime.deps().storage;
+    let creator = storage.create_role("creator", vec!["agents:create".into()], false).await.unwrap();
+    let alice = storage.create_user("alice", "", &creator.role_id).await.unwrap();
+    let services = Services::new(runtime.deps().clone());
+    let as_alice = services.resolve(&alice.user_id, AuthMethod::Jwt).await.unwrap();
+    let body = |id: &str, profile: serde_json::Value| -> service::agents::CreateAgentRequest {
+        serde_json::from_value(serde_json::json!({
+            "agent_id": id, "name": id, "provider": "dummyplug", "model": "dummyplug", "profile": profile
+        }))
+        .unwrap()
+    };
+
+    service::agents::create(&services, &as_alice, body("styled", serde_json::json!({"style": "beam", "color": "green"})))
+        .await
+        .unwrap();
+    let styled = storage.get_agent("styled").await.unwrap().unwrap().profile.unwrap();
+    assert_eq!((styled.style, styled.color, styled.seed), (Some(ProfileStyle::Beam), Some(ProfileColor::Green), None));
+
+    service::agents::create(&services, &as_alice, body("bare", serde_json::Value::Null)).await.unwrap();
+    assert!(storage.get_agent("bare").await.unwrap().unwrap().profile.is_none());
+
+    let refused = service::agents::create(&services, &as_alice, body("bad", serde_json::json!({"seed": ""})))
+        .await
+        .unwrap_err();
+    assert!(refused.message().contains("1 to 64"), "{}", refused.message());
+    assert!(storage.get_agent("bad").await.unwrap().is_none());
 
     runtime.shutdown().await.unwrap();
 }

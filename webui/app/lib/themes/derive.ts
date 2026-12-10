@@ -1,5 +1,6 @@
 // lint-tokens-exempt: pure colour logic; white and black are the only literals, for contrast.
 // From a few key colours to every role, and the edits a person can make to a variant.
+import { agentColorsFor } from './agentColors'
 import { ensureContrast, hexToOklch, isAchromatic, mix, rotateHue, withLightness, contrast } from './color'
 import { KEY_COLORS, KEY_ROLE, type Hex, type KeyColor, type Keys, type Role, ROLES, type Scheme, type Variant, type Appearance } from './roles'
 
@@ -85,7 +86,7 @@ export function derive(keys: Keys): Record<Role, Hex> {
     const selection = ensureContrast(grey ? live : accent, '#ffffff', 4.5)
     const failedStep = (weight: number) => withLightness(failed, hexToOklch(failed).l + (dark ? weight : -weight))
 
-    return {
+    const roles = {
         'bg/ground': content,
         'bg/sidebar': mix(frame, content, 0.5),
         'bg/shell': frame,
@@ -146,7 +147,9 @@ export function derive(keys: Keys): Record<Role, Hex> {
         'hue/3': hue(HUE_DEGREES[2]),
         'hue/4': hue(HUE_DEGREES[3]),
         'hue/5': hue(HUE_DEGREES[4]),
-    }
+    } as Record<Role, Hex>
+    // Faces take their lightness and chroma from the palette just made, so they read on this content.
+    return { ...roles, ...agentColorsFor(roles) }
 }
 
 /** A variant from its keys, with any roles a preset or a file gave of its own. */

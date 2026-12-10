@@ -30,7 +30,7 @@
 | Step | Do | Expect |
 |---|---|---|
 | (T) | `PUT …/profile` as bob (Full share) | `403` |
-| (T) | `PUT …/profile` as dave (no share) | `404` |
+| (T) | `PUT …/profile` as dave (no share) | `403` (Access denied) |
 | (T) | `PUT …/profile` as carol (`agents:manage_all`) | `200` |
 | (T) | `GET /agents/research` as bob | bob sees alice's profile |
 

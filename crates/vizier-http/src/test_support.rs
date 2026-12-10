@@ -28,6 +28,7 @@ pub fn agent_config(id: &str) -> AgentConfig {
         dream_provider: None,
         dream_model: None,
         avatar_url: None,
+        profile: None,
         embedding: None,
         indexer: None,
         chunking: Default::default(),

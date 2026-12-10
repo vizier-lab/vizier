@@ -4279,6 +4279,78 @@
         }
       }
     },
+    "/agents/{agent_id}/profile": {
+      "put": {
+        "tags": [
+          "api::v1::agents"
+        ],
+        "summary": "Change the agent's face. It is saved at once and the agent is not restarted, so a running\nturn carries on.",
+        "operationId": "update_profile",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Face saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_ProfileSaved"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown style or color, or a bad seed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/restart": {
       "post": {
         "tags": [
@@ -10179,6 +10251,17 @@
               "name": {
                 "type": "string"
               },
+              "profile": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProfile",
+                    "description": "The generated face; absent for an agent that never set one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "prompt_timeout": {
                 "type": "string"
               },
@@ -10442,6 +10525,17 @@
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "profile": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProfile",
+                    "description": "The generated face; absent for an agent that never set one."
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "shared_to": {
@@ -13232,6 +13326,47 @@
           }
         }
       },
+      "APIResponse_ProfileSaved": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What `PUT /agents/{id}/profile` saved.",
+            "properties": {
+              "avatar_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "profile": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AgentProfile"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_ProviderResponse": {
         "type": "object",
         "required": [
@@ -14655,6 +14790,17 @@
                   "type": [
                     "string",
                     "null"
+                  ]
+                },
+                "profile": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentProfile",
+                      "description": "The generated face; absent for an agent that never set one."
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "shared_to": {
@@ -17088,6 +17234,17 @@
           "name": {
             "type": "string"
           },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentProfile",
+                "description": "The generated face; absent for an agent that never set one."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "prompt_timeout": {
             "type": "string"
           },
@@ -17304,6 +17461,41 @@
           }
         }
       },
+      "AgentProfile": {
+        "type": "object",
+        "description": "How an agent's face is drawn when it has no uploaded picture. Every member is optional: an\nagent can set one thing and leave the rest to the defaults.",
+        "properties": {
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileColor",
+                "description": "The color slot. The viewer's theme decides the shade. Absent means `plain`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id."
+          },
+          "style": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileStyle",
+                "description": "The drawing style. Absent means `sigil`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "AgentRef": {
         "type": "object",
         "required": [
@@ -17386,6 +17578,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentProfile",
+                "description": "The generated face; absent for an agent that never set one."
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "shared_to": {
@@ -19915,6 +20118,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentProfile",
+                "description": "The generated face the agent starts with. Absent means the plain sigil."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "prompt_timeout": {
             "type": [
@@ -23735,6 +23949,21 @@
           }
         }
       },
+      "ProfileColor": {
+        "type": "string",
+        "description": "A slot in the theme's accent palette, or `plain` for no color.",
+        "enum": [
+          "plain",
+          "red",
+          "orange",
+          "yellow",
+          "green",
+          "cyan",
+          "blue",
+          "purple",
+          "magenta"
+        ]
+      },
       "ProfileEntry": {
         "type": "object",
         "description": "One Application Inference Profile a connection may chat through (spec 044, data-model\n\"profile entry\"). Non-secret: the ARN as saved, an optional display name and optional\nlimits, plus the optional pricing pairing (`model` + `price`, FR-034a).",
@@ -23910,6 +24139,38 @@
             ]
           }
         }
+      },
+      "ProfileSaved": {
+        "type": "object",
+        "description": "What `PUT /agents/{id}/profile` saved.",
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentProfile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "ProfileStyle": {
+        "type": "string",
+        "enum": [
+          "sigil",
+          "beam",
+          "bauhaus",
+          "ring",
+          "pixel"
+        ]
       },
       "PromoteFileRequest": {
         "type": "object",
@@ -27833,6 +28094,48 @@
               "null"
             ],
             "description": "Present only when the content went over the soft limit."
+          }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "description": "What `PUT /agents/{id}/profile` replaces: the generated face and the uploaded picture.",
+        "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The uploaded picture's file reference. Absent or empty means no picture."
+          },
+          "color": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileColor",
+                "description": "The color slot. Absent means `plain`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id."
+          },
+          "style": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ProfileStyle",
+                "description": "The drawing style. Absent means `sigil`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

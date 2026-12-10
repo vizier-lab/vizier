@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: agent profile (sigil, style, color, reroll)</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --panel:#fff; --surface:#f4f4f5; --raised:#ececef; --border:#e4e4e7; --border-strong:#d4d4d8;
+    --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  svg.g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(8px); }
+  .bar h1 { font-size: 15px; margin: 0 14px 0 0; font-weight: 600; }
+  .bar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; }
+  .bar label { font-size: 11px; color: var(--faint); margin-right: 2px; }
+  .sw { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .sw[aria-pressed=true] { background: var(--text); color: var(--panel); border-color: var(--text); }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 8px 24px 90px; }
+  section { padding: 30px 0 8px; }
+  section + section { border-top: 1px solid var(--border); margin-top: 26px; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  h2 .tag { font: 500 10.5px var(--mono); color: var(--faint); border: 1px solid var(--border); border-radius: 99px; padding: 0 7px; }
+  h2 .tag.rec { color: var(--text); border-color: var(--text); }
+  .why { margin: 0 0 18px; font-size: 12.5px; color: var(--muted); max-width: 76ch; }
+
+  /* The faces */
+  .face { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; line-height: 0; }
+  .face > svg { display: block; }
+
+  /* Config card, as in agent-config.tsx */
+  .card { border: 1px solid var(--border); border-radius: 14px; background: var(--panel); position: relative; }
+  .card > .title { padding: 14px 20px 0; font-weight: 600; font-size: 13px; }
+  .card > .body { padding: 14px 20px 20px; }
+  .idrow { display: flex; gap: 24px; }
+  .face-col { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 112px; flex: none; }
+  .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .input { height: 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); padding: 0 10px; display: flex; align-items: center; font-size: 13.5px; }
+  .input.locked { background: var(--surface); color: var(--muted); font-family: var(--mono); font-size: 12.5px; border-color: var(--border); }
+  .hint { font-size: 11px; color: var(--faint); text-align: center; min-height: 16px; }
+  .hint button { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: var(--muted); }
+  .hint button:hover { color: var(--text); }
+  .hint button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); background: var(--panel); border-radius: 8px; font-size: 12px; cursor: pointer; color: var(--soft); }
+  .btn:hover { background: var(--surface); color: var(--text); }
+  .btn.primary { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .btn:active svg.dice { transform: rotate(90deg); }
+  svg.dice { transition: transform .2s cubic-bezier(.16,1,.3,1); }
+
+  .profile { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
+  .grp > .lab { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; display: flex; gap: 6px; }
+  .grp > .lab b { font-weight: 600; color: var(--text); }
+  .tiles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tile { all: unset; box-sizing: border-box; cursor: pointer; width: 62px; padding: 7px 0 6px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); }
+  .tile:hover { background: var(--surface); }
+  .tile[aria-checked=true] { border-color: var(--text); color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+  .tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .tile.pic .ph { width: 44px; height: 44px; border-radius: 10px; border: 1.5px dashed var(--border-strong); display: grid; place-items: center; color: var(--faint); }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { all: unset; box-sizing: border-box; cursor: pointer; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; position: relative; }
+  .swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .swatch[aria-checked=true] { outline: 2px solid var(--text); outline-offset: 2px; }
+  .swatch svg.g { width: 14px; height: 14px; stroke-width: 2.5; }
+  .swatch.plain { background: var(--panel); border: 1px solid var(--border-strong); }
+  .dim { opacity: .4; pointer-events: none; }
+
+  /* In place */
+  .place { display: grid; grid-template-columns: 76px 280px 1fr; gap: 20px; align-items: start; }
+  .rail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .rail .sel { padding: 3px; border-radius: 12px; box-shadow: 0 0 0 1.5px var(--text); display: inline-flex; }
+  .list { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .row + .row { border-top: 1px solid var(--border); }
+  .row.on { background: var(--surface); }
+  .row .n { font-weight: 600; font-size: 13px; }
+  .row .d { font-size: 11.5px; color: var(--faint); }
+  .row .live { margin-left: auto; width: 7px; height: 7px; border-radius: 99px; background: var(--live); }
+  .chat { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+  .who { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .who b { font-weight: 600; } .who .mono { color: var(--faint); }
+  .user { align-self: flex-end; background: var(--surface); border-radius: 14px; padding: 8px 14px; }
+  .reply { margin: 6px 0 0 30px; }
+
+  .sizes { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sizes figcaption, .gridtab th, .gridtab td.k { font: 10.5px var(--mono); color: var(--faint); }
+  .gridtab { border-collapse: separate; border-spacing: 14px 10px; }
+  .gridtab th { font-weight: 500; text-align: center; }
+  .gridtab td { text-align: center; }
+  .gridtab td.k { text-align: right; }
+
+  .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mrow { border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px 8px; }
+  .mrow h3 { margin: 0 0 8px; font-size: 11.5px; font-weight: 500; color: var(--mt); display: flex; justify-content: space-between; }
+  .mfaces { display: flex; gap: 6px; }
+  .mfaces figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .mfaces figcaption { font: 9.5px var(--mono); color: var(--mt); }
+  .mfaces figcaption.bad { color: #d4412f; font-weight: 700; }
+
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px 28px; }
+  .notes div { font-size: 12.5px; color: var(--muted); }
+  .notes b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 2px; }
+  .anim { animation: arrive .22s cubic-bezier(.16,1,.3,1); }
+  @keyframes arrive { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+  @media (prefers-reduced-motion: reduce) { .anim { animation: none; } svg.dice { transition: none; } }
+  @media (max-width: 860px) { .profile, .place, .matrix { grid-template-columns: 1fr; } .idrow { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Agent profile</h1>
+  <label>Theme</label><span id="schemes"></span>
+  <button class="sw" id="mode" data-act="mode" aria-pressed="false">Light</button>
+  <span class="sep"></span>
+  <label>Dots</label>
+  <button class="sw" data-act="dots" id="dots" aria-pressed="false" title="Off: the theme's lightest, flipping to its darkest only when the lightest falls under 3:1. On: always the lightest.">Always light</button>
+  <button class="sw" data-act="live" id="live" aria-pressed="false">Show live</button>
+</div>
+
+<svg style="display:none">
+  <symbol id="dice" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M16 8h.01M8 8h.01M8 16h.01M16 16h.01M12 12h.01"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+</svg>
+
+<main id="app"></main>
+
+<script>(()=>{var O=0,x=()=>":r"+(O++).toString(36)+":",z=Symbol("fragment"),I=i=>i==="className"?"class":/^(stop|stroke|fill|flood|clip|color|mask|font|text)[A-Z]/.test(i)?i.replace(/[A-Z]/g,r=>"-"+r.toLowerCase()):i,C=i=>String(i).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");function F(i){if(i==null||i===!1||i===!0)return"";if(Array.isArray(i))return i.map(F).join("");if(typeof i!="object")return C(i);let{type:r,props:l}=i;if(typeof r=="function")return F(r(l));let{children:n,style:a,...h}=l||{};if(r===z)return F(n);let t="";for(let[s,p]of Object.entries(h))p==null||p===!1||(t+=` ${I(s)}="${C(p)}"`);return a&&(t+=` style="${Object.entries(a).map(([s,p])=>s.replace(/[A-Z]/g,$=>"-"+$.toLowerCase())+":"+p).join(";")}"`),`<${r}${t}>${F(n)}</${r}>`}var e=(i,r)=>({type:i,props:r}),d=e,k=(i,r,...l)=>({type:i,props:{...r,children:l}}),M={useId:x,Fragment:z,createElement:k};var v=i=>{let r=0;for(let l=0;l<i.length;l++){let n=i.charCodeAt(l);r=(r<<5)-r+n,r=r&r}return Math.abs(r)},b=(i,r)=>Math.floor(i/Math.pow(10,r)%10),S=(i,r)=>!(b(i,r)%2),g=(i,r,l)=>{let n=i%r;return l&&b(i,l)%2===0?-n:n},m=(i,r,l)=>r[i%l],Y=i=>{i.slice(0,1)==="#"&&(i=i.slice(1));let r=parseInt(i.substr(0,2),16),l=parseInt(i.substr(2,2),16),n=parseInt(i.substr(4,2),16);return(r*299+l*587+n*114)/1e3>=128?"#000000":"#FFFFFF"},q=4,o=80;function L(i,r){let l=v(i),n=r&&r.length;return Array.from({length:q},(a,h)=>({color:m(l+h,r,n),translateX:g(l*(h+1),o/2-(h+17),1),translateY:g(l*(h+1),o/2-(h+17),2),rotate:g(l*(h+1),360),isSquare:S(l,2)}))}var U=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=L(i,r),s=x();return d("svg",{viewBox:"0 0 "+o+" "+o,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:o,height:o,children:e("rect",{width:o,height:o,rx:n?void 0:o*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:o,height:o,fill:t[0].color}),e("rect",{x:(o-60)/2,y:(o-20)/2,width:o,height:t[1].isSquare?o:o/8,fill:t[1].color,transform:"translate("+t[1].translateX+" "+t[1].translateY+") rotate("+t[1].rotate+" "+o/2+" "+o/2+")"}),e("circle",{cx:o/2,cy:o/2,fill:t[2].color,r:o/5,transform:"translate("+t[2].translateX+" "+t[2].translateY+")"}),e("line",{x1:0,y1:o/2,x2:o,y2:o/2,strokeWidth:2,stroke:t[3].color,transform:"translate("+t[3].translateX+" "+t[3].translateY+") rotate("+t[3].rotate+" "+o/2+" "+o/2+")"})]})]})},u=90,j=5;function T(i,r){let l=v(i),n=r&&r.length,a=Array.from({length:j},(t,s)=>m(l+s,r,n)),h=[];return h[0]=a[0],h[1]=a[1],h[2]=a[1],h[3]=a[2],h[4]=a[2],h[5]=a[3],h[6]=a[3],h[7]=a[0],h[8]=a[4],h}var H=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=T(i,r),s=M.useId();return d("svg",{viewBox:"0 0 "+u+" "+u,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:u,height:u,children:e("rect",{width:u,height:u,rx:n?void 0:u*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("path",{d:"M0 0h90v45H0z",fill:t[0]}),e("path",{d:"M0 45h90v45H0z",fill:t[1]}),e("path",{d:"M83 45a38 38 0 00-76 0h76z",fill:t[2]}),e("path",{d:"M83 45a38 38 0 01-76 0h76z",fill:t[3]}),e("path",{d:"M77 45a32 32 0 10-64 0h64z",fill:t[4]}),e("path",{d:"M77 45a32 32 0 11-64 0h64z",fill:t[5]}),e("path",{d:"M71 45a26 26 0 00-52 0h52z",fill:t[6]}),e("path",{d:"M71 45a26 26 0 01-52 0h52z",fill:t[7]}),e("circle",{cx:45,cy:45,r:23,fill:t[8]})]})]})},R=64,y=80;function G(i,r){let l=v(i),n=r&&r.length;return Array.from({length:R},(a,h)=>m(l%(h+1),r,n))}var D=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=G(i,r),s=x();return d("svg",{viewBox:"0 0 "+y+" "+y,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,"mask-type":"alpha",maskUnits:"userSpaceOnUse",x:0,y:0,width:y,height:y,children:e("rect",{width:y,height:y,rx:n?void 0:y*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:10,height:10,fill:t[0]}),e("rect",{x:20,width:10,height:10,fill:t[1]}),e("rect",{x:40,width:10,height:10,fill:t[2]}),e("rect",{x:60,width:10,height:10,fill:t[3]}),e("rect",{x:10,width:10,height:10,fill:t[4]}),e("rect",{x:30,width:10,height:10,fill:t[5]}),e("rect",{x:50,width:10,height:10,fill:t[6]}),e("rect",{x:70,width:10,height:10,fill:t[7]}),e("rect",{y:10,width:10,height:10,fill:t[8]}),e("rect",{y:20,width:10,height:10,fill:t[9]}),e("rect",{y:30,width:10,height:10,fill:t[10]}),e("rect",{y:40,width:10,height:10,fill:t[11]}),e("rect",{y:50,width:10,height:10,fill:t[12]}),e("rect",{y:60,width:10,height:10,fill:t[13]}),e("rect",{y:70,width:10,height:10,fill:t[14]}),e("rect",{x:20,y:10,width:10,height:10,fill:t[15]}),e("rect",{x:20,y:20,width:10,height:10,fill:t[16]}),e("rect",{x:20,y:30,width:10,height:10,fill:t[17]}),e("rect",{x:20,y:40,width:10,height:10,fill:t[18]}),e("rect",{x:20,y:50,width:10,height:10,fill:t[19]}),e("rect",{x:20,y:60,width:10,height:10,fill:t[20]}),e("rect",{x:20,y:70,width:10,height:10,fill:t[21]}),e("rect",{x:40,y:10,width:10,height:10,fill:t[22]}),e("rect",{x:40,y:20,width:10,height:10,fill:t[23]}),e("rect",{x:40,y:30,width:10,height:10,fill:t[24]}),e("rect",{x:40,y:40,width:10,height:10,fill:t[25]}),e("rect",{x:40,y:50,width:10,height:10,fill:t[26]}),e("rect",{x:40,y:60,width:10,height:10,fill:t[27]}),e("rect",{x:40,y:70,width:10,height:10,fill:t[28]}),e("rect",{x:60,y:10,width:10,height:10,fill:t[29]}),e("rect",{x:60,y:20,width:10,height:10,fill:t[30]}),e("rect",{x:60,y:30,width:10,height:10,fill:t[31]}),e("rect",{x:60,y:40,width:10,height:10,fill:t[32]}),e("rect",{x:60,y:50,width:10,height:10,fill:t[33]}),e("rect",{x:60,y:60,width:10,height:10,fill:t[34]}),e("rect",{x:60,y:70,width:10,height:10,fill:t[35]}),e("rect",{x:10,y:10,width:10,height:10,fill:t[36]}),e("rect",{x:10,y:20,width:10,height:10,fill:t[37]}),e("rect",{x:10,y:30,width:10,height:10,fill:t[38]}),e("rect",{x:10,y:40,width:10,height:10,fill:t[39]}),e("rect",{x:10,y:50,width:10,height:10,fill:t[40]}),e("rect",{x:10,y:60,width:10,height:10,fill:t[41]}),e("rect",{x:10,y:70,width:10,height:10,fill:t[42]}),e("rect",{x:30,y:10,width:10,height:10,fill:t[43]}),e("rect",{x:30,y:20,width:10,height:10,fill:t[44]}),e("rect",{x:30,y:30,width:10,height:10,fill:t[45]}),e("rect",{x:30,y:40,width:10,height:10,fill:t[46]}),e("rect",{x:30,y:50,width:10,height:10,fill:t[47]}),e("rect",{x:30,y:60,width:10,height:10,fill:t[48]}),e("rect",{x:30,y:70,width:10,height:10,fill:t[49]}),e("rect",{x:50,y:10,width:10,height:10,fill:t[50]}),e("rect",{x:50,y:20,width:10,height:10,fill:t[51]}),e("rect",{x:50,y:30,width:10,height:10,fill:t[52]}),e("rect",{x:50,y:40,width:10,height:10,fill:t[53]}),e("rect",{x:50,y:50,width:10,height:10,fill:t[54]}),e("rect",{x:50,y:60,width:10,height:10,fill:t[55]}),e("rect",{x:50,y:70,width:10,height:10,fill:t[56]}),e("rect",{x:70,y:10,width:10,height:10,fill:t[57]}),e("rect",{x:70,y:20,width:10,height:10,fill:t[58]}),e("rect",{x:70,y:30,width:10,height:10,fill:t[59]}),e("rect",{x:70,y:40,width:10,height:10,fill:t[60]}),e("rect",{x:70,y:50,width:10,height:10,fill:t[61]}),e("rect",{x:70,y:60,width:10,height:10,fill:t[62]}),e("rect",{x:70,y:70,width:10,height:10,fill:t[63]})]})]})},c=36;function E(i,r){let l=v(i),n=r&&r.length,a=m(l,r,n),h=g(l,10,1),t=h<5?h+c/9:h,s=g(l,10,2),p=s<5?s+c/9:s;return{wrapperColor:a,faceColor:Y(a),backgroundColor:m(l+13,r,n),wrapperTranslateX:t,wrapperTranslateY:p,wrapperRotate:g(l,360),wrapperScale:1+g(l,c/12)/10,isMouthOpen:S(l,2),isCircle:S(l,1),eyeSpread:g(l,5),mouthSpread:g(l,3),faceRotate:g(l,10,3),faceTranslateX:t>c/6?t/2:g(l,8,1),faceTranslateY:p>c/6?p/2:g(l,7,2)}}var A=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=E(i,r),s=x();return d("svg",{viewBox:"0 0 "+c+" "+c,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:c,height:c,children:e("rect",{width:c,height:c,rx:n?void 0:c*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:c,height:c,fill:t.backgroundColor}),e("rect",{x:"0",y:"0",width:c,height:c,transform:"translate("+t.wrapperTranslateX+" "+t.wrapperTranslateY+") rotate("+t.wrapperRotate+" "+c/2+" "+c/2+") scale("+t.wrapperScale+")",fill:t.wrapperColor,rx:t.isCircle?c:c/6}),d("g",{transform:"translate("+t.faceTranslateX+" "+t.faceTranslateY+") rotate("+t.faceRotate+" "+c/2+" "+c/2+")",children:[t.isMouthOpen?e("path",{d:"M15 "+(19+t.mouthSpread)+"c2 1 4 1 6 0",stroke:t.faceColor,fill:"none",strokeLinecap:"round"}):e("path",{d:"M13,"+(19+t.mouthSpread)+" a1,0.75 0 0,0 10,0",fill:t.faceColor}),e("rect",{x:14-t.eyeSpread,y:14,width:1.5,height:2,rx:1,stroke:"none",fill:t.faceColor}),e("rect",{x:20+t.eyeSpread,y:14,width:1.5,height:2,rx:1,stroke:"none",fill:t.faceColor})]})]})]})},Z=4,w=80;function N(i,r){let l=v(i),n=r&&r.length;return Array.from({length:Z},(a,h)=>m(l+h,r,n))}var P=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=N(i,r),s=i.replace(/\s/g,""),p=x();return d("svg",{viewBox:"0 0 "+w+" "+w,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:p,maskUnits:"userSpaceOnUse",x:0,y:0,width:w,height:w,children:e("rect",{width:w,height:w,rx:n?void 0:w*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${p})`,children:[e("path",{fill:"url(#gradient_paint0_linear_"+s+")",d:"M0 0h80v40H0z"}),e("path",{fill:"url(#gradient_paint1_linear_"+s+")",d:"M0 40h80v40H0z"})]}),d("defs",{children:[d("linearGradient",{id:"gradient_paint0_linear_"+s,x1:w/2,y1:0,x2:w/2,y2:w/2,gradientUnits:"userSpaceOnUse",children:[e("stop",{stopColor:t[0]}),e("stop",{offset:1,stopColor:t[1]})]}),d("linearGradient",{id:"gradient_paint1_linear_"+s,x1:w/2,y1:w/2,x2:w/2,y2:w,gradientUnits:"userSpaceOnUse",children:[e("stop",{stopColor:t[2]}),e("stop",{offset:1,stopColor:t[3]})]})]})]})},W=3,f=80;function J(i,r){let l=v(i),n=r&&r.length;return Array.from({length:W},(a,h)=>({color:m(l+h,r,n),translateX:g(l*(h+1),f/10,1),translateY:g(l*(h+1),f/10,2),scale:1.2+g(l*(h+1),f/20)/10,rotate:g(l*(h+1),360,1)}))}var B=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=J(i,r),s=x();return d("svg",{viewBox:"0 0 "+f+" "+f,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:f,height:f,children:e("rect",{width:f,height:f,rx:n?void 0:f*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:f,height:f,fill:t[0].color}),e("path",{filter:`url(#filter_${s})`,d:"M32.414 59.35L50.376 70.5H72.5v-71H33.728L26.5 13.381l19.057 27.08L32.414 59.35z",fill:t[1].color,transform:"translate("+t[1].translateX+" "+t[1].translateY+") rotate("+t[1].rotate+" "+f/2+" "+f/2+") scale("+t[2].scale+")"}),e("path",{filter:`url(#filter_${s})`,style:{mixBlendMode:"overlay"},d:"M22.216 24L0 46.75l14.108 38.129L78 86l-3.081-59.276-22.378 4.005 12.972 20.186-23.35 27.395L22.215 24z",fill:t[2].color,transform:"translate("+t[2].translateX+" "+t[2].translateY+") rotate("+t[2].rotate+" "+f/2+" "+f/2+") scale("+t[2].scale+")"})]}),e("defs",{children:d("filter",{id:`filter_${s}`,filterUnits:"userSpaceOnUse",colorInterpolationFilters:"sRGB",children:[e("feFlood",{floodOpacity:0,result:"BackgroundImageFix"}),e("feBlend",{in:"SourceGraphic",in2:"BackgroundImageFix",result:"shape"}),e("feGaussianBlur",{stdDeviation:7,result:"effect1_foregroundBlur"})]})})]})},K={pixel:D,bauhaus:U,ring:H,beam:A,sunset:P,marble:B,geometric:A,abstract:U},_=({variant:i="marble",colors:r=["#92A1C6","#146A7C","#F0AB3D","#C271B4","#C20D90"],name:l="Clara Barton",title:n=!1,size:a="40px",square:h=!1,...t})=>{let s=K[i]||B;return e(s,{colors:r,name:l,title:n,size:a,square:h,...t})};var Q=0;window.boringSvg=(i,r,l,n,a)=>{let h=F(k(_,{variant:i,name:r,colors:l,size:n,square:a,title:!1})),t="-"+Q++;for(let s of[...h.matchAll(/ id="([^"]+)"/g)])h=h.replaceAll(s[1],s[1]+t);return h};})();
+</script>
+<script>
+const $ = s => document.querySelector(s);
+
+/* ── color helpers ───────────────────────────────────────────── */
+const hex2rgb = h => { h = h.replace('#',''); const n = parseInt(h, 16); return [n>>16&255, n>>8&255, n&255]; };
+const rgb2hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v,i) => v + (B[i]-v)*t)); };
+const lum = h => { const [r,g,b] = hex2rgb(h).map(v => { v/=255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }); return .2126*r + .7152*g + .0722*b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+
+/* ── the sigil rule, as in design/src/brand/Sigil/sigilCells.ts ─ */
+function fnv1a(t){ let h = 0x811c9dc5; for (const b of new TextEncoder().encode(t)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h; }
+function cells(id){ let seed = id; for(;;){ const bits = fnv1a(seed), out = [];
+  for (let r=0;r<8;r++){ const l=[0,1,2,3].map(c => ((bits>>>(r*4+c))&1)===1); out.push(l[0],l[1],l[2],l[3],l[3],l[2],l[1],l[0]); }
+  const n = out.filter(Boolean).length; if (n>=14 && n<=44) return out; seed += '#'; } }
+function signalCell(cs){ let best=-1, bs=-Infinity; cs.forEach((lit,i)=>{ if(!lit) return; const s=(i%8)-Math.floor(i/8); if(s>bs){best=i;bs=s;} }); return best; }
+
+/* ── themes: eight accent slots each (base16 08–0F), as proposed ── */
+const SLOTS = ['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta'];
+const VIZ = ['#d03f3f','#d96a1a','#b98a00','#2a8f5a','#1b8fa3','#3366cc','#7050cc','#c43d8c'];
+const SCHEMES = {
+  vizier:    { name:'Vizier',     light:{ground:'#ffffff',ink:'#111114',hues:VIZ}, dark:{ground:'#0b0b0c',ink:'#ededef',hues:VIZ} },
+  catppuccin:{ name:'Catppuccin', light:{ground:'#eff1f5',ink:'#4c4f69',hues:['#d20f39','#fe640b','#df8e1d','#40a02b','#179299','#1e66f5','#8839ef','#ea76cb']},
+                                  dark: {ground:'#1e1e2e',ink:'#cdd6f4',hues:['#f38ba8','#fab387','#f9e2af','#a6e3a1','#94e2d5','#89b4fa','#cba6f7','#f5c2e7']} },
+  gruvbox:   { name:'Gruvbox',    light:{ground:'#fbf1c7',ink:'#3c3836',hues:['#cc241d','#d65d0e','#d79921','#98971a','#689d6a','#458588','#b16286','#8f3f71']},
+                                  dark: {ground:'#282828',ink:'#ebdbb2',hues:['#fb4934','#fe8019','#fabd2f','#b8bb26','#8ec07c','#83a598','#b16286','#d3869b']} },
+  solarized: { name:'Solarized',  light:{ground:'#fdf6e3',ink:'#586e75',hues:['#dc322f','#cb4b16','#b58900','#859900','#2aa198','#268bd2','#6c71c4','#d33682']},
+                                  dark: {ground:'#002b36',ink:'#93a1a1',hues:['#dc322f','#cb4b16','#b58900','#859900','#2aa198','#268bd2','#6c71c4','#d33682']} },
+};
+const STYLES = [['sigil','Sigil'],['beam','Beam'],['bauhaus','Bauhaus'],['ring','Ring'],['pixel','Pixel']];
+const SZ = { xs:[14,10,4], sm:[22,16,6], md:[34,25,7.5], tile:[44,32,10], rail:[42,31,9], lg:[64,47,14], xl:[86,63,19] };
+const PIC = 'radial-gradient(circle at 30% 28%, #ffe2a8 0 14%, transparent 15%), linear-gradient(160deg,#6aa7d8 0 55%,#3d7a5a 55% 100%)';
+
+const S = { scheme:'vizier', dark:false, dotsLight:false, live:false,
+            style:'sigil', color:5, seed:null, id:'nancy', picture:false };
+
+const th = (s = S.scheme, dark = S.dark) => { const m = SCHEMES[s][dark?'dark':'light']; return { ...m, L: dark ? m.ink : m.ground, D: dark ? m.ground : m.ink }; };
+const dotsFor = (bg, t) => (S.dotsLight || contrast(t.L, bg) >= 3) ? t.L : (contrast(t.L,bg) >= contrast(t.D,bg) ? t.L : t.D);
+
+function applyTheme(){
+  const t = th(), r = document.documentElement.style, set = (k,v) => r.setProperty(k,v);
+  set('--panel', t.ground); set('--text', t.ink);
+  set('--surface', mix(t.ground,t.ink,.05)); set('--raised', mix(t.ground,t.ink,.10));
+  set('--border', mix(t.ground,t.ink,.14)); set('--border-strong', mix(t.ground,t.ink,.24));
+  set('--soft', mix(t.ink,t.ground,.18)); set('--muted', mix(t.ink,t.ground,.36)); set('--faint', mix(t.ink,t.ground,.50));
+  set('--live', S.dark ? '#10b981' : '#059669'); r.colorScheme = S.dark ? 'dark' : 'light';
+}
+
+/* ── a face: the one function every size and place uses ───────── */
+function palette(cfg, t){
+  if (cfg.color < 0) return [t.ink, mix(t.ink,t.ground,.35), mix(t.ink,t.ground,.6), mix(t.ink,t.ground,.82), mix(t.ink,t.ground,.92)];
+  const c = t.hues[cfg.color];
+  return [c, mix(c,t.L,.45), mix(c,t.D,.4), mix(c,t.L,.75), t.L];
+}
+function face(cfg, size, o = {}){
+  const [box, grid, rad] = SZ[size], t = o.t || th(), plain = cfg.color < 0;
+  const frame = `width:${box}px;height:${box}px;border-radius:${rad}px;`;
+  const edge = plain ? 'border:1px solid var(--border-strong);' : 'box-shadow:inset 0 0 0 1px rgba(0,0,0,.10);';
+  const seed = cfg.seed ?? cfg.id;
+  if (cfg.picture) return `<span class="face ${o.cls||''}" style="${frame}background:${PIC};border:1px solid var(--border-strong)"></span>`;
+  if (cfg.style !== 'sigil')
+    return `<span class="face ${o.cls||''}" style="${frame}${edge}">${boringSvg(cfg.style, seed, palette(cfg,t), box, true)}</span>`;
+  const bg = plain ? t.ground : t.hues[cfg.color], dot = plain ? t.ink : dotsFor(bg, t);
+  const cs = cells(seed), sg = o.live ? signalCell(cs) : -1;
+  const dots = cs.map((lit,i) => !lit ? '' :
+    `<circle cx="${(i%8)*2+1}" cy="${Math.floor(i/8)*2+1}" r="${i===sg?.8:.7}" fill="${i===sg?'#10b981':dot}"${i===sg&&!plain?` stroke="${dot}" stroke-width=".28"`:''}/>`).join('');
+  return `<span class="face ${o.cls||''}" style="${frame}background:${bg};${edge}"><svg viewBox="0 0 16 16" width="${grid}" height="${grid}">${dots}</svg></span>`;
+}
+const cur = () => ({ style:S.style, color:S.color, seed:S.seed, id:S.id, picture:S.picture });
+const icon = (n, c='') => `<svg class="g ${c}"><use href="#${n}"/></svg>`;
+
+/* ── the picker pieces ────────────────────────────────────────── */
+function tiles(){
+  const base = cur(); base.picture = false;
+  return `<div class="tiles" role="radiogroup" aria-label="Style">` +
+    STYLES.map(([k,n]) => `<button class="tile" role="radio" aria-checked="${!S.picture && S.style===k}" data-act="style" data-v="${k}" data-k="style-${k}">${face({...base,style:k},'tile')}${n}</button>`).join('') +
+    `<button class="tile pic" role="radio" aria-checked="${S.picture}" data-act="picture" data-k="picture"><span class="ph">${icon('image')}</span>Picture</button></div>`;
+}
+function swatches(){
+  const t = th();
+  const plain = `<button class="swatch plain" role="radio" aria-checked="${S.color<0}" aria-label="Plain" title="Plain" data-act="color" data-v="-1" data-k="color--1"><svg viewBox="0 0 16 16" width="16" height="16">${[[4,4],[12,4],[4,12],[12,12],[8,8]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.4" fill="${t.ink}"/>`).join('')}</svg></button>`;
+  return `<div class="swatches" role="radiogroup" aria-label="Color">${plain}` +
+    t.hues.map((h,i) => `<button class="swatch" role="radio" aria-checked="${S.color===i}" aria-label="${SLOTS[i]}" title="${SLOTS[i]}" data-act="color" data-v="${i}" data-k="color-${i}" style="background:${h}">${S.color===i?`<svg class="g" style="color:${dotsFor(h,t)}"><use href="#check"/></svg>`:''}</button>`).join('') + `</div>`;
+}
+const colorName = () => S.color < 0 ? 'Plain' : SLOTS[S.color];
+const patternHint = () => S.picture ? '' : (S.seed ? `Rerolled · <button data-act="reset" data-k="reset">use agent id</button>` : 'From the agent id');
+const rerollBtn = () => `<button class="btn" data-act="reroll" data-k="reroll" ${S.picture?'disabled':''}>${icon('dice','dice')}Reroll</button>`;
+
+/* ── sections ─────────────────────────────────────────────────── */
+function layoutA(){ return `
+<div class="card"><div class="title">Identity</div><div class="body">
+  <div class="idrow">
+    <div class="face-col">${face(cur(),'xl',{live:S.live,cls:'anim'})}${rerollBtn()}<div class="hint">${patternHint()}</div></div>
+    <div class="fields">
+      <div class="two"><div class="field"><label>Name</label><div class="input">Nancy</div></div><div class="field"><label>Agent ID</label><div class="input locked">nancy</div></div></div>
+      <div class="field"><label>Description</label><div class="input">Keeps the wardrobe notes and drafts the weekly fits.</div></div>
+    </div>
+  </div>
+  <div class="profile">
+    <div class="grp"><div class="lab"><b>Style</b></div>${tiles()}</div>
+    <div class="grp ${S.picture?'dim':''}"><div class="lab"><b>Color</b>${colorName()}</div>${swatches()}</div>
+  </div>
+</div></div>`; }
+
+const DEMO = [
+  () => cur(),
+  () => ({ id:'shen', seed:null, style:'sigil', color:7, picture:false }),
+  () => ({ id:'ledger', seed:null, style:'ring', color:3, picture:false }),
+  () => ({ id:'scout', seed:null, style:'sigil', color:-1, picture:false }),
+  () => ({ id:'atlas', seed:null, style:'bauhaus', color:1, picture:false }),
+];
+function inPlace(){
+  const names = ['Nancy','Shen','Ledger','Scout','Atlas'], roles = ['Wardrobe notes','Research','Books and receipts','Plain, no color','Maps'];
+  return `<div class="place">
+    <div class="rail">${DEMO.map((d,i) => i===0 ? `<span class="sel">${face(d(),'rail',{live:S.live})}</span>` : face(d(),'rail')).join('')}</div>
+    <div class="list">${DEMO.slice(0,4).map((d,i) => `<div class="row ${i===0?'on':''}">${face(d(),'md',{live:i===0&&S.live})}<div><div class="n">${names[i]}</div><div class="d">${roles[i]}</div></div>${i===1?'<span class="live"></span>':''}</div>`).join('')}</div>
+    <div class="chat">
+      <div class="user">Can you pull last week's fits together?</div>
+      <div><div class="who">${face(cur(),'sm')}<b>Nancy</b><span class="mono">10:42</span></div><p class="reply">Pulled seven, two repeats. I left the grey coat out of the rotation, it hasn't been worn since March.</p></div>
+      <div><div class="who">${face(DEMO[1](),'sm')}<b>Shen</b><span class="mono">10:44</span></div></div>
+    </div>
+  </div>
+  <div style="height:22px"></div>
+  <div class="sizes">${['xs','sm','md','rail','lg','xl'].map(s => `<figure>${face(cur(),s,{live:S.live})}<figcaption>${s} ${SZ[s][0]}</figcaption></figure>`).join('')}</div>
+  <div style="height:8px"></div>
+  <table class="gridtab"><tr><th></th>${STYLES.map(([k,n])=>`<th>${n}</th>`).join('')}</tr>
+  ${['xs','sm','md'].map(s => `<tr><td class="k">${SZ[s][0]}px</td>${STYLES.map(([k]) => `<td>${face({...cur(),style:k,picture:false},s,{live:S.live&&k==='sigil'})}</td>`).join('')}</tr>`).join('')}</table>`;
+}
+function matrix(){
+  const mk = (s, dark) => { const t = th(s, dark), c = cur();
+    const mt = mix(t.ink,t.ground,.4), bd = mix(t.ground,t.ink,.16);
+    const items = [-1,0,1,2,3,4,5,6,7].map(i => {
+      const f = face({...c, color:i, picture:false}, 'md', {t});
+      let cap = i<0 ? '' : SLOTS[i].slice(0,3).toLowerCase(), bad = false;
+      if (i>=0 && S.style==='sigil') { const bg = t.hues[i], r = contrast(dotsFor(bg,t), bg); cap = r.toFixed(1); bad = r < 3; }
+      return `<figure>${f}<figcaption class="${bad?'bad':''}">${cap||'plain'}</figcaption></figure>`;
+    }).join('');
+    return `<div class="mrow" style="background:${t.ground};--bd:${bd};--mt:${mt};color:${t.ink}"><h3><span>${SCHEMES[s].name} · ${dark?'dark':'light'}</span><span class="mono">${S.style==='sigil'?'dot contrast':''}</span></h3><div class="mfaces">${items}</div></div>`;
+  };
+  return `<div class="matrix">${Object.keys(SCHEMES).map(s => mk(s,false)+mk(s,true)).join('')}</div>`;
+}
+
+const NOTES = [
+ ['Color is a slot, never a hex','Eight accent slots (the base16 hues, red to magenta) plus Plain. The agent stores “Blue”, the theme decides which blue, so it follows the theme and light/dark. Today’s schemes carry five hues, so each would gain three.'],
+ ['Plain is today’s look, and the default','No color set means ground background and ink dots, exactly as now. Nothing to migrate, and the app stays monochrome until someone picks a color.'],
+ ['Dots: the theme’s “white”, flipped when it fails','The theme’s lightest color first. When that falls under 3:1 against the chosen color (yellow, and any pastel dark theme such as Mocha) the dots take the theme’s darkest color. The ratios are in the grid. A few mid-tones (Latte orange, Solarized yellow and green) stay under 3:1 whichever end is used: either accept it, since the dots are decoration and carry no text, or nudge those slots.'],
+ ['One color, every style','Beam, Bauhaus and the rest get a five-tone palette made only from the chosen color (tints and shades toward the theme’s ends), so an agent keeps its color whatever its style. All stay rounded squares: circles remain people.'],
+ ['Reroll saves a seed','The sigil and the other styles draw from a seed. Unset, the seed is the agent id, so nobody changes. Reroll stores a new one; “use agent id” undoes it. In Config it applies at once, outside the form's Save, so nothing restarts.'],
+ ['Picture stays','The existing upload becomes the last tile. Color and reroll dim while a picture is chosen.'],
+ ['Live signal on a color','The emerald dot gets a ring in the dot color so it still shows on green and cyan. Toggle “Show live” above.'],
+ ['What it touches','Sigil takes agentId today and its callers (about thirty places) would take the agent’s profile instead: style, color, seed. The agent, through a tool, could set the same three fields.'],
+];
+
+function render(){
+  const k = document.activeElement?.dataset?.k;
+  applyTheme();
+  $('#schemes').innerHTML = Object.keys(SCHEMES).map(s => `<button class="sw" data-act="scheme" data-v="${s}" aria-pressed="${S.scheme===s}">${SCHEMES[s].name}</button>`).join(' ');
+  $('#mode').setAttribute('aria-pressed', S.dark); $('#mode').textContent = S.dark ? 'Dark' : 'Light';
+  $('#dots').setAttribute('aria-pressed', S.dotsLight); $('#live').setAttribute('aria-pressed', S.live);
+  $('#app').innerHTML = `
+  <section><h2>Inline in Config › Identity</h2>
+    <p class="why">The preview is the face you are editing. Style and color sit under the identity fields; Reroll sits under the face. Nothing to dismiss. In Config it applies at once and is not part of Save (see the creation and Config mockup).</p>${layoutA()}</section>
+  <section><h2>In place</h2>
+    <p class="why">The first agent follows whatever you choose above; the others are fixed examples, to judge a rail of mixed colors and styles. Below: every size, then every style at the three small sizes.</p>${inPlace()}</section>
+  <section><h2>Follows the theme <span class="tag">same agent, every color</span></h2>
+    <p class="why">Each block is a scheme on its own ground. The number is the dots’ contrast against the color; red means under 3:1 (flip the Dots switch to compare the rules). Hex values are placeholders from the published palettes; the final eight per scheme get settled when it is built.</p>${matrix()}</section>
+  <section><h2>Decisions in this proposal</h2><div style="height:10px"></div><div class="notes">${NOTES.map(([h,b]) => `<div><b>${h}</b>${b}</div>`).join('')}</div></section>`;
+  if (k) document.querySelector(`[data-k="${k}"]`)?.focus();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const v = b.dataset.v;
+  switch (b.dataset.act) {
+    case 'scheme': S.scheme = v; break;
+    case 'mode': S.dark = !S.dark; break;
+    case 'dots': S.dotsLight = !S.dotsLight; break;
+    case 'live': S.live = !S.live; break;
+    case 'style': S.style = v; S.picture = false; break;
+    case 'picture': S.picture = true; break;
+    case 'color': S.color = +v; break;
+    case 'reroll': S.seed = Math.random().toString(36).slice(2, 8); break;
+    case 'reset': S.seed = null; break;
+  }
+  render();
+});
+render();
+</script>
+</body>
+</html>

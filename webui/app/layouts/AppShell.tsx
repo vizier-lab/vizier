@@ -1,4 +1,4 @@
-import { Button, MobileTopBar, ShellFrame } from '@vizier/design'
+import { Button, MobileTopBar, ShellFrame, SigilProfilesProvider } from '@vizier/design'
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
 import { Outlet, useLocation, useMatches, useNavigate, useParams } from 'react-router'
 import { motion } from 'motion/react'
@@ -31,7 +31,21 @@ import { getInstanceZone } from '../api/endpoints/timezone'
 import { setInstanceZone } from '../lib/timezone'
 import { ToastRegion } from './ToastRegion'
 
+/**
+ * Every sigil in the app draws the profile its owner chose, whichever screen it is on. They read it
+ * from this one place by agent id, so no call site passes a profile down.
+ */
 export default function AppShell() {
+    const agents = useAgents((s) => s.agents)
+    const profiles = useMemo(() => new Map(agents.flatMap((a) => (a.profile ? [[a.agent_id, a.profile] as const] : []))), [agents])
+    return (
+        <SigilProfilesProvider profiles={profiles}>
+            <Shell />
+        </SigilProfilesProvider>
+    )
+}
+
+function Shell() {
     const navigate = useNavigate()
     const { pathname } = useLocation()
     const params = useParams()

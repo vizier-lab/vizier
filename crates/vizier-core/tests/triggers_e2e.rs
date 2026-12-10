@@ -6,6 +6,7 @@
 //! Node or the submodule is missing.
 
 use std::{
+    io::{BufRead, BufReader},
     net::TcpListener,
     path::PathBuf,
     process::{Child, Command, Stdio},
@@ -38,8 +39,7 @@ struct Dummyplug {
 
 impl Dummyplug {
     fn start() -> Option<Self> {
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        Self::start_on(port)
+        Self::start_on(0)
     }
 
     fn start_on(port: u16) -> Option<Self> {
@@ -56,14 +56,15 @@ impl Dummyplug {
             eprintln!("skipping the trigger harness: {why}");
             return None;
         }
-        let child = Command::new("node")
+        let mut child = Command::new("node")
             .arg(&server)
             .env("DUMMYPLUG_HOST", "127.0.0.1")
             .env("DUMMYPLUG_PORT", port.to_string())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
             .expect("start the dummyplug server");
+        let port = listening_port(&mut child);
         Some(Self { child, port })
     }
 
@@ -84,6 +85,19 @@ impl Drop for Dummyplug {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The port dummyplug reports once it listens; a server that exits first (its port taken) fails
+/// here rather than leaving the test talking to another test's server.
+fn listening_port(child: &mut Child) -> u16 {
+    let stdout = child.stdout.take().expect("dummyplug stdout is piped");
+    let mut line = String::new();
+    BufReader::new(stdout).read_line(&mut line).expect("read dummyplug's first line");
+    line.trim()
+        .rsplit(':')
+        .next()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or_else(|| panic!("dummyplug did not start listening: {line:?}"))
 }
 
 fn agent_config(owner: &str) -> AgentConfig {
@@ -111,6 +125,7 @@ fn agent_config(owner: &str) -> AgentConfig {
         dream_provider: None,
         dream_model: None,
         avatar_url: None,
+        profile: None,
         embedding: None,
         indexer: None,
         chunking: Default::default(),

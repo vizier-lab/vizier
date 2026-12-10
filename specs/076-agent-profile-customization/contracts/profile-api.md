@@ -47,7 +47,7 @@ It is a replacement, not a patch: every field the client wants kept must be sent
 |---|---|
 | `400` | an unknown `style` or `color`; a `seed` that is empty after trimming or longer than 64 characters |
 | `403` | the caller may not edit this agent's config |
-| `404` | no such agent, or one the caller may not see |
+| `404` | no such agent |
 
 ## Fields added to existing responses
 

@@ -4,10 +4,10 @@ import { ROLES, ROLE_VAR, ROLE_VARS } from './roles'
 import { isComplete, parseTokens, VIZIER_DARK, VIZIER_LIGHT, VIZIER_TOKENS_CSS } from './vizier'
 
 describe('tokens.css and the roles', () => {
-    it('has exactly 59 roles', () => {
-        expect(ROLES).toHaveLength(59)
-        expect(new Set(ROLES).size).toBe(59)
-        expect(new Set(Object.values(ROLE_VAR)).size).toBe(59)
+    it('has exactly 67 roles', () => {
+        expect(ROLES).toHaveLength(67)
+        expect(new Set(ROLES).size).toBe(67)
+        expect(new Set(Object.values(ROLE_VAR)).size).toBe(67)
     })
 
     // A new colour token that isn't a role would silently escape every scheme.

@@ -1,4 +1,4 @@
-import type { AgentState } from '@vizier/design'
+import type { AgentProfile, AgentState } from '@vizier/design'
 import { api } from '../client'
 import type { AgentAccess } from '../../lib/access'
 
@@ -7,6 +7,8 @@ export type Agent = {
     name: string
     description?: string
     avatar_url?: string
+    /** The face an owner chose; absent for an agent that never had one, which draws its plain sigil. */
+    profile?: AgentProfile | null
     owner_username?: string
     owner_id?: string
     shared_to?: string[]
@@ -94,6 +96,7 @@ export type AgentDetail = {
     dream_model?: string | null
     tools_timeout: string
     avatar_url?: string | null
+    profile?: AgentProfile | null
     silent_read_initiative_chance: number
     tts: boolean
     tts_settings?: Record<string, unknown> | null
@@ -134,6 +137,8 @@ export type AgentInput = {
     dream_provider?: string | null
     dream_model?: string | null
     avatar_url?: string | null
+    /** Only on create: a saved agent's face changes through `updateProfile`. */
+    profile?: AgentProfile | null
     silent_read_initiative_chance?: number
     embedding?: { provider: string; model: string } | null
     indexer?: { kind: string } | null
@@ -175,6 +180,15 @@ export type AgentSaved = Agent & { warnings: { code?: string; message?: string }
 export const getAgent = (id: string) => api.get<AgentDetail>(`/agents/${encodeURIComponent(id)}`)
 export const createAgent = (input: AgentInput) => api.post<AgentSaved>('/agents', input)
 export const updateAgent = (input: AgentInput) => api.put<AgentSaved>(`/agents/${encodeURIComponent(input.agent_id)}`, input)
+/**
+ * What `PUT /agents/{id}/profile` takes: the whole face, so a field left out goes back to its
+ * default (the plain sigil, the pattern from the agent id, no picture).
+ */
+export type ProfileBody = AgentProfile & { avatar_url?: string | null }
+export type ProfileSaved = { profile?: AgentProfile | null; avatar_url?: string | null }
+
+/** The owner's face change: applied at once and never rebuilds the agent. */
+export const updateProfile = (id: string, body: ProfileBody) => api.put<ProfileSaved>(`/agents/${encodeURIComponent(id)}/profile`, body)
 export const deleteAgent = (id: string) => api.delete<string>(`/agents/${encodeURIComponent(id)}`)
 /** A share level; a share whose grants match none reads `custom`. */
 export type SharePreset = 'chat' | 'collaborator' | 'full'

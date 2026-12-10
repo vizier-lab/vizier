@@ -13,7 +13,30 @@ export * from "./brand";
 export { MiddleTruncate, middleTruncate, type MiddleTruncateProps } from "./lib/MiddleTruncate";
 export { MotionProvider, Presence, useNativeDialog, dialogMotion, slideOverMotion, slideOverBottomMotion, popoverMotion, scrimMotion } from "./lib/Motion";
 export { useDismiss, useBackdropDismiss } from "./lib/dismiss";
-export { useSchemeColors } from "./lib/useSchemeColors";
+export { useSchemeColors, useAgentColors } from "./lib/useSchemeColors";
+export { SigilProfilesProvider, useSigilProfile } from "./lib/SigilProfiles";
+export {
+  AGENT_SLOTS,
+  COLOR_LABEL,
+  DOT_CONTRAST,
+  PROFILE_STYLES,
+  SEED_MAX,
+  STYLE_LABEL,
+  contrastRatio,
+  dotColor,
+  dotContrast,
+  mixHex,
+  newSeed,
+  randomSlot,
+  resolveProfile,
+  themeEnds,
+  toneRamp,
+  type AgentProfile,
+  type AgentSlot,
+  type AgentTokens,
+  type ProfileColor,
+  type ProfileStyle,
+} from "./lib/agentFace";
 
 // Components
 export * from "./components/ActionBar";
@@ -155,6 +178,7 @@ export * from "./components/SplitInsets";
 export * from "./components/ConversationRow";
 export * from "./components/ImageCropper";
 export * from "./components/SigilPicker";
+export * from "./components/ProfileCard";
 export * from "./components/Skeleton";
 export * from "./components/SkillChip";
 export * from "./components/SkillMenu";

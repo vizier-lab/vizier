@@ -793,6 +793,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the agent's face. It is saved at once and the agent is not restarted, so a running
+         *     turn carries on.
+         */
+        put: operations["update_profile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/restart": {
         parameters: {
             query?: never;
@@ -2388,6 +2408,7 @@ export interface components {
                 max_tokens?: number | null;
                 model: string;
                 name: string;
+                profile?: components["schemas"]["AgentProfile"] | null;
                 prompt_timeout: string;
                 provider: components["schemas"]["ProviderId"];
                 read_image: boolean;
@@ -2457,6 +2478,7 @@ export interface components {
                 name: string;
                 owner_id?: string | null;
                 owner_username?: string | null;
+                profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
             };
             message?: string | null;
@@ -3191,6 +3213,16 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_ProfileSaved: {
+            /** @description What `PUT /agents/{id}/profile` saved. */
+            data?: {
+                avatar_url?: string | null;
+                profile?: components["schemas"]["AgentProfile"] | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_ProviderResponse: {
             /** @description A connected provider: saved credentials or a key in the environment, never the secrets. */
             data?: {
@@ -3592,6 +3624,7 @@ export interface components {
                 name: string;
                 owner_id?: string | null;
                 owner_username?: string | null;
+                profile?: components["schemas"]["AgentProfile"] | null;
                 shared_to?: string[];
             }[];
             message?: string | null;
@@ -4257,6 +4290,7 @@ export interface components {
             max_tokens?: number | null;
             model: string;
             name: string;
+            profile?: components["schemas"]["AgentProfile"] | null;
             prompt_timeout: string;
             provider: components["schemas"]["ProviderId"];
             read_image: boolean;
@@ -4316,6 +4350,16 @@ export interface components {
             model: string;
             provider: components["schemas"]["ProviderId"];
         };
+        /**
+         * @description How an agent's face is drawn when it has no uploaded picture. Every member is optional: an
+         *     agent can set one thing and leave the rest to the defaults.
+         */
+        AgentProfile: {
+            color?: components["schemas"]["ProfileColor"] | null;
+            /** @description The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id. */
+            seed?: string | null;
+            style?: components["schemas"]["ProfileStyle"] | null;
+        };
         AgentRef: {
             agent_id: components["schemas"]["String"];
             name: string;
@@ -4336,6 +4380,7 @@ export interface components {
             name: string;
             owner_id?: string | null;
             owner_username?: string | null;
+            profile?: components["schemas"]["AgentProfile"] | null;
             shared_to?: string[];
         };
         /**
@@ -5081,6 +5126,7 @@ export interface components {
             max_tokens?: number | null;
             model: string;
             name: string;
+            profile?: components["schemas"]["AgentProfile"] | null;
             prompt_timeout?: string | null;
             provider: components["schemas"]["ProviderId"];
             /** Format: float */
@@ -6207,6 +6253,11 @@ export interface components {
             source: string;
         };
         /**
+         * @description A slot in the theme's accent palette, or `plain` for no color.
+         * @enum {string}
+         */
+        ProfileColor: "plain" | "red" | "orange" | "yellow" | "green" | "cyan" | "blue" | "purple" | "magenta";
+        /**
          * @description One Application Inference Profile a connection may chat through (spec 044, data-model
          *     "profile entry"). Non-secret: the ARN as saved, an optional display name and optional
          *     limits, plus the optional pricing pairing (`model` + `price`, FR-034a).
@@ -6276,6 +6327,13 @@ export interface components {
             pricing: components["schemas"]["EntryPricingView"];
             tool_call?: boolean | null;
         };
+        /** @description What `PUT /agents/{id}/profile` saved. */
+        ProfileSaved: {
+            avatar_url?: string | null;
+            profile?: components["schemas"]["AgentProfile"] | null;
+        };
+        /** @enum {string} */
+        ProfileStyle: "sigil" | "beam" | "bauhaus" | "ring" | "pixel";
         PromoteFileRequest: {
             filename: string;
             name?: string | null;
@@ -7526,6 +7584,15 @@ export interface components {
             tags: string[];
             /** @description Present only when the content went over the soft limit. */
             warning?: string | null;
+        };
+        /** @description What `PUT /agents/{id}/profile` replaces: the generated face and the uploaded picture. */
+        UpdateProfileRequest: {
+            /** @description The uploaded picture's file reference. Absent or empty means no picture. */
+            avatar_url?: string | null;
+            color?: components["schemas"]["ProfileColor"] | null;
+            /** @description The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id. */
+            seed?: string | null;
+            style?: components["schemas"]["ProfileStyle"] | null;
         };
         UploadRequest: {
             /** @description Base64-encoded file content */
@@ -10643,6 +10710,60 @@ export interface operations {
                 };
             };
             /** @description Agent or memory not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    update_profile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Face saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_ProfileSaved"];
+                };
+            };
+            /** @description Unknown style or color, or a bad seed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
             404: {
                 headers: {
                     [name: string]: unknown;

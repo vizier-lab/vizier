@@ -154,6 +154,7 @@ The face is recognisable in the smallest line of chat and in the largest identit
 - **FR-002**: The styles offered MUST be Sigil, Beam, Bauhaus, Ring and Pixel, plus the existing uploaded picture. Sigil MUST be the default.
 - **FR-003**: The colors offered MUST be eight accent slots (Red, Orange, Yellow, Green, Cyan, Blue, Purple, Magenta) and Plain. An agent MUST store the slot, never a shade.
 - **FR-004**: Plain MUST be exactly today's look (ink dots on the page background) and MUST be the profile of every agent that has not had one set.
+  - Decided 2026-12-11: Plain is ink dots in every theme. A sigil no longer takes one of a palette theme's hues by agent ID, so an unset agent in Catppuccin or Gruvbox changes from a hued sigil to ink dots.
 - **FR-005**: Whatever the style, the face MUST be a rounded square.
 
 **Color and theme**

@@ -4,7 +4,7 @@
  * are read from CSS at runtime (getComputedStyle), so nothing is written twice.
  */
 
-export type TokenGroup = "bg" | "line" | "dot" | "text" | "fill" | "state" | "data" | "code" | "hue";
+export type TokenGroup = "bg" | "line" | "dot" | "text" | "fill" | "state" | "data" | "code" | "hue" | "agent";
 
 export type ColorToken = {
   /** Design name, e.g. "bg/surface". */
@@ -77,6 +77,14 @@ export const colorTokens: ColorToken[] = [
   { name: "hue/3", cssVar: "--vz-hue-3", tw: "hue-3", group: "hue", description: "Palette hue 3: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
   { name: "hue/4", cssVar: "--vz-hue-4", tw: "hue-4", group: "hue", description: "Palette hue 4: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
   { name: "hue/5", cssVar: "--vz-hue-5", tw: "hue-5", group: "hue", description: "Palette hue 5: tool category glyphs, agent sigils and faces. Faint grey in Vizier" },
+  { name: "agent/red", cssVar: "--vz-agent-red", tw: "agent-red", group: "agent", description: "The red an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/orange", cssVar: "--vz-agent-orange", tw: "agent-orange", group: "agent", description: "The orange an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/yellow", cssVar: "--vz-agent-yellow", tw: "agent-yellow", group: "agent", description: "The yellow an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/green", cssVar: "--vz-agent-green", tw: "agent-green", group: "agent", description: "The green an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/cyan", cssVar: "--vz-agent-cyan", tw: "agent-cyan", group: "agent", description: "The cyan an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/blue", cssVar: "--vz-agent-blue", tw: "agent-blue", group: "agent", description: "The blue an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/purple", cssVar: "--vz-agent-purple", tw: "agent-purple", group: "agent", description: "The purple an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
+  { name: "agent/magenta", cssVar: "--vz-agent-magenta", tw: "agent-magenta", group: "agent", description: "The magenta an owner can give an agent's face: the face's background, with dots in the theme's lightest or darkest color" },
 ];
 
 export type SizeToken = { name: string; cssVar: string; kind: "radius" | "space" };

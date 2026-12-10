@@ -1,6 +1,8 @@
 import {
     AddonTile,
     AgentPreviewCard,
+    ProfileCard,
+    newSeed,
     Button,
     Card,
     Checkbox,
@@ -17,7 +19,7 @@ import { useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import { createAgent } from '../../api/endpoints/agents'
 import { createIntegration, integrationKinds, setGrant, type Kind } from '../../api/endpoints/integrations'
-import { emptyForm, problems, slugOf, toInput, type AgentForm } from '../../lib/agentForm'
+import { newAgentForm, problems, slugOf, toInput, type AgentForm } from '../../lib/agentForm'
 import { PERMISSIONS, useCan } from '../../lib/access'
 import { useMobile } from '../../lib/useMobile'
 import { AddonDialog } from '../integrations/AddonForm'
@@ -58,6 +60,12 @@ export function withNewAgent(href: string): string {
     return `${url.pathname}?${url.searchParams.toString()}`
 }
 
+/** What the profile comes to, in words: "Sigil · Green" or, after a reroll, "Sigil · Green · rerolled". */
+function profileSummary(profile: AgentForm['profile']): string {
+    const label = (word: string) => word[0].toUpperCase() + word.slice(1)
+    return [label(profile.style ?? 'sigil'), label(profile.color ?? 'plain'), profile.seed && 'rerolled'].filter(Boolean).join(' · ')
+}
+
 /** True when the URL asks for the creation dialog. */
 export const newAgentOpen = (params: URLSearchParams) => params.get(NEW_AGENT_PARAM) === '1'
 
@@ -68,7 +76,7 @@ export function NewAgentDialog() {
     const mobile = useMobile()
     const canShell = useCan(PERMISSIONS.shell)
 
-    const [form, setForm] = useState<AgentForm>(emptyForm)
+    const [form, setForm] = useState<AgentForm>(newAgentForm)
     const [idEdited, setIdEdited] = useState(false)
     const [index, setIndex] = useState(0)
     const [tried, setTried] = useState<Set<StepKey>>(new Set())
@@ -90,7 +98,7 @@ export function NewAgentDialog() {
             return
         }
         const asked = STEPS.findIndex((s) => s.key === params.get('step'))
-        setForm(emptyForm())
+        setForm(newAgentForm())
         setIdEdited(false)
         setIndex(asked >= 0 ? asked : 0)
         setTried(new Set())
@@ -190,6 +198,7 @@ export function NewAgentDialog() {
             <AgentPreviewCard
                 agentId={form.agentId || 'new-agent'}
                 name={form.name || 'Untitled'}
+                profile={form.profile}
                 description={form.description || undefined}
                 facts={[
                     { label: 'Model', value: form.model ? `${form.provider}/${form.model}` : 'not chosen yet' },
@@ -198,7 +207,7 @@ export function NewAgentDialog() {
                     { label: 'Addons', value: chosenKinds.length ? chosenKinds.map((k) => k.name).join(', ') : 'none yet' },
                     { label: 'Dreams', value: form.dreamEnabled ? form.dreamSchedule : 'off' },
                 ]}
-                note="Its sigil is drawn from the agent ID, so it stays the same everywhere: here and on every chat platform."
+                note="The pattern follows the agent ID until you reroll. You can change the whole profile later in Config, and nothing restarts."
             />
         </div>
     )
@@ -226,6 +235,7 @@ export function NewAgentDialog() {
                             {step === 'identity' && (
                                 <Card title="Identity" description="What people call it, and the id its sigil and links are built from.">
                                     <div className="flex flex-col gap-16">
+                                      <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
                                         <TextField
                                             label="Name"
                                             value={form.name}
@@ -248,9 +258,21 @@ export function NewAgentDialog() {
                                                 set({ agentId: e.target.value })
                                             }}
                                         />
+                                      </div>
                                         <TextField label="Description" value={form.description} helper="Optional. Shown on Home and in the agent picker." onChange={(e) => set({ description: e.target.value })} />
                                     </div>
                                 </Card>
+                            )}
+
+                            {step === 'identity' && (
+                                <ProfileCard
+                                    agentId={form.agentId || 'new-agent'}
+                                    profile={form.profile}
+                                    onStyle={(style) => set({ profile: { ...form.profile, style } })}
+                                    onColor={(color) => set({ profile: { ...form.profile, color } })}
+                                    onReroll={() => set({ profile: { ...form.profile, seed: newSeed(form.profile.seed) } })}
+                                    onResetSeed={() => set({ profile: { ...form.profile, seed: undefined } })}
+                                />
                             )}
 
                             {step === 'models' && <ModelsFields form={form} errors={shown} set={set} />}
@@ -343,6 +365,7 @@ export function NewAgentDialog() {
                                             items={[
                                                 { label: 'Name', value: form.name || '—' },
                                                 { label: 'Agent ID', value: <span className="type-code">{form.agentId || '—'}</span> },
+                                                { label: 'Profile', value: profileSummary(form.profile) },
                                                 { label: 'Model', value: form.model ? `${form.provider}/${form.model}` : '—' },
                                                 { label: 'Addons', value: chosenKinds.length ? chosenKinds.map((k) => k.name).join(', ') : 'none — always-on tools only' },
                                                 { label: 'Prompt', value: form.systemPrompt.trim() ? `${form.systemPrompt.trim().split(/\s+/).length} words` : 'none yet' },

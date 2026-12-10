@@ -1,7 +1,8 @@
+import { AGENT_SLOTS } from '@vizier/design'
 import { describe, expect, it } from 'vitest'
 import type { AgentDetail } from '../api/endpoints/agents'
 import type { ModelSummary } from '../api/endpoints/catalogue'
-import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, STT_DEFAULT_MODELS, STT_PROVIDERS, TTS_DEFAULT_MODELS, TTS_DEFAULT_VOICES, TTS_PROVIDERS, emptyForm, fromDetail, modelLimits, problems, refilledLimits, slugOf, toInput } from './agentForm'
+import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, STT_DEFAULT_MODELS, STT_PROVIDERS, TTS_DEFAULT_MODELS, TTS_DEFAULT_VOICES, TTS_PROVIDERS, emptyForm, fromDetail, modelLimits, newAgentForm, problems, refilledLimits, slugOf, toInput } from './agentForm'
 
 const detail = (patch: Partial<AgentDetail> = {}): AgentDetail => ({
     agent_id: 'archivist',
@@ -62,6 +63,28 @@ describe('problems', () => {
         expect(problems(f, 'models')).toEqual({})
         expect(problems({ ...f, embeddingProvider: 'bedrock' }, 'models')).toEqual({})
         expect(problems({ ...f, embeddingProvider: 'openai' }, 'models')).toEqual({ embeddingModel: 'Name the embedding model.' })
+    })
+})
+
+describe('the face and saving a config', () => {
+    it('never puts the picture or the profile in a config save, so the stored ones stay', () => {
+        const d = detail({ avatar_url: 'file://pic', profile: { style: 'ring', color: 'blue', seed: 'k3f9zq' } })
+        const input = toInput(fromDetail(d), d)
+        expect('avatar_url' in input).toBe(false)
+        expect('profile' in input).toBe(false)
+    })
+
+    it('sends the chosen profile when an agent is created, and nothing when it was left plain', () => {
+        const chosen = { ...emptyForm(), profile: { style: 'beam' as const, color: 'green' as const } }
+        expect(toInput(chosen).profile).toEqual({ style: 'beam', color: 'green' })
+        expect(toInput(emptyForm()).profile).toBeNull()
+    })
+
+    it('gives each new agent a random color of the eight and no seed', () => {
+        const colors = new Set(Array.from({ length: 60 }, () => newAgentForm().profile.color))
+        expect(colors.size).toBeGreaterThan(3)
+        expect(AGENT_SLOTS).toEqual(expect.arrayContaining([...colors]))
+        expect(newAgentForm().profile.seed).toBeUndefined()
     })
 })
 

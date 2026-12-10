@@ -1,4 +1,4 @@
-import { Button, Card, Dialog, EmptyState, Notice, ShareList, SigilPicker, Skeleton, Tab, TabList, TextField, UnsavedIndicator, ImageCropper, MarkdownEditor, motionDurations, motionEases } from '@vizier/design'
+import { Button, Card, Dialog, EmptyState, Notice, ProfileControls, ShareList, SigilPicker, newSeed, Skeleton, Tab, TabList, TextField, UnsavedIndicator, ImageCropper, MarkdownEditor, motionDurations, motionEases } from '@vizier/design'
 import { motion } from 'motion/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
@@ -6,6 +6,7 @@ import { ApiError } from '../api/client'
 import { deleteAgent, getAgent, getSharing, updateAgent, updateSharing, type AgentDetail, type ShareView } from '../api/endpoints/agents'
 import { listUsers, type UserSummary } from '../api/endpoints/auth'
 import { fromDetail, problems, toInput, type AgentForm } from '../lib/agentForm'
+import { canEditAgent } from '../lib/access'
 import { assetSrc } from '../lib/fileUrls'
 import { uploadFile } from '../lib/upload'
 import { ModelsFields } from '../screens/agents/ModelsFields'
@@ -42,6 +43,10 @@ export default function AgentConfig() {
     const [saving, setSaving] = useState(false)
     const [picture, setPicture] = useState<File>()
     const [deleting, setDeleting] = useState(false)
+    // The face is not part of the form: it is saved the moment it changes, so it is read from the
+    // list every rail and chat draws from, and what a person sees here is what they see there.
+    const stored = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
+    const setProfile = useAgents((s) => s.setProfile)
 
     const load = useCallback(() => {
         setDetail(undefined)
@@ -112,10 +117,20 @@ export default function AgentConfig() {
 
     const needsSave = Object.keys(errors).length === 0
 
+    const profile = stored ? stored.profile : detail.profile
+    const pictureUrl = stored ? stored.avatar_url : detail.avatar_url
+    const canChangeFace = !detail.access || canEditAgent(detail)
     const identity = (
         <Card title="Identity">
             <div className="flex gap-24">
-                <SigilPicker agentId={form.agentId} imageSrc={assetSrc(form.avatarUrl)} onUpload={setPicture} onReset={() => set({ avatarUrl: '' })} />
+                <SigilPicker
+                    agentId={form.agentId}
+                    profile={profile ?? undefined}
+                    imageSrc={assetSrc(pictureUrl)}
+                    disabled={!canChangeFace}
+                    onReroll={() => void setProfile(agentId, { seed: newSeed(profile?.seed) })}
+                    onResetSeed={() => void setProfile(agentId, { seed: undefined })}
+                />
                 <div className="flex min-w-0 flex-1 flex-col gap-16">
                     <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
                         <TextField label="Name" value={form.name} invalid={!!errors.name} helper={errors.name} onChange={(e) => set({ name: e.target.value })} />
@@ -123,6 +138,21 @@ export default function AgentConfig() {
                     </div>
                     <TextField label="Description" value={form.description} onChange={(e) => set({ description: e.target.value })} />
                 </div>
+            </div>
+            <div className="mt-16 flex flex-col gap-12 border-t border-border pt-16">
+                <ProfileControls
+                    agentId={form.agentId}
+                    profile={profile ?? undefined}
+                    hasPicture={!!pictureUrl}
+                    disabled={!canChangeFace}
+                    // A style brings the generated face back when a picture stood in for it.
+                    onStyle={(style) => void setProfile(agentId, pictureUrl ? { style, avatarUrl: null } : { style })}
+                    onColor={(color) => void setProfile(agentId, { color })}
+                    onUpload={setPicture}
+                />
+                <p className="type-small text-faint">
+                    {canChangeFace ? 'Style, color and reroll apply at once. Nothing restarts.' : 'Only the agent’s owner can change its profile.'}
+                </p>
             </div>
         </Card>
     )
@@ -265,7 +295,7 @@ export default function AgentConfig() {
                         try {
                             const up = await uploadFile(new File([blob], 'avatar.png', { type: 'image/png' }))
                             const local = typeof up.content === 'object' && 'local' in up.content ? up.content.local : ''
-                            set({ avatarUrl: local })
+                            await setProfile(agentId, { avatarUrl: local })
                         } catch (e) {
                             toast.error('Couldn’t upload the picture', e instanceof Error ? e.message : undefined)
                         }
