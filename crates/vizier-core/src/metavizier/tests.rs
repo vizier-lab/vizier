@@ -5,17 +5,27 @@ use serde_json::json;
 
 use super::*;
 use crate::{
-    access::Caller,
-    agents::{asker::Asker, tools::ToolContext},
+    access::{AgentAction, Caller, allows},
+    agents::{
+        asker::Asker,
+        tools::{
+            ToolContext, VizierTool,
+            metavizier::{AddIntegration, GetAgent, RequestDeletion, UpdateAgent},
+        },
+    },
     config::VizierConfig,
     integrations::service::{self as integrations, Actor, IntegrationPatch, NewIntegration},
     metavizier::record::{Done, recorded},
     schema::{
-        Preset, RequestSender, Share, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
+        NotificationFilter, Preset, RequestSender, Share, VizierChannelId, VizierRequest, VizierRequestContent, VizierSession,
         agent_change::AgentChangeAction,
     },
-    service::ServiceError,
-    storage::{agent_change::AgentChangeStorage, user::UserStorage},
+    service::{
+        ServiceError,
+        agent_patch::{AgentPatch, patch},
+        integrations::{self as service, CreateIntegration},
+    },
+    storage::{agent_change::AgentChangeStorage, notification::NotificationStorage, user::UserStorage},
     tests_support::agent_config,
 };
 
@@ -70,6 +80,22 @@ impl Setup {
             asker: Asker::from_request(&request),
             interactive: true,
             ..crate::agents::tools::tests_support::context(session)
+        }
+    }
+
+    /// Whether a tool does what `user_id` asks of it.
+    async fn call<T>(&self, user_id: &str, tool: fn(VizierDependencies) -> T, args: serde_json::Value) -> bool
+    where
+        T: VizierTool,
+        T::Input: serde::de::DeserializeOwned,
+    {
+        let args = serde_json::from_value(args).unwrap();
+        tool(self.deps.clone()).call(args, &self.asked_by(user_id)).await.is_ok()
+    }
+
+    async fn clear_integrations(&self, agent_id: &str) {
+        for integration in self.deps.storage.list_agent_integrations(agent_id).await.unwrap() {
+            integrations::delete(&self.deps, &SYSTEM, &integration.id, None, &|_| true).await.unwrap();
         }
     }
 
@@ -162,6 +188,96 @@ async fn a_change_is_recorded_with_who_asked_and_which_agent_did_it() {
     let row = &rows[0];
     assert_eq!((row.asked_by_name.as_str(), row.via_agent_name.as_str()), ("alice", "Agent Steward"));
     assert_eq!((row.owner_id.as_deref(), row.fields.as_slice()), (Some("bob"), ["model".to_string()].as_slice()));
+}
+
+#[tokio::test]
+async fn the_owner_is_told_unless_they_asked_themselves() {
+    let setup = Setup::new().await;
+    let acting = acting(&setup.deps, &setup.asked_by(&setup.alice)).await.unwrap();
+    let told = |who: &str| {
+        let (storage, who) = (setup.deps.storage.clone(), who.to_string());
+        async move {
+            let rows = storage.list_notifications(&who, &[], NotificationFilter::All, None, 10).await.unwrap();
+            rows.into_iter().map(|row| row.text).collect::<Vec<_>>()
+        }
+    };
+
+    let own = Done { owner_id: Some(setup.alice.clone()), ..done() };
+    recorded(&setup.deps, &acting, async { Ok(((), own)) }).await.unwrap();
+    assert!(told(&setup.alice).await.is_empty());
+
+    // Told although the agent is gone.
+    let gone = Done { agent_id: "ledger".into(), agent_name: "Ledger".into(), action: AgentChangeAction::Deleted, ..done() };
+    recorded(&setup.deps, &acting, async { Ok(((), gone)) }).await.unwrap();
+    assert_eq!(told("bob").await, ["alice deleted Ledger through Agent Steward."]);
+    assert!(told(&setup.alice).await.is_empty());
+}
+
+/// Asking an agent gets a person exactly what their own click would, whoever they are.
+#[tokio::test]
+async fn asking_through_the_agent_reaches_no_further_than_the_person() {
+    let setup = Setup::new().await;
+    let storage = &setup.deps.storage;
+    let services = Services::new(setup.deps.clone());
+    let mut research = storage.get_agent("research").await.unwrap().unwrap();
+    let mut steward = storage.get_agent("steward").await.unwrap().unwrap();
+    let mut people = vec![];
+    for (name, preset) in [
+        ("owner", None),
+        ("chat", Some(Preset::Chat)),
+        ("collaborator", Some(Preset::Collaborator)),
+        ("full", Some(Preset::Full)),
+        ("stranger", None),
+        ("root", None),
+    ] {
+        let role = storage.create_role(name, vec![], name == "root").await.unwrap().role_id;
+        let user = storage.create_user(name, "", &role).await.unwrap().user_id;
+        steward.shared_to.push(Share::new(&user, Preset::Chat));
+        if let Some(preset) = preset {
+            research.shared_to.push(Share::new(&user, preset));
+        } else if name == "owner" {
+            research.owner_id = Some(user.clone());
+        }
+        people.push((name, role, user));
+    }
+    storage.update_agent("steward", &steward).await.unwrap();
+    storage.update_agent("research", &research).await.unwrap();
+
+    let reach: [&[&str]; 3] = [&[], &[perm::VIEW_ALL], &[perm::MANAGE_ALL]];
+    let limits: [&[&str]; 4] = [&[], &[perm::INTEGRATIONS], &[perm::SHELL], &[perm::INTEGRATIONS, perm::SHELL]];
+    let (mut allowed, mut refused) = (0, 0);
+    for (name, role, user) in &people {
+        for (reach, limits) in reach.iter().flat_map(|reach| limits.iter().map(move |limits| (reach, limits))) {
+            let permissions: Vec<String> =
+                [perm::METAVIZIER].iter().chain(*reach).chain(*limits).map(|p| p.to_string()).collect();
+            storage.update_role(role, name, permissions.clone()).await.unwrap();
+            let direct = services.resolve(user, AuthMethod::Jwt).await.unwrap();
+            let agent = json!({ "agent_id": "research" });
+
+            let mut checks = vec![];
+            let itself = allows(&direct, &research, AgentAction::ViewConfig);
+            checks.push(("read", itself, setup.call(user, GetAgent::new, agent.clone()).await));
+            let itself = patch(&services, &direct, "research", AgentPatch::default()).await.is_ok();
+            let changes = json!({ "agent_id": "research", "changes": {} });
+            checks.push(("change", itself, setup.call(user, UpdateAgent::new, changes).await));
+            let itself = allows(&direct, &research, AgentAction::Delete);
+            let ids = json!({ "agent_ids": ["research"] });
+            checks.push(("delete", itself, setup.call(user, RequestDeletion::new, ids).await));
+            for (kind, settings) in [("brave_search", json!({ "api_key": "x" })), ("shell", json!({}))] {
+                let new = CreateIntegration { kind: kind.into(), name: kind.into(), settings: settings.clone(), enabled: true };
+                let itself = service::create(&services, &direct, "research", new).await;
+                setup.clear_integrations("research").await;
+                let add = json!({ "agent_id": "research", "kind": kind, "name": kind, "settings": settings });
+                checks.push((kind, itself.is_ok(), setup.call(user, AddIntegration::new, add).await));
+                setup.clear_integrations("research").await;
+            }
+            for (what, itself, through_the_agent) in checks {
+                assert_eq!(through_the_agent, itself, "{name} with {permissions:?}: {what}");
+                if itself { allowed += 1 } else { refused += 1 }
+            }
+        }
+    }
+    assert!(allowed > 50 && refused > 50, "the table covers both answers: {allowed}, {refused}");
 }
 
 /// A tool call cut off at its time limit drops what it was waiting for.

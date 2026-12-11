@@ -50,6 +50,12 @@ impl Actor<'_> {
         }
     }
 
+    /// Whether the agent's readers are notified here. A change made on a person's behalf tells
+    /// the owner through the agent changes record instead.
+    fn notifies(&self) -> bool {
+        !matches!(self, Self::OnBehalf(_))
+    }
+
     fn draft(&self, action: EventAction) -> EventDraft {
         let mut draft = EventDraft::new(self.requester(), action);
         if let Self::Agent { session, .. } = self {
@@ -64,6 +70,8 @@ pub enum ServiceError {
     /// Missing, or not visible to the actor.
     NotFound,
     Forbidden(String),
+    /// The person's role lacks this permission, which the kind asks for.
+    MissingPermission(&'static str),
     /// Refused by the kind's validation, or malformed.
     Invalid(String),
     Conflict(IntegrationConflict),
@@ -81,7 +89,7 @@ impl ServiceError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::NotFound => "not_found",
-            Self::Forbidden(_) => "forbidden",
+            Self::Forbidden(_) | Self::MissingPermission(_) => "forbidden",
             Self::Invalid(_) => "invalid",
             Self::Conflict(conflict) => conflict.code(),
             Self::Storage(_) => "error",
@@ -94,6 +102,7 @@ impl std::fmt::Display for ServiceError {
         match self {
             Self::NotFound => write!(f, "integration not found"),
             Self::Forbidden(message) | Self::Invalid(message) => write!(f, "{message}"),
+            Self::MissingPermission(permission) => write!(f, "Your role doesn't include {permission}"),
             Self::Conflict(conflict) => write!(f, "{conflict}"),
             Self::Storage(e) => write!(f, "{e}"),
         }
@@ -129,6 +138,13 @@ fn not_enabled(family: IntegrationFamily) -> ServiceError {
     ))
 }
 
+/// Whether `caller` may manage `agent`'s integrations, or what is missing.
+fn may_manage(caller: Caller<'_>, agent: &AgentConfig) -> Result<(), String> {
+    caller
+        .may(agent, crate::access::AgentAction::Integrations)
+        .map_err(|denied| crate::service::ServiceError::from(denied).message().to_string())
+}
+
 /// Whether `actor` may do `change` to an integration of this kind. The kind's own rules, on top
 /// of who may manage the agent's integrations: the one place every path to them goes through.
 fn check_kind(actor: &Actor<'_>, kind: &dyn IntegrationKind, change: KindChange) -> ServiceResult<()> {
@@ -149,7 +165,7 @@ fn check_kind(actor: &Actor<'_>, kind: &dyn IntegrationKind, change: KindChange)
         (Actor::Person(caller) | Actor::OnBehalf(caller), Some(permission))
             if !caller.is_system && !caller.has(permission) =>
         {
-            Err(ServiceError::Forbidden(format!("Your role doesn't include {permission}")))
+            Err(ServiceError::MissingPermission(permission))
         }
         _ => Ok(()),
     }
@@ -187,7 +203,11 @@ async fn editable(
                 return Err(ServiceError::Forbidden(if integration.is_legacy() {
                     "it is linked to several agents; only someone who manages every agent's integrations may change it".into()
                 } else {
-                    "you may not change this agent's integrations".into()
+                    integration
+                        .owner_agent()
+                        .and_then(|owner| agents.get(owner))
+                        .and_then(|agent| may_manage(*caller, agent).err())
+                        .unwrap_or_else(|| "you may not change this agent's integrations".into())
                 }));
             }
         }
@@ -224,11 +244,7 @@ pub async fn create(
         .ok_or_else(|| ServiceError::Invalid(format!("unknown kind '{}'", new.kind)))?;
     match actor {
         Actor::Person(caller) | Actor::OnBehalf(caller) => {
-            if !access::can_manage_on_agent(*caller, agent) {
-                return Err(ServiceError::Forbidden(
-                    "you may not add integrations to this agent".into(),
-                ));
-            }
+            may_manage(*caller, agent).map_err(ServiceError::Forbidden)?;
         }
         Actor::Agent { agent_id: actor_agent, granted, .. } => {
             if *actor_agent != agent_id {
@@ -240,7 +256,8 @@ pub async fn create(
         }
     }
     check_kind(actor, kind.as_ref(), KindChange::Extend)?;
-    persist_new(deps, &actor.requester(), actor.draft(EventAction::Created), agent_id, kind.as_ref(), new).await
+    let draft = actor.draft(EventAction::Created);
+    persist_new(deps, &actor.requester(), draft, actor.notifies(), agent_id, kind.as_ref(), new).await
 }
 
 /// Validate, save with its change record, notify and publish: what every new integration
@@ -249,6 +266,7 @@ async fn persist_new(
     deps: &VizierDependencies,
     requester: &Requester,
     draft: EventDraft,
+    notify: bool,
     agent_id: &str,
     kind: &dyn IntegrationKind,
     new: NewIntegration,
@@ -277,19 +295,20 @@ async fn persist_new(
         .save_integration(&integration, Some(agent_id), &[draft])
         .await
         .map_err(ServiceError::from_storage)?;
-    let at = crate::time::now();
-    deps.notifications
-        .integration_event(
-            &integration.id,
-            &integration.name,
-            integration.family,
-            requester,
-            EventAction::Created,
-            0,
-            &affected,
-            at,
-        )
-        .await;
+    if notify {
+        deps.notifications
+            .integration_event(
+                &integration.id,
+                &integration.name,
+                integration.family,
+                requester,
+                EventAction::Created,
+                0,
+                &affected,
+                crate::time::now(),
+            )
+            .await;
+    }
     publish(&deps.transport, &integration, affected);
     integration.agents = vec![agent_id.to_string()];
     Ok(integration)
@@ -333,7 +352,7 @@ pub async fn seed_with_settings(
         settings,
         enabled: true,
     };
-    match persist_new(deps, &requester, draft, agent_id, kind.as_ref(), new).await {
+    match persist_new(deps, &requester, draft, true, agent_id, kind.as_ref(), new).await {
         Ok(integration) => Ok(Some(integration)),
         Err(ServiceError::Conflict(IntegrationConflict::AddonInstalled { .. })) => Ok(None),
         Err(e) => Err(e),
@@ -418,7 +437,7 @@ pub async fn update(
         .await
         .map_err(ServiceError::from_storage)?;
     let at = crate::time::now();
-    for (ordinal, event) in events.iter().enumerate() {
+    for (ordinal, event) in events.iter().enumerate().filter(|_| actor.notifies()) {
         deps.notifications
             .integration_event(
                 &integration.id,
@@ -471,19 +490,20 @@ pub async fn delete(
                 .map_err(ServiceError::from_storage)?,
         ),
     };
-    let at = crate::time::now();
-    deps.notifications
-        .integration_event(
-            &integration.id,
-            &integration.name,
-            integration.family,
-            &actor.requester(),
-            action,
-            0,
-            &affected,
-            at,
-        )
-        .await;
+    if actor.notifies() {
+        deps.notifications
+            .integration_event(
+                &integration.id,
+                &integration.name,
+                integration.family,
+                &actor.requester(),
+                action,
+                0,
+                &affected,
+                crate::time::now(),
+            )
+            .await;
+    }
     publish(&deps.transport, &integration, affected.clone());
     // Triggers of a kind this addon contributed stop with it, and are kept.
     for agent_id in &affected {
@@ -507,9 +527,7 @@ pub async fn set_grants(
             "only a person can change what an agent may manage, from the agent's Addons page".into(),
         ));
     };
-    if let Err(denied) = caller.may(agent, crate::access::AgentAction::Integrations) {
-        return Err(ServiceError::Forbidden(crate::service::ServiceError::from(denied).message().to_string()));
-    }
+    may_manage(*caller, agent).map_err(ServiceError::Forbidden)?;
     for (family, on) in changes {
         let changed = deps
             .storage
@@ -722,7 +740,7 @@ mod tests {
 
     fn refusal<T>(result: ServiceResult<T>) -> String {
         match result {
-            Err(ServiceError::Forbidden(message)) => message,
+            Err(e @ (ServiceError::Forbidden(_) | ServiceError::MissingPermission(_))) => e.to_string(),
             Err(other) => panic!("refused another way: {other:?}"),
             Ok(_) => panic!("not refused"),
         }

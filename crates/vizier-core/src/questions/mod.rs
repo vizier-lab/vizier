@@ -14,7 +14,7 @@
 //!
 //! `model` and `limits` hold the shapes and the numbers, `validate` the rules both sides of a
 //! round trip use, `surface` the per-channel presentation trait, `text_form` the fallback grammar,
-//! `submit` the one path an answer takes, and `sensitive` the open-ask registry.
+//! `present` the one path a set takes to the person, `submit` the one path an answer takes, and `sensitive` the open-ask registry.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -26,6 +26,7 @@ use crate::schema::{ChannelPlatform, VizierSession};
 
 pub mod limits;
 pub mod model;
+pub mod present;
 pub mod press;
 pub mod sensitive;
 pub mod submit;

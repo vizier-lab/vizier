@@ -29,6 +29,7 @@ export const PERMISSION_GROUPS: { title: string; description: string; items: { p
             { permission: 'agents:functions', label: 'Edit functions' },
             { permission: 'agents:public_webhooks', label: 'Open public webhooks' },
             { permission: 'agents:shell', label: 'Give an agent a shell' },
+            { permission: 'metavizier', label: 'Metavizier: have an agent create and manage agents' },
             { permission: 'agents:model_override', label: 'Choose a model per message' },
             { permission: 'agents:share_conversations', label: 'Share conversations' },
         ],

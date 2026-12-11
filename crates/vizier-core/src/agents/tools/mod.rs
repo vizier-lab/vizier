@@ -2111,6 +2111,24 @@ mod tests {
             entry::<metavizier::ListOptions>(),
             #[cfg(feature = "addon-metavizier")]
             entry::<metavizier::CreateAgent>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::ListAgents>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::GetAgent>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::UpdateAgent>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::RequestDeletion>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::ConfirmDeletion>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::ListAgentIntegrations>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::AddIntegration>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::ChangeIntegration>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::RemoveIntegration>(),
             #[cfg(feature = "addon-searxng")]
             entry::<SearxngSearch<WebSearch>>(),
             #[cfg(feature = "addon-searxng")]
@@ -2320,6 +2338,24 @@ mod tests {
             ("metavizier_list_options", "metavizier"),
             #[cfg(feature = "addon-metavizier")]
             ("metavizier_create_agent", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_list_agents", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_get_agent", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_update_agent", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_request_deletion", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_confirm_deletion", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_list_integrations", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_add_integration", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_update_integration", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_remove_integration", "metavizier"),
             #[cfg(feature = "addon-searxng")]
             ("searxng_search_web", "searxng"),
             #[cfg(feature = "addon-searxng")]
@@ -2350,6 +2386,24 @@ mod tests {
             "metavizier_list_options",
             #[cfg(feature = "addon-metavizier")]
             "metavizier_create_agent",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_list_agents",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_get_agent",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_update_agent",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_request_deletion",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_confirm_deletion",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_list_integrations",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_add_integration",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_update_integration",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_remove_integration",
             #[cfg(feature = "addon-searxng")]
             "searxng_search_web",
             #[cfg(feature = "addon-searxng")]

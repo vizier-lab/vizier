@@ -6,7 +6,10 @@ use serde_json::Value;
 use crate::{
     agents::tools::{
         VizierToolSet,
-        metavizier::{CreateAgent, ListOptions},
+        metavizier::{
+            AddIntegration, ChangeIntegration, ConfirmDeletion, CreateAgent, GetAgent, ListAgentIntegrations,
+            ListAgents, ListOptions, RemoveIntegration, RequestDeletion, UpdateAgent,
+        },
     },
     integrations::kind::{AgentToolContext, Contribution, IntegrationKind, KindListing},
     metavizier::ID,
@@ -44,7 +47,7 @@ impl IntegrationKind for MetavizierKind {
 
     fn warning(&self) -> Option<&'static str> {
         Some(
-            "This agent will be able to create, change and delete agents, and manage their integrations, on behalf of whoever is talking to it. It can only do what that person could do themselves, and only for people whose role includes Metavizier. For someone who manages every agent, this means every agent on this server.",
+            "This agent will be able to create, change and delete agents, and manage their integrations, on behalf of whoever is talking to it.\n\nIt can only do what that person could do themselves, and only for people whose role includes Metavizier. Deleting an agent always asks first.\n\nAdministrators: for someone who manages every agent, this means every agent on this server.",
         )
     }
 
@@ -55,8 +58,17 @@ impl IntegrationKind for MetavizierKind {
     fn contribute(&self, _integration: &Integration, ctx: &AgentToolContext) -> Contribution {
         Contribution {
             native: VizierToolSet::new()
+                .tool(ListAgents::new(ctx.deps.clone()))
+                .tool(GetAgent::new(ctx.deps.clone()))
                 .tool(ListOptions::new(ctx.deps.clone()))
-                .tool(CreateAgent::new(ctx.deps.clone())),
+                .tool(CreateAgent::new(ctx.deps.clone()))
+                .tool(UpdateAgent::new(ctx.deps.clone()))
+                .tool(RequestDeletion::new(ctx.deps.clone()))
+                .tool(ConfirmDeletion::new(ctx.deps.clone()))
+                .tool(ListAgentIntegrations::new(ctx.deps.clone()))
+                .tool(AddIntegration::new(ctx.deps.clone()))
+                .tool(ChangeIntegration::new(ctx.deps.clone()))
+                .tool(RemoveIntegration::new(ctx.deps.clone())),
             mcp: None,
             addon: Some(self.id()),
         }

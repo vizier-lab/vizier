@@ -242,6 +242,7 @@ impl VizierTool for ListIntegrationKinds {
         let kinds: Vec<Value> = families
             .iter()
             .flat_map(|family| self.0.deps.integration_kinds.by_family(Some(*family)))
+            .filter(|kind| kind.agents_may_install())
             .map(|kind| {
                 let listing = kind.listing();
                 let installed = (kind.family() == IntegrationFamily::Addon)

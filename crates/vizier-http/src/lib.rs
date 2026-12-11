@@ -174,6 +174,7 @@ where
         api::v1::auth::create_api_key,
         api::v1::auth::list_api_keys,
         api::v1::auth::delete_api_key,
+        api::v1::agent_changes::list,
         api::v1::connections::list,
         api::v1::connections::preview,
         api::v1::connections::redeem,

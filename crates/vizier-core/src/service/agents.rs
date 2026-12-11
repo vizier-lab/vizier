@@ -469,7 +469,7 @@ fn with_code(status: u16, message: impl Into<String>, code: &str) -> ServiceErro
     }
 }
 
-async fn load(s: &Services, agent_id: &str) -> Result<AgentConfig, ServiceError> {
+pub(super) async fn load(s: &Services, agent_id: &str) -> Result<AgentConfig, ServiceError> {
     match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) => Ok(config),
         Ok(None) => Err(ServiceError::NotFound("Agent not found".into())),
@@ -777,17 +777,27 @@ pub async fn update(
     }
     merge_live_voice(&mut config, live_voice, &existing);
 
-    let speech_before = speech_of(&existing);
-    config.owner_id = existing.owner_id;
-    config.shared_to = existing.shared_to;
     // The face is written by its own call and applies at once; a save of the form never carries
     // it, so it is kept. A body that leaves the picture out keeps the stored one for the same reason.
-    config.profile = existing.profile;
+    config.profile = existing.profile.clone();
     if config.avatar_url.is_none() {
-        config.avatar_url = existing.avatar_url;
+        config.avatar_url = existing.avatar_url.clone();
     }
+    save(s, agent_id, &existing, config).await
+}
+
+/// Store `config` over `existing` and start the agent again with it. Who owns the agent and whom
+/// it is shared with are never part of a save.
+pub(super) async fn save(
+    s: &Services,
+    agent_id: &str,
+    existing: &AgentConfig,
+    mut config: AgentConfig,
+) -> Result<AgentSaved, ServiceError> {
+    config.owner_id = existing.owner_id.clone();
+    config.shared_to = existing.shared_to.clone();
     let saved = config.clone();
-    let speech_changed = speech_before != speech_of(&saved);
+    let speech_changed = speech_of(existing) != speech_of(&saved);
 
     let agent_id = agent_id.to_string();
     let summary = s

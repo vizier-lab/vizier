@@ -98,6 +98,9 @@ pub(crate) fn failure(e: ServiceError, required: Option<serde_json::Value>) -> R
     match e {
         ServiceError::Conflict { message, data: Some(data), .. } => fail(status, message, data),
         ServiceError::Gone { code, message } => fail(status, message, serde_json::json!({ "error": code })),
+        ServiceError::MissingPermission { permission, message } => {
+            fail(status, message, serde_json::json!({ "error": "forbidden", "required": [permission] }))
+        }
         ServiceError::Forbidden(message) if required.is_some() => fail(
             status,
             message,

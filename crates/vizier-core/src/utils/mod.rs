@@ -130,6 +130,15 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "brave_search_news" | "searxng_search_news" => "📰 Finding news:".to_string(),
         "shell_exec" => "🖥️ Running shell:".to_string(),
         "metavizier_create_agent" => "🤖 Creating agent:".to_string(),
+        "metavizier_list_agents" => "🤖 Listing agents".to_string(),
+        "metavizier_get_agent" => "🤖 Reading agent settings:".to_string(),
+        "metavizier_update_agent" => "🤖 Changing agent:".to_string(),
+        "metavizier_request_deletion" => "🤖 Asking to delete agents:".to_string(),
+        "metavizier_confirm_deletion" => "🤖 Deleting agents".to_string(),
+        "metavizier_list_integrations" => "🤖 Listing an agent's integrations:".to_string(),
+        "metavizier_add_integration" => "🤖 Adding integration:".to_string(),
+        "metavizier_update_integration" => "🤖 Changing integration:".to_string(),
+        "metavizier_remove_integration" => "🤖 Removing integration:".to_string(),
         "metavizier_list_options" => "🤖 Listing agent options:".to_string(),
         "tts_generate" => "🔊 Generating speech:".to_string(),
         "stt_transcribe" => "🎤 Transcribing:".to_string(),
@@ -238,6 +247,15 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
             format!("'{}'", args["filename"].as_str().unwrap_or("?"))
         }
         "metavizier_create_agent" => format!("'{}'", args["name"].as_str().unwrap_or("?")),
+        "metavizier_get_agent" | "metavizier_update_agent" | "metavizier_list_integrations"
+        | "metavizier_update_integration" | "metavizier_remove_integration" => {
+            format!("'{}'", args["agent_id"].as_str().unwrap_or("?"))
+        }
+        "metavizier_add_integration" => format!("'{}'", args["kind"].as_str().unwrap_or("?")),
+        "metavizier_request_deletion" => args["agent_ids"]
+            .as_array()
+            .map(|ids| ids.iter().filter_map(|id| id.as_str()).collect::<Vec<_>>().join(", "))
+            .unwrap_or_default(),
         "metavizier_list_options" => format!("'{}'", args["what"].as_str().unwrap_or("?")),
         "delete_artifact" => format!("'{}'", args["name"].as_str().unwrap_or("?")),
         "send_attachment" => {

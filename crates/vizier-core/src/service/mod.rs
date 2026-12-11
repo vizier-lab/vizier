@@ -4,6 +4,8 @@
 pub mod error;
 pub mod topics;
 pub mod agents;
+pub mod agent_changes;
+pub mod agent_patch;
 /// Agent apps, only in a build that carries them.
 #[cfg(feature = "subapp")]
 pub mod apps;

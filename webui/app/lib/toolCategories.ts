@@ -161,5 +161,5 @@ export const UNCATEGORISED_TOOLS: Record<string, BuiltinCategory> = {
 }
 
 /** Addon ids: an addon's tools are named `<id>_<tool>`. */
-export const ADDON_IDS = ['brave_search', 'office', 'searxng'] as const
+export const ADDON_IDS = ['brave_search', 'metavizier', 'office', 'searxng'] as const
 export type AddonId = (typeof ADDON_IDS)[number]

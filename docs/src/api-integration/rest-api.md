@@ -297,7 +297,7 @@ In-app notifications, stored once per event and filtered by the agents the signe
 | `PUT` | `/notifications/{id}/read` | `{ "read": true }` marks read, `false` marks unread. Returns the new counts. `400` for a missing/non-boolean body, `404` when the id is missing, invisible, deleted or expired |
 | `POST` | `/notifications/read-all` | Marks every visible unread notification read (including pages not loaded) and returns the counts |
 
-Categories are `agent_start_failure`, `agent_setup_ready`, `task_run`, `dream_cycle`, `background_work`, `integration` and `chat_reply`; `tone` is `default`, `failed` or `success`. Every category is visible to anyone who can see its agent except `chat_reply`: a WebUI conversation's reply is addressed to the one person whose conversation it is, and nobody else can list, count or read it. `text` is plain text built from stored facts; render it as text, never HTML or Markdown. Notifications come from the event itself (a completed task run, dream cycle, background job, integration write, or an agent's ready/start-failure outcome). Activity on Discord and Telegram never creates a notification, including a background job launched from there (the report still posts in the channel).
+Categories are `agent_start_failure`, `agent_setup_ready`, `task_run`, `dream_cycle`, `background_work`, `integration`, `chat_reply` and `agent_changed`; `tone` is `default`, `failed` or `success`. Every category is visible to anyone who can see its agent except `chat_reply`: a WebUI conversation's reply is addressed to the one person whose conversation it is, and nobody else can list, count or read it. `agent_changed` (someone had an agent of yours changed by another agent) is addressed to that agent's owner the same way, and stays after the agent is deleted. `text` is plain text built from stored facts; render it as text, never HTML or Markdown. Notifications come from the event itself (a completed task run, dream cycle, background job, integration write, or an agent's ready/start-failure outcome). Activity on Discord and Telegram never creates a notification, including a background job launched from there (the report still posts in the channel).
 
 `title` is the conversation's current title (a rename shows at once, "New conversation" before one exists) or the task's title; `excerpt` is a short plain-text preview of what the source said, at most 140 characters and an ellipsis, never tool arguments, tool results or reasoning. Both are omitted when there is none, and for a conversation that belongs to another person. Render both as text.
 
@@ -344,6 +344,14 @@ A list endpoint answers with the plain array it always did. Add `limit` (1–100
 | `GET /agents/{id}/memory/bundles` | none | `documents`, `updated`, `links` |
 
 An unknown `filter` is a `400`.
+
+## Agent changes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/agent-changes?agent=&before=&limit=` | What agents with the [Metavizier addon](../configuration/metavizier-addon.md) changed on your agents, or because you asked, newest first; everything for `agents:manage_all`. `agent` keeps one agent's. `limit` is 1–100 (default 50). Answers `{ items, next }`; pass `next` as `before` for the next page, absent on the last one. A malformed `before` is a `422` |
+
+An item is `{ id, at, action, agent_id, agent_name, agent_exists, via_agent_id, via_agent_name, asked_by_name, target?, fields }`. `action` is `created`, `edited`, `deleted`, `integration_added`, `integration_edited` or `integration_removed`. `fields` names the settings that changed, never their values, and `target` is the integration's name. Names are as they were at the time, and items outlive the agent.
 
 ## Misc
 

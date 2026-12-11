@@ -72,6 +72,7 @@ const BUILTIN_BRAND: Partial<Record<BuiltinCategory, BrandName>> = { discord: 'd
 
 const ADDONS: Record<AddonId, { label: string; glyph: CallGlyph; phrase: string }> = {
     brave_search: { label: 'Brave Search', glyph: { brand: 'brave' }, phrase: 'searched the web' },
+    metavizier: { label: 'Agents', glyph: { icon: 'users' }, phrase: 'managed agents' },
     office: { label: 'Documents', glyph: { icon: 'file-text' }, phrase: 'worked with documents' },
     searxng: { label: 'SearXNG', glyph: { icon: 'search' }, phrase: 'searched the web' },
 }

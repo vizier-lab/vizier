@@ -8,7 +8,6 @@ export const PERMISSIONS = {
     users: 'users:manage',
     roles: 'roles:manage',
     createAgent: 'agents:create',
-    shell: 'agents:shell',
 } as const
 
 /** One thing a person may do on an agent, as the server names it (`AgentAction`). */
@@ -113,8 +112,28 @@ export function useAgentAllows(agentId: string | undefined, action: AgentAction)
     return useAgents((s) => allows(s.agents.find((a) => a.agent_id === agentId), action))
 }
 
+/** An addon as far as its permission goes. */
+type Guarded = { id: string; required_permission?: string | null }
+
+/** Whether a person holding these permissions may add this addon, or turn it back on. */
+export function mayAddAddon(kind: Guarded | undefined, permissions: string[]): boolean {
+    return !kind?.required_permission || permissions.includes(kind.required_permission)
+}
+
+/** The addons to offer: not on the agent yet, and the person may add them. */
+export function offeredAddons<K extends Guarded>(kinds: K[], installed: string[], permissions: string[]): K[] {
+    return kinds.filter((k) => !installed.includes(k.id) && mayAddAddon(k, permissions))
+}
+
 export function canViewUsage(): boolean {
     return useSession.getState().user != null
+}
+
+const NONE: string[] = []
+
+/** The current person's permissions, as a hook. */
+export function usePermissions(): string[] {
+    return useSession((s) => s.user?.permissions ?? NONE)
 }
 
 export function useCan(permission: string): boolean {

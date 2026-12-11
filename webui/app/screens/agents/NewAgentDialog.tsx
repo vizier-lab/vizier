@@ -20,9 +20,10 @@ import { ApiError } from '../../api/client'
 import { createAgent } from '../../api/endpoints/agents'
 import { createIntegration, integrationKinds, setGrant, type Kind } from '../../api/endpoints/integrations'
 import { newAgentForm, problems, slugOf, toInput, type AgentForm } from '../../lib/agentForm'
-import { PERMISSIONS, useCan } from '../../lib/access'
+import { offeredAddons, usePermissions } from '../../lib/access'
 import { useMobile } from '../../lib/useMobile'
 import { AddonDialog } from '../integrations/AddonForm'
+import { AddonWarning } from '../integrations/AddonWarning'
 import { noGrants, SelfManagementDraft, type GrantDraft } from '../integrations/SelfManagementCard'
 import { ModelsFields } from './ModelsFields'
 import { useAgents } from '../../stores/agents'
@@ -74,7 +75,7 @@ export function NewAgentDialog() {
     const [params, setParams] = useSearchParams()
     const open = newAgentOpen(params)
     const mobile = useMobile()
-    const canShell = useCan(PERMISSIONS.shell)
+    const permissions = usePermissions()
 
     const [form, setForm] = useState<AgentForm>(newAgentForm)
     const [idEdited, setIdEdited] = useState(false)
@@ -86,6 +87,7 @@ export function NewAgentDialog() {
     const [kindsFailed, setKindsFailed] = useState(false)
     const [chosen, setChosen] = useState<Chosen>({})
     const [configuring, setConfiguring] = useState<Kind | null>(null)
+    const [warning, setWarning] = useState<Kind | null>(null)
     // A refused creation reopens the dialog where it was: the form is kept rather than reset.
     const kept = useRef(false)
 
@@ -106,6 +108,7 @@ export function NewAgentDialog() {
         setGrants(noGrants)
         setChosen({})
         setConfiguring(null)
+        setWarning(null)
     }, [open])
 
     useEffect(() => {
@@ -117,7 +120,6 @@ export function NewAgentDialog() {
     const set = (patch: Partial<AgentForm>) => setForm((f) => ({ ...f, ...patch }))
     const stepErrors = (key: StepKey) => problems(form, STEP_PROBLEMS[key])
     const shown = tried.has(step) ? stepErrors(step) : {}
-    const allowedAddon = (kind: string) => kind !== 'shell' || canShell
 
     const close = () => {
         const next = new URLSearchParams(params)
@@ -296,9 +298,8 @@ export function NewAgentDialog() {
                                         </div>
                                     ) : (
                                         <div className="grid grid-cols-1 gap-12 sm:grid-cols-2">
-                                            {kinds.map((kind) => {
+                                            {offeredAddons(kinds, [], permissions).map((kind) => {
                                                 const picked = chosen[kind.id] !== undefined
-                                                const blocked = !allowedAddon(kind.id)
                                                 return (
                                                     <AddonTile
                                                         key={kind.id}
@@ -308,7 +309,7 @@ export function NewAgentDialog() {
                                                         selected={picked}
                                                     >
                                                         <span className="type-small text-faint">
-                                                            {blocked ? 'Needs the shell permission' : picked ? 'Added on creation' : kind.fields.some((f) => f.required) ? 'Needs setup' : 'Ready to add'}
+                                                            {picked ? 'Added on creation' : kind.fields.some((f) => f.required) ? 'Needs setup' : 'Ready to add'}
                                                         </span>
                                                         <div className="flex items-center gap-6">
                                                             {picked && kind.fields.length > 0 && (
@@ -320,11 +321,10 @@ export function NewAgentDialog() {
                                                                 label="Choose"
                                                                 aria-label={`${picked ? 'Remove' : 'Add'} ${kind.name}`}
                                                                 checked={picked}
-                                                                disabled={blocked}
                                                                 onChange={(e) =>
                                                                     setChosen((c) => {
                                                                         const next = { ...c }
-                                                                        if (e.target.checked) void chooseAddon(kind)
+                                                                        if (e.target.checked) void (kind.warning ? setWarning(kind) : chooseAddon(kind))
                                                                         else delete next[kind.id]
                                                                         return next
                                                                     })
@@ -402,6 +402,16 @@ export function NewAgentDialog() {
                     </div>
                 </footer>
             </div>
+
+            <AddonWarning
+                kind={warning}
+                agentName={form.name || 'this agent'}
+                onAdd={(kind) => {
+                    setWarning(null)
+                    chooseAddon(kind)
+                }}
+                onClose={() => setWarning(null)}
+            />
 
             <AddonDialog
                 kind={configuring}

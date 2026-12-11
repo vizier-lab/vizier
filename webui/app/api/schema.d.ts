@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/agent-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents": {
         parameters: {
             query?: never;
@@ -2374,6 +2390,16 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_AgentChangePage: {
+            data?: {
+                items: components["schemas"]["AgentChangeItem"][];
+                /** @description Pass as `before` for the next page; absent on the last one. */
+                next?: string | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_AgentDetail: {
             data?: {
                 access?: components["schemas"]["AgentAccess"] | null;
@@ -3820,6 +3846,10 @@ export interface components {
                 icon: string;
                 id: string;
                 name: string;
+                /** @description The role permission needed to add it, turn it on or change it. */
+                required_permission?: string | null;
+                /** @description What to tell a person before they add it. */
+                warning?: string | null;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4258,6 +4288,32 @@ export interface components {
          * @enum {string}
          */
         AgentAction: "chat" | "read_memory" | "write_memory" | "read_artifacts" | "manage_artifacts" | "read_tasks" | "manage_tasks" | "open_public_webhook" | "read_platform_chats" | "share_conversation" | "override_model" | "view_config" | "edit_config" | "delete" | "manage_sharing" | "secrets" | "integrations" | "functions" | "shell";
+        /** @enum {string} */
+        AgentChangeAction: "created" | "edited" | "deleted" | "integration_added" | "integration_edited" | "integration_removed";
+        /** @description One change. The names are the ones used at the time. */
+        AgentChangeItem: {
+            action: components["schemas"]["AgentChangeAction"];
+            /** @description Whether there is still an agent with this id. */
+            agent_exists: boolean;
+            agent_id: components["schemas"]["String"];
+            agent_name: string;
+            asked_by_name: string;
+            /** Format: date-time */
+            at: string;
+            /** @description Names of the settings changed, never their values. */
+            fields: string[];
+            id: string;
+            /** @description The integration's name, for the integration actions. */
+            target?: string | null;
+            /** @description The agent that made the change. */
+            via_agent_id: components["schemas"]["String"];
+            via_agent_name: string;
+        };
+        AgentChangePage: {
+            items: components["schemas"]["AgentChangeItem"][];
+            /** @description Pass as `before` for the next page; absent on the last one. */
+            next?: string | null;
+        };
         AgentCounts: {
             /** @description Failed to start or run, whatever their retry state. */
             failed: number;
@@ -5854,6 +5910,10 @@ export interface components {
             icon: string;
             id: string;
             name: string;
+            /** @description The role permission needed to add it, turn it on or change it. */
+            required_permission?: string | null;
+            /** @description What to tell a person before they add it. */
+            warning?: string | null;
         };
         /** @description The other agents a legacy integration is still linked to. */
         LegacyLinked: {
@@ -6147,7 +6207,7 @@ export interface components {
          *     a filter.
          * @enum {string}
          */
-        NotificationCategory: "agent_start_failure" | "agent_setup_ready" | "task_run" | "dream_cycle" | "background_work" | "integration" | "chat_reply" | "trigger_result" | "trigger_notice" | "app_driver_lost" | "app_schedule_failed";
+        NotificationCategory: "agent_start_failure" | "agent_setup_ready" | "task_run" | "dream_cycle" | "background_work" | "integration" | "chat_reply" | "trigger_result" | "trigger_notice" | "app_driver_lost" | "app_schedule_failed" | "agent_changed";
         /** @description Counts over the whole visible, retained set, independent of the selected page/filter. */
         NotificationCounts: {
             /** Format: int64 */
@@ -8070,6 +8130,33 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list: {
+        parameters: {
+            query?: {
+                /** @description Only changes to this agent */
+                agent?: string;
+                /** @description The previous page's `next` */
+                before?: string;
+                /** @description 1 to 100, 50 by default */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes agents made to the caller's agents, or that the caller asked for, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_AgentChangePage"];
+                };
+            };
+        };
+    };
     list_agents: {
         parameters: {
             query?: never;

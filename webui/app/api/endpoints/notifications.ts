@@ -14,6 +14,7 @@ export type NotificationCategory =
     | 'trigger_notice'
     | 'app_driver_lost'
     | 'app_schedule_failed'
+    | 'agent_changed'
 
 export type NotificationTone = 'default' | 'failed' | 'success'
 

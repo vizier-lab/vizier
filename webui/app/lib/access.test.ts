@@ -15,6 +15,8 @@ import {
     canPublishWebhooks,
     hiddenEssentialPages,
     hiddenMenuPages,
+    mayAddAddon,
+    offeredAddons,
     type AgentAction,
     type AccessLevel,
 } from './access.ts'
@@ -49,4 +51,21 @@ test('a Collaborator sees memory, artifacts and tasks but no settings', () => {
     const a = agent('collaborator', ['chat', 'read_memory', 'read_artifacts', 'read_tasks'])
     assert.deepEqual(hiddenEssentialPages(a), ['functions'])
     assert.deepEqual(hiddenMenuPages(a), ['channels', 'addons', 'mcp', 'secrets', 'config'])
+})
+
+const shell = { id: 'shell', required_permission: 'agents:shell' }
+const metavizier = { id: 'metavizier', required_permission: 'metavizier' }
+const search = { id: 'searxng', required_permission: null }
+
+test('an addon is offered only to people who may add it', () => {
+    const kinds = [shell, metavizier, search]
+    assert.deepEqual(offeredAddons(kinds, [], []), [search])
+    assert.deepEqual(offeredAddons(kinds, [], ['metavizier']), [metavizier, search])
+    assert.deepEqual(offeredAddons(kinds, ['metavizier', 'searxng'], ['metavizier', 'agents:shell']), [shell])
+})
+
+test('an addon needing no permission is open to everyone', () => {
+    assert.equal(mayAddAddon(search, []), true)
+    assert.equal(mayAddAddon(undefined, []), true)
+    assert.equal(mayAddAddon(shell, ['metavizier']), false)
 })

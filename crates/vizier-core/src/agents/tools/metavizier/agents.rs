@@ -2,8 +2,9 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use super::refused;
 use crate::{
-    access::perm,
+    access::{AgentAction, Caller, access_of, allows, can_view_agent, may, perm},
     agents::tools::{ToolCategory, ToolContext, VizierTool},
     config::provider::ProviderId,
     dependencies::VizierDependencies,
@@ -11,22 +12,17 @@ use crate::{
     metavizier::{
         acting,
         record::{Done, recorded},
+        target,
     },
-    schema::{
-        ModelOverride,
-        agent::{ImageGenToolSettings, ReadImageToolSettings, SttToolSettings, TtsToolSettings},
-        agent_change::AgentChangeAction,
-    },
+    schema::agent_change::AgentChangeAction,
     service::{
-        ServiceError, Services,
+        Services,
+        agent_patch::{AgentPatch, AgentToolsPatch, chat_model, dreams, duration, fraction, patch, positive},
         agents::{CreateAgentRequest, CreateAgentTools},
         catalogue,
     },
+    storage::{agent::AgentStorage, user::UserStorage},
 };
-
-fn refused(e: ServiceError) -> VizierError {
-    VizierError(e.message().to_string())
-}
 
 // --- metavizier_list_options -----------------------------------------------------------------
 
@@ -125,41 +121,198 @@ impl VizierTool for ListOptions {
     }
 }
 
-// --- metavizier_create_agent -----------------------------------------------------------------
+// --- metavizier_list_agents ------------------------------------------------------------------
 
-/// Built-in abilities, each off unless turned on.
-#[derive(Debug, Default, Deserialize, Serialize, JsonSchema)]
-pub struct AgentTools {
-    /// Read web pages.
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct ListAgentsArgs {
+    /// Only agents whose id, name or description contains this.
     #[serde(default)]
-    pub fetch: Option<bool>,
-    /// Make HTTP requests.
-    #[serde(default)]
-    pub http_client: Option<bool>,
-    /// How long one tool call may run, such as `30s` or `30m` (default `30m`).
-    #[serde(default)]
-    pub timeout: Option<String>,
-    /// Speak: turn text into voice messages.
-    #[serde(default)]
-    pub tts: Option<bool>,
-    #[serde(default)]
-    pub tts_settings: Option<TtsToolSettings>,
-    /// Listen: turn voice messages into text.
-    #[serde(default)]
-    pub stt: Option<bool>,
-    #[serde(default)]
-    pub stt_settings: Option<SttToolSettings>,
-    /// Look at images with a vision model.
-    #[serde(default)]
-    pub read_image: Option<bool>,
-    #[serde(default)]
-    pub read_image_settings: Option<ReadImageToolSettings>,
-    /// Generate images.
-    #[serde(default)]
-    pub image_gen: Option<bool>,
-    #[serde(default)]
-    pub image_gen_settings: Option<ImageGenToolSettings>,
+    pub query: Option<String>,
 }
+
+pub struct ListAgents {
+    deps: VizierDependencies,
+}
+
+impl ListAgents {
+    pub fn new(deps: VizierDependencies) -> Self {
+        Self { deps }
+    }
+}
+
+#[async_trait::async_trait]
+impl VizierTool for ListAgents {
+    type Input = ListAgentsArgs;
+    type Output = Value;
+
+    fn name() -> String {
+        "metavizier_list_agents".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        None
+    }
+
+    fn description(&self) -> String {
+        "List the agents the person asking can use, and what they may do with each. `is_self` is you, which you cannot manage.".into()
+    }
+
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let acting = acting(&self.deps, ctx).await?;
+        let failed = |e: anyhow::Error| VizierError(format!("could not list the agents: {e}"));
+        let query = args.query.map(|query| query.trim().to_lowercase()).filter(|query| !query.is_empty());
+        let mut agents = self.deps.storage.list_agents().await.map_err(failed)?;
+        agents.retain(|(id, config)| {
+            let says = |text: &str| query.as_deref().is_none_or(|query| text.to_lowercase().contains(query));
+            can_view_agent(&acting.who, config)
+                && (says(id) || says(&config.name) || config.description.as_deref().is_some_and(says))
+        });
+        agents.sort_by(|a, b| a.0.cmp(&b.0));
+
+        let owners: std::collections::HashMap<String, String> = self
+            .deps
+            .storage
+            .list_users()
+            .await
+            .map_err(failed)?
+            .into_iter()
+            .map(|user| (user.user_id, user.username))
+            .collect();
+        let agents: Vec<Value> = agents
+            .into_iter()
+            .map(|(id, config)| {
+                let is_self = id == acting.agent_id;
+                let can = |action| !is_self && allows(&acting.who, &config, action);
+                json!({
+                    "agent_id": id,
+                    "name": config.name,
+                    "description": config.description,
+                    "owner": config.owner_id.as_ref().and_then(|owner| owners.get(owner)),
+                    "can_edit": can(AgentAction::EditConfig),
+                    "can_delete": can(AgentAction::Delete),
+                    "can_manage_integrations": can(AgentAction::Integrations),
+                    "is_self": is_self,
+                })
+            })
+            .collect();
+        Ok(json!({ "agents": agents }))
+    }
+}
+
+// --- metavizier_get_agent --------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct GetAgentArgs {
+    /// The agent's id.
+    pub agent_id: String,
+}
+
+pub struct GetAgent {
+    deps: VizierDependencies,
+}
+
+impl GetAgent {
+    pub fn new(deps: VizierDependencies) -> Self {
+        Self { deps }
+    }
+}
+
+#[async_trait::async_trait]
+impl VizierTool for GetAgent {
+    type Input = GetAgentArgs;
+    type Output = Value;
+
+    fn name() -> String {
+        "metavizier_get_agent".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        None
+    }
+
+    fn description(&self) -> String {
+        "Read another agent's settings, named as metavizier_update_agent takes them. Its integrations are listed by metavizier_list_integrations.".into()
+    }
+
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let acting = acting(&self.deps, ctx).await?;
+        let config = target(&self.deps, &acting, &args.agent_id).await?;
+        may(&acting.who, &config, AgentAction::ViewConfig).map_err(refused)?;
+        Ok(json!({
+            "agent_id": args.agent_id,
+            "settings": AgentPatch::of(&config),
+            "access": access_of(Caller::from(&acting.who), &config),
+        }))
+    }
+}
+
+// --- metavizier_update_agent -----------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct UpdateAgentArgs {
+    /// The agent's id.
+    pub agent_id: String,
+    pub changes: AgentPatch,
+}
+
+pub struct UpdateAgent {
+    deps: VizierDependencies,
+}
+
+impl UpdateAgent {
+    pub fn new(deps: VizierDependencies) -> Self {
+        Self { deps }
+    }
+}
+
+#[async_trait::async_trait]
+impl VizierTool for UpdateAgent {
+    type Input = UpdateAgentArgs;
+    type Output = Value;
+
+    fn name() -> String {
+        "metavizier_update_agent".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        None
+    }
+
+    fn description(&self) -> String {
+        "Change some of another agent's settings. Only what you give changes. The agent restarts with them; if nothing differs, nothing happens.".into()
+    }
+
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let acting = acting(&self.deps, ctx).await?;
+        target(&self.deps, &acting, &args.agent_id).await?;
+        let (services, who) = (Services::new(self.deps.clone()), acting.who.clone());
+        let agent_id = args.agent_id.clone();
+        let (patched, unrecorded) = recorded(&self.deps, &acting, async move {
+            let patched = patch(&services, &who, &agent_id, args.changes).await?;
+            // Nothing that differed is not a change to tell anyone about.
+            let done = (!patched.changed.is_empty()).then(|| Done {
+                agent_id,
+                agent_name: patched.config.name.clone(),
+                owner_id: patched.config.owner_id.clone(),
+                action: AgentChangeAction::Edited,
+                target: None,
+                fields: patched.changed.clone(),
+            });
+            Ok((patched, done))
+        })
+        .await?;
+
+        let note = if patched.changed.is_empty() {
+            "nothing differed, so nothing was changed"
+        } else {
+            "the agent restarted with the new settings; anything it was doing carries on"
+        };
+        let warnings: Vec<String> = patched.warnings.into_iter().chain(unrecorded).collect();
+        Ok(json!({ "agent_id": args.agent_id, "changed": patched.changed, "warnings": warnings, "note": note }))
+    }
+}
+
+// --- metavizier_create_agent -----------------------------------------------------------------
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
 pub struct CreateAgentArgs {
@@ -208,7 +361,7 @@ pub struct CreateAgentArgs {
     #[serde(default)]
     pub dream_model: Option<String>,
     #[serde(default)]
-    pub tools: Option<AgentTools>,
+    pub tools: Option<AgentToolsPatch>,
 }
 
 /// Whether `id` can name an agent. It becomes part of a folder's path.
@@ -218,46 +371,43 @@ fn is_agent_id(id: &str) -> bool {
 }
 
 impl CreateAgentArgs {
-    /// What is wrong with the values themselves. Anything the engine would quietly replace with a
-    /// default is refused here, so the agent reads back as it was asked for.
-    fn problem(&self) -> Option<String> {
-        let blank = |value: &str| value.trim().is_empty();
-        let duration = |field: &str, value: Option<&String>| {
-            let value = value?;
-            duration_string::DurationString::from_string(value.clone())
-                .is_err()
-                .then(|| format!("{field} must be a length of time such as 30s, 10m or 1h, not '{value}'"))
-        };
-        let between = |field: &str, value: Option<f64>| {
-            value
-                .filter(|value| !(0.0..=1.0).contains(value))
-                .map(|value| format!("{field} must be from 0 to 1, not {value}"))
-        };
-        let positive = |field: &str, value: Option<u64>| {
-            (value == Some(0)).then(|| format!("{field} must be more than 0; leave it out for the default"))
-        };
+    /// Check the values themselves. Anything the engine would quietly replace with a default is
+    /// refused here, so the agent reads back as it was asked for.
+    fn check(&self) -> Result<(), String> {
         if !is_agent_id(&self.agent_id) {
-            return Some(format!(
+            return Err(format!(
                 "'{}' can't be an agent id: use lowercase letters, digits, - and _, starting with a letter or digit",
                 self.agent_id
             ));
         }
-        if blank(&self.name) {
-            return Some("give the agent a name".into());
+        if self.name.trim().is_empty() {
+            return Err("give the agent a name".into());
         }
-        if self.dream_enabled == Some(true) && self.dream_schedule.as_deref().is_none_or(blank) {
-            return Some("dream_schedule is needed when dream_enabled is on".into());
+        for (field, value) in [
+            ("thinking_depth", self.thinking_depth.map(|depth| depth as u64)),
+            ("max_tokens", self.max_tokens),
+            ("context_window", self.context_window),
+        ] {
+            value.map_or(Ok(()), |value| positive(field, value))?;
         }
-        if self.dream_provider.is_some() != self.dream_model.is_some() {
-            return Some("give both dream_provider and dream_model, or neither".into());
+        for (field, value) in [
+            ("checkpoint_threshold", self.checkpoint_threshold),
+            ("silent_read_initiative_chance", self.silent_read_initiative_chance.map(f64::from)),
+        ] {
+            value.map_or(Ok(()), |value| fraction(field, value))?;
         }
-        positive("thinking_depth", self.thinking_depth.map(|depth| depth as u64))
-            .or_else(|| positive("max_tokens", self.max_tokens))
-            .or_else(|| positive("context_window", self.context_window))
-            .or_else(|| between("checkpoint_threshold", self.checkpoint_threshold))
-            .or_else(|| between("silent_read_initiative_chance", self.silent_read_initiative_chance.map(f64::from)))
-            .or_else(|| duration("prompt_timeout", self.prompt_timeout.as_ref()))
-            .or_else(|| duration("tools.timeout", self.tools.as_ref().and_then(|tools| tools.timeout.as_ref())))
+        for (field, value) in [
+            ("prompt_timeout", self.prompt_timeout.as_ref()),
+            ("tools.timeout", self.tools.as_ref().and_then(|tools| tools.timeout.as_ref())),
+        ] {
+            value.map_or(Ok(()), |value| duration(field, value).map(|_| ()))?;
+        }
+        dreams(
+            self.dream_enabled == Some(true),
+            self.dream_schedule.as_deref(),
+            self.dream_provider.is_some(),
+            self.dream_model.is_some(),
+        )
     }
 
     fn into_request(self) -> CreateAgentRequest {
@@ -303,16 +453,6 @@ impl CreateAgentArgs {
     }
 }
 
-/// Refuse a model that cannot be chosen, before anything is built with it.
-async fn check_model(deps: &VizierDependencies, provider: &ProviderId, model: &str) -> Result<(), VizierError> {
-    let choice = ModelOverride { provider: provider.to_string(), model: model.to_string() };
-    catalogue::validate_chat_model_override(deps, &choice).await.map(|_| ()).map_err(|_| {
-        VizierError(format!(
-            "'{model}' from '{provider}' can't be chosen; see metavizier_list_options for the ones that can"
-        ))
-    })
-}
-
 pub struct CreateAgent {
     deps: VizierDependencies,
 }
@@ -344,12 +484,10 @@ impl VizierTool for CreateAgent {
         let acting = acting(&self.deps, ctx).await?;
         // The service refuses this too, without naming what is missing.
         acting.needs(perm::CREATE)?;
-        if let Some(problem) = args.problem() {
-            return Err(VizierError(problem));
-        }
-        check_model(&self.deps, &args.provider, &args.model).await?;
+        args.check().map_err(VizierError)?;
+        chat_model(&self.deps, &args.provider, &args.model).await.map_err(refused)?;
         if let (Some(provider), Some(model)) = (&args.dream_provider, &args.dream_model) {
-            check_model(&self.deps, provider, model).await?;
+            chat_model(&self.deps, provider, model).await.map_err(refused)?;
         }
 
         let (services, who) = (Services::new(self.deps.clone()), acting.who.clone());
@@ -386,7 +524,7 @@ mod tests {
 
     #[test]
     fn values_the_engine_would_replace_or_choke_on_are_refused_by_name() {
-        assert_eq!(args(json!({})).problem(), None);
+        assert_eq!(args(json!({})).check(), Ok(()));
         for (changes, named) in [
             (json!({ "agent_id": "../up" }), "agent id"),
             (json!({ "agent_id": "Helper" }), "agent id"),
@@ -400,9 +538,10 @@ mod tests {
             (json!({ "prompt_timeout": "soon" }), "prompt_timeout"),
             (json!({ "tools": { "timeout": "soon" } }), "tools.timeout"),
             (json!({ "dream_enabled": true }), "dream_schedule"),
+            (json!({ "dream_schedule": "at night" }), "dream_schedule"),
             (json!({ "dream_model": "m" }), "dream_provider"),
         ] {
-            let problem = args(changes.clone()).problem().unwrap_or_else(|| panic!("{changes} was accepted"));
+            let problem = args(changes.clone()).check().expect_err("refused");
             assert!(problem.contains(named), "{changes}: {problem}");
         }
     }

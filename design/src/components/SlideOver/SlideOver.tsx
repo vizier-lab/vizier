@@ -1,6 +1,7 @@
 import { useId, type HTMLAttributes, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { cx } from "../../lib/cx";
+import { dialogCancel } from "../../lib/dismiss";
 import { Presence, scrimMotion, slideOverBottomMotion, slideOverLeftMotion, slideOverMotion, useNativeDialog } from "../../lib/Motion";
 import { IconButton } from "../IconButton/IconButton";
 
@@ -60,10 +61,7 @@ export function SlideOver({ open, side = "right", onClose, ...panel }: SlideOver
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
+      onCancel={dialogCancel(onClose)}
       // A native dialog is sized fit-content by the browser, so it needs its
       // own size: the scrim and panel inside are absolute, and would
       // otherwise give it nothing to size to.

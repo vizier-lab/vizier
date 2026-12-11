@@ -157,7 +157,6 @@ async fn chat(transport: &VizierTransport, session: &VizierSession, text: &str) 
 
 /// [`chat`], sent by the person with this user id.
 async fn chat_as(transport: &VizierTransport, session: &VizierSession, text: &str, user_id: Option<&str>) -> String {
-    let (tx, rx) = transport.reply_channel().await.expect("open a reply stream");
     let request = VizierRequest {
         timestamp: vizier_core::time::now(),
         user: "e2e".into(),
@@ -166,6 +165,13 @@ async fn chat_as(transport: &VizierTransport, session: &VizierSession, text: &st
         sender: user_id.map(|id| RequestSender { user_id: id.into(), limited: false }),
         ..Default::default()
     };
+    send(transport, session, request).await
+}
+
+/// Send `request` and wait for the reply it gets.
+async fn send(transport: &VizierTransport, session: &VizierSession, request: VizierRequest) -> String {
+    let (tx, rx) = transport.reply_channel().await.expect("open a reply stream");
+    let text = request.content.to_string();
     transport
         .send_request(session.clone(), request, Some(tx))
         .await
@@ -3817,7 +3823,26 @@ async fn an_agent_is_created_with_the_face_it_was_given() {
 #[cfg(feature = "addon-metavizier")]
 mod metavizier {
     use super::*;
-    use vizier_core::storage::{agent::AgentStorage as _, agent_change::AgentChangeStorage as _};
+    use serde_json::json;
+    use vizier_core::{
+        questions::model::{Answer, AnswerState, AnswerValue, QuestionAnswer, QuestionSetRecord},
+        schema::{Preset, Share},
+        storage::{
+            agent::AgentStorage as _, agent_change::AgentChangeStorage as _,
+            integration::IntegrationStorage as _, question::QuestionStorage as _,
+        },
+    };
+
+    /// A script that calls `tool`. The arguments are JSON, whose words Python lacks.
+    fn script_of(tool: &str, arguments: &serde_json::Value) -> String {
+        format!("true, false, null = True, False, None\n{tool}(**{arguments})")
+    }
+
+    /// What to say to dummyplug to have it call `tool`.
+    fn call(tool: &str, arguments: serde_json::Value) -> String {
+        let code = script_of(tool, &arguments);
+        json!({ "tool": "execute_python", "arguments": { "intent": format!("call {tool}"), "code": code } }).to_string()
+    }
 
     /// [`detached_harness`] with the Metavizier addon on `plug`, which belongs to `alice`. Her role
     /// starts with `permissions`.
@@ -3850,11 +3875,16 @@ mod metavizier {
             .await
             .unwrap();
             let harness = Self { _dummyplug: dummyplug, runtime, _dir: dir, alice, role };
-            // The agent picks up the new addon for a later turn, once it hears of the change.
+            harness.wait_for_tools().await;
+            Some(harness)
+        }
+
+        /// The agent picks up the addon for a later turn, once it hears of the change.
+        async fn wait_for_tools(&self) {
             for _ in 0..40 {
-                let reply = harness.ask("ready", "metavizier_list_options", serde_json::json!({ "what": "providers" })).await;
+                let reply = self.ask("ready", "metavizier_list_options", json!({ "what": "providers" })).await;
                 if !reply.contains("is not defined") {
-                    return Some(harness);
+                    return;
                 }
                 tokio::time::sleep(Duration::from_millis(250)).await;
             }
@@ -3863,11 +3893,83 @@ mod metavizier {
 
         /// `alice` asks `plug` to call `tool`.
         async fn ask(&self, topic: &str, tool: &str, arguments: serde_json::Value) -> String {
-            let request = serde_json::json!({ "tool": "execute_python", "arguments": {
-                "intent": format!("call {tool}"),
-                "code": format!("{tool}(**{arguments})"),
-            }});
-            chat_as(self.runtime.transport(), &web_session(topic), &request.to_string(), Some(&self.alice)).await
+            self.ask_as(&self.alice, topic, tool, arguments).await
+        }
+
+        async fn ask_as(&self, who: &str, topic: &str, tool: &str, arguments: serde_json::Value) -> String {
+            chat_as(self.runtime.transport(), &web_session(topic), &call(tool, arguments), Some(who)).await
+        }
+
+        /// Somebody `plug` is shared with.
+        async fn person(&self, name: &str, permissions: &[&str]) -> String {
+            let storage = &self.runtime.deps().storage;
+            let permissions = permissions.iter().map(|p| p.to_string()).collect();
+            let role = storage.create_role(name, permissions, false).await.unwrap().role_id;
+            let id = storage.create_user(name, "", &role).await.unwrap().user_id;
+            let mut plug = self.stored("plug").await.unwrap();
+            plug.shared_to.push(Share::new(id.clone(), Preset::Chat));
+            storage.update_agent("plug", &plug).await.unwrap();
+            id
+        }
+
+        async fn bob(&self) -> String {
+            self.person("bob", &["metavizier"]).await
+        }
+
+        async fn open_set(&self, topic: &str) -> QuestionSetRecord {
+            let storage = &self.runtime.deps().storage;
+            storage.open_question_sets(&web_session(topic)).await.unwrap().pop().expect("a question is waiting")
+        }
+
+        async fn request_deletion(&self, topic: &str, ids: &[&str]) -> QuestionSetRecord {
+            self.ask(topic, "metavizier_request_deletion", json!({ "agent_ids": ids })).await;
+            self.open_set(topic).await
+        }
+
+        /// `who` answers the card's question `delete`, and dummyplug is told `then`.
+        async fn answer(&self, who: &str, topic: &str, set_id: &str, yes: bool, then: &str) -> String {
+            let deps = self.runtime.deps();
+            let answer = QuestionAnswer {
+                set_id: set_id.into(),
+                // Dummyplug stops reading there, so the answers that follow do not spoil the request.
+                text: format!("{then}\n\n# Attached Files\n"),
+                answers: vec![Answer {
+                    question_id: "delete".into(),
+                    state: AnswerState::Answered,
+                    value: Some(AnswerValue::Confirm(yes)),
+                    label: None,
+                }],
+                answerer: None,
+                declined: false,
+            };
+            let session = web_session(topic);
+            let (storage, transport) = (&deps.storage, self.runtime.transport());
+            let mut request =
+                vizier_core::questions::submit::submit(storage, transport, &deps.questions, &session, answer, "someone")
+                    .await
+                    .expect("the answer was taken");
+            request.sender = Some(RequestSender { user_id: who.into(), limited: false });
+            send(transport, &session, request).await
+        }
+
+        /// The id of `plug`'s Metavizier addon.
+        async fn addon(&self) -> String {
+            let all = self.runtime.deps().storage.list_agent_integrations("plug").await.unwrap();
+            all.into_iter().find(|integration| integration.kind == "metavizier").unwrap().id
+        }
+
+        async fn set_enabled(&self, integration: &str, enabled: bool) {
+            use vizier_core::integrations::service::{Actor, IntegrationPatch, update};
+            let root = vizier_core::access::Caller { user_id: "root", is_system: true, permissions: &[] };
+            let patch = IntegrationPatch { enabled: Some(enabled), ..Default::default() };
+            update(self.runtime.deps(), &Actor::Person(root), integration, patch, &|_| true).await.unwrap();
+        }
+
+        /// The record, newest first: which agent, and what was done.
+        async fn changes(&self) -> Vec<(String, String)> {
+            let storage = &self.runtime.deps().storage;
+            let changes = storage.list_agent_changes(&self.alice, true, None, None, 50).await.unwrap();
+            changes.into_iter().map(|change| (change.agent_id, change.action.as_str().to_string())).collect()
         }
 
         async fn stored(&self, id: &str) -> Option<AgentConfig> {
@@ -3936,6 +4038,406 @@ mod metavizier {
         assert!(reply.contains("when a person asks for it directly"), "{reply}");
         assert!(harness.stored("helper").await.is_none());
         assert!(storage.list_agent_changes(&harness.alice, true, None, None, 10).await.unwrap().is_empty());
+
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn lists_and_changes_only_what_the_person_asking_could() {
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+        let storage = harness.runtime.deps().storage.clone();
+        let bob = harness.bob().await;
+        create_agent(&harness.runtime, "research", Some(&harness.alice)).await;
+        create_agent(&harness.runtime, "bobs", Some(&bob)).await;
+
+        let listed = harness.ask("list", "metavizier_list_agents", json!({})).await;
+        assert!(listed.contains(r#""agent_id":"research""#) && !listed.contains("bobs"), "{listed}");
+        let listed = harness.ask("list", "metavizier_list_agents", json!({ "query": "nothing like this" })).await;
+        assert!(listed.contains(r#""agents":[]"#), "{listed}");
+        let listed = harness.ask_as(&bob, "bob", "metavizier_list_agents", json!({})).await;
+        assert!(listed.contains(r#""agent_id":"bobs""#) && listed.contains(r#""can_edit":true"#), "{listed}");
+        assert!(listed.contains(r#""agent_id":"plug""#) && listed.contains(r#""is_self":true"#), "{listed}");
+        assert!(!listed.contains("research"), "{listed}");
+
+        let mut research = storage.get_agent("research").await.unwrap().unwrap();
+        research.limits.content_cap = 12_345;
+        research.chunking.target_size = 777;
+        research.avatar_url = Some("/face.png".into());
+        research.shared_to = vec![Share::new(harness.alice.clone(), Preset::Chat)];
+        research.tools.shell = Some(
+            serde_json::from_value(json!({ "environment": "local", "path": "/tmp", "env": { "TOKEN": "hunter2" } })).unwrap(),
+        );
+        storage.update_agent("research", &research).await.unwrap();
+        let mut expected = serde_json::to_value(&research).unwrap();
+
+        let got = harness.ask("list", "metavizier_get_agent", json!({ "agent_id": "research" })).await;
+        assert!(got.contains(r#""level":"owner""#) && !got.contains("hunter2"), "{got}");
+
+        let change = json!({ "agent_id": "research", "changes": { "description": "Reads papers" } });
+        let reply = harness.ask("edit", "metavizier_update_agent", change.clone()).await;
+        assert!(reply.contains(r#""changed":["description"]"#), "{reply}");
+        expected["description"] = "Reads papers".into();
+        let after = serde_json::to_value(harness.stored("research").await.unwrap()).unwrap();
+        assert_eq!(after, expected, "nothing else moved");
+        let reply = harness.ask("edit", "metavizier_update_agent", change).await;
+        assert!(reply.contains(r#""changed":[]"#), "{reply}");
+        assert_eq!(harness.changes().await, [("research".to_string(), "edited".to_string())]);
+
+        let unstartable = json!({ "agent_id": "research", "changes": { "model": "no-such-model" } });
+        let reply = harness.ask("edit", "metavizier_update_agent", unstartable).await;
+        assert!(reply.contains("can't be chosen"), "{reply}");
+        let session = VizierSession("research".into(), VizierChannelId::HTTP("alice".into(), "harness".into()), Some("t".into()));
+        assert!(!chat_as(harness.runtime.transport(), &session, "hello", Some(&harness.alice)).await.is_empty());
+
+        // An agent the person cannot see reads exactly like one that does not exist.
+        for (who, id) in [(&bob, "research"), (&harness.alice, "bobs"), (&harness.alice, "nowhere")] {
+            for (tool, args) in [
+                ("metavizier_get_agent", json!({ "agent_id": id })),
+                ("metavizier_update_agent", json!({ "agent_id": id, "changes": { "description": "x" } })),
+                ("metavizier_request_deletion", json!({ "agent_ids": [id] })),
+                ("metavizier_list_integrations", json!({ "agent_id": id })),
+            ] {
+                let reply = harness.ask_as(who, "unseen", tool, args).await;
+                assert!(reply.contains(&format!("no agent '{id}'")), "{tool}: {reply}");
+            }
+        }
+        let itself = json!({ "agent_id": "plug", "changes": { "description": "x" } });
+        let reply = harness.ask("edit", "metavizier_update_agent", itself).await;
+        assert!(reply.contains("cannot manage itself"), "{reply}");
+
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn deletes_only_after_the_askers_own_yes_in_the_turn_it_opens() {
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+        let bob = harness.bob().await;
+        let alice = harness.alice.clone();
+        create_agent(&harness.runtime, "helper", Some(&alice)).await;
+        create_agent(&harness.runtime, "ledger", Some(&alice)).await;
+        let confirm = |id: &str| call("metavizier_confirm_deletion", json!({ "confirmation_id": id }));
+
+        // Asked, but not answered yet.
+        let card = harness.request_deletion("early", &["helper"]).await;
+        assert!(card.set.description.as_deref().unwrap().contains("Agent helper (helper)"), "{card:?}");
+        let reply = harness.ask("early", "metavizier_confirm_deletion", json!({ "confirmation_id": card.set_id })).await;
+        assert!(reply.contains("not answered yet"), "{reply}");
+        // Answered, but used in a later turn.
+        harness.answer(&alice, "early", &card.set_id, true, "hello").await;
+        let reply = harness.ask("early", "metavizier_confirm_deletion", json!({ "confirmation_id": card.set_id })).await;
+        assert!(reply.contains("not given in this turn"), "{reply}");
+
+        let card = harness.request_deletion("keep", &["helper"]).await;
+        let reply = harness.answer(&alice, "keep", &card.set_id, false, &confirm(&card.set_id)).await;
+        assert!(reply.contains("chose to keep"), "{reply}");
+
+        let card = harness.request_deletion("other", &["helper"]).await;
+        let reply = harness.answer(&bob, "other", &card.set_id, true, &confirm(&card.set_id)).await;
+        assert!(reply.contains("somebody other than"), "{reply}");
+
+        // A yes to a question of the agent's own is not a yes to deleting.
+        let question = json!({ "questions": [{ "id": "delete", "type": "confirm", "prompt": "Tidy up?" }] });
+        harness.ask("ordinary", "ask_question", question).await;
+        let set = harness.open_set("ordinary").await;
+        let reply = harness.answer(&alice, "ordinary", &set.set_id, true, &confirm(&set.set_id)).await;
+        assert!(reply.contains("no deletion is waiting"), "{reply}");
+        for id in ["helper", "ledger"] {
+            assert!(harness.stored(id).await.is_some(), "{id} is still there");
+        }
+        assert!(harness.changes().await.is_empty());
+
+        let card = harness.request_deletion("yes", &["helper", "ledger"]).await;
+        let reply = harness.answer(&alice, "yes", &card.set_id, true, &confirm(&card.set_id)).await;
+        assert!(reply.contains(r#""deleted":["helper","ledger"]"#), "{reply}");
+        assert!(harness.stored("helper").await.is_none() && harness.stored("ledger").await.is_none());
+        assert_eq!(harness.changes().await.len(), 2);
+
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn work_nobody_asked_for_directly_is_refused() {
+        let Some(harness) = Metavizier::start(&["metavizier", "agents:create"]).await else { return };
+        let transport = harness.runtime.transport();
+        let refusal = "when a person asks for it directly";
+        let request = call("metavizier_create_agent", helper_agent("dummyplug"));
+
+        let dave = harness.person("dave", &["agents:create"]).await;
+        let reply = harness.ask_as(&dave, "dave", "metavizier_create_agent", helper_agent("dummyplug")).await;
+        assert!(reply.contains("doesn't include metavizier"), "{reply}");
+
+        // Each of these carries alice's name, and none of them is alice asking.
+        let sent = |content| VizierRequest {
+            user: "alice".into(),
+            content,
+            sender: Some(RequestSender { user_id: harness.alice.clone(), limited: false }),
+            ..Default::default()
+        };
+        let from_page = VizierRequest {
+            app_origin: Some(vizier_core::schema::AppOrigin { app_id: "app".into(), version: 1 }),
+            ..sent(VizierRequestContent::Chat(request.clone()))
+        };
+        for (topic, request) in [
+            ("scheduled", sent(VizierRequestContent::Unattended(request.clone()))),
+            ("trigger", sent(VizierRequestContent::Prompt(request.clone()))),
+            ("page", from_page),
+        ] {
+            let reply = send(transport, &web_session(topic), request).await;
+            assert!(reply.contains(refusal), "{topic}: {reply}");
+        }
+        let limited = VizierRequest {
+            sender: Some(RequestSender { user_id: harness.alice.clone(), limited: true }),
+            ..sent(VizierRequestContent::Chat(request.clone()))
+        };
+        let reply = send(transport, &web_session("key"), limited).await;
+        assert!(reply.contains("API key"), "{reply}");
+
+        let worker = format!(
+            "r = spawn_subagents(tasks=[{{'task': {}}}])
+w = wait_subagents(ids=[x['id'] for x in r['subagents']])
+print(w)",
+            serde_json::to_string(&request).unwrap(),
+        );
+        let reply = chat_as(transport, &web_session("worker"), &run_python(&worker, false, None), Some(&harness.alice)).await;
+        assert!(reply.contains(refusal), "{reply}");
+
+        // A script running on its own has left the conversation it was started from.
+        let session = web_session("detached");
+        let code = format!("shell_exec(commands='sleep 1')\n{}", script_of("metavizier_create_agent", &helper_agent("dummyplug")));
+        let id = handle_id(&chat_as(transport, &session, &run_python(&code, true, None), Some(&harness.alice)).await);
+        eventually(30, || async { script(&harness.runtime, &id).await.state.is_final() }).await;
+        let outcome = format!("{:?}", script(&harness.runtime, &id).await.outcome);
+        assert!(outcome.contains(refusal), "{outcome}");
+
+        let dreamt = web_session("dreamt");
+        chat_as(transport, &dreamt, "hello", Some(&harness.alice)).await;
+        let reply = dream(transport, &dreamt, &request).await;
+        assert!(reply.contains("is not defined"), "a dream is not offered the tools: {reply}");
+
+        assert!(harness.stored("helper").await.is_none());
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    /// A model that runs these scripts one after the other, whatever arrives meanwhile. Dummyplug
+    /// cannot: it always answers a message read mid-turn.
+    async fn scripted_model(scripts: Vec<String>) -> String {
+        let answer = move |axum::Json(request): axum::Json<serde_json::Value>| {
+            let scripts = scripts.clone();
+            async move {
+                let messages = request["messages"].as_array().unwrap();
+                let results: Vec<&serde_json::Value> = messages.iter().filter(|m| m["role"] == "tool").collect();
+                let (message, reason) = match scripts.get(results.len()) {
+                    Some(code) => {
+                        let arguments = json!({ "intent": "call", "code": code }).to_string();
+                        let function = json!({ "name": "execute_python", "arguments": arguments });
+                        let call = json!({ "id": format!("c{}", results.len()), "type": "function", "function": function });
+                        (json!({ "role": "assistant", "content": null, "tool_calls": [call] }), "tool_calls")
+                    }
+                    None => (json!({ "role": "assistant", "content": results.last().unwrap()["content"].to_string() }), "stop"),
+                };
+                let usage = json!({ "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0 });
+                let choice = json!({ "index": 0, "message": message, "finish_reason": reason });
+                axum::Json(json!({
+                    "id": "m", "object": "chat.completion", "created": 0, "model": "dummyplug", "choices": [choice], "usage": usage
+                }))
+            }
+        };
+        let app = axum::Router::new().route("/v1/chat/completions", axum::routing::post(answer));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/v1", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        url
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_second_person_writing_in_the_turn_ends_its_right_to_act() {
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+        let deps = harness.runtime.deps();
+        let transport = harness.runtime.transport();
+        let bob = harness.bob().await;
+        let scripts = vec!["shell_exec(commands='sleep 2')".into(), script_of("metavizier_list_agents", &json!({}))];
+        let credentials =
+            ProviderCredentials { base_url: Some(scripted_model(scripts).await), ..Default::default() };
+        deps.storage.upsert_provider(&ProviderEntry { id: ProviderId::DUMMYPLUG, credentials }).await.unwrap();
+        // Started again, so it talks to the scripted model.
+        let mut plug = harness.stored("plug").await.unwrap();
+        plug.thinking_depth = 10;
+        deps.agents.update("plug", plug).await.unwrap();
+
+        for (topic, who, expected) in [
+            ("alone", &harness.alice, "agent_id"),
+            ("both", &bob, "more than one person wrote in this turn"),
+        ] {
+            let session = web_session(topic);
+            let meanwhile = async {
+                tokio::time::sleep(Duration::from_millis(700)).await;
+                let (tx, _rx) = transport.reply_channel().await.unwrap();
+                let request = VizierRequest {
+                    user: "someone".into(),
+                    content: VizierRequestContent::Chat("me too".into()),
+                    sender: Some(RequestSender { user_id: who.clone(), limited: false }),
+                    ..Default::default()
+                };
+                transport.send_request(session.clone(), request, Some(tx)).await.unwrap();
+            };
+            let (reply, ()) = tokio::join!(chat_as(transport, &session, "go", Some(&harness.alice)), meanwhile);
+            assert_eq!(read_mid_turn(&history_of(&harness.runtime, &session).await), ["me too"]);
+            assert!(reply.contains(expected), "{topic}: {reply}");
+        }
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_is_taken_away_in_the_middle_of_a_turn_stops_the_next_call() {
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+        let deps = harness.runtime.deps();
+        let code = "first = metavizier_list_agents()
+shell_exec(commands='sleep 3')
+try:
+    metavizier_list_agents()
+    print('second worked')
+except Exception as e:
+    print(len(first['agents']), 'then', e)";
+        let addon = harness.addon().await;
+
+        for (topic, expected) in [("addon", "metavizier is turned off"), ("role", "doesn't include metavizier")] {
+            let take_away = async {
+                tokio::time::sleep(Duration::from_millis(1500)).await;
+                if topic == "role" {
+                    deps.storage.update_role(&harness.role, "maker", vec![]).await.unwrap();
+                } else {
+                    harness.set_enabled(&addon, false).await;
+                }
+            };
+            let session = web_session(topic);
+            let request = run_python(code, false, None);
+            let turn = chat_as(harness.runtime.transport(), &session, &request, Some(&harness.alice));
+            let (reply, ()) = tokio::join!(turn, take_away);
+            assert!(reply.contains("1 then") && reply.contains(expected), "{topic}: {reply}");
+            if topic == "addon" {
+                harness.set_enabled(&addon, true).await;
+                harness.wait_for_tools().await;
+            }
+        }
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_chat_platform_account_has_to_be_linked_first() {
+        use vizier_core::{
+            auth::AuthMethod,
+            platform_links::{connect::{ConnectReply, issue}, sender},
+            service::{Services, platform_links},
+        };
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+        let deps = harness.runtime.deps();
+        let person = discord_person("381926457021", "alice_dev");
+        let session = VizierSession("plug".into(), VizierChannelId::DiscordChanel(1100), Some("t".into()));
+        let ask = || async {
+            let mut request = VizierRequest {
+                content: VizierRequestContent::Chat(call("metavizier_list_agents", json!({}))),
+                ..Default::default()
+            };
+            sender::stamp(&mut request, &sender::resolve(&*deps.storage, person.clone()).await);
+            send(harness.runtime.transport(), &session, request).await
+        };
+
+        let reply = ask().await;
+        assert!(reply.contains("/connect"), "{reply}");
+        let ConnectReply::Code { code, .. } = issue(deps, &person, true, None).await else { panic!("expected a code") };
+        let services = Services::new(deps.clone());
+        let alice = services.resolve(&harness.alice, AuthMethod::Jwt).await.unwrap();
+        platform_links::redeem(&services, &alice, &code).await.unwrap();
+        let reply = ask().await;
+        assert!(reply.contains(r#""agent_id":"plug""#), "{reply}");
+
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn manages_integrations_with_the_askers_rights() {
+        let Some(harness) = Metavizier::start(&["metavizier", "agents:integrations"]).await else { return };
+        let storage = harness.runtime.deps().storage.clone();
+        let bob = harness.bob().await;
+        create_agent(&harness.runtime, "research", Some(&harness.alice)).await;
+        create_agent(&harness.runtime, "bobs", Some(&bob)).await;
+
+        let add = |kind: &str, settings: serde_json::Value| {
+            json!({ "agent_id": "research", "kind": kind, "name": kind, "settings": settings })
+        };
+        let key = json!({ "api_key": "BSA-hunter2" });
+        let reply = harness.ask("i", "metavizier_add_integration", add("brave_search", key)).await;
+        assert!(reply.contains(r#""kind":"brave_search""#) && !reply.contains("hunter2"), "{reply}");
+        let brave = storage.list_agent_integrations("research").await.unwrap().remove(0);
+        assert_eq!(brave.settings["api_key"], "BSA-hunter2");
+
+        let listed = harness.ask("i", "metavizier_list_integrations", json!({ "agent_id": "research" })).await;
+        assert!(listed.contains(&brave.id) && !listed.contains("hunter2"), "{listed}");
+        let off = json!({ "agent_id": "research", "id": brave.id, "enabled": false });
+        let reply = harness.ask("i", "metavizier_update_integration", off).await;
+        assert!(reply.contains(r#""enabled":false"#) && !reply.contains("hunter2"), "{reply}");
+        let stored = storage.get_integration(&brave.id).await.unwrap().unwrap();
+        assert!(!stored.enabled && stored.settings["api_key"] == "BSA-hunter2");
+
+        // Another agent's integration cannot be reached through one the person does manage.
+        let plugs = storage.list_agent_integrations("plug").await.unwrap().remove(0);
+        for tool in ["metavizier_update_integration", "metavizier_remove_integration"] {
+            let reply = harness.ask("i", tool, json!({ "agent_id": "research", "id": plugs.id })).await;
+            assert!(reply.contains("no integration"), "{reply}");
+        }
+
+        // A bot that already answers for another agent.
+        let token = json!({ "token": "123456:ABCdefGHIjklMNOpqrSTUvwxYZ012345678" });
+        let deps = harness.runtime.deps();
+        vizier_core::integrations::service::seed_with_settings(deps, "bobs", None, "telegram", "Bot", token.clone())
+            .await
+            .unwrap();
+        let reply = harness.ask("i", "metavizier_add_integration", add("telegram", token)).await;
+        assert!(reply.contains("already used"), "{reply}");
+
+        let reply = harness.ask("i", "metavizier_add_integration", add("shell", json!({}))).await;
+        assert!(reply.contains("agents:shell"), "{reply}");
+        let carol = harness.person("carol", &["metavizier", "agents:manage_all", "agents:integrations"]).await;
+        let reply = harness.ask_as(&carol, "carol", "metavizier_add_integration", add("metavizier", json!({}))).await;
+        assert!(reply.contains("only a person can add or change Metavizier"), "{reply}");
+        let bobs = json!({ "agent_id": "bobs", "kind": "brave_search", "name": "Brave", "settings": { "api_key": "x" } });
+        let reply = harness.ask_as(&bob, "bob", "metavizier_add_integration", bobs).await;
+        assert!(reply.contains("agents:integrations"), "{reply}");
+
+        let gone = json!({ "agent_id": "research", "id": brave.id });
+        let reply = harness.ask("i", "metavizier_remove_integration", gone).await;
+        assert!(reply.contains(r#""removed""#), "{reply}");
+        assert!(storage.list_agent_integrations("research").await.unwrap().is_empty());
+        let actions: Vec<String> = harness.changes().await.into_iter().map(|(_, action)| action).collect();
+        assert_eq!(actions, ["integration_removed", "integration_edited", "integration_added"]);
+
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    /// An agent trusted to manage its own addons still cannot make itself one that manages agents.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_agent_cannot_give_itself_the_addon_but_may_give_it_up() {
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+        let storage = harness.runtime.deps().storage.clone();
+        storage.set_grant("plug", vizier_core::schema::IntegrationFamily::Addon, true, &harness.alice).await.unwrap();
+        let addon = harness.addon().await;
+        harness.set_enabled(&addon, false).await;
+        let session = "self";
+        eventually(15, || async {
+            !harness.ask(session, "list_integration_kinds", json!({})).await.contains("is not defined")
+        })
+        .await;
+
+        let kinds = harness.ask(session, "list_integration_kinds", json!({})).await;
+        assert!(kinds.contains("brave_search") && !kinds.contains("metavizier"), "{kinds}");
+        let refusal = "only a person can add or change Metavizier";
+        let reply = harness.ask(session, "update_integration", json!({ "id": addon, "enabled": true })).await;
+        assert!(reply.contains(refusal), "{reply}");
+        harness.ask(session, "delete_integration", json!({ "id": addon })).await;
+        assert!(storage.get_integration(&addon).await.unwrap().is_none());
+        let again = json!({ "kind": "metavizier", "name": "Metavizier", "settings": {} });
+        let reply = harness.ask(session, "create_integration", again).await;
+        assert!(reply.contains(refusal), "{reply}");
 
         harness.runtime.shutdown().await.unwrap();
     }

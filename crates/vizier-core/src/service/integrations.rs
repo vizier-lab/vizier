@@ -56,6 +56,9 @@ pub fn storage(e: anyhow::Error) -> ServiceError {
 pub fn refusal(e: core_service::ServiceError) -> ServiceError {
     match e {
         core_service::ServiceError::NotFound => ServiceError::NotFound("integration not found".into()),
+        core_service::ServiceError::MissingPermission(permission) => {
+            ServiceError::MissingPermission { permission: permission.into(), message: e.to_string() }
+        }
         core_service::ServiceError::Forbidden(message) => ServiceError::Forbidden(message),
         core_service::ServiceError::Invalid(message) => ServiceError::Invalid {
             status: 422,
@@ -476,10 +479,20 @@ pub struct EventPage {
     pub next: Option<String>,
 }
 
-fn parse_cursor(cursor: &str) -> Option<(DateTime<Local>, String)> {
-    let (at, id) = cursor.split_once('|')?;
-    let at = DateTime::parse_from_rfc3339(at).ok()?.with_timezone(&Local);
-    Some((at, id.to_string()))
+/// Where a page of rows ends, for the next one to start: the last row's time and id.
+pub(super) fn cursor(at: DateTime<Local>, id: &str) -> String {
+    format!("{}|{id}", crate::time::stored(at))
+}
+
+pub(super) fn parse_cursor(cursor: &str) -> Result<(DateTime<Local>, String), ServiceError> {
+    cursor
+        .split_once('|')
+        .and_then(|(at, id)| Some((DateTime::parse_from_rfc3339(at).ok()?.with_timezone(&Local), id.to_string())))
+        .ok_or_else(|| ServiceError::Invalid {
+            status: 422,
+            message: "malformed cursor".into(),
+            code: Some("invalid".into()),
+        })
 }
 
 pub async fn events(
@@ -492,17 +505,7 @@ pub async fn events(
 ) -> Result<EventPage, ServiceError> {
     viewable_agent(s, who, agent_id).await?;
     let limit = limit.unwrap_or(50).clamp(1, 200);
-    let before = match before.map(parse_cursor) {
-        Some(Some(cursor)) => Some(cursor),
-        Some(None) => {
-            return Err(ServiceError::Invalid {
-                status: 422,
-                message: "malformed cursor".into(),
-                code: Some("invalid".into()),
-            });
-        }
-        None => None,
-    };
+    let before = before.map(parse_cursor).transpose()?;
     let events = s
         .deps()
         .storage
@@ -512,7 +515,7 @@ pub async fn events(
     let agents = agents_by_id(s).await;
     let users = usernames(s).await;
     let next = (events.len() == limit)
-        .then(|| events.last().map(|e| format!("{}|{}", crate::time::stored(e.at), e.id)))
+        .then(|| events.last().map(|e| cursor(e.at, &e.id)))
         .flatten();
     let items = events
         .into_iter()

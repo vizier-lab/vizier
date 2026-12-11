@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 import { cx } from "../../lib/cx";
-import { useBackdropDismiss } from "../../lib/dismiss";
+import { dialogCancel, useBackdropDismiss } from "../../lib/dismiss";
 import { Button } from "../Button/Button";
 import { IconButton } from "../IconButton/IconButton";
 
@@ -108,10 +108,7 @@ export function ImageCropper({ file, onCrop, onCancel, outputSize = 512, title =
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        onCancel();
-      }}
+      onCancel={dialogCancel(onCancel)}
       // The dialog's own box is the panel, so a press on its ::backdrop reports the dialog itself.
       {...backdrop}
       className="m-auto max-w-full bg-transparent p-0 backdrop:bg-ground/60"

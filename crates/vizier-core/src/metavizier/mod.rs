@@ -4,6 +4,7 @@
 //! is asking in this turn" into that person's [`Principal`], read afresh. The tools then call the
 //! same services a person's own click does, so there is no second set of rules.
 
+pub mod deletion;
 pub mod record;
 
 use crate::{
