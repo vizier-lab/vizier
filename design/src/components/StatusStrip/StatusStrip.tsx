@@ -72,7 +72,7 @@ export function StatusPill({
           ? "border-transparent text-fg"
           : open
           ? "border-ink bg-ink text-ground"
-          : cx("border-border bg-surface hover:bg-raised hover:text-fg", item.state ? "text-fg" : "text-muted"),
+          : cx("border-border bg-surface shadow-chip hover:bg-raised hover:text-fg", item.state ? "text-fg" : "text-muted"),
       )}
     >
       {item.icon && <Icon name={item.icon} size={14} />}

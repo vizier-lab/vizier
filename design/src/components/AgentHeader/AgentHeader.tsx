@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { cx } from "../../lib/cx";
+import { AgentName } from "../AgentName/AgentName";
 
 export type AgentHeaderProps = {
   agentId: string;
@@ -18,7 +19,7 @@ export function AgentHeader({ agentId, name, time, live, image, className, ...re
   return (
     <div className={cx("flex items-center gap-8", className)} {...rest}>
       <Sigil agentId={agentId} size="sm" live={live} image={image} />
-      <span className="type-body-strong text-fg">{name}</span>
+      <AgentName agentId={agentId} className="type-body-strong text-fg">{name}</AgentName>
       {time && <span className="type-mono-xs text-faint">{time}</span>}
     </div>
   );

@@ -12,7 +12,7 @@ On Home choose **New agent**. A five-step wizard (Identity, Models, Addons, Prom
 
 ![The New agent wizard](../images/agent-new.png)
 
-Afterwards, the agent's **Config** page has tabs for its identity and behaviour, models, system prompt, sharing and the danger zone.
+Afterwards, the agent's **Config** page (its identity card holds the agent's [face](./agent-profile.md)) has tabs for its identity and behaviour, models, system prompt, sharing and the danger zone.
 
 ![Agent Config](../images/agent-config.png)
 
@@ -45,7 +45,8 @@ Shell, HTTP and search are **addons**: install one for the agent with `POST /api
 | `agent_id` | string | required (create) | Stable identifier, used in URLs and the workspace path `agents/<agent_id>/` |
 | `name` | string | required | Display name; injected into the boot prompt |
 | `description` | string | `null` | Short purpose statement; injected into the boot prompt (defaults to "a Digital Steward") |
-| `avatar_url` | string | `null` | Avatar shown in the WebUI |
+| `avatar_url` | string | `null` | Uploaded picture shown instead of the generated face. Saving the config leaves it as it is; change it with the [profile call](./agent-profile.md) |
+| `profile` | object | `null` | The agent's generated face: `style`, `color` and `seed`. Accepted on create; change it afterwards with `PUT /agents/{id}/profile`, which never restarts the agent. See [An Agent's Face](./agent-profile.md) |
 | `provider` | string | required | A [provider id](./providers.md): catalogue, built-in or custom (old names like `gemini` are accepted) |
 | `model` | string | required | Model id for that provider (for `ollama`, the model is pulled automatically on start) |
 | `system_prompt` | string | `null` | Free-form system prompt. Sits between the built-in boot prompt and the Core memory |
@@ -70,7 +71,7 @@ Duration strings use `duration_string` syntax: `30s`, `5m`, `2h`, `1d`.
 
 ### Response shape
 
-`GET /api/v1/agents` returns summaries (`agent_id`, `name`, `description`, `avatar_url`, `owner_id`, `owner_username`, `shared_to`). `GET /api/v1/agents/{id}` returns the full config; secrets are included only for users who can edit the agent.
+`GET /api/v1/agents` returns summaries (`agent_id`, `name`, `description`, `avatar_url`, `profile`, `owner_id`, `owner_username`, `shared_to`). `GET /api/v1/agents/{id}` returns the full config; secrets are included only for users who can edit the agent.
 
 ## System prompt stack
 

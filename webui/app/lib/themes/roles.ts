@@ -1,7 +1,7 @@
 // The purposes a colour serves, the few colours a person edits first, and the shape of a scheme.
 // Names are the design names, because they are what a person reads in an exported theme file.
 
-export type RoleGroup = 'bg' | 'line' | 'dot' | 'text' | 'fill' | 'state' | 'data' | 'code' | 'hue'
+export type RoleGroup = 'bg' | 'line' | 'dot' | 'text' | 'fill' | 'state' | 'data' | 'code' | 'hue' | 'agent'
 
 const ROLE_TABLE = [
     ['bg/ground', '--vz-ground', 'Ground'],
@@ -63,6 +63,14 @@ const ROLE_TABLE = [
     ['hue/3', '--vz-hue-3', 'Hue 3'],
     ['hue/4', '--vz-hue-4', 'Hue 4'],
     ['hue/5', '--vz-hue-5', 'Hue 5'],
+    ['agent/red', '--vz-agent-red', 'Agent red'],
+    ['agent/orange', '--vz-agent-orange', 'Agent orange'],
+    ['agent/yellow', '--vz-agent-yellow', 'Agent yellow'],
+    ['agent/green', '--vz-agent-green', 'Agent green'],
+    ['agent/cyan', '--vz-agent-cyan', 'Agent cyan'],
+    ['agent/blue', '--vz-agent-blue', 'Agent blue'],
+    ['agent/purple', '--vz-agent-purple', 'Agent purple'],
+    ['agent/magenta', '--vz-agent-magenta', 'Agent magenta'],
 ] as const
 
 export type Role = (typeof ROLE_TABLE)[number][0]
@@ -94,6 +102,7 @@ export const ROLE_GROUPS: { group: RoleGroup; label: string }[] = [
     { group: 'data', label: 'Charts and graphs' },
     { group: 'code', label: 'Code' },
     { group: 'hue', label: 'Palette' },
+    { group: 'agent', label: 'Agent faces' },
 ]
 
 export const KEY_COLORS = ['content', 'frame', 'text', 'accent', 'live', 'retrying', 'failed'] as const

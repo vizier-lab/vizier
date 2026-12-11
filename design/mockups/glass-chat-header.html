@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: glass chat header</title>
+<style>
+  :root { font-family: Inter, system-ui, sans-serif; }
+  body { margin: 0; display: grid; grid-template-columns: 1fr 1fr; height: 100vh; }
+  .theme { --panel:#fff; --border:#e4e4e7; --text:#111114; --muted:#5b5b66; --surface:#f4f4f5; --deck:#e9e9ec; }
+  .theme.dark { --panel:#0b0b0c; --border:#242428; --text:#ededef; --muted:#a0a0aa; --surface:#151518; --deck:#1c1c20; }
+  .theme { position: relative; overflow: hidden; background: var(--panel); color: var(--text); border-right: 1px solid var(--border); }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; padding: 92px 24px 140px; }
+  .col { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; font-size: 14px; line-height: 1.6; }
+  .user { align-self: flex-end; background: var(--surface); border-radius: 14px; padding: 10px 14px; max-width: 70%; }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: linear-gradient(135deg, #6d6dff33, #ff6dd433); }
+  code { background: var(--deck); padding: 1px 5px; border-radius: 5px; }
+
+  /* The header: glass over the messages. */
+  header {
+    position: absolute; inset: 0 0 auto 0; z-index: 10; height: 76px;
+    display: flex; align-items: center; gap: 12px; padding: 0 24px;
+    background: linear-gradient(to bottom, var(--panel) 30%, color-mix(in srgb, var(--panel) 40%, transparent));
+    backdrop-filter: blur(16px) saturate(1.5);
+    -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  }
+  /* The rule shows only once content sits under the header. */
+  header::after {
+    content: ""; position: absolute; inset: auto 0 0 0; height: 1px;
+    background: linear-gradient(to right, transparent, var(--border) 14%, var(--border) 86%, transparent);
+    opacity: 0; transition: opacity .2s;
+  }
+  .scrolled header::after { opacity: 1; }
+  .topic b { display: block; font-size: 15px; } .topic span { font-size: 12px; color: var(--muted); }
+  .btn { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .note { position: absolute; bottom: 12px; left: 24px; right: 24px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<script>
+  const msgs = Array.from({ length: 14 }, (_, i) => i % 3 === 0
+    ? `<div class="user">Message ${i + 1}: can you check the deploy logs?</div>`
+    : i % 3 === 1
+      ? `<div>Sure. The run from <code>09:42</code> failed at the migrate step; the lock on <code>agents</code> was held by an older worker. I restarted it and the second run went through. Everything is green now.</div>`
+      : `<div class="card">A colourful card, so the blur under the header is visible as it scrolls past.</div>`).join('')
+  for (const dark of [false, true]) {
+    document.write(`<section class="theme ${dark ? 'dark' : ''}">
+      <header><div class="topic"><b>Deploy logs ▾</b><span>webui · topic 3 of 5</span></div>
+        <div style="flex:1"></div><div class="btn">🗑</div><div class="btn">＋</div><div class="btn">🔗</div><div class="btn">🔔</div></header>
+      <div class="scroll"><div class="col">${msgs}</div></div>
+      <div class="note">${dark ? 'Dark' : 'Light'} · scroll the messages</div></section>`)
+  }
+  document.querySelectorAll('.scroll').forEach((s) => s.addEventListener('scroll', () =>
+    s.parentElement.classList.toggle('scrolled', s.scrollTop > 4)))
+</script>
+</body>
+</html>

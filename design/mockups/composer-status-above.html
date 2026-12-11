@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Composer: panel content states</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --panel:#ffffff; --surface:#f4f4f5; --raised:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8;
+    --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --ink:#111114; --shadow: 0 12px 32px rgb(0 0 0 / .12);
+    --live:#059669; --warn:#a86a12; --warn-bg:#fbf4e6; --warn-line:#ebd9b0; --fail:#c8371d;
+  }
+  :root[data-theme=dark] {
+    --panel:#0b0b0c; --surface:#151518; --raised:#1c1c20; --border:#242428; --border-strong:#303036;
+    --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --ink:#f2f2f5; --shadow: 0 12px 32px rgb(0 0 0 / .55);
+    --live:#10b981; --warn:#e2b04a; --warn-bg:#2a2213; --warn-line:#4a3d22; --fail:#e5654b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--panel); color: var(--text); font: 14px/1.55 var(--sans); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--soft); outline-offset: 2px; }
+  svg { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); }
+  .bar h1 { margin: 0 12px 0 0; font-size: 15px; font-weight: 600; }
+  .bar .gap { flex: 1; }
+  .switch { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; }
+  .switch[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .cap { margin: 0 0 10px; font: 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+
+  /* The state sheet. */
+  .states { padding: 20px 24px 8px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 12px; }
+  .cell { width: 118px; padding: 34px 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 12px; }
+  .cell strong { font-size: 12px; font-weight: 600; }
+  .cell span.note { font-size: 11px; line-height: 1.4; color: var(--faint); text-align: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 14px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+  /* One pill per item: icon, count, and a dot only when something is happening. */
+  .item { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: 99px; background: var(--surface); color: var(--muted); }
+  .item b { font: 500 11px var(--mono); }
+  .item svg { width: 14px; height: 14px; }
+  .item:hover, .item.hover { color: var(--text); background: var(--raised); }
+  .item.running, .item.starting, .item.failed { color: var(--text); }
+  .dot { position: relative; width: 6px; height: 6px; border-radius: 99px; background: var(--live); }
+  .running .dot::after { content: ""; position: absolute; inset: 0; border-radius: 99px; background: var(--live); animation: ping 1.6s cubic-bezier(.16, 1, .3, 1) infinite; }
+  @keyframes ping { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(2.8); } }
+  .starting .dot { animation: blink 1.1s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: .25; } }
+  .item.asking { color: var(--text); }
+  .asking .dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  .failed .dot { background: var(--fail); }
+  .item[aria-expanded=true] { color: var(--panel); background: var(--ink); border-color: var(--ink); }
+  /* The word the icon stands for, on hover and keyboard focus. */
+  .item[data-tip]:hover::before, .item[data-tip]:focus-visible::before, .item.hover::before { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; padding: 3px 8px; border-radius: 6px; background: var(--ink); color: var(--panel); font: 11px var(--sans); white-space: nowrap; pointer-events: none; z-index: 5; }
+  .item[aria-expanded=true]::before { display: none; }
+
+  .stage { display: flex; flex-wrap: wrap; gap: 32px; padding: 16px 24px 24px; align-items: flex-start; }
+  figure { margin: 0; min-width: 0; }
+  figure.desk { flex: 1 1 560px; }
+  figure.phone { flex: 0 0 360px; }
+  .screen { position: relative; height: 640px; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; container-type: inline-size; }
+  .phone .screen { border-radius: 28px; }
+  .messages { max-width: 720px; margin: 0 auto; padding: 24px 24px 0; display: flex; flex-direction: column; gap: 18px; }
+  .mine { align-self: flex-end; max-width: 80%; background: var(--surface); border-radius: 14px; padding: 8px 14px; }
+  .who { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  .messages p { margin: 0 0 8px; }
+  .dock { position: absolute; inset: auto 0 0; padding: 32px 24px 14px; background: linear-gradient(to top, var(--panel) 55%, color-mix(in srgb, var(--panel) 80%, transparent) 75%, transparent); }
+  .column { position: relative; max-width: 780px; margin: 0 auto; }
+  @container (max-width: 520px) { .messages { padding: 16px 12px 0; } .dock { padding: 24px 12px 10px; } }
+  .status { display: flex; align-items: center; gap: 6px; padding-bottom: 8px; }
+  .status:empty { display: none; }
+
+  .composer { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .composer .ph { color: var(--faint); min-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tools { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+  .tool { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; }
+  .tool:hover { background: var(--raised); color: var(--text); }
+  .ring { width: 14px; height: 14px; border-radius: 99px; background: conic-gradient(var(--muted) 11%, var(--border-strong) 0); -webkit-mask: radial-gradient(transparent 4px, #000 4.5px); mask: radial-gradient(transparent 4px, #000 4.5px); }
+  .send { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 99px; background: var(--ink); color: var(--panel); margin-left: auto; }
+  .foot { display: flex; gap: 8px; padding: 8px 4px 0; font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .foot .model { margin-left: auto; font: 11px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  @container (max-width: 520px) { .foot .hint { display: none; } }
+
+  .panel { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); display: flex; flex-direction: column; max-height: 300px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); animation: rise 180ms cubic-bezier(.16, 1, .3, 1); z-index: 3; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  .stage .panel { max-height: 400px; }
+  .stage .body { overflow: auto; }
+  .panel header { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--border); }
+  .panel header strong { font-size: 13px; font-weight: 600; }
+  .panel header .meta { font: 11px var(--mono); color: var(--faint); }
+  .panel header .tool { margin-left: auto; color: var(--muted); }
+  .rows { overflow: auto; padding: 6px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 8px; font-size: 13px; }
+  .row:hover { background: var(--raised); }
+  .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .sub { font: 11px var(--mono); color: var(--faint); white-space: nowrap; }
+  .row .dot.warn { background: var(--warn); }
+  .scrim { position: absolute; inset: 0; background: rgb(0 0 0 / .45); z-index: 2; }
+  .phone .panel { bottom: 0; max-height: 70%; border-radius: 16px 16px 0 0; border-width: 1px 0 0; }
+  .phone .row { padding: 12px 8px; }
+  @media (prefers-reduced-motion: reduce) { .panel, .dot, .dot::after { animation: none !important; } .running .dot::after { display: none; } }
+
+  /* Panel content, shared by the gallery and the live demo. */
+  .gallery { padding: 20px 24px 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 24px 20px; align-items: start; }
+  .gallery .panel { position: static; max-height: none; animation: none; box-shadow: none; }
+  .gallery .tool { visibility: visible; }
+  .body { overflow: auto; padding: 4px 6px 6px; min-height: 0; }
+  /* The chat's own grammar: a head line per run of work, steps under it, messages for what was said.
+     Sizes follow TrailHead, TrailCall, ScriptCall and UserMessage. No cards, no status dots. */
+  .body.runs { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 10px; }
+  .run { display: flex; flex-direction: column; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 32px; text-align: left; font-size: 12.5px; min-width: 0; }
+  .head b { font-weight: 600; white-space: nowrap; }
+  .head .words { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  button.head:hover .words { color: var(--soft); }
+  .head .words.sweep { color: transparent; background: linear-gradient(90deg, var(--muted) 0 35%, var(--text) 50%, var(--muted) 65% 100%) 100% 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; animation: sweep 2.2s linear infinite; }
+  @keyframes sweep { to { background-position: 0 0; } }
+  .head .words.fail { color: var(--fail); }
+  .head .glyphs { display: flex; gap: 6px; padding-left: 2px; color: var(--faint); flex: none; }
+  .head .glyphs svg, .head > svg { width: 13px; height: 13px; }
+  .head .glyphs .now { color: var(--live); }
+  .head .time { font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+  .head > svg { color: var(--faint); }
+  .head .spacer { flex: 1; }
+  .spin { width: 10px; flex: none; text-align: center; font: 11.5px/1 var(--mono); color: var(--live); }
+  .face { width: 18px; height: 18px; flex: none; display: grid; place-items: center; border-radius: 5px; background: var(--raised); font: 600 10px var(--sans); color: var(--soft); }
+
+  /* What an opened run holds, indented like a step's details. */
+  .open-run { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 10px 16px; min-width: 0; }
+  .open-run[hidden] { display: none; }
+  /* The chat's own activity trail: where finished work lives. */
+  .messages .trailhead { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .messages .trailhead b { color: var(--text); font-weight: 600; }
+  .messages .trailhead svg, .log svg { width: 13px; height: 13px; color: var(--faint); }
+  .log { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 28px; text-align: left; font-size: 12.5px; color: var(--muted); }
+  .log:hover { color: var(--text); }
+  .log .words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log .time { font: 10.5px var(--mono); color: var(--faint); white-space: nowrap; }
+  .log.failed, .log.failed svg:first-child, .log.failed .time { color: var(--fail); }
+  .slot { width: 10px; flex: none; display: grid; place-items: center; }
+  .ring-still { width: 6px; height: 6px; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  .panel header .back { margin: 0 -2px 0 -8px; color: var(--muted); }
+  .panel header strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .body.convo { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 12px; animation: slide 180ms cubic-bezier(.16, 1, .3, 1); }
+  @keyframes slide { from { opacity: 0; transform: translateX(10px); } }
+  @media (prefers-reduced-motion: reduce) { .body.convo { animation: none; } }
+  .body { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  ::selection { background: #047857; color: #fff; }
+  .step { display: flex; align-items: center; gap: 10px; min-height: 28px; font-size: 12.5px; color: var(--muted); min-width: 0; }
+  .step svg { width: 13px; height: 13px; color: var(--faint); }
+  .step .words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .step .time { font: 10.5px var(--mono); color: var(--faint); }
+  .step.live .time, .step.live svg:first-child { color: var(--live); }
+  .step.failed, .step.failed .time, .step.failed svg:first-child { color: var(--fail); }
+  /* A call from inside a script, as ScriptCall draws it. */
+  .calls { display: flex; flex-direction: column; padding-left: 12px; border-left: 1px solid var(--border); margin-bottom: 4px; }
+  .call { display: flex; align-items: center; gap: 8px; min-height: 22px; min-width: 0; }
+  .call svg { width: 12px; height: 12px; color: var(--faint); }
+  .call .fn { font: 11.5px var(--mono); color: var(--soft); white-space: nowrap; }
+  .call .args { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 10.5px var(--mono); color: var(--faint); }
+  .call .time { font: 10.5px var(--mono); color: var(--faint); }
+  .call.failed svg, .call.failed .fn, .call.failed .time { color: var(--fail); }
+  .trace { padding: 8px 12px; margin-bottom: 4px; border: 1px solid color-mix(in srgb, var(--fail) 35%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--fail) 10%, transparent); font: 11.5px/18px var(--mono); color: var(--soft); overflow-wrap: anywhere; }
+  .trace b { display: block; font-weight: 400; color: var(--fail); }
+  .head .state { font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+  .head .state.fail { color: var(--fail); }
+  .textlink { align-self: flex-start; font-size: 12.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; min-height: 26px; }
+  .id { font: 10.5px var(--mono); color: var(--faint); }
+
+  .asked { align-self: flex-end; max-width: 88%; margin: 4px 0 6px; padding: 8px 12px; border-radius: 10px; background: var(--raised); font-size: 13px; line-height: 20px; }
+  .said { margin: 4px 0; font-size: 13px; line-height: 21px; overflow-wrap: anywhere; }
+  .waiting { font-size: 12.5px; color: var(--faint); }
+  .phone .head, .phone .step { min-height: 40px; }
+  @media (prefers-reduced-motion: reduce) { .head .words.sweep { color: var(--soft); background: none; animation: none; } }
+  .link { font-size: 12px; color: var(--muted); }
+  .tag { font: 11px var(--mono); color: var(--faint); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; }
+  .panel footer { padding: 8px 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--fail); }
+  .filters { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px 4px; }
+  .search { border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 12px; color: var(--faint); background: var(--panel); }
+  .tabs { display: flex; gap: 4px; font-size: 12px; color: var(--muted); }
+  .tabs span { padding: 2px 8px; border-radius: 99px; }
+  .tabs span.on { background: var(--raised); color: var(--text); }
+  .empty { padding: 22px 14px; text-align: center; font-size: 13px; }
+  .empty p { margin: 2px 0 0; font-size: 12px; color: var(--faint); }
+  .aside { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+  .aside p { margin: 0; }
+  .aside .mine { margin: 0; background: var(--raised); }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Panels, drawn like the chat</h1>
+  <button class="switch" data-state="idle">Nothing going on</button>
+  <button class="switch" data-state="busy">Working</button>
+  <button class="switch" data-state="done">Work finishes</button>
+  <span class="gap"></span>
+  <button class="switch" id="theme">Light / dark</button>
+</div>
+
+<section class="gallery" id="gallery"></section>
+
+<div class="stage">
+  <figure class="desk"><figcaption class="cap">Desktop: click a pill, or a finished row in the chat</figcaption><div class="screen"></div></figure>
+  <figure class="phone"><figcaption class="cap">Phone, 360px</figcaption><div class="screen"></div></figure>
+</div>
+
+<section class="states">
+  <p class="cap">States of a pill</p>
+  <div class="grid" id="grid"></div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<script>
+const icon = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const I = {
+  work: icon('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'),
+  subagents: icon('<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 13v2M15 13v2"/>'),
+  consultations: icon('<path d="M14 9a2 2 0 0 1-2 2H7l-4 3V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2z"/><path d="M18 9h1a2 2 0 0 1 2 2v10l-4-3h-5a2 2 0 0 1-2-2v-1"/>'),
+  files: icon('<path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>'),
+  slash: icon('<path d="M16 4 8 20"/>'),
+  mic: icon('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  send: icon('<path d="M12 19V5M5 12l7-7 7 7"/>'),
+  close: icon('<path d="M6 6l12 12M18 6 6 18"/>'),
+};
+
+const NAMES = { work: 'Background work', subagents: 'Subagents', consultations: 'Consultations', files: 'Session files' };
+
+const G = {
+  memory: icon('<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'),
+  code: icon('<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>'),
+  shell: icon('<path d="m4 7 5 5-5 5M12 19h8"/>'),
+  web: icon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+};
+const chev = (open) => icon(open ? '<path d="m6 9 6 6 6-6"/>' : '<path d="m9 6 6 6-6 6"/>');
+
+/* One head line: [spinner] [face] name words glyphs time chevron, as TrailHead draws it. */
+const run = ({ live, face, name, words, tone = '', status = '', glyphs = [], time, body, open = false, nested = false, still = false }) => `<div class="run" data-nested="${nested}">
+  <button class="head" aria-expanded="${open}">
+    ${nested ? '' : `<span class="slot" aria-hidden="true">${live ? '<span class="spin">⠋</span>' : still ? '<span class="ring-still"></span>' : ''}</span>`}
+    ${face ? `<span class="face" aria-hidden="true">${face}</span>` : ''}
+    ${name ? `<b>${name}</b>` : ''}
+    <span class="words ${live && !tone ? 'sweep' : tone}">${words}</span>
+    ${status ? `<span class="state ${tone}">${status}</span>` : ''}
+    ${glyphs.length ? `<span class="glyphs">${glyphs.map((g, n) => `<span class="${live && n === glyphs.length - 1 ? 'now' : ''}">${G[g]}</span>`).join('')}</span>` : ''}
+    <span class="spacer"></span>
+    ${time ? `<span class="time">${time}</span>` : ''}
+    ${chev(open)}
+  </button>
+  <div class="open-run"${open ? '' : ' hidden'}>${body}</div>
+</div>`;
+
+const step = (g, words, time, state = '') => `<div class="step ${state}">${G[g]}<span class="words">${words}</span><span class="time">${state === 'live' ? 'running…' : time}</span></div>`;
+const asked = (text) => `<div class="asked">${text}</div>`;
+const said = (text, cls = '') => `<p class="said ${cls}">${text}</p>`;
+const script = (lines, id) => `<button class="textlink">Show script · ${lines} lines</button><span class="id">${id}</span>`;
+const call = (g, fn, args, time, state = '') => `<div class="call ${state}">${G[g]}<span class="fn">${fn}</span><span class="args">${args}</span><span class="time">${time}</span></div>`;
+const calls = (...rows) => `<div class="calls">${rows.join('')}</div>`;
+const note = (text) => `<span class="waiting">${text}</span>`;
+
+const WORK = {
+  reindex: (open) => run({ live: true, words: 'Re-index the ops runbooks', glyphs: ['memory'], time: '2:10', open,
+    body: calls(call('memory', 'memory_list', '"ops/runbooks"', '120ms'), call('memory', 'memory_read', '"ops/escalation-policy"', '85ms'), call('memory', 'memory_write', '"ops/index"', '140ms')) + script(24, 'd_k3x9a1b2') }),
+  draft: (open) => run({ live: true, words: 'Draft the incident follow-up', glyphs: ['memory', 'code'], time: '0:42', open,
+    body: calls(call('memory', 'memory_search', '"last incident"', '210ms')) + script(12, 'd_9fj2m0qa') }),
+  logs: (open) => run({ words: 'Summarise webhook storm logs', glyphs: ['shell'], time: '1:31', open,
+    body: calls(call('shell', 'shell', '"grep retry gateway.log"', '1.2s')) + script(9, 'd_41ac7e0d') + note('Delivered to talos') }),
+  metrics: (open) => run({ words: 'Fetch the queue metrics', tone: 'fail', status: 'failed', glyphs: ['web'], time: '9.0s', open,
+    body: calls(call('web', 'web_fetch', '"http://queue.local/metrics"', '9.0s', 'failed')) + '<div class="trace">line 3, in &lt;module&gt;<b>ConnectionError: connection refused</b></div>' + script(6, 'd_7b0e22f4') + note('Delivered to talos') }),
+  chart: (open) => run({ still: true, words: 'Build the timeline chart', status: 'not delivered yet', glyphs: ['code'], time: '18s', open,
+    body: calls(call('code', 'execute_python', '"timeline.png"', '1.8s')) + script(15, 'd_c20b58e1') + note('Finished, waiting to be delivered to talos') }),
+};
+
+const worked = (time, steps) => run({ nested: true, words: 'Worked', glyphs: ['shell'], time, body: steps });
+
+const SUB = {
+  asking: (open) => run({ face: '1', words: 'Read the gateway logs', still: true, status: 'waiting for talos', time: '1:12', open,
+    body: asked('Read the gateway logs for the storm window and say where it started.') + worked('3.1s', step('shell', 'Listed the log folders', '40ms')) + said('Which region should I read? There are logs for both eu-west and us-east.') + note('Waiting for talos to answer') }),
+  running: (open) => run({ live: true, face: '2', words: 'Compare the retry settings', glyphs: ['memory', 'web'], time: '1:12', open,
+    body: asked('Compare our retry settings with what the queue docs recommend.') + step('memory', 'Read the queue runbook', '90ms') + step('web', 'Open the queue docs', '', 'live') }),
+  done: (open) => run({ face: '3', words: 'List the affected webhooks', glyphs: ['shell'], time: '48s', open,
+    body: asked('List every webhook that retried more than five times between 02:14 and 02:51.') + worked('2.4s', step('shell', 'Search the gateway log for retries', '2.4s')) + said('Three endpoints: billing, ledger and notify. Billing made up 81% of the retries.') }),
+};
+
+const CON = {
+  running: (open) => run({ live: true, face: 'A', name: 'archivist', words: 'How long do we keep gateway logs?', glyphs: ['memory'], time: '1:05', open,
+    body: asked('How long do we keep gateway logs?') + step('memory', 'Search memory for log retention', '', 'live') }),
+  done: (open) => run({ face: 'S', name: 'sentinel', words: 'Did any alert fire during the storm?', status: '1 follow-up', glyphs: ['memory'], time: '37s', open,
+    body: asked('Did any alert fire during the storm?') + said('One: queue depth, at 02:16. It cleared at 02:49.') + asked('Why did nobody get paged?') + said('The rule only posts to the channel. It has no paging step.') }),
+};
+
+const file = (name, who, type) => `<div class="row">${I.files}<span class="name">${name}<br><span class="sub">${who}</span></span><button class="link">Promote</button><span class="tag">${type}</span></div>`;
+const FILES = file('incident-report.pdf', 'talos · 02:58', 'pdf') + file('timeline.md', 'talos · 02:57', 'md') + file('storm-graph.png', 'you · 02:40', 'png');
+
+const shell = (title, meta, body, { i = 0, footer = '', runs = true } = {}) => `<div class="panel" role="dialog" aria-label="${title}">
+  <header><strong>${title}</strong><span class="meta">${meta}</span><button class="tool" data-close="${i}" aria-label="Close">${I.close}</button></header>
+  <div class="body${runs ? ' runs' : ''}">${body}</div>${footer ? `<footer>${footer}</footer>` : ''}</div>`;
+
+/* Everything that has reached the chat, by key: what a finished row there opens. */
+const RECORDS = {
+  logs: { icon: () => G.code, words: 'Summarise webhook storm logs', time: '1:31', html: () => WORK.logs() },
+  metrics: { icon: () => G.code, words: 'Fetch the queue metrics', time: 'failed', failed: true, html: () => WORK.metrics() },
+  webhooks: { icon: () => I.subagents, words: 'List the affected webhooks', time: 'answered', html: () => SUB.done() },
+  sentinel: { icon: () => I.consultations, words: 'sentinel · Did any alert fire?', time: 'answered', html: () => CON.done() },
+  reindex: { icon: () => G.code, words: 'Re-index the ops runbooks', time: '3:02', later: true, html: () => run({ words: 'Re-index the ops runbooks', time: '3:02', body: script(24, 'd_k3x9a1b2') + note('Delivered to talos') }) },
+  gateway: { icon: () => I.subagents, words: 'Read the gateway logs', time: 'answered', later: true, html: () => run({ face: '1', words: 'Read the gateway logs', time: '2:20', body: asked('Read the gateway logs for the storm window and say where it started.') + said('The storm started in eu-west at 02:14.') }) },
+  archivist: { icon: () => I.consultations, words: 'archivist · How long do we keep logs?', time: 'answered', later: true, html: () => run({ face: 'A', name: 'archivist', words: 'How long do we keep gateway logs?', time: '1:20', body: asked('How long do we keep gateway logs?') + said('Gateway logs are kept for 30 days.') }) },
+};
+const finishedRuns = {
+  work: () => RECORDS.reindex.html() + WORK.chart(),
+  subagents: () => RECORDS.gateway.html(),
+  consultations: () => RECORDS.archivist.html(),
+};
+const UNFINISHED = {
+  work: () => WORK.reindex() + WORK.draft() + WORK.chart(),
+  subagents: () => SUB.asking() + SUB.running(),
+  consultations: () => CON.running(),
+};
+const META = { work: '2 running · 1 to deliver', subagents: '1 asking · 1 running', consultations: '1 running' };
+
+function live(id, i) {
+  if (id === 'files') return shell(NAMES.files, '3', FILES, { i, footer: 'Clear all files...', runs: false });
+  if (state === 'done') return shell(NAMES[id], 'finished', finishedRuns[id](), { i });
+  return shell(NAMES[id], META[id], UNFINISHED[id](), { i });
+}
+
+/* A finished item opened from the chat: the same view, with no list to go back to. */
+function solo(key, i = 0) {
+  const holder = document.createElement('div');
+  holder.innerHTML = shell('', '', RECORDS[key].html(), { i });
+  drill(holder.querySelector('.run > .head'));
+  const panel = holder.firstElementChild;
+  panel.querySelector('.back').remove();
+  panel.setAttribute('aria-label', RECORDS[key].words);
+  return panel.outerHTML;
+}
+
+let trailOpen = true;
+const trail = (i) => {
+  const rows = Object.entries(RECORDS).filter(([, r]) => state === 'done' || !r.later);
+  if (state === 'idle') return '';
+  return `<div><button class="trailhead" data-trail aria-expanded="${trailOpen}"><b>talos</b> worked ${chev(trailOpen)}</button>
+    ${trailOpen ? rows.map(([key, r]) => `<button class="log${r.failed ? ' failed' : ''}" data-log="${key}" data-i="${i}">${r.icon()}<span class="words">${r.words}</span><span class="time">${r.time}</span>${chev(false)}</button>`).join('') : ''}</div>`;
+};
+
+/* A list row turns the panel into that item; back returns to the list as it was. */
+function drill(head) {
+  const panel = head.closest('.panel');
+  const header = panel.querySelector('header');
+  const body = panel.querySelector('.body');
+  panel.list = { header: header.innerHTML, body: body.innerHTML, cls: body.className };
+  const face = head.querySelector('.face');
+  const name = head.querySelector('b');
+  const title = name ? name.textContent : head.querySelector('.words').textContent;
+  const time = head.querySelector('.time')?.textContent || '';
+  const close = header.querySelector('[data-close]').outerHTML;
+  header.innerHTML = `<button class="tool back" aria-label="Back to the list">${icon('<path d="m15 6-6 6 6 6"/>')}</button>${face ? face.outerHTML : ''}<strong>${title}</strong><span class="meta">${time}</span>${close}`;
+  body.className = 'body convo';
+  body.innerHTML = head.nextElementSibling.innerHTML;
+}
+function back(panel) {
+  const header = panel.querySelector('header');
+  const body = panel.querySelector('.body');
+  header.innerHTML = panel.list.header;
+  body.className = panel.list.cls;
+  body.innerHTML = panel.list.body;
+  panel.list = null;
+}
+
+function gallery() {
+  const work = () => shell('Background work', META.work, UNFINISHED.work());
+  const subs = () => shell('Subagents', META.subagents, UNFINISHED.subagents());
+  const cons = () => shell('Consultations', META.consultations, UNFINISHED.consultations());
+  const shots = [
+    ['Subagents: only unfinished', subs()],
+    ['Clicked: waiting on talos', subs(), 0],
+    ['Clicked: still running', subs(), 1],
+    ['Background work: only unfinished', work()],
+    ['Clicked: running script', work(), 0],
+    ['Clicked: finished, not delivered', work(), 2],
+    ['From the chat: subagent answer', solo('webhooks')],
+    ['From the chat: consultation', solo('sentinel')],
+    ['From the chat: failed script', solo('metrics')],
+    ['Consultations: only unfinished', cons()],
+    ['Session files (unchanged)', shell('Session files', '3', FILES, { footer: 'Clear all files...', runs: false })],
+  ];
+  document.querySelector('#gallery').innerHTML = shots.map(([name, html]) => `<figure><figcaption class="cap">${name}</figcaption>${html}</figure>`).join('');
+  document.querySelectorAll('#gallery figure').forEach((fig, n) => {
+    const at = shots[n][2];
+    if (at !== undefined) drill(fig.querySelectorAll('.run[data-nested=false] > .head')[at]);
+  });
+}
+
+/* The chat's braille spinner, one frame every 80ms. */
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  let frame = 0;
+  setInterval(() => {
+    frame = (frame + 1) % 10;
+    document.querySelectorAll('.spin').forEach((el) => { el.textContent = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'[frame]; });
+  }, 80);
+}
+
+const ITEMS = {
+  idle: [],
+  busy: [['work', 3, 'running'], ['subagents', 2, 'asking'], ['consultations', 1, 'running'], ['files', 3]],
+  done: [['files', 3]],
+};
+
+const pill = (id, n, kind, extra = '', tip = NAMES[id]) =>
+  `<button class="item ${kind || ''}" data-tip="${tip}" aria-label="${n} ${NAMES[id]}${kind ? ', ' + kind : ''}" ${extra}>${I[id]}<b>${n}</b>${['running', 'starting', 'asking', 'failed'].includes(kind) ? '<span class="dot"></span>' : ''}</button>`;
+
+document.querySelector('#grid').innerHTML = [
+  ['Files', 'Kept, not work in progress', pill('files', 3)],
+  ['Hover', 'Names the icon', pill('work', 2, 'hover')],
+  ['Starting', 'Dot blinks', pill('subagents', 1, 'starting')],
+  ['Running', 'Dot sends out a ring', pill('work', 2, 'running')],
+  ['Asking', 'A still ring, waiting on talos', pill('subagents', 1, 'asking')],
+  ['Open', 'Its panel is showing', pill('work', 2, 'running', 'aria-expanded="true"')],
+].map(([name, note, html]) => `<div class="cell">${html}<strong>${name}</strong><span class="note">${note}</span></div>`).join('');
+
+document.querySelector('#legend').innerHTML = Object.entries(NAMES).map(([id, name]) => `<span>${I[id]}${name}</span>`).join('');
+
+let state = 'busy';
+const open = [null, null];
+const screens = [...document.querySelectorAll('.screen')];
+
+function panel(i) {
+  const id = open[i];
+  if (!id) return '';
+  const html = id.startsWith('log:') ? solo(id.slice(4), i) : live(id, i);
+  return (i === 1 ? `<div class="scrim" data-close="${i}"></div>` : '') + html;
+}
+
+/* An open pill stays until its panel is closed, even when its work has ended. */
+function pills(i) {
+  return ['work', 'subagents', 'consultations', 'files']
+    .map((id) => ITEMS[state].find((it) => it[0] === id) || (open[i] === id ? [id, ''] : null))
+    .filter(Boolean)
+    .map(([id, n, kind]) => pill(id, n, kind, `data-i="${i}" data-id="${id}" aria-expanded="${open[i] === id}"`))
+    .join('');
+}
+
+function render() {
+  screens.forEach((screen, i) => {
+    screen.innerHTML = `
+      <div class="messages">
+        <div class="mine">The webhook storm is over. Can you write it up?</div>
+        <div><div class="who">talos</div>
+          <p>On it. I'm drafting the follow-up and re-indexing the runbooks in the background, so you can keep asking things.</p>
+        </div>
+        ${trail(i)}
+      </div>
+      <div class="dock"><div class="column">
+        ${i === 0 ? panel(i) : ''}
+        <div class="status">${pills(i)}</div>
+        <div class="composer">
+          <div class="ph">Message talos — type / for skills</div>
+          <div class="tools">
+            <button class="tool" aria-label="Attach files">${I.files}</button>
+            <button class="tool" aria-label="Skills">${I.slash}</button>
+            <button class="tool" aria-label="Record">${I.mic}</button>
+            <span class="tool" title="21k / 200k context"><span class="ring"></span></span>
+            <button class="send" aria-label="Send">${I.send}</button>
+          </div>
+        </div>
+        <div class="foot"><span class="hint">Enter to send · Shift+Enter for a new line</span><span class="model">deepseek-v4.1-flash ⌄</span></div>
+      </div></div>
+      ${i === 1 ? panel(i) : ''}`;
+  });
+  document.querySelectorAll('[data-state]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.state === state));
+}
+
+function setState(next) {
+  // Work ending must not pull an open panel, or the item being read, out from under the reader.
+  const keep = next === 'done';
+  const reading = screens.map((screen) => screen.querySelector('.panel .back') && screen.querySelector('.panel header strong').textContent);
+  state = next;
+  if (!keep) open[0] = open[1] = null;
+  render();
+  if (keep) screens.forEach((screen, i) => {
+    const head = reading[i] && [...screen.querySelectorAll('.panel .run[data-nested=false] > .head')]
+      .find((h) => h.querySelector('b, .words').textContent === reading[i]);
+    if (head) drill(head);
+  });
+}
+
+document.addEventListener('click', (e) => {
+  if (!e.target.isConnected) return;
+  const s = e.target.closest('[data-state]');
+  if (s) return setState(s.dataset.state);
+  if (e.target.closest('[data-trail]')) { trailOpen = !trailOpen; return render(); }
+  const log = e.target.closest('[data-log]');
+  if (log) { open[+log.dataset.i] = 'log:' + log.dataset.log; return render(); }
+  const backTo = e.target.closest('.back');
+  if (backTo) return back(backTo.closest('.panel'));
+  const head = e.target.closest('button.head');
+  if (head && head.parentElement.dataset.nested === 'false') return drill(head);
+  if (head) {
+    const body = head.nextElementSibling;
+    body.hidden = !body.hidden;
+    head.setAttribute('aria-expanded', !body.hidden);
+    head.querySelector(':scope > svg').outerHTML = chev(!body.hidden);
+    return;
+  }
+  if (e.target.closest('#theme')) {
+    const root = document.documentElement;
+    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    return;
+  }
+  const it = e.target.closest('.item[data-id]');
+  if (it) {
+    const i = +it.dataset.i;
+    open[i] = open[i] === it.dataset.id ? null : it.dataset.id;
+    return render();
+  }
+  const c = e.target.closest('[data-close]');
+  if (c) { open[+c.dataset.close] = null; return render(); }
+  if (!e.target.closest('.panel') && (open[0] || open[1])) { open[0] = open[1] = null; render(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return;
+  const inside = [...document.querySelectorAll('.stage .panel')].filter((p) => p.list);
+  if (inside.length) return inside.forEach(back);
+  open[0] = open[1] = null; render(); });
+setState('busy');
+gallery();
+</script>
+</body>
+</html>

@@ -48,6 +48,9 @@ pub struct AgentConfig {
     pub dream_model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
+    /// How the agent's generated face looks. Absent means the plain sigil drawn from its id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<AgentProfile>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub embedding: Option<EmbeddingConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -69,6 +72,58 @@ pub struct AgentConfig {
 
 fn default_checkpoint_threshold() -> f64 {
     0.8
+}
+
+/// How an agent's face is drawn when it has no uploaded picture. Every member is optional: an
+/// agent can set one thing and leave the rest to the defaults.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct AgentProfile {
+    /// The drawing style. Absent means `sigil`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<ProfileStyle>,
+    /// The color slot. The viewer's theme decides the shade. Absent means `plain`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<ProfileColor>,
+    /// The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<String>,
+}
+
+impl AgentProfile {
+    /// Nothing set: the same as having no profile at all.
+    pub fn is_empty(&self) -> bool {
+        self.style.is_none() && self.color.is_none() && self.seed.is_none()
+    }
+}
+
+/// The longest pattern seed, in characters.
+pub const PROFILE_SEED_MAX: usize = 64;
+
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileStyle {
+    Sigil,
+    Bauhaus,
+    Ring,
+    Pixel,
+}
+
+/// A slot in the theme's accent palette, or `plain` for no color.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum ProfileColor {
+    Plain,
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Cyan,
+    Blue,
+    Purple,
+    Magenta,
 }
 
 /// Retries for transient provider failures (rate limits, 5xx, dropped connections). Never
@@ -717,5 +772,47 @@ mod media_provider_tests {
             serde_json::from_str::<ImageGenProvider>(r#""bedrock""#).unwrap(),
             ImageGenProvider::Bedrock
         );
+    }
+}
+
+#[cfg(test)]
+mod profile_tests {
+    use super::*;
+
+    fn stored(extra: serde_json::Value) -> AgentConfig {
+        let mut config = serde_json::json!({
+            "name": "a", "system_prompt": null, "description": null, "provider": "dummyplug",
+            "model": "m", "thinking_depth": 1, "silent_read_initiative_chance": 0.0,
+            "prompt_timeout": "1m", "heartbeat_interval": "1m", "tools": {"timeout": "30s"}
+        });
+        config.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(config).unwrap()
+    }
+
+    /// An agent saved before profiles existed loads with none, and saving it writes none.
+    #[test]
+    fn an_agent_saved_before_profiles_has_none_and_stays_without() {
+        let config = stored(serde_json::json!({}));
+        assert!(config.profile.is_none());
+        assert!(!serde_json::to_string(&config).unwrap().contains("profile"));
+    }
+
+    #[test]
+    fn a_profile_round_trips_and_leaves_out_what_it_does_not_set() {
+        let config = stored(serde_json::json!({"profile": {"style": "pixel", "color": "cyan"}}));
+        let profile = config.profile.clone().unwrap();
+        assert_eq!(profile.style, Some(ProfileStyle::Pixel));
+        assert_eq!(profile.color, Some(ProfileColor::Cyan));
+        assert_eq!(profile.seed, None);
+        let saved = serde_json::to_value(&config).unwrap();
+        assert_eq!(saved["profile"], serde_json::json!({"style": "pixel", "color": "cyan"}));
+    }
+
+    #[test]
+    fn an_unknown_style_or_color_is_not_stored() {
+        for bad in [r#"{"style": "marble"}"#, r#"{"style": "sunset"}"#, r#"{"color": "teal"}"#] {
+            assert!(serde_json::from_str::<AgentProfile>(bad).is_err(), "{bad}");
+        }
+        assert!(AgentProfile::default().is_empty());
     }
 }

@@ -1,6 +1,7 @@
 import type { HTMLAttributes, ReactNode } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { cx } from "../../lib/cx";
+import { AgentName } from "../AgentName/AgentName";
 
 export type ChatGreetingProps = {
   agentId: string;
@@ -21,7 +22,7 @@ export function ChatGreeting({ agentId, name, greeting = "What shall we delibera
     <div className={cx("flex flex-col items-center gap-6 text-center", className)} {...rest}>
       <span className="flex items-center gap-8">
         <Sigil agentId={agentId} size="sm" live={live} image={image} />
-        <span className="type-body-medium text-fg">{name}</span>
+        <AgentName agentId={agentId} className="type-body-medium text-fg">{name}</AgentName>
       </span>
       <h2 className="type-title text-fg">{greeting}</h2>
       {meta && <p className="type-mono-xs text-faint">{meta}</p>}

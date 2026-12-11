@@ -30,7 +30,7 @@ pub mod usage;
 
 pub use share::{Preset, Share, ShareGrant};
 pub use agent::{
-    AgentConfig, AgentToolsConfig, EmbeddingConfig, EmbeddingProvider, ImageGenProvider,
+    AgentConfig, AgentProfile, AgentToolsConfig, ProfileColor, ProfileStyle, EmbeddingConfig, EmbeddingProvider, ImageGenProvider,
     ImageGenToolSettings, IndexerConfig, IndexerKind, LiveVoiceSettings, ReadImageToolSettings,
     SttToolSettings, ToolConfig, TtsToolSettings,
 };

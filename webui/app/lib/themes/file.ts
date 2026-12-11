@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { isHex } from './color'
 import { completeKeys, distinctName, knownColors, newCustomId } from './customs'
 import { derive } from './derive'
-import { KEY_COLORS, MAX_CUSTOM_SCHEMES, MAX_NAME_LENGTH, ROLES, type Appearance, type Hex, type Role, type Scheme, type Variant } from './roles'
+import { groupOf, KEY_COLORS, MAX_CUSTOM_SCHEMES, MAX_NAME_LENGTH, ROLES, type Appearance, type Hex, type Role, type Scheme, type Variant } from './roles'
 
 const FORMAT = 'vizier-theme'
 const VERSION = 1
@@ -54,7 +54,9 @@ function variantFrom(raw: Record<string, unknown>, appearance: Appearance): Vari
     const keys = completeKeys(knownColors((raw.keys as Record<string, unknown>) ?? {}, KEY_COLORS), givenRoles, appearance)
     const given = Object.keys(givenRoles) as Role[]
     // A file with every role is an untouched export, or close to it: nothing there is a local edit.
-    return { keys, roles: { ...derive(keys), ...givenRoles }, overridden: given.length === ROLES.length ? [] : given }
+    // Agent colors came later than the format, so a file without them is still a whole export.
+    const whole = ROLES.every((role) => role in givenRoles || groupOf(role) === 'agent')
+    return { keys, roles: { ...derive(keys), ...givenRoles }, overridden: whole ? [] : given }
 }
 
 /** Checked in the order the contract gives; the first failure refuses the whole file. */

@@ -99,6 +99,7 @@ pub fn agents() -> Router<HTTPState> {
             "/{agent_id}",
             get(agent_detail).put(update_agent).delete(delete_agent),
         )
+        .route("/{agent_id}/profile", axum::routing::put(update_profile))
         .route("/{agent_id}/usage", get(agent_usage))
         .route(
             "/{agent_id}/usage/conversation",
@@ -539,6 +540,36 @@ async fn get_sharing(
     Extension(user): Extension<crate::auth::Principal>,
 ) -> axum::response::Response {
     respond(service::agents::get_sharing(&svc(&state), &user, &agent_id).await, StatusCode::OK)
+}
+
+pub use vizier_core::service::agents::{ProfileSaved, UpdateProfileRequest};
+
+/// Change the agent's face. It is saved at once and the agent is not restarted, so a running
+/// turn carries on.
+#[utoipa::path(
+    put,
+    path = "/agents/{agent_id}/profile",
+    params(
+        ("agent_id" = String, Path, description = "Agent ID")
+    ),
+    request_body = UpdateProfileRequest,
+    responses(
+        (status = 200, description = "Face saved", body = APIResponse<ProfileSaved>),
+        (status = 400, description = "Unknown style or color, or a bad seed", body = APIResponse<String>),
+        (status = 403, description = "Access denied", body = APIResponse<String>),
+        (status = 404, description = "Agent not found", body = APIResponse<String>)
+    )
+)]
+pub(crate) async fn update_profile(
+    Path(agent_id): Path<String>,
+    State(state): State<HTTPState>,
+    Extension(user): Extension<crate::auth::Principal>,
+    Json(body): Json<UpdateProfileRequest>,
+) -> axum::response::Response {
+    respond(
+        service::agents::update_profile(&svc(&state), &user, &agent_id, body).await,
+        StatusCode::OK,
+    )
 }
 
 pub use vizier_core::service::agents::UpdateSharingRequest;

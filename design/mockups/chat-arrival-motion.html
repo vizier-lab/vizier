@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a reply arrives</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --deck:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --deck:#1c1c20; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.55; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; min-width: 240px; font-size: 13px; color: var(--muted); }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch[aria-pressed=true], .switch.primary { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+  .col { padding: 22px 26px 30px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-height: 330px; }
+  .col h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .col .why { margin: 0 0 18px; font-size: 12px; color: var(--muted); max-width: 44ch; }
+  .rec { font-family: var(--mono); font-size: 10px; color: var(--live); border: 1px solid var(--live); border-radius: 99px; padding: 0 6px; }
+  .now { font-family: var(--mono); font-size: 10px; color: var(--faint); border: 1px solid var(--border-strong); border-radius: 99px; padding: 0 6px; }
+  .turn { display: flex; flex-direction: column; gap: 10px; }
+  .ahead { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .ahead b { font-weight: 600; } .ahead .mono { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .av { width: 20px; height: 20px; border-radius: 6px; background: var(--deck); border: 1px solid var(--border-strong); }
+  .body { display: flex; flex-direction: column; gap: 16px; }
+  .head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .head b { color: var(--text); font-weight: 600; }
+  .head .t { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .said { margin: 0; color: var(--text); }
+  .stats { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 6px; }
+  .reply { opacity: 0; }
+
+  /* A: today — rise 6px and fade, 180ms. */
+  .A .reply.go { animation: rise 180ms var(--arrive) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* B: fade only, a touch longer. */
+  .B .reply.go { animation: fade 260ms ease-out both; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+  /* C: comes into focus — fade while a slight blur clears. */
+  .C .reply.go { animation: focus 320ms var(--arrive) both; }
+  @keyframes focus { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
+
+  /* D: written in — lines reveal top to bottom, as if the agent is putting them down. */
+  .D .reply.go { opacity: 1; animation: wipe 520ms var(--arrive) both; }
+  @keyframes wipe {
+    from { -webkit-mask-image: linear-gradient(#000 0%, transparent 0%); mask-image: linear-gradient(#000 0%, transparent 0%); -webkit-mask-size: 100% 300%; mask-size: 100% 300%; -webkit-mask-position: 0 100%; mask-position: 0 100%; }
+    to   { -webkit-mask-image: linear-gradient(#000 100%, transparent 100%); mask-image: linear-gradient(#000 100%, transparent 100%); -webkit-mask-size: 100% 300%; mask-size: 100% 300%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+  }
+  .D .reply.go { -webkit-mask-image: linear-gradient(to bottom, #000 33%, transparent 66%); mask-image: linear-gradient(to bottom, #000 33%, transparent 66%); -webkit-mask-size: 100% 300%; mask-size: 100% 300%; animation: reveal 600ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+  @keyframes reveal { from { -webkit-mask-position: 0 100%; mask-position: 0 100%; } to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+
+  @media (prefers-reduced-motion: reduce) { .reply.go { animation: fade 1ms both !important; } }
+</style>
+</head>
+<body class="dark">
+<div class="bar">
+  <h1>How a reply arrives</h1>
+  <p>The turn is already on screen (name, trail, a mid-turn message); only the reply arrives. Replay to compare. History loading would use the same motion, without the stagger.</p>
+  <button class="switch primary" id="replay">Replay</button>
+  <button class="switch" data-theme="dark" aria-pressed="true">Dark</button>
+  <button class="switch" data-theme="light" aria-pressed="false">Light</button>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+const variants = [
+  ['A', 'Rise and fade', 'Today: 6px up while fading in, 180ms. Short and springy, which with a stagger reads as bouncing.', 'now'],
+  ['B', 'Fade only', 'No movement at all, 260ms. The quietest; nothing shifts under your eye.', ''],
+  ['C', 'Comes into focus', 'Fades in while a slight blur clears, 320ms. No movement, but it feels like it settles rather than pops.', 'rec'],
+  ['D', 'Written in', 'The reply reveals top to bottom, like it is being put down. The most expressive; best only for the newest reply.', ''],
+];
+document.getElementById('grid').innerHTML = variants.map(([v, name, why, tag]) => `
+  <section class="col ${v}">
+    <h2>${v}. ${name}${tag === 'rec' ? '<span class="rec">recommended</span>' : tag === 'now' ? '<span class="now">today</span>' : ''}</h2>
+    <p class="why">${why}</p>
+    <div class="turn">
+      <div class="ahead"><span class="av"></span><b>Archivist</b><span class="mono">14:02</span></div>
+      <div class="body">
+        <div class="head"><b>Archivist</b><span>worked</span><span class="t">4.5s</span></div>
+        <p class="said">The log points at the deploy. Checking the config next.</p>
+        <div class="head"><b>Archivist</b><span>worked</span><span class="t">2.1s</span></div>
+        <div class="reply">
+          <p class="said">The deploy on Tuesday changed the pool size from 20 to 2, which is why requests queue under load. I’ve put the old value back in <span style="font-family:var(--mono);font-size:12px">infra/db.yaml</span> and noted it in the incident log.</p>
+          <div class="stats">claude-opus · 3.2k in · 412 out · 6.6s</div>
+        </div>
+      </div>
+    </div>
+  </section>`).join('');
+
+function replay() {
+  document.querySelectorAll('.reply').forEach((el) => { el.classList.remove('go'); void el.offsetWidth; });
+  setTimeout(() => document.querySelectorAll('.reply').forEach((el) => el.classList.add('go')), 350);
+}
+document.getElementById('replay').addEventListener('click', replay);
+replay();
+document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
+  document.body.className = b.dataset.theme;
+  document.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+</script>
+</body>
+</html>

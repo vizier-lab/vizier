@@ -1,17 +1,21 @@
 import type { HTMLAttributes } from "react";
+import BoringAvatar from "boring-avatars";
 import { cx } from "../../lib/cx";
-import { hueIndex } from "../../lib/hue";
-import { useSchemeHues } from "../../lib/useSchemeColors";
+import { useAgentColors } from "../../lib/useSchemeColors";
+import { useSigilProfile } from "../../lib/SigilProfiles";
+import { dotColor, mixHex, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
-export type SigilSize = "xs" | "sm" | "md" | "rail" | "lg" | "xl";
+export type SigilSize = "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
 
 export type SigilProps = {
-  /** The agent id the pattern is drawn from. */
+  /** The agent id the pattern is drawn from, unless the profile gives a seed. */
   agentId: string;
-  /** xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
+  /** How the face looks. Defaults to the profile the surrounding `SigilProfilesProvider` has for this agent, then to the plain sigil. */
+  profile?: AgentProfile;
+  /** xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
   size?: SigilSize;
-  /** Turns the signal dot emerald while the agent is live. */
+  /** Turns the signal dot emerald while the agent is live. Only a sigil has one. */
   live?: boolean;
   /** A picture the agent was given: drawn in place of the pattern, so there is no signal dot to show it live. */
   image?: string;
@@ -20,51 +24,83 @@ export type SigilProps = {
 } & HTMLAttributes<HTMLSpanElement>;
 
 // Outer box, inner grid and corner radius in px, from the drawn Sm and Md.
-const SIZES: Record<SigilSize, { box: number; grid: number; radius: number }> = {
+export const SIGIL_SIZES: Record<SigilSize, { box: number; grid: number; radius: number }> = {
   xs: { box: 14, grid: 10, radius: 4 },
   sm: { box: 22, grid: 16, radius: 6 },
   md: { box: 34, grid: 25, radius: 7.5 },
+  tile: { box: 44, grid: 32, radius: 10 },
   rail: { box: 42, grid: 31, radius: 9 },
   lg: { box: 64, grid: 47, radius: 14 },
   xl: { box: 86, grid: 63, radius: 19 },
 };
 
-/** An agent's 8×8 identicon (B3). */
-export function Sigil({ agentId, size = "md", live = false, image, label, className, style, ...rest }: SigilProps) {
-  const cells = sigilCells(agentId);
-  const signal = live ? sigilSignalCell(cells) : -1;
-  const { box, grid, radius } = SIZES[size];
-  // A scheme with a palette gives each agent one of its hues; Vizier keeps the ink dots.
-  const hue = useSchemeHues()?.[hueIndex(agentId)];
+/** The styles boring-avatars draws; the sigil is drawn here. */
+const GENERATED: Record<Exclude<ProfileStyle, "sigil">, "bauhaus" | "ring" | "pixel"> = {
+  bauhaus: "bauhaus",
+  ring: "ring",
+  pixel: "pixel",
+};
+
+/** An agent's face: the 8×8 identicon by default, or the style, color and pattern its owner chose (B3). */
+export function Sigil({ agentId, profile, size = "md", live = false, image, label, className, style, ...rest }: SigilProps) {
+  const known = useSigilProfile(agentId);
+  const face = resolveProfile(profile ?? known, agentId);
+  const tokens = useAgentColors();
+  const { box, grid, radius } = SIGIL_SIZES[size];
+
+  // Color needs the theme's resolved values; without them (no stylesheet) the face stays plain.
+  const shade = face.color !== "plain" && tokens ? tokens.slots[face.color] : null;
+  const ends = tokens ? themeEnds(tokens) : null;
+  const dots = shade && ends ? dotColor(shade, ends.light, ends.dark) : null;
+  const edge = shade && ends ? mixHex(shade, ends.dark, 0.2) : null;
+
+  const drawn = !image && face.style !== "sigil" && tokens ? face.style : null;
+  const cells = !image && !drawn ? sigilCells(face.seed) : null;
+  const signal = live && cells ? sigilSignalCell(cells) : -1;
+
   return (
     <span
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className={cx("inline-flex shrink-0 items-center justify-center overflow-hidden border border-border-strong bg-ground", className)}
-      style={{ width: box, height: box, borderRadius: radius, ...style }}
+      className={cx(
+        "inline-flex shrink-0 items-center justify-center overflow-hidden border",
+        shade ? undefined : "border-border-strong bg-ground",
+        className,
+      )}
+      style={{
+        width: box,
+        height: box,
+        borderRadius: radius,
+        ...(shade && !image ? { backgroundColor: shade, borderColor: edge ?? undefined } : null),
+        ...style,
+      }}
       {...rest}
     >
       {image ? (
         <img src={image} alt="" draggable={false} className="size-full object-cover" />
+      ) : drawn && tokens ? (
+        <span aria-hidden className="contents">
+          <BoringAvatar name={face.seed} variant={GENERATED[drawn]} size={box} square colors={toneRamp(shade, tokens)} />
+        </span>
       ) : (
-      <>
-      {/* 8 cells of 2 units; dots are 1.4 units wide. */}
-      <svg viewBox="0 0 16 16" width={grid} height={grid} aria-hidden>
-        {cells.map((lit, i) =>
-          lit ? (
-            <circle
-              key={i}
-              cx={(i % 8) * 2 + 1}
-              cy={Math.floor(i / 8) * 2 + 1}
-              r={0.7}
-              className={i === signal ? "fill-live" : hue ? undefined : "fill-ink"}
-              style={i !== signal && hue ? { fill: hue } : undefined}
-            />
-          ) : null,
-        )}
-      </svg>
-      </>
+        /* 8 cells of 2 units; dots are 1.4 units wide. The signal dot gets a ring in the dot color on a colored face, so it shows on green and cyan. */
+        <svg viewBox="0 0 16 16" width={grid} height={grid} aria-hidden>
+          {cells?.map((lit, i) =>
+            lit ? (
+              <circle
+                key={i}
+                cx={(i % 8) * 2 + 1}
+                cy={Math.floor(i / 8) * 2 + 1}
+                r={i === signal && dots ? 0.8 : 0.7}
+                className={i === signal ? "fill-live" : dots ? undefined : "fill-ink"}
+                style={i !== signal && dots ? { fill: dots } : undefined}
+                stroke={i === signal && dots ? dots : undefined}
+                strokeWidth={i === signal && dots ? 0.28 : undefined}
+              />
+            ) : null,
+          )}
+        </svg>
       )}
     </span>
   );

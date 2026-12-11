@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: composer rotating border</title>
+<style>
+  :root { font-family: Inter, system-ui, sans-serif; }
+  body { margin: 0; display: grid; grid-template-columns: 1fr 1fr; min-height: 100vh; }
+  .theme { --panel:#fff; --surface:#f4f4f5; --border-strong:#d4d4d8; --live:#059669; --text:#111114; --muted:#5b5b66; --faint:#8a8a94; }
+  .theme.dark { --panel:#0b0b0c; --surface:#151518; --border-strong:#303036; --live:#10b981; --text:#ededef; --muted:#a0a0aa; --faint:#6b6b75; }
+  .theme { background: var(--panel); color: var(--text); padding: 32px 24px; display: flex; flex-direction: column; gap: 28px; }
+  h3 { margin: 0 0 -16px; font-size: 12px; font-weight: 500; color: var(--muted); }
+
+  @property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+  @keyframes spin { to { --angle: 360deg; } }
+
+  .composer {
+    position: relative; border-radius: 12px; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px;
+    background: color-mix(in srgb, var(--surface) 70%, transparent);
+    border: 1px solid var(--border-strong);
+  }
+  /* The ring: a conic gradient on a 1px band, masked to the border, over the plain border. */
+  .composer::before {
+    content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+            mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    opacity: 0; transition: opacity .3s;
+    animation: spin 4s linear infinite;
+  }
+  .composer:focus-within::before { opacity: 1; }
+  /* A: one comet arc of the accent sweeping round. */
+  .a::before { inset: -1.5px; padding: 1.5px; background: conic-gradient(from var(--angle), transparent 0 45%, var(--live) 85%, var(--live) 92%, transparent 100%); }
+  /* B: the whole ring in the accent, brightening as it turns. */
+  .b::before { background: conic-gradient(from var(--angle), color-mix(in srgb, var(--live) 25%, transparent), var(--live) 25%, color-mix(in srgb, var(--live) 25%, transparent) 50%, var(--live) 75%, color-mix(in srgb, var(--live) 25%, transparent)); }
+  @media (prefers-reduced-motion: reduce) { .composer::before { animation: none; } }
+
+  textarea { all: unset; font-size: 14px; min-height: 24px; caret-color: var(--live); }
+  textarea::placeholder { color: var(--faint); }
+  .tools { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 14px; }
+  .send { margin-left: auto; width: 34px; height: 34px; border-radius: 999px; background: var(--text); color: var(--panel); display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<script>
+  const box = (cls, label) => `<h3>${label}</h3><div class="composer ${cls}">
+    <textarea rows="1" placeholder="Message Nancy — type / for skills"></textarea>
+    <div class="tools">📎 &nbsp; 🎤 <div class="send">↑</div></div></div>`
+  for (const dark of [false, true]) document.write(`<section class="theme ${dark ? 'dark' : ''}">
+    ${box('a', 'A · comet: one accent arc circles the border (focused)')}
+    ${box('b', 'B · full ring: accent all round, brightening as it turns (focused)')}
+    ${box('a', 'Not focused (click a box above to focus it)')}</section>`)
+  // Focus the first two of each theme so both show at rest; the third stays plain.
+  document.querySelectorAll('.composer').forEach((c, i) => { if (i % 3 !== 2) c.classList.add('demo') })
+</script>
+<style>.composer.demo::before { opacity: 1; }
+  .widths { grid-column: 1 / -1; background: #0b0b0c; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+  .widths h3 { margin: 0 0 -12px; }</style>
+<section class="theme dark widths">
+  <h3>Same comet A CSS, 445px wide: the size the mockup above shows it at</h3>
+  <div class="composer a demo" style="width:445px"><textarea rows="1" placeholder="Message Nancy"></textarea><div class="tools">📎 <div class="send">↑</div></div></div>
+  <h3>Same comet A CSS, 924px wide: the composer's width in the real chat</h3>
+  <div class="composer a demo" style="width:924px"><textarea rows="1" placeholder="Message Nancy"></textarea><div class="tools">📎 <div class="send">↑</div></div></div>
+</section>
+</body>
+</html>

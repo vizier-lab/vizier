@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
+import { AgentName } from "../AgentName/AgentName";
 import { Status, type AgentState, agentStatusLabel } from "../Status/Status";
 
 export type AgentSwitcherProps = {
@@ -36,7 +37,7 @@ export function AgentSwitcher({ agentId, name, state, detail, collapsed, type = 
       {!collapsed && (
         <>
           <span className="flex min-w-0 flex-1 flex-col gap-2">
-            <span className="truncate type-body-strong text-fg">{name}</span>
+            <AgentName agentId={agentId} className="truncate type-body-strong text-fg">{name}</AgentName>
             <Status state={state} label={agentStatusLabel(state)} detail={detail} font="mono-xs" dot={false} />
           </span>
           <Icon name="chevron-down" size={14} tone="faint" />

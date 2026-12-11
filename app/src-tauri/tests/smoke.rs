@@ -3,6 +3,7 @@
 //! submodule and are skipped without them (they fail under `CI`).
 
 use std::{
+    io::{BufRead, BufReader},
     net::TcpListener,
     path::PathBuf,
     process::{Child, Command, Stdio},
@@ -39,15 +40,15 @@ impl Dummyplug {
             eprintln!("skipping the chat checks: {why}");
             return None;
         }
-        let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-        let child = Command::new("node")
+        let mut child = Command::new("node")
             .arg(&server)
             .env("DUMMYPLUG_HOST", "127.0.0.1")
-            .env("DUMMYPLUG_PORT", port.to_string())
-            .stdout(Stdio::null())
+            .env("DUMMYPLUG_PORT", "0")
+            .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
             .expect("start dummyplug");
+        let port = listening_port(&mut child);
         Some(Self { child, port })
     }
 
@@ -68,6 +69,27 @@ impl Drop for Dummyplug {
         let _ = self.child.kill();
         let _ = self.child.wait();
     }
+}
+
+/// The port dummyplug reports once it listens; a server that exits first (its port taken) fails
+/// here rather than leaving the test talking to another test's server.
+fn listening_port(child: &mut Child) -> u16 {
+    let stdout = child.stdout.take().expect("dummyplug stdout is piped");
+    let mut line = String::new();
+    let mut reader = BufReader::new(stdout);
+    reader.read_line(&mut line).expect("read dummyplug's first line");
+    // Keep draining its log: a closed pipe kills the server on its next write (EPIPE).
+    std::thread::spawn(move || {
+        let mut sink = String::new();
+        while reader.read_line(&mut sink).is_ok_and(|n| n > 0) {
+            sink.clear();
+        }
+    });
+    line.trim()
+        .rsplit(':')
+        .next()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or_else(|| panic!("dummyplug did not start listening: {line:?}"))
 }
 
 fn engine_on(workspace: &std::path::Path, config_dir: &std::path::Path) -> Engine {

@@ -31,6 +31,7 @@
 - [Configuration Overview](./configuration/index.md)
 - [Providers](./configuration/providers.md)
 - [Agents](./configuration/agents.md)
+- [An Agent's Face](./configuration/agent-profile.md)
 - [Channels](./configuration/channels.md)
 - [WhatsApp](./configuration/whatsapp.md)
 - [Connected Accounts](./configuration/channel-identities.md)

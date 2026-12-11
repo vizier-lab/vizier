@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trail without a spine</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --deck:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-text:#046c4e; --failed:#dc2626; }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --deck:#1c1c20; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-text:#10b981; --failed:#f87171; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; min-width: 240px; font-size: 13px; color: var(--muted); }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch[aria-pressed=true] { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .col { padding: 24px 28px 40px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .col h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .col .why { margin: 0 0 22px; font-size: 12px; color: var(--muted); max-width: 46ch; }
+  .rec { font-family: var(--mono); font-size: 10px; color: var(--live-text); border: 1px solid var(--live); border-radius: 99px; padding: 0 6px; margin-left: 6px; vertical-align: 1px; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .chat { display: flex; flex-direction: column; gap: 18px; }
+  .bubble { align-self: flex-end; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; font-size: 13px; }
+  .ahead { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .ahead b { font-weight: 600; } .ahead .mono { color: var(--faint); }
+  .av { width: 20px; height: 20px; border-radius: 6px; background: var(--deck); border: 1px solid var(--border-strong); }
+  .reply { font-size: 14px; color: var(--text); margin: 6px 0 0; }
+  svg { width: 13px; height: 13px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* The entry line, as built. */
+  .head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .head b { color: var(--text); font-weight: 600; }
+  .head .icons { display: flex; gap: 6px; padding-left: 2px; color: var(--faint); }
+  .head .t { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .head .chev { color: var(--faint); }
+  .spin { width: 10px; text-align: center; font-family: var(--mono); color: var(--live-text); }
+  .sweep { color: transparent; background: linear-gradient(90deg, var(--muted) 0 35%, var(--text) 50%, var(--muted) 65% 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; animation: sweep 2.2s linear infinite; }
+  @keyframes sweep { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  .now { color: var(--live-text); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .sweep { animation: none; color: var(--soft); background: none; } .now { animation: none; } }
+
+  /* Steps: shared. */
+  .steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; }
+  .row { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: 13px; color: var(--muted); }
+  .row .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .ic { display: flex; gap: 6px; color: var(--faint); }
+  .row .t { font-family: var(--mono); font-size: 11px; color: var(--faint); min-width: 34px; text-align: right; }
+  .row .chev { color: var(--faint); }
+  .row.thought .w { color: var(--faint); font-style: italic; }
+  .row.failed .w, .row.failed .t { color: var(--failed); }
+  .row.running .t { color: var(--live-text); }
+  .calls { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; }
+  .call { display: flex; align-items: center; gap: 8px; min-height: 22px; font-family: var(--mono); font-size: 12px; color: var(--soft); }
+  .call .a { flex: 1; min-width: 0; color: var(--faint); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .call .n { font-size: 11px; color: var(--faint); border: 1px solid var(--border); border-radius: 99px; padding: 0 6px; }
+  .call .t { font-size: 11px; color: var(--faint); }
+  .call .g { color: var(--faint); display: flex; }
+
+  /* A: plain indented list. */
+  .A .steps { padding-left: 16px; }
+  .A .calls { padding-left: 16px; }
+  .A .row:hover .w { color: var(--soft); }
+
+  /* B: the step's own icon is its marker. */
+  .B .row .mark { width: 14px; display: flex; justify-content: center; color: var(--faint); }
+  .B .row.running .mark { color: var(--live-text); }
+  .B .row.failed .mark { color: var(--failed); }
+  .B .calls { padding-left: 24px; }
+
+  /* C: a log, time first. */
+  .C .row .t { order: -1; text-align: left; min-width: 42px; }
+  .C .calls { padding-left: 52px; }
+
+  /* D: rows only show they are rows on hover; opened detail in a soft well. */
+  .D .row { padding: 0 8px; margin: 0 -8px; border-radius: 6px; }
+  .D .row:hover { background: var(--surface); }
+  .D .calls { margin: 2px 0 6px; padding: 6px 10px; border-radius: 8px; background: var(--surface); }
+</style>
+</head>
+<body class="dark">
+<div class="bar">
+  <h1>Trail without a spine</h1>
+  <p>The same turn four ways: finished and opened on top, working below. The entry line is as built (spinner while working, bold name, icons, time).</p>
+  <button class="switch" data-theme="dark" aria-pressed="true">Dark</button>
+  <button class="switch" data-theme="light" aria-pressed="false">Light</button>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+const I = {
+  memory: '<svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5a2.5 2.5 0 0 0 0 5H19"/></svg>',
+  web: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+  notion: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 16V8l6 8V8"/></svg>',
+  brain: '<svg viewBox="0 0 24 24"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  down: '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+};
+const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏';
+
+const done = [
+  { w: 'Search infra for benchmark notes', ic: ['memory'], t: '1.1s' },
+  { kind: 'thought', w: 'Three notes, but the newest contradicts the other two on recall at 10k vectors.', ic: ['brain'] },
+  { w: 'Check the published numbers', ic: ['web'], t: '4.8s' },
+  { w: 'File the summary in Notion', ic: ['memory', 'notion'], t: '1.6s', open: true },
+];
+const calls = [
+  ['memory', 'memory_search', '"vector db benchmark"', 1, '0.4s'],
+  ['memory', 'memory_read ×4', 'infra/qdrant.md', 1, '0.3s'],
+  ['notion', 'notion.create_page', '"Vector database benchmark, December"', 5, '0.9s'],
+];
+const live = [
+  { w: 'Search infra for benchmark notes', ic: ['memory'], t: '1.1s' },
+  { kind: 'thought', w: 'Search there first rather than the whole memory.', ic: ['brain'] },
+  { kind: 'running', w: 'Check the published numbers', ic: ['web'], t: 'running…' },
+];
+
+const variants = [
+  ['A', 'Plain list', 'No marker at all. The steps sit indented under the line, quieter text than the reply; a running step shows in its time, a failed one in red.', true],
+  ['B', 'Icon as marker', 'The step’s main icon takes the dot’s place (brain for thoughts), so the right side keeps only time and chevron. Running icon green.', false],
+  ['C', 'Log, time first', 'Times in a left mono column, like a log. Reads as a record of what happened; the column does the aligning a spine did.', false],
+  ['D', 'Hover rows, opened well', 'No marker; a row shows its edges only on hover, and an opened run’s calls sit in a soft well instead of hanging on a line.', false],
+];
+
+function row(s, v) {
+  const cls = ['row', s.kind || ''].join(' ');
+  const mainIcon = I[s.ic[0]];
+  const right = v === 'B'
+    ? (s.ic.length > 1 ? `<span class="mono" style="color:var(--faint)">+${s.ic.length - 1}</span>` : '')
+    : `<span class="ic">${s.ic.map((k) => I[k]).join('')}</span>`;
+  const mark = v === 'B' ? `<span class="mark">${mainIcon}</span>` : '';
+  const chev = s.kind === 'thought' || s.open ? `<span class="chev">${s.open ? I.down : I.right}</span>` : '<span class="chev" style="width:13px"></span>';
+  const t = s.t ? `<span class="t">${s.t}</span>` : '<span class="t"></span>';
+  let html = `<li><div class="${cls}">${mark}<span class="w">${s.w}</span>${right}${t}${chev}</div>`;
+  if (s.open) {
+    html += '<ul class="calls">' + calls.map(([g, n, a, more, t]) =>
+      `<li class="call"><span class="g">${I[g]}</span>${n}<span class="a">${a}</span><span class="n">+${more}</span><span class="t">${t}</span></li>`).join('') + '</ul>';
+  }
+  return html + '</li>';
+}
+
+function head(isLive) {
+  return isLive
+    ? `<div class="head"><span class="spin">⠋</span><b>Archivist</b><span class="sweep">Check the published numbers</span><span class="icons">${I.memory}<span class="now" style="display:flex">${I.web}</span></span><span class="chev">${I.down}</span></div>`
+    : `<div class="head"><b>Archivist</b><span>used its memory, browsed the web and 1 more thing</span><span class="icons">${I.memory}${I.web}${I.notion}</span><span class="t">18.4s</span><span class="chev">${I.down}</span></div>`;
+}
+
+document.getElementById('grid').innerHTML = variants.map(([v, name, why, rec]) => `
+  <section class="col ${v}">
+    <h2>${v}. ${name}${rec ? '<span class="rec">recommended</span>' : ''}</h2>
+    <p class="why">${why}</p>
+    <div class="chat">
+      <div class="bubble">Compare the vector DB benchmarks and file a summary</div>
+      <div>${head(false)}<ul class="steps">${done.map((s) => row(s, v)).join('')}</ul></div>
+      <div><div class="ahead"><span class="av"></span><b>Archivist</b><span class="mono">14:02</span></div>
+        <p class="reply">Filed in Notion. Qdrant leads at p99; sqlite-vec is close at p50.</p></div>
+      <div class="bubble">Now check pgvector too</div>
+      <div>${head(true)}<ul class="steps">${live.map((s) => row(s, v)).join('')}</ul></div>
+    </div>
+  </section>`).join('');
+
+let tick = 0;
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  setInterval(() => { tick = (tick + 1) % FRAMES.length; document.querySelectorAll('.spin').forEach((el) => (el.textContent = FRAMES[tick])); }, 80);
+
+document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
+  document.body.className = b.dataset.theme;
+  document.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+</script>
+</body>
+</html>

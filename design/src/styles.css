@@ -79,6 +79,14 @@
   --color-hue-3: var(--vz-hue-3);
   --color-hue-4: var(--vz-hue-4);
   --color-hue-5: var(--vz-hue-5);
+  --color-agent-red: var(--vz-agent-red);
+  --color-agent-orange: var(--vz-agent-orange);
+  --color-agent-yellow: var(--vz-agent-yellow);
+  --color-agent-green: var(--vz-agent-green);
+  --color-agent-cyan: var(--vz-agent-cyan);
+  --color-agent-blue: var(--vz-agent-blue);
+  --color-agent-purple: var(--vz-agent-purple);
+  --color-agent-magenta: var(--vz-agent-magenta);
   --radius-*: initial;
   --radius-xs: var(--vz-radius-xs);
   --radius-sm: var(--vz-radius-sm);
@@ -179,6 +187,7 @@
   --shadow-dialog: var(--vz-shadow-dialog);
   --shadow-lift: var(--vz-shadow-lift);
   --shadow-tuck: var(--vz-shadow-tuck);
+  --shadow-chip: var(--vz-shadow-chip);
 }
 
 /* iOS Safari zooms the page into any field set under 16px and leaves it zoomed. Touch screens get

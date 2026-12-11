@@ -1,5 +1,6 @@
 import {
     ActivityTrail,
+    AgentName,
     CallArguments,
     CallGlyphIcon,
     DeliveryLine,
@@ -196,7 +197,7 @@ export function Arrivals({ scripts, workers }: { scripts: DeliveredScript[]; wor
         const update = workers[0]
         return (
             <DeliveryLine
-                subject={only.subject}
+                subject={only.icon === 'consult' ? <AgentName agentId={only.subject}>{only.subject}</AgentName> : only.subject}
                 words={only.words}
                 failed={only.failed}
                 tools={arrivalIcon(only)}
@@ -457,7 +458,8 @@ export function Trail({
         <ActivityTrail
             state={live ? 'live' : failed || aborted ? 'failed' : 'done'}
             title={agentName ? words : sentence}
-            agentName={agentName}
+            agentId={agentId}
+            agentName={agentName && agentId ? <AgentName agentId={agentId}>{agentName}</AgentName> : agentName}
             counts={time}
             tools={glyphs(trail, tools, live)}
             // Folded by default, live too: the line says what it is doing; the steps are a click away.

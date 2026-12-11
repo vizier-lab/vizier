@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: minimal activity trail options</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-text:#046c4e; --failed:#c8371d; --failed-text:#b4321c; }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-text:#10b981; --failed:#e5654b; --failed-text:#f0a394; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  ::selection { background: color-mix(in srgb, var(--live) 30%, transparent); }
+  .page { max-width: 1180px; margin: 0 auto; padding: 32px 28px 80px; }
+  .top { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+  .top h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  .top p { margin: 0; color: var(--muted); font-size: 13px; flex: 1; }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch:focus-visible, .head:focus-visible, .lnk:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+
+  section.opt { padding: 28px 0 8px; border-top: 1px solid var(--border); margin-top: 28px; }
+  .opt > header { display: flex; gap: 14px; align-items: baseline; margin-bottom: 16px; }
+  .opt > header h2 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; }
+  .opt > header p { margin: 0; font-size: 13px; color: var(--muted); max-width: 76ch; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 40px; }
+  .cell { min-width: 0; }
+  .cell > .cap { font-size: 11px; color: var(--faint); font-family: var(--mono); margin-bottom: 8px; }
+  .turn { display: flex; flex-direction: column; gap: 10px; }
+  .reply { font-size: 13.5px; color: var(--soft); line-height: 1.6; }
+
+  svg.g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .chev { width: 13px; height: 13px; color: var(--faint); }
+  button.head { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; min-width: 0; border-radius: 4px; }
+  .dots { display: inline-flex; gap: 4px; }
+  .dots i { width: 5px; height: 5px; border-radius: 99px; background: var(--muted); animation: wave 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s } .dots i:nth-child(3) { animation-delay: .4s }
+  @keyframes wave { 0%,100% { opacity: .35 } 50% { opacity: 1; background: var(--live) } }
+  @keyframes pulse { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul { list-style: none; margin: 0; padding: 0; }
+
+  /* Today: the card with the dotted spine. */
+  .t0 { border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .t0 .head { width: 100%; }
+  .t0 .head .title { font-size: 13px; font-weight: 500; }
+  .t0 .head .mono { color: var(--faint); flex: 1; }
+  .t0 li { position: relative; display: flex; align-items: center; gap: 10px; min-height: 28px; }
+  .t0 li:not(:last-child)::after { content: ""; position: absolute; left: 6px; top: 20px; bottom: -8px; width: 1px; background: var(--border-strong); }
+  .t0 li .dot { width: 12px; display: grid; place-items: center; flex: none; position: relative; z-index: 1; }
+  .t0 li .dot i { width: 7px; height: 7px; border-radius: 99px; background: var(--muted); box-shadow: 0 0 0 3px var(--surface); }
+  .t0 li.running .dot i { background: var(--live); } .t0 li.failed .dot i { background: var(--failed); }
+  .t0 li .lab { font-size: 13px; flex: 1; }
+  .t0 li .ic { display: flex; gap: 4px; color: var(--faint); }
+  .t0 li .mono { color: var(--faint); width: 52px; text-align: right; }
+  .t0 li.running .mono { color: var(--live-text); } .t0 li.failed .mono { color: var(--failed); }
+  .t0 li.thought { padding: 4px 0 4px 24px; color: var(--muted); font-size: 13px; display: block; }
+  .t0 li.thought::after { top: 0; }
+
+  /* A: quiet line. No card, one hairline, details on hover. */
+  .ta .head { color: var(--muted); font-size: 13px; }
+  .ta .head .n { color: var(--faint); }
+  .ta.failed .head { color: var(--failed-text); }
+  .ta ul { margin: 8px 0 0 5px; padding-left: 14px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .ta li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; color: var(--muted); }
+  .ta li .lab { flex: 1; }
+  .ta li .meta { display: flex; align-items: center; gap: 6px; color: var(--faint); opacity: 0; transition: opacity .15s; }
+  .ta li:hover .meta { opacity: 1; }
+  .ta li.running { color: var(--text); } .ta li.running .meta { opacity: 1; color: var(--live-text); }
+  .ta li.failed { color: var(--failed-text); } .ta li.failed .meta { opacity: 1; color: var(--failed); }
+  .ta li.thought { color: var(--faint); font-style: italic; padding: 2px 0 4px; min-height: 0; line-height: 1.55; }
+
+  /* B: ledger. No dots, no spine, a quiet two-column list. */
+  .tb .head { width: 100%; font-size: 13px; }
+  .tb .head .title { font-weight: 500; }
+  .tb .head .mono { color: var(--faint); flex: 1; }
+  .tb.failed .head .title { color: var(--failed-text); }
+  .tb ul { margin-top: 6px; display: flex; flex-direction: column; }
+  .tb li { display: flex; align-items: baseline; gap: 12px; padding: 3px 0; font-size: 13px; color: var(--soft); }
+  .tb li .lab { flex: 1; }
+  .tb li .mono { color: var(--faint); }
+  .tb li.running .mono { color: var(--live-text); } .tb li.failed .lab { color: var(--failed-text); } .tb li.failed .mono { color: var(--failed); }
+  .tb li.thought { color: var(--faint); padding: 2px 0 6px 12px; font-size: 12.5px; display: block; }
+
+  /* C: glyph as the marker. */
+  .tc .head { font-size: 13px; }
+  .tc .head .strip { display: inline-flex; gap: 4px; color: var(--faint); }
+  .tc .head .title { color: var(--muted); }
+  .tc.failed .head .title { color: var(--failed-text); }
+  .tc ul { margin-top: 6px; display: flex; flex-direction: column; gap: 1px; }
+  .tc li { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: 13px; color: var(--soft); }
+  .tc li > .g { color: var(--faint); }
+  .tc li .lab { flex: 1; }
+  .tc li .mono { color: var(--faint); opacity: 0; transition: opacity .15s; }
+  .tc li:hover .mono { opacity: 1; }
+  .tc li.running > .g { color: var(--live); animation: pulse 1.4s infinite; } .tc li.running .mono { opacity: 1; color: var(--live-text); }
+  .tc li.failed > .g, .tc li.failed .lab { color: var(--failed-text); } .tc li.failed .mono { opacity: 1; color: var(--failed); }
+  .tc li.thought { padding: 0 0 4px 24px; color: var(--faint); font-size: 12.5px; display: block; }
+
+  /* D: one ticker line while live; the list only on request. */
+  .td .head { font-size: 13px; color: var(--muted); }
+  .td .head .n { color: var(--faint); }
+  .td.failed .head { color: var(--failed-text); }
+  .td .tick { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .td .tick .pip { width: 6px; height: 6px; border-radius: 99px; background: var(--live); animation: pulse 1.4s infinite; flex: none; }
+  .td .tick .now { color: var(--text); }
+  .td ul { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; padding-left: 21px; }
+  .td li { display: flex; gap: 10px; font-size: 13px; color: var(--muted); min-height: 24px; align-items: center; }
+  .td li .lab { flex: 1; }
+  .td li .mono { color: var(--faint); }
+  .td li.failed { color: var(--failed-text); } .td li.failed .mono { color: var(--failed); }
+  .td li.thought { color: var(--faint); font-style: italic; display: block; }
+  .lnk { all: unset; cursor: pointer; color: var(--faint); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong); margin-top: 4px; }
+  .lnk:hover { color: var(--muted); }
+
+  .notes { margin-top: 36px; font-size: 13px; color: var(--muted); max-width: 80ch; }
+  .notes b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body class="dark">
+<div class="page">
+  <div class="top">
+    <h1>Minimal activity trail options</h1>
+    <p>One turn drawn four ways: working, finished (folded), finished and opened, and failed. Click any trail line to open or fold it. Hover a row in A and C to see its time.</p>
+    <button class="switch" id="theme">Switch to light</button>
+  </div>
+  <div id="root"></div>
+  <div class="notes">
+    <p><b>What all options drop:</b> the card around the trail (it already lives inside the agent's turn), the per-row chevron placeholders, and the mono counts line from the folded head. Expanding a run still shows its script and raw calls, unchanged.</p>
+    <p><b>Mixable:</b> D's single live line works with any of A, B or C as the opened list.</p>
+  </div>
+</div>
+<script>
+const P = {
+  memory: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  calc: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
+  write: '<path d="M12 20h9"/><path d="M16.4 3.6a1 1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.8a.5.5 0 0 1-.6-.6l.8-2.9a2 2 0 0 1 .5-.9z"/>',
+  right: '<path d="m9 18 6-6-6-6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+};
+const g = (k, cls = 'g') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+const chev = (open) => g(open ? 'down' : 'right', 'g chev');
+
+// One turn. `mode`: live | folded | open | failed.
+function steps(mode) {
+  const s = [
+    { label: 'Check what we discussed last week', icons: ['memory'], time: '0.8s' },
+    { thought: 'Two notes disagree on the launch date. Checking the release notes before trusting either.' },
+    { label: 'Find the latest release notes online', icons: ['web', 'memory'], time: '2.4s' },
+    { label: 'Work out how long until the launch', icons: ['calc'], time: '0.1s' },
+    { label: 'Look up open issues for the 0.9 milestone', icons: ['github'], time: '1.4s' },
+    { label: 'Draft the weekly summary', icons: ['write'], time: '0.6s' },
+  ];
+  if (mode === 'live') s[5] = { ...s[5], state: 'running', time: 'running…' };
+  if (mode === 'failed') { s[4] = { ...s[4], state: 'failed', time: '1.4s' }; s.pop(); }
+  return s;
+}
+const calls = (m) => steps(m).filter((x) => !x.thought);
+const title = (m) => m === 'live' ? 'Drafting the weekly summary' : m === 'failed' ? 'Failed after 4.7s' : 'Worked 5.3s';
+const used = ['memory', 'web', 'github'];
+
+const R = {
+  today(m, open) {
+    const head = `<button class="head" aria-expanded="${open}">${m === 'failed' ? '<i style="width:6px;height:6px;border-radius:99px;background:var(--failed)"></i>' : ''}
+      <span class="title" style="${m === 'failed' ? 'color:var(--failed-text)' : ''}">${title(m)}</span>${m === 'live' ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}
+      <span class="mono trunc">${m === 'failed' ? '4 python runs · 1 failed' : '5 python runs · 1 thought'}</span>${chev(open)}</button>`;
+    const list = open ? `<ul>${steps(m).map((x) => x.thought ? `<li class="thought">${x.thought}</li>` :
+      `<li class="${x.state || ''}"><span class="dot"><i></i></span><span class="lab trunc">${x.label}</span><span class="ic">${x.icons.map((k) => g(k)).join('')}</span><span class="mono">${x.time}</span></li>`).join('')}</ul>` : '';
+    return `<div class="t0">${head}${list}</div>`;
+  },
+  a(m, open) {
+    const n = calls(m).length;
+    const head = `<button class="head" aria-expanded="${open}"><span>${title(m)}</span>${m === 'live' ? '<span class="dots"><i></i><i></i><i></i></span>' : `<span class="n">· ${n} steps</span>`}${chev(open)}</button>`;
+    const list = open ? `<ul>${steps(m).map((x) => x.thought ? `<li class="thought">${x.thought}</li>` :
+      `<li class="${x.state || ''}"><span class="lab trunc">${x.label}</span><span class="meta">${x.icons.map((k) => g(k)).join('')}<span class="mono">${x.state === 'failed' ? 'failed' : x.time}</span></span></li>`).join('')}</ul>` : '';
+    return `<div class="ta ${m}">${head}${list}</div>`;
+  },
+  b(m, open) {
+    const head = `<button class="head" aria-expanded="${open}"><span class="title">${title(m)}</span>${m === 'live' ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}<span class="mono"></span>${chev(open)}</button>`;
+    const list = open ? `<ul>${steps(m).map((x) => x.thought ? `<li class="thought">${x.thought}</li>` :
+      `<li class="${x.state || ''}"><span class="lab trunc">${x.label}</span><span class="mono">${x.state === 'failed' ? 'failed' : x.time}</span></li>`).join('')}</ul>` : '';
+    return `<div class="tb ${m}">${head}${list}</div>`;
+  },
+  c(m, open) {
+    const head = `<button class="head" aria-expanded="${open}"><span class="strip">${used.map((k) => m === 'failed' && k === 'github' ? `<span style="color:var(--failed)">${g(k)}</span>` : g(k)).join('')}</span><span class="title">${title(m)}</span>${m === 'live' ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}${chev(open)}</button>`;
+    const list = open ? `<ul>${steps(m).map((x) => x.thought ? `<li class="thought">${x.thought}</li>` :
+      `<li class="${x.state || ''}">${g(x.icons[0])}<span class="lab trunc">${x.label}</span><span class="mono">${x.state === 'failed' ? 'failed' : x.time}</span></li>`).join('')}</ul>` : '';
+    return `<div class="tc ${m}">${head}${list}</div>`;
+  },
+  d(m, open, cell) {
+    const thoughts = cell.dataset.reasons === '1';
+    const n = calls(m).length;
+    const head = m === 'live'
+      ? `<button class="head tick" aria-expanded="${open}"><span class="pip"></span><span class="now">${title(m)}</span><span class="mono" style="color:var(--faint)">step ${n}</span>${chev(open)}</button>`
+      : `<button class="head" aria-expanded="${open}"><span>${title(m)}</span><span class="n">· ${n} steps</span>${chev(open)}</button>`;
+    const shown = steps(m).filter((x) => thoughts || !x.thought);
+    const list = open ? `<ul>${shown.map((x) => x.thought ? `<li class="thought">${x.thought}</li>` :
+      `<li class="${x.state || ''}"><span class="lab trunc">${x.label}</span><span class="mono">${x.state === 'failed' ? 'failed' : x.state === 'running' ? '' : x.time}</span></li>`).join('')}
+      <li><button class="lnk" data-reasons>${thoughts ? 'Hide reasoning' : 'Show reasoning (1)'}</button></li></ul>` : '';
+    return `<div class="td ${m}">${head}${list}</div>`;
+  },
+};
+
+const OPTIONS = [
+  ['today', 'Today', 'For reference: a card, a dotted spine, category icons and a time on every row, a mono counts line in the head.'],
+  ['a', 'A · Quiet line', 'No card. The head is one muted line, "Worked 5.3s · 5 steps". Opened, the steps hang off a single hairline in muted text; icons and times appear on hover, so only a running or failed step draws the eye.'],
+  ['b', 'B · Ledger', 'No card, no dots, no spine, no icons. A plain two-column list: what it did, how long it took. Reads like a receipt; the most scannable, the least decorated.'],
+  ['c', 'C · Glyph marker', 'The category icon becomes the row\'s marker in place of the dot, so the icons stay but the spine, dots and icon cluster go. Folded, the head keeps a small strip of what the turn touched. Times on hover.'],
+  ['d', 'D · Ticker', 'While working, the trail is one line that rewrites itself with the current step: no list grows under the agent. Finished, it folds to a muted line. Opened, a flat list with the reasoning tucked behind a link.'],
+];
+const MODES = [['live', 'working'], ['folded', 'finished'], ['open', 'finished, opened'], ['failed', 'failed, opened']];
+const REPLY = 'The 0.9 launch is 12 days out. Three issues are still open on the milestone; the summary is in your weekly notes.';
+
+function draw(cell) {
+  const { opt, mode } = cell.dataset;
+  const open = cell.dataset.open === '1';
+  cell.querySelector('.slot').innerHTML = R[opt](mode, open, cell);
+}
+document.getElementById('root').innerHTML = OPTIONS.map(([id, name, desc]) => `
+  <section class="opt"><header><h2>${name}</h2><p>${desc}</p></header>
+  <div class="grid">${MODES.map(([m, cap]) => `<div class="cell" data-opt="${id}" data-mode="${m}" data-open="${m === 'open' || m === 'failed' || (m === 'live' && id !== 'd') ? 1 : 0}">
+    <div class="cap">${cap}</div><div class="turn"><div class="slot"></div>${m === 'live' ? '' : `<div class="reply">${m === 'failed' ? 'I couldn\'t reach GitHub, so the open-issue count is missing. Everything else is in your weekly notes.' : REPLY}</div>`}</div></div>`).join('')}</div></section>`).join('');
+document.querySelectorAll('.cell').forEach(draw);
+document.addEventListener('click', (e) => {
+  const cell = e.target.closest('.cell'); if (!cell) return;
+  if (e.target.closest('[data-reasons]')) { cell.dataset.reasons = cell.dataset.reasons === '1' ? '0' : '1'; draw(cell); return; }
+  if (e.target.closest('button.head')) { cell.dataset.open = cell.dataset.open === '1' ? '0' : '1'; draw(cell); }
+});
+const t = document.getElementById('theme');
+t.onclick = () => { const dark = document.body.classList.toggle('dark'); document.body.classList.toggle('light', !dark); t.textContent = dark ? 'Switch to light' : 'Switch to dark'; };
+</script>
+</body>
+</html>

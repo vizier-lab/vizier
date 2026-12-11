@@ -1,4 +1,4 @@
-import { Banner, Button, TextLink } from '@vizier/design'
+import { AgentName, Banner, Button, TextLink } from '@vizier/design'
 import type { AgentHealth } from '../../api/endpoints/agents'
 import type { ConnectionState } from '../../api/socket'
 import { eta, setupProgress, type SetupSample } from '../../stores/agents'
@@ -8,6 +8,7 @@ import { relativeTime } from '../../lib/format'
 
 type Props = {
     agentName: string
+    agentId: string
     health?: AgentHealth
     setup?: SetupState
     samples?: SetupSample[]
@@ -27,7 +28,7 @@ function etaText(seconds: number | null): string | undefined {
 }
 
 /** Why the agent can't answer right now, or that the connection is down. */
-export function AgentStateBanner({ agentName, health, setup, samples, connection, reconnected, queued, onRetryNow, onReconnect, configHref }: Props) {
+export function AgentStateBanner({ agentName, agentId, health, setup, samples, connection, reconnected, queued, onRetryNow, onReconnect, configHref }: Props) {
     const openNotifications = useNotifications((s) => s.openPanel)
     const lines = []
 
@@ -40,7 +41,7 @@ export function AgentStateBanner({ agentName, health, setup, samples, connection
         lines.push(
             <p key="starting" className="flex flex-wrap items-center gap-6 type-small text-muted">
                 <span aria-hidden className="size-6 shrink-0 rounded-pill bg-live animate-dot-wave motion-reduce:animate-none" />
-                <span className="type-small text-fg">Starting {agentName}</span>
+                <span className="type-small text-fg">Starting <AgentName agentId={agentId}>{agentName}</AgentName></span>
                 <span aria-hidden>·</span>
                 <span className="min-w-0 truncate">{setup?.message ?? 'Building tools'}</span>
                 {pct != null && (
@@ -69,7 +70,12 @@ export function AgentStateBanner({ agentName, health, setup, samples, connection
             <Banner
                 key="failed"
                 tone="failed"
-                title={`${agentName} couldn't start${health.failures > 1 ? ` · ${health.failures} failures` : ''}${health.next_retry_at ? ` · retry ${relativeTime(health.next_retry_at)}` : ''}`}
+                title={
+                    <>
+                        <AgentName agentId={agentId}>{agentName}</AgentName>
+                        {` couldn't start${health.failures > 1 ? ` · ${health.failures} failures` : ''}${health.next_retry_at ? ` · retry ${relativeTime(health.next_retry_at)}` : ''}`}
+                    </>
+                }
                 message={health.last_error}
                 actions={
                     <>

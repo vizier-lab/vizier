@@ -1,4 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
+import { SigilProfilesProvider } from "../../lib/SigilProfiles";
+import { AgentName } from "../AgentName/AgentName";
 import { CallGlyphIcon } from "../CallIcons/CallIcons";
 import { TrailHead } from "./TrailHead";
 
@@ -24,6 +27,17 @@ export const Live: Story = {
         <CallGlyphIcon glyph={{ brand: "github" }} size={13} className="text-live-text" />
       </>
     ),
+  },
+};
+
+/** The spinner takes the agent's color, as its name does; a plain agent keeps the live color. */
+export const LiveInAgentColor: Story = {
+  args: { agentId: "ledger", agentName: <AgentName agentId="ledger">Ledger</AgentName> },
+  decorators: [(Story) => <SigilProfilesProvider profiles={{ ledger: { color: "blue" } }}>{Story()}</SigilProfilesProvider>],
+  play: async ({ canvasElement }) => {
+    const spinner = canvasElement.querySelector<HTMLElement>("span[aria-hidden][style]");
+    const name = within(canvasElement).getByText("Ledger");
+    expect(spinner && getComputedStyle(spinner).color).toBe(getComputedStyle(name).color);
   },
 };
 

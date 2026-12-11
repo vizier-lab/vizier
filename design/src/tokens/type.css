@@ -232,4 +232,6 @@
   --vz-shadow-lift: 0 8px 24px -6px rgb(0 0 0 / 0.45);
   /* Elevation/tuck: a back panel's foot, shaded where it goes behind the composer */
   --vz-shadow-tuck: inset 0 -16px 16px -16px rgb(0 0 0 / 0.3);
+  /* Elevation/chip: a small pill that sits on the page above the composer */
+  --vz-shadow-chip: 0 2px 6px -1px rgb(0 0 0 / 0.3);
 }
