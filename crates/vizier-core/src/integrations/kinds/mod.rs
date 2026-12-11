@@ -7,6 +7,8 @@ pub mod http;
 pub mod mcp;
 #[cfg(feature = "addon-documents")]
 pub mod office;
+#[cfg(feature = "addon-searxng")]
+pub mod searxng;
 pub mod shell;
 #[cfg(feature = "channel-telegram")]
 pub mod telegram;

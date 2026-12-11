@@ -3546,6 +3546,64 @@ async fn a_chat_sharees_turn_writes_memory_but_the_sharee_cannot_read_it() {
     runtime.shutdown().await.unwrap();
 }
 
+/// A SearXNG instance's JSON answer, for the addon test when no real instance is named.
+#[cfg(feature = "addon-searxng")]
+async fn mock_searxng() -> String {
+    let body = serde_json::json!({
+        "query": "rust",
+        "results": [{"title": "Rust", "url": "https://www.rust-lang.org/", "content": "A language", "engines": ["mock"]}],
+        "answers": [], "corrections": [], "infoboxes": [], "suggestions": [], "unresponsive_engines": []
+    })
+    .to_string();
+    let app = axum::Router::new().route("/search", axum::routing::get(move || async move { body }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    url
+}
+
+/// The SearXNG addon, added as a person adds it on the Addons page, gives the agent both
+/// search tools. Set `SEARXNG_URL` to run it against a real instance instead of a mock.
+#[cfg(feature = "addon-searxng")]
+#[tokio::test(flavor = "multi_thread")]
+async fn the_searxng_addon_searches_from_a_script() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let url = match std::env::var("SEARXNG_URL") {
+        Ok(url) => url,
+        Err(_) => mock_searxng().await,
+    };
+    vizier_core::integrations::service::seed_with_settings(
+        runtime.deps(),
+        "plug",
+        None,
+        "searxng",
+        "SearXNG",
+        serde_json::json!({"url": url, "safesearch": "moderate"}),
+    )
+    .await
+    .unwrap();
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let session = web_session("searxng");
+
+    let code = "w = searxng_search_web(query='rust programming language')
+n = searxng_search_news(query='technology', time_range='week')
+['web', len(w['results']) > 0, w['results'][0]['url'], 'news', 'results' in n]";
+    // The agent picks up the new addon for a later turn, once it hears of the change.
+    let mut reply = String::new();
+    for _ in 0..20 {
+        reply = chat(runtime.transport(), &session, &run_python(code, false, None)).await;
+        if !reply.contains("name 'searxng_search_web' is not defined") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    eprintln!("searxng reply: {reply}");
+    assert!(reply.contains(r#""result":["web",true,"http"#), "{reply}");
+    assert!(reply.contains(r#""news",true]"#), "{reply}");
+
+    runtime.shutdown().await.unwrap();
+}
+
 // ---- Spec 077: agent profile -----------------------------------------------------------------
 
 /// A face change is saved to storage and shown by the next read without touching the agent: the

@@ -25,7 +25,7 @@ include = [
 
 [package.metadata.docs.rs]
 # The groups that need no native toolchain or network at build time.
-features = ["channel-discord", "channel-telegram", "channel-whatsapp", "addon-documents", "utoipa"]
+features = ["channel-discord", "channel-telegram", "channel-whatsapp", "addon-documents", "addon-searxng", "utoipa"]
 
 [features]
 # The engine builds and runs an agent turn with none of these (specs/037-core-extraction R9).
@@ -36,11 +36,13 @@ channel-whatsapp = ["dep:whatsapp-rust", "dep:wacore"]
 provider-media = ["dep:whisper-rs", "dep:any-tts", "dep:symphonia", "dep:symphonia-adapter-opus-rs", "dep:hound"]
 addon-docker = ["dep:bollard", "dep:indicatif"]
 addon-documents = ["dep:pdf-extract", "dep:docx-rs", "dep:calamine", "dep:rust_xlsxwriter", "dep:ironcalc", "dep:pdf-agent"]
+# The SearXNG addon. It needs no dependency of its own: the flag only lets a lean build leave it out.
+addon-searxng = []
 utoipa = ["dep:utoipa"]
 telemetry = ["dep:opentelemetry", "dep:tracing-opentelemetry"]
 # Agent apps (specs/072-agent-apps). They run only when the host also sets `RuntimeOptions.apps`.
 subapp = ["rusqlite/hooks", "rusqlite/limits"]
-full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "utoipa", "telemetry", "subapp"]
+full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "addon-searxng", "utoipa", "telemetry", "subapp"]
 
 [dependencies]
 vizier-derive.workspace = true

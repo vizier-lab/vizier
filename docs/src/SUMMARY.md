@@ -47,6 +47,7 @@
 - [Triggers](./configuration/triggers.md)
 - [Artifacts](./configuration/artifacts.md)
 - [Office Addon](./configuration/office-addon.md)
+- [SearXNG Addon](./configuration/searxng-addon.md)
 - [Consultations](./configuration/consultations.md)
 - [Questions and Sensitive Input](./configuration/questions.md)
 - [Sharing Conversations](./configuration/sharing.md)
