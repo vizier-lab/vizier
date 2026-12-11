@@ -63,7 +63,7 @@ POST /api/v1/auth/login
 | `PUT` / `DELETE` | `/auth/roles/{role_id}` | `roles:manage` | same |
 | `GET` | `/auth/roles/available-permissions` | `roles:manage` | All permission strings |
 
-Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all`, `agents:manage_all`, `agents:create`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
+Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all`, `agents:manage_all`, `agents:create`, `metavizier`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
 
 ## Agents
 

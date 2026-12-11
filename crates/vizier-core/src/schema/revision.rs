@@ -145,6 +145,8 @@ impl RevisionOrigin {
             AuthMethod::Jwt => RevisionTrigger::WebUi,
             AuthMethod::ApiKey { .. } => RevisionTrigger::Api,
             AuthMethod::Desktop => RevisionTrigger::WebUi,
+            // Asked for in a conversation, which is where the agent's own edits are said to come from.
+            AuthMethod::OnBehalf { .. } => RevisionTrigger::Conversation,
         };
         Self {
             actor: RevisionActor::User {

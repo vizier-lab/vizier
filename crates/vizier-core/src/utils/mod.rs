@@ -129,6 +129,8 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "brave_search_web" | "searxng_search_web" => "🌐 Searching web:".to_string(),
         "brave_search_news" | "searxng_search_news" => "📰 Finding news:".to_string(),
         "shell_exec" => "🖥️ Running shell:".to_string(),
+        "metavizier_create_agent" => "🤖 Creating agent:".to_string(),
+        "metavizier_list_options" => "🤖 Listing agent options:".to_string(),
         "tts_generate" => "🔊 Generating speech:".to_string(),
         "stt_transcribe" => "🎤 Transcribing:".to_string(),
         "image_generate" => "🎨 Generating image:".to_string(),
@@ -235,6 +237,8 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "read_document_file" | "send_session_file" => {
             format!("'{}'", args["filename"].as_str().unwrap_or("?"))
         }
+        "metavizier_create_agent" => format!("'{}'", args["name"].as_str().unwrap_or("?")),
+        "metavizier_list_options" => format!("'{}'", args["what"].as_str().unwrap_or("?")),
         "delete_artifact" => format!("'{}'", args["name"].as_str().unwrap_or("?")),
         "send_attachment" => {
             format!("'{}'", args["artifact"].as_str().unwrap_or("?"))

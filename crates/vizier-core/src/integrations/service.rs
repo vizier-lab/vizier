@@ -30,6 +30,9 @@ use crate::{
 #[derive(Debug, Clone)]
 pub enum Actor<'a> {
     Person(Caller<'a>),
+    /// An agent doing what this person asked of it, with their access. It is held to the rules
+    /// for agents as well as to the person's.
+    OnBehalf(Caller<'a>),
     /// An agent changing its own integrations, from `session`, with the families it was
     /// granted read at the time of the call.
     Agent {
@@ -42,7 +45,7 @@ pub enum Actor<'a> {
 impl Actor<'_> {
     pub fn requester(&self) -> Requester {
         match self {
-            Self::Person(caller) => Requester::User(caller.user_id.to_string()),
+            Self::Person(caller) | Self::OnBehalf(caller) => Requester::User(caller.user_id.to_string()),
             Self::Agent { agent_id, .. } => Requester::Agent(agent_id.to_string()),
         }
     }
@@ -126,6 +129,40 @@ fn not_enabled(family: IntegrationFamily) -> ServiceError {
     ))
 }
 
+/// Whether `actor` may do `change` to an integration of this kind. The kind's own rules, on top
+/// of who may manage the agent's integrations: the one place every path to them goes through.
+fn check_kind(actor: &Actor<'_>, kind: &dyn IntegrationKind, change: KindChange) -> ServiceResult<()> {
+    // Less of a capability is never refused to a person, nor to an agent giving up its own.
+    if change == KindChange::Reduce && !matches!(actor, Actor::OnBehalf(_)) {
+        return Ok(());
+    }
+    if !kind.agents_may_install() && !matches!(actor, Actor::Person(_)) {
+        return Err(ServiceError::Forbidden(format!(
+            "only a person can add or change {}, from the agent's Addons page",
+            kind.listing().name
+        )));
+    }
+    if change == KindChange::Reduce {
+        return Ok(());
+    }
+    match (actor, kind.required_permission()) {
+        (Actor::Person(caller) | Actor::OnBehalf(caller), Some(permission))
+            if !caller.is_system && !caller.has(permission) =>
+        {
+            Err(ServiceError::Forbidden(format!("Your role doesn't include {permission}")))
+        }
+        _ => Ok(()),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum KindChange {
+    /// Adding it, turning it on, or changing it in any way.
+    Extend,
+    /// Only turning it off, or removing it.
+    Reduce,
+}
+
 /// The integration, if `actor` may change it. What the actor may not even see is `NotFound`.
 async fn editable(
     deps: &VizierDependencies,
@@ -140,7 +177,7 @@ async fn editable(
         .map_err(ServiceError::Storage)?
         .ok_or(ServiceError::NotFound)?;
     match actor {
-        Actor::Person(caller) => {
+        Actor::Person(caller) | Actor::OnBehalf(caller) => {
             let agents = deps.storage.list_agents().await.unwrap_or_default().into_iter().collect();
             let access = access::integration_access(*caller, &integration, &agents, can_view);
             if !access.see {
@@ -186,7 +223,7 @@ pub async fn create(
         .get(&new.kind)
         .ok_or_else(|| ServiceError::Invalid(format!("unknown kind '{}'", new.kind)))?;
     match actor {
-        Actor::Person(caller) => {
+        Actor::Person(caller) | Actor::OnBehalf(caller) => {
             if !access::can_manage_on_agent(*caller, agent) {
                 return Err(ServiceError::Forbidden(
                     "you may not add integrations to this agent".into(),
@@ -202,6 +239,7 @@ pub async fn create(
             }
         }
     }
+    check_kind(actor, kind.as_ref(), KindChange::Extend)?;
     persist_new(deps, &actor.requester(), actor.draft(EventAction::Created), agent_id, kind.as_ref(), new).await
 }
 
@@ -349,6 +387,10 @@ pub async fn update(
     if let Some(enabled) = patch.enabled {
         integration.enabled = enabled;
     }
+    let only_off = !integration.enabled
+        && before.name == integration.name
+        && before.settings == integration.settings;
+    check_kind(actor, kind.as_ref(), if only_off { KindChange::Reduce } else { KindChange::Extend })?;
     kind.validate(&integration.name, &integration.settings).map_err(ServiceError::Invalid)?;
     integration.updated_at = crate::time::now();
 
@@ -409,6 +451,10 @@ pub async fn delete(
     {
         return Err(ServiceError::NotFound);
     }
+    // A kind this build doesn't know has no rules of its own, and can still be removed.
+    if let Some(kind) = deps.integration_kinds.get(&integration.kind) {
+        check_kind(actor, kind.as_ref(), KindChange::Reduce)?;
+    }
     let (action, affected) = match from_agent {
         Some(agent_id) if integration.agents.len() > 1 => (
             EventAction::Unlinked,
@@ -446,15 +492,21 @@ pub async fn delete(
     Ok(affected)
 }
 
-/// Switch self-management on or off for some families of `agent_id` (FR-001–FR-006). Only
-/// someone who manages that agent's integrations may; nothing restarts.
+/// Switch self-management on or off for some families of `agent_id`. Only someone who manages
+/// that agent's integrations may, and only themselves: an agent never decides what an agent may
+/// manage. Nothing restarts.
 pub async fn set_grants(
     deps: &VizierDependencies,
-    caller: Caller<'_>,
+    actor: &Actor<'_>,
     agent_id: &str,
     agent: &AgentConfig,
     changes: &[(IntegrationFamily, bool)],
 ) -> ServiceResult<()> {
+    let Actor::Person(caller) = actor else {
+        return Err(ServiceError::Forbidden(
+            "only a person can change what an agent may manage, from the agent's Addons page".into(),
+        ));
+    };
     if let Err(denied) = caller.may(agent, crate::access::AgentAction::Integrations) {
         return Err(ServiceError::Forbidden(crate::service::ServiceError::from(denied).message().to_string()));
     }
@@ -486,14 +538,14 @@ pub async fn set_grants(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use std::sync::Arc;
 
-    use super::{changed_keys, seed_default};
+    use serde_json::{Value, json};
+
+    use super::*;
     use crate::{
         config::VizierConfig,
-        dependencies::VizierDependencies,
-        schema::{EventAction, Requester},
-        storage::{agent::AgentStorage, integration::IntegrationStorage},
+        integrations::kind::{AgentToolContext, Contribution, KindListing},
         tests_support::agent_config,
     };
 
@@ -552,9 +604,6 @@ mod tests {
     #[cfg(feature = "addon-documents")]
     #[tokio::test]
     async fn turning_the_addon_off_and_on_publishes_without_touching_the_agent() {
-        use super::{Actor, IntegrationPatch, update};
-        use crate::access::Caller;
-
         let (deps, _dir) = deps().await;
         deps.storage.create_agent("e", &agent_config("e")).await.unwrap();
         // Subscribed before the seed, so its announcement is read here rather than mistaken
@@ -611,5 +660,147 @@ mod tests {
         let new = json!({"transport": "http", "uri": "b", "args": []});
         assert_eq!(changed_keys(&old, &new), ["args", "env", "uri"]);
         assert!(changed_keys(&old, &old).is_empty());
+    }
+
+    /// A kind people keep to themselves, with a permission of its own.
+    struct KeptKind;
+
+    impl IntegrationKind for KeptKind {
+        fn id(&self) -> &'static str {
+            "kept"
+        }
+        fn family(&self) -> IntegrationFamily {
+            IntegrationFamily::Addon
+        }
+        fn listing(&self) -> KindListing {
+            KindListing { name: "Kept", description: "", icon: "", fields: vec![] }
+        }
+        fn required_permission(&self) -> Option<&'static str> {
+            Some("kept:use")
+        }
+        fn agents_may_install(&self) -> bool {
+            false
+        }
+        fn validate(&self, _: &str, _: &Value) -> Result<(), String> {
+            Ok(())
+        }
+        fn contribute(&self, _: &Integration, _: &AgentToolContext) -> Contribution {
+            Contribution::default()
+        }
+    }
+
+    /// Agent `a`, owned by `ana`, in an install that knows the kept kind.
+    async fn with_kept_kind() -> (VizierDependencies, tempfile::TempDir, AgentConfig) {
+        let (mut deps, dir) = deps().await;
+        deps.integration_kinds =
+            Arc::new(crate::integrations::IntegrationKinds::builtin().with(vec![Arc::new(KeptKind)]));
+        let mut config = agent_config("a");
+        config.owner_id = Some("ana".into());
+        deps.storage.create_agent("a", &config).await.unwrap();
+        (deps, dir, config)
+    }
+
+    fn permissions(more: &[&str]) -> Vec<String> {
+        more.iter().chain(&[crate::access::perm::INTEGRATIONS]).map(|p| p.to_string()).collect()
+    }
+
+    fn ana(permissions: &[String]) -> Caller<'_> {
+        Caller { user_id: "ana", is_system: false, permissions }
+    }
+
+    fn itself() -> Actor<'static> {
+        Actor::Agent { agent_id: "a", session: None, granted: vec![IntegrationFamily::Addon] }
+    }
+
+    fn a_new(kind: &str) -> NewIntegration {
+        NewIntegration { kind: kind.into(), name: kind.into(), settings: json!({}), enabled: true }
+    }
+
+    fn turned(enabled: bool) -> IntegrationPatch {
+        IntegrationPatch { enabled: Some(enabled), ..Default::default() }
+    }
+
+    fn refusal<T>(result: ServiceResult<T>) -> String {
+        match result {
+            Err(ServiceError::Forbidden(message)) => message,
+            Err(other) => panic!("refused another way: {other:?}"),
+            Ok(_) => panic!("not refused"),
+        }
+    }
+
+    const PERSON_ONLY: &str = "only a person can add or change Kept, from the agent's Addons page";
+
+    #[tokio::test]
+    async fn a_person_needs_the_kinds_permission_to_add_enable_or_change_it() {
+        let (deps, _dir, config) = with_kept_kind().await;
+        let (with, without) = (permissions(&["kept:use"]), permissions(&[]));
+        let (allowed, lacking) = (Actor::Person(ana(&with)), Actor::Person(ana(&without)));
+        let see = |_: &AgentConfig| true;
+
+        assert_eq!(refusal(create(&deps, &lacking, "a", &config, a_new("kept")).await), "Your role doesn't include kept:use");
+        let kept = create(&deps, &allowed, "a", &config, a_new("kept")).await.unwrap();
+
+        // Turning it off is always allowed, whoever can manage the agent's integrations.
+        let renamed = IntegrationPatch { name: Some("other".into()), enabled: Some(false), ..Default::default() };
+        refusal(update(&deps, &lacking, &kept.id, renamed, &see).await);
+        update(&deps, &lacking, &kept.id, turned(false), &see).await.unwrap();
+        refusal(update(&deps, &lacking, &kept.id, turned(true), &see).await);
+        update(&deps, &allowed, &kept.id, turned(true), &see).await.unwrap();
+        delete(&deps, &lacking, &kept.id, None, &see).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_agent_never_gains_a_kind_kept_for_people_but_may_give_up_its_own() {
+        let (deps, _dir, config) = with_kept_kind().await;
+        let with = permissions(&["kept:use"]);
+        let person = Actor::Person(ana(&with));
+        let see = |_: &AgentConfig| true;
+
+        assert_eq!(refusal(create(&deps, &itself(), "a", &config, a_new("kept")).await), PERSON_ONLY);
+        let kept = create(&deps, &person, "a", &config, a_new("kept")).await.unwrap();
+        let renamed = IntegrationPatch { name: Some("other".into()), ..Default::default() };
+        assert_eq!(refusal(update(&deps, &itself(), &kept.id, renamed, &see).await), PERSON_ONLY);
+        update(&deps, &itself(), &kept.id, turned(false), &see).await.unwrap();
+        assert_eq!(refusal(update(&deps, &itself(), &kept.id, turned(true), &see).await), PERSON_ONLY);
+        delete(&deps, &itself(), &kept.id, None, &see).await.unwrap();
+    }
+
+    /// Asking an agent to do it is refused even for someone who could do it by hand.
+    #[tokio::test]
+    async fn acting_for_a_person_never_touches_a_kind_kept_for_people() {
+        let (deps, _dir, config) = with_kept_kind().await;
+        let with = permissions(&["kept:use"]);
+        let (person, agent) = (Actor::Person(ana(&with)), Actor::OnBehalf(ana(&with)));
+        let root = Actor::OnBehalf(Caller { user_id: "root", is_system: true, permissions: &[] });
+        let see = |_: &AgentConfig| true;
+
+        for actor in [&agent, &root] {
+            assert_eq!(refusal(create(&deps, actor, "a", &config, a_new("kept")).await), PERSON_ONLY);
+        }
+        let kept = create(&deps, &person, "a", &config, a_new("kept")).await.unwrap();
+        for actor in [&agent, &root] {
+            assert_eq!(refusal(update(&deps, actor, &kept.id, turned(false), &see).await), PERSON_ONLY);
+            assert_eq!(refusal(delete(&deps, actor, &kept.id, None, &see).await), PERSON_ONLY);
+            refusal(set_grants(&deps, actor, "a", &config, &[(IntegrationFamily::Addon, true)]).await);
+        }
+        assert!(deps.storage.list_grants("a").await.unwrap().is_empty());
+        set_grants(&deps, &person, "a", &config, &[(IntegrationFamily::Addon, true)]).await.unwrap();
+        assert_eq!(deps.storage.list_grants("a").await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn shell_needs_its_permission_whoever_asks_for_it() {
+        let (deps, _dir, config) = with_kept_kind().await;
+        let (with, without) = (permissions(&["agents:shell"]), permissions(&[]));
+        let see = |_: &AgentConfig| true;
+
+        for lacking in [Actor::Person(ana(&without)), Actor::OnBehalf(ana(&without))] {
+            assert_eq!(refusal(create(&deps, &lacking, "a", &config, a_new("shell")).await), "Your role doesn't include agents:shell");
+        }
+        let shell = create(&deps, &Actor::OnBehalf(ana(&with)), "a", &config, a_new("shell")).await.unwrap();
+        for lacking in [Actor::Person(ana(&without)), Actor::OnBehalf(ana(&without))] {
+            update(&deps, &lacking, &shell.id, turned(false), &see).await.unwrap();
+            refusal(update(&deps, &lacking, &shell.id, turned(true), &see).await);
+        }
     }
 }

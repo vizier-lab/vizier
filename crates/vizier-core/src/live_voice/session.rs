@@ -22,8 +22,8 @@ use crate::live_voice::segmenter;
 use crate::live_voice::utterance::Utterance;
 use crate::schema::agent::LiveVoiceSettings;
 use crate::schema::{
-    VizierAttachment, VizierAttachmentContent, VizierRequest, VizierRequestContent, VizierResponse,
-    VizierResponseContent, VizierSession,
+    RequestSender, VizierAttachment, VizierAttachmentContent, VizierRequest, VizierRequestContent,
+    VizierResponse, VizierResponseContent, VizierSession,
 };
 use crate::transport::{SessionEvent, SessionFrame, VizierTransport};
 
@@ -44,6 +44,8 @@ pub struct LiveVoiceSession {
     pub session: VizierSession,
     /// Who may end it; everybody else is told it is active.
     pub owner: String,
+    /// Who the spoken messages are from.
+    sender: Mutex<Option<RequestSender>>,
     /// The agent's own language, so recognition is asked in the language it is configured for.
     /// Replaced with the engines when the agent's speech settings change.
     language: Mutex<Option<String>>,
@@ -96,6 +98,7 @@ impl LiveVoiceSession {
         Arc::new(Self {
             session,
             owner,
+            sender: Mutex::new(None),
             language: Mutex::new(language),
             settings,
             state: Mutex::new(SessionState::Connecting),
@@ -155,6 +158,11 @@ impl LiveVoiceSession {
     /// session never holds one the server cannot carry.
     pub fn set_description(&self, description: crate::live_voice::frame::AudioDescription) {
         *self.description.lock() = description;
+    }
+
+    /// Record who is speaking. Until then the messages name nobody.
+    pub fn set_sender(&self, sender: RequestSender) {
+        *self.sender.lock() = Some(sender);
     }
 
     /// Record which key opened this session, if one did.
@@ -686,6 +694,7 @@ impl LiveVoiceSession {
         let request = VizierRequest {
             timestamp: sent_at.unwrap_or_else(crate::time::now),
             user: self.owner.clone(),
+            sender: self.sender.lock().clone(),
             content: match audio {
                 Some(audio) => VizierRequestContent::AudioChat(audio, Some(transcript)),
                 None => VizierRequestContent::Chat(transcript),
@@ -1495,6 +1504,7 @@ mod key_tests {
         let registry = LiveVoiceSessions::default();
         let session = session_on_transport("topic-a", transport.clone());
         session.set_key_origin(origin("key-a", Some(crate::time::now())));
+        session.set_sender(RequestSender { user_id: "u1".into(), limited: true });
         let key = session.session.clone();
         registry.start(key.clone(), || session.clone());
 
@@ -1509,6 +1519,11 @@ mod key_tests {
             request_kind(&submitted.request.content),
             "chat:hello",
             "the request in flight is the one the test is about to cancel"
+        );
+        assert_eq!(
+            submitted.request.sender,
+            Some(RequestSender { user_id: "u1".into(), limited: true }),
+            "what is spoken is from whoever opened the call, with their key's limits"
         );
         assert!(
             session.busy.load(Ordering::SeqCst),

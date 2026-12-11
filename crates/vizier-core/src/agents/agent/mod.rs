@@ -304,6 +304,7 @@ impl VizierAgent {
             client: None,
             questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
             interactive: false,
+            asker: Default::default(),
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
             detached: false,
@@ -399,6 +400,7 @@ impl VizierAgent {
             client: None,
             questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
             interactive: false,
+            asker: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             // Marks the check, and drops every turn-ending tool: a check has no turn to end.
@@ -937,6 +939,7 @@ impl VizierAgent {
             client: None,
             questions: crate::questions::QuestionsHandle::new(self.deps.questions.clone()),
             interactive: crate::agents::tools::is_interactive_turn(&req.content, &session),
+            asker: crate::agents::asker::Asker::from_request(&req),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: app.clone(),
@@ -954,6 +957,14 @@ impl VizierAgent {
                 ..Default::default()
             },
         };
+        // A resumed turn already read these, so they count as they did the first time.
+        for step in resume_steps.iter().flatten() {
+            if let SessionHistoryContent::Request(read) = &step.content
+                && read.mid_turn
+            {
+                ctx.asker.read_mid_turn(read);
+            }
+        }
         // What the gateway checks a person's custom tool edit against, kept fresh
         // off the turn's path.
         {
@@ -1356,6 +1367,7 @@ impl VizierAgent {
         &self,
         inbox: &crate::agents::steer::SteerInbox,
         session: &VizierSession,
+        asker: &crate::agents::asker::Asker,
     ) -> Vec<Part> {
         let taken = inbox.take();
         if taken.is_empty() {
@@ -1395,6 +1407,7 @@ impl VizierAgent {
             taken.into_iter().map(Some).collect();
         for steered in saved {
             let (request, text, names) = &prepared[steered.index];
+            asker.read_mid_turn(request);
             self.label_attachments(session, names, &request.user, Some(&steered.history_uid))
                 .await;
             self.transport
@@ -1828,7 +1841,7 @@ impl VizierAgent {
                 arrived.push(Part::Text(text));
             }
             if let Some(inbox) = steer {
-                arrived.extend(self.read_steered(inbox, &ctx.session).await);
+                arrived.extend(self.read_steered(inbox, &ctx.session, &ctx.asker).await);
             }
             let delivery = (!arrived.is_empty()).then_some(Message::User(arrived));
 
@@ -2249,6 +2262,7 @@ impl VizierAgent {
             client: None,
             questions: crate::questions::QuestionsHandle::new(deps.questions.clone()),
             interactive: false,
+            asker: Default::default(),
             session,
             pending_attachments: Arc::new(Mutex::new(vec![])),
             hooks: hooks.clone(),
@@ -2793,6 +2807,7 @@ fn tool_context(agent_id: &AgentId, deps: &VizierDependencies) -> AgentToolConte
         storage: deps.storage.clone(),
         health: deps.integration_health.clone(),
         file_manager: deps.file_manager.clone(),
+        deps: deps.clone(),
     }
 }
 

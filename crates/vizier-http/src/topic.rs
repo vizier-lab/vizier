@@ -35,9 +35,10 @@ use crate::{
 /// the server's clock on receipt, on every channel: a client's own value would misorder history and
 /// move the cutoff it is compared with. The field stays required
 /// on input so existing clients keep working. So does `user`: the agent is told that name and history
-/// keeps it, so it is always `sender`, the signed-in person.
-fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest, sender: &str) {
-    request.user = sender.to_string();
+/// keeps it, so it is always the signed-in person's.
+fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest, principal: &Principal) {
+    request.user = principal.username.clone();
+    request.sender = Some(principal.as_sender());
     request.background_depth = 0;
     request.timestamp = vizier_core::time::now();
     // Only a running turn's round boundary marks a message as read mid-turn.
@@ -512,6 +513,7 @@ impl TopicConnection {
                 session.set_engines(engines);
                 session.set_storage(self.storage.clone());
                 session.set_description(description);
+                session.set_sender(self.principal.as_sender());
                 // T110: remember which key opened this call, so revoking or lapsing it can end the
                 // call later. `None` for a person signed in through the WebUI or the desktop app.
                 session.set_key_origin(match &self.principal.method {
@@ -846,7 +848,7 @@ impl TopicConnection {
                             let mut request = request.clone();
                             // A person's message starts a fresh chain; the depth is never
                             // the client's to set.
-                            stamp_on_receipt(&mut request, &self.principal.username);
+                            stamp_on_receipt(&mut request, &self.principal);
                             let Some(channel_id) = self.session.1.web_channel_id() else {
                                 if request.model_override.is_some() {
                                     refuse(client_error(
@@ -1379,9 +1381,13 @@ mod tests {
         request.verified = Some(true);
 
         let before = vizier_core::time::now();
-        stamp_on_receipt(&mut request, "olive");
+        request.sender = Some(vizier_core::schema::RequestSender { user_id: "mallory".into(), limited: false });
+        let scoped = who(vizier_core::auth::AuthMethod::ApiKey { scoped: true, key_id: None, expires_at: None });
+        stamp_on_receipt(&mut request, &scoped);
 
         assert_eq!(request.user, "olive", "the signed-in person, not the client's word");
+        let sender = request.sender.clone().expect("the signed-in person");
+        assert_eq!((sender.user_id.as_str(), sender.limited), ("olive", true), "a scoped key is limited");
         assert!(request.timestamp >= before, "stamped with the server's time, not 2001");
         assert_eq!(request.background_depth, 0);
         assert!(
@@ -1620,6 +1626,7 @@ mod tests {
             .handle_inbound(serde_json::json!({
                 "timestamp": "2026-12-11T10:00:00Z",
                 "user": "mallory",
+                "sender": { "user_id": "mallory" },
                 "content": { "chat": "hello" },
                 "metadata": {}
             }))
@@ -1640,6 +1647,8 @@ mod tests {
             let request = received_from(who(method), topic).await;
 
             assert_eq!(request.user, "olive");
+            let sender = request.sender.clone().expect("the signed-in person");
+            assert_eq!((sender.user_id.as_str(), sender.limited), ("olive", false));
             let told = request.to_prompt().unwrap();
             assert!(told.contains("sender: olive") && !told.contains("mallory"), "{told}");
         }

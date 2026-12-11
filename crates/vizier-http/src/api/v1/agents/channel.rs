@@ -909,6 +909,7 @@ pub(crate) fn answer_turn(received: &mut VizierRequest, prepared: VizierRequest)
     VizierRequest {
         client: received.client.take(),
         client_context: std::mem::take(&mut received.client_context),
+        sender: received.sender.take(),
         ..prepared
     }
 }
@@ -1119,6 +1120,21 @@ mod question_answer_client_tests {
         let mut request = answer(Vec::new());
         bind_client_tools(&mut request, &connection, &ClientConnections::new()).unwrap();
         assert!(request.client.is_none());
+    }
+}
+
+#[cfg(test)]
+mod question_answer_sender_tests {
+    use super::*;
+    use vizier_core::schema::RequestSender;
+
+    /// The turn an answer starts acts for whoever answered, not for whoever was asked.
+    #[test]
+    fn the_turn_an_answer_starts_carries_the_answerer() {
+        let sender = |id: &str| Some(RequestSender { user_id: id.into(), limited: false });
+        let mut received = VizierRequest { sender: sender("answerer"), ..Default::default() };
+        let prepared = VizierRequest { sender: sender("asked"), ..Default::default() };
+        assert_eq!(answer_turn(&mut received, prepared).sender, sender("answerer"));
     }
 }
 

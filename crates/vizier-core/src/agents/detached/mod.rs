@@ -337,6 +337,8 @@ fn detached_context(ctx: &ToolContext, script: &DetachedScript) -> ToolContext {
     let mut task = ctx.clone();
     task.background_depth = ctx.background_depth.saturating_add(1);
     task.interactive = false;
+    // Nobody is there to ask it anything, and the turn's person may have moved on.
+    task.asker = Default::default();
     task.client = None;
     task.detached = true;
     task.parent_detached_id = Some(script.id.clone());

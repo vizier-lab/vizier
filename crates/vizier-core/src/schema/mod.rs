@@ -1,4 +1,5 @@
 pub mod agent;
+pub mod agent_change;
 pub mod artifact;
 mod commands;
 pub mod detached;
@@ -78,7 +79,7 @@ pub use request::{
     AppOrigin,
     AppScheduledAsk,
     AttachmentResolver, ClientEvent, ModelOverride, NoopAttachmentResolver, PlatformMessageId,
-    ReactionAction, ReactionEntry, SideChat, SideChatTurn, VizierAttachment,
+    ReactionAction, ReactionEntry, RequestSender, SideChat, SideChatTurn, VizierAttachment,
     VizierAttachmentContent, VizierRequest, VizierRequestContent, attachments_note,
 };
 pub use response::{ErrorKind, VizierResponse, VizierResponseContent, VizierResponseStats};

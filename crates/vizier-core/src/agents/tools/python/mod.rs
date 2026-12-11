@@ -361,6 +361,7 @@ mod tests {
             client: None,
             questions: QuestionsHandle::new(questions.clone()),
             interactive: true,
+            asker: Default::default(),
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
             app: None,

@@ -1329,6 +1329,7 @@ pub async fn chat(
         client: None,
         timestamp: crate::time::now(),
         user: who.username.clone(),
+        sender: Some(who.as_sender()),
         content: VizierRequestContent::Chat(body.content),
         model_override: body.model_override.map(|choice| ModelOverride {
             provider: choice.provider,

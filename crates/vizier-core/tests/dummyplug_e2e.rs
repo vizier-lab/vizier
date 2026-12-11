@@ -19,7 +19,7 @@ use vizier_core::{
     config::{VizierConfig, provider::ProviderId},
     runtime::{RuntimeEvent, RuntimeExit, RuntimeOptions, SubsystemState, VizierRuntime},
     schema::{
-        AgentCommand, AgentConfig, AgentToolsConfig, AgentCommandResult, SessionHistoryContent, VizierChannelId, VizierRequest,
+        AgentCommand, AgentConfig, AgentToolsConfig, AgentCommandResult, RequestSender, SessionHistoryContent, VizierChannelId, VizierRequest,
         VizierRequestContent, VizierResponseContent, VizierSession,
         provider::{ProviderCredentials, ProviderEntry},
     },
@@ -152,12 +152,18 @@ fn agent_config(id: &str) -> AgentConfig {
 
 /// The text of a turn's final message, or the error it ended with.
 async fn chat(transport: &VizierTransport, session: &VizierSession, text: &str) -> String {
+    chat_as(transport, session, text, None).await
+}
+
+/// [`chat`], sent by the person with this user id.
+async fn chat_as(transport: &VizierTransport, session: &VizierSession, text: &str, user_id: Option<&str>) -> String {
     let (tx, rx) = transport.reply_channel().await.expect("open a reply stream");
     let request = VizierRequest {
         timestamp: vizier_core::time::now(),
         user: "e2e".into(),
         content: VizierRequestContent::Chat(text.into()),
         metadata: serde_json::json!({}),
+        sender: user_id.map(|id| RequestSender { user_id: id.into(), limited: false }),
         ..Default::default()
     };
     transport
@@ -3804,4 +3810,133 @@ async fn an_agent_is_created_with_the_face_it_was_given() {
     assert!(storage.get_agent("bad").await.unwrap().is_none());
 
     runtime.shutdown().await.unwrap();
+}
+
+// ---- The Metavizier addon --------------------------------------------------------------------
+
+#[cfg(feature = "addon-metavizier")]
+mod metavizier {
+    use super::*;
+    use vizier_core::storage::{agent::AgentStorage as _, agent_change::AgentChangeStorage as _};
+
+    /// [`detached_harness`] with the Metavizier addon on `plug`, which belongs to `alice`. Her role
+    /// starts with `permissions`.
+    struct Metavizier {
+        _dummyplug: Dummyplug,
+        runtime: VizierRuntime,
+        _dir: tempfile::TempDir,
+        alice: String,
+        role: String,
+    }
+
+    impl Metavizier {
+        async fn start(permissions: &[&str]) -> Option<Self> {
+            let (dummyplug, runtime, dir) = detached_harness().await?;
+            let storage = runtime.deps().storage.clone();
+            let permissions = permissions.iter().map(|p| p.to_string()).collect();
+            let role = storage.create_role("maker", permissions, false).await.unwrap().role_id;
+            let alice = storage.create_user("alice", "", &role).await.unwrap().user_id;
+            let mut plug = storage.get_agent("plug").await.unwrap().unwrap();
+            plug.owner_id = Some(alice.clone());
+            storage.update_agent("plug", &plug).await.unwrap();
+            vizier_core::integrations::service::seed_with_settings(
+                runtime.deps(),
+                "plug",
+                None,
+                "metavizier",
+                "Metavizier",
+                serde_json::json!({}),
+            )
+            .await
+            .unwrap();
+            let harness = Self { _dummyplug: dummyplug, runtime, _dir: dir, alice, role };
+            // The agent picks up the new addon for a later turn, once it hears of the change.
+            for _ in 0..40 {
+                let reply = harness.ask("ready", "metavizier_list_options", serde_json::json!({ "what": "providers" })).await;
+                if !reply.contains("is not defined") {
+                    return Some(harness);
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            panic!("the addon's tools never reached the agent");
+        }
+
+        /// `alice` asks `plug` to call `tool`.
+        async fn ask(&self, topic: &str, tool: &str, arguments: serde_json::Value) -> String {
+            let request = serde_json::json!({ "tool": "execute_python", "arguments": {
+                "intent": format!("call {tool}"),
+                "code": format!("{tool}(**{arguments})"),
+            }});
+            chat_as(self.runtime.transport(), &web_session(topic), &request.to_string(), Some(&self.alice)).await
+        }
+
+        async fn stored(&self, id: &str) -> Option<AgentConfig> {
+            self.runtime.deps().storage.get_agent(id).await.unwrap()
+        }
+    }
+
+    fn helper_agent(model: &str) -> serde_json::Value {
+        serde_json::json!({ "agent_id": "helper", "name": "Helper", "provider": "dummyplug", "model": model, "description": "Helps out" })
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn creates_an_agent_that_belongs_to_the_person_asking() {
+        let Some(harness) = Metavizier::start(&["metavizier", "agents:create"]).await else { return };
+        let providers = harness.ask("make", "metavizier_list_options", serde_json::json!({ "what": "providers" })).await;
+        assert!(providers.contains(r#""id":"dummyplug""#), "{providers}");
+
+        let reply = harness.ask("make", "metavizier_create_agent", helper_agent("dummyplug")).await;
+        assert!(reply.contains(r#""agent_id":"helper""#), "{reply}");
+        let helper = harness.stored("helper").await.expect("the agent was stored");
+        assert_eq!(helper.owner_id.as_deref(), Some(harness.alice.as_str()));
+        assert_eq!((helper.name.as_str(), helper.description.as_deref()), ("Helper", Some("Helps out")));
+
+        let session = VizierSession(
+            "helper".into(),
+            VizierChannelId::HTTP("alice".into(), "harness".into()),
+            Some("first".into()),
+        );
+        let answer = chat_as(harness.runtime.transport(), &session, "hello", Some(&harness.alice)).await;
+        assert!(!answer.is_empty());
+
+        let storage = &harness.runtime.deps().storage;
+        let changes = storage.list_agent_changes(&harness.alice, false, None, None, 10).await.unwrap();
+        assert_eq!(changes.len(), 1, "{changes:?}");
+        assert_eq!((changes[0].agent_id.as_str(), changes[0].via_agent_id.as_str()), ("helper", "plug"));
+        assert_eq!(changes[0].asked_by, harness.alice);
+
+        let again = harness.ask("make", "metavizier_create_agent", helper_agent("dummyplug")).await;
+        assert!(!again.contains(r#""agent_id":"helper","warnings""#), "an id is used once: {again}");
+
+        harness.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn refuses_what_the_person_asking_could_not_do() {
+        let Some(harness) = Metavizier::start(&["metavizier"]).await else { return };
+
+        let reply = harness.ask("no", "metavizier_create_agent", helper_agent("dummyplug")).await;
+        assert!(reply.contains("agents:create"), "{reply}");
+        assert!(harness.stored("helper").await.is_none());
+
+        let storage = harness.runtime.deps().storage.clone();
+        storage
+            .update_role(&harness.role, "maker", vec!["metavizier".into(), "agents:create".into()])
+            .await
+            .unwrap();
+        let reply = harness.ask("no", "metavizier_create_agent", helper_agent("no-such-model")).await;
+        assert!(reply.contains("can't be chosen"), "{reply}");
+        assert!(harness.stored("helper").await.is_none());
+
+        // The same request with nobody known to be asking.
+        let request = serde_json::json!({ "tool": "execute_python", "arguments": {
+            "intent": "create", "code": format!("metavizier_create_agent(**{})", helper_agent("dummyplug")),
+        }});
+        let reply = chat(harness.runtime.transport(), &web_session("nobody"), &request.to_string()).await;
+        assert!(reply.contains("when a person asks for it directly"), "{reply}");
+        assert!(harness.stored("helper").await.is_none());
+        assert!(storage.list_agent_changes(&harness.alice, true, None, None, 10).await.unwrap().is_empty());
+
+        harness.runtime.shutdown().await.unwrap();
+    }
 }

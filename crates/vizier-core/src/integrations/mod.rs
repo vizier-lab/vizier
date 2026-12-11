@@ -41,6 +41,8 @@ impl IntegrationKinds {
                 Arc::new(kinds::brave_search::BraveSearchKind),
                 #[cfg(feature = "addon-searxng")]
                 Arc::new(kinds::searxng::SearxngKind),
+                #[cfg(feature = "addon-metavizier")]
+                Arc::new(kinds::metavizier::MetavizierKind),
                 Arc::new(kinds::http::HttpKind),
                 Arc::new(kinds::shell::ShellKind),
                 #[cfg(feature = "addon-documents")]
@@ -282,19 +284,22 @@ mod tests {
         storage::{VizierStorage, sqlite::SqlStorage},
     };
 
-    fn ctx() -> AgentToolContext {
-        let conn = rusqlite::Connection::open_in_memory().unwrap();
-        AgentToolContext {
+    /// The folder has to outlive the context.
+    async fn ctx() -> (AgentToolContext, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let config = crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        let deps = crate::dependencies::VizierDependencies::new(config).await.unwrap();
+        let ctx = AgentToolContext {
             agent_id: "dp-a".into(),
-            storage: Arc::new(VizierStorage::new(SqlStorage::new(
-                crate::storage::sql::SqlStore::sqlite(conn),
-            ))),
+            storage: deps.storage.clone(),
             health: IntegrationHealth::default(),
-            file_manager: crate::file_manager::FileManager::new(
-                std::env::temp_dir(),
-                Arc::new(crate::storage::blob::LocalBlobStore::new(std::env::temp_dir())),
-            ),
-        }
+            file_manager: deps.file_manager.clone(),
+            deps,
+        };
+        (ctx, dir)
     }
 
     fn integration(
@@ -341,7 +346,7 @@ mod tests {
     #[tokio::test]
     async fn an_unrelated_change_keeps_the_mcp_connection() {
         let kinds = IntegrationKinds::builtin();
-        let ctx = ctx();
+        let (ctx, _dir) = ctx().await;
         let first = IntegrationTools::build(&kinds, &[fs(&["a"]), brave("one")], &ctx, None);
         let second =
             IntegrationTools::build(&kinds, &[fs(&["a"]), brave("two")], &ctx, Some(&first));
@@ -352,7 +357,7 @@ mod tests {
     #[tokio::test]
     async fn a_changed_server_is_replaced() {
         let kinds = IntegrationKinds::builtin();
-        let ctx = ctx();
+        let (ctx, _dir) = ctx().await;
         let first = IntegrationTools::build(&kinds, &[fs(&["a"])], &ctx, None);
         let second = IntegrationTools::build(&kinds, &[fs(&["b"])], &ctx, Some(&first));
         assert!(!Arc::ptr_eq(&first.mcp["fs"], &second.mcp["fs"]));
@@ -366,7 +371,7 @@ mod tests {
         let kinds = IntegrationKinds::builtin();
         let mut off = brave("key");
         off.enabled = false;
-        let tools = IntegrationTools::build(&kinds, &[off, brave("")], &ctx(), None);
+        let tools = IntegrationTools::build(&kinds, &[off, brave("")], &ctx().await.0, None);
         assert!(tools.addons.is_empty());
     }
 
@@ -381,7 +386,7 @@ mod tests {
             "Office",
             json!({}),
         );
-        let tools = IntegrationTools::build(&kinds, std::slice::from_ref(&on), &ctx(), None);
+        let tools = IntegrationTools::build(&kinds, std::slice::from_ref(&on), &ctx().await.0, None);
         let names: Vec<String> = tools.addons["office"]
             .toolset
             .tools
@@ -393,7 +398,7 @@ mod tests {
 
         let mut off = on;
         off.enabled = false;
-        let tools = IntegrationTools::build(&kinds, &[off], &ctx(), None);
+        let tools = IntegrationTools::build(&kinds, &[off], &ctx().await.0, None);
         assert!(!tools.addons.contains_key("office"));
     }
 
@@ -429,7 +434,7 @@ mod tests {
     #[tokio::test]
     async fn identical_inputs_compose_identical_categories() {
         let kinds = IntegrationKinds::builtin();
-        let ctx = ctx();
+        let (ctx, _dir) = ctx().await;
         let base = BaseTools::empty_for_tests(kinds.addon_ids());
         let integrations = [fs(&["a"]), brave("key")];
         let a = compose(
@@ -458,7 +463,7 @@ mod tests {
                 .map(|field| (field.key.to_string(), json!("placeholder-value")))
                 .collect();
             let addon = integration("x", kind.id(), kind.family(), "x", settings.into());
-            let contribution = kind.contribute(&addon, &ctx());
+            let contribution = kind.contribute(&addon, &ctx().await.0);
             assert_eq!(contribution.addon, Some(kind.id()));
             assert!(
                 !contribution.native.tools.is_empty(),

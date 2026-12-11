@@ -67,10 +67,11 @@ impl Services {
     }
 
     /// Resolves a user's current role and permissions into a [`Principal`]. A desktop principal
-    /// is minted only by the embedded dispatcher, so asking for one here is refused.
+    /// is minted only by the embedded dispatcher, and an on-behalf one only by the engine, so
+    /// asking for either here is refused.
     pub async fn principal_for(&self, user_id: &str, method: AuthMethod) -> Result<Principal, ServiceError> {
-        if method == AuthMethod::Desktop {
-            return Err(ServiceError::invalid("a desktop principal cannot be requested here"));
+        if matches!(method, AuthMethod::Desktop | AuthMethod::OnBehalf { .. }) {
+            return Err(ServiceError::invalid("this kind of principal cannot be requested here"));
         }
         self.resolve(user_id, method).await
     }

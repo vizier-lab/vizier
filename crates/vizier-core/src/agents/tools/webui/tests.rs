@@ -59,6 +59,7 @@ fn ctx() -> ToolContext {
         client: None,
         questions: crate::questions::QuestionsHandle::new(Default::default()),
         interactive: false,
+        asker: Default::default(),
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         dream_sources: vec![],
         app: None,

@@ -404,6 +404,7 @@ mod tests {
             client: None,
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive: false,
+            asker: Default::default(),
             secret_redactor: Default::default(),
             dream_sources,
             app: None,

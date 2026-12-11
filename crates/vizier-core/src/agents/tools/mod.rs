@@ -73,6 +73,8 @@ pub mod fetch;
 mod history;
 pub mod http_client;
 mod image_gen;
+#[cfg(feature = "addon-metavizier")]
+pub mod metavizier;
 #[cfg(feature = "addon-documents")]
 pub mod office;
 pub(crate) mod python;
@@ -398,6 +400,8 @@ pub struct ToolContext {
     /// inter-agent turn, a side chat and an ordinary REST prompt — so a tool that needs an
     /// answer can take itself out of the offer instead of asking nobody.
     pub interactive: bool,
+    /// The person this turn may act for, if there is exactly one. The default is nobody.
+    pub asker: crate::agents::asker::Asker,
     /// The values this turn handled through `set_secret`/`get_secret`, scrubbed from the
     /// script report, logs and telemetry. Empty — and so a no-op —
     /// on every turn that touches no secret.
@@ -1862,6 +1866,7 @@ pub(crate) mod tests_support {
             client: None,
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive: false,
+            asker: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: None,
@@ -2102,6 +2107,10 @@ mod tests {
             entry::<custom_tools::UpdateCustomToolCategory>(),
             entry::<BraveSearch<WebOnlySearch>>(),
             entry::<BraveSearch<NewsOnlySearch>>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::ListOptions>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::CreateAgent>(),
             #[cfg(feature = "addon-searxng")]
             entry::<SearxngSearch<WebSearch>>(),
             #[cfg(feature = "addon-searxng")]
@@ -2307,6 +2316,10 @@ mod tests {
         const ADDON: &[(&str, &str)] = &[
             ("brave_search_web", "brave_search"),
             ("brave_search_news", "brave_search"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_list_options", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_create_agent", "metavizier"),
             #[cfg(feature = "addon-searxng")]
             ("searxng_search_web", "searxng"),
             #[cfg(feature = "addon-searxng")]
@@ -2333,6 +2346,10 @@ mod tests {
         const UNCATEGORISED: &[&str] = &[
             "brave_search_web",
             "brave_search_news",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_list_options",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_create_agent",
             #[cfg(feature = "addon-searxng")]
             "searxng_search_web",
             #[cfg(feature = "addon-searxng")]
@@ -2805,6 +2822,7 @@ mod tests {
             client,
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive: false,
+            asker: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: None,

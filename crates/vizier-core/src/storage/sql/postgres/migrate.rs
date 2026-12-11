@@ -128,6 +128,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "0022_rail_arrangement",
         sql: include_str!("migrations/0022_rail_arrangement.sql"),
     },
+    Migration {
+        version: 23,
+        name: "0023_agent_change",
+        sql: include_str!("migrations/0023_agent_change.sql"),
+    },
 ];
 
 /// Bring the schema `conn` sees (its `search_path`) up to the newest embedded migration.

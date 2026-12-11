@@ -58,5 +58,7 @@ pub struct PlatformSender {
     /// The Vizier username of the linked person, or [`UNREGISTERED_USER`].
     pub label: String,
     pub verified: bool,
+    /// The linked person's Vizier user id.
+    pub user_id: Option<String>,
     pub person: PlatformPerson,
 }

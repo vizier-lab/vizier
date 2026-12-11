@@ -4,7 +4,7 @@ use serde_json::Value;
 
 use crate::{
     platform_links::{PlatformPerson, PlatformSender, UNREGISTERED_USER},
-    schema::{VizierRequest, VizierRequestContent},
+    schema::{RequestSender, VizierRequest, VizierRequestContent},
     storage::platform_link::PlatformLinkStorage,
 };
 
@@ -30,6 +30,7 @@ where
         return PlatformSender {
             label: UNREGISTERED_USER.to_string(),
             verified: false,
+            user_id: None,
             person,
         };
     };
@@ -43,15 +44,20 @@ where
     PlatformSender {
         label: link.username,
         verified: true,
+        user_id: Some(link.user_id),
         person,
     }
 }
 
-/// Mark `request` as sent by `sender`: the label, whether it is proven, and the platform identity
-/// in the metadata.
+/// Mark `request` as sent by `sender`: the label, whether it is proven, the linked user, and the
+/// platform identity in the metadata.
 pub fn stamp(request: &mut VizierRequest, sender: &PlatformSender) {
     request.user = sender.label.clone();
     request.verified = Some(sender.verified);
+    request.sender = sender
+        .user_id
+        .clone()
+        .map(|user_id| RequestSender { user_id, limited: false });
     if !request.metadata.is_object() {
         request.metadata = Value::Object(Default::default());
     }
@@ -68,6 +74,7 @@ pub fn stamp_or_unregistered(request: &mut VizierRequest, sender: Option<&Platfo
         None => {
             request.user = UNREGISTERED_USER.to_string();
             request.verified = Some(false);
+            request.sender = None;
         }
     }
 }

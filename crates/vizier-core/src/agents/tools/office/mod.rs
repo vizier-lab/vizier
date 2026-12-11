@@ -1019,6 +1019,7 @@ mod tests {
             client: None,
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive: false,
+            asker: Default::default(),
             dream_sources: vec![],
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             app: None,
