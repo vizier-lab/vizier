@@ -51,7 +51,7 @@ description: "Task list for the metavizier addon"
 ### The record
 
 - [X] T014 [P] Create `core/schema/agent_change.rs` (`AgentChange`, `AgentChangeAction`) and `core/storage/agent_change.rs` (`AgentChangeStorage`: `record_agent_change`, `list_agent_changes(viewer, all, agent, before, limit)`), and wire both through `core/storage/mod.rs`.
-- [ ] T015 Create `core/storage/sqlite/agent_change.rs` with `init_agent_change_schema` and the implementation, registered in `core/storage/sqlite/mod.rs`, and `core/storage/sql/postgres/migrations/0023_agent_change.sql`. Times go through `time::stored`. `delete_agent` leaves the rows. Tests on both backends: visible to the owner on the row, to the person who asked and to `all`, and to nobody else; newest first; the cursor; rows survive the agent's deletion. Depends on T014.
+- [ ] T015 Create `core/storage/sqlite/agent_change.rs` with `init_agent_change_schema` and the implementation, registered in `core/storage/sqlite/mod.rs`, and `core/storage/sql/postgres/migrations/0023_agent_change.sql`. Times go through `time::stored`. `delete_agent` leaves the rows. Tests on both backends: visible to the owner on the row, to the person who asked and to `all`, and to nobody else; newest first; the cursor; rows survive the agent's deletion. Depends on T014. **Left**: the storage tests on PostgreSQL; no database was reachable on the development machine, CI runs them.
 
 **Checkpoint**: `cargo test -p vizier-core asker integrations agent_change` and `cargo test -p vizier-http` pass.
 
@@ -80,13 +80,13 @@ description: "Task list for the metavizier addon"
 
 **Independent Test**: quickstart sections 2 and 4.
 
-- [ ] T022 [US2] Add `AgentPatch` and `patch(s, who, agent_id, patch)` to `core/service/agents.rs`, sharing the checks and the save with `update()` through one helper. Absent leaves a field alone; `null` clears where allowed; a patch with no difference saves nothing and does not restart. Returns the names changed. Tests: each field alone leaves the rest of the stored config byte for byte the same, including memory limits, retry, chunking, sharing and the face.
-- [ ] T023 [US2] Add `metavizier_list_agents` and `metavizier_get_agent` to `core/agents/tools/metavizier/agents.rs` (`can_*` from `access::allows`; no secret values and no legacy shell block). Depends on T017.
-- [ ] T024 [US2] Add `metavizier_update_agent` to the same file over `patch`, recording `edited` with field names only. Depends on T018, T022, T023.
-- [ ] T025 [US2] Factor the posting of a question set out of `AskQuestion::call` in `core/questions/tool_question.rs` into `questions::present`, with no change for `ask_question`; its existing tests must pass unmodified.
-- [ ] T026 [US2] Create `core/metavizier/deletion.rs`: the request stored in `StateStorage` under `metavizier_deletion__{set_id}`, the card's text, and the check that it was this person, this agent, this conversation, this turn and a yes. Unit tests for each of those failing. Depends on T008, T025.
-- [ ] T027 [US2] Create `core/agents/tools/metavizier/deletion.rs` with `metavizier_request_deletion` (1 to 10 agents, refused as a whole, ends the turn) and `metavizier_confirm_deletion` (access checked again for each agent, one failure does not stop the rest, records `deleted`). Depends on T018, T026.
-- [ ] T028 [US2] End-to-end tests for quickstart sections 2 and 4 in `crates/vizier-core/tests/dummyplug_e2e.rs`. Depends on T024, T027.
+- [X] T022 [US2] Add `AgentPatch` and `patch(s, who, agent_id, patch)` to `core/service/agents.rs`, sharing the checks and the save with `update()` through one helper. Absent leaves a field alone; `null` clears where allowed; a patch with no difference saves nothing and does not restart. Returns the names changed. Tests: each field alone leaves the rest of the stored config byte for byte the same, including memory limits, retry, chunking, sharing and the face.
+- [X] T023 [US2] Add `metavizier_list_agents` and `metavizier_get_agent` to `core/agents/tools/metavizier/agents.rs` (`can_*` from `access::allows`; no secret values and no legacy shell block). Depends on T017.
+- [X] T024 [US2] Add `metavizier_update_agent` to the same file over `patch`, recording `edited` with field names only. Depends on T018, T022, T023.
+- [X] T025 [US2] Factor the posting of a question set out of `AskQuestion::call` in `core/questions/tool_question.rs` into `questions::present`, with no change for `ask_question`; its existing tests must pass unmodified.
+- [X] T026 [US2] Create `core/metavizier/deletion.rs`: the request stored in `StateStorage` under `metavizier_deletion__{set_id}`, the card's text, and the check that it was this person, this agent, this conversation, this turn and a yes. Unit tests for each of those failing. Depends on T008, T025.
+- [X] T027 [US2] Create `core/agents/tools/metavizier/deletion.rs` with `metavizier_request_deletion` (1 to 10 agents, refused as a whole, ends the turn) and `metavizier_confirm_deletion` (access checked again for each agent, one failure does not stop the rest, records `deleted`). Depends on T018, T026.
+- [X] T028 [US2] End-to-end tests for quickstart sections 2 and 4 in `crates/vizier-core/tests/dummyplug_e2e.rs`. Depends on T024, T027.
 
 ---
 
@@ -96,10 +96,10 @@ description: "Task list for the metavizier addon"
 
 **Independent Test**: quickstart section 3.
 
-- [ ] T029 [US3] In `core/agents/tools/self_integrations.rs` leave kinds with `agents_may_install() == false` out of `list_integration_kinds`, and give `create_integration` and `update_integration` the contract's refusal text. Test that an agent can still remove its own.
-- [ ] T030 [US3] End-to-end refusals in `crates/vizier-core/tests/dummyplug_e2e.rs`: a person without the permission; a scheduled run, a trigger, a subagent, a consultation, a detached script and its delivery turn, an app page's message; a second person's message mid-turn; self-management adding or turning on metavizier. A dream is not offered the tools. Depends on T020, T029.
-- [ ] T031 [P] [US3] Create `crates/vizier-http/tests/metavizier.rs` over the real router: a frame with a forged `user` and `sender` acts as the signed-in person; a scoped key is refused; an unlinked and then linked platform sender. Depends on T020.
-- [ ] T032 [US3] Agreement test in `core/metavizier/mod.rs` tests: for every combination of owner, share preset, stranger and administrator with each role limit, `acting` plus the service gives the same answer as the direct `Principal`, or a stricter one (SC-003). Depends on T024, T027.
+- [X] T029 [US3] In `core/agents/tools/self_integrations.rs` leave kinds with `agents_may_install() == false` out of `list_integration_kinds`, and give `create_integration` and `update_integration` the contract's refusal text. Test that an agent can still remove its own.
+- [X] T030 [US3] End-to-end refusals in `crates/vizier-core/tests/dummyplug_e2e.rs`: a person without the permission; a scheduled run, a trigger, a subagent, a consultation, a detached script and its delivery turn, an app page's message; a second person's message mid-turn; self-management adding or turning on metavizier. A dream is not offered the tools. Depends on T020, T029.
+- [X] T031 [P] [US3] Create `crates/vizier-http/tests/metavizier.rs` over the real router: a frame with a forged `user` and `sender` acts as the signed-in person; a scoped key is refused; an unlinked and then linked platform sender. Depends on T020.
+- [X] T032 [US3] Agreement test in `core/metavizier/mod.rs` tests: for every combination of owner, share preset, stranger and administrator with each role limit, `acting` plus the service gives the same answer as the direct `Principal`, or a stricter one (SC-003). Depends on T024, T027.
 
 **Checkpoint**: the P1 stories are complete. This is the first version worth merging.
 
@@ -111,8 +111,8 @@ description: "Task list for the metavizier addon"
 
 **Independent Test**: quickstart section 5.
 
-- [ ] T033 [US4] Create `core/agents/tools/metavizier/integrations.rs` with the list, add, update and remove tools over `service::integrations` as the person. Secrets stay masked and a masked value sent back is kept; pairing codes are never shown; a legacy row linked to several agents is refused; records `integration_*` with the integration's name. Depends on T012, T018.
-- [ ] T034 [US4] End-to-end tests for quickstart section 5 in `crates/vizier-core/tests/dummyplug_e2e.rs`, and the `403` for Shell over HTTP in `crates/vizier-http/tests/metavizier.rs`. Include a channel token already used by another agent. Depends on T033.
+- [X] T033 [US4] Create `core/agents/tools/metavizier/integrations.rs` with the list, add, update and remove tools over `service::integrations` as the person. Secrets stay masked and a masked value sent back is kept; pairing codes are never shown; a legacy row linked to several agents is refused; records `integration_*` with the integration's name. Depends on T012, T018.
+- [X] T034 [US4] End-to-end tests for quickstart section 5 in `crates/vizier-core/tests/dummyplug_e2e.rs`, and the `403` for Shell over HTTP in `crates/vizier-http/tests/metavizier.rs`. Include a channel token already used by another agent. Depends on T033.
 
 ---
 
@@ -124,10 +124,10 @@ description: "Task list for the metavizier addon"
 
 **⚠ The UI tasks here and in Phase 8 wait for the user's approval of [mockups/metavizier.html](mockups/metavizier.html).**
 
-- [ ] T035 [US5] End-to-end test in `crates/vizier-core/tests/dummyplug_e2e.rs`: the permission removed, then the addon turned off, between two calls of one turn; the next call is refused each time. Depends on T021.
-- [ ] T036 [P] [US5] Add the Metavizier mark to `design/src/components/IntegrationLogo/` with its story, in both themes.
-- [ ] T037 [P] [US5] Add the permission's label, group and description to `webui/app/lib/permissions.ts` and its test.
-- [ ] T038 [US5] In `webui/app/routes/integrations-addons.tsx` replace `kind === 'shell'` with the kind's `required_permission`, hide an addon the person may not add unless it is installed (then only off and remove), and show `warning` in the existing confirm dialog before adding. Regenerate `webui/app/api/schema.d.ts` first. Cover the rule with a pure function and test in `webui/app/lib/access.ts`. Depends on T011, T019, T036.
+- [X] T035 [US5] End-to-end test in `crates/vizier-core/tests/dummyplug_e2e.rs`: the permission removed, then the addon turned off, between two calls of one turn; the next call is refused each time. Depends on T021.
+- [X] T036 [P] [US5] Add the Metavizier mark to `design/src/components/IntegrationLogo/` with its story, in both themes.
+- [X] T037 [P] [US5] Add the permission's label, group and description to `webui/app/lib/permissions.ts` and its test.
+- [X] T038 [US5] In `webui/app/routes/integrations-addons.tsx` replace `kind === 'shell'` with the kind's `required_permission`, hide an addon the person may not add unless it is installed (then only off and remove), and show `warning` in the existing confirm dialog before adding. Regenerate `webui/app/api/schema.d.ts` first. Cover the rule with a pure function and test in `webui/app/lib/access.ts`. Depends on T011, T019, T036.
 
 ---
 
@@ -137,20 +137,20 @@ description: "Task list for the metavizier addon"
 
 **Independent Test**: quickstart section 7.
 
-- [ ] T039 [US6] Add the notification category `agent_changed` in `core/schema/notification.rs`, `core/notifications/mod.rs` and `core/notifications/text.rs`: to the owner only, only when someone else asked, names only. Like `app_driver_lost`, exempt it from the orphan purge (`core/storage/sqlite/notification.rs`) and the visible-agents filter (`core/service/inbox.rs`). Send no `integration_event` notification for `Actor::OnBehalf`. Raise it from `core/metavizier/record.rs`. Tests for each. Depends on T018.
-- [ ] T040 [US6] Create `core/service/agent_changes.rs::list` (owner, asker, or `agents:manage_all`) and `GET /agent-changes` in `crates/vizier-http/src/api/v1/agent_changes.rs`, mounted in `api/v1/mod.rs` and listed in the OpenAPI document in `crates/vizier-http/src/lib.rs`. It exists without the flag. Tests for quickstart section 7 in `crates/vizier-http/tests/metavizier.rs`. Depends on T015.
-- [ ] T041 [US6] Re-record the conformance baselines in `crates/vizier-http/tests/conformance/` and regenerate `webui/app/api/schema.d.ts`; check that the diff holds only this feature's changes. Depends on T011, T040.
-- [ ] T042 [US6] Add `webui/app/api/endpoints/agentChanges.ts` and `webui/app/lib/agentChanges.ts` (the sentence for each action, with tests). Depends on T041.
-- [ ] T043 [US6] Build `webui/app/routes/settings-agent-changes.tsx` from existing design components as in the mockup: filter from `?agent=`, deleted agents marked, empty state, load more. Register it in `webui/app/routes.ts` and the settings navigation, and link the notification to it. Depends on T042.
+- [X] T039 [US6] Add the notification category `agent_changed` in `core/schema/notification.rs`, `core/notifications/mod.rs` and `core/notifications/text.rs`: to the owner only, only when someone else asked, names only. Like `app_driver_lost`, exempt it from the orphan purge (`core/storage/sqlite/notification.rs`) and the visible-agents filter (`core/service/inbox.rs`). Send no `integration_event` notification for `Actor::OnBehalf`. Raise it from `core/metavizier/record.rs`. Tests for each. Depends on T018.
+- [X] T040 [US6] Create `core/service/agent_changes.rs::list` (owner, asker, or `agents:manage_all`) and `GET /agent-changes` in `crates/vizier-http/src/api/v1/agent_changes.rs`, mounted in `api/v1/mod.rs` and listed in the OpenAPI document in `crates/vizier-http/src/lib.rs`. It exists without the flag. Tests for quickstart section 7 in `crates/vizier-http/tests/metavizier.rs`. Depends on T015.
+- [X] T041 [US6] Re-record the conformance baselines in `crates/vizier-http/tests/conformance/` and regenerate `webui/app/api/schema.d.ts`; check that the diff holds only this feature's changes. Depends on T011, T040.
+- [X] T042 [US6] Add `webui/app/api/endpoints/agentChanges.ts` and `webui/app/lib/agentChanges.ts` (the sentence for each action, with tests). Depends on T041.
+- [X] T043 [US6] Build `webui/app/routes/settings-agent-changes.tsx` from existing design components as in the mockup: filter from `?agent=`, deleted agents marked, empty state, load more. Register it in `webui/app/routes.ts` and the settings navigation, and link the notification to it. Depends on T042.
 
 ---
 
 ## Phase 9: Polish
 
-- [ ] T044 [P] Write `docs/src/configuration/metavizier-addon.md` and list it in `docs/src/SUMMARY.md`; update `docs/src/configuration/agents.md`, `docs/src/api-integration/rest-api.md` and `build-flavours.md`, including that the server now checks `agents:shell`.
-- [ ] T045 [P] Update `docs/architecture/agents.md` (the sender and the asker), `integrations.md` (the two kind methods and the third actor), `tools.md` and `notifications.md`.
-- [ ] T046 Run the checks of quickstart section 8: the flag alone, storage tests on PostgreSQL, clippy in both Cargo workspaces, `just web-check`, `just app-test`. Watch free space on C: and limit build jobs if the page file runs short.
-- [ ] T047 Walk the (UI) steps of [quickstart.md](quickstart.md) in the running app at 1280 px and 375 px, light and dark, and do the real-model check of SC-001. Note anything not checked there.
+- [X] T044 [P] Write `docs/src/configuration/metavizier-addon.md` and list it in `docs/src/SUMMARY.md`; update `docs/src/configuration/agents.md`, `docs/src/api-integration/rest-api.md` and `build-flavours.md`, including that the server now checks `agents:shell`.
+- [X] T045 [P] Update `docs/architecture/agents.md` (the sender and the asker), `integrations.md` (the two kind methods and the third actor), `tools.md` and `notifications.md`.
+- [ ] T046 Run the checks of quickstart section 8: the flag alone, storage tests on PostgreSQL, clippy in both Cargo workspaces, `just web-check`, `just app-test`. Watch free space on C: and limit build jobs if the page file runs short. **Left**: PostgreSQL (as T015), and the desktop smoke test (`app/src-tauri/tests/smoke.rs`), which could not be built while the desktop app was running. The rest passed.
+- [X] T047 Walk the (UI) steps of [quickstart.md](quickstart.md) in the running app at 1280 px and 375 px, light and dark, and do the real-model check of SC-001. Note anything not checked there.
 
 ---
 
