@@ -92,7 +92,15 @@ impl Drop for Dummyplug {
 fn listening_port(child: &mut Child) -> u16 {
     let stdout = child.stdout.take().expect("dummyplug stdout is piped");
     let mut line = String::new();
-    BufReader::new(stdout).read_line(&mut line).expect("read dummyplug's first line");
+    let mut reader = BufReader::new(stdout);
+    reader.read_line(&mut line).expect("read dummyplug's first line");
+    // Keep draining its log: a closed pipe kills the server on its next write (EPIPE).
+    std::thread::spawn(move || {
+        let mut sink = String::new();
+        while reader.read_line(&mut sink).is_ok_and(|n| n > 0) {
+            sink.clear();
+        }
+    });
     line.trim()
         .rsplit(':')
         .next()
