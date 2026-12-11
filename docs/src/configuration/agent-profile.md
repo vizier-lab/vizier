@@ -23,7 +23,7 @@ A color is a slot, not a fixed shade. Each person sees the shade their own [colo
 
 ## New agents
 
-A new agent starts with a random color so a row of new agents is easy to tell apart. The **Profile** card of the New agent wizard shows the choices, and everything can be changed later in Config.
+A new agent starts with a random color so a row of new agents is easy to tell apart. Pressing the face when creating an agent (Guided's first page, or Custom) shows the choices, including a picture of your own, and everything can be changed later in Config without restarting the agent.
 
 ## Over the API
 

@@ -8,9 +8,9 @@ Each agent runs on its own inside Vizier, with its own provider, tools, MCP clie
 
 ### WebUI
 
-On Home choose **New agent**. A five-step wizard (Identity, Models, Addons, Prompt, Review) asks for a name and ID, the provider and model, any addons it should start with and an optional system prompt. Nothing is saved until the last step, and the agent starts immediately. See [Your First Agent](../getting-started/first-agent.md).
+Choose **New agent** on the rail, then **Guided** (three short pages: who it is, which model, what it can do) or **Custom** (every setting on one page, the same page as the agent's Config; only a name and a model are required). Nothing is saved until **Create agent**, and its chat opens as soon as it is ready. See [Your First Agent](../getting-started/first-agent.md).
 
-![The New agent wizard](../images/agent-new.png)
+![New agent: Guided or Custom](../images/agent-new.png)
 
 Afterwards, the agent's **Config** page (its identity card holds the agent's [face](./agent-profile.md)) has tabs for its identity and behaviour, models, system prompt, sharing and the danger zone.
 
@@ -34,7 +34,7 @@ Content-Type: application/json
 }
 ```
 
-Shell, HTTP and search are **addons**: install one for the agent with `POST /api/v1/agents/{id}/integrations` (the WebUI does this from the agent’s Addons page and the creation wizard).
+Shell, HTTP and search are **addons**: install one for the agent with `POST /api/v1/agents/{id}/integrations` (the WebUI does this from the agent’s Addons page and when creating an agent).
 
 `PUT /api/v1/agents/{agent_id}` takes the **same body** and replaces the config (omitted optional fields fall back to their defaults, not to the previous value — send the full config). The creating user becomes the agent's owner.
 
