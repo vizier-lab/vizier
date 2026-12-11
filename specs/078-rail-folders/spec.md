@@ -63,7 +63,7 @@ A person drags a tile and holds it over the middle of another tile of the same k
 
 ### User Story 3 - I open a folder and use what is in it (Priority: P1)
 
-A closed folder is one tile showing its first four members small, with a badge that adds up the unread replies of everything inside. Choosing it opens it in place: its members appear one under another in a quiet container, each one an ordinary tile, with a small chevron on top that closes it.
+A closed folder is one tile showing its first four members small, with a badge that adds up the unread replies of everything inside. Choosing it opens it in place: its members appear one under another in a quiet container, each one an ordinary tile, with an open-folder icon on top, the size of a tile, that closes it.
 
 **Why this priority**: A folder that cannot be used is worse than none. The agent and app tiles must behave inside a folder exactly as outside it.
 
@@ -72,7 +72,7 @@ A closed folder is one tile showing its first four members small, with a badge t
 **Acceptance Scenarios**:
 
 1. **Given** a closed folder, **When** the person chooses it, **Then** it opens in place and its members show as full-size tiles, and the rest of the rail moves down to make room (the list scrolls as it does today when it is long).
-2. **Given** an open folder, **When** the person chooses the chevron on top, or the folder's own tile, **Then** it closes.
+2. **Given** an open folder, **When** the person chooses the folder icon on top, or the folder's own tile, **Then** it closes.
 3. **Given** a member of an open folder, **When** the person chooses it, **Then** that agent or app opens exactly as it would from outside a folder, and its tile carries the marker for the open page.
 4. **Given** an agent inside a closed folder is open, **When** the person looks at the rail, **Then** the folder tile carries the marker.
 5. **Given** members with unread replies, **When** the folder is closed, **Then** its badge shows the sum, and when it is open each member shows its own.
@@ -137,7 +137,7 @@ A person adds a tile to an existing folder by dropping it on the folder, moves t
 - **FR-012**: A person MUST be able to dissolve a folder with an Ungroup choice in its right-click menu. Its tiles MUST return to the list, in their order, in the place the folder was. Ungroup MUST NOT delete, stop or change any agent or app.
 - **FR-013**: A folder with no tiles MUST NOT exist: it disappears when its last tile leaves or goes away. A folder with one tile MUST remain until it is ungrouped.
 - **FR-014**: A closed folder MUST show its first four tiles small (three and a count of the rest when there are more than four), and MUST show one badge with the unread replies of everything inside it. Its tooltip MUST say what is inside.
-- **FR-015**: Choosing a closed folder MUST open it in place, and choosing an open folder's tile or its chevron MUST close it. Whether a folder is open MUST NOT be part of the saved arrangement; a folder is closed when the page loads.
+- **FR-015**: Choosing a closed folder MUST open it in place, and choosing an open folder's tile or its folder icon MUST close it. Whether a folder is open MUST NOT be part of the saved arrangement; a folder is closed when the page loads.
 - **FR-016**: The tiles of an open folder MUST behave as they do outside one: they open their agent or app, carry the marker for the open page, show their own unread count and busy state, and offer the same right-click menu. When the open page belongs to a tile inside a closed folder, the folder's tile MUST carry the marker.
 - **FR-017**: Folders and the keyboard: Alt+↑ and Alt+↓ MUST still move a focused tile one place, and a tile inside a folder MUST offer "Move out of folder" in its right-click menu, so everything that can be done by dragging can be done without it.
 - **FR-018**: Every popover or menu this feature adds MUST have a visible way to close, and MUST close on Escape and on a press outside it.

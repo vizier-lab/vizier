@@ -662,7 +662,7 @@ export function Rail({
         <div
           data-rail-open={entry.id}
           className={cx(
-            "-mx-6 flex w-54 flex-col items-center gap-8 rounded-xl border px-6 pt-3 pb-8 transition-colors duration-[var(--vz-duration-base)]",
+            "-mx-6 flex w-54 flex-col items-center gap-8 rounded-xl border px-6 pt-6 pb-8 transition-colors duration-[var(--vz-duration-base)]",
             leaving === entry.id ? "border-dashed border-ink bg-transparent" : "border-border-strong bg-raised",
           )}
         >
@@ -679,12 +679,12 @@ export function Rail({
             onPointerDown={onArrange ? (e) => press(e, key) : undefined}
             onKeyDown={onArrange ? (e) => stepKey(e, key) : undefined}
             className={cx(
-              "relative flex h-20 w-full touch-none items-center justify-center rounded-md text-muted transition-colors hover:bg-border hover:text-fg",
+              "relative grid size-42 touch-none place-items-center rounded-md text-soft transition-colors hover:bg-border hover:text-fg",
               cue === "group" && "bg-border text-fg ring-2 ring-ink",
             )}
           >
             {cue === "before" && <span aria-hidden className="absolute -top-6 left-1/2 z-4 h-3 w-26 -translate-x-1/2 rounded-pill bg-ink" />}
-            <Icon name="chevron-down" size={12} />
+            <Icon name="folder-open" size={22} />
           </button>
           <ul className="m-0 flex list-none flex-col items-center gap-8 p-0">
             {entry.tiles.map((item) =>

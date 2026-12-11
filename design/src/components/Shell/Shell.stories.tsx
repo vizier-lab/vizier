@@ -242,7 +242,7 @@ export const FoldersAtRest: Story = {
   },
 };
 
-/** Opening a folder shows its tiles in a container under the same column; the chevron closes it again. */
+/** Opening a folder shows its tiles in a container under the same column; the folder icon on top, a tile like the others, closes it again. */
 export const FolderOpen: Story = {
   args: { rail: null, children: null },
   render: () => (

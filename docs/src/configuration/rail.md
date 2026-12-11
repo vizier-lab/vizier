@@ -19,9 +19,9 @@ Drag a tile onto the **middle** of another tile of the same kind. A ring and a *
 
 ## Use a folder
 
-Click a folder to open it: its tiles show in a container under the chevron, and everything on them works as before, including the right-click menu and the unread badge. Click the chevron to close it. Folders start closed each time you open Vizier.
+Click a folder to open it: its tiles show in a container under an open-folder icon, and everything on them works as before, including the right-click menu and the unread badge. Click that icon to close it. Folders start closed each time you open Vizier.
 
-To add a tile to a folder, drop it on the folder, or on the lower half of an open folder's chevron. To take one out, drag it out of the container, or right-click it and choose **Move out of folder**. Right-click a folder and choose **Ungroup** to put everything back on the rail.
+To add a tile to a folder, drop it on the folder, or on the lower half of an open folder's icon. To take one out, drag it out of the container, or right-click it and choose **Move out of folder**. Right-click a folder and choose **Ungroup** to put everything back on the rail.
 
 If an agent is deleted or no longer shared with you, it simply drops out of its folder.
 
