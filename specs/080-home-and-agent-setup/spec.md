@@ -181,7 +181,7 @@ Pressing the agent's face opens one small panel: four drawn styles, nine colors,
 - **Agents but no conversations**: "Recent" says in one line what will appear there.
 - **Part of Home can't be loaded**: the rest still works. The part that failed says so quietly; the box is always usable.
 - **The last used agent has failed or is gone**: the box is addressed to the most recently used agent that can answer. Agents that can't are shown as failed in the control and can't be chosen. If none can answer, the box says so and can't send.
-- **Something waiting is answered elsewhere** (another window, Discord, Telegram): it leaves "Waiting for you" without a reload.
+- **Something waiting is answered elsewhere** (another window or device): it leaves "Waiting for you" without a reload. Questions an agent asks in a Discord, Telegram or WhatsApp chat are answered there and are never listed.
 - **An addon or self-management can't be set after the agent was created**: the agent stays, and the person is told what is missing and can set it on the agent's Addons page.
 - **Leaving Guided or Custom halfway**: pressing outside, Escape or close discards the answers, after asking once something has been entered. Nothing is saved until Create.
 - **Two people edit one agent**: the last save wins, as today.
