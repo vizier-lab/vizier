@@ -1939,6 +1939,7 @@ impl VizierAgent {
                             answerer: None,
                         },
                     });
+                crate::questions::home_changed(&self.transport, &ctx.session);
             }
             Ok(false) => {}
             Err(e) => tracing::warn!(
