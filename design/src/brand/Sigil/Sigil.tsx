@@ -6,14 +6,14 @@ import { useSigilProfile } from "../../lib/SigilProfiles";
 import { dotColor, mixHex, resolveProfile, themeEnds, toneRamp, type AgentProfile, type ProfileStyle } from "../../lib/agentFace";
 import { sigilCells, sigilSignalCell } from "./sigilCells";
 
-export type SigilSize = "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
+export type SigilSize = "mini" | "xs" | "sm" | "md" | "tile" | "rail" | "lg" | "xl";
 
 export type SigilProps = {
   /** The agent id the pattern is drawn from, unless the profile gives a seed. */
   agentId: string;
   /** How the face looks. Defaults to the profile the surrounding `SigilProfilesProvider` has for this agent, then to the plain sigil. */
   profile?: AgentProfile;
-  /** xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
+  /** mini 15 (inside a folder tile on the rail), xs 14 (a line naming an agent), sm 22 (chat), md 34 (switcher, cards), tile 44 (a style choice), rail 42 (the app rail), lg 64 (new agent preview), xl 86 (config identity). */
   size?: SigilSize;
   /** Turns the signal dot emerald while the agent is live. Only a sigil has one. */
   live?: boolean;
@@ -25,6 +25,7 @@ export type SigilProps = {
 
 // Outer box, inner grid and corner radius in px, from the drawn Sm and Md.
 export const SIGIL_SIZES: Record<SigilSize, { box: number; grid: number; radius: number }> = {
+  mini: { box: 15, grid: 11, radius: 4 },
   xs: { box: 14, grid: 10, radius: 4 },
   sm: { box: 22, grid: 16, radius: 6 },
   md: { box: 34, grid: 25, radius: 7.5 },

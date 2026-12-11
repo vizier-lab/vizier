@@ -20,6 +20,8 @@ export type RailAgentMenuProps = {
   disabledPages?: readonly RailAgentPage[];
   onNew: () => void;
   onSelect: (page: RailAgentPage) => void;
+  /** The agent is in a folder: adds "Move out of folder". */
+  onLeave?: () => void;
   onClose: () => void;
 };
 
@@ -27,7 +29,7 @@ export type RailAgentMenuProps = {
  * What a right click on a rail tile opens: everything the agent's column and card menu reach,
  * without its conversations.
  */
-export function RailAgentMenu({ anchor, name, active, hiddenPages, disabledPages, onNew, onSelect, onClose }: RailAgentMenuProps) {
+export function RailAgentMenu({ anchor, name, active, hiddenPages, disabledPages, onNew, onSelect, onLeave, onClose }: RailAgentMenuProps) {
   const panel = useRef<HTMLDivElement>(null);
   useDismiss(true, onClose, panel);
   // A context-menu key opens this too, so the arrow keys have to work from the start. It waits a
@@ -71,6 +73,7 @@ export function RailAgentMenu({ anchor, name, active, hiddenPages, disabledPages
               onClick={choose(() => onSelect(p.page))}
             />
           ))}
+          {onLeave && <MenuItem icon="arrow-up-right" label="Move out of folder" selected={false} onClick={choose(onLeave)} />}
           <MenuDivider />
           <AgentMenuGroups
             active={active !== undefined && !ESSENTIALS.some((p) => p.page === active) ? (active as MenuPage) : undefined}

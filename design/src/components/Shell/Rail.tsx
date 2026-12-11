@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type ReactNode, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { motion, Reorder } from "motion/react";
+import { motion } from "motion/react";
 import { Sigil } from "../../brand/Sigil/Sigil";
 import { Icon } from "../../icons/Icon";
 import { iconNames, type IconName } from "../../icons/map";
@@ -9,6 +9,9 @@ import { motionDurations, motionEases } from "../../tokens/tokens";
 import type { AgentState } from "../Status/Status";
 import { Presence } from "../../lib/Motion";
 import { RailAgentMenu, type RailAgentPage } from "./RailAgentMenu";
+import { FolderFace, folderLabel, folderUnread } from "./RailFolder";
+import { hit, type DragTarget, type Drop } from "./railDrag";
+import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
 import { SHELL_SIDEBAR_ID } from "./ShellFrame";
 import { StatusDot } from "./StatusDot";
@@ -59,6 +62,23 @@ export function railKey(item: RailItem): string {
 /** One of the rail's two sections: the agents, or the apps. */
 export type RailSection = "agents" | "apps";
 
+/** What a section is made of: a tile, or a folder of tiles of the same kind. */
+export type RailEntry =
+  | { type: "tile"; item: RailItem }
+  | { type: "folder"; id: string; tiles: RailItem[]; open: boolean };
+
+/** A folder's key in a gesture. */
+export const folderKey = (id: string) => `folder:${id}`;
+
+/** What a drag, a key press or a menu asks for. Keys are `railKey`s and `folderKey`s. */
+export type RailGesture =
+  | { kind: "reorder"; key: string; target: string; place: "before" | "after" }
+  | { kind: "group"; key: string; target: string }
+  | { kind: "add"; key: string; folder: string }
+  | { kind: "step"; key: string; by: -1 | 1 }
+  | { kind: "leave"; key: string }
+  | { kind: "ungroup"; folder: string };
+
 /** One choice of the "+" dialog. */
 export type RailCreateChoice = {
   id: string;
@@ -72,19 +92,22 @@ export type RailCreateChoice = {
 export type RailProps = {
   homeHref: string;
   homeActive?: boolean;
-  /** The agents' tiles, in the order they are shown. */
-  agents: RailAgent[];
-  /** The apps' tiles, in the order they are shown. */
-  apps: RailApp[];
+  /** The agents' tiles and folders, in the order they are shown. */
+  agents: RailEntry[];
+  /** The apps' tiles and folders, in the order they are shown. */
+  apps: RailEntry[];
   /** The agent whose pages are open; its tile carries the marker. */
   activeAgentId?: string;
   /** The app open; its tile carries the marker. */
   activeAppId?: string;
   /**
-   * Called with the section's tiles' `railKey` in their new order when a tile is dropped, or moved
-   * with Alt+↑ or Alt+↓ while it has the focus. Tiles can be moved when it is set.
+   * Called when a tile is dropped, moved with Alt+↑ or Alt+↓, or chosen from a menu, with what was
+   * asked. The rail never rearranges on its own: it shows what it is given. Tiles can be moved,
+   * and folders have a menu, when it is set.
    */
-  onReorder?: (section: RailSection, keys: string[]) => void;
+  onArrange?: (section: RailSection, gesture: RailGesture) => void;
+  /** Opens or closes a folder in place. */
+  onToggleFolder?: (folderId: string) => void;
   /** The dashed "+" after the tiles; omit it for people who may not create one. */
   addHref?: string;
   addActive?: boolean;
@@ -234,10 +257,29 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
   );
 }
 
+/** Where a dragged tile is, and what dropping it there would do. */
+type DragState = {
+  key: string;
+  section: RailSection;
+  /** The pointer, and where on the tile it took hold, so the picture stays under the same spot. */
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  drop: Drop | null;
+  /** After the let-go: the picture glides to where the tile now is (`{x, y}`), or fades if it is gone. */
+  settle?: "pending" | "gone" | { x: number; y: number };
+};
+
+const MOVE_THRESHOLD = 5;
+
 /**
- * The narrow strip at the left edge of the app: Home, a section of agent tiles, a section of app
- * tiles, and at the foot the theme, settings and the person. Choosing a tile opens that agent's
- * pages in the context sidebar beside it.
+ * The narrow strip at the left edge of the app: Home, a section of agent tiles and folders, a
+ * section of app tiles and folders, and at the foot the theme, settings and the person. Choosing a
+ * tile opens that agent's pages in the context sidebar beside it.
+ *
+ * Dragging is by pointer: over the middle of a tile it groups, over an edge or a gap it reorders.
+ * The rail only reports the gesture (`onArrange`); what to do with it is the caller's.
  */
 export function Rail({
   homeHref,
@@ -246,7 +288,8 @@ export function Rail({
   apps,
   activeAgentId,
   activeAppId,
-  onReorder,
+  onArrange,
+  onToggleFolder,
   addHref,
   addActive,
   createChoices,
@@ -261,61 +304,245 @@ export function Rail({
   ...rest
 }: RailProps) {
   const marker = useId();
-  // The order shown while a tile is dragged; it follows the tiles given whenever they change.
-  const agentKeys = agents.map((a) => `agent:${a.agentId}`);
-  const appKeys = apps.map((a) => `app:${a.appId}`);
-  const [order, setOrder] = useState<Record<RailSection, string[]>>({ agents: agentKeys, apps: appKeys });
-  const key = `${agentKeys.join("\u0000")}\u0001${appKeys.join("\u0000")}`;
-  // The order as it stands after a drop, which the drag's end reads: the state it set is not in the
-  // handler's hands yet.
-  const latest = useRef(order);
-  useEffect(() => {
-    const next = { agents: agentKeys, apps: appKeys };
-    latest.current = next;
-    setOrder(next);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sections: Record<RailSection, RailEntry[]> = { agents, apps };
+  const sectionOf = new Map<string, RailSection>();
+  /** A tile's folder, by the tile's key. */
+  const parentOf = new Map<string, string>();
+  const folders = new Map<string, Extract<RailEntry, { type: "folder" }>>();
+  const items = new Map<string, RailItem>();
+  (["agents", "apps"] as const).forEach((section) => {
+    for (const entry of sections[section]) {
+      if (entry.type === "tile") {
+        items.set(railKey(entry.item), entry.item);
+        sectionOf.set(railKey(entry.item), section);
+      } else {
+        folders.set(folderKey(entry.id), entry);
+        sectionOf.set(folderKey(entry.id), section);
+        for (const tile of entry.tiles) {
+          items.set(railKey(tile), tile);
+          sectionOf.set(railKey(tile), section);
+          parentOf.set(railKey(tile), entry.id);
+        }
+      }
+    }
+  });
+
+  const nav = useRef<HTMLElement>(null);
   // A drop is not a click: the link under the pointer must not open.
   const dragged = useRef(false);
-  const byKey = new Map<string, RailItem>([
-    ...agents.map((a) => [railKey(a), a] as const),
-    ...apps.map((a) => [railKey(a), a] as const),
-  ]);
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const dropRef = useRef<Drop | null>(null);
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
   // Whose right-click menu is open, and the tile it hangs from.
   const [menuFor, setMenuFor] = useState<string>();
   const menuAnchor = useRef<HTMLElement | null>(null);
-  const menuAgent = menuFor ? agents.find((a) => a.agentId === menuFor) : undefined;
+  const [tileMenu, setTileMenu] = useState<string>();
   const [creating, setCreating] = useState(false);
   // What the last keyboard move did, for a screen reader.
   const [moved, setMoved] = useState("");
 
-  /** Put a section's tiles in a new order, and remember it for the drag that made it. */
-  const setSectionOrder = (section: RailSection, next: string[]) => {
-    const all = { ...latest.current, [section]: next };
-    latest.current = all;
-    setOrder(all);
+  const menuAgent = menuFor ? agents.concat(apps).flatMap((e) => (e.type === "tile" ? [e.item] : e.tiles)).find((i) => i.kind !== "app" && i.agentId === menuFor) : undefined;
+  const nameOf = (key: string) => {
+    const item = items.get(key);
+    return item ? item.name : key.startsWith("folder:") ? "Folder" : "Tile";
   };
 
-  /** Move a tile one place within its own section, past nothing that is still being created. */
-  const move = (section: RailSection, id: string, by: -1 | 1) => {
-    const list = latest.current[section];
-    const from = list.indexOf(id);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= list.length) return;
-    const other = byKey.get(list[to]);
-    if (other && other.kind !== "app" && other.pending) return;
-    const next = [...list];
-    next.splice(from, 1);
-    next.splice(to, 0, id);
-    setSectionOrder(section, next);
-    onReorder?.(section, next);
-    setMoved(`${byKey.get(id)?.name ?? "Tile"} moved to place ${to + 1} of ${next.length}`);
+  const targetsFor = (section: RailSection): DragTarget[] => {
+    const out: DragTarget[] = [];
+    nav.current?.querySelectorAll<HTMLElement>(`[data-rail-key][data-rail-section="${section}"]`).forEach((node) => {
+      const box = node.getBoundingClientRect();
+      out.push({
+        key: node.dataset.railKey!,
+        type: node.dataset.railType as DragTarget["type"],
+        top: box.top,
+        height: box.height,
+        parent: node.dataset.railParent ? folderKey(node.dataset.railParent) : undefined,
+        pending: node.dataset.railPending === "true",
+      });
+    });
+    return out;
+  };
+
+  /** Press on a tile or a folder: it becomes a drag once the pointer has moved a little. */
+  const press = (e: ReactPointerEvent, key: string) => {
+    const section = sectionOf.get(key);
+    if (!onArrange || !section || e.button !== 0 || drag) return;
+    const [x0, y0] = [e.clientX, e.clientY];
+    const grabbed = e.currentTarget.getBoundingClientRect();
+    const [ox, oy] = [x0 - grabbed.left, y0 - grabbed.top];
+    const parent = parentOf.get(key);
+    const dragging = { key, isFolder: key.startsWith("folder:"), parent: parent ? folderKey(parent) : undefined, parentSize: parent ? folders.get(folderKey(parent))?.tiles.length : undefined };
+    let started = false;
+    // Measured once, where everything stood before it began to make room: the tiles move live
+    // while dragging, and a pointer over a tile's old place must keep meaning the same thing.
+    let targets: DragTarget[] | null = null;
+    const move = (ev: PointerEvent) => {
+      if (!started) {
+        if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < MOVE_THRESHOLD) return;
+        started = true;
+        dragged.current = true;
+        targets = targetsFor(section);
+      }
+      const drop = hit(ev.clientY, dragging, targets ?? []);
+      dropRef.current = drop;
+      setDrag({ key, section, x: ev.clientX, y: ev.clientY, ox, oy, drop });
+    };
+    const finish = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", esc, true);
+      stopDrag.current = null;
+      dropRef.current = null;
+      setTimeout(() => (dragged.current = false), 0);
+      if (!started) return setDrag(null);
+      // Let go: the picture glides to the tile's place once the list has settled there.
+      setDrag((d) => d && { ...d, drop: null, settle: "pending" });
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const node = nav.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(key)}"]`);
+          const box = node?.getBoundingClientRect();
+          setDrag((d) => d && { ...d, settle: box ? { x: box.left, y: box.top } : "gone" });
+        }),
+      );
+    };
+    const up = () => {
+      const drop = dropRef.current;
+      finish();
+      if (!started || !drop) return;
+      if (drop.type === "reorder") onArrange(section, { kind: "reorder", key, target: drop.target, place: drop.place });
+      else if (drop.type === "group") onArrange(section, { kind: "group", key, target: drop.target });
+      else onArrange(section, { kind: "add", key, folder: drop.folder });
+    };
+    const esc = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key !== "Escape") return;
+      ev.stopPropagation();
+      dropRef.current = null;
+      finish();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("keydown", esc, true);
+    stopDrag.current = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("keydown", esc, true);
+    };
+  };
+
+  /** Alt+↑ and Alt+↓ move a focused tile or folder one place. */
+  const stepKey = (e: KeyboardEvent<HTMLElement>, key: string) => {
+    const section = sectionOf.get(key);
+    if (!onArrange || !section || !e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+    e.preventDefault();
+    const focused = document.activeElement as HTMLElement | null;
+    const by = e.key === "ArrowUp" ? -1 : 1;
+    onArrange(section, { kind: "step", key, by });
+    setMoved(`${nameOf(key)} moved ${by < 0 ? "up" : "down"}`);
+    // The tile moved with the focus in it: keep it there.
+    requestAnimationFrame(() => focused?.focus());
+  };
+
+  const cueTarget = drag?.drop ? (drag.drop.type === "add" ? drag.drop.folder : drag.drop.target) : undefined;
+  const entryKey = (e: RailEntry) => (e.type === "tile" ? railKey(e.item) : folderKey(e.id));
+  // Among whole tiles and folders the others make room as the tile is carried, and no line is
+  // needed. Into or out of a folder the list holds still and a line shows where it would land.
+  const live = (() => {
+    if (!drag || drag.drop?.type !== "reorder") return false;
+    const list = sections[drag.section];
+    return list.some((e) => entryKey(e) === drag.key) && list.some((e) => entryKey(e) === (drag.drop as { target: string }).target);
+  })();
+  const view: Record<RailSection, RailEntry[]> = { ...sections };
+  if (live && drag && drag.drop?.type === "reorder") {
+    const { target, place } = drag.drop;
+    const next = sections[drag.section].filter((e) => entryKey(e) !== drag.key);
+    const moved = sections[drag.section].find((e) => entryKey(e) === drag.key)!;
+    const at = next.findIndex((e) => entryKey(e) === target) + (place === "after" ? 1 : 0);
+    next.splice(at, 0, moved);
+    view[drag.section] = next;
+  }
+  const cueFor = (key: string): "group" | "before" | "after" | undefined => {
+    if (!drag?.drop || cueTarget !== key) return undefined;
+    if (drag.drop.type === "reorder") return live ? undefined : drag.drop.place;
+    return "group";
+  };
+  // The pointer shows what is held for as long as it is.
+  useEffect(() => {
+    if (!drag) return;
+    const before = document.body.style.cursor;
+    document.body.style.cursor = "grabbing";
+    return () => void (document.body.style.cursor = before);
+  }, [drag === null]);
+  // The folder a member is being dragged out of turns dashed once the pointer has left it.
+  const leaving = (() => {
+    if (!drag?.drop) return undefined;
+    const parent = parentOf.get(drag.key);
+    if (!parent || !cueTarget) return undefined;
+    return cueTarget === folderKey(parent) || parentOf.get(cueTarget) === parent ? undefined : parent;
+  })();
+
+  const cueMarks = (key: string) => {
+    const cue = cueFor(key);
+    return (
+      <>
+        {(cue === "before" || cue === "after") && (
+          <span aria-hidden className={cx("absolute left-1/2 z-4 h-3 w-30 -translate-x-1/2 rounded-pill bg-ink", cue === "before" ? "-top-6" : "-bottom-6")} />
+        )}
+        {cue === "group" && (
+          <span aria-hidden className="absolute -top-7 -right-7 z-4 grid size-16 place-items-center rounded-pill bg-ink text-ground ring-2 ring-shell">
+            <Icon name="plus" size={10} />
+          </span>
+        )}
+      </>
+    );
+  };
+
+  /** One place in a list: it can be pressed to drag, is measured by the drag, and shows the cue. */
+  const slot = (key: string, type: DragTarget["type"], node: ReactNode, o: { section: RailSection; parent?: string; pending?: boolean; movable?: boolean }) => {
+    const cue = cueFor(key);
+    return (
+      <motion.li
+        layout="position"
+        transition={{ duration: motionDurations.base, ease: motionEases.standard }}
+        key={key}
+        data-rail-key={key}
+        data-rail-type={type}
+        data-rail-section={o.section}
+        data-rail-parent={o.parent}
+        data-rail-pending={o.pending ? "true" : undefined}
+        aria-keyshortcuts={onArrange && !o.pending ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+        onPointerDown={onArrange && o.movable !== false && !o.pending ? (e) => press(e, key) : undefined}
+        onKeyDown={onArrange && !o.pending ? (e) => stepKey(e, key) : undefined}
+        className={cx(
+          "relative rounded-lg transition-[transform,box-shadow,opacity] duration-[var(--vz-duration-base)]",
+          onArrange && !o.pending && o.movable !== false && "cursor-grab touch-none select-none active:cursor-grabbing",
+          drag?.key === key && "opacity-30",
+          cue === "group" && "scale-110 ring-2 ring-ink",
+        )}
+      >
+        {cueMarks(key)}
+        {node}
+      </motion.li>
+    );
+  };
+
+  const appFace = (app: RailApp) => {
+    const known = iconNames.includes(app.icon as IconName);
+    return known ? (
+      <Icon name={app.icon as IconName} size={18} />
+    ) : (
+      <span aria-hidden className="type-ui-medium uppercase">
+        {Array.from(app.name.trim())[0] ?? "?"}
+      </span>
+    );
   };
 
   const appTile = (app: RailApp) => {
-    const known = iconNames.includes(app.icon as IconName);
     const label = [app.name, app.draft ? "draft" : undefined, app.noDriver ? "no driver" : undefined, app.count ? `${app.count} new` : undefined]
       .filter(Boolean)
       .join(", ");
+    const key = railKey(app);
+    const inFolder = parentOf.has(key);
     return (
       <RailLink
         label={label}
@@ -327,19 +554,24 @@ export function Rail({
           app.draft ? "border border-dashed border-border-strong text-muted" : "bg-surface hover:bg-raised",
         )}
         onClick={(e) => dragged.current && e.preventDefault()}
+        menuOpen={inFolder ? tileMenu === key : undefined}
+        onContextMenu={
+          inFolder && onArrange
+            ? (e) => {
+                e.preventDefault();
+                menuAnchor.current = e.currentTarget;
+                setTileMenu(key);
+              }
+            : undefined
+        }
       >
-        {known ? (
-          <Icon name={app.icon as IconName} size={18} />
-        ) : (
-          <span aria-hidden className="type-ui-medium uppercase">
-            {Array.from(app.name.trim())[0] ?? "?"}
-          </span>
-        )}
+        {appFace(app)}
         {app.count ? <UnreadBadge count={app.count} /> : null}
         {app.noDriver && <span aria-hidden className="absolute right-1 bottom-1 size-8 rounded-pill bg-retrying ring-2 ring-shell" />}
       </RailLink>
     );
   };
+
   const agentTile = (a: RailAgent) =>
     a.pending ? (
       // Not a link yet: there is nowhere to go until the agent exists. The scrim keeps its sigil
@@ -381,72 +613,149 @@ export function Rail({
       </RailLink>
     );
 
-  /** One section's tiles: a plain list, or a reorder group when they can be moved. */
-  const sectionList = (section: RailSection, tiles: RailItem[], render: (item: RailItem) => ReactNode) => {
-    const keys = order[section];
-    if (!onReorder) {
-      return (
-        <ul className="m-0 flex list-none flex-col items-center gap-10 p-0">
-          {tiles.map((item) => (
-            <li key={railKey(item)} className="relative">
-              {render(item)}
-            </li>
-          ))}
-        </ul>
+  const tileNode = (item: RailItem) => (item.kind === "app" ? appTile(item) : agentTile(item));
+
+  const folderActive = (tiles: RailItem[]) =>
+    tiles.some((t) => (t.kind === "app" ? t.appId === activeAppId : t.agentId === activeAgentId));
+
+  const folderSlot = (entry: Extract<RailEntry, { type: "folder" }>, section: RailSection) => {
+    const key = folderKey(entry.id);
+    const label = folderLabel(entry.tiles);
+    const unread = folderUnread(entry.tiles);
+    const menu = onArrange
+      ? (e: MouseEvent<HTMLElement>) => {
+          e.preventDefault();
+          menuAnchor.current = e.currentTarget;
+          setTileMenu(key);
+        }
+      : undefined;
+    if (!entry.open) {
+      return slot(
+        key,
+        "folder",
+        <RailTip label={label} muted={tileMenu === key}>
+          <button
+            type="button"
+            aria-label={unread ? `${label}, ${unread} unread` : label}
+            aria-expanded={false}
+            aria-haspopup={menu ? "menu" : undefined}
+            onClick={() => !dragged.current && onToggleFolder?.(entry.id)}
+            onContextMenu={menu}
+            className={cx(TILE, "border border-border-strong bg-raised p-4 hover:border-border-hover")}
+          >
+            {folderActive(entry.tiles) && <Marker id={marker} />}
+            <FolderFace tiles={entry.tiles} />
+            {unread ? <UnreadBadge count={unread} /> : null}
+          </button>
+        </RailTip>,
+        { section },
       );
     }
+    const cue = cueFor(key);
     return (
-      <Reorder.Group
-        axis="y"
-        values={keys}
-        onReorder={(next) => {
-          setSectionOrder(section, next);
-          onReorder?.(section, next);
-        }}
-        className="m-0 flex list-none flex-col items-center gap-10 p-0"
+      <motion.li
+        layout="position"
+        transition={{ duration: motionDurations.base, ease: motionEases.standard }}
+        key={key}
+        className={cx("relative", drag?.key === key && "opacity-30")}
       >
-        {keys.map((id) => {
-          const item = byKey.get(id);
-          if (!item) return null;
-          // A tile that is still being created is not dragged: it has no place in the order yet.
-          if (item.kind !== "app" && item.pending) {
-            return (
-              <li key={id} className="relative">
-                {render(item)}
-              </li>
-            );
-          }
-          return (
-            <Reorder.Item
-              key={id}
-              value={id}
-              className="relative cursor-grab active:cursor-grabbing"
-              whileDrag={{ scale: 1.08, zIndex: 5 }}
-              onDragStart={() => (dragged.current = true)}
-              onDragEnd={() => {
-                onReorder?.(section, latest.current[section]);
-                setTimeout(() => (dragged.current = false), 0);
-              }}
-              aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-              onKeyDown={(e: KeyboardEvent<HTMLLIElement>) => {
-                if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-                e.preventDefault();
-                const focused = document.activeElement as HTMLElement | null;
-                move(section, id, e.key === "ArrowUp" ? -1 : 1);
-                // The tile moved with the focus in it: keep it there.
-                requestAnimationFrame(() => focused?.focus());
-              }}
-            >
-              {render(item)}
-            </Reorder.Item>
-          );
-        })}
-      </Reorder.Group>
+        <div
+          data-rail-open={entry.id}
+          className={cx(
+            "-mx-6 flex w-54 flex-col items-center gap-8 rounded-xl border px-6 pt-6 pb-8 transition-colors duration-[var(--vz-duration-base)]",
+            leaving === entry.id ? "border-dashed border-ink bg-transparent" : "border-border-strong bg-raised",
+          )}
+        >
+          <button
+            type="button"
+            data-rail-key={key}
+            data-rail-type="header"
+            data-rail-section={section}
+            aria-label={`Close folder, ${label}`}
+            aria-expanded
+            aria-keyshortcuts={onArrange ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
+            onClick={() => !dragged.current && onToggleFolder?.(entry.id)}
+            onContextMenu={menu}
+            onPointerDown={onArrange ? (e) => press(e, key) : undefined}
+            onKeyDown={onArrange ? (e) => stepKey(e, key) : undefined}
+            className={cx(
+              "relative grid size-42 touch-none place-items-center rounded-md text-soft transition-colors hover:bg-border hover:text-fg",
+              cue === "group" && "bg-border text-fg ring-2 ring-ink",
+            )}
+          >
+            {cue === "before" && <span aria-hidden className="absolute -top-6 left-1/2 z-4 h-3 w-26 -translate-x-1/2 rounded-pill bg-ink" />}
+            <Icon name="folder-open" size={22} />
+          </button>
+          <ul className="m-0 flex list-none flex-col items-center gap-8 p-0">
+            {entry.tiles.map((item) =>
+              slot(railKey(item), "member", tileNode(item), { section, parent: entry.id, pending: item.kind !== "app" && item.pending }),
+            )}
+          </ul>
+        </div>
+      </motion.li>
     );
   };
 
+  const sectionList = (section: RailSection) => (
+    <ul className="m-0 flex list-none flex-col items-center gap-10 p-0">
+      {view[section].map((entry) =>
+        entry.type === "folder"
+          ? folderSlot(entry, section)
+          : slot(railKey(entry.item), "tile", tileNode(entry.item), {
+              section,
+              pending: entry.item.kind !== "app" && entry.item.pending,
+            }),
+      )}
+    </ul>
+  );
+
+  /** What is carried: the tile itself, lifted, under the pointer where it was taken. */
+  const ghost = drag ? (() => {
+    const folder = folders.get(drag.key);
+    const item = items.get(drag.key);
+    if (!folder && !item) return null;
+    const settling = drag.settle;
+    const there = typeof settling === "object" ? settling : { x: drag.x - drag.ox, y: drag.y - drag.oy };
+    return createPortal(
+      <motion.span
+        aria-hidden
+        initial={{ x: drag.x - drag.ox, y: drag.y - drag.oy, scale: 1, opacity: 1 }}
+        animate={
+          settling === "gone"
+            ? { opacity: 0, scale: 0.6 }
+            : settling === undefined
+              ? { x: there.x, y: there.y, scale: 1.1, opacity: 1 }
+              : { x: there.x, y: there.y, scale: 1, opacity: 1 }
+        }
+        transition={
+          settling === undefined
+            ? { x: { duration: 0 }, y: { duration: 0 }, scale: { type: "spring", stiffness: 600, damping: 30 } }
+            : { type: "spring", stiffness: 520, damping: 38 }
+        }
+        onAnimationComplete={() => settling !== undefined && settling !== "pending" && setDrag(null)}
+        className={cx(
+          "pointer-events-none fixed top-0 left-0 z-70 grid size-42 place-items-center rounded-lg shadow-lift",
+          folder ? "border border-border-strong bg-raised p-4" : item?.kind === "app" ? "bg-surface text-fg" : "rounded-md",
+        )}
+      >
+        {folder ? (
+          <FolderFace tiles={folder.tiles} />
+        ) : item?.kind === "app" ? (
+          appFace(item)
+        ) : item ? (
+          <Sigil size="rail" agentId={item.agentId} image={item.imageSrc} />
+        ) : null}
+      </motion.span>,
+      document.body,
+    );
+  })() : null;
+
+  const hasApps = apps.length > 0;
+  const tileMenuFolder = tileMenu ? folders.get(tileMenu) : undefined;
+  const tileMenuItem = tileMenu && !tileMenuFolder ? items.get(tileMenu) : undefined;
+
   return (
-    <nav aria-label={apps.length ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-16 pb-14", className)} {...rest}>
+    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-16 pb-14", className)} {...rest}>
       <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} className={cx("rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
         <Icon name="home" size={20} />
       </RailLink>
@@ -454,14 +763,14 @@ export function Rail({
       {/* The list clips where it scrolls: this room keeps a first tile's badge, which stands 6px
           above the tile with its ring, inside it without moving anything. */}
       <div className="-mt-6 flex min-h-0 w-full flex-1 flex-col items-center gap-10 overflow-y-auto overflow-x-clip pt-6 [scrollbar-width:none]">
-        {sectionList("agents", agents, (item) => agentTile(item as RailAgent))}
-        {apps.length > 0 && (
+        {sectionList("agents")}
+        {hasApps && (
           <>
             {agents.length > 0 && <span aria-hidden className="h-px w-22 bg-border-hover" />}
-            {sectionList("apps", apps, (item) => appTile(item as RailApp))}
+            {sectionList("apps")}
           </>
         )}
-        {onReorder && (
+        {onArrange && (
           <span role="status" className="sr-only">
             {moved}
           </span>
@@ -514,6 +823,7 @@ export function Rail({
       </div>
       <span aria-hidden className="h-px w-22 bg-border" />
       {user}
+      {ghost}
       {createChoices && (
         <RailCreateDialog
           open={creating}
@@ -523,7 +833,7 @@ export function Rail({
         />
       )}
       <Presence>
-        {agentMenu && menuAgent && (
+        {agentMenu && menuAgent && menuAgent.kind !== "app" && (
           <RailAgentMenu
             key={menuAgent.agentId}
             anchor={menuAnchor}
@@ -533,7 +843,44 @@ export function Rail({
             disabledPages={menuAgent.disabledPages}
             onNew={() => agentMenu.onNew(menuAgent.agentId)}
             onSelect={(page) => agentMenu.onSelect(menuAgent.agentId, page)}
+            onLeave={
+              onArrange && parentOf.has(railKey(menuAgent))
+                ? () => onArrange("agents", { kind: "leave", key: railKey(menuAgent) })
+                : undefined
+            }
             onClose={() => setMenuFor(undefined)}
+          />
+        )}
+        {onArrange && tileMenuFolder && (
+          <RailTileMenu
+            key={tileMenu}
+            anchor={menuAnchor}
+            label={folderLabel(tileMenuFolder.tiles)}
+            items={[
+              {
+                id: "ungroup",
+                label: "Ungroup",
+                icon: "undo",
+                onSelect: () => onArrange(sectionOf.get(tileMenu!)!, { kind: "ungroup", folder: tileMenu! }),
+              },
+            ]}
+            onClose={() => setTileMenu(undefined)}
+          />
+        )}
+        {onArrange && tileMenuItem && tileMenuItem.kind === "app" && (
+          <RailTileMenu
+            key={tileMenu}
+            anchor={menuAnchor}
+            label={tileMenuItem.name}
+            items={[
+              {
+                id: "leave",
+                label: "Move out of folder",
+                icon: "arrow-up-right",
+                onSelect: () => onArrange("apps", { kind: "leave", key: tileMenu! }),
+              },
+            ]}
+            onClose={() => setTileMenu(undefined)}
           />
         )}
       </Presence>

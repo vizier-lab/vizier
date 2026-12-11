@@ -11,6 +11,7 @@ import { useConnection } from '../stores/connection'
 import { useConnectivity } from '../stores/connectivity'
 import { useApps } from '../stores/apps'
 import { useCapabilities } from '../stores/capabilities'
+import { useRail } from '../stores/rail'
 import { useNotifications } from '../stores/notifications'
 import { NotificationsPopup } from '../screens/notifications/NotificationsPopup'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
@@ -101,6 +102,8 @@ function Shell() {
     // Apps are shown only where the instance has them.
     const appsOn = useCapabilities((s) => s.apps)
     useEffect(() => void useCapabilities.getState().load(), [])
+    // Whose rail it is is the signed-in person's; it is asked for again when they change.
+    useEffect(() => void useRail.getState().load(), [])
     useEffect(() => {
         if (appsOn) return useApps.getState().start()
     }, [appsOn])

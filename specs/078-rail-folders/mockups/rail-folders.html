@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: rail folders and saved order</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --ground:#ffffff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --ink:#111114; --on-ink:#ffffff; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --rank:#3651c4; --amber:#a86a12; --shadow: 0 12px 32px -8px rgb(0 0 0 / .22); --lift: 0 8px 24px -6px rgb(0 0 0 / .3); }
+  .dark  { --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --ink:#f2f2f5; --on-ink:#0b0b0c; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --rank:#9db1f5; --amber:#e2b04a; --shadow: 0 12px 32px -8px rgb(0 0 0 / .6); --lift: 0 8px 24px -6px rgb(0 0 0 / .6); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--ground); color: var(--text); font-size: 14px; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; min-width: 260px; font-size: 13px; color: var(--muted); }
+  .switch { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch[aria-pressed=true] { background: var(--text); color: var(--ground); border-color: var(--text); }
+  .rules { margin: 0; padding: 16px 28px 18px 44px; font-size: 13px; color: var(--soft); border-bottom: 1px solid var(--border); columns: 2 420px; column-gap: 40px; }
+  .rules li { margin: 0 0 4px; break-inside: avoid; }
+  .rules b { font-weight: 600; color: var(--text); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .cell { padding: 22px 24px 30px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+  .cell h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .cell .why { margin: 0 0 16px; font-size: 12px; color: var(--muted); max-width: 52ch; min-height: 54px; }
+
+  /* A slice of the app: the rail, and the ground beside it (a faint sidebar, so popovers have somewhere to land). */
+  .frame { position: relative; display: flex; height: 700px; width: 360px; max-width: 100%; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--ground); }
+  .ghost-side { flex: 1; padding: 20px 18px; display: flex; flex-direction: column; gap: 12px; border-left: 1px solid var(--border); }
+  .ghost-side i { display: block; height: 10px; border-radius: 99px; background: var(--surface); }
+
+  /* The rail, as shipped: 66px, 42px tiles, 10px apart. */
+  .rail { position: relative; width: 66px; flex: none; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 14px; background: var(--shell); }
+  .rail .sep { display: block; width: 22px; height: 1px; background: var(--border-hover); flex: none; opacity: .7; }
+  .list { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; overflow-y: auto; overflow-x: clip; padding-top: 6px; margin-top: -6px; scrollbar-width: none; }
+  .list::-webkit-scrollbar { display: none; }
+  .sec { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .it { position: relative; }
+  .t { position: relative; width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center; cursor: grab; user-select: none; touch-action: none; transition: transform .16s cubic-bezier(.16,1,.3,1), box-shadow .16s, background .15s, opacity .15s; }
+  .t:active { cursor: grabbing; }
+  .t.agent { border-radius: 9px; border: 1px solid var(--border-strong); background: var(--ground); }
+  .t.agent svg.sg { width: 31px; height: 31px; }
+  .sg .on { fill: var(--ink); } .sg .sig { fill: var(--live); }
+  .t.app { background: var(--surface); font-weight: 600; font-size: 14px; color: var(--text); }
+  .t.app:hover { background: var(--raised); }
+  .t.draft { border: 1px dashed var(--border-strong); background: transparent; color: var(--muted); }
+  .t.home, .t.plus, .t.gear { cursor: default; color: var(--muted); }
+  .t.plus { border: 1px solid var(--border-strong); border-radius: 10px; }
+  .t svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .dot { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 99px; background: var(--live); box-shadow: 0 0 0 2px var(--shell); }
+  .badge { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; background: var(--rank); color: var(--shell); font-family: var(--mono); font-size: 10px; font-weight: 600; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--shell); z-index: 2; }
+  .marker { position: absolute; left: -8px; top: 50%; width: 2px; height: 22px; margin-top: -11px; border-radius: 99px; background: var(--ink); }
+  .avatar { width: 30px; height: 30px; border-radius: 99px; background: var(--raised); border: 1px solid var(--border-strong); flex: none; }
+  .foot { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+
+  /* A closed folder: the first four members, small, in one tile. */
+  .t.folder { background: var(--raised); border: 1px solid var(--border-strong); padding: 4px; display: grid; grid-template-columns: 15px 15px; grid-auto-rows: 15px; gap: 3px; align-content: center; justify-content: center; place-items: stretch; }
+  .t.folder:hover { border-color: var(--border-hover); }
+  .mini { border-radius: 4px; display: grid; place-items: center; overflow: hidden; font-size: 8px; font-weight: 700; line-height: 1; color: var(--soft); }
+  .mini.agent { background: var(--ground); border: 1px solid var(--border-strong); }
+  .mini.agent svg { width: 11px; height: 11px; }
+  .mini.app { background: var(--ground); border: 1px solid var(--border-strong); }
+  .mini.more { font-family: var(--mono); font-weight: 500; color: var(--muted); background: transparent; border: 1px dashed var(--border-strong); }
+
+  /* An open folder: a quiet container in the list, members inside, a header that closes it. */
+  .fo { width: 54px; margin: 0 -6px; padding: 3px 6px 8px; border-radius: 14px; background: var(--raised); border: 1px solid var(--border-strong); display: flex; flex-direction: column; align-items: center; gap: 8px; transition: border-color .15s; }
+  .fo ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .fo.leaving { border-style: dashed; border-color: var(--ink); background: transparent; }
+  .fh { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; height: 20px; display: flex; align-items: center; justify-content: center; gap: 2px; border-radius: 8px; font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
+  .fh:hover { color: var(--text); background: var(--border); }
+  .fh svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .fh span { min-width: 0; max-width: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fh.cue-merge { background: var(--raised); color: var(--text); box-shadow: 0 0 0 2px var(--ink); }
+
+  /* Drag cues. */
+  .src { opacity: .3; }
+  .cue-merge { transform: scale(1.12); box-shadow: 0 0 0 2px var(--ink); }
+  .cue-merge::after { content: ""; position: absolute; top: -7px; right: -7px; width: 16px; height: 16px; border-radius: 99px; background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 4v8M4 8h8'/%3E%3C/svg%3E") center / 12px no-repeat; box-shadow: 0 0 0 2px var(--shell); z-index: 3; }
+  .dark .cue-merge::after { filter: invert(1); }
+  .cue-before::before, .cue-after::before { content: ""; position: absolute; left: 50%; width: 30px; margin-left: -15px; height: 3px; border-radius: 99px; background: var(--ink); z-index: 4; }
+  .cue-before::before { top: -6.5px; } .cue-after::before { bottom: -6.5px; }
+  .fo .cue-before::before, .fo .cue-after::before { width: 26px; margin-left: -13px; }
+  .ghost { position: absolute; z-index: 20; pointer-events: none; transform: scale(1.08); box-shadow: var(--lift); border-radius: 10px; }
+  .tip { position: absolute; z-index: 30; transform: translateY(-50%); pointer-events: none; background: var(--ink); color: var(--on-ink); font-size: 12px; line-height: 1; padding: 6px 9px; border-radius: 8px; white-space: nowrap; box-shadow: var(--shadow); }
+  .tip small { opacity: .65; font-family: var(--mono); font-size: 10.5px; margin-left: 6px; }
+
+  /* Popovers beside the rail: they sit on the ground, never over the tiles. */
+  .pop { position: absolute; z-index: 40; background: var(--ground); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); }
+  .menu { width: 176px; padding: 5px; }
+  .menu button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 7px; font-size: 13px; cursor: pointer; color: var(--soft); }
+  .menu button:hover, .menu button.hl { background: var(--surface); color: var(--text); }
+  .menu .sub { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: var(--faint); }
+  .menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 2px; }
+
+  .pg-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ghost-live { position: fixed; z-index: 100; pointer-events: none; transform: scale(1.08); box-shadow: var(--lift); border-radius: 10px; }
+</style>
+</head>
+<body class="light">
+
+<div class="bar">
+  <h1>Rail: saved order and folders</h1>
+  <p>Mockup, no spec yet. Nothing here changes how the rail looks at rest today, except the new folder tile.</p>
+  <button class="switch" id="theme" aria-pressed="false">Dark</button>
+</div>
+
+<ul class="rules">
+  <li><b>Saved on the server, per person.</b> The order and the folders follow you to another browser or the desktop app. Nothing to see in the rail for that; today it lives in this browser only.</li>
+  <li><b>Drop on the middle of a tile</b> to make a folder with it (or to add to a folder). <b>Drop on the gap</b> between tiles to reorder. A line or a ringed tile says which one you will get before you let go.</li>
+  <li><b>A folder has no name.</b> It is only its tiles; nothing to type when you make one.</li>
+  <li><b>A folder holds one kind.</b> Agents stay in the agents section, apps in the apps section, the divider stays where it is. (The one open question: see the end.)</li>
+  <li><b>One level only.</b> A folder can't hold a folder. Closing is a click on the tile or on the chevron at the top of an open one; Escape and a click outside close the menu.</li>
+  <li><b>A folder with nothing left disappears.</b> Dragging the last tile out removes it; a folder with one tile stays until you Ungroup it.</li>
+  <li><b>Keyboard:</b> Alt ↑ / ↓ moves a tile as it does now; the tile's right-click menu gets "Move out of folder" for tiles inside one.</li>
+</ul>
+
+<div class="grid" id="grid"></div>
+
+<script>
+// ── The sigil rule, copied from design/src/brand/Sigil/sigilCells.ts ──
+function fnv1a(s){ let h=0x811c9dc5; for(const b of new TextEncoder().encode(s)){ h^=b; h=Math.imul(h,0x01000193)>>>0 } return h }
+function cells(id){ let seed=id; for(;;){ const bits=fnv1a(seed), c=[]; for(let r=0;r<8;r++){ const l=[0,1,2,3].map(k=>((bits>>>(r*4+k))&1)===1); c.push(l[0],l[1],l[2],l[3],l[3],l[2],l[1],l[0]) } const n=c.filter(Boolean).length; if(n>=14&&n<=44) return c; seed+='#' } }
+function sigil(id){ const c=cells(id); let best=-1,bs=-1e9; c.forEach((v,i)=>{ if(v){ const s=(i%8)-Math.floor(i/8); if(s>bs){bs=s;best=i} } });
+  return `<svg class="sg" viewBox="0 0 16 16" aria-hidden="true">${c.map((v,i)=>v?`<circle class="${i===best?'sig':'on'}" cx="${(i%8)*2+1}" cy="${Math.floor(i/8)*2+1}" r="${i===best?.8:.7}"/>`:'').join('')}</svg>` }
+
+const ic = {
+  home:'<svg class="ic" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>',
+  plus:'<svg class="ic" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 5v14M5 12h14"/></svg>',
+  gear:'<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
+  chev:'<svg viewBox="0 0 12 12"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>',
+  x:'<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>',
+};
+
+// ── The model: two sections, each a list of tiles and folders ──
+const A=(id,name,o={})=>({k:'a',id,name,...o}), P=(id,name,o={})=>({k:'p',id,name,...o});
+const F=(id,name,kind,items,o={})=>({k:'f',id,name,kind,items,open:false,...o});
+const fresh = () => ({
+  agents:[ A('nancy','Nancy',{live:1}), F('work','Work','a',[A('orion','Orion',{live:1}),A('vesta','Vesta'),A('kite','Kite',{unread:2}),A('moss','Moss',{unread:1})]), A('shen','Shen'), F('play','Play','a',[A('juno','Juno'),A('pip','Pip')]) ],
+  apps:[ P('notes','Notes'), F('tools','Tools','p',[P('budget','Budget'),P('trips','Trips'),P('habits','Habits')]), P('reader','Reader') ],
+});
+const clone = o => JSON.parse(JSON.stringify(o));
+const count = f => f.items.reduce((n,i)=>n+(i.unread||0),0);
+
+function tile(it, sec, o, parent){
+  const cls = ['t'];
+  const key = it.id;
+  if(it.k==='a') cls.push('agent'); if(it.k==='p') cls.push('app');
+  if(o.src===key) cls.push('src');
+  if(o.cue && o.cue.key===key) cls.push('cue-'+o.cue.type);
+  const a = `data-key="${key}" data-sec="${sec}"${parent?` data-parent="${parent}"`:''}`;
+  const marker = o.active===key ? '<i class="marker"></i>' : '';
+  if(it.k==='a') return `<div class="${cls.join(' ')}" ${a}>${marker}${sigil(it.id)}${it.live?'<i class="dot"></i>':''}${it.unread?`<span class="badge">${it.unread}</span>`:''}</div>`;
+  if(it.k==='p') return `<div class="${cls.join(' ')}" ${a}>${marker}${it.name[0]}</div>`;
+}
+function folder(f, sec, o){
+  const hasActive = f.items.some(i=>i.id===o.active);
+  if(!f.open){
+    const cls=['t','folder']; if(o.src===f.id) cls.push('src'); if(o.cue&&o.cue.key===f.id) cls.push('cue-'+o.cue.type);
+    const shown = f.items.length>4 ? f.items.slice(0,3) : f.items;
+    const minis = shown.map(i=> i.k==='a' ? `<span class="mini agent">${sigil(i.id)}</span>` : `<span class="mini app">${i.name[0]}</span>`).join('') + (f.items.length>4?`<span class="mini more">+${f.items.length-3}</span>`:'');
+    const n = count(f);
+    return `<div class="${cls.join(' ')}" data-key="${f.id}" data-sec="${sec}" data-folder="1">${hasActive?'<i class="marker"></i>':''}${minis}${n?`<span class="badge">${n}</span>`:''}</div>`;
+  }
+  const cls=['fo']; if(o.leaving===f.id) cls.push('leaving');
+  const hcls=['fh']; if(o.cue&&o.cue.key===f.id) hcls.push('cue-'+o.cue.type);
+  return `<div class="${cls.join(' ')}" data-fo="${f.id}"><button class="${hcls.join(' ')}" data-fh="${f.id}" data-key="${f.id}" data-sec="${sec}" aria-label="Close folder">${ic.chev}</button><ul>${f.items.map(i=>`<li class="it">${tile(i,sec,o,f.id)}</li>`).join('')}</ul></div>`;
+}
+function section(items, sec, o){
+  return `<ul class="sec" data-sec="${sec}">${items.map(it=>`<li class="it">${it.k==='f'?folder(it,sec,o):tile(it,sec,o)}</li>`).join('')}</ul>`;
+}
+function rail(m, o={}){
+  return `<nav class="rail" aria-label="Agents and apps">
+    <div class="t home">${ic.home}</div><i class="sep"></i>
+    <div class="list">${section(m.agents,'agents',o)}<i class="sep"></i>${section(m.apps,'apps',o)}<div class="t plus" style="cursor:default">${ic.plus}</div></div>
+    <div class="foot"><div class="t gear">${ic.gear}</div><i class="sep" style="background:var(--border)"></i><div class="avatar"></div></div>
+  </nav>`;
+}
+const side = `<div class="ghost-side"><i style="width:60%"></i><i style="width:80%"></i><i style="width:45%"></i><i style="width:70%"></i></div>`;
+
+// ── Static frames ──
+const frames = [];
+function frame(title, why, build, after){ frames.push({title,why,build,after}) }
+const at = (fr, key) => { const e = fr.querySelector(`[data-key="${key}"]`).getBoundingClientRect(), r = fr.getBoundingClientRect(); return {x:e.left-r.left,y:e.top-r.top,w:e.width,h:e.height} };
+const el = (fr, html) => { const d=document.createElement('div'); d.innerHTML=html.trim(); const n=d.firstChild; fr.appendChild(n); return n };
+const tipAt = (fr,key,text,sub) => { const p=at(fr,key); const t=el(fr,`<span class="tip">${text}${sub?`<small>${sub}</small>`:''}</span>`); t.style.left=(p.x+p.w+10)+'px'; t.style.top=(p.y+p.h/2)+'px'; return t };
+const ghostOf = (fr, html, x, y) => { const g=el(fr,`<div class="ghost">${html}</div>`); g.style.left=x+'px'; g.style.top=y+'px'; return g };
+const copyTile = (fr,key) => { const n=fr.querySelector(`[data-key="${key}"]`).cloneNode(true); n.classList.remove('src'); return n.outerHTML };
+
+frame('1 · At rest',
+  'Closed folders show their first four members, small, in one tile. The badge is the unread of everything inside. Hover says what is in it.',
+  () => fresh(),
+  fr => tipAt(fr,'work','4 agents'));
+
+frame('2 · Drag onto a tile: make a folder',
+  'While the dragged tile is over the middle of another, that one is ringed and gets a + (the same cue lands on an existing folder, whose label then reads "Add to folder"). Let go and the folder exists.',
+  () => fresh(),
+  fr => { const m = fr; return m });
+frames[frames.length-1].opts = { src:'shen', cue:{key:'nancy', type:'merge'} };
+frames[frames.length-1].after = fr => { const p=at(fr,'nancy'); ghostOf(fr, copyTile(fr,'shen'), p.x+30, p.y+30); { const t=tipAt(fr,'nancy','Make a folder with Nancy'); t.style.left=(p.x+p.w+34)+'px'; t.style.top=(p.y+p.h/2-6)+'px' }; };
+
+frame('3 · Drag between tiles: reorder',
+  'Over the gap, or the top or bottom quarter of a tile, a line shows where it will go. This is the reorder that exists today; the line is new, the tiles used to shuffle.',
+  () => fresh());
+frames[frames.length-1].opts = { src:'nancy', cue:{key:'shen', type:'before'} };
+frames[frames.length-1].after = fr => { const p=at(fr,'shen'); ghostOf(fr, copyTile(fr,'nancy'), p.x+20, p.y-24); };
+
+frame('4 · Open: the members show in place',
+  'Opening is a click. The folder becomes a quiet container in the list with a chevron on top that closes it; the list scrolls as before. The marker sits on the open tile; on a closed folder it sits on the folder.',
+  () => { const m=fresh(); m.agents[1].open=true; return m });
+frames[frames.length-1].opts = { active:'vesta' };
+
+frame('5 · Drag out of an open folder',
+  'Once the tile leaves the container it turns dashed ("you are leaving"), and the line shows where the tile lands in the main list. Dropped inside, it reorders within the folder.',
+  () => { const m=fresh(); m.agents[1].open=true; return m });
+frames[frames.length-1].opts = { src:'kite', leaving:'work', cue:{key:'shen', type:'before'} };
+frames[frames.length-1].after = fr => { const p=at(fr,'shen'); ghostOf(fr, copyTile(fr,'kite'), p.x+22, p.y-26); };
+
+frame('6 · Right-click a folder',
+  'The menu has one thing: Ungroup. It puts its tiles back in the list where the folder was, and never touches the agents or apps themselves.',
+  () => fresh());
+frames[frames.length-1].after = fr => {
+  const p=at(fr,'work');
+  const m = el(fr,`<div class="pop menu" role="menu"><button role="menuitem">Ungroup</button></div>`);
+  m.style.left='78px'; m.style.top=(p.y)+'px';
+};
+
+const grid = document.getElementById('grid');
+frames.forEach(f => {
+  const cell = document.createElement('section'); cell.className='cell';
+  cell.innerHTML = `<h2>${f.title}</h2><p class="why">${f.why}</p><div class="frame">${rail(f.build(), f.opts||{})}${side}</div>`;
+  grid.appendChild(cell);
+  if(f.after) f.after(cell.querySelector('.frame'));
+});
+
+// ── The playable one ──
+const pgCell = document.createElement('section'); pgCell.className='cell';
+pgCell.innerHTML = `<h2>7 · Try it</h2><p class="why">Drag a tile onto another (middle) to make a folder, between tiles to reorder, out of an open folder to leave it. Click a folder to open it, right-click for its menu. Agents and apps stay in their own section.</p><div class="frame" id="pg"></div><p class="pg-note"><button class="switch" id="reset">Reset</button><span id="pgmsg">Nothing dragged yet.</span></p>`;
+grid.appendChild(pgCell);
+
+const pg = document.getElementById('pg'), msg = document.getElementById('pgmsg');
+let M = fresh(), active = 'orion', menuState = null, uid = 1;
+function draw(extra={}){
+  pg.innerHTML = rail(M,{active, ...extra}) + side;
+  if(menuState){
+    const t = pg.querySelector(`[data-key="${menuState.id}"]`); const r=pg.getBoundingClientRect(), b=t.getBoundingClientRect();
+    const f = menuState.folder;
+    const m = el(pg,`<div class="pop menu" role="menu"><button role="menuitem" data-act="ungroup">Ungroup</button></div>`);
+    m.style.left='78px'; m.style.top=(b.top-r.top)+'px';
+  }
+}
+const lists = () => [M.agents, M.apps];
+function find(key){
+  for(const sec of ['agents','apps']){
+    const top = M[sec];
+    for(let i=0;i<top.length;i++){
+      if(top[i].id===key) return {sec, list:top, idx:i, item:top[i], parent:null};
+      if(top[i].k==='f'){ const j=top[i].items.findIndex(x=>x.id===key); if(j>=0) return {sec, list:top[i].items, idx:j, item:top[i].items[j], parent:top[i]} }
+    }
+  }
+}
+function remove(key){ const f=find(key); f.list.splice(f.idx,1); if(f.parent && !f.parent.items.length){ const t=M[f.sec]; t.splice(t.indexOf(f.parent),1) } return f.item }
+
+function closeMenus(){ if(menuState){ menuState=null; draw() } }
+pg.addEventListener('contextmenu', e => { const t=e.target.closest('[data-folder],[data-fh]'); if(!t) return; e.preventDefault(); const id=t.dataset.key; menuState={id, folder:find(id).item}; draw() });
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeMenus() });
+document.addEventListener('pointerdown', e => { if(menuState && !e.target.closest('.pop')) closeMenus() }, true);
+pg.addEventListener('click', e => {
+  const act = e.target.closest('[data-act]');
+  if(act){ const f=menuState.folder;
+    { const f0=find(f.id); f0.list.splice(f0.idx,1,...f.items); menuState=null; msg.textContent=`Ungrouped: ${f.items.length} tiles back in the list.` }
+    draw(); return }
+});
+
+// Drag
+let drag=null;
+pg.addEventListener('pointerdown', e => {
+  if(e.button!==0 || e.target.closest('.pop')) return;
+  const t = e.target.closest('.t[data-key]'); const fh = e.target.closest('.fh');
+  if(fh){ const f=find(fh.dataset.key).item; f.open=false; draw(); return }
+  if(!t || t.classList.contains('home')||t.classList.contains('plus')||t.classList.contains('gear')) return;
+  drag = {key:t.dataset.key, sec:t.dataset.sec, x0:e.clientX, y0:e.clientY, on:false, el:t, tgt:null};
+});
+window.addEventListener('pointermove', e => {
+  if(!drag) return;
+  if(!drag.on){
+    if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)<5) return;
+    drag.on=true; drag.item=find(drag.key).item;
+    const g=drag.el.cloneNode(true); g.className+=' ghost-live'; g.style.width='42px'; g.style.height='42px'; document.body.appendChild(g); drag.ghost=g;
+    drag.el.classList.add('src');
+  }
+  drag.ghost.style.left=(e.clientX-21)+'px'; drag.ghost.style.top=(e.clientY-21)+'px';
+  drag.tgt = hit(e.clientX, e.clientY); paintCue();
+});
+function hit(x,y){
+  const isF = drag.item.k==='f';
+  const parentOfDragged = find(drag.key).parent;
+  const cands = [...pg.querySelectorAll(`[data-sec="${drag.sec}"][data-key]`)].filter(c=>{
+    const k=c.dataset.key; if(k===drag.key) return false;
+    if(isF && c.dataset.parent) return false;
+    if(parentOfDragged && k===parentOfDragged.id && parentOfDragged.items.length===1) return false;
+    if(isF && drag.item.items.some(i=>i.id===k)) return false;
+    return true;
+  });
+  if(!cands.length) return null;
+  let best=null;
+  for(const c of cands){ const b=c.getBoundingClientRect(); if(y>=b.top-5 && y<=b.bottom+5){ const r=(y-b.top)/b.height; best={c,r,inside:y>=b.top&&y<=b.bottom}; break } }
+  if(!best){ let d=1e9, bc=null; for(const c of cands){ const b=c.getBoundingClientRect(); const dd=Math.abs(y-(b.top+b.height/2)); if(dd<d){d=dd;bc=c} } const b=bc.getBoundingClientRect(); best={c:bc,r:y<b.top+b.height/2?0:1,inside:false} }
+  const c=best.c, key=c.dataset.key, header=c.classList.contains('fh'), member=!!c.dataset.parent;
+  let type;
+  if(header) type = best.r<.5 ? 'before' : 'merge';
+  else if(member || isF) type = best.r<.5 ? 'before' : 'after';
+  else type = best.inside && best.r>.3 && best.r<.7 ? 'merge' : (best.r<.5 ? 'before' : 'after');
+  if(type==='merge' && isF) type = best.r<.5?'before':'after';
+  return {key,type,header};
+}
+function paintCue(){
+  pg.querySelectorAll('.cue-merge,.cue-before,.cue-after').forEach(n=>n.classList.remove('cue-merge','cue-before','cue-after'));
+  pg.querySelectorAll('.leaving').forEach(n=>n.classList.remove('leaving'));
+  const par=find(drag.key).parent;
+  if(par && par.open){ const over=drag.tgt && (find(drag.tgt.key)||{}).parent===par; if(!over && drag.tgt) pg.querySelector(`[data-fo="${par.id}"]`)?.classList.add('leaving') }
+  if(drag.tgt){ const n=pg.querySelector(`[data-key="${drag.tgt.key}"]`); n && n.classList.add('cue-'+drag.tgt.type) }
+}
+window.addEventListener('pointerup', e => {
+  if(!drag) return;
+  const d=drag; drag=null;
+  if(!d.on){ // a click
+    const f = find(d.key).item;
+    if(f.k==='f'){ f.open=!f.open; draw() } else { active=d.key; draw() }
+    return;
+  }
+  d.ghost.remove();
+  const tgt=d.tgt;
+  if(!tgt){ draw(); return }
+  const to=find(tgt.key); const item=d.item;
+  if(tgt.type==='merge'){
+    if(to.item.k==='f'){ remove(d.key); const f=find(tgt.key).item; f.items.push(item); msg.textContent=`${item.name} added to the folder.` }
+    else { remove(d.key); const t2=find(tgt.key); const nf=F('n'+uid++,'',item.k,[t2.item,item],{}); t2.list.splice(t2.idx,1,nf); msg.textContent=`Folder made from ${t2.item.name} and ${item.name}.` }
+  } else {
+    const wasIn = find(d.key).parent;
+    remove(d.key); const t2=find(tgt.key);
+    t2.list.splice(t2.idx + (tgt.type==='after'?1:0), 0, item);
+    msg.textContent = t2.parent ? `${item.name} moved within the folder.` : (wasIn ? `${item.name} left the folder.` : `${item.name} moved.`);
+  }
+  draw();
+});
+document.getElementById('reset').onclick = () => { M=fresh(); active='orion'; menuState=null; msg.textContent='Reset.'; draw() };
+draw();
+
+// Theme
+const themeBtn=document.getElementById('theme');
+themeBtn.onclick=()=>{ const dark=document.body.classList.toggle('dark'); document.body.classList.toggle('light',!dark); themeBtn.setAttribute('aria-pressed',dark); themeBtn.textContent=dark?'Light':'Dark' };
+</script>
+</body>
+</html>

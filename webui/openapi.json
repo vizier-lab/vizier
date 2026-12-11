@@ -7515,6 +7515,57 @@
         }
       }
     },
+    "/auth/users/me/rail": {
+      "get": {
+        "tags": [
+          "api::v1::rail"
+        ],
+        "operationId": "get",
+        "responses": {
+          "200": {
+            "description": "The saved arrangement of the rail, or null if never saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RailResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "api::v1::rail"
+        ],
+        "operationId": "put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RailUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The arrangement as now stored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_RailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "`rail_invalid` or `rail_empty_update`"
+          }
+        }
+      }
+    },
     "/catalogue": {
       "get": {
         "tags": [
@@ -13558,6 +13609,41 @@
               "variant": {
                 "$ref": "#/components/schemas/ProviderId",
                 "description": "The same id, under the field name pre-015 clients read."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_RailResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "arrangement": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RailArrangement",
+                    "description": "What the person saved, or `null` if they never did."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           },
@@ -24732,6 +24818,118 @@
           "multi_choice",
           "confirm"
         ]
+      },
+      "RailArrangement": {
+        "type": "object",
+        "description": "The rail's two sections, each top to bottom.",
+        "required": [
+          "agents",
+          "apps"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RailEntry"
+            }
+          },
+          "apps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RailEntry"
+            }
+          }
+        }
+      },
+      "RailEntry": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "An agent (in the agents section) or an app (in the apps section), by its id.",
+            "required": [
+              "id",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "tile"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A grouping with no name. The folder's id is the client's own, only to tell folders apart.",
+            "required": [
+              "id",
+              "tiles",
+              "type"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "tiles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "folder"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One place in a rail section: a tile, or a folder of tiles of the same kind."
+      },
+      "RailResponse": {
+        "type": "object",
+        "properties": {
+          "arrangement": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RailArrangement",
+                "description": "What the person saved, or `null` if they never did."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RailUpdate": {
+        "type": "object",
+        "description": "The sections to replace. A section left out keeps what is stored.",
+        "properties": {
+          "agents": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RailEntry"
+            }
+          },
+          "apps": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/RailEntry"
+            }
+          }
+        }
       },
       "Rank": {
         "type": "string",

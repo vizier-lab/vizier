@@ -27,6 +27,7 @@ use crate::{
         memory::MemoryStorage,
         notification::NotificationStorage,
         platform_link::PlatformLinkStorage,
+        rail::RailStorage,
         provider::{CustomProviderStorage, ProviderStorage},
         question::{QuestionStorage, SensitiveAskStorage},
         reaction::ReactionStorage,
@@ -69,6 +70,7 @@ pub mod memory;
 pub mod memory_bundle;
 pub mod notification;
 pub mod platform_link;
+pub mod rail;
 pub mod share;
 pub mod provider;
 pub mod question;
@@ -162,6 +164,7 @@ where
         + ui_page::UiPageStorage
         + NotificationStorage
         + PlatformLinkStorage
+        + RailStorage
         + whatsapp::WhatsAppStorage
         + share::ShareStorage
         + app::AppStorage
@@ -616,6 +619,22 @@ impl SessionFileStorage for VizierStorage {
 
     async fn session_file_reference_count(&self, file_id: &str) -> Result<usize> {
         self.0.session_file_reference_count(file_id).await
+    }
+}
+
+#[async_trait::async_trait]
+impl rail::RailStorage for VizierStorage {
+    async fn get_rail(&self, user_id: &str) -> Result<Option<rail::RailArrangement>> {
+        self.0.get_rail(user_id).await
+    }
+
+    async fn update_rail(
+        &self,
+        user_id: &str,
+        agents: Option<Vec<rail::RailEntry>>,
+        apps: Option<Vec<rail::RailEntry>>,
+    ) -> Result<rail::RailArrangement> {
+        self.0.update_rail(user_id, agents, apps).await
     }
 }
 

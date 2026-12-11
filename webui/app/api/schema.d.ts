@@ -1565,6 +1565,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/users/me/rail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get"];
+        put: operations["put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/catalogue": {
         parameters: {
             query?: never;
@@ -3278,6 +3294,14 @@ export interface components {
                 used_by: components["schemas"]["UsedBy"];
                 /** @description The same id, under the field name pre-015 clients read. */
                 variant: components["schemas"]["ProviderId"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_RailResponse: {
+            data?: {
+                arrangement?: components["schemas"]["RailArrangement"] | null;
             };
             message?: string | null;
             /** Format: int32 */
@@ -6510,6 +6534,30 @@ export interface components {
          * @enum {string}
          */
         QuestionType: "text" | "choice" | "multi_choice" | "confirm";
+        /** @description The rail's two sections, each top to bottom. */
+        RailArrangement: {
+            agents: components["schemas"]["RailEntry"][];
+            apps: components["schemas"]["RailEntry"][];
+        };
+        /** @description One place in a rail section: a tile, or a folder of tiles of the same kind. */
+        RailEntry: {
+            id: string;
+            /** @enum {string} */
+            type: "tile";
+        } | {
+            id: string;
+            tiles: string[];
+            /** @enum {string} */
+            type: "folder";
+        };
+        RailResponse: {
+            arrangement?: components["schemas"]["RailArrangement"] | null;
+        };
+        /** @description The sections to replace. A section left out keeps what is stored. */
+        RailUpdate: {
+            agents?: components["schemas"]["RailEntry"][] | null;
+            apps?: components["schemas"]["RailEntry"][] | null;
+        };
         /**
          * @description How agents are ordered when there are more rows than the grid shows.
          * @enum {string}
@@ -13015,6 +13063,57 @@ export interface operations {
         responses: {
             /** @description The hand-typed values for that platform are gone */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved arrangement of the rail, or null if never saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_RailResponse"];
+                };
+            };
+        };
+    };
+    put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RailUpdate"];
+            };
+        };
+        responses: {
+            /** @description The arrangement as now stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_RailResponse"];
+                };
+            };
+            /** @description `rail_invalid` or `rail_empty_update` */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
