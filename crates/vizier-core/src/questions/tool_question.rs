@@ -14,8 +14,8 @@ use crate::{
     error::VizierError,
     questions::{
         Questions, limits,
-        model::{QuestionAsked, QuestionSet, QuestionSetRecord, QuestionState},
-        submit, validate,
+        model::{QuestionAsked, QuestionSet},
+        present::present,
     },
     schema::{VizierChannelId, VizierSession},
     storage::{VizierStorage, question::QuestionStorage},
@@ -122,12 +122,6 @@ fn description() -> String {
     )
 }
 
-/// 8 characters of a uuid's hex: long enough that two sets in one conversation cannot collide,
-/// short enough that a control id fits Telegram's 64-byte `callback_data`.
-fn short_id() -> String {
-    uuid::Uuid::new_v4().simple().to_string()[..limits::SHORT_ID_BYTES].to_string()
-}
-
 #[async_trait::async_trait]
 impl VizierTool for AskQuestion {
     type Input = AskQuestionInput;
@@ -162,76 +156,8 @@ impl VizierTool for AskQuestion {
         args: Self::Input,
         ctx: &ToolContext,
     ) -> Result<Self::Output, VizierError> {
-        if !ctx.interactive {
-            return Err(VizierError(
-                "nobody can answer here: this turn is unattended, so ask in your reply instead"
-                    .into(),
-            ));
-        }
-        // One set per turn. A refused call does not use the turn's one up.
-        if !ctx.questions.may_ask() {
-            return Err(VizierError(format!(
-                "this turn already asked a question set ({}); a turn may present one, so use the \
-                 answers you have or ask again in your next turn",
-                ctx.questions.asked().unwrap_or_default()
-            )));
-        }
-
-        let set = args.into_set();
-        // Everything wrong, at once: the agent gets one round to correct the call.
-        if let Err(problems) = validate::validate_set(&set) {
-            return Err(VizierError(
-                problems
-                    .iter()
-                    .map(|p| p.to_string())
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            ));
-        }
-
-        let record = QuestionSetRecord {
-            set_id: uuid::Uuid::new_v4().to_string(),
-            short_id: short_id(),
-            session: ctx.session.clone(),
-            state: QuestionState::Pending,
-            set,
-            answers: None,
-            answerer: None,
-            controls: None,
-            created_at: crate::time::now(),
-            closed_at: None,
-        };
-
-        // A channel posts through its own reader, and a failed post fails the call so the turn
-        // continues and the agent knows the questions were never shown. The WebUI needs
-        // no surface: its card is the history entry below.
-        let mut record = record;
-        if let Some((_, surface)) = self.questions.surface_for(&ctx.session) {
-            match surface.present(&record).await {
-                Ok(controls) => {
-                    self.storage
-                        .set_question_controls(&record.set_id, &controls)
-                        .await
-                        .map_err(|e| VizierError(e.to_string()))?;
-                    record.controls = Some(controls);
-                }
-                Err(e) => {
-                    return Err(VizierError(format!(
-                        "the questions could not be delivered, so nothing was asked: {e}"
-                    )));
-                }
-            }
-        }
-
-        self.storage
-            .create_question_set(&record)
-            .await
-            .map_err(|e| VizierError(e.to_string()))?;
-        let asked = QuestionAsked::pending(record.set_id.clone(), &record.set);
-        submit::record_set(&self.storage, &self.transport, &ctx.session, &record).await;
-        ctx.questions.record_asked(&record.set_id);
-
-        Ok(asked)
+        let record = present(&self.storage, &self.transport, &self.questions, ctx, args.into_set()).await?;
+        Ok(QuestionAsked::pending(record.set_id, &record.set))
     }
 }
 
@@ -279,6 +205,7 @@ mod tests {
             client: None,
             questions: crate::questions::QuestionsHandle::new(Default::default()),
             interactive,
+            asker: Default::default(),
             secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
             dream_sources: vec![],
             app: None,

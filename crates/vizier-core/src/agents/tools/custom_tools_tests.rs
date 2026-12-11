@@ -105,6 +105,7 @@ fn fixture(interactive: bool) -> Fixture {
         client: None,
         questions: crate::questions::QuestionsHandle::new(Default::default()),
         interactive,
+        asker: Default::default(),
         secret_redactor: Arc::new(crate::secrets::SecretRedactor::default()),
         dream_sources: vec![],
         app: None,

@@ -178,6 +178,15 @@ pub struct ProviderSummary {
     pub guide: Option<crate::catalogue::guide::ProviderGuide>,
 }
 
+impl ProviderSummary {
+    /// Whether an agent's chat model can be chosen from this provider now.
+    pub fn can_chat(&self) -> bool {
+        self.dialect.is_some()
+            && self.kind != ProviderKind::Media
+            && (self.connection.status == "connected" || self.kind == ProviderKind::Local)
+    }
+}
+
 /// Providers whose credentials a media or embedding feature uses (data-model §8).
 const MEDIA_PROVIDERS: &[&str] = &[
     "openai", "google", "togetherai", "github-copilot", "groq", "mistral", "cohere",
@@ -988,12 +997,7 @@ pub async fn validate_chat_model_override(
     };
     let provider = ProviderId::parse(&choice.provider).map_err(|_| unavailable())?;
     let providers = provider_summaries(deps).await;
-    let eligible = providers.iter().any(|summary| {
-        summary.id == provider
-            && summary.dialect.is_some()
-            && summary.kind != ProviderKind::Media
-            && (summary.connection.status == "connected" || summary.kind == ProviderKind::Local)
-    });
+    let eligible = providers.iter().any(|summary| summary.id == provider && summary.can_chat());
     if !eligible {
         return Err(unavailable());
     }

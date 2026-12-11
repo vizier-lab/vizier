@@ -27,13 +27,16 @@ fn marks(agents: &[String]) -> String {
     vec!["?"; agents.len()].join(", ")
 }
 
+/// [`NotificationCategory::outlives_agent`], as a list for `IN`.
+const OUTLIVING: &str = "('app_driver_lost', 'agent_changed')";
+
 /// Which rows an agent list admits, as a condition on the table named by `prefix` (`n.` or
-/// empty): those of the listed agents, and the ones that outlive their agent. A deleted driver's
-/// app still tells its owner, whom the row's audience limits it to.
+/// empty): those of the listed agents, and the ones that outlive their agent, for the person
+/// they are addressed to.
 fn admitted(prefix: &str, agents: &[String]) -> String {
     let marks = if agents.is_empty() { "NULL".to_string() } else { marks(agents) };
     format!(
-        "({prefix}agent_id IN ({marks}) OR ({prefix}category = 'app_driver_lost' \
+        "({prefix}agent_id IN ({marks}) OR ({prefix}category IN {OUTLIVING} \
          AND {prefix}audience_user_id IS NOT NULL))"
     )
 }
@@ -78,8 +81,7 @@ impl NotificationStorage for SqlStorage {
                     |row| row.get(0),
                 )
                 .ok();
-            // A lost driver is about an agent that is gone, so it is kept all the same.
-            if exists.is_none() && draft.category != NotificationCategory::AppDriverLost {
+            if exists.is_none() && !draft.category.outlives_agent() {
                 continue;
             }
             let source_session = draft
@@ -423,10 +425,12 @@ impl NotificationStorage for SqlStorage {
     async fn purge_orphaned_notifications(&self) -> Result<usize> {
         let conn = self.conn.lock()?;
         let deleted = conn.execute(
-            "DELETE FROM notification \
-             WHERE agent_id NOT IN (SELECT agent_id FROM agent_config) \
-               AND agent_id NOT LIKE 'workspace:%' \
-               AND category <> 'app_driver_lost'",
+            &format!(
+                "DELETE FROM notification \
+                 WHERE agent_id NOT IN (SELECT agent_id FROM agent_config) \
+                   AND agent_id NOT LIKE 'workspace:%' \
+                   AND category NOT IN {OUTLIVING}"
+            ),
             [],
         )?;
         Ok(deleted)
@@ -484,6 +488,28 @@ mod tests {
             source_session: None,
             source_title: None,
             excerpt: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn the_categories_that_outlive_their_agent_are_kept_for_their_person() {
+        let (s, _dir) = setup();
+        let at = crate::time::now();
+        for category in [NotificationCategory::AppDriverLost, NotificationCategory::AgentChanged] {
+            assert!(category.outlives_agent() && OUTLIVING.contains(&format!("'{}'", category.as_str())));
+            let row = NotificationDraft {
+                category,
+                audience_user_id: Some("ana".into()),
+                ..draft(category.as_str(), "gone", at)
+            };
+            assert_eq!(s.insert_notifications(&[row]).await.unwrap().len(), 1);
+        }
+        assert_eq!(OUTLIVING.matches(',').count(), 1, "a category here must outlive its agent");
+        assert!(s.insert_notifications(&[draft("plain", "gone", at)]).await.unwrap().is_empty());
+        s.purge_orphaned_notifications().await.unwrap();
+        for (person, seen) in [("ana", 2), ("bob", 0)] {
+            let rows = s.list_notifications(person, &[], NotificationFilter::All, None, 10).await.unwrap();
+            assert_eq!(rows.len(), seen, "{person}");
         }
     }
 

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "rea
 import { motion, useReducedMotion } from "motion/react";
 import { Icon } from "../../icons/Icon";
 import type { IconName } from "../../icons/map";
-import { useDismiss } from "../../lib/dismiss";
+import { dialogCancel, useDismiss } from "../../lib/dismiss";
 import { Presence, scrimMotion, slideOverBottomMotion, useNativeDialog } from "../../lib/Motion";
 import { cx } from "../../lib/cx";
 import { motionDurations, motionEases } from "../../tokens/tokens";
@@ -260,10 +260,7 @@ function StatusSheet({
   return (
     <dialog
       ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        onEscape();
-      }}
+      onCancel={dialogCancel(onEscape)}
       className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-clip bg-transparent p-0 backdrop:bg-transparent"
     >
       <Presence onExitComplete={onExitComplete}>

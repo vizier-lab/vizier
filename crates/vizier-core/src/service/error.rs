@@ -8,6 +8,8 @@ pub enum ServiceError {
     NotFound(String),
     Unauthorized(String),
     Forbidden(String),
+    /// A `403` that one role permission would have avoided.
+    MissingPermission { permission: String, message: String },
     Invalid { status: u16, message: String, code: Option<String> },
     Conflict { message: String, code: Option<String>, data: Option<serde_json::Value> },
     Gone { code: String, message: String },
@@ -28,7 +30,7 @@ impl ServiceError {
         match self {
             Self::NotFound(_) => 404,
             Self::Unauthorized(_) => 401,
-            Self::Forbidden(_) => 403,
+            Self::Forbidden(_) | Self::MissingPermission { .. } => 403,
             Self::Invalid { status, .. } => *status,
             Self::Conflict { .. } => 409,
             Self::Gone { .. } => 410,
@@ -50,6 +52,7 @@ impl ServiceError {
             | Self::Unavailable(m)
             | Self::Internal(m) => m,
             Self::Invalid { message, .. }
+            | Self::MissingPermission { message, .. }
             | Self::Conflict { message, .. }
             | Self::Gone { message, .. }
             | Self::Unprocessable { message, .. } => message,

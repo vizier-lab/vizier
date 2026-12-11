@@ -3,7 +3,7 @@ import { cx } from "../../lib/cx";
 import { integrationBrands } from "./brands";
 
 export type IntegrationLogoProps = {
-  /** Integration kind id: "discord", "telegram", "whatsapp", "brave_search", "searxng", "office", "shell", "http", "web_browser", "mcp". */
+  /** Integration kind id: "discord", "telegram", "whatsapp", "brave_search", "searxng", "office", "shell", "http", "web_browser", "metavizier", "mcp". */
   kind: string;
   /** Box size in px: 28 in lists, 44 on cards. */
   size?: number;

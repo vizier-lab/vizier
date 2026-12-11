@@ -134,6 +134,20 @@ async fn stamping_sets_the_sender_and_keeps_the_readers_own_metadata() {
 }
 
 #[tokio::test]
+async fn a_request_names_the_linked_user_and_nobody_when_unlinked() {
+    let (storage, _dir) = setup();
+    let rin = link_rin(&storage).await;
+    let mut request = VizierRequest::default();
+
+    stamp(&mut request, &resolve(&storage, person("1", "rin_dev")).await);
+    assert_eq!(request.sender, Some(RequestSender { user_id: rin, limited: false }));
+
+    // The same request stamped again for somebody unlinked keeps nothing of the first sender.
+    stamp(&mut request, &resolve(&storage, person("2", "kai.k")).await);
+    assert_eq!(request.sender, None);
+}
+
+#[tokio::test]
 async fn an_account_without_a_handle_carries_none() {
     let (storage, _dir) = setup();
     let mut bare = person("5", "x");

@@ -42,6 +42,10 @@ impl IntegrationKind for ShellKind {
         }
     }
 
+    fn required_permission(&self) -> Option<&'static str> {
+        Some(crate::access::perm::SHELL)
+    }
+
     fn validate(&self, _name: &str, settings: &Value) -> Result<(), String> {
         if let Some(env) = settings.get("env").and_then(|v| v.as_str()) {
             parse_env(env)?;

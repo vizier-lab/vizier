@@ -28,6 +28,7 @@ use crate::{
         notification::NotificationStorage,
         platform_link::PlatformLinkStorage,
         rail::RailStorage,
+        agent_change::AgentChangeStorage,
         provider::{CustomProviderStorage, ProviderStorage},
         question::{QuestionStorage, SensitiveAskStorage},
         reaction::ReactionStorage,
@@ -71,6 +72,7 @@ pub mod memory_bundle;
 pub mod notification;
 pub mod platform_link;
 pub mod rail;
+pub mod agent_change;
 pub mod share;
 pub mod provider;
 pub mod question;
@@ -165,6 +167,7 @@ where
         + NotificationStorage
         + PlatformLinkStorage
         + RailStorage
+        + AgentChangeStorage
         + whatsapp::WhatsAppStorage
         + share::ShareStorage
         + app::AppStorage
@@ -619,6 +622,24 @@ impl SessionFileStorage for VizierStorage {
 
     async fn session_file_reference_count(&self, file_id: &str) -> Result<usize> {
         self.0.session_file_reference_count(file_id).await
+    }
+}
+
+#[async_trait::async_trait]
+impl agent_change::AgentChangeStorage for VizierStorage {
+    async fn record_agent_change(&self, change: &crate::schema::agent_change::AgentChange) -> Result<()> {
+        self.0.record_agent_change(change).await
+    }
+
+    async fn list_agent_changes(
+        &self,
+        viewer: &str,
+        all: bool,
+        agent_id: Option<&str>,
+        before: Option<(crate::time::Timestamp, String)>,
+        limit: usize,
+    ) -> Result<Vec<crate::schema::agent_change::AgentChange>> {
+        self.0.list_agent_changes(viewer, all, agent_id, before, limit).await
     }
 }
 

@@ -85,9 +85,7 @@ pub fn judge(principal: &Principal, agents: &[(String, AgentConfig)], event: &In
     let mine = |user: &str| user == principal.user_id;
     match event {
         InboxEvent::Created { item, audience, source_session, author } => {
-            // An app's lost driver outlives its agent, for the app's owner.
-            let outlives = item.category == crate::schema::NotificationCategory::AppDriverLost
-                && audience.is_some();
+            let outlives = item.category.outlives_agent() && audience.is_some();
             let visible = (can_view(&item.agent_id) || outlives)
                 && audience.as_deref().is_none_or(mine)
                 && author.as_deref() != Some(principal.user_id.as_str());
@@ -291,6 +289,15 @@ mod tests {
         assert!(judge(&ana, &agents(), &created("theirs", None)).is_none(), "a hidden agent");
         assert!(judge(&admin, &agents(), &created("theirs", None)).is_some());
         assert!(judge(&ana, &agents(), &created("gone", None)).is_none(), "an agent not stored");
+    }
+
+    #[test]
+    fn a_row_that_outlives_its_agent_reaches_the_person_it_is_for() {
+        let mut event = created("gone", Some("ana"));
+        let InboxEvent::Created { item, .. } = &mut event else { unreachable!() };
+        item.category = NotificationCategory::AgentChanged;
+        assert!(judge(&principal("ana", false, &[]), &agents(), &event).is_some());
+        assert!(judge(&principal("bob", false, &[]), &agents(), &event).is_none());
     }
 
     #[test]

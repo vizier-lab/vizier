@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::{ServiceError, Services};
 use crate::{
     access::can_view_agent,
-    auth::Principal,
+    auth::{AuthMethod, Principal},
     channels::connections::status_of,
     integrations::{
         access::{Caller, can_manage_on_agent, integration_access},
@@ -56,6 +56,9 @@ pub fn storage(e: anyhow::Error) -> ServiceError {
 pub fn refusal(e: core_service::ServiceError) -> ServiceError {
     match e {
         core_service::ServiceError::NotFound => ServiceError::NotFound("integration not found".into()),
+        core_service::ServiceError::MissingPermission(permission) => {
+            ServiceError::MissingPermission { permission: permission.into(), message: e.to_string() }
+        }
         core_service::ServiceError::Forbidden(message) => ServiceError::Forbidden(message),
         core_service::ServiceError::Invalid(message) => ServiceError::Invalid {
             status: 422,
@@ -64,6 +67,14 @@ pub fn refusal(e: core_service::ServiceError) -> ServiceError {
         },
         core_service::ServiceError::Conflict(c) => conflict(&c),
         core_service::ServiceError::Storage(e) => storage(e),
+    }
+}
+
+/// Who a write is made by: the person themselves, or an agent they asked.
+fn actor(who: &Principal) -> Actor<'_> {
+    match who.method {
+        AuthMethod::OnBehalf { .. } => Actor::OnBehalf(Caller::from(who)),
+        _ => Actor::Person(Caller::from(who)),
     }
 }
 
@@ -294,7 +305,7 @@ pub async fn create(
     input: CreateIntegration,
 ) -> Result<IntegrationItem, ServiceError> {
     let agent = viewable_agent(s, who, agent_id).await?;
-    let actor = Actor::Person(Caller::from(who));
+    let actor = actor(who);
     let new = NewIntegration {
         kind: input.kind,
         name: input.name,
@@ -334,7 +345,7 @@ pub async fn remove(
 ) -> Result<IntegrationRemoved, ServiceError> {
     viewable_agent(s, who, agent_id).await?;
     let linked = load(s, integration_id).await?.agents.len();
-    let actor = Actor::Person(Caller::from(who));
+    let actor = actor(who);
     let can_view = |a: &AgentConfig| can_view_agent(who, a);
     let affected = core_service::delete(s.deps(), &actor, integration_id, Some(agent_id), &can_view)
         .await
@@ -441,7 +452,7 @@ pub async fn set_grants(
     changes: &[(IntegrationFamily, bool)],
 ) -> Result<IntegrationGrants, ServiceError> {
     let agent = viewable_agent(s, who, agent_id).await?;
-    core_service::set_grants(s.deps(), Caller::from(who), agent_id, &agent, changes)
+    core_service::set_grants(s.deps(), &actor(who), agent_id, &agent, changes)
         .await
         .map_err(refusal)?;
     grants_of(s, who, agent_id, &agent).await
@@ -468,10 +479,20 @@ pub struct EventPage {
     pub next: Option<String>,
 }
 
-fn parse_cursor(cursor: &str) -> Option<(DateTime<Local>, String)> {
-    let (at, id) = cursor.split_once('|')?;
-    let at = DateTime::parse_from_rfc3339(at).ok()?.with_timezone(&Local);
-    Some((at, id.to_string()))
+/// Where a page of rows ends, for the next one to start: the last row's time and id.
+pub(super) fn cursor(at: DateTime<Local>, id: &str) -> String {
+    format!("{}|{id}", crate::time::stored(at))
+}
+
+pub(super) fn parse_cursor(cursor: &str) -> Result<(DateTime<Local>, String), ServiceError> {
+    cursor
+        .split_once('|')
+        .and_then(|(at, id)| Some((DateTime::parse_from_rfc3339(at).ok()?.with_timezone(&Local), id.to_string())))
+        .ok_or_else(|| ServiceError::Invalid {
+            status: 422,
+            message: "malformed cursor".into(),
+            code: Some("invalid".into()),
+        })
 }
 
 pub async fn events(
@@ -484,17 +505,7 @@ pub async fn events(
 ) -> Result<EventPage, ServiceError> {
     viewable_agent(s, who, agent_id).await?;
     let limit = limit.unwrap_or(50).clamp(1, 200);
-    let before = match before.map(parse_cursor) {
-        Some(Some(cursor)) => Some(cursor),
-        Some(None) => {
-            return Err(ServiceError::Invalid {
-                status: 422,
-                message: "malformed cursor".into(),
-                code: Some("invalid".into()),
-            });
-        }
-        None => None,
-    };
+    let before = before.map(parse_cursor).transpose()?;
     let events = s
         .deps()
         .storage
@@ -504,7 +515,7 @@ pub async fn events(
     let agents = agents_by_id(s).await;
     let users = usernames(s).await;
     let next = (events.len() == limit)
-        .then(|| events.last().map(|e| format!("{}|{}", crate::time::stored(e.at), e.id)))
+        .then(|| events.last().map(|e| cursor(e.at, &e.id)))
         .flatten();
     let items = events
         .into_iter()
@@ -563,7 +574,7 @@ pub async fn update(
     id: &str,
     patch: IntegrationPatch,
 ) -> Result<IntegrationSaved, ServiceError> {
-    let actor = Actor::Person(Caller::from(who));
+    let actor = actor(who);
     let can_view = |a: &AgentConfig| can_view_agent(who, a);
     let (integration, affected) = core_service::update(s.deps(), &actor, id, patch, &can_view)
         .await
@@ -607,7 +618,7 @@ pub async fn delete(
             data: Some(serde_json::json!({ "error": "attached", "agents": integration.agents })),
         });
     }
-    let actor = Actor::Person(Caller::from(who));
+    let actor = actor(who);
     let can_view = |a: &AgentConfig| can_view_agent(who, a);
     let affected = core_service::delete(s.deps(), &actor, id, None, &can_view)
         .await
@@ -628,6 +639,12 @@ pub struct KindView {
     pub description: &'static str,
     pub icon: &'static str,
     pub fields: Vec<KindField>,
+    /// The role permission needed to add it, turn it on or change it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_permission: Option<&'static str>,
+    /// What to tell a person before they add it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub warning: Option<&'static str>,
 }
 
 /// The built-in kinds, of one family if given.
@@ -645,6 +662,8 @@ pub fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Vec<KindView> {
                 description: listing.description,
                 icon: listing.icon,
                 fields: listing.fields,
+                required_permission: kind.required_permission(),
+                warning: kind.warning(),
             }
         })
         .collect()

@@ -27,7 +27,7 @@ POST /api/v1/auth/login
 | Method | Header / param | Notes |
 |--------|----------------|-------|
 | JWT | `Authorization: Bearer <jwt>` | Expires after `jwt_expiry_hours` (default 30 days) |
-| API key | `Authorization: ApiKey <key>` | Keys start with `vk_`; created under `/auth/api-keys`. Same permissions as the owning user |
+| API key | `Authorization: ApiKey <key>` | Keys start with `vk_`; created under `/auth/api-keys`. Acts as the owning user: same permissions, and the same conversations for the same agent, channel and topic. A key limited to live voice gets conversations of its own instead |
 | WebSocket | `?token=<jwt>` query parameter | Only when no `Authorization` header is present |
 
 ### First-run setup
@@ -63,7 +63,7 @@ POST /api/v1/auth/login
 | `PUT` / `DELETE` | `/auth/roles/{role_id}` | `roles:manage` | same |
 | `GET` | `/auth/roles/available-permissions` | `roles:manage` | All permission strings |
 
-Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all`, `agents:manage_all`, `agents:create`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
+Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all`, `agents:manage_all`, `agents:create`, `metavizier`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
 
 ## Agents
 
@@ -297,7 +297,7 @@ In-app notifications, stored once per event and filtered by the agents the signe
 | `PUT` | `/notifications/{id}/read` | `{ "read": true }` marks read, `false` marks unread. Returns the new counts. `400` for a missing/non-boolean body, `404` when the id is missing, invisible, deleted or expired |
 | `POST` | `/notifications/read-all` | Marks every visible unread notification read (including pages not loaded) and returns the counts |
 
-Categories are `agent_start_failure`, `agent_setup_ready`, `task_run`, `dream_cycle`, `background_work`, `integration` and `chat_reply`; `tone` is `default`, `failed` or `success`. Every category is visible to anyone who can see its agent except `chat_reply`: a WebUI conversation's reply is addressed to the one person whose conversation it is, and nobody else can list, count or read it. `text` is plain text built from stored facts; render it as text, never HTML or Markdown. Notifications come from the event itself (a completed task run, dream cycle, background job, integration write, or an agent's ready/start-failure outcome). Activity on Discord and Telegram never creates a notification, including a background job launched from there (the report still posts in the channel).
+Categories are `agent_start_failure`, `agent_setup_ready`, `task_run`, `dream_cycle`, `background_work`, `integration`, `chat_reply` and `agent_changed`; `tone` is `default`, `failed` or `success`. Every category is visible to anyone who can see its agent except `chat_reply`: a WebUI conversation's reply is addressed to the one person whose conversation it is, and nobody else can list, count or read it. `agent_changed` (someone had an agent of yours changed by another agent) is addressed to that agent's owner the same way, and stays after the agent is deleted. `text` is plain text built from stored facts; render it as text, never HTML or Markdown. Notifications come from the event itself (a completed task run, dream cycle, background job, integration write, or an agent's ready/start-failure outcome). Activity on Discord and Telegram never creates a notification, including a background job launched from there (the report still posts in the channel).
 
 `title` is the conversation's current title (a rename shows at once, "New conversation" before one exists) or the task's title; `excerpt` is a short plain-text preview of what the source said, at most 140 characters and an ellipsis, never tool arguments, tool results or reasoning. Both are omitted when there is none, and for a conversation that belongs to another person. Render both as text.
 
@@ -345,6 +345,14 @@ A list endpoint answers with the plain array it always did. Add `limit` (1–100
 
 An unknown `filter` is a `400`.
 
+## Agent changes
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/agent-changes?agent=&before=&limit=` | What agents with the [Metavizier addon](../configuration/metavizier-addon.md) changed on your agents, or because you asked, newest first; everything for `agents:manage_all`. `agent` keeps one agent's. `limit` is 1–100 (default 50). Answers `{ items, next }`; pass `next` as `before` for the next page, absent on the last one. A malformed `before` is a `422` |
+
+An item is `{ id, at, action, agent_id, agent_name, agent_exists, via_agent_id, via_agent_name, asked_by_name, target?, fields }`. `action` is `created`, `edited`, `deleted`, `integration_added`, `integration_edited` or `integration_removed`. `fields` names the settings that changed, never their values, and `target` is the integration's name. Names are as they were at the time, and items outlive the agent.
+
 ## Misc
 
 | Method | Path | Description |
@@ -376,6 +384,8 @@ A request may also declare tools of the client's own (`client_tools`), which the
   "expect_audio_reply": false
 }
 ```
+
+`timestamp` and `user` are required, but the server sets both itself: the time is when the message arrived, and the sender is the signed-in person (for an API key, the key's owner). A different `user` is ignored.
 
 `content` is a tagged union with exactly one key:
 

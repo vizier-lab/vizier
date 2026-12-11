@@ -123,7 +123,8 @@ Three things decide what a person may do on an agent: their **role**, whether th
 - **Role.** Roles hold only install-wide permissions:
   - Admin: `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all` (read every agent), `agents:manage_all` (act as the owner of every agent).
   - Basics: `agents:create`, `settings:api_keys`, `settings:password`.
-  - Feature limits, which apply to owners too: `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. Without one, nobody holding that role uses the feature, on any agent.
+  - `metavizier`: have an agent with the [Metavizier addon](./metavizier-addon.md) create and manage agents for you, with your own rights on them.
+  - Feature limits, which apply to owners too: `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. Without one, nobody holding that role uses the feature, on any agent. The server checks `agents:shell` itself: adding the Shell addon or turning it on without it is refused for every client, while turning it off or removing it is not.
 - **Share.** The owner shares an agent with a person at a preset:
 
   | Preset | Grants |

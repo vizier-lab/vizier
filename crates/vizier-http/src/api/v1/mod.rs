@@ -18,6 +18,7 @@ pub mod agents;
 pub mod apps;
 pub mod auth;
 pub mod catalogue;
+pub mod agent_changes;
 pub mod connections;
 pub mod rail;
 pub mod embedding;
@@ -52,6 +53,11 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         .route(
             "/auth/users/me/profile",
             put(auth::update_my_profile)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .route(
+            "/agent-changes",
+            get(agent_changes::list)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         // Connected Discord and Telegram accounts, the caller's own only.

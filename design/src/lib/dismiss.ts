@@ -20,6 +20,19 @@ export function useBackdropDismiss(onDismiss: () => void) {
 }
 
 /**
+ * The `onCancel` of a native `<dialog>`: Escape asks to close it, and it closes through `onDismiss`
+ * so that its exit is seen. React hands a nested dialog's cancel to the dialogs around it too, so
+ * only the dialog's own counts: Escape closes the top one and keeps what is under it.
+ */
+export function dialogCancel(onDismiss: () => void) {
+  return (e: { target: EventTarget; currentTarget: EventTarget; preventDefault: () => void }) => {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    onDismiss();
+  };
+}
+
+/**
  * A popup that is not a modal closes on Escape and on a press outside `ref` (and outside
  * `ignore`, usually the control that opens it, which toggles it itself). Give `onEscape` when
  * Escape means something else first, such as going back a step.

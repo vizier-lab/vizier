@@ -116,7 +116,8 @@ A key made with `capabilities: ["live_voice"]` acts as its owner, but it reaches
 conversation socket, `/api/v1/agents/{agent}/channel/{channel}/topic/{topic}/chat`, and there it may
 send live voice frames only. Every other route answers `403`, and a typed message on the socket is
 refused with `live_voice_only`, so it cannot read settings, memory or files, or type to the agent. It
-reaches the agents its owner can reach. A key made **without** `capabilities` is what the API keys page
+reaches the agents its owner can reach, in conversations of its own: it cannot open its owner's other
+chats, and the owner sees its calls as theirs. A key made **without** `capabilities` is what the API keys page
 has always made: it reaches everything its owner can. An empty or unknown capability is refused when
 the key is made. Hand the scoped one to an outside system; never the other.
 

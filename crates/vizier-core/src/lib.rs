@@ -108,6 +108,9 @@ pub mod llm;
 /// Live voice: a spoken conversation with an agent. Always compiled; the
 /// switch is the per-agent `live_voice.enabled` setting, off by default.
 pub mod live_voice;
+/// Managing agents for the person asking (the Metavizier addon).
+#[cfg(feature = "addon-metavizier")]
+pub(crate) mod metavizier;
 pub(crate) mod notifications;
 /// Platform account linking: who a Discord or Telegram
 /// sender is, proven by a one-time code.

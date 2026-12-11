@@ -97,6 +97,18 @@ pub struct AppOrigin {
     pub version: u32,
 }
 
+/// The Vizier user who sent a message, as the code that authenticated them says.
+///
+/// `VizierRequest::user` is a label for the agent: unlinked platform people share one, and a
+/// username can change. Whatever acts with a person's access reads this instead.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RequestSender {
+    pub user_id: String,
+    /// The message came with a credential that reaches less than its owner does: a scoped API key.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub limited: bool,
+}
+
 /// What an app's `ask` schedule asks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -429,6 +441,13 @@ pub struct VizierRequest {
     /// only by the app's chat route, journaled, and cleared from client input on receipt.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_origin: Option<AppOrigin>,
+    /// Who sent this, when they were authenticated. Set only by the code that authenticated
+    /// them, journaled so a resumed turn keeps it, cleared from client input on receipt, and
+    /// never shown to the model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(skip)]
+    #[cfg_attr(feature = "utoipa", schema(ignore))]
+    pub sender: Option<RequestSender>,
     /// A request that belongs to a blocking piece and must not survive a restart.
     /// Blocking pieces are never journaled or resumed; only their conversation history
     /// remains for inspection.
@@ -776,6 +795,27 @@ fn legacy_report_text(report: &serde_json::Value) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_sender_is_stored_but_never_told_to_the_model() {
+        let old: VizierRequest = serde_json::from_value(serde_json::json!({
+            "timestamp": "2026-11-04T00:00:00Z",
+            "user": "alice",
+            "content": { "chat": "hello" },
+            "metadata": {}
+        }))
+        .unwrap();
+        assert_eq!(old.sender, None, "a request stored before the field");
+        assert!(serde_json::to_value(&old).unwrap().get("sender").is_none());
+
+        let sent = VizierRequest {
+            sender: Some(RequestSender { user_id: "user-id-1".into(), limited: true }),
+            ..old
+        };
+        let back: VizierRequest = serde_json::from_value(serde_json::to_value(&sent).unwrap()).unwrap();
+        assert_eq!(back.sender, sent.sender);
+        assert!(!sent.to_prompt().unwrap().contains("user-id-1"));
+    }
+
     /// spec 062: both flags are off unless set, and an older row without them reads that way.
     #[test]
     fn queue_and_mid_turn_default_off_and_round_trip() {

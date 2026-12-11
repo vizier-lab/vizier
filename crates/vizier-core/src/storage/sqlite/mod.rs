@@ -8,6 +8,7 @@ use crate::storage::VizierStorageProvider;
 use crate::utils::build_path;
 
 mod agent;
+mod agent_change;
 mod app;
 pub mod artifact;
 mod detached_script;
@@ -484,6 +485,7 @@ impl SqlStorage {
         share::init_share_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
         rail::init_rail_schema(conn)?;
+        agent_change::init_agent_change_schema(conn)?;
         // Agent apps. The server never runs them; the tables are only made by a
         // build that carries them.
         #[cfg(feature = "subapp")]

@@ -34,7 +34,18 @@ export type IntegrationList = {
 }
 
 export type KindField = { key: string; label: string; type: string; required?: boolean; default?: unknown; options?: string[] }
-export type Kind = { id: string; family: IntegrationFamily; name: string; description: string; icon: string; fields: KindField[] }
+export type Kind = {
+    id: string
+    family: IntegrationFamily
+    name: string
+    description: string
+    icon: string
+    fields: KindField[]
+    /** The permission a person needs to add it or turn it on. */
+    required_permission?: string | null
+    /** What to read before adding it; blank lines separate paragraphs. */
+    warning?: string | null
+}
 
 export type GrantState = { on: boolean; granted_by?: string | null; granted_at?: string | null }
 export type Grants = { can_manage: boolean; grants: Record<IntegrationFamily, GrantState> }

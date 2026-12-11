@@ -33,6 +33,9 @@ pub enum NotificationCategory {
     AppDriverLost,
     /// A schedule of one of the person's apps started failing: once per episode.
     AppScheduleFailed,
+    /// An agent changed one of the person's agents because somebody else asked it to. Addressed
+    /// to the owner, who may be reading that the agent is gone.
+    AgentChanged,
 }
 
 impl NotificationCategory {
@@ -49,7 +52,14 @@ impl NotificationCategory {
             Self::TriggerNotice => "trigger_notice",
             Self::AppDriverLost => "app_driver_lost",
             Self::AppScheduleFailed => "app_schedule_failed",
+            Self::AgentChanged => "agent_changed",
         }
+    }
+
+    /// Kept and shown although its agent is gone: that it is gone may be the news. Such a row is
+    /// always addressed to one person, so nobody else learns of the agent from it.
+    pub fn outlives_agent(self) -> bool {
+        matches!(self, Self::AppDriverLost | Self::AgentChanged)
     }
 
     pub fn parse(value: &str) -> Option<Self> {
@@ -65,6 +75,7 @@ impl NotificationCategory {
             "trigger_notice" => Some(Self::TriggerNotice),
             "app_driver_lost" => Some(Self::AppDriverLost),
             "app_schedule_failed" => Some(Self::AppScheduleFailed),
+            "agent_changed" => Some(Self::AgentChanged),
             _ => None,
         }
     }

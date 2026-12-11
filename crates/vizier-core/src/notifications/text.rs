@@ -5,6 +5,7 @@
 
 use crate::schema::{
     EventAction, IntegrationFamily, NotificationTone, TaskRunState,
+    agent_change::{AgentChange, AgentChangeAction},
 };
 
 /// `{who} added {what}.` and friends, as the old feed worded it.
@@ -95,6 +96,22 @@ pub fn background_work(
 /// A WebUI conversation's reply, for the person whose conversation it is.
 pub fn app_driver_lost(app: &str, agent: &str) -> String {
     format!("{app} has no driver: {agent} was deleted")
+}
+
+/// `carol changed Research through Steward.` Names only.
+pub fn agent_changed(change: &AgentChange) -> String {
+    use AgentChangeAction as Action;
+    let (who, agent, via) = (&change.asked_by_name, &change.agent_name, &change.via_agent_name);
+    let integration = change.target.as_deref().unwrap_or("an integration");
+    let what = match change.action {
+        Action::Created => format!("created {agent}"),
+        Action::Edited => format!("changed {agent}"),
+        Action::Deleted => format!("deleted {agent}"),
+        Action::IntegrationAdded => format!("added {integration} to {agent}"),
+        Action::IntegrationEdited => format!("changed {integration} on {agent}"),
+        Action::IntegrationRemoved => format!("removed {integration} from {agent}"),
+    };
+    format!("{who} {what} through {via}.")
 }
 
 pub fn app_schedule_failed(app: &str, schedule: &str, reason: &str) -> String {

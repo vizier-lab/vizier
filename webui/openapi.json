@@ -14,6 +14,56 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/agent-changes": {
+      "get": {
+        "tags": [
+          "api::v1::agent_changes"
+        ],
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "description": "Only changes to this agent",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The previous page's `next`",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1 to 100, 50 by default",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Changes agents made to the caller's agents, or that the caller asked for, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AgentChangePage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents": {
       "get": {
         "tags": [
@@ -10140,6 +10190,46 @@
           }
         }
       },
+      "APIResponse_AgentChangePage": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentChangeItem"
+                }
+              },
+              "next": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass as `before` for the next page; absent on the last one."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_AgentDetail": {
         "type": "object",
         "required": [
@@ -15535,6 +15625,20 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "required_permission": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The role permission needed to add it, turn it on or change it."
+                },
+                "warning": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "What to tell a person before they add it."
                 }
               }
             }
@@ -17139,6 +17243,100 @@
           "functions",
           "shell"
         ]
+      },
+      "AgentChangeAction": {
+        "type": "string",
+        "enum": [
+          "created",
+          "edited",
+          "deleted",
+          "integration_added",
+          "integration_edited",
+          "integration_removed"
+        ]
+      },
+      "AgentChangeItem": {
+        "type": "object",
+        "description": "One change. The names are the ones used at the time.",
+        "required": [
+          "id",
+          "agent_id",
+          "agent_name",
+          "agent_exists",
+          "asked_by_name",
+          "via_agent_id",
+          "via_agent_name",
+          "action",
+          "fields",
+          "at"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/AgentChangeAction"
+          },
+          "agent_exists": {
+            "type": "boolean",
+            "description": "Whether there is still an agent with this id."
+          },
+          "agent_id": {
+            "$ref": "#/components/schemas/String"
+          },
+          "agent_name": {
+            "type": "string"
+          },
+          "asked_by_name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the settings changed, never their values."
+          },
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The integration's name, for the integration actions."
+          },
+          "via_agent_id": {
+            "$ref": "#/components/schemas/String",
+            "description": "The agent that made the change."
+          },
+          "via_agent_name": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentChangePage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentChangeItem"
+            }
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `before` for the next page; absent on the last one."
+          }
+        }
       },
       "AgentCounts": {
         "type": "object",
@@ -22686,6 +22884,20 @@
           },
           "name": {
             "type": "string"
+          },
+          "required_permission": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The role permission needed to add it, turn it on or change it."
+          },
+          "warning": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What to tell a person before they add it."
           }
         }
       },
@@ -23655,7 +23867,8 @@
           "trigger_result",
           "trigger_notice",
           "app_driver_lost",
-          "app_schedule_failed"
+          "app_schedule_failed",
+          "agent_changed"
         ]
       },
       "NotificationCounts": {

@@ -34,8 +34,11 @@ use crate::{
 /// A message starts a fresh background chain, so the depth is never the client's to set. Its time is
 /// the server's clock on receipt, on every channel: a client's own value would misorder history and
 /// move the cutoff it is compared with. The field stays required
-/// on input so existing clients keep working.
-fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest) {
+/// on input so existing clients keep working. So does `user`: the agent is told that name and history
+/// keeps it, so it is always the signed-in person's.
+fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest, principal: &Principal) {
+    request.user = principal.username.clone();
+    request.sender = Some(principal.as_sender());
     request.background_depth = 0;
     request.timestamp = vizier_core::time::now();
     // Only a running turn's round boundary marks a message as read mid-turn.
@@ -53,11 +56,26 @@ fn stamp_on_receipt(request: &mut vizier_core::schema::VizierRequest) {
     request.app_origin = None;
 }
 
+/// The conversation this caller means by `channel_id`.
+///
+/// It is the person's, whether they signed in or sent an API key. A scoped key is handed to an
+/// outside system, so it must not open its owner's other conversations: it gets channels of its
+/// own, still listed as the owner's.
+fn conversation_channel(principal: &Principal, channel_id: &str) -> VizierChannelId {
+    match &principal.method {
+        vizier_core::auth::AuthMethod::ApiKey { scoped: true, key_id, .. } => VizierChannelId::from_web(
+            &principal.username,
+            &format!("key-{}-{channel_id}", key_id.as_deref().unwrap_or_default()),
+        ),
+        _ => VizierChannelId::from_web(&principal.username, channel_id),
+    }
+}
+
 /// Whether this caller owns that call.
 ///
-/// The name alone is not enough: every API key presents an empty username, so two different keys —
-/// of one person or of two — would look like the same owner and could interrupt and end each
-/// other's session in a shared conversation. The key id is what separates them, and a person signed
+/// The name alone is not enough: an API key carries its owner's username, so two keys of one person
+/// would look like the same owner and could interrupt and end each other's session in a shared
+/// conversation. The key id is what separates them, and a person signed
 /// in normally has none, so a person's session and a key's session can never be confused either way
 /// round. Extracted from the socket arm so this rule can be asserted without an `HTTPState`.
 fn owns_session(
@@ -204,7 +222,7 @@ impl TopicConnection {
 
         let session = VizierSession(
             agent_id.to_string(),
-            VizierChannelId::from_web(&principal.username, channel_id),
+            conversation_channel(principal, channel_id),
             Some(topic_id.to_string()),
         );
         let limits = ClientLimits {
@@ -323,9 +341,9 @@ impl TopicConnection {
         let sessions = self.services.deps().live_voice.clone();
 
         // Every action but `start` needs the session the caller owns.
-        // Who owns this call. The name alone is not enough: every API key presents an empty
-        // username, so two different keys — of the same person or of two people — would look like
-        // the same owner and could interrupt and end each other's session in a shared conversation.
+        // Who owns this call. The name alone is not enough: an API key carries its owner's
+        // username, so two keys of one person would look like the same owner and could interrupt
+        // and end each other's session in a shared conversation.
         // The key id is what separates them, and a person signed in normally has none, so their
         // session and a key's session can never be confused either way round.
         let owned = |session: &vizier_core::live_voice::LiveVoiceSession| {
@@ -495,6 +513,7 @@ impl TopicConnection {
                 session.set_engines(engines);
                 session.set_storage(self.storage.clone());
                 session.set_description(description);
+                session.set_sender(self.principal.as_sender());
                 // T110: remember which key opened this call, so revoking or lapsing it can end the
                 // call later. `None` for a person signed in through the WebUI or the desktop app.
                 session.set_key_origin(match &self.principal.method {
@@ -829,7 +848,7 @@ impl TopicConnection {
                             let mut request = request.clone();
                             // A person's message starts a fresh chain; the depth is never
                             // the client's to set.
-                            stamp_on_receipt(&mut request);
+                            stamp_on_receipt(&mut request, &self.principal);
                             let Some(channel_id) = self.session.1.web_channel_id() else {
                                 if request.model_override.is_some() {
                                     refuse(client_error(
@@ -1266,7 +1285,7 @@ mod tests {
                 vizier_core::schema::VizierChannelId::from_web("olive", "web"),
                 Some("topic-1".into()),
             ),
-            String::new(),
+            "olive".into(),
             None,
             vizier_core::schema::agent::LiveVoiceSettings::default(),
             vizier_core::agents::client::ClientConnection::new(out_tx),
@@ -1274,7 +1293,7 @@ mod tests {
         );
         let who = |method| vizier_core::auth::Principal {
             user_id: "olive".into(),
-            username: String::new(),
+            username: "olive".into(),
             role: vizier_core::storage::user::Role {
                 role_id: "r".into(),
                 name: "role".into(),
@@ -1362,8 +1381,13 @@ mod tests {
         request.verified = Some(true);
 
         let before = vizier_core::time::now();
-        stamp_on_receipt(&mut request);
+        request.sender = Some(vizier_core::schema::RequestSender { user_id: "mallory".into(), limited: false });
+        let scoped = who(vizier_core::auth::AuthMethod::ApiKey { scoped: true, key_id: None, expires_at: None });
+        stamp_on_receipt(&mut request, &scoped);
 
+        assert_eq!(request.user, "olive", "the signed-in person, not the client's word");
+        let sender = request.sender.clone().expect("the signed-in person");
+        assert_eq!((sender.user_id.as_str(), sender.limited), ("olive", true), "a scoped key is limited");
         assert!(request.timestamp >= before, "stamped with the server's time, not 2001");
         assert_eq!(request.background_depth, 0);
         assert!(
@@ -1433,12 +1457,12 @@ mod tests {
         }
     }
 
-    /// A principal as the middleware hands one over. An API key presents an empty username — that
+    /// A principal as the middleware hands one over. An API key carries its owner's name — that
     /// is why the key id, not the name, decides who owns a call.
     fn who(method: vizier_core::auth::AuthMethod) -> Principal {
         Principal {
             user_id: "olive".into(),
-            username: String::new(),
+            username: "olive".into(),
             role: vizier_core::storage::user::Role {
                 role_id: "r".into(),
                 name: "role".into(),
@@ -1575,6 +1599,58 @@ mod tests {
                 assert_eq!(files[0].filename, "shot.png");
             }
             other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_scoped_key_cannot_open_its_owners_other_conversations() {
+        let key = |scoped, id: &str| {
+            who(vizier_core::auth::AuthMethod::ApiKey { scoped, key_id: Some(id.into()), expires_at: None })
+        };
+        let persons = conversation_channel(&who(vizier_core::auth::AuthMethod::Jwt), "web");
+
+        assert_eq!(conversation_channel(&key(false, "a"), "web"), persons, "an unscoped key is its owner");
+        let scoped = conversation_channel(&key(true, "a"), "web");
+        assert_ne!(scoped, persons);
+        assert_ne!(scoped, conversation_channel(&key(true, "b"), "web"), "nor another key's");
+        assert_eq!(scoped.web_user(), Some("olive"), "the owner still sees it as theirs");
+        let app = conversation_channel(&key(true, "a"), "app__notes");
+        assert_eq!(app.app_id(), None, "nor an app's chat");
+    }
+
+    /// What the agent receives when this caller's client claims to be somebody else.
+    async fn received_from(principal: Principal, topic: &str) -> vizier_core::schema::VizierRequest {
+        let socket = socket(principal, topic, None).await;
+        socket
+            .conn
+            .handle_inbound(serde_json::json!({
+                "timestamp": "2026-12-11T10:00:00Z",
+                "user": "mallory",
+                "sender": { "user_id": "mallory" },
+                "content": { "chat": "hello" },
+                "metadata": {}
+            }))
+            .await;
+        tokio::time::timeout(WAIT, socket.inbox.recv_request())
+            .await
+            .expect("the message reaches the agent")
+            .expect("the inbox is open")
+            .request
+    }
+
+    #[tokio::test]
+    async fn a_person_cannot_write_under_another_name() {
+        for (method, topic) in [
+            (vizier_core::auth::AuthMethod::Jwt, "sender-person"),
+            (live_key(), "sender-key"),
+        ] {
+            let request = received_from(who(method), topic).await;
+
+            assert_eq!(request.user, "olive");
+            let sender = request.sender.clone().expect("the signed-in person");
+            assert_eq!((sender.user_id.as_str(), sender.limited), ("olive", false));
+            let told = request.to_prompt().unwrap();
+            assert!(told.contains("sender: olive") && !told.contains("mallory"), "{told}");
         }
     }
 

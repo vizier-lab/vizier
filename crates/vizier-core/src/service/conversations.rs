@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(kind_of("http__ana__vizier-webui", "ana"), Some(ConversationKind::Webui));
         assert_eq!(kind_of("http__rio__vizier-webui", "ana"), None);
         assert_eq!(kind_of("http__anabel__x", "ana"), None, "a longer username is not a prefix match");
-        assert_eq!(kind_of("http__ana__x", ""), None, "an API key has no WebUI conversations");
+        assert_eq!(kind_of("http__ana__x", ""), None, "a caller with no name has no WebUI conversations");
         assert_eq!(kind_of("discord__1", "ana"), Some(ConversationKind::Discord));
         assert_eq!(kind_of("telegram__-9", "ana"), Some(ConversationKind::Telegram));
         assert_eq!(kind_of("whatsapp__628111", "ana"), Some(ConversationKind::WhatsApp));

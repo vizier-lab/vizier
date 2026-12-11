@@ -23,6 +23,7 @@ use std::sync::{
 };
 
 pub mod agent;
+pub mod asker;
 pub mod client;
 pub mod delivery;
 pub mod detached;

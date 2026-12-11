@@ -7,6 +7,9 @@ use serde_json::json;
 
 pub fn vectors() -> Vec<Vector> {
     vec![
+        v("GET", "/agent-changes", None),
+        v("GET", "/agent-changes?agent=agent-a&limit=5", None),
+        v("GET", "/agent-changes?before=nope", None),
         // artifacts
         v("GET", "/agents/agent-a/artifacts", None),
         v("GET", "/agents/agent-b/artifacts", None),

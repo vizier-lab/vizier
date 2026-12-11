@@ -52,6 +52,7 @@ fn ctx(session: VizierSession, depth: u8) -> ToolContext {
         client: None,
         questions: crate::questions::QuestionsHandle::new(Default::default()),
         interactive: true,
+        asker: Default::default(),
         session,
         pending_attachments: Default::default(),
         hooks: None,

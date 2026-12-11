@@ -21,6 +21,7 @@ use crate::{
         EventAction, InsertedNotification, IntegrationFamily,
         NotificationCategory, NotificationDraft, NotificationTone, Requester, TaskRunState,
         SessionHistory, SessionHistoryContent, VizierChannelId, VizierSession, APP_CHANNEL_PREFIX,
+        agent_change::AgentChange,
     },
     storage::{
         VizierStorage, agent::AgentStorage, app::AppStorage, history::HistoryStorage,
@@ -69,10 +70,10 @@ impl Notifications {
     }
 
     /// Record one notification, best-effort. A row for an agent that no longer exists is
-    /// skipped: this closes the delete/insert race. An app's lost driver is about just such an
-    /// agent, so it is recorded all the same.
+    /// skipped: this closes the delete/insert race. A category that outlives its agent is
+    /// recorded all the same.
     pub async fn record(&self, draft: NotificationDraft) {
-        if draft.category == NotificationCategory::AppDriverLost {
+        if draft.category.outlives_agent() {
             self.record_all(vec![draft]).await;
             return;
         }
@@ -410,6 +411,25 @@ impl Notifications {
             at,
         );
         row.audience_user_id = Some(owner_user_id.to_string());
+        self.record(row).await;
+    }
+
+    /// An agent changed somebody's agent for another person: the owner is told. Nobody is told of
+    /// a change they asked for themselves.
+    pub async fn agent_changed(&self, change: &AgentChange) {
+        let Some(owner) = change.owner_id.as_deref().filter(|owner| *owner != change.asked_by) else {
+            return;
+        };
+        let mut row = draft(
+            format!("agent_changed:{}", change.id),
+            &change.agent_id,
+            NotificationCategory::AgentChanged,
+            NotificationTone::Default,
+            text::agent_changed(change),
+            format!("/settings/agent-changes?agent={}", change.agent_id),
+            change.at,
+        );
+        row.audience_user_id = Some(owner.to_string());
         self.record(row).await;
     }
 

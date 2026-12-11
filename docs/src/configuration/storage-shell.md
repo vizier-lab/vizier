@@ -103,7 +103,7 @@ Older workspaces are upgraded in place the first time a new version starts (flat
 
 ## Shell
 
-Shell access is the **Shell addon**, added per agent from its Addons page. Each agent owns its own shell instance; there is no global shell. Without the addon, the agent has no `shell_exec` tool.
+Shell access is the **Shell addon**, added per agent from its Addons page. Each agent owns its own shell instance; there is no global shell. Without the addon, the agent has no `shell_exec` tool. Adding it or turning it on needs the `agents:shell` permission.
 
 The tool runs `sh -c "<commands>"` (PowerShell on a Windows host) from the home directory of the OS user running Vizier, and returns stdout. Each call is bounded by the agent's `tools.timeout` (default `30m`).
 

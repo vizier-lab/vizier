@@ -1,7 +1,7 @@
 import { useId, useState, type HTMLAttributes, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { cx } from "../../lib/cx";
-import { useBackdropDismiss } from "../../lib/dismiss";
+import { dialogCancel, useBackdropDismiss } from "../../lib/dismiss";
 import { Presence, dialogMotion, scrimMotion, useNativeDialog } from "../../lib/Motion";
 import { Button } from "../Button/Button";
 import { IconButton } from "../IconButton/IconButton";
@@ -119,10 +119,7 @@ export function Dialog({ open, onCancel, ...panel }: DialogProps) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onCancel={(e) => {
-        e.preventDefault();
-        onCancel();
-      }}
+      onCancel={dialogCancel(onCancel)}
       // A native dialog is sized fit-content by the browser, so it needs its
       // own size: the scrim and panel inside are absolute, and would
       // otherwise give it nothing to size to.
@@ -152,10 +149,7 @@ export function Modal({ open, onClose, label, children }: { open: boolean; onClo
     <dialog
       ref={ref}
       aria-label={label}
-      onCancel={(e) => {
-        e.preventDefault();
-        onClose();
-      }}
+      onCancel={dialogCancel(onClose)}
       // A native dialog is sized fit-content by the browser, so it needs its
       // own size: the scrim and panel inside are absolute, and would
       // otherwise give it nothing to size to.

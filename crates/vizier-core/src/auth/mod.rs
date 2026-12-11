@@ -9,6 +9,8 @@ pub mod password;
 
 pub use crate::storage::user::Role;
 
+use crate::schema::RequestSender;
+
 /// How a request was authenticated. Used to attribute document revisions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -34,6 +36,9 @@ pub enum AuthMethod {
     /// The desktop app's in-process caller: the window the person signed in to by opening the app.
     /// Only the embedded dispatcher can produce it; the network router never accepts it.
     Desktop,
+    /// An agent acting for the person who asked it to, with that person's access and no more.
+    /// Only the engine makes one, after it has established who is asking.
+    OnBehalf { agent_id: String },
 }
 
 impl AuthMethod {
@@ -55,4 +60,19 @@ pub struct Principal {
     pub role: Role,
     pub permissions: Vec<String>,
     pub method: AuthMethod,
+}
+
+impl Principal {
+    /// Who a message this caller sends is from.
+    pub fn as_sender(&self) -> RequestSender {
+        RequestSender {
+            user_id: self.user_id.clone(),
+            limited: match self.method {
+                AuthMethod::Jwt | AuthMethod::Desktop => false,
+                AuthMethod::ApiKey { scoped, .. } => scoped,
+                // The agent is speaking, not the person.
+                AuthMethod::OnBehalf { .. } => true,
+            },
+        }
+    }
 }

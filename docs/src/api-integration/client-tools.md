@@ -12,7 +12,7 @@ All frames are JSON text frames. Each one is an object with exactly one top-leve
 
 ## 1. Declaring tools on a request
 
-Any request (`chat`, `audio_chat`, `client_event`) may carry:
+Any request (`chat`, `audio_chat`, `client_event`) may carry the following. `user` is required but does not choose the sender: the server always uses the signed-in person, or the API key's owner.
 
 ```json
 {

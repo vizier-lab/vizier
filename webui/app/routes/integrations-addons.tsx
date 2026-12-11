@@ -10,28 +10,29 @@ import {
     type Kind,
 } from '../api/endpoints/integrations'
 import { isDesktop, transport } from '../api/transport'
-import { PERMISSIONS, useCan } from '../lib/access'
+import { mayAddAddon, offeredAddons, usePermissions } from '../lib/access'
 import { setBrowserAddon, WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
 import { cardState, stateDetail } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { ActivityCard } from '../screens/integrations/ActivityCard'
 import { AddonDialog } from '../screens/integrations/AddonForm'
+import { AddonWarning } from '../screens/integrations/AddonWarning'
 import { SelfManagementCard } from '../screens/integrations/SelfManagementCard'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
+import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
-
-/** Addons are tools, so the Shell addon keeps the permission that guarded the old switch. */
-const needsPermission = (kind: string) => kind === 'shell'
 
 export default function IntegrationsAddons() {
     const { agentId = '' } = useParams()
     const { data, error, reload, version } = useIntegrationList(agentId, 'addon')
-    const canShell = useCan(PERMISSIONS.shell)
+    const permissions = usePermissions()
+    const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
     const [kinds, setKinds] = useState<Kind[]>()
     const [query, setQuery] = useState('')
     const [installing, setInstalling] = useState<Kind | null>(null)
+    const [warning, setWarning] = useState<Kind | null>(null)
     const [adding, setAdding] = useState<string>()
     const [managing, setManaging] = useState<IntegrationItem | null>(null)
     const [removing, setRemoving] = useState<IntegrationItem | null>(null)
@@ -58,11 +59,10 @@ export default function IntegrationsAddons() {
     const q = query.trim().toLowerCase()
     const matches = (name: string, description: string) => !q || name.toLowerCase().includes(q) || description.toLowerCase().includes(q)
     const kindOf = (id: string) => kinds?.find((k) => k.id === id)
-    const allowed = (kind: string) => !needsPermission(kind) || canShell
     const installed = (data?.items ?? []).filter((i) => matches(kindOf(i.kind)?.name ?? i.name, kindOf(i.kind)?.description ?? ''))
     const available = useMemo(
-        () => (kinds ?? []).filter((k) => !data?.items.some((i) => i.kind === k.id) && matches(k.name, k.description)),
-        [kinds, data, q]
+        () => offeredAddons(kinds ?? [], (data?.items ?? []).map((i) => i.kind), permissions).filter((k) => matches(k.name, k.description)),
+        [kinds, data, permissions, q]
     )
 
     const change = async (what: Promise<unknown>, failure: string) => {
@@ -72,6 +72,13 @@ export default function IntegrationsAddons() {
         } catch (e) {
             toast.error(failure, e instanceof Error ? e.message : undefined)
         }
+    }
+
+    // Nothing to ask: add it on the spot. Anything with settings opens its form.
+    const add = (k: Kind) => {
+        if (k.fields.length > 0) return setInstalling(k)
+        setAdding(k.id)
+        void change(createIntegration(agentId, { kind: k.id, name: k.name, settings: {} }), 'Couldn’t add the addon').finally(() => setAdding(undefined))
     }
 
     return (
@@ -108,7 +115,8 @@ export default function IntegrationsAddons() {
                                         const kind = kindOf(item.kind)
                                         const state = cardState(item.status, item.enabled)
                                         const detail = stateDetail(item.status)
-                                        const blocked = !allowed(item.kind)
+                                        // Someone who may not add it can still turn it off or take it away.
+                                        const blocked = !mayAddAddon(kind, permissions)
                                         return (
                                             <AddonTile
                                                 key={item.id}
@@ -125,23 +133,22 @@ export default function IntegrationsAddons() {
                                                 <span className="flex items-center gap-8 type-ui text-muted">
                                                     <Switch
                                                         checked={item.enabled}
-                                                        disabled={!item.can_edit}
+                                                        disabled={!item.can_edit || (blocked && !item.enabled)}
                                                         aria-label={`${kind?.name ?? item.name} enabled`}
                                                         onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the addon')}
                                                     />
                                                     {item.enabled ? 'On' : 'Off'}
                                                 </span>
-                                                {item.can_edit && (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        icon="settings"
-                                                        disabled={blocked}
-                                                        onClick={() => setManaging(item)}
-                                                    >
-                                                        Manage
-                                                    </Button>
-                                                )}
+                                                {item.can_edit &&
+                                                    (blocked ? (
+                                                        <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoving(item)}>
+                                                            Remove
+                                                        </Button>
+                                                    ) : (
+                                                        <Button size="sm" variant="ghost" icon="settings" onClick={() => setManaging(item)}>
+                                                            Manage
+                                                        </Button>
+                                                    ))}
                                             </AddonTile>
                                         )
                                     })}
@@ -153,32 +160,16 @@ export default function IntegrationsAddons() {
                             <section aria-label="Available" className="flex flex-col gap-12">
                                 <PanelHeader title="Available" meta={`${available.length} to add`} level={2} />
                                 <div className="grid grid-cols-1 gap-12 md:grid-cols-2 2xl:grid-cols-3">
-                                    {available.map((k) => {
-                                        const blocked = !allowed(k.id)
-                                        return (
-                                            <AddonTile key={k.id} kind={k.id} name={k.name} description={k.description}>
-                                                <span className="type-small text-faint">
-                                                    {blocked ? 'Needs the shell permission' : k.fields.some((f) => f.required) ? 'Needs setup' : 'Ready to add'}
-                                                </span>
-                                                {data.can_manage && (
-                                            <Button
-                                                size="sm"
-                                                icon="plus"
-                                                disabled={blocked}
-                                                loading={adding === k.id}
-                                                onClick={() => {
-                                                    // Nothing to ask: add it on the spot. Anything with settings opens its form.
-                                                    if (k.fields.length > 0) return setInstalling(k)
-                                                    setAdding(k.id)
-                                                    void change(createIntegration(agentId, { kind: k.id, name: k.name, settings: {} }), 'Couldn’t add the addon').finally(() => setAdding(undefined))
-                                                }}
-                                            >
-                                                Add
-                                            </Button>
-                                        )}
-                                            </AddonTile>
-                                        )
-                                    })}
+                                    {available.map((k) => (
+                                        <AddonTile key={k.id} kind={k.id} name={k.name} description={k.description}>
+                                            <span className="type-small text-faint">{k.fields.some((f) => f.required) ? 'Needs setup' : 'Ready to add'}</span>
+                                            {data.can_manage && (
+                                                <Button size="sm" icon="plus" loading={adding === k.id} onClick={() => (k.warning ? setWarning(k) : add(k))}>
+                                                    Add
+                                                </Button>
+                                            )}
+                                        </AddonTile>
+                                    ))}
                                 </div>
                             </section>
                         )}
@@ -191,6 +182,16 @@ export default function IntegrationsAddons() {
                     </div>
                 )}
             </Panes>
+
+            <AddonWarning
+                kind={warning}
+                agentName={agentName}
+                onAdd={(kind) => {
+                    setWarning(null)
+                    add(kind)
+                }}
+                onClose={() => setWarning(null)}
+            />
 
             <AddonDialog
                 kind={installing}

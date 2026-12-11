@@ -24,6 +24,8 @@ pub mod perm {
     pub const SHELL: &str = "agents:shell";
     pub const MODEL_OVERRIDE: &str = "agents:model_override";
     pub const SHARE_CONVERSATIONS: &str = "agents:share_conversations";
+    /// Add the Metavizier addon, and have an agent that has it manage agents for you.
+    pub const METAVIZIER: &str = "metavizier";
 }
 
 /// Everything a person can do to an agent.
@@ -374,6 +376,27 @@ mod tests {
             }
         }
         assert!(mismatches.is_empty(), "{mismatches:#?}");
+    }
+
+    #[test]
+    fn only_a_system_role_has_metavizier_without_being_given_it() {
+        let person = |is_system, permissions: &[&str]| Principal {
+            user_id: "u".into(),
+            username: "u".into(),
+            role: crate::auth::Role {
+                role_id: "r".into(),
+                name: "r".into(),
+                permissions: vec![],
+                is_system,
+                created_at: crate::time::now(),
+            },
+            permissions: permissions.iter().map(|p| p.to_string()).collect(),
+            method: crate::auth::AuthMethod::Jwt,
+        };
+        let every_other = [LIMITS.as_slice(), &[perm::MANAGE_ALL, perm::VIEW_ALL, perm::CREATE]].concat();
+        assert!(require(&person(false, &every_other), perm::METAVIZIER).is_err());
+        assert!(require(&person(false, &[perm::METAVIZIER]), perm::METAVIZIER).is_ok());
+        assert!(require(&person(true, &[]), perm::METAVIZIER).is_ok());
     }
 
     #[test]

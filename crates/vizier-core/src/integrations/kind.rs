@@ -132,6 +132,8 @@ pub struct AgentToolContext {
     pub health: IntegrationHealth,
     /// Where an addon that makes files (the Office addon) stores and loads them.
     pub file_manager: FileManager,
+    /// For an addon whose tools act through the engine's own services.
+    pub deps: VizierDependencies,
 }
 
 pub trait IntegrationKind: Send + Sync {
@@ -150,6 +152,23 @@ pub trait IntegrationKind: Send + Sync {
 
     /// The chat platform a channel kind connects to; `None` for everything else.
     fn platform(&self) -> Option<ChannelPlatform> {
+        None
+    }
+
+    /// The role permission a person needs to add this kind, turn it on or change it. Checked on
+    /// top of managing the agent's integrations.
+    fn required_permission(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Whether an agent may add, turn on or change this kind, on itself or for someone who asked.
+    /// `false` keeps it in people's hands.
+    fn agents_may_install(&self) -> bool {
+        true
+    }
+
+    /// What a person should know before adding this kind.
+    fn warning(&self) -> Option<&'static str> {
         None
     }
 

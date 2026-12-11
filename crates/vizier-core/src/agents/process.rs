@@ -741,6 +741,7 @@ async fn refresh_session_detail(
         ),
         // Titling runs a prompt of its own; nobody answers it.
         interactive: false,
+        asker: Default::default(),
         session,
         pending_attachments: Arc::new(Mutex::new(vec![])),
         hooks: None,
@@ -1235,6 +1236,7 @@ async fn run_checkpoint(
         ),
         // A handover summarises the conversation; nobody answers it.
         interactive: false,
+        asker: Default::default(),
         session: session.clone(),
         pending_attachments: Arc::new(Mutex::new(vec![])),
         hooks: None,
