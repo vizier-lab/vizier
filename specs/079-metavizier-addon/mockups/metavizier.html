@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: metavizier addon</title>
+<style>
+  .light { --ground:#fff; --surface:#f4f4f5; --raised:#e9e9ec; --border:#e4e4e7; --strong:#d4d4d8; --ink:#111114; --on-ink:#fff; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --amber:#a86a12; --amber-bg:#fbf4e6; --amber-line:#ebd9b0; --failed:#c8371d; --scrim:rgb(0 0 0 / .32); }
+  .dark { --ground:#0b0b0c; --surface:#151518; --raised:#1c1c20; --border:#242428; --strong:#303036; --ink:#f2f2f5; --on-ink:#0b0b0c; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --amber:#e2b04a; --amber-bg:#1f1a10; --amber-line:#43371b; --failed:#e5573d; --scrim:rgb(0 0 0 / .6); }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.5 "Schibsted Grotesk Variable","Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif; background:var(--ground); color:var(--text); }
+  button, select { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--live); outline-offset:2px; }
+  .bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 24px; border-bottom:1px solid var(--border); }
+  .bar h1 { font-size:15px; margin:0; } .bar p { margin:0; flex:1; min-width:240px; color:var(--muted); font-size:13px; }
+  .scene { max-width:1080px; margin:0 auto; padding:32px 24px 8px; }
+  .scene > h2 { font-size:13px; margin:0 0 4px; } .scene > .why { margin:0 0 16px; color:var(--muted); font-size:13px; max-width:76ch; }
+  .frame { position:relative; border:1px solid var(--border); border-radius:12px; padding:24px; overflow:hidden; }
+  .btn { height:32px; padding:0 12px; border-radius:8px; border:1px solid var(--strong); background:transparent; cursor:pointer; font-size:13px; }
+  .btn:hover { background:var(--surface); } .btn.pri { background:var(--ink); color:var(--on-ink); border-color:var(--ink); }
+  .btn.bad { background:var(--failed); border-color:var(--failed); color:#fff; } .btn:disabled { opacity:.45; cursor:default; }
+  .title { font-size:18px; font-weight:600; margin:0; } .meta { color:var(--faint); font-size:13px; }
+  .tiles { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); margin-top:12px; }
+  .tile { display:flex; flex-direction:column; gap:14px; min-height:156px; border:1px solid var(--border); border-radius:14px; background:var(--surface); padding:16px; }
+  .tile .head { display:flex; gap:12px; } .tile h3 { margin:0; font-size:15px; } .tile p { margin:2px 0 0; font-size:13px; color:var(--muted); }
+  .tile .foot { margin-top:auto; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:13px; color:var(--faint); }
+  .logo { width:52px; height:52px; flex:none; border-radius:12px; border:1px solid var(--border); background:var(--ground); display:grid; place-items:center; }
+  .logo svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+  .scrim { position:absolute; inset:0; background:var(--scrim); display:grid; place-items:center; padding:16px; } .scrim[hidden] { display:none; }
+  .dialog { position:relative; width:min(460px,100%); background:var(--ground); border:1px solid var(--border); border-radius:14px; padding:20px; }
+  .dialog h3 { margin:0 32px 10px 0; font-size:16px; } .dialog p { margin:0 0 10px; color:var(--soft); }
+  .x { position:absolute; top:12px; right:12px; width:32px; height:32px; border:0; background:none; border-radius:8px; cursor:pointer; color:var(--muted); font-size:18px; } .x:hover { background:var(--surface); }
+  .warn { border:1px solid var(--amber-line); background:var(--amber-bg); border-radius:10px; padding:10px 12px; color:var(--soft); font-size:13px; } .warn b { color:var(--amber); }
+  .acts { display:flex; justify-content:flex-end; gap:8px; margin-top:16px; }
+  .top { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+  select { height:32px; border-radius:8px; border:1px solid var(--strong); background:var(--ground); padding:0 8px; font-size:13px; }
+  .log { list-style:none; margin:0; padding:0; } .log li { display:flex; gap:12px; padding:12px 0; border-top:1px solid var(--border); }
+  .face { width:34px; height:34px; border-radius:8px; border:1px solid var(--strong); flex:none; display:grid; place-items:center; font-size:12px; font-weight:600; }
+  .log .t { flex:1; min-width:0; } .log .t div:first-child { font-weight:600; } .log .t div + div { color:var(--muted); font-size:13px; } .log time { color:var(--faint); font-size:12px; white-space:nowrap; }
+  .gone { font-weight:400; color:var(--faint); font-size:12px; }
+  .chat { max-width:620px; display:flex; flex-direction:column; gap:14px; } .me { align-self:flex-end; background:var(--raised); border-radius:14px; padding:8px 14px; }
+  .card { border:1px solid var(--border); border-radius:14px; padding:16px; background:var(--surface); } .card h3 { margin:0 0 6px; font-size:15px; } .card p { margin:0 0 8px; color:var(--muted); font-size:13px; } .card ul { margin:0 0 8px; padding-left:18px; }
+  code { font:12px "JetBrains Mono",ui-monospace,Menlo,monospace; color:var(--faint); }
+  @media (max-width:520px) { .frame { padding:16px; } .scene { padding:24px 12px 4px; } .log li { flex-wrap:wrap; } }
+</style>
+</head>
+<body class="light">
+<header class="bar"><h1>Metavizier</h1><p>Three surfaces. New: the warning, and the Agent changes page. Everything else is an existing component.</p><button class="btn" id="theme">Dark</button></header>
+
+<section class="scene">
+  <h2>1. Adding the addon</h2>
+  <p class="why">The existing Addons page. Metavizier is listed only for people whose role has the permission. Add opens the warning; nothing is installed until the second button.</p>
+  <div class="frame" style="min-height:400px">
+    <p class="title">Addons</p><span class="meta">Tools this agent can use, installed like apps</span>
+    <div class="tiles">
+      <article class="tile"><div class="head"><span class="logo"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M11 7.4 6.2 15.7M13 7.4l4.8 8.3M7.5 18h9"/></svg></span><div><h3>Metavizier</h3><p>Create and manage other agents for the person talking to this one</p></div></div><div class="foot"><span>Ready to add</span><button class="btn pri" id="add">Add</button></div></article>
+      <article class="tile"><div class="head"><span class="logo"><svg viewBox="0 0 24 24"><path d="m6 8 4 4-4 4M13 16h5"/></svg></span><div><h3>Shell</h3><p>Run commands on the machine running Vizier, starting in its home directory</p></div></div><div class="foot"><span>Your role can’t add this</span><button class="btn" disabled>Add</button></div></article>
+    </div>
+    <div class="scrim" id="scrim"><div class="dialog" role="dialog" aria-labelledby="dt"><button class="x" aria-label="Close" data-close>×</button>
+      <h3 id="dt">Add Metavizier to Steward?</h3>
+      <p>Steward will be able to create, change and delete agents, and manage their integrations, on behalf of whoever is talking to it.</p>
+      <p>It can only do what that person could do themselves, and only for people whose role includes Metavizier. Deleting an agent always asks first.</p>
+      <div class="warn"><b>Administrators:</b> for someone who manages every agent, this means every agent on this server.</div>
+      <div class="acts"><button class="btn" data-close>Cancel</button><button class="btn pri" data-close>Add Metavizier</button></div></div></div>
+  </div>
+</section>
+
+<section class="scene">
+  <h2>2. Confirming a deletion</h2>
+  <p class="why">The existing question card, with words written by Vizier rather than the agent. Only the person who asked can confirm. On Discord and Telegram it is the same question with buttons.</p>
+  <div class="frame"><div class="chat"><div class="me">Delete the two test agents, please</div>
+    <div class="card"><h3>Delete 2 agents?</h3><ul><li>Test one <code>test-1</code></li><li>Test two <code>test-2</code></li></ul><p>Their conversations, memory, tasks and files are deleted with them. This cannot be undone.</p><div class="acts"><button class="btn">Keep</button><button class="btn bad">Delete</button></div></div></div></div>
+</section>
+
+<section class="scene" style="padding-bottom:48px">
+  <h2>3. Settings › Agent changes</h2>
+  <p class="why">What agents changed for you, or on your agents. An administrator sees all of it. Rows for deleted agents stay. Notifications open this page filtered to one agent.</p>
+  <div class="frame">
+    <div class="top"><div><p class="title">Agent changes</p><span class="meta">Made by an agent with Metavizier, for you or on your agents</span></div><label class="meta">Agent <select><option>All agents</option><option>Research</option><option>Ledger</option></select></label></div>
+    <ul class="log">
+      <li><span class="face">Re</span><div class="t"><div>Research</div><div>Model and provider changed by Steward, asked by you</div></div><time>2 min ago</time></li>
+      <li><span class="face">Re</span><div class="t"><div>Research</div><div>SearXNG added by Steward, asked by you</div></div><time>5 min ago</time></li>
+      <li><span class="face">Le</span><div class="t"><div>Ledger</div><div>Instructions changed by Steward, asked by carol</div></div><time>yesterday</time></li>
+      <li><span class="face">T1</span><div class="t"><div>Test one <span class="gone">deleted</span></div><div>Deleted by Steward, asked by you</div></div><time>3 days ago</time></li>
+      <li><span class="face">Re</span><div class="t"><div>Research</div><div>Created by Steward, asked by you</div></div><time>3 days ago</time></li>
+    </ul>
+    <p class="meta" style="border-top:1px solid var(--border);padding-top:14px;margin:0">Empty state: “Nothing yet. When an agent with Metavizier changes one of your agents, it is listed here.”</p>
+  </div>
+</section>
+<script>
+  const s = document.getElementById('scrim'), b = document.body, t = document.getElementById('theme');
+  document.getElementById('add').onclick = () => { s.hidden = false; };
+  s.onclick = (e) => { if (e.target === s || e.target.closest('[data-close]')) s.hidden = true; };
+  document.onkeydown = (e) => { if (e.key === 'Escape') s.hidden = true; };
+  t.onclick = () => { const d = b.className === 'light'; b.className = d ? 'dark' : 'light'; t.textContent = d ? 'Light' : 'Dark'; };
+</script>
+</body></html>
