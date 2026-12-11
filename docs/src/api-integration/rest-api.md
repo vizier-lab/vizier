@@ -43,6 +43,7 @@ POST /api/v1/auth/login
 |--------|------|------------|-------------|
 | `GET` | `/auth/users/me` | any | Current user, role, permissions |
 | `GET` / `PUT` | `/auth/users/me/profile` | any | Profile used to build the agent's owner prompt: `alias[]`. The old `discord_*` and `telegram_*` fields are read-only; a new value is refused with `422 connect_required` |
+| `GET` / `PUT` | `/auth/users/me/rail` | any | Your rail's order and folders: `{agents, apps}`, each a list of tiles and folders. `GET` answers `arrangement: null` until one is saved; `PUT` replaces only the sections it names. `422 rail_invalid`, `422 rail_empty_update`. See [Arranging the Rail](../configuration/rail.md) |
 | `GET` | `/auth/users/me/connections` | any | `links` (connected accounts), `unverified` (old hand-typed ids), `events` (recent changes). See [Connected Accounts](../configuration/channel-identities.md) |
 | `POST` | `/auth/users/me/connections/preview` | any | `{ "code" }`: what confirming would connect, without using the code |
 | `POST` | `/auth/users/me/connections` | any | `{ "code" }`: connect the account. `404 connect_code_unavailable`, `409 platform_linked_elsewhere`, `429 rate_limited` (10 attempts per person and address in 10 minutes) |

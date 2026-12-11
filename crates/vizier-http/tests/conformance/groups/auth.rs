@@ -1,7 +1,7 @@
 use crate::common::{Vector, v};
 use serde_json::json;
 
-/// Sign-in, setup, profile, password, API keys, roles, users, notifications, overview, utils.
+/// Sign-in, setup, profile, rail, password, API keys, roles, users, notifications, overview, utils.
 /// Only requests that leave the same state behind in both passes (refusals, reads, no-op
 /// writes), because each vector is sent through the router and the dispatcher in turn.
 pub fn vectors() -> Vec<Vector> {
@@ -12,6 +12,11 @@ pub fn vectors() -> Vec<Vector> {
         v("POST", "/auth/login", Some(json!({ "username": "ghost", "password": "wrong" }))),
         v("GET", "/auth/users/me/profile", None),
         v("PUT", "/auth/users/me/profile", Some(json!({ "alias": ["al"] }))),
+        v("GET", "/auth/users/me/rail", None),
+        v("PUT", "/auth/users/me/rail", Some(json!({}))),
+        v("PUT", "/auth/users/me/rail", Some(json!({ "agents": [{ "type": "folder", "id": "f1", "tiles": [] }] }))),
+        v("PUT", "/auth/users/me/rail", Some(json!({ "agents": [{ "type": "tile", "id": "a" }] }))),
+        v("GET", "/auth/users/me/rail", None),
         v("POST", "/auth/change-password", Some(json!({ "current_password": "wrong", "new_password": "new" }))),
         v("GET", "/auth/api-keys", None),
         v("DELETE", "/auth/api-keys/nope", None),

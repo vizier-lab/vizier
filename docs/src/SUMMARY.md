@@ -52,6 +52,7 @@
 - [Sharing Conversations](./configuration/sharing.md)
 - [Time](./configuration/time.md)
 - [Color Themes](./configuration/themes.md)
+- [Arranging the Rail](./configuration/rail.md)
 
 # API Integration
 

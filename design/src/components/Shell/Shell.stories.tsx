@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { expect, userEvent, within } from "storybook/test";
 import { UserMenu } from "../UserMenu/UserMenu";
 import { SettingsNav } from "../SettingsNav/SettingsNav";
 import { AgentMenu } from "./AgentMenu";
 import { ContextSidebar } from "./ContextSidebar";
-import { Rail, railKey, type RailApp } from "./Rail";
+import { RailFolderRow } from "./RailFolderRow";
+import { Rail, folderKey, railKey, type RailApp, type RailEntry, type RailGesture, type RailItem, type RailSection } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
 import { SidebarAgent } from "./SidebarAgent";
@@ -42,23 +43,89 @@ const CREATE = [
   { id: "app", label: "New app", hint: "Describe it, an agent builds it", icon: "layout" as const, onSelect: () => {} },
 ];
 
-function AppsDemo() {
-  const [agentKeys, setAgentKeys] = useState(AGENTS.map((a) => `agent:${a.agentId}`));
-  const [appKeys, setAppKeys] = useState(APPS.map(railKey));
-  const agents = agentKeys
-    .map((key) => AGENTS.find((a) => `agent:${a.agentId}` === key))
-    .filter((a): a is (typeof AGENTS)[number] => !!a);
-  const apps = appKeys.map((key) => APPS.find((a) => railKey(a) === key)!).filter(Boolean);
+const asTiles = (items: readonly RailItem[]): RailEntry[] => items.map((item) => ({ type: "tile", item }));
+
+type Stored = { type: "tile"; key: string } | { type: "folder"; id: string; open: boolean; keys: string[] };
+
+/** What the web app keeps, in miniature: the gesture applied to a list of entries. */
+function arranged(entries: Stored[], g: RailGesture, nextId: () => string): Stored[] {
+  const flat = entries.flatMap((e) => (e.type === "tile" ? [e.key] : e.keys));
+  const pull = (list: Stored[], key: string): Stored[] =>
+    list
+      .map((e) => (e.type === "folder" ? { ...e, keys: e.keys.filter((k) => k !== key) } : e))
+      .filter((e) => (e.type === "tile" ? e.key !== key : e.keys.length > 0));
+  const idOf = (e: Stored) => (e.type === "tile" ? e.key : folderKey(e.id));
+  const place = (list: Stored[], key: string, target: string, side: "before" | "after"): Stored[] => {
+    const moved: Stored = key.startsWith("folder:") ? list.find((e) => idOf(e) === key)! : { type: "tile", key };
+    const rest = key.startsWith("folder:") ? list.filter((e) => idOf(e) !== key) : pull(list, key);
+    // A member's target is a place inside its folder.
+    const inside = rest.findIndex((e) => e.type === "folder" && e.keys.includes(target));
+    if (inside >= 0 && moved.type === "tile") {
+      return rest.map((e, i) => {
+        if (i !== inside || e.type !== "folder") return e;
+        const at = e.keys.indexOf(target) + (side === "after" ? 1 : 0);
+        return { ...e, keys: [...e.keys.slice(0, at), key, ...e.keys.slice(at)] };
+      });
+    }
+    const at = rest.findIndex((e) => idOf(e) === target);
+    if (at < 0) return list;
+    const i = at + (side === "after" ? 1 : 0);
+    return [...rest.slice(0, i), moved, ...rest.slice(i)];
+  };
+  if (g.kind === "reorder") return place(entries, g.key, g.target, g.place);
+  if (g.kind === "step") {
+    const at = flat.indexOf(g.key);
+    const target = flat[at + g.by];
+    return target === undefined ? entries : place(entries, g.key, target, g.by < 0 ? "before" : "after");
+  }
+  if (g.kind === "group") {
+    const at = entries.findIndex((e) => e.type === "tile" && e.key === g.target);
+    const rest = pull(entries, g.key);
+    const i = rest.findIndex((e) => e.type === "tile" && e.key === g.target);
+    if (at < 0 || i < 0) return entries;
+    return [...rest.slice(0, i), { type: "folder", id: nextId(), open: false, keys: [g.target, g.key] }, ...rest.slice(i + 1)];
+  }
+  if (g.kind === "add") {
+    return pull(entries, g.key).map((e) => (e.type === "folder" && folderKey(e.id) === g.folder ? { ...e, keys: [...e.keys, g.key] } : e));
+  }
+  if (g.kind === "leave") {
+    const from = entries.find((e) => e.type === "folder" && e.keys.includes(g.key));
+    if (!from || from.type !== "folder") return entries;
+    return place(entries, g.key, folderKey(from.id), "after");
+  }
+  return entries.flatMap((e) => (e.type === "folder" && folderKey(e.id) === g.folder ? e.keys.map((key): Stored => ({ type: "tile", key })) : [e]));
+}
+
+function AppsDemo({ start }: { start?: { agents?: Stored[]; apps?: Stored[] } }) {
+  const [agentList, setAgentList] = useState<Stored[]>(start?.agents ?? AGENTS.map((a) => ({ type: "tile", key: `agent:${a.agentId}` })));
+  const [appList, setAppList] = useState<Stored[]>(start?.apps ?? APPS.map((a) => ({ type: "tile", key: railKey(a) })));
+  const [opened, setOpened] = useState<string[]>([]);
+  const counter = useRef(0);
+  const every: RailItem[] = [...AGENTS, ...APPS];
+  const find = (key: string) => every.find((i) => railKey(i as RailItem) === key) as RailItem;
+  const build = (list: Stored[]): RailEntry[] =>
+    list.map((e) =>
+      e.type === "tile"
+        ? { type: "tile", item: find(e.key) }
+        : { type: "folder", id: e.id, tiles: e.keys.map(find), open: opened.includes(e.id) },
+    );
+  const arrange = (section: RailSection, g: RailGesture) => {
+    const next = (list: Stored[]) => arranged(list, g, () => `f${++counter.current}`);
+    if (section === "agents") setAgentList(next);
+    else setAppList(next);
+  };
   return (
     <ShellFrame
       bare
       rail={
         <Rail
           homeHref="#home"
-          agents={[...agents]}
-          apps={apps}
+          agents={build(agentList)}
+          apps={build(appList)}
           activeAppId="habits"
-          onReorder={(section, keys) => (section === "agents" ? setAgentKeys(keys) : setAppKeys(keys))}
+          onArrange={arrange}
+          onToggleFolder={(id) => setOpened((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))}
+          agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}
           createChoices={CREATE}
           settingsHref="#settings"
           user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
@@ -88,7 +155,7 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
     <Rail
       homeHref="#home"
       homeActive={view === "home"}
-      agents={[...AGENTS]}
+      agents={asTiles(AGENTS)}
       apps={[]}
       activeAgentId={view === "agent" ? "archivist" : undefined}
       addHref="#new"
@@ -144,11 +211,72 @@ export const AppsOnTheRail: Story = {
     canvas.getByRole("link", { name: "Habits" }).focus();
     await userEvent.keyboard("{Alt>}{ArrowDown}{/Alt}");
     await expect(names()[6]).toBe("Habits");
-    await expect(canvas.getByRole("status")).toHaveTextContent("Habits moved to place 2 of 4");
+    await expect(canvas.getByRole("status")).toHaveTextContent("Habits moved down");
     await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
     await expect(names()[5]).toBe("Habits");
   },
 };
+
+const tile = (key: string): Stored => ({ type: "tile", key });
+
+/** A folder closed: the first tiles drawn small, and the count of what is in it. Drag a tile onto another to make one, or onto a folder to add to it. */
+export const FoldersAtRest: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <AppsDemo
+      start={{
+        agents: [
+          { type: "folder", id: "f1", open: false, keys: ["agent:scout", "agent:quill", "agent:ledger"] },
+          tile("agent:archivist"),
+          tile("agent:newcomer"),
+        ],
+        apps: [{ type: "folder", id: "f2", open: false, keys: ["app:habits", "app:pr-board"] }, tile("app:budget"), tile("app:new")],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The unread of everything inside, on the folder, and a name that says what it holds.
+    await expect(canvas.getByRole("button", { name: "3 agents, 3 unread" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "2 apps, 3 unread" })).toBeVisible();
+  },
+};
+
+/** Opening a folder shows its tiles in a container under the same column; the chevron closes it again. */
+export const FolderOpen: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <AppsDemo
+      start={{
+        agents: [{ type: "folder", id: "f1", open: false, keys: ["agent:scout", "agent:quill", "agent:ledger"] }, tile("agent:archivist")],
+        apps: [tile("app:habits")],
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("button", { name: "3 agents, 3 unread" }));
+    await expect(canvas.getByRole("button", { name: "Close folder, 3 agents" })).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByRole("link", { name: "Quill" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Close folder, 3 agents" }));
+    await expect(canvas.queryByRole("link", { name: "Quill" })).toBeNull();
+  },
+};
+
+/** The right click on a folder: Ungroup. */
+export const FolderMenu: Story = {
+  args: { rail: null, children: null },
+  render: () => (
+    <AppsDemo start={{ agents: [{ type: "folder", id: "f1", open: false, keys: ["agent:scout", "agent:quill"] }, tile("agent:archivist")] }} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.pointer({ keys: "[MouseRight]", target: canvas.getByRole("button", { name: "2 agents, 3 unread" }) });
+    await userEvent.click(await within(document.body).findByRole("menuitem", { name: "Ungroup" }));
+    await expect(canvas.getByRole("link", { name: "Quill" })).toBeVisible();
+  },
+};
+
 /** The shared "+" opens a dialog, not a menu. */
 export const CreateDialog: Story = {
   args: { rail: null, children: null },
@@ -176,4 +304,33 @@ export const SharedAgentCard: Story = {
       />
     </div>
   ),
+};
+
+function PhoneFolder() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex w-360 flex-col gap-2 p-12">
+      <RailFolderRow label="3 agents" count={3} open={open} onToggle={() => setOpen((o) => !o)}>
+        {["Scout", "Quill", "Ledger"].map((name) => (
+          <div key={name} className="flex h-44 items-center rounded-lg px-12 type-body-strong">
+            {name}
+          </div>
+        ))}
+      </RailFolderRow>
+    </div>
+  );
+}
+
+/** A folder on a phone's lists: a row that opens to show what is inside, and carries the unread while closed. */
+export const PhoneFolderGroup: Story = {
+  args: { rail: null, children: null },
+  render: () => <PhoneFolder />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = canvas.getByRole("button", { name: /3 agents/ });
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(row);
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(canvas.getByText("Quill")).toBeVisible();
+  },
 };

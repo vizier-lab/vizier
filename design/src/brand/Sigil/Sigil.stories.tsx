@@ -36,7 +36,7 @@ const meta = {
     },
   },
   args: { agentId: "Archivist", size: "md", live: false, label: "Archivist" },
-  argTypes: { size: { control: "inline-radio", options: ["xs", "sm", "md", "tile", "rail", "lg", "xl"] } },
+  argTypes: { size: { control: "inline-radio", options: ["mini", "xs", "sm", "md", "tile", "rail", "lg", "xl"] } },
 } satisfies Meta<typeof Sigil>;
 
 export default meta;

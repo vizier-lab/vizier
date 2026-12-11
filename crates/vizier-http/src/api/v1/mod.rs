@@ -19,6 +19,7 @@ pub mod apps;
 pub mod auth;
 pub mod catalogue;
 pub mod connections;
+pub mod rail;
 pub mod embedding;
 pub mod files;
 pub mod hooks;
@@ -73,6 +74,13 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         .route(
             "/auth/users/me/connections/{platform}/unverified",
             delete(connections::clear_unverified)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        // The caller's own rail arrangement.
+        .route(
+            "/auth/users/me/rail",
+            get(rail::get)
+                .put(rail::put)
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         // Setup routes (public - only works when no users exist)

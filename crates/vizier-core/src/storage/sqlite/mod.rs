@@ -29,6 +29,7 @@ mod memory;
 pub(crate) mod memory_revision;
 mod notification;
 mod platform_link;
+mod rail;
 mod provider;
 mod question;
 mod reaction;
@@ -482,6 +483,7 @@ impl SqlStorage {
         init_ui_page_schema(conn)?;
         share::init_share_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
+        rail::init_rail_schema(conn)?;
         // Agent apps. The server never runs them; the tables are only made by a
         // build that carries them.
         #[cfg(feature = "subapp")]
