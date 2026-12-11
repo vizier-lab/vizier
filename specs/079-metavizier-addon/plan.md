@@ -10,7 +10,7 @@ Metavizier is a built-in addon whose tools create, change, connect and delete ot
 
 Three things do not exist yet and carry the weight of the feature:
 
-1. **A sender that cannot be forged.** The `user` on a chat request is the client's own text, so requests gain a server-stamped `sender`, and a turn knows whether exactly one identified person is asking.
+1. **A sender that cannot be forged.** The `user` on a request is a name to show, which unlinked people share, so requests gain a server-stamped `sender`, and a turn knows whether exactly one identified person is asking.
 2. **A rule that stops the capability spreading**, enforced in the integration service below every caller.
 3. **A deletion confirmation the agent cannot word or fake**, over the existing question cards.
 

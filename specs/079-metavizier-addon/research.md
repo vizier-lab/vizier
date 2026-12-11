@@ -10,14 +10,14 @@ Each entry is a decision, why, and what was rejected. Paths are under `crates/vi
 |---|---|
 | WebSocket (`vizier-http/src/topic.rs`), after `stamp_on_receipt` and again after `answer_turn` | the socket's `Principal` |
 | REST chat (`service/agents.rs::chat`) | the `Principal` |
-| Live voice (`live_voice/session.rs`) | the session owner's id |
+| Live voice (`live_voice/session.rs`) | the session owner's id, and `limited` from the key that opened the call |
 | Discord, Telegram (`platform_links::sender::stamp`) | the linked user's id; nothing when unlinked |
 
 `limited` is true for a scoped API key. The field is journaled with the request, so a turn resumed after a restart keeps its sender. It is never part of the prompt.
 
-**Rationale**: the existing `VizierRequest.user` cannot be used. On the WebSocket it is the client's own text (`stamp_on_receipt` does not touch it), it is empty for API keys, and every unlinked platform person shares one label. Access must not hang on it.
+**Rationale**: the existing `VizierRequest.user` is a label, not an identity. Every unlinked platform person shares one, engine-made requests put names of their own in it, and a username can change. The server now sets it on every web message (commit `9c953314`), but access must hang on a user id.
 
-**Rejected**: reading the user from the session's channel (`HTTP(username, …)`): groups and live voice do not carry it, and it names the conversation's owner, not the sender. Looking a username up at call time: forgeable on the WebSocket.
+**Rejected**: reading the user from the session's channel (`HTTP(username, …)`): groups and live voice do not carry it, and it names the conversation's owner, not the sender. Looking a username up at call time: it would accept any request that carries a name, whoever put it there.
 
 ## R2. When there is one person asking
 
@@ -127,6 +127,6 @@ The change and its row run in a spawned task that the tool awaits, so a tool cal
 
 **Decision**: `metavizier_list_options` reads `service::catalogue::list_providers(connected)` and `list_models`, and the integration kinds with their fields. Creating or changing a model validates the pair against the same lists, so a wrong name is refused before a build.
 
-## Found on the way, not part of this feature
+## Found on the way, fixed separately
 
-A WebSocket client chooses the `user` name its message is shown under, to the agent and in history. R1 does not depend on it, but it lets someone sharing an agent pose as another person to that agent. It is a fix of its own.
+Commit `9c953314` on this branch: a WebSocket client could choose the `user` name of its message, and every API key shared one blank username, so two people's keys shared conversations. `stamp_on_receipt` now takes the signed-in person's name, a key carries its owner's, and a key limited to live voice has conversations of its own.
