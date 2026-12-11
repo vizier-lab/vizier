@@ -126,8 +126,8 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "load_artifact_as_session_file" => "📥 Loading artifact:".to_string(),
         "fetch" => "🌐 Fetching:".to_string(),
         "http_client" => format!("🔗 HTTP {}:", args["method"].as_str().unwrap_or("GET")),
-        "brave_search_web" => "🌐 Searching web:".to_string(),
-        "brave_search_news" => "📰 Finding news:".to_string(),
+        "brave_search_web" | "searxng_search_web" => "🌐 Searching web:".to_string(),
+        "brave_search_news" | "searxng_search_news" => "📰 Finding news:".to_string(),
         "shell_exec" => "🖥️ Running shell:".to_string(),
         "tts_generate" => "🔊 Generating speech:".to_string(),
         "stt_transcribe" => "🎤 Transcribing:".to_string(),
@@ -241,7 +241,7 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         }
         "fetch" => format!("'{}'", args["url"].as_str().unwrap_or("?")),
         "http_client" => format!("'{}'", args["url"].as_str().unwrap_or("?")),
-        "brave_search_web" | "brave_search_news" => {
+        "brave_search_web" | "brave_search_news" | "searxng_search_web" | "searxng_search_news" => {
             format!("'{}'", args["query"].as_str().unwrap_or("?"))
         }
         "tts_generate" => {

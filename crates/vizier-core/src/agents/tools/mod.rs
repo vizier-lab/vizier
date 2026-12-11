@@ -77,6 +77,8 @@ mod image_gen;
 pub mod office;
 pub(crate) mod python;
 mod read_image;
+#[cfg(feature = "addon-searxng")]
+pub mod searxng;
 mod scheduler;
 mod scratchpad;
 pub mod triggers;
@@ -1993,6 +1995,8 @@ mod tests {
         },
     };
 
+    #[cfg(feature = "addon-searxng")]
+    use crate::agents::tools::searxng::{NewsSearch, SearxngSearch, WebSearch};
     #[cfg(feature = "addon-documents")]
     use crate::agents::tools::office::{
         OfficeDocxRead, OfficeDocxWrite, OfficePdfRead, OfficePdfRenderPage,
@@ -2098,6 +2102,10 @@ mod tests {
             entry::<custom_tools::UpdateCustomToolCategory>(),
             entry::<BraveSearch<WebOnlySearch>>(),
             entry::<BraveSearch<NewsOnlySearch>>(),
+            #[cfg(feature = "addon-searxng")]
+            entry::<SearxngSearch<WebSearch>>(),
+            #[cfg(feature = "addon-searxng")]
+            entry::<SearxngSearch<NewsSearch>>(),
             #[cfg(feature = "addon-documents")]
             entry::<OfficeDocxRead>(),
             #[cfg(feature = "addon-documents")]
@@ -2299,6 +2307,10 @@ mod tests {
         const ADDON: &[(&str, &str)] = &[
             ("brave_search_web", "brave_search"),
             ("brave_search_news", "brave_search"),
+            #[cfg(feature = "addon-searxng")]
+            ("searxng_search_web", "searxng"),
+            #[cfg(feature = "addon-searxng")]
+            ("searxng_search_news", "searxng"),
             #[cfg(feature = "addon-documents")]
             ("office_docx_read_as_md", "office"),
             #[cfg(feature = "addon-documents")]
@@ -2321,6 +2333,10 @@ mod tests {
         const UNCATEGORISED: &[&str] = &[
             "brave_search_web",
             "brave_search_news",
+            #[cfg(feature = "addon-searxng")]
+            "searxng_search_web",
+            #[cfg(feature = "addon-searxng")]
+            "searxng_search_news",
             #[cfg(feature = "addon-documents")]
             "office_docx_read_as_md",
             #[cfg(feature = "addon-documents")]

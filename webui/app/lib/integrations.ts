@@ -4,6 +4,7 @@ import type { IntegrationEvent, IntegrationItem, IntegrationState } from '../api
 const TAKEN_CATEGORIES = new Set([
     'memory', 'identity', 'scheduling', 'agents', 'skills', 'files', 'scratchpad', 'web', 'audio', 'media',
     'discord', 'telegram', 'webui', 'shell', 'http', 'office', 'integrations', 'brave_search',
+    'searxng',
 ])
 
 /** The category an MCP server's tools are listed under. */
@@ -75,6 +76,10 @@ export const ADDON_TOOLS: Record<string, { name: string; description: string }[]
     brave_search: [
         { name: 'brave_search_web', description: 'Search the web.' },
         { name: 'brave_search_news', description: 'Search recent news.' },
+    ],
+    searxng: [
+        { name: 'searxng_search_web', description: 'Search the web through your SearXNG instance.' },
+        { name: 'searxng_search_news', description: 'Search recent news through your SearXNG instance.' },
     ],
     http: [
         { name: 'fetch', description: 'Read a webpage as text.' },

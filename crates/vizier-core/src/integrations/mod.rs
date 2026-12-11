@@ -39,6 +39,8 @@ impl IntegrationKinds {
                 #[cfg(feature = "channel-whatsapp")]
                 Arc::new(kinds::whatsapp::WhatsAppKind),
                 Arc::new(kinds::brave_search::BraveSearchKind),
+                #[cfg(feature = "addon-searxng")]
+                Arc::new(kinds::searxng::SearxngKind),
                 Arc::new(kinds::http::HttpKind),
                 Arc::new(kinds::shell::ShellKind),
                 #[cfg(feature = "addon-documents")]

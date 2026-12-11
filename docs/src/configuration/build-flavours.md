@@ -17,6 +17,7 @@ never changes the API shape, it only adds or removes a capability.
 | `provider-media` | Speech-to-text and text-to-speech | `whisper-rs`, `any-tts`, `symphonia`, `symphonia-adapter-opus-rs`, `hound` | `provider/media` |
 | `addon-docker` | The Docker shell backend | `bollard`, `indicatif` | `addon/docker` |
 | `addon-documents` | The Office addon (PDF, Word, Excel) | `pdf-extract`, `docx-rs`, `calamine`, `rust_xlsxwriter`, `ironcalc` | `addon/documents` |
+| `addon-searxng` | The SearXNG addon | none | `addon/searxng` |
 | `utoipa` | OpenAPI schemas on the API types | `utoipa` | `utoipa` |
 | `telemetry` | OpenTelemetry trace export | `opentelemetry`, `tracing-opentelemetry` | `telemetry` |
 | `subapp` | Agent apps, in the desktop app only | none | `subapp` |

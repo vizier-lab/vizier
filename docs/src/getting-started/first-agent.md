@@ -53,7 +53,7 @@ Behind the scenes every agent has:
 
 ## 5. Give it tools
 
-Open the agent card's menu at the top of its column: **Connections** holds **Addons**, **Channels** and **MCP**, and **Running it** holds **Usage**, **Secrets** and **Config**. Start with **Addons**. Addons are tools that belong to one agent, installed like small apps: **Shell** (run commands on the host), **HTTP** (fetch pages and call APIs), **Brave Search**, **Office** (Word, Excel, PDF). The page also has the **self-management** switches that let the agent add its own MCP servers, addons or channels.
+Open the agent card's menu at the top of its column: **Connections** holds **Addons**, **Channels** and **MCP**, and **Running it** holds **Usage**, **Secrets** and **Config**. Start with **Addons**. Addons are tools that belong to one agent, installed like small apps: **Shell** (run commands on the host), **HTTP** (fetch pages and call APIs), **Brave Search**, **SearXNG** (search through your own instance), **Office** (Word, Excel, PDF). The page also has the **self-management** switches that let the agent add its own MCP servers, addons or channels.
 
 ![Addons](../images/addons.png)
 

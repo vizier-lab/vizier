@@ -120,6 +120,10 @@ jobs:
               - 'crates/vizier-core/src/integrations/**'
               - 'crates/vizier-core/src/dependencies.rs'
               - 'crates/vizier-core/src/agents/mod.rs'
+            addon-searxng:
+              - 'crates/vizier-core/src/agents/tools/**'
+              - 'crates/vizier-core/src/integrations/**'
+              - 'crates/vizier-core/src/utils/**'
             app:
               - 'app/**'
               - 'crates/**'
@@ -172,6 +176,7 @@ jobs:
           FLAG_provider_media: ${{ steps.filter.outputs.provider-media }}
           FLAG_addon_docker: ${{ steps.filter.outputs.addon-docker }}
           FLAG_addon_documents: ${{ steps.filter.outputs.addon-documents }}
+          FLAG_addon_searxng: ${{ steps.filter.outputs.addon-searxng }}
           FLAG_telemetry: ${{ steps.filter.outputs.telemetry }}
           FLAG_utoipa: ${{ steps.filter.outputs.utoipa }}
           FLAG_subapp: ${{ steps.filter.outputs.subapp }}
@@ -200,7 +205,7 @@ jobs:
           # Every flag the `flags` job builds and tests alone. Keep in step with the [features]
           # table of crates/vizier-core/Cargo.toml (the policy job checks `full`).
           flags=()
-          for name in channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents telemetry utoipa subapp; do
+          for name in channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents addon-searxng telemetry utoipa subapp; do
             var="FLAG_${name//-/_}"
             if [ "$isolated" = true ] && { [ "$full" = true ] || [ "${!var}" = true ]; }; then flags+=("\"$name\""); fi
           done
