@@ -6,7 +6,7 @@ use axum::{
 };
 
 use crate::{auth::{AuthMethod, AuthService, Principal}, state::{AuthMode, HTTPState}};
-use vizier_core::storage::user::{Role, UserStorage};
+use vizier_core::storage::user::{Role, User, UserStorage};
 
 /// When the bearer token that authenticated a request expires, as Unix seconds. Present only
 /// for a token (an API key or the desktop principal does not expire this way). A handler that
@@ -93,7 +93,7 @@ fn is_chat_socket(path: &str) -> bool {
     )
 }
 
-async fn resolve_user_role(state: &HTTPState, user_id: &str) -> Result<(Role, Vec<String>), AuthError> {
+async fn resolve_user(state: &HTTPState, user_id: &str) -> Result<(User, Role), AuthError> {
     let user = state
         .storage
         .get_user_by_id(user_id)
@@ -108,23 +108,17 @@ async fn resolve_user_role(state: &HTTPState, user_id: &str) -> Result<(Role, Ve
         .map_err(|_| AuthError::InternalError)?
         .ok_or(AuthError::InternalError)?;
 
-    Ok((role.clone(), role.permissions.clone()))
+    Ok((user, role))
 }
 
 /// The one person the desktop app signed in as, with role and permissions re-read.
 async fn desktop_principal(state: &HTTPState, user_id: &str) -> Result<Principal, AuthError> {
-    let (role, permissions) = resolve_user_role(state, user_id).await?;
-    let user = state
-        .storage
-        .get_user_by_id(user_id)
-        .await
-        .map_err(|_| AuthError::InternalError)?
-        .ok_or(AuthError::InvalidCredentials)?;
+    let (user, role) = resolve_user(state, user_id).await?;
     Ok(Principal {
         user_id: user.user_id,
         username: user.username,
+        permissions: role.permissions.clone(),
         role,
-        permissions,
         method: AuthMethod::Desktop,
     })
 }
@@ -181,7 +175,7 @@ async fn principal_from_credentials(
                 .map_err(|_| AuthError::InvalidToken)?;
             token_expiry = TokenExpiry(claims.exp as u64);
 
-            let (role, permissions) = resolve_user_role(state, &claims.sub).await?;
+            let (_, role) = resolve_user(state, &claims.sub).await?;
 
             // A person using the WebUI is "here"; a script with an API key is not. A failed write
             // is logged and never fails the request.
@@ -193,8 +187,8 @@ async fn principal_from_credentials(
             Principal {
                 user_id: claims.sub,
                 username: claims.username,
+                permissions: role.permissions.clone(),
                 role,
-                permissions,
                 method: AuthMethod::Jwt,
             }
         }
@@ -215,7 +209,7 @@ async fn principal_from_credentials(
                 .await;
 
             // Get the user associated with this API key
-            let (role, permissions) = resolve_user_role(state, &api_key.user_id).await?;
+            let (owner, role) = resolve_user(state, &api_key.user_id).await?;
             // T109/FR-062: a scoped key reaches only what its scope names. The path is the full
             // one: this middleware runs inside nested routers, which see a shortened URI.
             let scoped = api_key.capabilities.is_some();
@@ -228,9 +222,11 @@ async fn principal_from_credentials(
 
             Principal {
                 user_id: api_key.user_id,
-                username: String::new(),
+                // Conversations are keyed by this name, so it must be the owner's: a blank one
+                // would put every key's conversations in one shared place.
+                username: owner.username,
+                permissions: role.permissions.clone(),
                 role,
-                permissions,
                 method: AuthMethod::ApiKey {
                     scoped,
                     // T110: the session this key opens must be findable when the key is

@@ -27,7 +27,7 @@ POST /api/v1/auth/login
 | Method | Header / param | Notes |
 |--------|----------------|-------|
 | JWT | `Authorization: Bearer <jwt>` | Expires after `jwt_expiry_hours` (default 30 days) |
-| API key | `Authorization: ApiKey <key>` | Keys start with `vk_`; created under `/auth/api-keys`. Same permissions as the owning user |
+| API key | `Authorization: ApiKey <key>` | Keys start with `vk_`; created under `/auth/api-keys`. Acts as the owning user: same permissions, and the same conversations for the same agent, channel and topic. A key limited to live voice gets conversations of its own instead |
 | WebSocket | `?token=<jwt>` query parameter | Only when no `Authorization` header is present |
 
 ### First-run setup
@@ -376,6 +376,8 @@ A request may also declare tools of the client's own (`client_tools`), which the
   "expect_audio_reply": false
 }
 ```
+
+`timestamp` and `user` are required, but the server sets both itself: the time is when the message arrived, and the sender is the signed-in person (for an API key, the key's owner). A different `user` is ignored.
 
 `content` is a tagged union with exactly one key:
 

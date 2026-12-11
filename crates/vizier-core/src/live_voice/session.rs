@@ -991,8 +991,8 @@ impl LiveVoiceSessions {
     /// `abort_turn` returns, which is the only honest "the turn is over" this code can observe:
     /// the turn is spawned and never joined.
     ///
-    /// Identity is the owner **and** the credential that opened the call. An API key presents an
-    /// empty username, so the key id is what tells two callers apart; a person signed in normally
+    /// Identity is the owner **and** the credential that opened the call. An API key carries its
+    /// owner's name, so the key id is what tells two callers apart; a person signed in normally
     /// has no key id at all. The consequence, chosen deliberately: two different keys of the same
     /// person are two identities here, so the second key starts its own call rather than moving the
     /// first. Treating them as one person needs the user id on the session, which this chunk does
