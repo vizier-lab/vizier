@@ -1,10 +1,113 @@
-import { Navigate } from 'react-router'
+import { Button, Notice } from '@vizier/design'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBlocker, useLocation, useNavigate } from 'react-router'
+import { maySelfManage, usePermissions } from '../lib/access'
+import { draftProblems, hasAnswers, newDraft, type AgentDraft } from '../lib/agentDraft'
+import { AgentSettings, SECTIONS, sectionOf } from '../screens/agents/settings/AgentSettings'
+import { useAddonKinds, useCreate } from '../screens/agents/NewAgent'
+import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { PageFrame } from '../screens/shared/PageFrame'
 
-/**
- * A legacy address, for links and bookmarks made while creation was a page: it opens the dialog over
- * Home and goes no further. Every control in the app opens the dialog in place instead (see
- * `withNewAgent`), so pressing New agent never moves you off the screen you are on.
- */
+/** Custom needs only a name and a model; the prompt and everything else may stay empty. */
+export function customProblems(draft: AgentDraft, kinds: Parameters<typeof draftProblems>[2]): Record<string, string> {
+    const all = draftProblems(draft, 'all', kinds)
+    delete all.systemPrompt
+    return all
+}
+
+/** Custom: every setting of an agent that doesn't exist yet, on one page. Nothing is saved until Create. */
 export default function AgentNew() {
-    return <Navigate to="/?new=1" replace />
+    const navigate = useNavigate()
+    const location = useLocation()
+    const permissions = usePermissions()
+    const kinds = useAddonKinds()
+    // A draft from Guided arrives in the router state, with every answer so far.
+    const handed = (location.state as { draft?: AgentDraft } | null)?.draft
+    const [draft, setDraft] = useState<AgentDraft>(() => handed ?? newDraft('custom'))
+    const [tried, setTried] = useState(false)
+    const [refused, setRefused] = useState<string>()
+    const [advancedOpen, setAdvancedOpen] = useState(false)
+    const leaving = useRef(false)
+
+    const problems = useMemo(() => customProblems(draft, kinds), [draft, kinds])
+    const shown = tried ? problems : {}
+
+    const blocker = useBlocker(() => hasAnswers(draft) && !leaving.current)
+    useEffect(() => {
+        const warn = (e: BeforeUnloadEvent) => {
+            if (hasAnswers(draft) && !leaving.current) e.preventDefault()
+        }
+        window.addEventListener('beforeunload', warn)
+        return () => window.removeEventListener('beforeunload', warn)
+    }, [draft])
+
+    const create = useCreate((back, reason) => {
+        setDraft(back)
+        setRefused(reason)
+        leaving.current = false
+    })
+
+    const submit = () => {
+        const first = Object.keys(problems)[0]
+        if (first) {
+            setTried(true)
+            const section = sectionOf(first)
+            if (section === SECTIONS.advanced) setAdvancedOpen(true)
+            requestAnimationFrame(() => {
+                const el = document.getElementById(section)
+                el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+                el?.querySelector<HTMLElement>('[aria-invalid=true], input, button')?.focus({ preventScroll: true })
+            })
+            return
+        }
+        setRefused(undefined)
+        leaving.current = true
+        create(draft)
+    }
+
+    return (
+        <PageFrame
+            title="New agent"
+            meta="Custom: every setting"
+            width="narrow"
+            actions={
+                <Button variant="primary" icon="plus" onClick={submit}>
+                    Create agent
+                </Button>
+            }
+        >
+            {refused && (
+                <Notice tone="failed" title="The agent wasn’t created">
+                    {refused}
+                </Notice>
+            )}
+            <AgentSettings
+                mode="create"
+                draft={draft}
+                onDraft={setDraft}
+                errors={shown}
+                maySelfManage={maySelfManage(permissions)}
+                kinds={kinds}
+                permissions={permissions}
+                advancedOpen={advancedOpen}
+                onAdvancedOpen={setAdvancedOpen}
+            />
+            <div className="flex justify-end gap-8 border-t border-border pt-16">
+                <Button variant="ghost" onClick={() => navigate(-1)}>
+                    Cancel
+                </Button>
+                <Button variant="primary" icon="plus" onClick={submit}>
+                    Create agent
+                </Button>
+            </div>
+            <ConfirmDialog
+                open={blocker.state === 'blocked'}
+                title="Discard this agent?"
+                message="What you entered is not saved anywhere."
+                confirmLabel="Discard"
+                onConfirm={() => blocker.proceed?.()}
+                onCancel={() => blocker.reset?.()}
+            />
+        </PageFrame>
+    )
 }
