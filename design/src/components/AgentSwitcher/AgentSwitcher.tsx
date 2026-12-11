@@ -13,14 +13,34 @@ export type AgentSwitcherProps = {
   detail?: ReactNode;
   /** The 64px rail: sigil only. */
   collapsed?: boolean;
+  /** Under Home's message box: a quiet line naming who the message goes to. */
+  compact?: boolean;
 } & ButtonHTMLAttributes<HTMLButtonElement>;
 
 /**
  * The current agent at the top of the sidebar. It opens the agent
  * Picker: pass it as the Picker's `trigger`, which sets aria-expanded.
  */
-export function AgentSwitcher({ agentId, name, state, detail, collapsed, type = "button", className, ...rest }: AgentSwitcherProps) {
+export function AgentSwitcher({ agentId, name, state, detail, collapsed, compact, type = "button", className, ...rest }: AgentSwitcherProps) {
   const open = rest["aria-expanded"] === true;
+  if (compact) {
+    return (
+      <button
+        type={type}
+        aria-label={`Agent: ${name}`}
+        className={cx(
+          "inline-flex h-28 max-w-220 items-center gap-6 rounded-md pr-8 pl-4 type-small text-muted transition-colors hover:bg-raised hover:text-fg",
+          open && "bg-raised text-fg",
+          className,
+        )}
+        {...rest}
+      >
+        <Sigil agentId={agentId} size="sm" />
+        <span className="truncate">{name}</span>
+        <Icon name="chevron-down" size={13} tone="faint" />
+      </button>
+    );
+  }
   return (
     <button
       type={type}

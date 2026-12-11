@@ -183,6 +183,7 @@ export * from "./components/FacePanel";
 export * from "./components/AbilityRow";
 export * from "./components/SaveBar";
 export * from "./components/SetupChoice";
+export * from "./components/HomeRow";
 export * from "./components/ProfileCard";
 export * from "./components/Skeleton";
 export * from "./components/SkillChip";

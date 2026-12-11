@@ -7,6 +7,7 @@ import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { useNav } from '../../stores/nav'
 import { useSession } from '../../stores/session'
+import { WaitingSection } from './WaitingSection'
 import { withNewAgent } from '../agents/NewAgent'
 import { unreadByAgent } from '../../lib/notifications'
 import { useNotifications } from '../../stores/notifications'
@@ -70,6 +71,9 @@ export function MobileHome({ agents, health }: Props) {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-20 overflow-y-auto px-12 pt-8 pb-24">
+            <div className="px-4">
+                <WaitingSection phone />
+            </div>
             <section aria-label="Agents" className="flex flex-col gap-2">
                 <SectionHeading
                     label="Agents"

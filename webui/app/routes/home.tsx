@@ -1,231 +1,207 @@
-import { AgentCard, Button, Callout, EmptyState, FilterTabs, LoadMore, PageHeader, SearchField, SetupStepCard } from '@vizier/design'
-import { useEffect, useState } from 'react'
+import { ActivityGrid, AgentSwitcher, HomeRow, HomeSection, Icon, Picker, Skeleton } from '@vizier/design'
+import { nanoid } from 'nanoid'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { paged } from '../api/client'
-import { agentState, type Agent, type AgentHealth } from '../api/endpoints/agents'
-import { count, relativeTime } from '../lib/format'
-import { Enter, stagger } from '../lib/motion'
-import { usePagedList } from '../lib/usePagedList'
-import { getOverview, type Overview } from '../api/endpoints/overview'
-import { greetingMeta } from '../lib/overview'
-import { useMobile } from '../lib/useMobile'
-import { MobileHome } from '../screens/home/MobileHome'
-import { ActivityPanel } from '../screens/home/ActivityPanel'
-import { useAgents } from '../stores/agents'
-import { NotificationsBell } from '../screens/shared/NotificationsBell'
-import { useSession } from '../stores/session'
+import { agentState } from '../api/endpoints/agents'
+import { assetSrc } from '../lib/fileUrls'
+import { relativeTime } from '../lib/format'
+import { gridRows } from '../lib/overview'
 import { zoned } from '../lib/timezone'
+import { useMobile } from '../lib/useMobile'
+import { Composer } from '../screens/chat/Composer'
+import { AllAgents } from '../screens/home/AllAgents'
+import { FirstRun } from '../screens/home/FirstRun'
+import { MobileHome } from '../screens/home/MobileHome'
+import { useHome } from '../screens/home/useHome'
+import { WaitingList } from '../screens/home/WaitingSection'
+import { NotificationsBell } from '../screens/shared/NotificationsBell'
+import { useAgents } from '../stores/agents'
+import { handoff } from '../stores/handoff'
+import { useNav } from '../stores/nav'
+import { useNotifications } from '../stores/notifications'
+import { useSession } from '../stores/session'
 
-type AgentRow = Agent & { last_active?: string }
+const greeting = (username?: string) => {
+    const hour = zoned(new Date()).getHours()
+    const part = hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'
+    return username ? `Good ${part}, ${username}.` : `Good ${part}.`
+}
 
-const COURT = 6
-
-const cardState = agentState
-
-function Card({ agent, health }: { agent: AgentRow; health?: AgentHealth }) {
-    const state = cardState(health)
-    const detail =
-        state === 'retrying' && health?.next_retry_at
-            ? `retry ${relativeTime(health.next_retry_at)}`
-            : state === 'failed'
-              ? 'failed'
-              : agent.last_active
-                ? relativeTime(agent.last_active)
-                : 'never active'
+/** Who a message typed on Home goes to: the agent last talked to, or another from the list. */
+function AgentChoice({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+    const agents = useAgents((s) => s.agents)
+    const health = useAgents((s) => s.health)
+    const [open, setOpen] = useState(false)
+    const [query, setQuery] = useState('')
+    const current = agents.find((a) => a.agent_id === value)
+    const q = query.trim().toLowerCase()
+    const matching = agents.filter((a) => !q || a.name.toLowerCase().includes(q) || a.agent_id.includes(q))
+    if (!current) return null
     return (
-        <AgentCard
-            agentId={agent.agent_id}
-            name={agent.name}
-            description={agent.description}
-            state={state}
-            detail={detail}
-            model={health?.model ? `${health.model.provider}/${health.model.model}` : undefined}
-            owned={false}
-            href={`/${agent.agent_id}/chat`}
+        <Picker
+            label="Agents"
+            align="end"
+            open={open}
+            onOpenChange={setOpen}
+            trigger={<AgentSwitcher compact agentId={current.agent_id} name={current.name} state={agentState(health[current.agent_id])} />}
+            search={{ placeholder: 'Search agents', value: query, onChange: setQuery, total: `${agents.length}` }}
+            sections={[{ items: matching }]}
+            empty="No agent by that name"
+            getKey={(a) => a.agent_id}
+            renderItem={(a) => {
+                const failed = agentState(health[a.agent_id]) === 'failed'
+                return (
+                    <span className="flex min-w-0 items-center gap-8">
+                        <span className={failed ? 'truncate type-body text-faint' : 'truncate type-body text-fg'}>{a.name}</span>
+                        {failed && <span className="type-small text-failed-text">Failed</span>}
+                        {a.agent_id === value && <Icon name="check" size={15} />}
+                    </span>
+                )
+            }}
+            onSelect={(a) => {
+                // A failed agent can't take a message, so choosing it does nothing.
+                if (agentState(health[a.agent_id]) === 'failed') return
+                onChange(a.agent_id)
+                setOpen(false)
+            }}
         />
     )
 }
 
-/** Every agent, paged from the server: search, Mine / Live / Failed. */
-function AllAgents({ health }: { health: Record<string, AgentHealth> }) {
-    const list = usePagedList<AgentRow>('/agents', { sort: 'last_active' }, 24)
-    const items = list.data?.items ?? []
+/** Home for someone with agents: say something to anyone, see what waits, pick up a conversation. */
+function StartingPage({ hello }: { hello: string }) {
+    const navigate = useNavigate()
+    const agents = useAgents((s) => s.agents)
+    const lastAgent = useNav((s) => s.lastAgent)
+    const chats = useNotifications((s) => s.chats)
+    const { waiting, recent, activity, failed } = useHome()
+    const [to, setTo] = useState<string>()
+    const [showAll, setShowAll] = useState(false)
+
+    const target = useMemo(() => {
+        const pick = to ?? lastAgent
+        return agents.find((a) => a.agent_id === pick) ?? agents[0]
+    }, [agents, to, lastAgent])
+    const unread = (href: string) => chats.some((c) => c.href === href && c.unread > 0)
+    const solo = agents.length === 1
+
+    if (showAll) return <AllAgents onBack={() => setShowAll(false)} />
+
     return (
-        <section aria-label="All agents" className="flex flex-col gap-16">
-            <SearchField
-                aria-label="Search agents"
-                placeholder="Search agents"
-                value={list.search}
-                onValueChange={list.setSearch}
-                count={list.data ? count(list.data.total) : undefined}
-            />
-            <FilterTabs
-                aria-label="Filter agents"
-                value={list.state.filter}
-                onChange={list.setFilter}
-                options={[
-                    { value: 'all', label: 'All', count: list.data ? count(list.data.counts.all ?? 0) : undefined },
-                    { value: 'mine', label: 'Mine', count: list.data ? count(list.data.counts.mine ?? 0) : undefined },
-                    { value: 'live', label: 'Running', count: list.data ? count(list.data.counts.live ?? 0) : undefined },
-                    { value: 'failed', label: 'Failed', count: list.data ? count(list.data.counts.failed ?? 0) : undefined },
-                ]}
-            />
-            {list.data && items.length === 0 ? (
-                <EmptyState kind="no-results" title="No agents match" message="Try a different search or filter." />
-            ) : (
-                <div className="grid grid-cols-1 gap-12 md:grid-cols-2 xl:grid-cols-3">
-                    {items.map((a, i) => (
-                        <Enter key={a.agent_id} delay={stagger(i, 0.025)} className="h-full">
-                            <Card agent={a} health={health[a.agent_id]} />
-                        </Enter>
-                    ))}
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                <div className="mx-auto flex w-full max-w-760 flex-col gap-32 px-32 pt-48 pb-32 max-sm:px-20 max-sm:pt-24">
+                    <header className="flex items-end justify-between gap-32">
+                        <div className="flex min-w-0 flex-col gap-6">
+                            <h1 className="type-title text-fg">{hello}</h1>
+                            <p className="type-small text-faint">{activity && activity.rows.some((r) => r.turns.some(Boolean)) ? 'Last 24 hours' : 'No activity yet'}</p>
+                        </div>
+                        {activity && !failed.activity && activity.rows.length > 0 && (
+                            <ActivityGrid compact className="w-288 shrink-0 max-sm:hidden" rows={gridRows(activity)} />
+                        )}
+                    </header>
+                    <WaitingList waiting={waiting} />
+                    <HomeSection
+                        title="Recent"
+                        busy={!recent && !failed.recent}
+                        footer={
+                            !solo && (
+                                <button type="button" onClick={() => setShowAll(true)} className="mt-10 inline-flex items-center gap-4 self-start type-small text-faint hover:text-fg hover:underline">
+                                    {`All ${agents.length} agents`}
+                                    <Icon name="chevron-right" size={13} />
+                                </button>
+                            )
+                        }
+                    >
+                        {!recent && !failed.recent &&
+                            [46, 62, 38].map((w) => (
+                                <li key={w} className="flex min-h-36 items-center gap-12 px-10">
+                                    <Skeleton className="size-22" />
+                                    <Skeleton className="h-12" style={{ width: `${w}%` }} />
+                                </li>
+                            ))}
+                        {failed.recent && <li className="list-none px-10 type-small text-faint">Recent conversations could not be loaded. They will be tried again in a moment.</li>}
+                        {recent?.length === 0 && <li className="list-none px-10 type-small text-faint">Your conversations will be listed here, whichever agent they were with.</li>}
+                        {recent?.map((r) => {
+                            const agent = agents.find((a) => a.agent_id === r.agent_id)
+                            return (
+                                <HomeRow
+                                    key={`${r.agent_id}:${r.channel}:${r.latest_topic}`}
+                                    agentId={r.agent_id}
+                                    agentName={agent?.name ?? r.agent_id}
+                                    imageSrc={assetSrc(agent?.avatar_url)}
+                                    title={r.title}
+                                    meta={relativeTime(r.last_activity)}
+                                    working={r.working}
+                                    unread={unread(r.href)}
+                                    href={r.href}
+                                    onClick={(e) => {
+                                        e.preventDefault()
+                                        navigate(r.href)
+                                    }}
+                                />
+                            )
+                        })}
+                    </HomeSection>
+                </div>
+            </div>
+            {target && (
+                <div className="mx-auto w-full max-w-760 shrink-0 px-24 pb-12">
+                    <Composer
+                        agentId={target.agent_id}
+                        agentName={target.name}
+                        sttEnabled={false}
+                        ttsEnabled={false}
+                        busy={false}
+                        placeholder={`Message ${target.name}`}
+                        onSend={(text, attachments, spoken) => {
+                            // A new conversation, which sends the message once it has connected.
+                            const topicId = nanoid(10)
+                            handoff.put({ agentId: target.agent_id, topicId, text, attachments, spoken })
+                            navigate(`/${target.agent_id}/chat/${topicId}`)
+                        }}
+                        onSendAudio={() => {}}
+                        onCommand={() => {}}
+                        onStop={() => {}}
+                    />
+                    {!solo && (
+                        <div className="mt-8 flex justify-end">
+                            <AgentChoice value={target.agent_id} onChange={setTo} />
+                        </div>
+                    )}
                 </div>
             )}
-            {list.data && list.data.total > items.length && (
-                <LoadMore label="Next page" remaining={list.data.total - items.length} onLoad={() => list.setPage(list.state.page + 1)} />
-            )}
-        </section>
-    )
-}
-
-function FirstRun({ hasProvider }: { hasProvider: boolean }) {
-    const navigate = useNavigate()
-    const can = useSession((s) => s.can)
-    return (
-        <div className="flex flex-col gap-24">
-            <ol className="flex flex-col gap-12">
-                <SetupStepCard
-                    step={1}
-                    state={hasProvider ? 'done' : 'current'}
-                    title="Connect a model provider"
-                    description="Agents need a model to think with. Add a provider and its key."
-                    action={
-                        <Button variant={hasProvider ? 'secondary' : 'primary'} onClick={() => navigate('/settings/providers')}>
-                            {hasProvider ? 'Manage' : 'Add a provider'}
-                        </Button>
-                    }
-                />
-                <SetupStepCard
-                    step={2}
-                    state={hasProvider ? 'current' : 'upcoming'}
-                    title="Create your first agent"
-                    description="Give it a name, a model and the tools it may use."
-                    action={
-                        can('agents:create') && (
-                            <Button variant={hasProvider ? 'primary' : 'secondary'} onClick={() => navigate('/?new=1')}>
-                                Create agent
-                            </Button>
-                        )
-                    }
-                />
-                <SetupStepCard step={3} state="upcoming" title="Say hello" description="Open its chat and send a first message." />
-            </ol>
-            <Callout title="No API key?">Ollama runs open models on this machine, with no key and no account.</Callout>
         </div>
     )
 }
 
 export default function Home() {
-    const navigate = useNavigate()
     const agents = useAgents((s) => s.agents)
     const loaded = useAgents((s) => s.loaded)
     const health = useAgents((s) => s.health)
     const user = useSession((s) => s.user)
-    const canCreate = useSession((s) => s.can('agents:create'))
-    const [recent, setRecent] = useState<AgentRow[] | null>(null)
-    const [showAll, setShowAll] = useState(false)
-    const [hasProvider, setHasProvider] = useState(false)
-    const [overview, setOverview] = useState<Overview>()
-
-    useEffect(() => {
-        let alive = true
-        paged<AgentRow>('/agents', { limit: COURT, sort: 'last_active' })
-            .then((p) => alive && setRecent(p.items))
-            .catch(() => alive && setRecent([]))
-        return () => {
-            alive = false
-        }
-    }, [agents.length])
-
-    useEffect(() => {
-        let alive = true
-        const load = () => getOverview().then((o) => alive && setOverview(o), () => {})
-        void load()
-        const id = setInterval(() => document.visibilityState === 'visible' && void load(), 30_000)
-        return () => {
-            alive = false
-            clearInterval(id)
-        }
-    }, [agents.length])
-
-    useEffect(() => {
-        if (agents.length > 0) return
-        import('../api/client').then(({ api }) =>
-            api
-                .get<unknown[]>('/providers')
-                .then((p) => setHasProvider(Array.isArray(p) && p.some((x) => (x as { configured?: boolean }).configured !== false)))
-                .catch(() => {})
-        )
-    }, [agents.length])
-
-    const hour = zoned(new Date()).getHours()
-    const hello = user ? `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}, ${user.username}.` : 'Welcome'
-    const firstRun = loaded && agents.length === 0
     const mobile = useMobile()
+    const hello = greeting(user?.username)
+    const firstRun = loaded && agents.length === 0
 
-    if (mobile && !firstRun && !showAll) {
-        return <MobileHome agents={agents} health={health} />
-    }
+    if (mobile && !firstRun) return <MobileHome agents={agents} health={health} />
 
     return (
-        <div className="flex min-h-0 flex-1">
-            <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex h-76 shrink-0 items-center border-b border-border px-24">
-                    <PageHeader
-                        className="w-full flex-nowrap! items-center!"
-                        title={hello}
-                        meta={overview ? greetingMeta(overview) : undefined}
-                        actions={
-                            <div className="flex items-center gap-10">
-                                {canCreate && (
-                                    <Button variant="primary" icon="plus" onClick={() => navigate('/?new=1')}>
-                                        New agent
-                                    </Button>
-                                )}
-                                {!mobile && <NotificationsBell />}
-                            </div>
-                        }
-                    />
+        <div className="relative flex min-h-0 flex-1 flex-col">
+            {!mobile && (
+                <div className="absolute top-16 right-20 z-10">
+                    <NotificationsBell />
                 </div>
+            )}
+            {firstRun ? (
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-5xl flex-col gap-24 px-24 py-24">
-                    <ActivityPanel />
-                    {firstRun ? (
-                        <FirstRun hasProvider={hasProvider} />
-                    ) : showAll ? (
-                        <AllAgents health={health} />
-                    ) : (
-                        <section id="the-court" aria-label="The court" className="flex flex-col gap-16">
-                            <h2 className="type-ui-strong text-fg">The court</h2>
-                            <div className="grid grid-cols-1 gap-12 md:grid-cols-2 xl:grid-cols-3">
-                                {(recent ?? []).map((a) => (
-                                    <Card key={a.agent_id} agent={a} health={health[a.agent_id]} />
-                                ))}
-                            </div>
-                            {agents.length > COURT && (
-                                <button
-                                    type="button"
-                                    onClick={() => setShowAll(true)}
-                                    className="rounded-lg border border-dashed border-border-strong px-16 py-14 type-ui text-muted hover:text-fg"
-                                >
-                                    Show all {count(agents.length)} agents <span className="text-faint">sorted by last active</span>
-                                </button>
-                            )}
-                        </section>
-                    )}
+                    <div className="mx-auto w-full max-w-760 px-32 pt-48 pb-32 max-sm:px-20 max-sm:pt-24">
+                        <FirstRun hello={user ? `Welcome, ${user.username}.` : 'Welcome.'} />
+                    </div>
                 </div>
-                </div>
-            </div>
+            ) : loaded ? (
+                <StartingPage hello={hello} />
+            ) : null}
         </div>
     )
 }
