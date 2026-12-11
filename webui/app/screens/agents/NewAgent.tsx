@@ -1,0 +1,178 @@
+import { IconButton, Modal, SetupChoice } from '@vizier/design'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { integrationKinds, type Kind } from '../../api/endpoints/integrations'
+import { usePermissions } from '../../lib/access'
+import { hasAnswers, newDraft, type AgentDraft } from '../../lib/agentDraft'
+import { createFromDraft } from '../../lib/createAgent'
+import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
+import { toast } from '../../stores/toasts'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { Guided, pageForStep } from './guided/Guided'
+
+/** The `new=1` query flag that opens creation, on any page. */
+export const NEW_AGENT_PARAM = 'new'
+
+/** Add the flag to a path without dropping the page's own query. */
+export function withNewAgent(href: string): string {
+    const url = new URL(href, 'http://vizier.local')
+    url.searchParams.set(NEW_AGENT_PARAM, '1')
+    return `${url.pathname}?${url.searchParams.toString()}`
+}
+
+/** True when the URL asks for the creation dialog. */
+export const newAgentOpen = (params: URLSearchParams) => params.get(NEW_AGENT_PARAM) === '1'
+
+/** Where Custom lives; a draft from Guided travels in the router state. */
+export const CUSTOM_PATH = '/agents/new'
+
+/** The addon kinds, read once per page load: Guided needs their names and warnings. */
+export function useAddonKinds(enabled = true): Kind[] | undefined {
+    const [kinds, setKinds] = useState<Kind[]>()
+    useEffect(() => {
+        if (!enabled || kinds) return
+        integrationKinds('addon').then(setKinds, () => setKinds([]))
+    }, [enabled, kinds])
+    return kinds
+}
+
+/**
+ * Create a draft as Guided: the agent, then its chat opens once it is ready. The dialog (or the
+ * first run) is let go of at once, since a model download can take minutes; a refusal hands the
+ * draft back with the server's reason.
+ */
+export function useCreate(onRefused: (draft: AgentDraft, reason: string) => void) {
+    const navigate = useNavigate()
+    const location = useLocation()
+    const where = useRef(location.pathname)
+    where.current = location.pathname
+    return (draft: AgentDraft) => {
+        const from = where.current
+        void createFromDraft(draft).then(
+            ({ agentId, failures }) => {
+                for (const f of failures) toast.error(`Couldn’t set up ${f.step}`, `${f.message} You can set it on the agent’s Addons page.`)
+                toast.success(`${draft.form.name} is ready`)
+                // Only when the person is still where they pressed Create: never pull them off other work.
+                if (where.current === from) navigate(`/${agentId}/chat`)
+            },
+            (e) => onRefused(draft, e instanceof Error ? e.message : 'The agent could not be created.')
+        )
+    }
+}
+
+type Phase = 'choose' | 'guided'
+
+/** New agent: Guided or Custom, then Guided's three pages. Nothing is saved until Create. */
+export function NewAgent() {
+    const [params, setParams] = useSearchParams()
+    const navigate = useNavigate()
+    const open = newAgentOpen(params)
+    const permissions = usePermissions()
+    const kinds = useAddonKinds(open)
+    const offered = offeredAbilities(kinds, permissions)
+
+    const [phase, setPhase] = useState<Phase>('choose')
+    const [draft, setDraft] = useState<AgentDraft>(() => newDraft('guided'))
+    const [start, setStart] = useState(0)
+    const [refused, setRefused] = useState<string>()
+    const [asking, setAsking] = useState(false)
+    // A refused creation reopens the dialog where it was: the draft is kept rather than reset.
+    const kept = useRef(false)
+
+    useEffect(() => {
+        if (!open) return
+        if (kept.current) {
+            kept.current = false
+            return
+        }
+        const step = params.get('step')
+        setDraft(newDraft('guided'))
+        setRefused(undefined)
+        setStart(pageForStep(step))
+        setPhase(step ? 'guided' : 'choose')
+    }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    // The starting abilities depend on what the person may add, known once the kinds are read.
+    useEffect(() => {
+        if (kinds) setDraft((d) => (hasAnswers(d) ? d : guidedStart(newDraft('guided'), offered)))
+    }, [kinds]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    const close = () => {
+        setAsking(false)
+        const next = new URLSearchParams(params)
+        next.delete(NEW_AGENT_PARAM)
+        next.delete('step')
+        setParams(next, { replace: true })
+    }
+    // Closing asks first once something was entered.
+    const leave = () => (phase === 'guided' && hasAnswers(draft) ? setAsking(true) : close())
+
+    const create = useCreate((back, reason) => {
+        kept.current = true
+        setDraft(back)
+        setRefused(reason)
+        setStart(2)
+        setPhase('guided')
+        const reopened = new URLSearchParams(params)
+        reopened.set(NEW_AGENT_PARAM, '1')
+        setParams(reopened, { replace: true })
+    })
+
+    const toCustom = (d: AgentDraft) => {
+        close()
+        navigate(CUSTOM_PATH, { state: { draft: { ...d, origin: 'custom' } } })
+    }
+
+    return (
+        <>
+            <Modal open={open} onClose={leave} label="New agent">
+                <div className="flex max-h-[88vh] w-560 max-w-full flex-col overflow-hidden rounded-xl border border-border-strong bg-surface shadow-dialog">
+                    <header className="flex items-center justify-between gap-12 px-20 pt-16 pb-8">
+                        <b className="type-ui-strong text-fg">New agent</b>
+                        <IconButton variant="ghost" icon="close" aria-label="Close" onClick={leave} />
+                    </header>
+                    <div className="min-h-0 overflow-y-auto px-20 pb-20">
+                        {phase === 'choose' ? (
+                            <div className="flex flex-col gap-8">
+                                <p className="type-small text-muted">How do you want to set it up?</p>
+                                <SetupChoice
+                                    label="How do you want to set it up?"
+                                    options={[
+                                        { key: 'guided', title: 'Guided', description: 'Three short steps.' },
+                                        { key: 'custom', title: 'Custom', description: 'Every setting.' },
+                                    ]}
+                                    onChoose={(k) => (k === 'guided' ? setPhase('guided') : toCustom(newDraft('custom')))}
+                                />
+                            </div>
+                        ) : (
+                            <Guided
+                                key={start}
+                                draft={draft}
+                                onDraft={setDraft}
+                                kinds={kinds}
+                                offered={offered}
+                                start={start}
+                                refused={refused}
+                                onBack={() => setPhase('choose')}
+                                onCustom={() => toCustom(draft)}
+                                onCreate={() => {
+                                    setRefused(undefined)
+                                    close()
+                                    create(draft)
+                                }}
+                            />
+                        )}
+                    </div>
+                </div>
+            </Modal>
+            <ConfirmDialog
+                open={asking}
+                title="Discard this agent?"
+                message="What you entered is not saved anywhere."
+                confirmLabel="Discard"
+                onConfirm={close}
+                onCancel={() => setAsking(false)}
+            />
+        </>
+    )
+}

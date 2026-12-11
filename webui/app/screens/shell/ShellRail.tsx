@@ -18,7 +18,7 @@ import { pendingAgents } from '../../lib/pendingAgents'
 import { useMobile } from '../../lib/useMobile'
 import { useNav } from '../../stores/nav'
 import { useRail } from '../../stores/rail'
-import { newAgentOpen, withNewAgent } from '../agents/NewAgentDialog'
+import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
 import { PAGE_PATH, pageOf, type ShellView } from './pages'
 
 /** The narrow strip: Home, a section of agent tiles, a section of app tiles, and at the foot the

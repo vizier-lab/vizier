@@ -105,7 +105,9 @@ export const saveProvider = (
     creds: Partial<Record<CredentialField, string>>,
 ) => api.put<ConnectedProvider>(`/providers/${encodeURIComponent(id)}`, creds)
 export const deleteProvider = (id: string, confirm = false) => api.delete<string>(`/providers/${encodeURIComponent(id)}${confirm ? '?confirm=true' : ''}`)
-export const testProvider = (id: string) => api.post<TestResult>(`/providers/${encodeURIComponent(id)}/test`)
+/** Test what is saved, or these credentials laid over it without saving them. */
+export const testProvider = (id: string, creds?: Partial<Record<CredentialField, string>>) =>
+    api.post<TestResult>(`/providers/${encodeURIComponent(id)}/test`, creds)
 // ---- Amazon Bedrock over IAM Identity Center
 
 /** `configured`, `signed-in`, `expired`, or a session row this workspace key cannot read. */

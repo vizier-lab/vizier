@@ -9,15 +9,18 @@ export type SetupStepCardProps = {
   description: ReactNode;
   /** "Manage" when done, "Create agent" when current. */
   action?: ReactNode;
+  /** The step's own content, worked through in place under its title (the first run on Home). */
+  children?: ReactNode;
 } & Omit<HTMLAttributes<HTMLLIElement>, "title">;
 
 /** One step of first-run setup on Home (X54). Render inside an <ol>. */
-export function SetupStepCard({ step, state, title, description, action, className, ...rest }: SetupStepCardProps) {
+export function SetupStepCard({ step, state, title, description, action, children, className, ...rest }: SetupStepCardProps) {
   return (
     <li
       aria-current={state === "current" ? "step" : undefined}
       className={cx(
-        "flex items-center gap-16 rounded-xl border bg-surface px-20 py-20",
+        "flex gap-16 rounded-xl border bg-surface px-20 py-20",
+        children ? "items-start" : "items-center",
         state === "current" ? "border-border-strong" : "border-border",
         className,
       )}
@@ -40,6 +43,7 @@ export function SetupStepCard({ step, state, title, description, action, classNa
           <span className="sr-only">, step {step}, {state === "done" ? "done" : state === "current" ? "next" : "later"}</span>
         </h3>
         <p className="max-w-420 type-small-para text-faint">{description}</p>
+        {children && <div className="mt-12 flex min-w-0 flex-col gap-12">{children}</div>}
       </div>
       {action}
     </li>

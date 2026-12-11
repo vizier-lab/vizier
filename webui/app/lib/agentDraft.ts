@@ -76,6 +76,7 @@ export function draftProblems(draft: AgentDraft, page: DraftPage, kinds: Pick<Ki
     }
     if (page === 'model' || page === 'all') Object.assign(out, problems(f, 'models'))
     if (page === 'abilities' || page === 'all') {
+        if (f.imageGen && !f.imageGenProvider) out.imageGen = 'Choose who draws, or untick Draw pictures.'
         for (const addon of draft.addons) {
             const kind = kinds.find((k) => k.id === addon.kind)
             const missing = kind ? missingAddonFields(kind, addon.settings) : []

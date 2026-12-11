@@ -20,6 +20,26 @@ import { absoluteTime } from '../../lib/format'
 import type { SsoStateView } from '../../lib/providers'
 import { FIELD_LABELS, PLAIN_FIELDS, ssoStateText } from '../../lib/providers'
 
+/**
+ * Save credentials and check them. Checked first, a key that fails is never saved; otherwise it is
+ * saved and then checked, so a provider that is down for a moment can still be kept.
+ */
+export async function connectProvider(
+    id: string,
+    body: Partial<Record<CredentialField, string>>,
+    checkFirst: boolean
+): Promise<{ saved: boolean; test?: TestResult }> {
+    if (checkFirst) {
+        const test = await testProvider(id, body)
+        if (!test.ok) return { saved: false, test }
+        await saveProvider(id, body)
+        return { saved: true, test }
+    }
+    await saveProvider(id, body)
+    const test = await testProvider(id).catch(() => undefined)
+    return { saved: true, test }
+}
+
 type Props = {
     provider: Pick<ProviderSummary, 'id' | 'name' | 'fields' | 'endpoint' | 'doc' | 'guide'>
     /** Editing a connected provider: secrets left empty are kept. */
@@ -27,6 +47,8 @@ type Props = {
     onDone: () => void
     onCancel: () => void
     submitLabel?: string
+    /** Test the unsaved credentials first and save only when they work: a key that fails is never kept. */
+    checkFirst?: boolean
     /** The stored session's state while editing a connection that signs in. */
     session?: SsoStateView | null
 }
@@ -540,7 +562,7 @@ export function SignInPanel({
  * Connect one provider with the fields it takes (a key, an address, a token). Saving also checks
  * the connection, and says what came of it: the credentials are kept either way.
  */
-export function ConnectForm({ provider, editing, onDone, onCancel, submitLabel, session }: Props) {
+export function ConnectForm({ provider, editing, onDone, onCancel, submitLabel, session, checkFirst }: Props) {
     const fields: CredentialField[] = provider.fields.length ? provider.fields : ['api_key']
     const [values, setValues] = useState<Partial<Record<CredentialField, string>>>(() =>
         Object.fromEntries(fields.filter((f) => f === 'endpoint' || f === 'base_url').map((f) => [f, provider.endpoint ?? ''])) as Partial<Record<CredentialField, string>>
@@ -564,8 +586,7 @@ export function ConnectForm({ provider, editing, onDone, onCancel, submitLabel, 
                 setResult(undefined)
                 try {
                     const body = Object.fromEntries(fields.filter((f) => (values[f] ?? '').trim() !== '').map((f) => [f, (values[f] ?? '').trim()]))
-                    await saveProvider(provider.id, body)
-                    const test = await testProvider(provider.id).catch(() => undefined)
+                    const { test } = await connectProvider(provider.id, body, !!checkFirst)
                     if (test && !test.ok) {
                         setResult(test)
                         return
@@ -609,7 +630,12 @@ export function ConnectForm({ provider, editing, onDone, onCancel, submitLabel, 
                 </a>
             )}
             {error && <Notice tone="failed" title="It could not be saved">{error}</Notice>}
-            {result && !result.ok && (
+            {result && !result.ok && checkFirst && (
+                <Notice tone="failed" title="That key didn’t work">
+                    {`${result.error ?? `The provider answered ${result.status ?? 'with an error'}.`} Nothing was saved.`}
+                </Notice>
+            )}
+            {result && !result.ok && !checkFirst && (
                 <Notice
                     tone="retrying"
                     title="Saved, but the connection check failed"

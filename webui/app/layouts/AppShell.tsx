@@ -18,7 +18,7 @@ import { NotificationsBell } from '../screens/shared/NotificationsBell'
 import { NotificationToasts } from '../screens/shared/NotificationToasts'
 import { Verifier } from '../screens/chat/client/Verifier'
 import { OfflineBanner } from '../screens/shared/OfflineBanner'
-import { NewAgentDialog } from '../screens/agents/NewAgentDialog'
+import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
 import { AgentSidebar } from '../screens/shell/AgentSidebar'
@@ -262,7 +262,7 @@ function Shell() {
                 <NotificationToasts />
                 <Verifier />
                 <ToastRegion />
-                <NewAgentDialog />
+                <NewAgent />
                 <NameApp />
             </div>
         )
@@ -285,7 +285,7 @@ function Shell() {
             <NotificationToasts />
             <Verifier />
             <ToastRegion />
-            <NewAgentDialog />
+            <NewAgent />
             <NameApp />
         </div>
     )
