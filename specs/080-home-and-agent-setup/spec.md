@@ -21,6 +21,7 @@ This feature does three things:
 Words used here:
 
 - **Guided** and **Custom**: the two ways to create an agent.
+- **Self-management**: letting an agent change its own addons, channels and MCP servers from a conversation. People see it as "Change its own connections".
 - **Face**: the agent's picture, either drawn in one of four styles or uploaded.
 - **Addon**: an optional set of tools an agent can be given. Each addon declares its own settings.
 - **Dreaming**: the agent rereading the day's conversations and keeping what matters. People see it as "Learn from the day's conversations".
@@ -63,12 +64,13 @@ A person who already has agents presses + and chooses Guided. They name the agen
 1. **Given** a person presses +, **When** the dialog opens, **Then** it offers Guided ("Three short steps") and Custom ("Every setting").
 2. **Given** "Who is it?", **When** they give a name and say what it should help with, **Then** they can continue. Example answers fill the text in one press, and the text becomes the agent's prompt.
 3. **Given** "Which model?", **When** the page opens, **Then** no model is chosen for them, the provider's default is marked as such, and models that can't see pictures say so. With several providers connected they can switch between them.
-4. **Given** "What can it do?", **When** the page opens, **Then** it lists in plain words: read the web, work with documents, listen and speak, draw pictures, learn from the day's conversations, look after your other agents, run commands. Only the first two are ticked.
+4. **Given** "What can it do?", **When** the page opens, **Then** it lists in plain words: read the web, work with documents, listen and speak, draw pictures, learn from the day's conversations, change its own connections, look after your other agents, run commands. Only the first two are ticked.
 5. **Given** an ability is ticked, **When** there is something worth knowing about it, **Then** one line says it: a download and its size, that it uses tokens, or that it gives full access to the machine.
 6. **Given** "Draw pictures" is ticked, **When** they choose who draws, **Then** they also choose the model, with that provider's usual one filled in. A provider that isn't connected can be connected there.
 7. **Given** a person who may not add Metavizier or Shell, **When** they reach this page, **Then** "Look after your other agents" or "Run commands" is not listed.
-8. **Given** "Look after your other agents" is ticked, **When** its line appears, **Then** it carries the same warning Metavizier shows everywhere else.
-9. **Given** something required is missing, **When** they press Continue or Create, **Then** they stay on the page and are told what is missing.
+8. **Given** "Change its own connections" is ticked, **When** its line appears, **Then** addons, channels and MCP servers are ticked under it and each can be unticked, and it says that local MCP servers run commands on the machine Vizier runs on.
+9. **Given** "Look after your other agents" is ticked, **When** its line appears, **Then** it carries the same warning Metavizier shows everywhere else.
+10. **Given** something required is missing, **When** they press Continue or Create, **Then** they stay on the page and are told what is missing.
 
 ---
 
@@ -105,9 +107,9 @@ A person opens an agent's Config. Everything is on one page in plain sections. T
 
 1. **Given** an agent they may edit, **When** they open Config, **Then** one page shows, in order: Who it is, Model, What it can do, Who can use it, Advanced (folded), and Delete last. There are no tabs.
 2. **Given** nothing has changed, **When** they look at the page, **Then** there is no save bar. **When** they change something, **Then** it appears with Discard and Save and says whether saving restarts the agent.
-3. **Given** only the face changed, **When** they save, **Then** the agent doesn't restart, and the bar said so.
+3. **Given** only the face or self-management changed, **When** they save, **Then** the agent doesn't restart, and the bar said so.
 4. **Given** unsaved changes, **When** they go to another page, close the window or reload, **Then** they are asked first and can keep editing.
-5. **Given** "What it can do", **When** they tick listen and speak, draw pictures, or learn from the day's conversations, **Then** a summary of its settings appears beside it and opens the settings behind it.
+5. **Given** "What it can do", **When** they tick listen and speak, draw pictures, learn from the day's conversations, or change its own connections, **Then** a summary of its settings appears beside it and opens the settings behind it.
 6. **Given** they look for an addon, **When** they read "What it can do", **Then** a link takes them to the agent's Addons page. Addons are not listed on Config.
 7. **Given** they change who can use the agent, **When** they pick a person or an access level, **Then** it is saved at once, as today, and the page says so.
 8. **Given** the server refuses a change, **When** they save, **Then** the reason is shown, their changes are still on the page, and the agent keeps running as it was.
@@ -180,7 +182,7 @@ Pressing the agent's face opens one small panel: four drawn styles, nine colors,
 - **Part of Home can't be loaded**: the rest still works. The part that failed says so quietly; the box is always usable.
 - **The last used agent has failed or is gone**: the box is addressed to the most recently used agent that can answer. Agents that can't are shown as failed in the control and can't be chosen. If none can answer, the box says so and can't send.
 - **Something waiting is answered elsewhere** (another window, Discord, Telegram): it leaves "Waiting for you" without a reload.
-- **An addon fails after the agent was created**: the agent stays, and the person is told which addon wasn't added and can add it from its Addons page.
+- **An addon or self-management can't be set after the agent was created**: the agent stays, and the person is told what is missing and can set it on the agent's Addons page.
 - **Leaving Guided or Custom halfway**: pressing outside, Escape or close discards the answers, after asking once something has been entered. Nothing is saved until Create.
 - **Two people edit one agent**: the last save wins, as today.
 - **A person who can see Config but not change it**: the page reads as today for them, with nothing editable and no save bar.
@@ -229,13 +231,19 @@ Pressing the agent's face opens one small panel: four drawn styles, nine colors,
 **One page for Custom and Config**
 
 - **FR-026**: Custom and Config MUST be the same page: the same sections, order, fields and wording, differing only where the agent not existing yet requires it.
-- **FR-027**: "What it can do" MUST hold only what belongs to the agent itself: listening and speaking, drawing pictures, and learning from the day's conversations. Nothing that is an addon may appear there.
+- **FR-027**: "What it can do" MUST hold only what belongs to the agent itself: listening and speaking, drawing pictures, learning from the day's conversations, and changing its own connections (self-management). Nothing that is an addon may appear there.
 - **FR-028**: Wherever a provider is chosen its model MUST be chosen beside it: the agent's model, listening, speaking, drawing, dreaming, reading pictures and memory search. Where the provider has a usual model it MUST be filled in; where it has none, naming one MUST be required.
 - **FR-029**: Every setting Config and today's creation form offer MUST still be reachable, except the memory indexer menu, which has a single choice, and those named in Assumptions.
-- **FR-030**: The save bar MUST appear only when something changed and MUST say whether saving restarts the agent, in place of a second confirmation. Changing only the face MUST NOT restart it.
+- **FR-030**: The save bar MUST appear only when something changed and MUST say whether saving restarts the agent, in place of a second confirmation. Changing only the face or self-management MUST NOT restart it.
 - **FR-031**: Leaving Config with unsaved changes MUST ask first, whether by moving within the app, reloading or closing.
 - **FR-032**: A problem MUST be reported in words at the field that has it, and that field's section MUST open.
 - **FR-033**: Delete MUST be the last thing on Config, and MUST ask for confirmation as today.
+
+**Self-management**
+
+- **FR-041**: Guided, Custom and Config MUST each offer self-management as one row under what the agent can do, in the same words. It MUST start off for every new agent.
+- **FR-042**: Turning it on MUST show addons, channels and MCP servers, all allowed, each of which can be turned off on its own. Turning the last one off MUST turn self-management off. The MCP choice MUST say that local servers run commands on the machine Vizier runs on.
+- **FR-043**: Only a person who may manage the agent's integrations can change self-management. In Guided and Custom it MUST NOT be offered to someone whose role doesn't allow that; in Config they MUST see it without being able to change it. The server MUST refuse it regardless.
 
 **Addons in Custom**
 
@@ -278,7 +286,7 @@ No new information is kept about people or agents.
 ## Assumptions
 
 - The mockup was reviewed with the user before this spec, including that Guided keeps its short fixed list of checkboxes. Model names, prices and the long addon catalogue in it are samples.
-- **Self-management** (letting an agent change its own MCP servers, addons and channels) is switched on today in the creation form's addons step. The mockup has no place for it. It is assumed to live only on the agent's Addons page, where it already is, and to start off for every new agent, as today.
+- The self-management switches on the agent's Addons page stay, as a second way to the same setting. There each switch applies at once, as today; in Config it is saved with Save. What an agent may do with it does not change.
 - **Delivery order**: first run and Guided, then Home, then Config and Custom together. Guided stands on its own; until Custom is rebuilt, "Custom" opens today's form with the answers carried over.
 - The account creation page shown on a new server stays as it is. The first run begins after it.
 - The old filters on the full agent list (Mine, Running, Failed) are dropped in favor of search: failures show under "Waiting for you", and running agents say so on their row.

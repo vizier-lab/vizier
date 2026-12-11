@@ -32,6 +32,7 @@
 ## Notes
 
 - The design questions were settled while reviewing the mockup, so there are no clarification markers.
-- Two choices were made here and not reviewed in the mockup; both are in Assumptions: self-management leaves the creation form, and the Mine / Running / Failed filters leave the full agent list.
+- Self-management was missing from the first mockup. Decided on 2026-12-12: it is in Guided, Custom and Config, under what the agent can do (FR-041 to FR-043).
+- The Mine / Running / Failed filters leaving the full agent list is an assumption made here, not shown in the mockup.
 - "The server" is named only where the constitution requires it: permissions are enforced there for every client.
 - SC-005 needs people to try it; the other criteria can be checked directly.

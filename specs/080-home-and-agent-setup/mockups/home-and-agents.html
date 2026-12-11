@@ -272,7 +272,7 @@ window.Face = (() => {
   select.in { color: var(--ink); color-scheme: light; } .dark select.in { color-scheme: dark; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .chip { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; color: var(--muted); } .chip:hover { background: var(--raised); color: var(--ink); } .phone .chip { height: 36px; }
   .sub { margin: 0 10px 8px 39px; max-width: 58ch; font-size: 12.5px; line-height: 18px; color: var(--muted); } .sub .in { width: 100%; margin-top: 4px; } .sub .line { margin-top: 8px; } .sub .line .in { width: auto; margin-top: 0; }
-  .mdl { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .sub .mdl .in { margin: 0; } .sub small { display: block; margin-top: 6px; color: var(--faint); }
+  .mdl { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .sub .mdl .in { margin: 0; } .sub small { display: block; margin-top: 6px; color: var(--faint); } .selfs { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 4px 0 2px -6px; } .selfs .op { width: auto; min-height: 32px; padding: 4px 6px; gap: 8px; color: var(--text); } .selfs .op b { font-weight: 400; }
   .quiz { min-width: 0; }
   .rd, .cb { flex: none; width: 17px; height: 17px; margin-top: 1px; border: 1px solid var(--border-hover); display: grid; place-items: center; }
   .rd { border-radius: 99px; } .cb { border-radius: 4px; } .cb svg { display: none; color: var(--panel); }
@@ -479,7 +479,7 @@ function cast() {
 }
 const STATES = { usual: 'Usual', three: 'Three agents', one: 'One agent', clear: 'Nothing waiting', busy: 'A lot waiting', fresh: 'No chats yet', loading: 'Loading', agents: 'All agents', setup: 'First run', noprov: 'First run, can’t add providers', guest: 'No agents, can’t create', create: 'New agent' }
 
-const fresh = () => ({ q: 0, about: '', prov2: null, model: null, uses: ['web', 'docs'], draws: '', drawModel: '', keys: {}, face: { style: 'sigil', color: 'purple', seed: '', pic: '' } })
+const fresh = () => ({ q: 0, about: '', prov2: null, model: null, uses: ['web', 'docs'], selfs: ['selfAddon', 'selfChannel', 'selfMcp'], draws: '', drawModel: '', keys: {}, face: { style: 'sigil', color: 'purple', seed: '', pic: '' } })
 const qs = new URLSearchParams(location.search)
 const S = { state: STATES[qs.get('state')] ? qs.get('state') : 'usual', phone: qs.has('phone'), dark: qs.get('theme') === 'dark', to: 'archivist', more: false, text: '', phase: 'pick', prov: null, name: '', ...fresh() }
 
@@ -546,9 +546,12 @@ const USES = {
   voice: ['Listen and speak', 'Runs on this machine for free. Downloads about 800 MB once.'],
   draw: ['Draw pictures'],
   dream: ['Learn from the day’s conversations', 'Every night at 03:00 it rereads what is new and keeps what matters in its memory. Vizier calls this dreaming. It uses tokens.'],
+  self: ['Change its own connections'],
   agents: ['Look after your other agents', 'It can create, change, connect and delete agents for whoever is talking to it, if their role allows it. For you, an administrator, that is every agent here. It asks before deleting.'],
   shell: ['Run commands', 'It gets full access to the machine Vizier runs on.'],
 }
+const SELF = { selfAddon: 'Addons', selfChannel: 'Channels', selfMcp: 'MCP servers' }
+const selfs = () => `It can add, change and remove these itself, from a conversation.<div class="selfs">${Object.entries(SELF).map(([k, n]) => `<button class="op" role="checkbox" aria-checked="${S.selfs.includes(k)}" data-self="${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>`).join('')}</div>${S.selfs.includes('selfMcp') ? 'Local MCP servers run commands on the machine Vizier runs on.' : ''}`
 const artist = () => `<select class="in" id="draws" aria-label="Who draws"><option value="">Choose who draws</option>${Object.keys(ARTISTS).map((a) => `<option value="${a}" ${a === S.draws ? 'selected' : ''}>${a}${ready(a) ? ' · connected' : ''}</option>`).join('')}</select>
   ${S.draws && !ready(S.draws) ? `<div class="line"><input class="in" type="password" id="dkey" placeholder="${S.draws} API key" aria-label="${S.draws} API key" autocomplete="off"><button class="btn" id="dconnect">Connect</button></div>` : S.draws ? `<label class="mdl">Model<input class="in" id="dmodel" value="${S.drawModel}" autocomplete="off"></label>${S.drawModel === ARTISTS[S.draws] ? '<small>The usual one. Type another to change it.</small>' : ''}` : ''}`
 const ways = () => `<div class="ways">
@@ -560,7 +563,7 @@ const QS = [
     <div class="chips">${Object.keys(EXAMPLES).map((e) => `<button class="chip" data-ex="${e}">${e}</button>`).join('')}</div>` },
   { t: 'Which model?', miss: () => !S.model && ['[data-model]', 'Pick a model first'], body: () => `<div class="find">${connected().length > 1 ? `<select class="in" id="prov2" aria-label="Provider">${connected().map((p) => `<option ${p === prov() ? 'selected' : ''}>${p}</option>`).join('')}</select>` : ''}<input class="in" id="mq" placeholder="Search ${connected().length > 1 ? '' : prov() + ' '}models" aria-label="Search models" autocomplete="off"></div>
     <div class="opts models" role="radiogroup" aria-labelledby="qt">${modelsOf(prov()).map(([n, id, d, blind]) => `<button class="op" role="radio" aria-checked="${S.model === id}" data-model="${id}"><i class="rd"></i><b>${n}</b><small>${[d && 'provider’s default', blind && 'can’t see pictures', 'price'].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>` },
-  { t: 'What can it do?', miss: () => S.uses.includes('draw') && !ready(S.draws) && [S.draws ? '#dkey' : '#draws', S.draws ? `Connect ${S.draws} first, or untick Draw pictures` : 'Choose who draws, or untick Draw pictures'], body: () => `<div class="opts">${Object.entries(USES).map(([k, [n, more]]) => { const on = S.uses.includes(k); return `<button class="op" role="checkbox" aria-checked="${on}" data-use="${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>${!on ? '' : k === 'draw' ? `<div class="sub">${artist()}</div>` : more ? `<p class="sub">${more}</p>` : ''}` }).join('')}</div>` },
+  { t: 'What can it do?', miss: () => S.uses.includes('draw') && !ready(S.draws) && [S.draws ? '#dkey' : '#draws', S.draws ? `Connect ${S.draws} first, or untick Draw pictures` : 'Choose who draws, or untick Draw pictures'], body: () => `<div class="opts">${Object.entries(USES).map(([k, [n, more]]) => { const on = S.uses.includes(k); return `<button class="op" role="checkbox" aria-checked="${on}" data-use="${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>${!on ? '' : k === 'draw' ? `<div class="sub">${artist()}</div>` : k === 'self' ? `<div class="sub">${selfs()}</div>` : more ? `<p class="sub">${more}</p>` : ''}` }).join('')}</div>` },
 ]
 const guided = () => { const q = QS[S.q], last = S.q === QS.length - 1; return `<div class="quiz"><h1 id="qt">${q.t}</h1><p class="mono">${S.q + 1} of ${QS.length}</p>${q.body()}
   <div class="nav"><button class="btn" id="qback">Back</button><button class="inline" id="custom">Switch to Custom</button><button class="go" id="qnext">${last ? 'Create agent' : 'Continue'}</button></div><p class="said" id="note" role="status"></p></div>` }
@@ -660,7 +663,7 @@ function draw() {
   on('#guided', () => { S.phase = 'q'; S.q = 0; draw(); $('#name').focus() })
   on('#custom', () => {
     const has = (k) => S.uses.includes(k), m = modelsOf(prov()).find((x) => x[1] === S.model)
-    parent.openCustom(S.phase !== 'q' ? null : { name: S.name, id: S.name.trim() ? slug(S.name) : '', about: S.about, face: S.face, provider: prov(), model: m ? m[0] : '', ...Object.fromEntries(Object.keys(USES).map((k) => [k, has(k)])), ...(S.draws ? { artist: S.draws, artistM: S.drawModel } : {}) })
+    parent.openCustom(S.phase !== 'q' ? null : { name: S.name, id: S.name.trim() ? slug(S.name) : '', about: S.about, face: S.face, provider: prov(), model: m ? m[0] : '', ...Object.fromEntries(Object.keys(USES).map((k) => [k, has(k)])), ...Object.fromEntries(Object.keys(SELF).map((k) => [k, S.selfs.includes(k)])), ...(S.draws ? { artist: S.draws, artistM: S.drawModel } : {}) })
   })
   document.querySelectorAll('[data-new]').forEach((b) => { b.onclick = () => { Object.assign(S, fresh(), { state: 'create', phase: 'choose', name: '' }); draw() } })
   const shut = () => { S.state = 'usual'; S.phase = 'pick'; draw() }
@@ -668,6 +671,7 @@ function draw() {
   if ($('#veil')) $('#veil').onpointerdown = (e) => e.target.id === 'veil' && shut()
   const clean = (v) => v.replace(/[<>&"]/g, ''), check = () => note('')
   document.querySelectorAll('[data-model]').forEach((b) => { b.onclick = () => { S.model = b.dataset.model; draw(); document.querySelector('[aria-checked=true]').focus() } })
+  document.querySelectorAll('[data-self]').forEach((b) => { b.onclick = () => { const k = b.dataset.self; S.selfs = S.selfs.includes(k) ? S.selfs.filter((x) => x !== k) : [...S.selfs, k]; const none = !S.selfs.length; if (none) { S.uses = S.uses.filter((x) => x !== 'self'); S.selfs = Object.keys(SELF) } draw(); $(none ? '[data-use=self]' : `[data-self=${k}]`).focus() } })
   document.querySelectorAll('[data-use]').forEach((b) => { b.onclick = () => { const k = b.dataset.use; S.uses = S.uses.includes(k) ? S.uses.filter((x) => x !== k) : [...S.uses, k]; draw(); document.querySelector(`[data-use=${k}]`).focus() } })
   document.querySelectorAll('[data-ex]').forEach((b) => { b.onclick = () => { $('#about').value = S.about = EXAMPLES[b.dataset.ex]; $('#about').focus(); check() } })
   if ($('#about')) $('#about').oninput = (e) => { S.about = clean(e.target.value); check() }
@@ -802,6 +806,7 @@ draw()
   .ck { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 6px 8px; border-radius: 8px; } .ck b { font-size: 13.5px; font-weight: 500; }
   .set { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 12.5px; color: var(--faint); } .set:hover { color: var(--text); }
   .cb { flex: none; width: 17px; height: 17px; border-radius: 4px; border: 1px solid var(--border-hover); display: grid; place-items: center; } .cb svg { display: none !important; color: var(--panel); } [aria-checked=true] > .cb { background: var(--ink); border-color: var(--ink); } [aria-checked=true] > .cb svg { display: block !important; }
+  .self .ck { width: 100%; align-items: flex-start; margin-left: -8px; } .self .tx { display: grid; gap: 1px; text-align: left; } .self .ck small { font-size: 12.5px; line-height: 17px; color: var(--faint); }
   .can .fb { padding: 4px 8px 14px 37px; } .say { max-width: 60ch; margin-bottom: 12px; font-size: 12.5px; line-height: 18px; color: var(--muted); } .say:last-child { margin-bottom: 0; }
   .added { margin: -6px -8px 0; } .added li { display: flex; align-items: center; gap: 4px; border-radius: 8px; } .added li:hover { background: var(--surface); } .ad { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 8px; border-radius: 8px; } .ad .i { color: var(--faint); } .logo { flex: none; border-radius: 7px; }
   .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .tx b { font-weight: 500; font-size: 13.5px; } .tx small { font-size: 12.5px; line-height: 17px; color: var(--muted); } .add { display: inline-flex; align-items: center; gap: 7px; width: max-content; }
@@ -825,7 +830,7 @@ draw()
 <ul class="notes">
   <li><b>One page for both.</b> Creating an agent in Custom and changing it later in Config are the same sections in the same order, with the words Guided uses. No tabs, no steps, no Review.</li>
   <li><b>Creating</b> needs a name and a model; the rest can stay as it is. Coming from Guided, the answers are already filled in.</li>
-  <li><b>What it can do</b> is voice, pictures and dreaming: what belongs to the agent itself. Tick a row to turn it on; its settings are behind the text at its right.</li>
+  <li><b>What it can do</b> is voice, pictures, dreaming and changing its own connections (self-management): what belongs to the agent itself. Tick a row to turn it on; its settings are behind the text at its right.</li>
   <li><b>Addons</b> in Custom: only the ones you added are listed, so the page stays short however many exist. "Add addon" opens the whole catalogue with a search. Each addon's settings open on their own, drawn from what the addon declares, in the same form as its Addons page. Config only links to that page. The addons in "Many addons" are invented, apart from the first two and Shell.</li>
   <li><b>Its face:</b> press it. Four drawn styles, nine colors, another pattern, or a picture of your own, cropped. The same chooser in Guided, Custom and Config. Today a picture can only be added after the agent exists.</li>
   <li><b>A provider always comes with its model:</b> voice, drawing, dreaming, reading pictures and memory search. The usual model is filled in where there is one; memory search on a provider has none, so it asks for a name.</li>
@@ -894,7 +899,7 @@ const RUNS = {
 }
 const VOICES = { 'Kokoro, on this machine': 'af_heart', OpenAI: 'alloy', OpenRouter: 'af_alloy', ElevenLabs: 'pqHfZKP75CvOlQylNhV4' }
 const EMPTY = { name: '', id: '', line: '', about: '', face: { style: 'sigil', color: 'green', seed: '', pic: '' }, provider: 'Anthropic', model: '', eyes: 'Its own model', context: '', reply: '', steps: '100',
-  addons: [{ kind: 'http', vals: {} }, { kind: 'office', vals: {} }], voice: false, draw: false, dream: false,
+  addons: [{ kind: 'http', vals: {} }, { kind: 'office', vals: {} }], voice: false, draw: false, dream: false, self: false, selfAddon: true, selfChannel: true, selfMcp: true,
   hear: 'Whisper, on this machine', lang: '', speak: 'Kokoro, on this machine', tone: 'af_heart', speed: '1', artist: 'OpenAI', size: '', when: 'Every night', cron: '0 3 * * *', at: '03:00', dreamer: 'The same model', dreamerM: '', eyesM: '', hearM: 'ggml-small · 466 MB', speakM: 'Kokoro-82M · 327 MB', artistM: 'dall-e-3', indexM: 'all_mini_lml6_v2',
   turn: '60m', tool: '30m', fresh: '80', join: '0', index: 'Built-in, on this machine' }
 const SAVED = { ...EMPTY, name: 'Talos', id: 'talos', face: { ...EMPTY.face, color: 'blue' }, line: 'Watches the servers', about: 'Keep an eye on the servers and tell me when something needs me.\n\nAnswer first, explain only when asked.', model: 'Claude Sonnet 5.5', voice: true, dream: true }
@@ -918,6 +923,8 @@ const pair = (p, k, label, o = {}) => {
 const fold = (p, k, label, sum, body) => { const on = S.open[p + k]; return `<div class="fold"><button class="fh" data-open="${p}${k}" aria-expanded="${!!on}">${icon(on ? 'down' : 'right', 's15')}<b>${label}</b><small class="cut">${sum}</small></button>${on ? `<div class="fb">${body}</div>` : ''}</div>` }
 const sec = (title, note, body) => `<section class="sec"><header><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}</header><div class="bd">${body}</div></section>`
 
+/* Self-management. Turning it on allows all three; turning the last one off turns it off. */
+const SELF = [['selfAddon', 'Addons', 'The tools it uses.'], ['selfChannel', 'Channels', 'Its Discord, Telegram and WhatsApp connections, with their tokens.'], ['selfMcp', 'MCP servers', 'Local ones run commands on the machine Vizier runs on.']]
 /* What it can do: only what belongs to the agent itself. Addons are their own list, and after creation their own page. */
 const short = (v) => v.replace(', on this machine', '')
 const CAN = [
@@ -925,6 +932,7 @@ const CAN = [
   ['draw', 'Draw pictures', (f) => f.artist, (p) => `<div class="grid">${pair(p, 'artist', 'Drawn by')}${text(p, 'size', 'Size', { ph: 'Provider default' })}</div>`],
   ['dream', 'Learn from the day’s conversations', (f) => f.when === 'Own schedule' ? f.cron : `${f.when}, ${f.at}`, (p) => `<p class="say">It rereads what is new and keeps what matters in its memory. Vizier calls this dreaming. It uses tokens.</p><div class="grid">${pick(p, 'when', 'When', ['Every night', 'Once a week', 'Own schedule'])}${F('when', p) === 'Own schedule' ? text(p, 'cron', 'Cron expression') : text(p, 'at', 'At', { type: 'time' })}${pair(p, 'dreamer', 'With')}</div>`],
 ]
+CAN.push(['self', 'Change its own connections', (f) => SELF.every(([k]) => f[k]) ? 'All' : SELF.filter(([k]) => f[k]).map(([, n]) => n).join(', '), (p) => `<p class="say">It can add, change and remove these itself, from a conversation.</p><div class="self">${SELF.map(([k, n, d]) => `<button class="ck" role="checkbox" aria-checked="${F(k, p)}" data-tick="${p}.${k}"><i class="cb">${icon('check', 's13')}</i><span class="tx"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>`])
 const can = (p, list) => `<ul class="can">${list.map(([k, n, sum, body]) => { const on = F(k, p), o = on && S.open[p + k]; return `<li><div class="op"><button class="ck" role="checkbox" aria-checked="${on}" data-tick="${p}.${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>${on && body ? `<button class="set" data-open="${p}${k}" aria-expanded="${!!o}" aria-label="${n}: settings"><span class="cut">${sum(S[p])}</span>${icon(o ? 'down' : 'right', 's15')}</button>` : ''}</div>${o ? `<div class="fb">${body(p)}</div>` : ''}</li>` }).join('')}</ul>`
 
 const LOGOS = {"http": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#5b7be8\"/><circle cx=\"32\" cy=\"32\" r=\"15\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\"/><path d=\"M17 32h30M32 17c5 5 7 10 7 15s-2 10-7 15c-5-5-7-10-7-15s2-10 7-15z\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>", "office": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#2b579a\"/><path d=\"M20 14h17l9 9v27a2 2 0 0 1-2 2H20a2 2 0 0 1-2-2V16a2 2 0 0 1 2-2z\" fill=\"#fff\"/><path d=\"M37 14v9h9\" fill=\"#a9c1e8\"/><path d=\"M24 32h16M24 38h16M24 44h10\" stroke=\"#2b579a\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "brave_search": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#fb542b\"/><circle cx=\"28\" cy=\"28\" r=\"13\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\"/><path d=\"M37.5 37.5 50 50\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/>", "searxng": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#3050ff\"/><circle cx=\"28\" cy=\"28\" r=\"13\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\"/><circle cx=\"28\" cy=\"28\" r=\"5\" fill=\"#fff\"/><path d=\"M37.5 37.5 50 50\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/>", "shell": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#52525b\"/><path d=\"M18 23l9 9-9 9\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M32 44h14\" stroke=\"#fff\" stroke-width=\"4.5\" stroke-linecap=\"round\"/>", "metavizier": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#27272a\"/><g fill=\"none\" stroke=\"#fff\" stroke-width=\"4.5\" stroke-linecap=\"round\"><circle cx=\"32\" cy=\"19\" r=\"5.5\"/><circle cx=\"19\" cy=\"44\" r=\"5.5\"/><circle cx=\"45\" cy=\"44\" r=\"5.5\"/><path d=\"M29.4 24 22 38.8M34.6 24 42 38.8M24.8 44h14.4\"/></g>"}
@@ -997,8 +1005,8 @@ const body = (p) => { const f = S[p], isNew = p !== 'config'; return `
   ${sec('Advanced', '', fold(p, 'adv', 'Time limits, long chats, group chats, memory search', '', `<div class="grid">${text(p, 'turn', 'Stop a turn after', { help: 'One request, with everything it does.' })}${text(p, 'tool', 'Stop a tool after')}${text(p, 'fresh', 'Start a fresh context at', { mode: 'numeric', help: '% of the context window, with a summary handed over.' })}${text(p, 'join', 'Join group chats unasked', { mode: 'numeric', help: '% of messages on chat platforms.' })}${pair(p, 'index', 'Memory is searched with', { help: 'Changing this or its model indexes the memory again.' })}</div>`))}
   ${isNew ? '' : `<div class="end"><button class="bad" data-say="config|Asks you to type the agent’s ID first, as today">Delete ${esc(f.name || 'agent')}</button></div>`}` }
 
-/* Only the face applies without a restart. */
-const QUIET = ['face']
+/* The face and self-management apply without a restart. */
+const QUIET = ['face', 'self', 'selfAddon', 'selfChannel', 'selfMcp']
 const changed = () => Object.keys(S.saved).filter((k) => JSON.stringify(S.saved[k]) !== JSON.stringify(S.config[k]))
 const foot = (p) => {
   const said = `<span class="said" role="status">${S.said[p] || ''}</span>`
@@ -1051,7 +1059,7 @@ document.addEventListener('click', (e) => {
   if (d.view) { S.many = d.view === 'many'; S.dlg = null; S.view = S.many ? 'create' : d.view; S.create.addons = S.many ? MANY : EMPTY.addons; S.said = {}; return draw() }
   if (addonClick(t, d)) return
   if (d.open) { S.open[d.open] = !S.open[d.open]; return draw() }
-  if (d.tick) { const [p, k] = d.tick.split('.'); S[p][k] = !S[p][k]; S.said[p] = ''; S.open[p + k] = S[p][k] && k === 'draw'; return draw() }
+  if (d.tick) { const [p, k] = d.tick.split('.'); S[p][k] = !S[p][k]; S.said[p] = ''; if (!SELF.some(([x]) => x === k)) S.open[p + k] = S[p][k] && (k === 'draw' || k === 'self'); else if (!SELF.some(([x]) => S[p][x])) { S[p].self = false; SELF.forEach(([x]) => { S[p][x] = true }); return draw(`[data-tick="${p}.self"]`) } return draw() }
   if (d.face) { const f = S[d.face]; return Face.open(t, f.id, () => f.face, (v) => { f.face = v; S.said[d.face] = ''; feet(d.face) }) }
   if (d.say) { const [p, m] = d.say.split('|'); S.said[p] = m + '.'; return feet(p) }
   if (d.cancel) { S[d.cancel] = { ...(d.cancel === 'draft' ? DRAFT : EMPTY) }; S.said[d.cancel] = 'Closes it. Nothing was saved.'; return draw() }
