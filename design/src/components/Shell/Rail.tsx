@@ -258,7 +258,18 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
 }
 
 /** Where a dragged tile is, and what dropping it there would do. */
-type DragState = { key: string; section: RailSection; x: number; y: number; drop: Drop | null };
+type DragState = {
+  key: string;
+  section: RailSection;
+  /** The pointer, and where on the tile it took hold, so the picture stays under the same spot. */
+  x: number;
+  y: number;
+  ox: number;
+  oy: number;
+  drop: Drop | null;
+  /** After the let-go: the picture glides to where the tile now is (`{x, y}`), or fades if it is gone. */
+  settle?: "pending" | "gone" | { x: number; y: number };
+};
 
 const MOVE_THRESHOLD = 5;
 
@@ -356,35 +367,49 @@ export function Rail({
   /** Press on a tile or a folder: it becomes a drag once the pointer has moved a little. */
   const press = (e: ReactPointerEvent, key: string) => {
     const section = sectionOf.get(key);
-    if (!onArrange || !section || e.button !== 0) return;
+    if (!onArrange || !section || e.button !== 0 || drag) return;
     const [x0, y0] = [e.clientX, e.clientY];
+    const grabbed = e.currentTarget.getBoundingClientRect();
+    const [ox, oy] = [x0 - grabbed.left, y0 - grabbed.top];
     const parent = parentOf.get(key);
     const dragging = { key, isFolder: key.startsWith("folder:"), parent: parent ? folderKey(parent) : undefined, parentSize: parent ? folders.get(folderKey(parent))?.tiles.length : undefined };
     let started = false;
+    // Measured once, where everything stood before it began to make room: the tiles move live
+    // while dragging, and a pointer over a tile's old place must keep meaning the same thing.
+    let targets: DragTarget[] | null = null;
     const move = (ev: PointerEvent) => {
       if (!started) {
         if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < MOVE_THRESHOLD) return;
         started = true;
         dragged.current = true;
+        targets = targetsFor(section);
       }
-      const drop = hit(ev.clientY, dragging, targetsFor(section));
+      const drop = hit(ev.clientY, dragging, targets ?? []);
       dropRef.current = drop;
-      setDrag({ key, section, x: ev.clientX, y: ev.clientY, drop });
+      setDrag({ key, section, x: ev.clientX, y: ev.clientY, ox, oy, drop });
     };
-    const end = () => {
+    const finish = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("keydown", esc, true);
       stopDrag.current = null;
-      setDrag(null);
       dropRef.current = null;
       setTimeout(() => (dragged.current = false), 0);
+      if (!started) return setDrag(null);
+      // Let go: the picture glides to the tile's place once the list has settled there.
+      setDrag((d) => d && { ...d, drop: null, settle: "pending" });
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          const node = nav.current?.querySelector<HTMLElement>(`[data-rail-key="${CSS.escape(key)}"]`);
+          const box = node?.getBoundingClientRect();
+          setDrag((d) => d && { ...d, settle: box ? { x: box.left, y: box.top } : "gone" });
+        }),
+      );
     };
     const up = () => {
       const drop = dropRef.current;
-      const was = started;
-      end();
-      if (!was || !drop) return;
+      finish();
+      if (!started || !drop) return;
       if (drop.type === "reorder") onArrange(section, { kind: "reorder", key, target: drop.target, place: drop.place });
       else if (drop.type === "group") onArrange(section, { kind: "group", key, target: drop.target });
       else onArrange(section, { kind: "add", key, folder: drop.folder });
@@ -393,8 +418,7 @@ export function Rail({
       if (ev.key !== "Escape") return;
       ev.stopPropagation();
       dropRef.current = null;
-      started = false;
-      end();
+      finish();
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -420,11 +444,35 @@ export function Rail({
   };
 
   const cueTarget = drag?.drop ? (drag.drop.type === "add" ? drag.drop.folder : drag.drop.target) : undefined;
+  const entryKey = (e: RailEntry) => (e.type === "tile" ? railKey(e.item) : folderKey(e.id));
+  // Among whole tiles and folders the others make room as the tile is carried, and no line is
+  // needed. Into or out of a folder the list holds still and a line shows where it would land.
+  const live = (() => {
+    if (!drag || drag.drop?.type !== "reorder") return false;
+    const list = sections[drag.section];
+    return list.some((e) => entryKey(e) === drag.key) && list.some((e) => entryKey(e) === (drag.drop as { target: string }).target);
+  })();
+  const view: Record<RailSection, RailEntry[]> = { ...sections };
+  if (live && drag && drag.drop?.type === "reorder") {
+    const { target, place } = drag.drop;
+    const next = sections[drag.section].filter((e) => entryKey(e) !== drag.key);
+    const moved = sections[drag.section].find((e) => entryKey(e) === drag.key)!;
+    const at = next.findIndex((e) => entryKey(e) === target) + (place === "after" ? 1 : 0);
+    next.splice(at, 0, moved);
+    view[drag.section] = next;
+  }
   const cueFor = (key: string): "group" | "before" | "after" | undefined => {
     if (!drag?.drop || cueTarget !== key) return undefined;
-    if (drag.drop.type === "reorder") return drag.drop.place;
+    if (drag.drop.type === "reorder") return live ? undefined : drag.drop.place;
     return "group";
   };
+  // The pointer shows what is held for as long as it is.
+  useEffect(() => {
+    if (!drag) return;
+    const before = document.body.style.cursor;
+    document.body.style.cursor = "grabbing";
+    return () => void (document.body.style.cursor = before);
+  }, [drag === null]);
   // The folder a member is being dragged out of turns dashed once the pointer has left it.
   const leaving = (() => {
     if (!drag?.drop) return undefined;
@@ -650,7 +698,7 @@ export function Rail({
 
   const sectionList = (section: RailSection) => (
     <ul className="m-0 flex list-none flex-col items-center gap-10 p-0">
-      {sections[section].map((entry) =>
+      {view[section].map((entry) =>
         entry.type === "folder"
           ? folderSlot(entry, section)
           : slot(railKey(entry.item), "tile", tileNode(entry.item), {
@@ -661,16 +709,34 @@ export function Rail({
     </ul>
   );
 
-  /** What follows the pointer while a tile is dragged. */
-  const ghost = drag?.drop !== undefined && drag ? (() => {
+  /** What is carried: the tile itself, lifted, under the pointer where it was taken. */
+  const ghost = drag ? (() => {
     const folder = folders.get(drag.key);
     const item = items.get(drag.key);
     if (!folder && !item) return null;
+    const settling = drag.settle;
+    const there = typeof settling === "object" ? settling : { x: drag.x - drag.ox, y: drag.y - drag.oy };
     return createPortal(
-      <span
+      <motion.span
         aria-hidden
-        style={{ left: drag.x - 21, top: drag.y - 21 }}
-        className={cx(TILE, "pointer-events-none fixed z-70 scale-108 shadow-lift", folder ? "border border-border-strong bg-raised p-4" : item?.kind === "app" ? "bg-surface text-fg" : "rounded-md")}
+        initial={{ x: drag.x - drag.ox, y: drag.y - drag.oy, scale: 1, opacity: 1 }}
+        animate={
+          settling === "gone"
+            ? { opacity: 0, scale: 0.6 }
+            : settling === undefined
+              ? { x: there.x, y: there.y, scale: 1.1, opacity: 1 }
+              : { x: there.x, y: there.y, scale: 1, opacity: 1 }
+        }
+        transition={
+          settling === undefined
+            ? { x: { duration: 0 }, y: { duration: 0 }, scale: { type: "spring", stiffness: 600, damping: 30 } }
+            : { type: "spring", stiffness: 520, damping: 38 }
+        }
+        onAnimationComplete={() => settling !== undefined && settling !== "pending" && setDrag(null)}
+        className={cx(
+          "pointer-events-none fixed top-0 left-0 z-70 grid size-42 place-items-center rounded-lg shadow-lift",
+          folder ? "border border-border-strong bg-raised p-4" : item?.kind === "app" ? "bg-surface text-fg" : "rounded-md",
+        )}
       >
         {folder ? (
           <FolderFace tiles={folder.tiles} />
@@ -679,7 +745,7 @@ export function Rail({
         ) : item ? (
           <Sigil size="rail" agentId={item.agentId} image={item.imageSrc} />
         ) : null}
-      </span>,
+      </motion.span>,
       document.body,
     );
   })() : null;
