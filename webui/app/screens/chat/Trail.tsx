@@ -458,6 +458,7 @@ export function Trail({
         <ActivityTrail
             state={live ? 'live' : failed || aborted ? 'failed' : 'done'}
             title={agentName ? words : sentence}
+            agentId={agentId}
             agentName={agentName && agentId ? <AgentName agentId={agentId}>{agentName}</AgentName> : agentName}
             counts={time}
             tools={glyphs(trail, tools, live)}

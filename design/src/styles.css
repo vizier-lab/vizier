@@ -187,6 +187,7 @@
   --shadow-dialog: var(--vz-shadow-dialog);
   --shadow-lift: var(--vz-shadow-lift);
   --shadow-tuck: var(--vz-shadow-tuck);
+  --shadow-chip: var(--vz-shadow-chip);
 }
 
 /* iOS Safari zooms the page into any field set under 16px and leaves it zoomed. Touch screens get

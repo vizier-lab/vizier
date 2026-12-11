@@ -10,6 +10,8 @@ export type ActivityTrailProps = {
   tools?: ReactNode;
   /** The agent's name, leading the line in bold (see TrailHead). */
   agentName?: ReactNode;
+  /** Whose work it is: the live spinner takes this agent's color (see TrailHead). */
+  agentId?: string;
   /** Open by default while live; a finished turn folds to its head. */
   defaultExpanded?: boolean;
   /** TrailCalls, Thoughts, a Fold; Notices for failures. */
@@ -25,7 +27,7 @@ export type ActivityTrailProps = {
  * A stretch of an agent's work, as an entry of its own in the conversation: no card, a TrailHead
  * line over its steps, each marked by the icon of what it used. What the agent says is a message beside it, not part of it.
  */
-export function ActivityTrail({ state, title, agentName, counts, tools, defaultExpanded, children, mini, className, ...rest }: ActivityTrailProps) {
+export function ActivityTrail({ state, title, agentName, agentId, counts, tools, defaultExpanded, children, mini, className, ...rest }: ActivityTrailProps) {
   const empty = Children.toArray(children).length === 0;
   const [expanded, setExpanded] = useState(defaultExpanded ?? state === "live");
   if (mini) {
@@ -50,7 +52,7 @@ export function ActivityTrail({ state, title, agentName, counts, tools, defaultE
   }
   return (
     <div className={cx("flex flex-col gap-6", className)} {...rest}>
-      <TrailHead state={state} title={title} agentName={agentName} counts={counts} tools={tools} expanded={expanded} plain={empty} onClick={() => setExpanded(!expanded)} />
+      <TrailHead state={state} title={title} agentName={agentName} agentId={agentId} counts={counts} tools={tools} expanded={expanded} plain={empty} onClick={() => setExpanded(!expanded)} />
       {expanded && !empty && (
         // While live, each step rises in as it arrives.
         <ul className={cx("flex flex-col", state === "live" && "[&>li]:animate-rise-in motion-reduce:[&>li]:animate-none")}>
