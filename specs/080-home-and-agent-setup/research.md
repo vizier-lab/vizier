@@ -65,3 +65,10 @@ Three parts, each usable alone: (1) first run and Guided, (2) Home with the two 
 - `useConnection.send` drops a frame while there is no socket (R4).
 - `ActivityGrid` handles one row and a compact size, so a `bare` variant is enough (R8).
 - Every current Config field has a place in the mockup's sections. Live voice is not in the form today (`toInput` never sends it), so it stays out.
+
+## Baseline
+
+Checked on Windows before this feature changed anything they touch:
+
+- `design`: the Dialog (Open), NotificationItem, Picker (Empty, First Load) and SetupItem stories fail under `npx vitest run`, in both themes.
+- `lint:tokens`: 21 findings in `design/src` and 30 in `webui/app` already exist. This feature adds none.

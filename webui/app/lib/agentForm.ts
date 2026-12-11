@@ -187,7 +187,8 @@ export const emptyForm = (): AgentForm => ({
     contextWindow: '',
     maxTokens: '',
     thinkingDepth: '100',
-    promptTimeout: '10m',
+    // The server's own default, so a WebUI agent stops a turn when one made anywhere else would.
+    promptTimeout: '60m',
     toolsTimeout: '30m',
     checkpointPercent: '80',
     dreamEnabled: false,
@@ -312,7 +313,7 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
         checkpoint_threshold: (num(f.checkpointPercent) ?? 80) / 100,
         max_tokens: num(f.maxTokens),
         context_window: num(f.contextWindow),
-        prompt_timeout: f.promptTimeout.trim() || '10m',
+        prompt_timeout: f.promptTimeout.trim() || '60m',
         dream_enabled: f.dreamEnabled,
         dream_schedule: f.dreamEnabled ? f.dreamSchedule.trim() || null : (base?.dream_schedule ?? null),
         // The dream model is kept even while dreams are off, so choosing one in Models sticks. One
@@ -321,7 +322,13 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
         dream_model: ownDreamModel(f) ? f.dreamModel || null : null,
         // The picture and the profile are not part of saving a config: the stored ones stay, so a form
         // opened before a change of face can never put the old one back.
-        ...(base ? {} : { profile: f.profile.style || f.profile.color || f.profile.seed ? f.profile : null }),
+        ...(base
+            ? {}
+            : {
+                  profile: f.profile.style || f.profile.color || f.profile.seed ? f.profile : null,
+                  // A picture chosen before the agent existed is created with it.
+                  avatar_url: f.avatarUrl || null,
+              }),
         silent_read_initiative_chance: (num(f.silentReadPercent) ?? 0) / 100,
         // The server wants a model with a provider; none means its own default (and Bedrock's
         // empty model is meaningful: it selects Titan Text Embeddings V2).
