@@ -8,7 +8,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles.css",
-    "./tokens.css": "./src/tokens/tokens.css"
+    "./tokens.css": "./src/tokens/tokens.css",
+    "./agent-face": "./src/lib/agentFace.ts"
   },
   "scripts": {
     "storybook": "storybook dev -p 6006",

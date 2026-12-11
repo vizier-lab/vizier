@@ -612,6 +612,7 @@ fn default_summary(agent_id: &str) -> AgentSummary {
         name: agent_id.to_string(),
         description: None,
         avatar_url: None,
+        profile: None,
         owner_username: None,
         owner_id: None,
         shared_to: Vec::new(),

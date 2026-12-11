@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tying the popover to its pill</title>
+<style>
+  :root { --ground:#111218; --surface:#16171f; --raised:#1d1e28; --line:#34353f; --fg:#eeeef2; --muted:#9c9da8; --faint:#6f707c; --ink:#f4ea1d; --on-ink:#14140a; --live:#4cc9f0; }
+  body { margin:0; padding:20px 24px 48px; background:var(--ground); color:var(--fg); font:13px/1.5 "Schibsted Grotesk", system-ui, sans-serif; }
+  main { max-width:920px; margin:0 auto; display:flex; flex-direction:column; gap:30px; }
+  h2 { margin:0 0 10px; font-size:13px; font-weight:600; }
+  h2 span { color:var(--faint); font-weight:400; margin-left:8px; }
+  .panel { background:var(--surface); border:1px solid var(--line); border-radius:12px; }
+  .head { display:flex; align-items:center; gap:8px; padding:11px 14px; border-bottom:1px solid var(--line); }
+  .head b { font-size:13px; }
+  .head .x { margin-left:auto; color:var(--muted); }
+  .row { display:flex; align-items:center; gap:9px; padding:13px 16px; color:var(--muted); min-width:0; }
+  .row .words { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .num { background:var(--raised); color:var(--fg); border-radius:4px; padding:0 6px; font-size:11px; }
+  .mono { font:11px/1.4 "JetBrains Mono", ui-monospace, monospace; color:var(--faint); }
+  .spin { color:var(--live); }
+  .pills { display:flex; gap:6px; height:26px; }
+  .pill { display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; height:26px; padding:0 10px; border-radius:99px; border:1px solid var(--line); background:var(--surface); font:11px "JetBrains Mono", ui-monospace, monospace; color:var(--fg); }
+  .pill i { width:5px; height:5px; border-radius:9px; background:var(--live); }
+  .pill.ink { background:var(--ink); border-color:var(--ink); color:var(--on-ink); }
+  .box { margin-top:8px; border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:13px 16px; color:var(--faint); height:20px; }
+  /* Today */
+  .today .panel { margin-bottom:4px; }
+  /* Tab: the open pill is part of the panel */
+  .joined .pills { margin-top:-1px; align-items:flex-start; height:34px; }
+  .joined .panel { border-bottom-left-radius:0; }
+  .joined .pill { margin-top:8px; }
+  .joined .pill.tab { margin-top:0; height:34px; padding-top:6px; border-top-color:var(--surface); border-radius:0 0 13px 13px; background:var(--surface); position:relative; }
+  .joined.second .panel { border-bottom-left-radius:12px; }
+  .joined.second .pill.tab::before, .joined .pill.tab.mid::before,
+  .joined.second .pill.tab::after, .joined .pill.tab.mid::after { content:""; position:absolute; top:-1px; width:8px; height:8px; }
+  .joined.second .pill.tab::before { right:100%; margin-right:0; background:radial-gradient(circle at 0 100%, transparent 7px, var(--line) 7px, var(--line) 8px, var(--surface) 8px); }
+  .joined.second .pill.tab::after { left:100%; margin-left:0; background:radial-gradient(circle at 100% 100%, transparent 7px, var(--line) 7px, var(--line) 8px, var(--surface) 8px); }
+  .joined:not(.second) .pill.tab::after { content:""; position:absolute; top:-1px; left:100%; width:8px; height:8px; background:radial-gradient(circle at 100% 100%, transparent 7px, var(--line) 7px, var(--line) 8px, var(--surface) 8px); }
+  .compact { width:520px; max-width:100%; }
+</style>
+<main>
+  <section class="today">
+    <h2>Today <span>two separate things: a full-width card, a small pill under it</span></h2>
+    <div class="panel"><div class="head"><b>Subagents</b><span class="mono">1 running</span><span class="x">✕</span></div><div class="row"><span class="spin">⠇</span><span class="num">1</span><span class="words">Research notable upcoming video games currently announced for release in 2027. Interpret 'games' as video games. Use web search</span><span class="mono">0:03</span>›</div></div>
+    <div class="pills"><span class="pill ink">🤖 1 <i></i></span></div>
+    <div class="box">Message forger</div>
+  </section>
+
+  <section class="joined">
+    <h2>A · Tab <span>same width; the open pill is part of the card</span></h2>
+    <div class="panel"><div class="head"><b>Subagents</b><span class="mono">1 running</span><span class="x">✕</span></div><div class="row"><span class="spin">⠇</span><span class="num">1</span><span class="words">Research notable upcoming video games currently announced for release in 2027. Interpret 'games' as video games. Use web search</span><span class="mono">0:03</span>›</div></div>
+    <div class="pills"><span class="pill tab">🤖 1 <i></i></span><span class="pill">📎 3</span></div>
+    <div class="box">Message forger</div>
+  </section>
+
+  <section>
+    <h2>B · Compact <span>520px, rising from the pills</span></h2>
+    <div class="panel compact" style="margin-bottom:6px"><div class="head"><b>Subagents</b><span class="mono">1 running</span><span class="x">✕</span></div><div class="row"><span class="spin">⠇</span><span class="num">1</span><span class="words">Research notable upcoming video games currently announced for release in 2027</span><span class="mono">0:03</span>›</div></div>
+    <div class="pills"><span class="pill ink">🤖 1 <i></i></span><span class="pill">📎 3</span></div>
+    <div class="box">Message forger</div>
+  </section>
+
+  <section class="joined">
+    <h2>C · Compact tab <span>A and B together (recommended)</span></h2>
+    <div class="panel compact"><div class="head"><b>Subagents</b><span class="mono">1 running</span><span class="x">✕</span></div><div class="row"><span class="spin">⠇</span><span class="num">1</span><span class="words">Research notable upcoming video games currently announced for release in 2027</span><span class="mono">0:03</span>›</div></div>
+    <div class="pills"><span class="pill tab">🤖 1 <i></i></span><span class="pill">📎 3</span></div>
+    <div class="box">Message forger</div>
+  </section>
+
+  <section class="joined second">
+    <h2>C, second pill open <span>the card stays put, the tab moves</span></h2>
+    <div class="panel compact"><div class="head"><b>Session files</b><span class="mono">3</span><span class="x">✕</span></div><div class="row"><span class="words">release-calendar.csv</span><span class="mono">4 KB</span>›</div></div>
+    <div class="pills"><span class="pill">🤖 1 <i></i></span><span class="pill tab">📎 3</span></div>
+    <div class="box">Message forger</div>
+  </section>
+</main>
+</html>

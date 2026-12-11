@@ -183,6 +183,7 @@ where
         api::v1::agents::create_agent,
         api::v1::agents::agent_detail,
         api::v1::agents::update_agent,
+        api::v1::agents::update_profile,
         api::v1::agents::delete_agent,
         api::v1::agents::restart_agent,
         api::v1::agents::dream::dream_nights,

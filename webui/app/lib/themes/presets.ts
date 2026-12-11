@@ -4,6 +4,7 @@
 // here as published. A published colour that misses the contrast rule is moved when the module loads,
 // by `fitted`: that colour only, in lightness only, as little as possible. presets.test.ts holds the
 // result to the rule. In each palette the lighter background is the inset and the darker the frame.
+import { agentColorsFor, AGENT_ROLES, fitAgentColor } from './agentColors'
 import { ensureContrast } from './color'
 import { CONTRAST_PAIRS } from './contrast'
 import { makeVariant } from './derive'
@@ -22,13 +23,14 @@ function fitted(variant: Variant): Variant {
         if (fg === 'bg/ground') roles[bg] = ensureContrast(roles[bg], roles[fg], min)
         else roles[fg] = ensureContrast(roles[fg], roles[bg], min)
     }
+    // Faces: whatever a palette states is kept, only moved until the dots on it are seen.
+    for (const role of AGENT_ROLES) roles[role] = fitAgentColor(roles[role], roles['bg/ground'], roles['text/default'])
     const keys = Object.fromEntries(KEY_COLORS.map((key) => [key, roles[KEY_ROLE[key]]])) as Keys
     return { ...variant, keys, roles }
 }
 
 function variant({ code, hues, roles, ...keys }: Palette): Variant {
-    return fitted(
-        makeVariant(keys, {
+    const given: Partial<Record<Role, Hex>> = {
             'code/keyword': code.keyword,
             'code/string': code.string,
             'code/number': code.number,
@@ -41,8 +43,10 @@ function variant({ code, hues, roles, ...keys }: Palette): Variant {
             'hue/4': hues[3],
             'hue/5': hues[4],
             ...roles,
-        })
-    )
+    }
+    const made = makeVariant(keys, given)
+    // The palette's own hues are known only now, so the faces are worked out from them here.
+    return fitted({ ...made, roles: { ...made.roles, ...agentColorsFor(made.roles), ...Object.fromEntries(AGENT_ROLES.filter((r) => given[r]).map((r) => [r, given[r]])) } })
 }
 
 function preset(id: string, name: string, palettes: { light?: Palette; dark?: Palette }, detail?: string): Scheme {

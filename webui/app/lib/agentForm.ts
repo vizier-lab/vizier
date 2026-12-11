@@ -1,3 +1,4 @@
+import { randomSlot, type AgentProfile } from '@vizier/design'
 import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
 import type { ModelSummary } from '../api/endpoints/catalogue'
 
@@ -9,6 +10,9 @@ export type AgentForm = {
     provider: string
     model: string
     systemPrompt: string
+    /** The face: a new agent is created with it, and Config saves it with its own call (`faceChanged`), never in the config body. */
+    profile: AgentProfile
+    /** The uploaded picture's file reference; empty for none. */
     avatarUrl: string
     contextWindow: string
     maxTokens: string
@@ -156,6 +160,21 @@ export const LOCAL_EMBEDDING_MODELS = ([
     ['jina_embeddings_v2_base_code', 'balanced'],
 ] as const).map(([value, tier]) => ({ value, label: `${value} · ${tier}` }))
 
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Whether the face (profile or picture) differs between two forms. Saving it never rebuilds the agent. */
+export const faceChanged = (a: AgentForm, b: AgentForm) => !sameJson(a.profile, b.profile) || a.avatarUrl !== b.avatarUrl
+
+/** Whether anything but the face differs: only this needs the agent rebuilt. */
+export function configChanged(a: AgentForm, b: AgentForm) {
+    const { profile: _p, avatarUrl: _u, ...rest } = a
+    const { profile: _q, avatarUrl: _v, ...other } = b
+    return !sameJson(rest, other)
+}
+
+/** A form for a new agent: every one opens with its own random color, so a row of new agents isn't a row of plain ones. */
+export const newAgentForm = (): AgentForm => ({ ...emptyForm(), profile: { color: randomSlot() } })
+
 export const emptyForm = (): AgentForm => ({
     agentId: '',
     name: '',
@@ -163,6 +182,7 @@ export const emptyForm = (): AgentForm => ({
     provider: '',
     model: '',
     systemPrompt: '',
+    profile: {},
     avatarUrl: '',
     contextWindow: '',
     maxTokens: '',
@@ -299,7 +319,9 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
         // that is the language model is sent as none, so it keeps following it when that changes.
         dream_provider: ownDreamModel(f) ? f.dreamProvider || null : null,
         dream_model: ownDreamModel(f) ? f.dreamModel || null : null,
-        avatar_url: f.avatarUrl || null,
+        // The picture and the profile are not part of saving a config: the stored ones stay, so a form
+        // opened before a change of face can never put the old one back.
+        ...(base ? {} : { profile: f.profile.style || f.profile.color || f.profile.seed ? f.profile : null }),
         silent_read_initiative_chance: (num(f.silentReadPercent) ?? 0) / 100,
         // The server wants a model with a provider; none means its own default (and Bedrock's
         // empty model is meaningful: it selects Titan Text Embeddings V2).
@@ -357,6 +379,7 @@ export function fromDetail(d: AgentDetail): AgentForm {
         provider: d.provider,
         model: d.model,
         systemPrompt: d.system_prompt ?? '',
+        profile: d.profile ?? {},
         avatarUrl: d.avatar_url ?? '',
         contextWindow: d.context_window ? String(d.context_window) : '',
         maxTokens: d.max_tokens ? String(d.max_tokens) : '',

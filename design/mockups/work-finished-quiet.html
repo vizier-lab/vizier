@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Finished work in the chat</title>
+<style>
+  :root { color-scheme: dark; --ground:#0b0b0c; --card:#141416; --fg:#ededee; --soft:#c9c9cd; --muted:#9a9aa0; --faint:#6c6c73; --line:#2c2c30; --failed:#f08a82; }
+  body.light { color-scheme: light; --ground:#fff; --card:#f5f5f6; --fg:#131316; --soft:#3c3c42; --muted:#62626a; --faint:#8c8c94; --line:#dcdce0; --failed:#b3261e; }
+  body { margin:0; padding:32px 24px 80px; background:var(--ground); color:var(--fg); font:14px/1.55 "Schibsted Grotesk", system-ui, sans-serif; }
+  main { max-width:760px; margin:0 auto; display:flex; flex-direction:column; gap:40px; }
+  h2 { font-size:13px; color:var(--faint); font-weight:500; margin:0 0 14px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+  .mono { font:11px/1.4 "JetBrains Mono", ui-monospace, monospace; color:var(--faint); }
+  .name { font-weight:600; font-size:13px; }
+  .reply { margin:0; }
+  .line { display:flex; align-items:center; gap:6px; font-size:13px; min-width:0; }
+  .line b { font-weight:600; white-space:nowrap; }
+  .line .words { color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
+  .line.failed .words { color:var(--failed); }
+  .glyph, .chev { color:var(--faint); flex:none; }
+  .steps { display:flex; flex-direction:column; margin-top:4px; }
+  .step { display:flex; align-items:center; gap:10px; min-height:28px; font-size:13px; color:var(--muted); min-width:0; }
+  .step .words { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .step.failed .glyph, .step.failed .mono { color:var(--failed); }
+  .turn { display:flex; flex-direction:column; gap:14px; margin-bottom:26px; }
+  .card { border:1px dashed var(--line); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:8px; }
+  .card .step .words { font-size:13px; }
+  svg { width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  button.theme { position:fixed; top:12px; right:12px; background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:99px; padding:6px 12px; font:inherit; font-size:12px; cursor:pointer; }
+</style>
+<button class="theme" onclick="document.body.classList.toggle('light')">Light / dark</button>
+<svg style="display:none">
+  <symbol id="code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+  <symbol id="bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4H8M9 13v2M15 13v2"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2ZM18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<main>
+  <section>
+    <h2>Today: a card with a heading, a sigil and handles</h2>
+    <div class="card">
+      <div class="line"><b>▦ Subagent update</b> <span class="mono">2 subagents</span></div>
+      <div class="step"><span class="glyph">•</span><span class="mono">subagent</span><span class="words">1 · compare the retry settings</span><span class="mono">s_dc6o8rr1 · answered</span><svg class="chev"><use href="#right"/></svg></div>
+      <div class="step"><span class="glyph">•</span><span class="mono">consultation</span><span class="words">researcher · 1 · check the price sheet</span><span class="mono">c_82b8z3ne · asking</span><svg class="chev"><use href="#right"/></svg></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Proposed: one result is one line, then the reply</h2>
+    <div class="turn">
+      <div class="line"><b>Background work</b><span class="words">finished · run the test suite</span><svg class="glyph"><use href="#code"/></svg><span class="mono">3:20</span><svg class="chev"><use href="#right"/></svg></div>
+      <div class="name">talos <span class="mono">01:52</span></div>
+      <p class="reply">All 214 tests passed.</p>
+    </div>
+    <div class="turn">
+      <div class="line"><b>Subagent</b><span class="words">answered · compare the retry settings</span><svg class="glyph"><use href="#bot"/></svg><svg class="chev"><use href="#right"/></svg></div>
+      <div class="name">talos <span class="mono">01:55</span></div>
+      <p class="reply">The two settings match.</p>
+    </div>
+    <div class="turn">
+      <div class="line"><b>researcher</b><span class="words">is asking · check the price sheet</span><svg class="glyph"><use href="#chat"/></svg><svg class="chev"><use href="#right"/></svg></div>
+      <div class="line failed"><b>Background work</b><span class="words">failed · fetch the changelog</span><svg class="glyph"><use href="#code"/></svg><span class="mono">0:12</span><svg class="chev"><use href="#right"/></svg></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Proposed: several at once fold into one line</h2>
+    <div class="turn">
+      <div class="line"><b>3 results</b><span class="words">came back · 1 failed</span><svg class="glyph"><use href="#code"/></svg><svg class="glyph"><use href="#bot"/></svg><svg class="chev"><use href="#right"/></svg></div>
+    </div>
+    <div class="turn">
+      <div class="line"><b>3 results</b><span class="words">came back · 1 failed</span><svg class="glyph"><use href="#code"/></svg><svg class="glyph"><use href="#bot"/></svg><svg class="chev"><use href="#down"/></svg></div>
+      <div class="steps">
+        <div class="step"><svg class="glyph"><use href="#code"/></svg><span class="words">Background work finished · run the test suite</span><span class="mono">3:20</span><svg class="chev"><use href="#right"/></svg></div>
+        <div class="step failed"><svg class="glyph"><use href="#code"/></svg><span class="words">Background work failed · fetch the changelog</span><span class="mono">0:12</span><svg class="chev"><use href="#right"/></svg></div>
+        <div class="step"><svg class="glyph"><use href="#bot"/></svg><span class="words">Subagent answered · compare the retry settings</span><span class="mono"></span><svg class="chev"><use href="#right"/></svg></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Rules</h2>
+    <p class="reply">No card, border, sigil or handle. A script's line unfolds its run in place; a subagent's or consultation's opens its conversation. Delivered in the middle of a turn, it is the same row inside that turn's trail. Red only for what failed; asking stays plain.</p>
+  </section>
+</main>
+</html>

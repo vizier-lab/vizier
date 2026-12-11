@@ -87,6 +87,17 @@
   --vz-hue-4: #6e6e78; /* hue/4 */
   --vz-hue-5: #6e6e78; /* hue/5 */
 
+  /* Agent colors: the eight accent slots an owner can give an agent's face. A scheme replaces
+     them; the face draws its dots in the theme's lightest or darkest color, whichever reads. */
+  --vz-agent-red: #d03f3f; /* agent/red */
+  --vz-agent-orange: #d96a1a; /* agent/orange */
+  --vz-agent-yellow: #b98a00; /* agent/yellow */
+  --vz-agent-green: #2a8f5a; /* agent/green */
+  --vz-agent-cyan: #1b8fa3; /* agent/cyan */
+  --vz-agent-blue: #3366cc; /* agent/blue */
+  --vz-agent-purple: #7050cc; /* agent/purple */
+  --vz-agent-magenta: #c43d8c; /* agent/magenta */
+
   --vz-radius-xs: 4px; /* radius/xs */
   --vz-radius-sm: 6px; /* radius/sm */
   --vz-radius-md: 8px; /* radius/md */
@@ -194,6 +205,15 @@
     --vz-hue-3: #8b8b96; /* hue/3 */
     --vz-hue-4: #8b8b96; /* hue/4 */
     --vz-hue-5: #8b8b96; /* hue/5 */
+
+    --vz-agent-red: #d03f3f; /* agent/red */
+    --vz-agent-orange: #d96a1a; /* agent/orange */
+    --vz-agent-yellow: #b98a00; /* agent/yellow */
+    --vz-agent-green: #2a8f5a; /* agent/green */
+    --vz-agent-cyan: #1b8fa3; /* agent/cyan */
+    --vz-agent-blue: #3366cc; /* agent/blue */
+    --vz-agent-purple: #7050cc; /* agent/purple */
+    --vz-agent-magenta: #c43d8c; /* agent/magenta */
   }
 }
 
@@ -264,6 +284,15 @@
   --vz-hue-3: #8b8b96; /* hue/3 */
   --vz-hue-4: #8b8b96; /* hue/4 */
   --vz-hue-5: #8b8b96; /* hue/5 */
+
+  --vz-agent-red: #d03f3f; /* agent/red */
+  --vz-agent-orange: #d96a1a; /* agent/orange */
+  --vz-agent-yellow: #b98a00; /* agent/yellow */
+  --vz-agent-green: #2a8f5a; /* agent/green */
+  --vz-agent-cyan: #1b8fa3; /* agent/cyan */
+  --vz-agent-blue: #3366cc; /* agent/blue */
+  --vz-agent-purple: #7050cc; /* agent/purple */
+  --vz-agent-magenta: #c43d8c; /* agent/magenta */
 }
 
 /* Tone: the colour of an icon or glyph (currentColor). One class per mode. */

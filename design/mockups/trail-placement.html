@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: where the cardless trail lives</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --deck:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-text:#046c4e; }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --deck:#1c1c20; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-text:#10b981; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  .page { max-width: 1440px; margin: 0 auto; padding: 24px 28px 60px; }
+  .top { display: flex; align-items: baseline; gap: 16px; }
+  .top h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  .top p { margin: 0; flex: 1; font-size: 13px; color: var(--muted); }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button:focus-visible, [role=button]:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  section { border-top: 1px solid var(--border); margin-top: 28px; padding-top: 22px; }
+  section > h2 { font-size: 14px; margin: 0 0 4px; font-weight: 600; }
+  section > h2 em { font-style: normal; font-weight: 500; color: var(--live-text); font-size: 12px; margin-left: 8px; }
+  section > p { margin: 0 0 20px; font-size: 13px; color: var(--muted); max-width: 90ch; }
+  .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px; }
+  .cap { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-bottom: 12px; }
+
+  svg.g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  .user { margin: 0 0 20px auto; width: fit-content; max-width: 85%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; font-size: 13.5px; }
+  .agent { display: flex; flex-direction: column; gap: 12px; }
+  .ahead { display: flex; align-items: center; gap: 8px; min-height: 22px; flex-wrap: wrap; }
+  .ahead b { font-weight: 600; }
+  .ahead > .mono { color: var(--faint); }
+  .sigil { position: relative; width: 20px; height: 20px; display: grid; place-items: center; color: var(--soft); }
+  .sigil svg { width: 18px; height: 18px; stroke-width: 1.6; }
+  .sigil i { position: absolute; right: -1px; top: -1px; width: 6px; height: 6px; border-radius: 99px; background: var(--live); box-shadow: 0 0 0 2px var(--panel); }
+  .reply p { margin: 0 0 10px; line-height: 1.65; } .reply p:last-child { margin: 0; }
+  .reply code { font-family: var(--mono); font-size: 12px; background: var(--deck); padding: 1px 5px; border-radius: 5px; }
+
+  .head { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; border-radius: 4px; }
+  .strip { display: inline-flex; gap: 4px; color: var(--faint); }
+  .title { color: var(--muted); }
+  .chev { width: 13px; height: 13px; color: var(--faint); }
+  .sep { color: var(--border-strong); }
+  .list { display: flex; flex-direction: column; gap: 1px; }
+  .list li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12.5px; color: var(--muted); }
+  .list li > .g { width: 13px; height: 13px; color: var(--faint); }
+  .list li .lab { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list li .mono { color: var(--faint); opacity: 0; transition: opacity .15s; }
+  .list li:hover .mono { opacity: 1; }
+  .list li.running { color: var(--text); }
+  .list li.running > .g { color: var(--live); animation: pulse 1.4s infinite; } .list li.running .mono { opacity: 1; color: var(--live-text); }
+  .list li.thought { display: block; padding: 0 0 4px 21px; font-size: 12px; color: var(--faint); }
+  .dots { display: inline-flex; gap: 4px; }
+  .dots i { width: 5px; height: 5px; border-radius: 99px; background: var(--muted); animation: wave 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s } .dots i:nth-child(3) { animation-delay: .4s }
+  @keyframes wave { 0%,100% { opacity: .35 } 50% { opacity: 1; background: var(--live) } }
+  @keyframes pulse { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+  /* Rail: the open list hangs on one hairline (as agreed). */
+  .rail { margin: 0 0 0 6px; padding: 2px 0 2px 16px; border-left: 1px solid var(--border-strong); }
+  /* Tray: a tinted well with no border, only while open. */
+  .tray { background: var(--surface); border-radius: 10px; padding: 8px 12px 8px; }
+  .tray.with-head { padding-top: 6px; }
+  .tray.with-head .list { margin-top: 6px; }
+</style>
+</head>
+<body class="dark">
+<div class="page">
+  <div class="top">
+    <h1>Where the cardless trail lives</h1>
+    <p>Same turn in each row: working, finished, finished and opened. Click a trail line to open or fold it.</p>
+    <button class="switch" id="theme">Switch to light</button>
+  </div>
+  <div id="root"></div>
+</div>
+<script>
+const P = {
+  memory: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  calc: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
+  write: '<path d="M12 20h9"/><path d="M16.4 3.6a1 1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.8a.5.5 0 0 1-.6-.6l.8-2.9a2 2 0 0 1 .5-.9z"/>',
+  right: '<path d="m9 18 6-6-6-6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  sigil: '<path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 7v10M7.5 9.5 12 12l4.5-2.5"/>',
+};
+const g = (k, cls = 'g') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+const STEPS = [
+  { label: 'Check what we discussed last week', icon: 'memory', time: '0.8s' },
+  { thought: 'Two notes disagree on the launch date. Checking the release notes before trusting either.' },
+  { label: 'Find the latest release notes online', icon: 'web', time: '2.4s' },
+  { label: 'Work out how long until the launch', icon: 'calc', time: '0.1s' },
+  { label: 'Look up open issues for the 0.9 milestone', icon: 'github', time: '1.4s' },
+  { label: 'Draft the weekly summary', icon: 'write', time: '0.6s' },
+];
+const REPLY = `<div class="reply"><p>The 0.9 launch is <b>12 days out</b>, on the 19th. The planning note from last week said the 12th, but the release notes moved it after the migration work slipped.</p><p>Three issues are still open on the milestone. The summary is filed under <code>weekly/2026-w49.md</code>.</p></div>`;
+
+function steps(mode) {
+  const s = STEPS.map((x) => ({ ...x }));
+  if (mode === 'live') { s.pop(); s[s.length - 1].state = 'running'; }
+  return s;
+}
+const list = (s) => `<ul class="list">${s.map((x) => x.thought ? `<li class="thought">${x.thought}</li>` :
+  `<li class="${x.state || ''}">${g(x.icon)}<span class="lab">${x.label}</span><span class="mono">${x.state === 'running' ? 'running…' : x.time}</span></li>`).join('')}</ul>`;
+const strip = (mode) => `<span class="strip">${g('memory')}${g('web')}${g('calc')}<span class="mono">+${mode === 'live' ? 1 : 2}</span></span>`;
+const head = (mode, open, id) => `<span class="head" role="button" tabindex="0" data-id="${id}" aria-expanded="${open}">${strip(mode)}<span class="title">${mode === 'live' ? 'Working' : 'Worked 5.3s'}</span>${mode === 'live' ? '<span class="dots"><i></i><i></i><i></i></span>' : ''}${g(open ? 'down' : 'right', 'g chev')}</span>`;
+const name = (mode) => `<span class="sigil">${g('sigil')}${mode === 'live' ? '<i></i>' : ''}</span><b>Archivist</b><span class="mono">14:06</span>`;
+
+const V = {
+  rail: ['Today\'s pick, for reference', '', 'Its own line under the name, open list on the rail. Same column and font as the reply, which is why it still reads as the start of the answer.',
+    (m, open, id) => `<div class="ahead">${name(m)}</div><div>${head(m, open, id)}${open ? `<div class="rail" style="margin-top:6px">${list(steps(m))}</div>` : ''}</div>`],
+  header: ['A · In the name line', '', 'The trail becomes part of the turn\'s header: "Archivist 14:06 · icons Worked 5.3s ›". Folded, there is no extra line at all; the reply starts right under the name. Opened, the list hangs on the rail between the header and the reply. It reads as metadata about the turn, like the time.',
+    (m, open, id) => `<div class="ahead">${name(m)}<span class="sep">·</span>${head(m, open, id)}</div>${open ? `<div class="rail">${list(steps(m))}</div>` : ''}`],
+  tray: ['B · A tray, only when open', '', 'Folded, the trail is the same bare line. Opened, its list sits in a soft tinted well with no border, so it is plainly a different kind of thing from the reply. Cardless at rest; a place for the detail when you ask for it.',
+    (m, open, id) => `<div class="ahead">${name(m)}</div>${open ? `<div class="tray with-head">${head(m, open, id)}${list(steps(m))}</div>` : `<div>${head(m, open, id)}</div>`}`],
+  both: ['C · Name line + tray', 'suggested', 'A and B together. Folded it costs nothing: the header carries the work. Opened, the tray drops in under the header, and the reply follows. The trail never shares the reply\'s column as bare text.',
+    (m, open, id) => `<div class="ahead">${name(m)}<span class="sep">·</span>${head(m, open, id)}</div>${open ? `<div class="tray">${list(steps(m))}</div>` : ''}`],
+  bare: ['D · No name line', 'new', 'The "Archivist 14:06" line is gone; the trail line heads the turn and the tray opens under it. The chat already says who you are talking to, so the name repeats on every turn for nothing. The time moves to the end of the trail line.',
+    (m, open, id) => `<div class="ahead">${head(m, open, id)}${m === 'live' ? '' : '<span class="mono" style="color:var(--faint)">14:06</span>'}</div>${open ? `<div class="tray">${list(steps(m))}</div>` : ''}`],
+  sigil: ['E · No name line, sigil kept', 'new', 'As D, but the agent’s sigil leads the trail line, so turns are still easy to find when scrolling, and its live dot still shows the agent working. The trail’s own icons follow it.',
+    (m, open, id) => `<div class="ahead"><span class="sigil">${g('sigil')}${m === 'live' ? '<i></i>' : ''}</span>${head(m, open, id)}${m === 'live' ? '' : '<span class="mono" style="color:var(--faint)">14:06</span>'}</div>${open ? `<div class="tray">${list(steps(m))}</div>` : ''}`],
+};
+const MODES = [['live', 'working', true], ['done', 'finished', false], ['done', 'finished, opened', true]];
+const open = {};
+function draw() {
+  document.getElementById('root').innerHTML = Object.entries(V).map(([k, [title, tag, desc, render]]) => `
+    <section><h2>${title}${tag ? `<em>${tag}</em>` : ''}</h2><p>${desc}</p><div class="cols">${MODES.map(([m, cap, o], i) => {
+      const id = `${k}-${i}`; if (!(id in open)) open[id] = o;
+      return `<div><div class="cap">${cap}</div><div class="user">Write this week's summary: how long until launch, and what's still open?</div><div class="agent">${render(m, open[id], id)}${m === 'live' ? '' : REPLY}</div></div>`;
+    }).join('')}</div></section>`).join('');
+}
+draw();
+document.addEventListener('click', (e) => { const h = e.target.closest('[data-id]'); if (!h) return; open[h.dataset.id] = !open[h.dataset.id]; draw(); });
+const t = document.getElementById('theme');
+t.onclick = () => { const dark = document.body.classList.toggle('dark'); document.body.classList.toggle('light', !dark); t.textContent = dark ? 'Switch to light' : 'Switch to dark'; };
+</script>
+</body>
+</html>

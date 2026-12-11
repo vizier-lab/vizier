@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: glyph-marker trail in the chat</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --deck:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-text:#046c4e; --failed:#c8371d; --failed-text:#b4321c; }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --deck:#1c1c20; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-text:#10b981; --failed:#e5654b; --failed-text:#f0a394; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  ::selection { background: color-mix(in srgb, var(--live) 30%, transparent); }
+  .bar { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--border); }
+  .bar h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; font-size: 13px; color: var(--muted); }
+  .switch[aria-pressed=true] { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  .frames { display: grid; grid-template-columns: 1fr 1fr; height: calc(100vh - 53px); }
+  .frame { position: relative; overflow: hidden; border-right: 1px solid var(--border); }
+  .frame:last-child { border-right: 0; }
+  .tag { position: absolute; z-index: 20; top: 84px; left: 20px; font-family: var(--mono); font-size: 11px; color: var(--faint); background: var(--surface); border: 1px solid var(--border); padding: 2px 8px; border-radius: 99px; }
+
+  svg.g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul { list-style: none; margin: 0; padding: 0; }
+
+  /* Chat header: glass over the messages, as shipped. */
+  header.chat { position: absolute; inset: 0 0 auto 0; z-index: 10; height: 72px; display: flex; align-items: center; gap: 4px; padding: 0 20px;
+    background: linear-gradient(to bottom, var(--panel) 30%, color-mix(in srgb, var(--panel) 40%, transparent));
+    backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); }
+  header.chat::after { content: ""; position: absolute; inset: auto 0 0 0; height: 1px; background: linear-gradient(to right, transparent, var(--border) 14%, var(--border) 86%, transparent); }
+  .topic { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .topic b { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .topic b svg { color: var(--muted); }
+  .topic span { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .hbtn { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .hbtn svg { width: 16px; height: 16px; }
+
+  .scroll { position: absolute; inset: 0; overflow-y: auto; padding: 96px 28px 150px; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+  .col { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+  .user { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 80%; }
+  .user .who { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+  .user .who .mono { color: var(--faint); }
+  .av { width: 20px; height: 20px; border-radius: 6px; background: var(--deck); border: 1px solid var(--border-strong); }
+  .bubble { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+  .agent { display: flex; flex-direction: column; gap: 18px; }
+  .ahead { display: flex; align-items: center; gap: 8px; }
+  .ahead b { font-weight: 600; font-size: 14px; }
+  .ahead .mono { color: var(--faint); }
+  .sigil { position: relative; width: 20px; height: 20px; display: grid; place-items: center; color: var(--soft); }
+  .sigil svg { width: 18px; height: 18px; stroke-width: 1.6; }
+  .sigil i { position: absolute; right: -1px; top: -1px; width: 6px; height: 6px; border-radius: 99px; background: var(--live); box-shadow: 0 0 0 2px var(--panel); }
+  .reply { font-size: 14px; line-height: 1.65; color: var(--text); }
+  .reply p { margin: 0 0 10px; } .reply p:last-child { margin: 0; }
+  .reply code { font-family: var(--mono); font-size: 12px; background: var(--deck); padding: 1px 5px; border-radius: 5px; }
+
+  /* The glyph-marker trail (option C). */
+  .tc .head { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; border-radius: 4px; }
+  .tc .strip { display: inline-flex; gap: 4px; color: var(--faint); }
+  .tc .title { color: var(--muted); }
+  .tc.live .title { color: var(--soft); }
+  .tc .chev { width: 13px; height: 13px; color: var(--faint); }
+  /* The open list hangs under the title on one hairline; the reply keeps the clean left edge. */
+  /* Opened, the steps sit in a tinted well with no border, under the turn's header. */
+  .tc ul { background: var(--surface); border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 1px; }
+  /* The turn's header carries the trail: one line, name and work together. */
+  .thead { all: unset; display: flex; align-items: center; gap: 8px; min-height: 24px; cursor: pointer; border-radius: 6px; width: 100%; }
+  .thead b { font-weight: 600; font-size: 14px; }
+  .thead .mono { color: var(--faint); }
+  .thead .sep { color: var(--border-strong); }
+  .thead .strip { display: inline-flex; gap: 4px; color: var(--faint); }
+  .thead .title { font-size: 13px; color: var(--muted); }
+  .thead .chev { width: 13px; height: 13px; color: var(--faint); }
+  .thead .push { margin-left: auto; }
+  .thead:hover .chev, .thead:hover .title { color: var(--soft); }
+  .agent { gap: 12px !important; }
+  .tc li { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 12.5px; color: var(--muted); }
+  .tc li > .g { width: 13px; height: 13px; }
+  .tc li > .g { color: var(--faint); }
+  .tc li .lab { flex: 1; }
+  .tc li .mono { color: var(--faint); opacity: 0; transition: opacity .15s; }
+  .tc li:hover .mono { opacity: 1; }
+  .tc li.running { color: var(--text); }
+  .tc li.running > .g { color: var(--live); animation: pulse 1.4s infinite; } .tc li.running .mono { opacity: 1; color: var(--live-text); }
+  .tc li.thought { padding: 0 0 4px 21px; color: var(--faint); font-size: 12px; display: block; }
+  .tc li.new { animation: rise .35s cubic-bezier(.16,1,.3,1); }
+  .dots { display: inline-flex; gap: 4px; }
+  .dots i { width: 5px; height: 5px; border-radius: 99px; background: var(--muted); animation: wave 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s } .dots i:nth-child(3) { animation-delay: .4s }
+  @keyframes wave { 0%,100% { opacity: .35 } 50% { opacity: 1; background: var(--live) } }
+  @keyframes pulse { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
+  @keyframes rise { from { opacity: 0; transform: translateY(4px) } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+  /* Composer, pinned at the bottom. */
+  .composer { position: absolute; z-index: 10; left: 28px; right: 28px; bottom: 20px; max-width: 640px; margin: 0 auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px 10px; }
+  .composer .ph { color: var(--faint); font-size: 14px; }
+  .composer .row { display: flex; align-items: center; gap: 12px; margin-top: 14px; color: var(--muted); }
+  .composer .send { margin-left: auto; width: 28px; height: 28px; border-radius: 99px; background: var(--deck); display: grid; place-items: center; color: var(--muted); }
+  .composer .send.stop { background: var(--text); color: var(--panel); }
+  .composer .send svg { width: 14px; height: 14px; }
+</style>
+</head>
+<body class="dark">
+<div class="bar">
+  <h1>Trail in the turn's header</h1>
+  <p>Left: the agent is still working. Right: the same turn once it answered. Click a turn's header to open or fold its steps.</p>
+  <span id="variants"></span>
+  <button class="switch" id="replay">Replay the live turn</button>
+  <button class="switch" id="theme">Switch to light</button>
+</div>
+<div class="frames" id="frames"></div>
+<script>
+const P = {
+  memory: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  calc: '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M8 10h.01M12 10h.01M16 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
+  write: '<path d="M12 20h9"/><path d="M16.4 3.6a1 1 0 0 1 3 3L7.4 18.6a2 2 0 0 1-.9.5l-2.9.8a.5.5 0 0 1-.6-.6l.8-2.9a2 2 0 0 1 .5-.9z"/>',
+  right: '<path d="m9 18 6-6-6-6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  slash: '<path d="M22 2 2 22"/>', mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/>',
+  up: '<path d="m5 12 7-7 7 7M12 19V5"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1" fill="currentColor"/>',
+  sigil: '<path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 7v10M7.5 9.5 12 12l4.5-2.5"/>',
+};
+const g = (k, cls = 'g') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+
+const EARLIER = [
+  { label: 'Read last week\'s planning notes', icon: 'memory', time: '0.6s' },
+  { label: 'Save the new launch date', icon: 'memory', time: '0.3s' },
+];
+const STEPS = [
+  { label: 'Check what we discussed last week', icon: 'memory', time: '0.8s' },
+  { thought: 'Two notes disagree on the launch date. Checking the release notes before trusting either.' },
+  { label: 'Find the latest release notes online', icon: 'web', time: '2.4s' },
+  { label: 'Work out how long until the launch', icon: 'calc', time: '0.1s' },
+  { label: 'Look up open issues for the 0.9 milestone', icon: 'github', time: '1.4s' },
+  { label: 'Draft the weekly summary', icon: 'write', time: '0.6s' },
+];
+// Most-used first; one glyph per category.
+const strip = (steps) => [...new Set(steps.filter((s) => !s.thought).map((s) => s.icon))].slice(0, 3);
+
+const VARIANTS = {
+  inline: 'Name · icons Worked',
+  right: 'Work on the right',
+  quiet: 'Time and work as one',
+};
+let variant = 'inline';
+let replaying = false;
+
+// The turn's header and its trail in one: the whole line opens and folds the steps.
+function turn(steps, { live, open, title, uid, time }) {
+  const used = strip(steps);
+  const more = new Set(steps.filter((s) => !s.thought).map((s) => s.icon)).size - used.length;
+  const icons = `<span class="strip">${used.map((k) => g(k)).join('')}${more > 0 ? `<span class="mono">+${more}</span>` : ''}</span>`;
+  const dots = live ? '<span class="dots"><i></i><i></i><i></i></span>' : '';
+  const chev = g(open ? 'down' : 'right', 'g chev');
+  const sigil = `<span class="sigil">${g('sigil')}${live ? '<i></i>' : ''}</span>`;
+  let line;
+  if (variant === 'inline') line = `${sigil}<b>Archivist</b><span class="mono">${time}</span><span class="sep">·</span>${icons}<span class="title">${title}</span>${dots}${chev}`;
+  if (variant === 'right') line = `${sigil}<b>Archivist</b><span class="mono">${time}</span><span class="push"></span>${icons}<span class="title">${title}</span>${dots}${chev}`;
+  if (variant === 'quiet') line = `${sigil}<b>Archivist</b><span class="mono">${time} · ${live ? '' : title.replace('Worked ', '') + ' · '}${steps.filter((s) => !s.thought).length} steps</span>${dots}${chev}`;
+  const list = open ? `<ul>${steps.map((s) => s.thought ? `<li class="thought ${s.isNew ? 'new' : ''}">${s.thought}</li>` :
+    `<li class="${s.state || ''} ${s.isNew ? 'new' : ''}">${g(s.icon)}<span class="lab trunc">${s.label}</span><span class="mono">${s.state === 'running' ? 'running…' : s.time}</span></li>`).join('')}</ul>` : '';
+  return `<button class="thead" data-toggle="${uid}" aria-expanded="${open}">${line}</button><div class="tc ${live ? 'live' : ''}">${list}</div>`;
+}
+
+const REPLY = `<p>The 0.9 launch is <b>12 days out</b>, on the 19th. The planning note from last week said the 12th, but the release notes moved it after the migration work slipped.</p>
+<p>Three issues are still open on the milestone, two of them on the importer. I've filed the summary under <code>weekly/2026-w49.md</code> in your notes.</p>`;
+
+const state = { live: { open: true, n: 5 }, done: { open: false }, earlier: { open: false } };
+
+function frame(kind) {
+  const live = kind === 'live';
+  let steps = STEPS.map((s) => ({ ...s }));
+  if (live) {
+    steps = steps.slice(0, state.live.n);
+    const last = steps[steps.length - 1];
+    if (!last.thought) last.state = 'running';
+    last.isNew = replaying;
+  }
+  const liveTitle = steps.filter((s) => !s.thought).at(-1)?.label || 'Archivist is gathering thoughts';
+  const s = live ? state.live : state.done;
+  return `
+  <header class="chat"><div class="topic"><b>Launch planning ${g('down')}</b><span>webui · topic 2 of 4 · started 14:02</span></div>
+    <span class="hbtn">${g('trash')}</span><span class="hbtn">${g('plus')}</span><span class="hbtn">${g('link')}</span><span class="hbtn">${g('bell')}</span></header>
+  <span class="tag">${live ? 'in progress' : 'done'}</span>
+  <div class="scroll"><div class="col">
+    <div class="user"><div class="who"><span class="mono">14:02</span>You<span class="av"></span></div><div class="bubble">When are we launching 0.9 again? Save it if it changed.</div></div>
+    <div class="agent">${turn(EARLIER, { live: false, open: state.earlier.open, title: 'Worked 0.9s', uid: 'earlier', time: '14:02' })}
+      <div class="reply"><p>The 19th. It moved from the 12th; I've saved the new date.</p></div></div>
+    <div class="user"><div class="who"><span class="mono">14:06</span>You<span class="av"></span></div><div class="bubble">Great. Can you write this week's summary: how long until launch, and what's still open?</div></div>
+    <div class="agent">${turn(steps, { live, open: s.open, title: live ? (s.open ? 'Working' : liveTitle) : 'Worked 5.3s', uid: kind, time: '14:06' })}
+      ${live ? '' : `<div class="reply">${REPLY}</div>`}</div>
+  </div></div>
+  <div class="composer"><div class="ph">${live ? 'Steer Archivist, or queue a message…' : 'Message Archivist — type / for skills'}</div>
+    <div class="row">${g('slash')}${g('mic')}<span class="send ${live ? 'stop' : ''}">${g(live ? 'stop' : 'up')}</span></div></div>`;
+}
+
+const vbox = document.getElementById('variants');
+function drawVariants() {
+  vbox.innerHTML = Object.entries(VARIANTS).map(([k, l]) => `<button class="switch" data-variant="${k}" aria-pressed="${k === variant}">${l}</button>`).join(' ');
+}
+vbox.addEventListener('click', (e) => { const b = e.target.closest('[data-variant]'); if (!b) return; variant = b.dataset.variant; drawVariants(); draw(); });
+drawVariants();
+const frames = document.getElementById('frames');
+function draw() {
+  frames.innerHTML = `<section class="frame">${frame('live')}</section><section class="frame">${frame('done')}</section>`;
+  frames.querySelectorAll('.scroll').forEach((el, i) => { if (i === 0) el.scrollTop = el.scrollHeight; });
+}
+draw();
+frames.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-toggle]'); if (!b) return;
+  const k = b.dataset.toggle;
+  if (k === 'earlier') state.earlier.open = !state.earlier.open; else state[k].open = !state[k].open;
+  draw();
+});
+let timer;
+document.getElementById('replay').onclick = () => {
+  clearInterval(timer); replaying = true; state.live.n = 1; state.live.open = true; draw();
+  timer = setInterval(() => { if (state.live.n >= STEPS.length) { replaying = false; return clearInterval(timer); } state.live.n++; draw(); }, 1300);
+};
+const t = document.getElementById('theme');
+t.onclick = () => { const dark = document.body.classList.toggle('dark'); document.body.classList.toggle('light', !dark); t.textContent = dark ? 'Switch to light' : 'Switch to dark'; };
+</script>
+</body>
+</html>

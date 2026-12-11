@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: the browser card</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --raised:#ececef; --deck:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-text:#046c4e; --bubble:#f4f4f5; --scrim: rgba(255,255,255,.78); }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --raised:#1f1f23; --deck:#1c1c20; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-text:#10b981; --bubble:#1c1c20; --scrim: rgba(11,11,12,.74); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; min-width: 240px; font-size: 13px; color: var(--muted); }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch[aria-pressed=true] { background: var(--text); color: var(--panel); border-color: var(--text); }
+  button:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  svg.g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+  .trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); }
+  .col { padding: 22px 28px 34px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+  .col h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .col .why { margin: 0 0 20px; font-size: 12px; color: var(--muted); max-width: 62ch; }
+  .chat { max-width: 640px; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Conversation pieces, as shipped in #239. */
+  .user { align-self: flex-end; background: var(--bubble); border-radius: 14px; padding: 8px 14px; max-width: 80%; }
+  .evline { all: unset; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); min-width: 0; }
+  .evline .mono { color: var(--faint); }
+  .evline .chev { width: 13px; height: 13px; color: var(--faint); }
+  .evline .tools { display: inline-flex; gap: 5px; color: var(--faint); flex: none; }
+  .evline .tools .cur { color: var(--live); animation: pulse 1.4s infinite; }
+  .braille { width: 10px; margin-right: -2px; flex: none; font-family: var(--mono); font-size: 13px; line-height: 1; text-align: center; color: var(--live-text); }
+  .shimmer { color: transparent; background: linear-gradient(90deg, var(--muted) 0 35%, var(--text) 50%, var(--muted) 65% 100%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; animation: shimmer 2.2s linear infinite; }
+  .shimmer b { color: transparent; }
+  .still b { color: var(--soft); }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+  @keyframes pulse { 0%,100% { opacity: .45 } 50% { opacity: 1 } }
+  .ahead { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .ahead b { font-weight: 600; } .ahead .mono { color: var(--faint); }
+  .sigil { width: 20px; height: 20px; display: grid; place-items: center; color: var(--soft); }
+  .sigil svg { width: 18px; height: 18px; stroke-width: 1.6; }
+  .reply p { margin: 0 0 8px; } .reply p:last-child { margin: 0; }
+
+  /* ── The browser card ─────────────────────────────────────────── */
+  .bc { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; }
+  .bc.wait { border-color: var(--border-strong); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent); }
+  .bhead { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 10px; font-size: 12.5px; color: var(--muted); }
+  .bhead .url { flex: 1; min-width: 0; font-family: var(--mono); font-size: 11.5px; color: var(--soft); }
+  .bhead .url .host { color: var(--text); }
+  .bhead .url .path { color: var(--faint); }
+  .state { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--faint); flex: none; }
+  .state i { width: 6px; height: 6px; border-radius: 99px; background: var(--faint); }
+  .state.live { color: var(--live-text); } .state.live i { background: var(--live); animation: pulse 1.4s infinite; }
+  .state.you { color: var(--text); } .state.you i { background: var(--text); }
+  .tabs { font-family: var(--mono); font-size: 10.5px; color: var(--faint); border: 1px solid var(--border); border-radius: 99px; padding: 0 7px; flex: none; }
+  .ib { all: unset; cursor: pointer; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); flex: none; }
+  .ib:hover { background: var(--raised); color: var(--text); }
+  .ib svg { width: 14px; height: 14px; }
+
+  /* The viewport: the page itself, with the agent's last action drawn over it. */
+  .vp { position: relative; aspect-ratio: 16 / 10; background: #fff; border-top: 1px solid var(--border); overflow: hidden; }
+  .vp.small { aspect-ratio: auto; height: 0; }
+  .caption { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); display: flex; align-items: center; gap: 7px; padding: 4px 10px 4px 8px; border-radius: 99px; font-size: 12px; color: #ededef; background: rgba(17,17,20,.82); backdrop-filter: blur(8px); }
+  .caption svg { width: 12px; height: 12px; color: #10b981; }
+  .cursor { position: absolute; width: 18px; height: 18px; transition: left .5s cubic-bezier(.16,1,.3,1), top .5s cubic-bezier(.16,1,.3,1); filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+  .cursor svg { width: 18px; height: 18px; fill: #111114; stroke: #fff; stroke-width: 1.5; }
+  .ring { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 99px; border: 2px solid #10b981; animation: ring 1.4s ease-out infinite; }
+  @keyframes ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+  .focus { position: absolute; border-radius: 6px; outline: 2px solid #10b981; outline-offset: 2px; }
+
+  /* A page waiting for the person, or being driven by them: the page dims under a short sentence. */
+  .scrim { position: absolute; inset: 0; background: var(--scrim); backdrop-filter: blur(2px); display: grid; place-items: center; padding: 20px; }
+  .ask { max-width: 340px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--text); }
+  .ask .t { font-weight: 600; font-size: 14px; }
+  .ask .s { font-size: 12.5px; color: var(--muted); }
+  .ask .row { display: flex; gap: 8px; margin-top: 2px; }
+  .btn { all: unset; cursor: pointer; font-size: 12.5px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-strong); color: var(--soft); background: var(--panel); display: inline-flex; align-items: center; gap: 6px; }
+  .btn.pri { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .btn svg { width: 13px; height: 13px; }
+
+  /* Finished: one line with a thumbnail; opened, the pages it visited as a strip of cards. */
+  .done { all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; width: 100%; box-sizing: border-box; }
+  .thumb { width: 64px; height: 40px; border-radius: 6px; border: 1px solid var(--border-strong); overflow: hidden; flex: none; background: #fff; position: relative; }
+  .thumb .mini { transform: scale(.115); transform-origin: 0 0; width: 556px; height: 348px; position: absolute; }
+  .done .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .done .txt b { font-weight: 500; font-size: 13px; }
+  .done .txt span { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .done .chev { color: var(--faint); }
+  .pages { display: flex; gap: 8px; overflow-x: auto; padding: 0 10px 10px; scrollbar-width: none; }
+  .pcard { flex: none; width: 150px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); cursor: pointer; }
+  .pcard:hover { border-color: var(--border-strong); }
+  .pcard .pv { height: 86px; position: relative; overflow: hidden; background: #fff; border-bottom: 1px solid var(--border); }
+  .pcard .pv .mini { transform: scale(.27); transform-origin: 0 0; width: 556px; height: 348px; position: absolute; }
+  .pcard .meta { padding: 6px 8px; font-size: 12px; }
+  .pcard .meta .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pcard .meta .s { font-family: var(--mono); font-size: 10px; color: var(--faint); }
+
+  /* ── The fake page (always light: it is someone else's site) ─── */
+  .site { position: absolute; inset: 0; font-family: ui-sans-serif, system-ui, sans-serif; color: #1d2433; font-size: 13px; background: #fff; }
+  .site .nav { height: 40px; display: flex; align-items: center; gap: 18px; padding: 0 18px; border-bottom: 1px solid #e8ebf0; }
+  .site .logo { font-weight: 800; letter-spacing: -.02em; color: #2b55c9; }
+  .site .nav span { color: #6a7385; font-size: 12px; }
+  .site .hero { padding: 16px 18px 10px; }
+  .site h3 { margin: 0 0 10px; font-size: 17px; }
+  .site .form { display: grid; grid-template-columns: 1fr 1fr .8fr auto; gap: 8px; }
+  .site .f { border: 1px solid #d5dae3; border-radius: 6px; padding: 5px 8px; display: flex; flex-direction: column; }
+  .site .f small { font-size: 10px; color: #6a7385; }
+  .site .f b { font-weight: 600; font-size: 13px; min-height: 18px; }
+  .site .go { background: #2b55c9; color: #fff; border-radius: 6px; padding: 0 14px; display: grid; place-items: center; font-weight: 600; }
+  .site .res { padding: 4px 18px; display: flex; flex-direction: column; gap: 7px; }
+  .site .r { border: 1px solid #e8ebf0; border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; gap: 12px; }
+  .site .r .bar2 { flex: 1; height: 6px; border-radius: 9px; background: #e8ebf0; }
+  .site .r .p { font-weight: 700; }
+  .site .login { position: absolute; inset: 40px 0 0 0; display: grid; place-items: start center; padding-top: 24px; }
+  .site .box { width: 240px; border: 1px solid #e8ebf0; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .site .box .in { border: 1px solid #d5dae3; border-radius: 6px; height: 28px; }
+  .site .caret { display: inline-block; width: 1px; height: 14px; background: #1d2433; vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0 } }
+
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .shimmer { color: var(--soft); background: none; } }
+</style>
+</head>
+<body class="dark">
+<div class="bar">
+  <h1>The browser card</h1>
+  <p>The agent's own browser, live under the trail. Four moments of one turn. Click the card's header buttons and the finished line.</p>
+  <button class="switch" id="theme">Switch to light</button>
+</div>
+<div class="grid" id="grid"></div>
+<script>
+const P = {
+  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  memory: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  right: '<path d="m9 18 6-6-6-6"/>', down: '<path d="m6 9 6 6 6-6"/>',
+  expand: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
+  window: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>',
+  pointer: '<path d="M4 2l14 9-6 1.5L8.5 19z"/>',
+  cursor: '<path d="M3 2l15 9-6.5 1.5L8 19z"/>',
+  keyboard: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/>',
+  sigil: '<path d="M12 2 4 7v10l8 5 8-5V7z"/><path d="M12 7v10M7.5 9.5 12 12l4.5-2.5"/>',
+};
+const g = (k, cls = 'g') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
+
+// The page the agent is on: a made-up fares site.
+const site = ({ to = 'Singapore', typing = false, results = true, login = false } = {}) => `
+  <div class="site"><div class="nav"><span class="logo">fares</span><span>Flights</span><span>Hotels</span><span style="margin-left:auto">Sign in</span></div>
+  ${login ? `<div class="login"><div class="box"><b>Sign in to see member fares</b><small style="color:#6a7385">Email</small><div class="in"></div><small style="color:#6a7385">Password</small><div class="in"></div><div class="go" style="height:28px">Continue</div><small style="color:#6a7385;text-align:center">Verify you are human ☐</small></div></div>` : `
+  <div class="hero"><h3>Where to next?</h3><div class="form">
+    <div class="f"><small>From</small><b>Jakarta (CGK)</b></div>
+    <div class="f" ${typing ? 'style="border-color:#2b55c9"' : ''}><small>To</small><b>${to}${typing ? '<span class="caret"></span>' : ''}</b></div>
+    <div class="f"><small>Depart</small><b>19 Dec</b></div><div class="go">Search</div></div></div>
+  ${results ? `<div class="res">${[['07:10', '$118'], ['09:45', '$124'], ['13:20', '$131']].map(([t, p]) => `<div class="r"><b>${t}</b><span class="bar2"></span><span class="p">${p}</span></div>`).join('')}</div>` : ''}`}</div>`;
+
+const mini = (opts) => `<div class="mini">${site(opts)}</div>`;
+
+const user = (t) => `<div class="user">${t}</div>`;
+const liveLine = (doing, tools = ['memory', 'web']) => `<button class="evline"><span class="braille">⠋</span><span class="trunc shimmer"><b style="font-weight:500">Archivist</b> <span>${doing}</span></span><span class="tools">${tools.map((k, i) => `<span class="${i === tools.length - 1 ? 'cur' : ''}">${g(k)}</span>`).join('')}</span>${g('right', 'g chev')}</button>`;
+const doneLine = (said, dur) => `<button class="evline still"><span class="trunc"><b style="font-weight:500">Archivist</b> ${said}</span><span class="mono">${dur}</span>${g('right', 'g chev')}</button>`;
+const reply = (html) => `<div class="ahead"><span class="sigil">${g('sigil')}</span><b>Archivist</b><span class="mono">14:09</span></div><div class="reply">${html}</div>`;
+
+const head = ({ host, path, state, tabs, buttons }) => `<div class="bhead">${g('web')}<span class="url trunc"><span class="host">${host}</span><span class="path">${path}</span></span>
+  ${tabs ? `<span class="tabs">${tabs} tabs</span>` : ''}${state}${buttons}</div>`;
+const live = '<span class="state live"><i></i>live</span>';
+const B = {
+  expand: `<button class="ib" title="Bigger view">${g('expand')}</button>`,
+  window: `<button class="ib" title="Open the browser window (take over)">${g('window')}</button>`,
+  stop: `<button class="ib" title="Close the browser">${g('stop')}</button>`,
+};
+
+const MOMENTS = [
+  {
+    title: 'Working', why: 'The card sits right under the live trail line. The page updates a few times a second; the cursor and a caption show the agent’s last action, worded like the trail.',
+    body: () => `${user('Find me the cheapest flight to Singapore on the 19th.')}
+      ${liveLine('is typing the destination')}
+      <div class="bc">${head({ host: 'fares.example', path: '/search?from=CGK', state: live, buttons: B.expand + B.window + B.stop })}
+        <div class="vp">${site({ to: 'Singap', typing: true, results: false })}
+          <div class="focus" style="left:calc(50% - 78px + 0px);top:75px;width:128px;height:34px;display:none"></div>
+          <div class="cursor" style="left:41%;top:30%">${g('cursor')}</div>
+          <div class="caption">${g('keyboard')}Typing “Singapore” into To</div></div></div>`,
+  },
+  {
+    title: 'Needs you', why: 'A login or a human check stops the agent. The page dims under one sentence; the trail line says it is waiting, not working. Take over opens the real window.',
+    body: () => `${user('Find me the cheapest flight to Singapore on the 19th.')}
+      <button class="evline"><span class="braille" style="color:var(--faint)">⠿</span><span class="trunc"><b style="font-weight:500;color:var(--text)">Archivist</b> is waiting for you to sign in</span>${g('right', 'g chev')}</button>
+      <div class="bc wait">${head({ host: 'fares.example', path: '/login', state: '<span class="state"><i></i>paused</span>', buttons: B.expand + B.stop })}
+        <div class="vp">${site({ login: true })}
+          <div class="scrim"><div class="ask"><span class="t">Sign in to fares.example</span>
+            <span class="s">Member fares need an account, and the site asks you to prove you are human. Archivist won’t type passwords or solve checks.</span>
+            <div class="row"><button class="btn pri">${g('window')}Take over</button><button class="btn">Skip, use public fares</button></div></div></div></div></div>`,
+  },
+  {
+    title: 'You are driving', why: 'The real window is open and the agent stands still. The card keeps showing the page so the chat still tells the story; one button gives control back.',
+    body: () => `${user('Find me the cheapest flight to Singapore on the 19th.')}
+      <button class="evline"><span class="braille" style="color:var(--faint)">⠿</span><span class="trunc"><b style="font-weight:500;color:var(--text)">Archivist</b> handed you the browser</span>${g('right', 'g chev')}</button>
+      <div class="bc">${head({ host: 'fares.example', path: '/login', state: '<span class="state you"><i></i>you</span>', buttons: B.expand })}
+        <div class="vp">${site({ login: true })}
+          <div class="scrim" style="background:transparent;backdrop-filter:none;place-items:end start">
+            <div class="row" style="display:flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--border-strong);border-radius:10px;padding:6px 6px 6px 12px">
+              <span style="font-size:12.5px;color:var(--soft)">You’re in the browser window</span>
+              <button class="btn pri">${g('hand')}Hand back</button></div></div></div></div>`,
+  },
+  {
+    title: 'Closed', why: 'The browser closes when idle, or when the agent or you close it. What stays is one quiet line with the last page as a thumbnail; opened, every page it visited as a card, like the attachment strip.',
+    body: (s) => `${user('Find me the cheapest flight to Singapore on the 19th.')}
+      ${doneLine('checked your notes and browsed 3 pages', '48s')}
+      <div class="bc"><button class="done" data-done>${'<span class="thumb">' + mini({}) + '</span>'}<span class="txt"><b>Browsed 3 pages</b><span class="trunc">fares.example · last at 14:09</span></span>${g(s.open ? 'down' : 'right', 'g chev')}</button>
+        ${s.open ? `<div class="pages">${[
+          ['Where to next?', 'fares.example', { results: false, to: '' }],
+          ['Sign in', 'fares.example/login', { login: true }],
+          ['3 flights to Singapore', 'fares.example/search', {}],
+        ].map(([n, u, o]) => `<div class="pcard"><div class="pv">${mini(o)}</div><div class="meta"><div class="n">${n}</div><div class="s trunc">${u}</div></div></div>`).join('')}</div>` : ''}</div>
+      ${reply('<p>The cheapest is the <b>07:10 for $118</b> on the 19th. With your member login the 09:45 drops to $109, so that one is the better deal if the time works.</p>')}`,
+  },
+];
+
+const state = { open: false };
+const grid = document.getElementById('grid');
+function draw() {
+  grid.innerHTML = MOMENTS.map((m) => `<section class="col"><h2>${m.title}</h2><p class="why">${m.why}</p><div class="chat">${m.body(state)}</div></section>`).join('');
+}
+draw();
+document.addEventListener('click', (e) => { if (e.target.closest('[data-done]')) { state.open = !state.open; draw(); } });
+
+// The agent's cursor wanders between the fields it uses, so the live card reads as live.
+const spots = [['41%', '30%'], ['63%', '30%'], ['88%', '30%'], ['41%', '30%']];
+let k = 0;
+setInterval(() => { const c = grid.querySelector('.cursor'); if (!c) return; k = (k + 1) % spots.length; [c.style.left, c.style.top] = spots[k]; }, 1600);
+const FRAMES = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'; let t = 0;
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  setInterval(() => { t = (t + 1) % FRAMES.length; grid.querySelectorAll('.shimmer').forEach((s) => { const b = s.parentElement.querySelector('.braille'); if (b) b.textContent = FRAMES[t]; }); }, 80);
+const th = document.getElementById('theme');
+th.onclick = () => { const dark = document.body.classList.toggle('dark'); document.body.classList.toggle('light', !dark); th.textContent = dark ? 'Switch to light' : 'Switch to dark'; };
+</script>
+</body>
+</html>

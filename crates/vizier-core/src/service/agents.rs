@@ -16,7 +16,7 @@ use crate::{
         AgentToolsConfig, EmbeddingConfig, ImageGenToolSettings, IndexerConfig,
         ReadImageToolSettings, ToolConfig, TtsToolSettings, VizierAttachment, VizierChannelId,
         ModelOverride, VizierRequest, VizierRequestContent, VizierResponseStats, VizierSession,
-        agent::{EmbeddingProvider, IndexerKind, SttToolSettings},
+        agent::{AgentProfile, EmbeddingProvider, IndexerKind, SttToolSettings},
     },
     storage::{
         agent::AgentStorage, history::HistoryStorage, session::SessionStorage, share::ShareStorage,
@@ -69,6 +69,9 @@ pub struct AgentDetail {
     pub dream_model: Option<String>,
     pub tools_timeout: String,
     pub avatar_url: Option<String>,
+    /// The generated face; absent for an agent that never set one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<AgentProfile>,
     pub silent_read_initiative_chance: f32,
     pub tts: bool,
     pub tts_settings: Option<TtsToolSettings>,
@@ -136,6 +139,9 @@ pub struct CreateAgentRequest {
     pub dream_model: Option<String>,
     #[serde(default)]
     pub avatar_url: Option<String>,
+    /// The generated face the agent starts with. Absent means the plain sigil.
+    #[serde(default)]
+    pub profile: Option<AgentProfile>,
     #[serde(default)]
     pub silent_read_initiative_chance: Option<f32>,
     #[serde(default)]
@@ -288,6 +294,7 @@ impl CreateAgentRequest {
             dream_provider: self.dream_provider,
             dream_model: self.dream_model,
             avatar_url: self.avatar_url,
+            profile: self.profile.map(clean_profile).filter(|profile| !profile.is_empty()),
             embedding: Some(self.embedding.unwrap_or(EmbeddingConfig {
                 provider: EmbeddingProvider::Local,
                 model: "all_mini_lml6_v2".into(),
@@ -518,6 +525,7 @@ pub async fn list(
                 name: config.name,
                 description: config.description,
                 avatar_url: config.avatar_url,
+                profile: config.profile,
                 owner_username,
                 owner_id: config.owner_id.clone(),
                 shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(),
@@ -615,6 +623,7 @@ pub async fn detail(
         dream_model: config.dream_model,
         tools_timeout: config.tools.timeout.to_string(),
         avatar_url: config.avatar_url,
+        profile: config.profile,
         silent_read_initiative_chance: config.silent_read_initiative_chance,
         tts: config.tools.tts.enabled,
         tts_settings: if config.tools.tts.settings.provider
@@ -715,6 +724,9 @@ pub async fn create(
     body: CreateAgentRequest,
 ) -> Result<AgentSaved, ServiceError> {
     check_embedding(&body)?;
+    if let Some(profile) = &body.profile {
+        check_profile(profile)?;
+    }
     crate::access::require(who, crate::access::perm::CREATE)?;
 
     let agent_id = body.agent_id.clone();
@@ -768,6 +780,12 @@ pub async fn update(
     let speech_before = speech_of(&existing);
     config.owner_id = existing.owner_id;
     config.shared_to = existing.shared_to;
+    // The face is written by its own call and applies at once; a save of the form never carries
+    // it, so it is kept. A body that leaves the picture out keeps the stored one for the same reason.
+    config.profile = existing.profile;
+    if config.avatar_url.is_none() {
+        config.avatar_url = existing.avatar_url;
+    }
     let saved = config.clone();
     let speech_changed = speech_before != speech_of(&saved);
 
@@ -1062,6 +1080,79 @@ async fn sharing_of(s: &Services, config: &AgentConfig) -> SharingResponse {
         });
     }
     SharingResponse { shared_to: config.shared_to.iter().map(|s| s.user_id.clone()).collect(), shares }
+}
+
+/// What `PUT /agents/{id}/profile` replaces: the generated face and the uploaded picture.
+#[derive(Debug, Deserialize, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct UpdateProfileRequest {
+    /// The drawing style. Absent means `sigil`.
+    #[serde(default)]
+    pub style: Option<crate::schema::agent::ProfileStyle>,
+    /// The color slot. Absent means `plain`.
+    #[serde(default)]
+    pub color: Option<crate::schema::agent::ProfileColor>,
+    /// The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id.
+    #[serde(default)]
+    pub seed: Option<String>,
+    /// The uploaded picture's file reference. Absent or empty means no picture.
+    #[serde(default)]
+    pub avatar_url: Option<String>,
+}
+
+/// What `PUT /agents/{id}/profile` saved.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ProfileSaved {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<AgentProfile>,
+    pub avatar_url: Option<String>,
+}
+
+/// A seed with its surrounding space gone.
+fn clean_profile(mut profile: AgentProfile) -> AgentProfile {
+    profile.seed = profile.seed.map(|seed| seed.trim().to_string());
+    profile
+}
+
+fn check_profile(profile: &AgentProfile) -> Result<(), ServiceError> {
+    if let Some(seed) = &profile.seed {
+        let seed = seed.trim();
+        if seed.is_empty() || seed.chars().count() > crate::schema::agent::PROFILE_SEED_MAX {
+            return Err(ServiceError::invalid(format!(
+                "The pattern seed must be 1 to {} characters",
+                crate::schema::agent::PROFILE_SEED_MAX
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Replace the agent's face. It writes the stored config and returns: the agent is not rebuilt
+/// and a running turn is not touched, because nothing in the agent reads its profile.
+pub async fn update_profile(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    body: UpdateProfileRequest,
+) -> Result<ProfileSaved, ServiceError> {
+    let mut config = load(s, agent_id).await?;
+    may(who, &config, AgentAction::EditConfig)?;
+
+    let profile = clean_profile(AgentProfile {
+        style: body.style,
+        color: body.color,
+        seed: body.seed,
+    });
+    check_profile(&profile)?;
+    config.profile = Some(profile).filter(|profile| !profile.is_empty());
+    config.avatar_url = body.avatar_url.filter(|url| !url.trim().is_empty());
+
+    s.deps().storage.update_agent(agent_id, &config).await.map_err(internal)?;
+    Ok(ProfileSaved {
+        profile: config.profile,
+        avatar_url: config.avatar_url,
+    })
 }
 
 pub async fn update_sharing(

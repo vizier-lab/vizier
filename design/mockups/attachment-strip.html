@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attachment strip</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --panel:#ffffff; --surface:#f4f4f5; --raised:#ececef; --deck:#e9e9ec; --border:#e4e4e7; --border-strong:#d4d4d8; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-text:#046c4e; --bubble:#f4f4f5; }
+  .dark  { --panel:#0b0b0c; --surface:#151518; --raised:#1f1f23; --deck:#1c1c20; --border:#242428; --border-strong:#303036; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-text:#10b981; --bubble:#1c1c20; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.55; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; min-width: 240px; font-size: 13px; color: var(--muted); }
+  .switch { font: inherit; font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch[aria-pressed=true] { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+  .col { padding: 22px 26px 30px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+  .col h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .col .why { margin: 0 0 18px; font-size: 12px; color: var(--muted); max-width: 50ch; }
+  .rec { font-family: var(--mono); font-size: 10px; color: var(--live-text); border: 1px solid var(--live); border-radius: 99px; padding: 0 6px; }
+  .label { font-family: var(--mono); font-size: 10px; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; margin: 18px 0 8px; }
+  svg { width: 13px; height: 13px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .turn { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ahead { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .ahead b { font-weight: 600; } .ahead .mono { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .av { width: 22px; height: 22px; border-radius: 6px; background: var(--deck); border: 1px solid var(--border-strong); }
+  .body { display: flex; flex-direction: column; gap: 20px; padding-left: 14px; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .head b { color: var(--text); font-weight: 600; }
+  .head .icons { display: flex; gap: 6px; padding-left: 2px; color: var(--faint); }
+  .head .t { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .head .chev { color: var(--faint); display: flex; }
+  .reply { margin: 0; }
+  .stats { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-top: 4px; }
+
+  /* The person's message: right-aligned bubble, files above it. */
+  .mine { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-width: 0; }
+  .bubble { background: var(--bubble); border-radius: 14px; padding: 8px 14px; max-width: 80%; }
+  .bubble .scroller { margin: 8px -6px 0; }
+  .bubble .card { background: var(--panel); border-color: var(--border-strong); }
+  .bubble .pv { background-color: var(--panel); border-bottom: 1px solid var(--border); }
+
+  /* The strip. */
+  .scroller { position: relative; margin-top: 8px; max-width: 100%; min-width: 0; }
+  .strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; scroll-snap-type: x proximity; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip .card { scroll-snap-align: start; }
+  .scroller.r .strip { -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent); }
+  .scroller.l .strip { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%); mask-image: linear-gradient(90deg, transparent, #000 18%); }
+  .scroller.l.r .strip { -webkit-mask-image: linear-gradient(90deg, transparent, #000 18% 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18% 82%, transparent); }
+  .arrow { position: absolute; top: 37px; translate: 0 -50%; width: 26px; height: 26px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--panel); color: var(--soft); display: none; place-items: center; cursor: pointer; padding: 0; opacity: 0; transition: opacity 150ms; }
+  .arrow.prev { left: 4px; } .arrow.next { right: 4px; }
+  .scroller.l .arrow.prev, .scroller.r .arrow.next { display: grid; }
+  .scroller:hover .arrow, .arrow:focus-visible { opacity: 1; }
+  @media (hover: none) { .arrow { display: none !important; } }
+  .card { flex: none; width: 132px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); cursor: pointer; position: relative; }
+  .card:hover { border-color: var(--border-strong); }
+  .pv { height: 74px; display: grid; place-items: center; background: var(--deck); color: var(--faint); }
+  .pv.img { background: linear-gradient(180deg, transparent 55%, var(--border-strong) 55%) 14px 0/20px 100% no-repeat, linear-gradient(180deg, transparent 30%, var(--border-strong) 30%) 42px 0/20px 100% no-repeat, linear-gradient(180deg, transparent 70%, var(--border-strong) 70%) 70px 0/20px 100% no-repeat, linear-gradient(180deg, transparent 45%, var(--border-strong) 45%) 98px 0/20px 100% no-repeat, var(--deck); }
+  .pv.csv { display: block; padding: 6px 8px; font-family: var(--mono); font-size: 8.5px; line-height: 13px; color: var(--muted); overflow: hidden; }
+  .pv.csv b { color: var(--soft); font-weight: 600; }
+  .pv.text { display: block; padding: 6px 8px; font-family: var(--mono); font-size: 8.5px; line-height: 12px; color: var(--muted); overflow: hidden; white-space: pre; -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent); }
+  .meta { padding: 6px 8px; font-size: 12px; display: flex; flex-direction: column; min-width: 0; }
+  .meta .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta .s { font-family: var(--mono); font-size: 10px; color: var(--faint); display: flex; align-items: center; gap: 4px; }
+  .meta .s svg { width: 11px; height: 11px; margin-left: auto; }
+  .new { animation: focus 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes focus { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: none; } }
+  @media (prefers-reduced-motion: reduce) { .new { animation: none; } }
+
+  /* U1: type tile. */
+  .pv.u1 { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; }
+  .pv.u1 svg { width: 16px; height: 16px; }
+  .pv.u1 span { font-family: var(--mono); font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--muted); }
+  /* U2: narrow tile, same height. */
+  .card.u2 { width: 84px; }
+  .card.u2 .pv { height: 74px; }
+  .card.u2 .pv span { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--muted); }
+  /* U3: the name is the preview. */
+  .pv.u3 { display: block; padding: 8px 9px; font-size: 12.5px; line-height: 16px; font-weight: 500; color: var(--soft); overflow-wrap: anywhere; overflow: hidden; text-align: left; }
+  .pv.u3 svg { display: block; margin-bottom: 4px; color: var(--faint); }
+  /* U4: the card shrinks to its meta. */
+  .card.u4 { align-self: flex-end; width: auto; max-width: 180px; }
+  .card.u4 .meta { flex-direction: row; align-items: center; gap: 8px; padding: 8px 10px; }
+  .card.u4 .ico { color: var(--faint); display: flex; }
+  .card.u4 .meta > div { display: flex; flex-direction: column; min-width: 0; }
+  .strip.bottom { align-items: flex-end; }
+</style>
+</head>
+<body class="dark">
+<div class="bar">
+  <h1>Attachment strip</h1>
+  <p>F2 as the one way files show in chat: what the agent made under its trail, what it attached to a reply, what a person sent. One row of cards; more than fit scroll sideways, faded at the edge. Audio and video keep their players.</p>
+  <button class="switch" data-theme="dark" aria-pressed="true">Dark</button>
+  <button class="switch" data-theme="light" aria-pressed="false">Light</button>
+</div>
+<div class="grid" id="ctx"></div>
+<div class="bar" style="border-top:1px solid var(--border)"><h1>A file with no preview</h1><p>Picked: U3.</p></div>
+<div class="grid" id="none"></div>
+<script>
+const I = {
+  memory: '<svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5a2.5 2.5 0 0 0 0 5H19"/></svg>',
+  doc: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>',
+  file: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>',
+  right: '<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14"/></svg>',
+};
+const ext = (n) => n.split('.').pop().toUpperCase();
+const all = [
+  ['spend-by-vendor.png', '64 KB', 'img'],
+  ['vendors.csv', '6 KB', 'csv'],
+  ['q3-vendor-spend.xlsx', '18 KB', 'none'],
+  ['summary.md', '2 KB', 'text'],
+  ['invoices-q3.zip', '1.4 MB', 'none'],
+];
+const pv = ([, , k]) => k === 'img' ? '<div class="pv img"></div>'
+  : k === 'csv' ? '<div class="pv csv"><b>vendor, q3_spend</b><br>Vendor B, 41,210<br>Vendor A, 28,940<br>Vendor D, 12,005<br>Vendor C, 9,870</div>'
+  : '<div class="pv text"># Q3 vendor spend\n\nVendor B leads at £41k.\nINV-2207 looks billed\ntwice; flagged.</div>';
+const meta = (n, s, dl) => `<div class="meta"><span class="n">${n}</span><span class="s">${ext(n)} · ${s}${dl ? I.dl : ''}</span></div>`;
+
+const none = (n, s) => `<div class="card"><div class="pv u3">${I.file}${n}</div><div class="meta"><span class="s">${ext(n)} · ${s}${I.dl}</span></div></div>`;
+const card = (f, fresh) => f[2] === 'none' ? none(f[0], f[1]).replace('class="card', `class="card${fresh ? ' new' : ''}`) : `<div class="card${fresh ? ' new' : ''}">${pv(f)}${meta(f[0], f[1])}</div>`;
+const strip = (list, freshLast) => `<div class="scroller"><div class="strip" tabindex="0" aria-label="${list.length} files">${list.map((f, i) => card(f, freshLast && i === list.length - 1)).join('')}</div><button class="arrow prev" aria-label="Earlier files"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><button class="arrow next" aria-label="More files">${I.right}</button></div>`;
+
+const head = (live) => live
+  ? `<div class="head"><b>Archivist</b><span>Zip the invoices</span><span class="icons">${I.memory}${I.doc}</span><span class="chev">${I.right}</span></div>`
+  : `<div class="head"><b>Archivist</b><span>worked</span><span class="icons">${I.memory}${I.doc}${I.image}</span><span class="t">9.2s</span><span class="chev">${I.right}</span></div>`;
+const agent = (inner) => `<div class="turn"><div class="ahead"><span class="av"></span><b>Archivist</b><span class="mono">14:02</span></div><div class="body">${inner}</div></div>`;
+
+function draw() {
+  document.getElementById('ctx').innerHTML = `
+    <section class="col">
+      <h2>Made during the work</h2>
+      <p class="why">Under the trail’s line, folded or not. A file just saved comes into focus at the end of the strip.</p>
+      ${agent(`<div>${head()}${strip(all)}</div><p class="reply">Vendor B leads at £41k; INV-2207 looks billed twice, flagged in the sheet.</p>`)}
+    </section>
+    <section class="col">
+      <h2>Sent by a person</h2>
+      <p class="why">Inside the bubble, under the text. The bubble widens for the strip up to its usual max width; past that the strip scrolls inside it.</p>
+      <div class="mine"><div class="bubble">Can you check these against the Q3 budget?${strip([all[1], all[2]])}</div></div>
+    </section>
+    <section class="col">
+      <h2>Attached to a reply</h2>
+      <p class="why">Under the reply’s text, before its footer. Replaces today’s gallery plus a stack of file peeks. Five here, to show the arrows: hover the strip.</p>
+      ${agent(`<div><p class="reply">Here is the cleaned list, and the original archive.</p>${strip(all)}<div class="stats">claude-opus · 3.2k in · 412 out · 6.6s</div></div>`)}
+    </section>`;
+  document.getElementById('none').innerHTML = `<section class="col"><h2>U3. The name is the preview</h2><p class="why">A file the dialog can’t draw shows its full name, wrapped, where a picture would be. A click downloads it.</p>${agent(`<div>${head()}${strip(all)}</div>`)}</section>`;
+}
+draw();
+document.querySelectorAll('.scroller').forEach((sc) => {
+  const st = sc.querySelector('.strip');
+  const edges = () => { sc.classList.toggle('l', st.scrollLeft > 2); sc.classList.toggle('r', st.scrollLeft + st.clientWidth < st.scrollWidth - 2); };
+  st.addEventListener('scroll', edges); new ResizeObserver(edges).observe(st); edges();
+  const by = (d) => st.scrollBy({ left: d * st.clientWidth * 0.8 });
+  sc.querySelector('.prev').addEventListener('click', () => by(-1));
+  sc.querySelector('.next').addEventListener('click', () => by(1));
+});
+document.querySelectorAll('[data-theme]').forEach((b) => b.addEventListener('click', () => {
+  document.body.className = b.dataset.theme;
+  document.querySelectorAll('[data-theme]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+}));
+</script>
+</body>
+</html>

@@ -1,10 +1,11 @@
-import { Notice, TextLink } from '@vizier/design'
+import { AgentName, Notice, TextLink } from '@vizier/design'
 import type { NoticeProps } from '@vizier/design'
 
 type Props = {
     kind: string
     message: string
     agentName: string
+    agentId: string
     onRetry?: () => void
     configHref: string
     providersHref: string
@@ -18,9 +19,10 @@ export function unsentMessage({ reason, text }: { reason: string; text: string }
 }
 
 /** Each error kind as the Chat states sheet draws it: its tone, its words, its actions. */
-export function ErrorNotice({ kind, message, agentName, onRetry, configHref, providersHref, healthHref }: Props) {
+export function ErrorNotice({ kind, message, agentName, agentId, onRetry, configHref, providersHref, healthHref }: Props) {
     let tone: NoticeProps['tone'] = 'failed'
-    let title = `${agentName} couldn't answer`
+    const who = <AgentName agentId={agentId}>{agentName}</AgentName>
+    let title: React.ReactNode = <>{who} couldn&apos;t answer</>
     let actions: React.ReactNode = onRetry ? <TextLink onClick={onRetry}>Retry</TextLink> : undefined
 
     switch (kind) {
@@ -45,7 +47,7 @@ export function ErrorNotice({ kind, message, agentName, onRetry, configHref, pro
             )
             break
         case 'agent_unavailable':
-            title = `${agentName} is not running`
+            title = <>{who} is not running</>
             actions = (
                 <>
                     {onRetry && <TextLink onClick={onRetry}>Retry</TextLink>}
@@ -60,7 +62,7 @@ export function ErrorNotice({ kind, message, agentName, onRetry, configHref, pro
             title = 'A tool took too long'
             break
         case 'prompt_timeout':
-            title = `${agentName} took too long to answer`
+            title = <>{who} took too long to answer</>
             break
     }
 

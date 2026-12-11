@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: agent profile in creation and Config</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --panel:#fff; --surface:#f4f4f5; --raised:#ececef; --border:#e4e4e7; --border-strong:#d4d4d8;
+    --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--panel); color: var(--text); font-size: 14px; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  svg.g { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+
+  .bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; padding: 10px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: color-mix(in srgb, var(--panel) 92%, transparent); backdrop-filter: blur(8px); }
+  .bar h1 { font-size: 15px; margin: 0 14px 0 0; font-weight: 600; }
+  .bar .sep { width: 1px; height: 20px; background: var(--border); margin: 0 6px; }
+  .bar label { font-size: 11px; color: var(--faint); margin-right: 2px; }
+  .sw { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  .sw[aria-pressed=true] { background: var(--text); color: var(--panel); border-color: var(--text); }
+
+  main { max-width: 1120px; margin: 0 auto; padding: 8px 24px 90px; }
+  section { padding: 30px 0 8px; }
+  section + section { border-top: 1px solid var(--border); margin-top: 26px; }
+  h2 { font-size: 13px; font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  h2 .tag { font: 500 10.5px var(--mono); color: var(--faint); border: 1px solid var(--border); border-radius: 99px; padding: 0 7px; }
+  h2 .tag.rec { color: var(--text); border-color: var(--text); }
+  .why { margin: 0 0 18px; font-size: 12.5px; color: var(--muted); max-width: 76ch; }
+
+  /* The faces */
+  .face { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; line-height: 0; }
+  .face > svg { display: block; }
+
+  /* Config card, as in agent-config.tsx */
+  .card { border: 1px solid var(--border); border-radius: 14px; background: var(--panel); position: relative; }
+  .card > .title { padding: 14px 20px 0; font-weight: 600; font-size: 13px; }
+  .card > .body { padding: 14px 20px 20px; }
+  .idrow { display: flex; gap: 24px; }
+  .face-col { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 112px; flex: none; }
+  .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .field label { display: block; font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+  .input { height: 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); padding: 0 10px; display: flex; align-items: center; font-size: 13.5px; }
+  .input.locked { background: var(--surface); color: var(--muted); font-family: var(--mono); font-size: 12.5px; border-color: var(--border); }
+  .hint { font-size: 11px; color: var(--faint); text-align: center; min-height: 16px; }
+  .hint button { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: var(--muted); }
+  .hint button:hover { color: var(--text); }
+  .hint button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); background: var(--panel); border-radius: 8px; font-size: 12px; cursor: pointer; color: var(--soft); }
+  .btn:hover { background: var(--surface); color: var(--text); }
+  .btn.primary { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .btn[disabled] { opacity: .45; pointer-events: none; }
+  .btn:active svg.dice { transform: rotate(90deg); }
+  svg.dice { transition: transform .2s cubic-bezier(.16,1,.3,1); }
+
+  .profile { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
+  .grp > .lab { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; display: flex; gap: 6px; }
+  .grp > .lab b { font-weight: 600; color: var(--text); }
+  .tiles { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tile { all: unset; box-sizing: border-box; cursor: pointer; width: 62px; padding: 7px 0 6px; border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); }
+  .tile:hover { background: var(--surface); }
+  .tile[aria-checked=true] { border-color: var(--text); color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+  .tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .tile.pic .ph { width: 44px; height: 44px; border-radius: 10px; border: 1.5px dashed var(--border-strong); display: grid; place-items: center; color: var(--faint); }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .swatch { all: unset; box-sizing: border-box; cursor: pointer; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; position: relative; }
+  .swatch:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .swatch[aria-checked=true] { outline: 2px solid var(--text); outline-offset: 2px; }
+  .swatch svg.g { width: 14px; height: 14px; stroke-width: 2.5; }
+  .swatch.plain { background: var(--panel); border: 1px solid var(--border-strong); }
+  .dim { opacity: .4; pointer-events: none; }
+
+  /* In place */
+  .place { display: grid; grid-template-columns: 76px 280px 1fr; gap: 20px; align-items: start; }
+  .rail { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .rail .sel { padding: 3px; border-radius: 12px; box-shadow: 0 0 0 1.5px var(--text); display: inline-flex; }
+  .list { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .row + .row { border-top: 1px solid var(--border); }
+  .row.on { background: var(--surface); }
+  .row .n { font-weight: 600; font-size: 13px; }
+  .row .d { font-size: 11.5px; color: var(--faint); }
+  .row .live { margin-left: auto; width: 7px; height: 7px; border-radius: 99px; background: var(--live); }
+  .chat { display: flex; flex-direction: column; gap: 12px; max-width: 520px; }
+  .who { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .who b { font-weight: 600; } .who .mono { color: var(--faint); }
+  .user { align-self: flex-end; background: var(--surface); border-radius: 14px; padding: 8px 14px; }
+  .reply { margin: 6px 0 0 30px; }
+
+  .sizes { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; }
+  .sizes figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .sizes figcaption, .gridtab th, .gridtab td.k { font: 10.5px var(--mono); color: var(--faint); }
+  .gridtab { border-collapse: separate; border-spacing: 14px 10px; }
+  .gridtab th { font-weight: 500; text-align: center; }
+  .gridtab td { text-align: center; }
+  .gridtab td.k { text-align: right; }
+
+  .matrix { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mrow { border: 1px solid var(--bd); border-radius: 12px; padding: 10px 12px 8px; }
+  .mrow h3 { margin: 0 0 8px; font-size: 11.5px; font-weight: 500; color: var(--mt); display: flex; justify-content: space-between; }
+  .mfaces { display: flex; gap: 6px; }
+  .mfaces figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .mfaces figcaption { font: 9.5px var(--mono); color: var(--mt); }
+  .mfaces figcaption.bad { color: #d4412f; font-weight: 700; }
+
+  .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px 28px; }
+  .notes div { font-size: 12.5px; color: var(--muted); }
+  .notes b { display: block; color: var(--text); font-size: 12.5px; margin-bottom: 2px; }
+  .anim { animation: arrive .22s cubic-bezier(.16,1,.3,1); }
+  @keyframes arrive { from { opacity: 0; filter: blur(3px); } to { opacity: 1; filter: none; } }
+  @media (prefers-reduced-motion: reduce) { .anim { animation: none; } svg.dice { transition: none; } }
+  @media (max-width: 860px) { .profile, .place, .matrix { grid-template-columns: 1fr; } .idrow { flex-direction: column; } }
+
+  :root { --sidebar:#f7f7f8; --fail:#c4372b; --failbg:#fdf0ee; --failline:#e8b4ae; }
+  input.input { width: 100%; font: inherit; font-size: 13.5px; color: var(--text); }
+  input.input::placeholder { color: var(--faint); }
+  input.input:focus-visible { outline: none; border-color: var(--live); }
+  input.input.mono-in { font-family: var(--mono); font-size: 12.5px; }
+  .help { font-size: 11.5px; color: var(--faint); margin-top: 4px; }
+  .lab2 { font-size: 11.5px; color: var(--muted); margin-bottom: 8px; display: flex; gap: 6px; align-items: baseline; }
+  .lab2 b { font-weight: 600; color: var(--text); }
+  .stack { display: flex; flex-direction: column; gap: 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .applied { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--faint); transition: color .2s; }
+  .applied svg { opacity: 0; transition: opacity .2s; }
+  .applied.ok { color: var(--live); } .applied.ok svg { opacity: 1; }
+
+  /* the stage the dialog sits on */
+  .stage { background: color-mix(in srgb, var(--text) 38%, var(--panel)); border-radius: 16px; padding: 28px 20px; display: flex; justify-content: center; }
+  .dlg { max-height: min(92vh, 900px); width: 920px; max-width: 100%; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; box-shadow: 0 20px 48px -12px rgba(0,0,0,.55); display: flex; flex-direction: column; }
+  .dh { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--border); }
+  .dt { flex: 1; min-width: 0; } .dt h3 { margin: 0; font-size: 15px; font-weight: 600; } .dt p { margin: 0; font-size: 11.5px; color: var(--faint); }
+  .stepper { display: flex; align-items: center; gap: 10px; list-style: none; margin: 0; padding: 0; }
+  .stepper li { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--faint); white-space: nowrap; }
+  .stepper li + li::before { content: ''; width: 24px; height: 1px; background: var(--border-strong); margin-right: 2px; }
+  .stepper .n { width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center; font: 500 10.5px var(--mono); border: 1px solid var(--border-strong); }
+  .stepper .cur { color: var(--text); font-weight: 500; } .stepper .cur .n { background: var(--text); color: var(--panel); border-color: var(--text); }
+  .dbody { padding: 20px 24px; overflow-y: auto; min-height: 0; }
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 24px; align-items: start; min-height: 440px; }
+  .dmain { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .dlg .card { background: var(--surface); border-radius: 14px; }
+  .dlg .card > .body { padding: 0 24px 20px; }
+  .dlg .card > .title { padding: 20px 24px 14px; }
+  .ch { display: flex; align-items: flex-start; gap: 12px; padding: 20px 24px 14px; }
+  .ch .t { flex: 1; min-width: 0; } .ch h4 { margin: 0; font-size: 14.5px; font-weight: 600; } .ch p { margin: 2px 0 0; font-size: 11.5px; color: var(--faint); }
+  .ch .tr { display: flex; align-items: center; gap: 10px; flex: none; font-size: 11.5px; color: var(--faint); }
+  .ch .tr button.lnk, .hint button.lnk { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: var(--muted); }
+  .ch .tr button.lnk:hover { color: var(--text); }
+  .ch .tr button.lnk:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .fgrid { display: flex; flex-direction: column; gap: 16px; }
+  .narrow-face { display: none; }
+  .pv { border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; }
+  .eyebrow { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .pv .who2 { display: flex; align-items: center; gap: 14px; }
+  .pv .nm { font-size: 15px; font-weight: 600; line-height: 1.25; } .pv .id { font: 11px var(--mono); color: var(--faint); }
+  .kv { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+  .kv div { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+  .kv dt { color: var(--faint); } .kv dd { margin: 0; color: var(--text); text-align: right; }
+  .pv .note { margin: 0; font-size: 12px; color: var(--muted); }
+  .df { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--sidebar); }
+  .df .l { display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--faint); }
+  .btn.dest { color: var(--fail); border-color: var(--failline); }
+
+  /* the app around Config */
+  .app { display: grid; grid-template-columns: 64px minmax(0, 1fr); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; background: var(--panel); }
+  .nav { background: var(--sidebar); border-right: 1px solid var(--border); padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .nav .sel { padding: 3px; border-radius: 12px; box-shadow: 0 0 0 1.5px var(--text); display: inline-flex; }
+  .nav .plus { width: 42px; height: 42px; border-radius: 9px; border: 1.5px dashed var(--border-strong); display: grid; place-items: center; color: var(--faint); }
+  .page { min-width: 0; }
+  .phead { display: flex; align-items: center; gap: 12px; padding: 0 24px; height: 76px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .phead .pt { flex: 1; min-width: 160px; } .phead h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.2; } .phead .m { font-size: 12px; color: var(--faint); }
+  .phead .act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--faint); }
+  .unsaved { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); font-size: 12px; }
+  .unsaved i { width: 6px; height: 6px; border-radius: 99px; background: #d9930f; }
+  .pbody { padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 22px; }
+  .tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--border); }
+  .tabs span { padding-bottom: 10px; font-size: 13.5px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs .on { color: var(--text); font-weight: 500; border-color: var(--text); } .tabs .dz { color: var(--fail); }
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .app .card > .title { padding: 20px 24px 0; font-size: 14.5px; }
+  .app .card > .body { padding: 14px 24px 22px; }
+  .app .card.danger { border-color: var(--failline); } .app .card.danger .title { color: var(--fail); }
+  .app .card .desc { font-size: 11.5px; color: var(--faint); margin: 2px 0 0; font-weight: 400; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .muted-p { font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+  .person { display: flex; align-items: center; gap: 10px; font-size: 13px; } .person .av { width: 26px; height: 26px; border-radius: 99px; background: var(--raised); display: grid; place-items: center; font-size: 11px; color: var(--soft); }
+  .person em { margin-left: auto; font-style: normal; font-size: 11.5px; color: var(--faint); }
+
+  @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) {
+    .dgrid { grid-template-columns: 1fr; min-height: 0; } .pv { display: none; } .narrow-face { display: block; }
+    .stepper { display: none; } .dh { padding: 14px 16px; } .dbody { padding: 16px; } .stage { padding: 14px 8px; }
+    .app { grid-template-columns: 1fr; } .nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--border); padding: 10px 14px; overflow-x: auto; justify-content: flex-start; }
+    .phead { padding: 0 16px; } .pbody { padding: 18px 16px 24px; } .tabs { gap: 18px; overflow-x: auto; }
+    .three { grid-template-columns: 1fr; } .ch { flex-wrap: wrap; }
+  }
+
+  section.card, section.card + section.card { padding: 0; margin-top: 0; }
+  @media (max-width: 860px) { .ch { padding: 16px 16px 12px; } .ch .t { flex: 1 1 100%; } .dlg .card > .body { padding: 0 16px 16px; } .app .card > .title { padding: 16px 16px 0; } .app .card > .body { padding: 12px 16px 18px; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Agent profile · creation and Config</h1>
+  <label>Theme</label><span id="schemes"></span>
+  <button class="sw" id="mode" data-act="mode" aria-pressed="false">Light</button>
+  <span class="sep"></span>
+  <label>Dots</label>
+  <button class="sw" data-act="dots" id="dots" aria-pressed="false" title="Off: the theme's lightest, flipping to its darkest only when the lightest falls under 3:1. On: always the lightest.">Always light</button>
+  <button class="sw" data-act="live" id="live" aria-pressed="false">Show live</button>
+</div>
+
+<svg style="display:none">
+  <symbol id="dice" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="3"/><path d="M16 8h.01M8 8h.01M8 16h.01M16 16h.01M12 12h.01"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol><symbol id="chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol><symbol id="save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/></symbol><symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol><symbol id="image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+</svg>
+
+<main id="app"></main>
+
+<script>(()=>{var O=0,x=()=>":r"+(O++).toString(36)+":",z=Symbol("fragment"),I=i=>i==="className"?"class":/^(stop|stroke|fill|flood|clip|color|mask|font|text)[A-Z]/.test(i)?i.replace(/[A-Z]/g,r=>"-"+r.toLowerCase()):i,C=i=>String(i).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");function F(i){if(i==null||i===!1||i===!0)return"";if(Array.isArray(i))return i.map(F).join("");if(typeof i!="object")return C(i);let{type:r,props:l}=i;if(typeof r=="function")return F(r(l));let{children:n,style:a,...h}=l||{};if(r===z)return F(n);let t="";for(let[s,p]of Object.entries(h))p==null||p===!1||(t+=` ${I(s)}="${C(p)}"`);return a&&(t+=` style="${Object.entries(a).map(([s,p])=>s.replace(/[A-Z]/g,$=>"-"+$.toLowerCase())+":"+p).join(";")}"`),`<${r}${t}>${F(n)}</${r}>`}var e=(i,r)=>({type:i,props:r}),d=e,k=(i,r,...l)=>({type:i,props:{...r,children:l}}),M={useId:x,Fragment:z,createElement:k};var v=i=>{let r=0;for(let l=0;l<i.length;l++){let n=i.charCodeAt(l);r=(r<<5)-r+n,r=r&r}return Math.abs(r)},b=(i,r)=>Math.floor(i/Math.pow(10,r)%10),S=(i,r)=>!(b(i,r)%2),g=(i,r,l)=>{let n=i%r;return l&&b(i,l)%2===0?-n:n},m=(i,r,l)=>r[i%l],Y=i=>{i.slice(0,1)==="#"&&(i=i.slice(1));let r=parseInt(i.substr(0,2),16),l=parseInt(i.substr(2,2),16),n=parseInt(i.substr(4,2),16);return(r*299+l*587+n*114)/1e3>=128?"#000000":"#FFFFFF"},q=4,o=80;function L(i,r){let l=v(i),n=r&&r.length;return Array.from({length:q},(a,h)=>({color:m(l+h,r,n),translateX:g(l*(h+1),o/2-(h+17),1),translateY:g(l*(h+1),o/2-(h+17),2),rotate:g(l*(h+1),360),isSquare:S(l,2)}))}var U=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=L(i,r),s=x();return d("svg",{viewBox:"0 0 "+o+" "+o,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:o,height:o,children:e("rect",{width:o,height:o,rx:n?void 0:o*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:o,height:o,fill:t[0].color}),e("rect",{x:(o-60)/2,y:(o-20)/2,width:o,height:t[1].isSquare?o:o/8,fill:t[1].color,transform:"translate("+t[1].translateX+" "+t[1].translateY+") rotate("+t[1].rotate+" "+o/2+" "+o/2+")"}),e("circle",{cx:o/2,cy:o/2,fill:t[2].color,r:o/5,transform:"translate("+t[2].translateX+" "+t[2].translateY+")"}),e("line",{x1:0,y1:o/2,x2:o,y2:o/2,strokeWidth:2,stroke:t[3].color,transform:"translate("+t[3].translateX+" "+t[3].translateY+") rotate("+t[3].rotate+" "+o/2+" "+o/2+")"})]})]})},u=90,j=5;function T(i,r){let l=v(i),n=r&&r.length,a=Array.from({length:j},(t,s)=>m(l+s,r,n)),h=[];return h[0]=a[0],h[1]=a[1],h[2]=a[1],h[3]=a[2],h[4]=a[2],h[5]=a[3],h[6]=a[3],h[7]=a[0],h[8]=a[4],h}var H=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=T(i,r),s=M.useId();return d("svg",{viewBox:"0 0 "+u+" "+u,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:u,height:u,children:e("rect",{width:u,height:u,rx:n?void 0:u*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("path",{d:"M0 0h90v45H0z",fill:t[0]}),e("path",{d:"M0 45h90v45H0z",fill:t[1]}),e("path",{d:"M83 45a38 38 0 00-76 0h76z",fill:t[2]}),e("path",{d:"M83 45a38 38 0 01-76 0h76z",fill:t[3]}),e("path",{d:"M77 45a32 32 0 10-64 0h64z",fill:t[4]}),e("path",{d:"M77 45a32 32 0 11-64 0h64z",fill:t[5]}),e("path",{d:"M71 45a26 26 0 00-52 0h52z",fill:t[6]}),e("path",{d:"M71 45a26 26 0 01-52 0h52z",fill:t[7]}),e("circle",{cx:45,cy:45,r:23,fill:t[8]})]})]})},R=64,y=80;function G(i,r){let l=v(i),n=r&&r.length;return Array.from({length:R},(a,h)=>m(l%(h+1),r,n))}var D=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=G(i,r),s=x();return d("svg",{viewBox:"0 0 "+y+" "+y,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,"mask-type":"alpha",maskUnits:"userSpaceOnUse",x:0,y:0,width:y,height:y,children:e("rect",{width:y,height:y,rx:n?void 0:y*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:10,height:10,fill:t[0]}),e("rect",{x:20,width:10,height:10,fill:t[1]}),e("rect",{x:40,width:10,height:10,fill:t[2]}),e("rect",{x:60,width:10,height:10,fill:t[3]}),e("rect",{x:10,width:10,height:10,fill:t[4]}),e("rect",{x:30,width:10,height:10,fill:t[5]}),e("rect",{x:50,width:10,height:10,fill:t[6]}),e("rect",{x:70,width:10,height:10,fill:t[7]}),e("rect",{y:10,width:10,height:10,fill:t[8]}),e("rect",{y:20,width:10,height:10,fill:t[9]}),e("rect",{y:30,width:10,height:10,fill:t[10]}),e("rect",{y:40,width:10,height:10,fill:t[11]}),e("rect",{y:50,width:10,height:10,fill:t[12]}),e("rect",{y:60,width:10,height:10,fill:t[13]}),e("rect",{y:70,width:10,height:10,fill:t[14]}),e("rect",{x:20,y:10,width:10,height:10,fill:t[15]}),e("rect",{x:20,y:20,width:10,height:10,fill:t[16]}),e("rect",{x:20,y:30,width:10,height:10,fill:t[17]}),e("rect",{x:20,y:40,width:10,height:10,fill:t[18]}),e("rect",{x:20,y:50,width:10,height:10,fill:t[19]}),e("rect",{x:20,y:60,width:10,height:10,fill:t[20]}),e("rect",{x:20,y:70,width:10,height:10,fill:t[21]}),e("rect",{x:40,y:10,width:10,height:10,fill:t[22]}),e("rect",{x:40,y:20,width:10,height:10,fill:t[23]}),e("rect",{x:40,y:30,width:10,height:10,fill:t[24]}),e("rect",{x:40,y:40,width:10,height:10,fill:t[25]}),e("rect",{x:40,y:50,width:10,height:10,fill:t[26]}),e("rect",{x:40,y:60,width:10,height:10,fill:t[27]}),e("rect",{x:40,y:70,width:10,height:10,fill:t[28]}),e("rect",{x:60,y:10,width:10,height:10,fill:t[29]}),e("rect",{x:60,y:20,width:10,height:10,fill:t[30]}),e("rect",{x:60,y:30,width:10,height:10,fill:t[31]}),e("rect",{x:60,y:40,width:10,height:10,fill:t[32]}),e("rect",{x:60,y:50,width:10,height:10,fill:t[33]}),e("rect",{x:60,y:60,width:10,height:10,fill:t[34]}),e("rect",{x:60,y:70,width:10,height:10,fill:t[35]}),e("rect",{x:10,y:10,width:10,height:10,fill:t[36]}),e("rect",{x:10,y:20,width:10,height:10,fill:t[37]}),e("rect",{x:10,y:30,width:10,height:10,fill:t[38]}),e("rect",{x:10,y:40,width:10,height:10,fill:t[39]}),e("rect",{x:10,y:50,width:10,height:10,fill:t[40]}),e("rect",{x:10,y:60,width:10,height:10,fill:t[41]}),e("rect",{x:10,y:70,width:10,height:10,fill:t[42]}),e("rect",{x:30,y:10,width:10,height:10,fill:t[43]}),e("rect",{x:30,y:20,width:10,height:10,fill:t[44]}),e("rect",{x:30,y:30,width:10,height:10,fill:t[45]}),e("rect",{x:30,y:40,width:10,height:10,fill:t[46]}),e("rect",{x:30,y:50,width:10,height:10,fill:t[47]}),e("rect",{x:30,y:60,width:10,height:10,fill:t[48]}),e("rect",{x:30,y:70,width:10,height:10,fill:t[49]}),e("rect",{x:50,y:10,width:10,height:10,fill:t[50]}),e("rect",{x:50,y:20,width:10,height:10,fill:t[51]}),e("rect",{x:50,y:30,width:10,height:10,fill:t[52]}),e("rect",{x:50,y:40,width:10,height:10,fill:t[53]}),e("rect",{x:50,y:50,width:10,height:10,fill:t[54]}),e("rect",{x:50,y:60,width:10,height:10,fill:t[55]}),e("rect",{x:50,y:70,width:10,height:10,fill:t[56]}),e("rect",{x:70,y:10,width:10,height:10,fill:t[57]}),e("rect",{x:70,y:20,width:10,height:10,fill:t[58]}),e("rect",{x:70,y:30,width:10,height:10,fill:t[59]}),e("rect",{x:70,y:40,width:10,height:10,fill:t[60]}),e("rect",{x:70,y:50,width:10,height:10,fill:t[61]}),e("rect",{x:70,y:60,width:10,height:10,fill:t[62]}),e("rect",{x:70,y:70,width:10,height:10,fill:t[63]})]})]})},c=36;function E(i,r){let l=v(i),n=r&&r.length,a=m(l,r,n),h=g(l,10,1),t=h<5?h+c/9:h,s=g(l,10,2),p=s<5?s+c/9:s;return{wrapperColor:a,faceColor:Y(a),backgroundColor:m(l+13,r,n),wrapperTranslateX:t,wrapperTranslateY:p,wrapperRotate:g(l,360),wrapperScale:1+g(l,c/12)/10,isMouthOpen:S(l,2),isCircle:S(l,1),eyeSpread:g(l,5),mouthSpread:g(l,3),faceRotate:g(l,10,3),faceTranslateX:t>c/6?t/2:g(l,8,1),faceTranslateY:p>c/6?p/2:g(l,7,2)}}var A=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=E(i,r),s=x();return d("svg",{viewBox:"0 0 "+c+" "+c,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:c,height:c,children:e("rect",{width:c,height:c,rx:n?void 0:c*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:c,height:c,fill:t.backgroundColor}),e("rect",{x:"0",y:"0",width:c,height:c,transform:"translate("+t.wrapperTranslateX+" "+t.wrapperTranslateY+") rotate("+t.wrapperRotate+" "+c/2+" "+c/2+") scale("+t.wrapperScale+")",fill:t.wrapperColor,rx:t.isCircle?c:c/6}),d("g",{transform:"translate("+t.faceTranslateX+" "+t.faceTranslateY+") rotate("+t.faceRotate+" "+c/2+" "+c/2+")",children:[t.isMouthOpen?e("path",{d:"M15 "+(19+t.mouthSpread)+"c2 1 4 1 6 0",stroke:t.faceColor,fill:"none",strokeLinecap:"round"}):e("path",{d:"M13,"+(19+t.mouthSpread)+" a1,0.75 0 0,0 10,0",fill:t.faceColor}),e("rect",{x:14-t.eyeSpread,y:14,width:1.5,height:2,rx:1,stroke:"none",fill:t.faceColor}),e("rect",{x:20+t.eyeSpread,y:14,width:1.5,height:2,rx:1,stroke:"none",fill:t.faceColor})]})]})]})},Z=4,w=80;function N(i,r){let l=v(i),n=r&&r.length;return Array.from({length:Z},(a,h)=>m(l+h,r,n))}var P=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=N(i,r),s=i.replace(/\s/g,""),p=x();return d("svg",{viewBox:"0 0 "+w+" "+w,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:p,maskUnits:"userSpaceOnUse",x:0,y:0,width:w,height:w,children:e("rect",{width:w,height:w,rx:n?void 0:w*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${p})`,children:[e("path",{fill:"url(#gradient_paint0_linear_"+s+")",d:"M0 0h80v40H0z"}),e("path",{fill:"url(#gradient_paint1_linear_"+s+")",d:"M0 40h80v40H0z"})]}),d("defs",{children:[d("linearGradient",{id:"gradient_paint0_linear_"+s,x1:w/2,y1:0,x2:w/2,y2:w/2,gradientUnits:"userSpaceOnUse",children:[e("stop",{stopColor:t[0]}),e("stop",{offset:1,stopColor:t[1]})]}),d("linearGradient",{id:"gradient_paint1_linear_"+s,x1:w/2,y1:w/2,x2:w/2,y2:w,gradientUnits:"userSpaceOnUse",children:[e("stop",{stopColor:t[2]}),e("stop",{offset:1,stopColor:t[3]})]})]})]})},W=3,f=80;function J(i,r){let l=v(i),n=r&&r.length;return Array.from({length:W},(a,h)=>({color:m(l+h,r,n),translateX:g(l*(h+1),f/10,1),translateY:g(l*(h+1),f/10,2),scale:1.2+g(l*(h+1),f/20)/10,rotate:g(l*(h+1),360,1)}))}var B=({name:i,colors:r,title:l,square:n,size:a,...h})=>{let t=J(i,r),s=x();return d("svg",{viewBox:"0 0 "+f+" "+f,fill:"none",role:"img",xmlns:"http://www.w3.org/2000/svg",width:a,height:a,...h,children:[l&&e("title",{children:i}),e("mask",{id:s,maskUnits:"userSpaceOnUse",x:0,y:0,width:f,height:f,children:e("rect",{width:f,height:f,rx:n?void 0:f*2,fill:"#FFFFFF"})}),d("g",{mask:`url(#${s})`,children:[e("rect",{width:f,height:f,fill:t[0].color}),e("path",{filter:`url(#filter_${s})`,d:"M32.414 59.35L50.376 70.5H72.5v-71H33.728L26.5 13.381l19.057 27.08L32.414 59.35z",fill:t[1].color,transform:"translate("+t[1].translateX+" "+t[1].translateY+") rotate("+t[1].rotate+" "+f/2+" "+f/2+") scale("+t[2].scale+")"}),e("path",{filter:`url(#filter_${s})`,style:{mixBlendMode:"overlay"},d:"M22.216 24L0 46.75l14.108 38.129L78 86l-3.081-59.276-22.378 4.005 12.972 20.186-23.35 27.395L22.215 24z",fill:t[2].color,transform:"translate("+t[2].translateX+" "+t[2].translateY+") rotate("+t[2].rotate+" "+f/2+" "+f/2+") scale("+t[2].scale+")"})]}),e("defs",{children:d("filter",{id:`filter_${s}`,filterUnits:"userSpaceOnUse",colorInterpolationFilters:"sRGB",children:[e("feFlood",{floodOpacity:0,result:"BackgroundImageFix"}),e("feBlend",{in:"SourceGraphic",in2:"BackgroundImageFix",result:"shape"}),e("feGaussianBlur",{stdDeviation:7,result:"effect1_foregroundBlur"})]})})]})},K={pixel:D,bauhaus:U,ring:H,beam:A,sunset:P,marble:B,geometric:A,abstract:U},_=({variant:i="marble",colors:r=["#92A1C6","#146A7C","#F0AB3D","#C271B4","#C20D90"],name:l="Clara Barton",title:n=!1,size:a="40px",square:h=!1,...t})=>{let s=K[i]||B;return e(s,{colors:r,name:l,title:n,size:a,square:h,...t})};var Q=0;window.boringSvg=(i,r,l,n,a)=>{let h=F(k(_,{variant:i,name:r,colors:l,size:n,square:a,title:!1})),t="-"+Q++;for(let s of[...h.matchAll(/ id="([^"]+)"/g)])h=h.replaceAll(s[1],s[1]+t);return h};})();
+</script>
+<script>
+const $ = s => document.querySelector(s);
+
+/* ── color helpers ───────────────────────────────────────────── */
+const hex2rgb = h => { h = h.replace('#',''); const n = parseInt(h, 16); return [n>>16&255, n>>8&255, n&255]; };
+const rgb2hex = a => '#' + a.map(v => Math.round(v).toString(16).padStart(2,'0')).join('');
+const mix = (a, b, t) => { const A = hex2rgb(a), B = hex2rgb(b); return rgb2hex(A.map((v,i) => v + (B[i]-v)*t)); };
+const lum = h => { const [r,g,b] = hex2rgb(h).map(v => { v/=255; return v<=.03928 ? v/12.92 : ((v+.055)/1.055)**2.4; }); return .2126*r + .7152*g + .0722*b; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+
+/* ── the sigil rule, as in design/src/brand/Sigil/sigilCells.ts ─ */
+function fnv1a(t){ let h = 0x811c9dc5; for (const b of new TextEncoder().encode(t)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; } return h; }
+function cells(id){ let seed = id; for(;;){ const bits = fnv1a(seed), out = [];
+  for (let r=0;r<8;r++){ const l=[0,1,2,3].map(c => ((bits>>>(r*4+c))&1)===1); out.push(l[0],l[1],l[2],l[3],l[3],l[2],l[1],l[0]); }
+  const n = out.filter(Boolean).length; if (n>=14 && n<=44) return out; seed += '#'; } }
+function signalCell(cs){ let best=-1, bs=-Infinity; cs.forEach((lit,i)=>{ if(!lit) return; const s=(i%8)-Math.floor(i/8); if(s>bs){best=i;bs=s;} }); return best; }
+
+/* ── themes: eight accent slots each (base16 08–0F), as proposed ── */
+const SLOTS = ['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta'];
+const VIZ = ['#d03f3f','#d96a1a','#b98a00','#2a8f5a','#1b8fa3','#3366cc','#7050cc','#c43d8c'];
+const SCHEMES = {
+  vizier:    { name:'Vizier',     light:{ground:'#ffffff',ink:'#111114',hues:VIZ}, dark:{ground:'#0b0b0c',ink:'#ededef',hues:VIZ} },
+  catppuccin:{ name:'Catppuccin', light:{ground:'#eff1f5',ink:'#4c4f69',hues:['#d20f39','#fe640b','#df8e1d','#40a02b','#179299','#1e66f5','#8839ef','#ea76cb']},
+                                  dark: {ground:'#1e1e2e',ink:'#cdd6f4',hues:['#f38ba8','#fab387','#f9e2af','#a6e3a1','#94e2d5','#89b4fa','#cba6f7','#f5c2e7']} },
+  gruvbox:   { name:'Gruvbox',    light:{ground:'#fbf1c7',ink:'#3c3836',hues:['#cc241d','#d65d0e','#d79921','#98971a','#689d6a','#458588','#b16286','#8f3f71']},
+                                  dark: {ground:'#282828',ink:'#ebdbb2',hues:['#fb4934','#fe8019','#fabd2f','#b8bb26','#8ec07c','#83a598','#b16286','#d3869b']} },
+  solarized: { name:'Solarized',  light:{ground:'#fdf6e3',ink:'#586e75',hues:['#dc322f','#cb4b16','#b58900','#859900','#2aa198','#268bd2','#6c71c4','#d33682']},
+                                  dark: {ground:'#002b36',ink:'#93a1a1',hues:['#dc322f','#cb4b16','#b58900','#859900','#2aa198','#268bd2','#6c71c4','#d33682']} },
+};
+const STYLES = [['sigil','Sigil'],['beam','Beam'],['bauhaus','Bauhaus'],['ring','Ring'],['pixel','Pixel']];
+const SZ = { xs:[14,10,4], sm:[22,16,6], md:[34,25,7.5], tile:[44,32,10], rail:[42,31,9], lg:[64,47,14], xl:[86,63,19] };
+const PIC = 'radial-gradient(circle at 30% 28%, #ffe2a8 0 14%, transparent 15%), linear-gradient(160deg,#6aa7d8 0 55%,#3d7a5a 55% 100%)';
+
+const S = { scheme:'vizier', dark:false, dotsLight:false, live:false,
+            style:'sigil', color:5, seed:null, id:'nancy', picture:false };
+
+const th = (s = S.scheme, dark = S.dark) => { const m = SCHEMES[s][dark?'dark':'light']; return { ...m, L: dark ? m.ink : m.ground, D: dark ? m.ground : m.ink }; };
+const dotsFor = (bg, t) => (S.dotsLight || contrast(t.L, bg) >= 3) ? t.L : (contrast(t.L,bg) >= contrast(t.D,bg) ? t.L : t.D);
+
+function applyTheme(){
+  const t = th(), r = document.documentElement.style, set = (k,v) => r.setProperty(k,v);
+  set('--panel', t.ground); set('--text', t.ink);
+  set('--surface', mix(t.ground,t.ink,.05)); set('--raised', mix(t.ground,t.ink,.10));
+  set('--border', mix(t.ground,t.ink,.14)); set('--border-strong', mix(t.ground,t.ink,.24));
+  set('--soft', mix(t.ink,t.ground,.18)); set('--muted', mix(t.ink,t.ground,.36)); set('--faint', mix(t.ink,t.ground,.50));
+  set('--live', S.dark ? '#10b981' : '#059669'); r.colorScheme = S.dark ? 'dark' : 'light';
+}
+
+/* ── a face: the one function every size and place uses ───────── */
+function palette(cfg, t){
+  if (cfg.color < 0) return [t.ink, mix(t.ink,t.ground,.35), mix(t.ink,t.ground,.6), mix(t.ink,t.ground,.82), mix(t.ink,t.ground,.92)];
+  const c = t.hues[cfg.color];
+  return [c, mix(c,t.L,.45), mix(c,t.D,.4), mix(c,t.L,.75), t.L];
+}
+function face(cfg, size, o = {}){
+  const [box, grid, rad] = SZ[size], t = o.t || th(), plain = cfg.color < 0;
+  const frame = `width:${box}px;height:${box}px;border-radius:${rad}px;`;
+  const edge = plain ? 'border:1px solid var(--border-strong);' : 'box-shadow:inset 0 0 0 1px rgba(0,0,0,.10);';
+  const seed = cfg.seed ?? cfg.id;
+  if (cfg.picture) return `<span class="face ${o.cls||''}" style="${frame}background:${PIC};border:1px solid var(--border-strong)"></span>`;
+  if (cfg.style !== 'sigil')
+    return `<span class="face ${o.cls||''}" style="${frame}${edge}">${boringSvg(cfg.style, seed, palette(cfg,t), box, true)}</span>`;
+  const bg = plain ? t.ground : t.hues[cfg.color], dot = plain ? t.ink : dotsFor(bg, t);
+  const cs = cells(seed), sg = o.live ? signalCell(cs) : -1;
+  const dots = cs.map((lit,i) => !lit ? '' :
+    `<circle cx="${(i%8)*2+1}" cy="${Math.floor(i/8)*2+1}" r="${i===sg?.8:.7}" fill="${i===sg?'#10b981':dot}"${i===sg&&!plain?` stroke="${dot}" stroke-width=".28"`:''}/>`).join('');
+  return `<span class="face ${o.cls||''}" style="${frame}background:${bg};${edge}"><svg viewBox="0 0 16 16" width="${grid}" height="${grid}">${dots}</svg></span>`;
+}
+const cur = () => ({ style:S.style, color:S.color, seed:S.seed, id:S.id, picture:S.picture });
+const icon = (n, c='') => `<svg class="g ${c}"><use href="#${n}"/></svg>`;
+
+/* ── state: two profiles, because the dialog and the Config page are two different agents ── */
+const slug = n => n.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const P = {
+  cfg: { style:'sigil', color:5, seed:null, id:'nancy', picture:false },
+  dlg: { style:'sigil', color:3, seed:null, id:'ledger', picture:false },
+};
+const C = { name:'Nancy', desc:'Keeps the wardrobe notes and drafts the weekly fits.', saved:{ name:'Nancy', desc:'Keeps the wardrobe notes and drafts the weekly fits.' }, flash:false };
+const D = { name:'Ledger', id:'ledger', idEdited:false, desc:'Books and receipts.' };
+let flashTimer;
+
+/* ── the picker pieces: the same four for the dialog and for Config ── */
+function tiles(key){
+  const p = P[key], base = { ...p, picture:false };
+  return `<div class="tiles" role="radiogroup" aria-label="Style">` +
+    STYLES.map(([k,n]) => `<button class="tile" role="radio" aria-checked="${!p.picture && p.style===k}" data-act="style" data-p="${key}" data-v="${k}" data-k="${key}-style-${k}">${face({ ...base, style:k }, 'tile')}${n}</button>`).join('') +
+    `<button class="tile pic" role="radio" aria-checked="${p.picture}" data-act="picture" data-p="${key}" data-k="${key}-picture"><span class="ph">${icon('image')}</span>Picture</button></div>`;
+}
+function swatches(key){
+  const p = P[key], t = th();
+  const plain = `<button class="swatch plain" role="radio" aria-checked="${p.color<0}" aria-label="Plain" title="Plain" data-act="color" data-p="${key}" data-v="-1" data-k="${key}-color--1"><svg viewBox="0 0 16 16" width="16" height="16">${[[4,4],[12,4],[4,12],[12,12],[8,8]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="${t.ink}"/>`).join('')}</svg></button>`;
+  return `<div class="swatches" role="radiogroup" aria-label="Color">${plain}` +
+    t.hues.map((h,i) => `<button class="swatch" role="radio" aria-checked="${p.color===i}" aria-label="${SLOTS[i]}" title="${SLOTS[i]}" data-act="color" data-p="${key}" data-v="${i}" data-k="${key}-color-${i}" style="background:${h}">${p.color===i ? `<svg class="g" style="color:${dotsFor(h,t)}"><use href="#check"/></svg>` : ''}</button>`).join('') + `</div>`;
+}
+const colorName = key => P[key].color < 0 ? 'Plain' : SLOTS[P[key].color];
+const hint = key => P[key].picture ? '' : (P[key].seed ? `Rerolled · <button class="lnk" data-act="reset" data-p="${key}" data-k="${key}-reset">use agent ID</button>` : 'From the agent ID');
+const reroll = key => `<button class="btn" data-act="reroll" data-p="${key}" data-k="${key}-reroll" ${P[key].picture ? 'disabled' : ''}>${icon('dice','dice')}Reroll</button>`;
+const styleGroup = key => `<div class="grp"><div class="lab2"><b>Style</b></div>${tiles(key)}</div>`;
+const colorGroup = key => `<div class="grp ${P[key].picture ? 'dim' : ''}"><div class="lab2"><b>Color</b>${colorName(key)}</div>${swatches(key)}</div>`;
+
+/* ── 1 · New agent, Identity step ── */
+function dialog(){
+  const p = P.dlg, id = D.id || 'new-agent', name = D.name || 'Untitled';
+  const steps = ['Identity','Models','Addons','Prompt','Review'].map((s,i) => `<li class="${i===0?'cur':''}" ${i===0?'aria-current="step"':''}><span class="n">${i+1}</span>${s}</li>`).join('');
+  return `<div class="stage"><div class="dlg" role="dialog" aria-label="New agent">
+  <header class="dh"><div class="dt"><h3>New agent</h3><p>Step 1 of 5</p></div><ol class="stepper" aria-label="New agent steps">${steps}</ol><button class="ib" aria-label="Close">${icon('x')}</button></header>
+  <div class="dbody"><div class="dgrid">
+    <div class="dmain">
+      <section class="card"><div class="ch"><div class="t"><h4>Identity</h4><p>What people call it, and the id its links are built from.</p></div></div>
+        <div class="body"><div class="fgrid">
+          <div class="two"><div class="field"><label for="dn">Name</label><input class="input" id="dn" data-f="dname" data-k="dname" value="${D.name}" autocomplete="off"><div class="help">What people call it.</div></div>
+          <div class="field"><label for="di">Agent ID</label><input class="input mono-in" id="di" data-f="did" data-k="did" value="${D.id}" autocomplete="off" spellcheck="false"><div class="help">Can’t change after creation.</div></div></div>
+          <div class="field"><label for="dd">Description</label><input class="input" id="dd" data-f="ddesc" data-k="ddesc" value="${D.desc}" autocomplete="off"><div class="help">Optional. Shown on Home and in the agent picker.</div></div>
+        </div></div></section>
+      <section class="card"><div class="ch"><div class="t"><h4>Profile</h4><p>Its face in the rail and in chat.</p></div><div class="tr"><span class="hint" style="min-height:0">${hint('dlg')}</span>${reroll('dlg')}</div></div>
+        <div class="body"><div class="fgrid" style="gap:18px">
+          <div class="narrow-face">${face(p,'lg')}</div>
+          ${styleGroup('dlg')}${colorGroup('dlg')}
+        </div></div></section>
+    </div>
+    <aside class="pv" aria-label="Preview"><div class="eyebrow">Preview</div>
+      <div class="who2">${face(p,'lg',{cls:'anim'})}<div style="min-width:0"><div class="nm">${name}</div><div class="id">${id}${D.desc ? ' · ' + D.desc : ''}</div></div></div>
+      <dl class="kv"><div><dt>Model</dt><dd>not chosen yet</dd></div><div><dt>Voice</dt><dd>off</dd></div><div><dt>Pictures</dt><dd>off</dd></div><div><dt>Addons</dt><dd>none yet</dd></div><div><dt>Dreams</dt><dd>off</dd></div></dl>
+      <p class="note">The pattern follows the agent ID until you reroll. You can change the whole profile later in Config, and nothing restarts.</p>
+    </aside>
+  </div></div>
+  <footer class="df"><div class="l"><button class="btn">Cancel</button><span>Nothing is saved until you create it.</span></div><button class="btn primary">Continue ${icon('chev')}</button></footer>
+  </div></div>`;
+}
+
+/* ── 2 · Config tab ── */
+const DEMO = [
+  { id:'shen', seed:null, style:'sigil', color:7, picture:false },
+  { id:'scout', seed:null, style:'sigil', color:-1, picture:false },
+  { id:'atlas', seed:null, style:'bauhaus', color:1, picture:false },
+];
+function configPage(){
+  const p = P.cfg, dirty = C.name !== C.saved.name || C.desc !== C.saved.desc;
+  return `<div class="app">
+  <nav class="nav" aria-label="Agents"><span class="sel">${face(p,'rail',{live:S.live})}</span>${DEMO.map(d => face(d,'rail')).join('')}<span class="plus">${icon('plus')}</span></nav>
+  <div class="page">
+    <div class="phead"><div class="pt"><h3>Config</h3><div class="m">${C.name} · @nancy</div></div>
+      <div class="act"><span>Saving rebuilds ${C.name} and stops its running turns.</span>${dirty ? `<span class="unsaved"><i></i>Unsaved changes</span><button class="btn" data-act="discard" data-k="discard">Discard</button>` : ''}<button class="btn primary" data-act="save" data-k="save" ${dirty ? '' : 'disabled'}>${icon('save')}Save changes</button></div></div>
+    <div class="pbody">
+      <div class="tabs" role="tablist"><span class="on" role="tab" aria-selected="true">Config</span><span role="tab">Models</span><span role="tab">Prompt</span><span role="tab">Sharing</span><span class="dz" role="tab">Danger zone</span></div>
+      <div class="layout">
+        <div class="col">
+          <section class="card"><div class="title">Identity</div><div class="body">
+            <div class="idrow">
+              <div class="face-col">${face(p,'xl',{live:S.live,cls:'anim'})}${reroll('cfg')}<div class="hint">${hint('cfg')}</div></div>
+              <div class="fields">
+                <div class="two"><div class="field"><label for="cn">Name</label><input class="input" id="cn" data-f="cname" data-k="cname" value="${C.name}" autocomplete="off"></div><div class="field"><label>Agent ID</label><div class="input locked">nancy</div></div></div>
+                <div class="field"><label for="cd">Description</label><input class="input" id="cd" data-f="cdesc" data-k="cdesc" value="${C.desc}" autocomplete="off"></div>
+              </div>
+            </div>
+            <div class="stack">${styleGroup('cfg')}${colorGroup('cfg')}
+              <div class="applied ${C.flash ? 'ok' : ''}" role="status">${icon('check')}${C.flash ? 'Applied everywhere' : 'Style, color and reroll apply at once. Nothing restarts.'}</div></div>
+          </div></section>
+          <section class="card"><div class="title">Behaviour</div><div class="body"><div class="fgrid" style="gap:14px">
+            <div class="three"><div class="field"><label>Prompt timeout</label><div class="input"></div></div><div class="field"><label>Tool timeout</label><div class="input"></div></div><div class="field"><label>Checkpoint threshold</label><div class="input"></div></div></div>
+            <div class="field"><label>Silent read chance</label><div class="input" style="max-width:200px"></div></div></div></div></section>
+        </div>
+        <div class="col">
+          <section class="card"><div class="title">Sharing<p class="desc">People who can use ${C.name}, and how much of it.</p></div><div class="body"><div class="person"><span class="av">You</span>Owner<em>full access</em></div></div></section>
+          <section class="card danger"><div class="title">Danger zone</div><div class="body"><p class="muted-p">Delete ${C.name} with its memory, tasks, sessions and integrations. This can’t be undone.</p><button class="btn dest">${icon('trash')}Delete agent</button></div></section>
+        </div>
+      </div>
+    </div>
+  </div></div>`;
+}
+
+const NOTES = [
+ ['A new agent starts with a random color','Sigil style, a color picked at random, so a fresh rail is not a row of identical Plain faces. Plain is one click away. Say if you would rather it start Plain.'],
+ ['In Config, the profile applies at once and never touches Save','Saving the form rebuilds the agent and stops its running turns; a color change should not. So the profile has its own write, the header’s “Unsaved changes” ignores it, and the rail changes as you click. Try it: type in Description, then pick a color. (This corrects my earlier note, which tied it to Save.)'],
+ ['In the dialog, the profile rides on Create agent','Nothing is saved until then, as today. The Preview card shows the face live, and while the Agent ID is still being typed the sigil follows it, until you reroll.'],
+ ['Reroll sits where the face is','Under the face in Config, in the Profile card’s header in the dialog (its face is in the Preview card). On small screens the Preview card is hidden today, so the Profile card shows its own face there.'],
+ ['Review step gets one more row','“Profile” with the color and style, for example “Green sigil”, between Agent ID and Model.'],
+ ['Picture','Still opens the crop dialog. It should work in the dialog too, since the upload takes no agent; the picture is kept until Create.'],
+];
+
+function render(){
+  const a = document.activeElement, k = a?.dataset?.k, ss = a?.selectionStart, se = a?.selectionEnd;
+  applyTheme();
+  const t = th(), rs = document.documentElement.style;
+  rs.setProperty('--sidebar', mix(t.ground, t.ink, .025)); rs.setProperty('--fail', S.dark ? '#f08a82' : '#c4372b');
+  rs.setProperty('--failline', mix(t.ground, S.dark ? '#f08a82' : '#c4372b', .45));
+  P.dlg.id = D.id || 'new-agent'; P.cfg.id = 'nancy';
+  $('#schemes').innerHTML = Object.keys(SCHEMES).map(s => `<button class="sw" data-act="scheme" data-v="${s}" aria-pressed="${S.scheme===s}">${SCHEMES[s].name}</button>`).join(' ');
+  $('#mode').setAttribute('aria-pressed', S.dark); $('#mode').textContent = S.dark ? 'Dark' : 'Light';
+  $('#dots').setAttribute('aria-pressed', S.dotsLight); $('#live').setAttribute('aria-pressed', S.live);
+  $('#app').innerHTML = `
+  <section><h2>New agent · Identity step</h2>
+    <p class="why">The dialog as it is, with a Profile card under Identity. Type a name and watch the Agent ID, and the sigil, follow it.</p>${dialog()}</section>
+  <section><h2>Config · Config tab</h2>
+    <p class="why">The Identity card from the approved layout, in the real page: rail, header, tabs and the two columns. The profile controls stack because the column is narrower than the full-width mockup.</p>${configPage()}</section>
+  <section><h2>Decisions in these two screens</h2><div style="height:10px"></div><div class="notes">${NOTES.map(([h,b]) => `<div><b>${h}</b>${b}</div>`).join('')}</div></section>`;
+  if (k) { const el = document.querySelector(`[data-k="${k}"]`); if (el) { el.focus(); if (ss != null && el.setSelectionRange) try { el.setSelectionRange(ss, se); } catch {} } }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const v = b.dataset.v, key = b.dataset.p, p = key && P[key];
+  switch (b.dataset.act) {
+    case 'scheme': S.scheme = v; break;
+    case 'mode': S.dark = !S.dark; break;
+    case 'dots': S.dotsLight = !S.dotsLight; break;
+    case 'live': S.live = !S.live; break;
+    case 'style': p.style = v; p.picture = false; break;
+    case 'picture': p.picture = true; break;
+    case 'color': p.color = +v; break;
+    case 'reroll': p.seed = Math.random().toString(36).slice(2, 8); break;
+    case 'reset': p.seed = null; break;
+    case 'discard': C.name = C.saved.name; C.desc = C.saved.desc; break;
+    case 'save': C.saved = { name: C.name, desc: C.desc }; break;
+  }
+  if (key === 'cfg') { C.flash = true; clearTimeout(flashTimer); flashTimer = setTimeout(() => { C.flash = false; render(); }, 1700); }
+  render();
+});
+document.addEventListener('input', e => {
+  const f = e.target.dataset?.f; if (!f) return;
+  const val = e.target.value;
+  if (f === 'dname') { D.name = val; if (!D.idEdited) D.id = slug(val); }
+  if (f === 'did') { D.id = val; D.idEdited = true; }
+  if (f === 'ddesc') D.desc = val;
+  if (f === 'cname') C.name = val;
+  if (f === 'cdesc') C.desc = val;
+  render();
+});
+render();
+</script>
+</body>
+</html>
