@@ -13,6 +13,7 @@ export function AddonDialog({
     kind,
     mode,
     item,
+    initial,
     onClose,
     onSave,
     onRemove,
@@ -21,6 +22,8 @@ export function AddonDialog({
     kind: Kind | null
     mode: 'install' | 'manage'
     item?: IntegrationItem
+    /** Install: settings entered before, for an addon chosen for an agent that isn't created yet. */
+    initial?: Record<string, unknown>
     onClose: () => void
     onSave: SaveAddon
     onRemove?: () => void
@@ -42,6 +45,7 @@ export function AddonDialog({
                     kind={kind}
                     mode={mode}
                     item={item}
+                    initial={initial}
                     onClose={onClose}
                     onSave={onSave}
                     onRemove={onRemove}
@@ -56,6 +60,7 @@ function AddonForm({
     kind,
     mode,
     item,
+    initial,
     onClose,
     onSave,
     onRemove,
@@ -64,6 +69,7 @@ function AddonForm({
     kind: Kind
     mode: 'install' | 'manage'
     item?: IntegrationItem
+    initial?: Record<string, unknown>
     onClose: () => void
     onSave: SaveAddon
     onRemove?: () => void
@@ -77,7 +83,7 @@ function AddonForm({
             for (const field of kind.fields) if (field.type === 'secret') next[field.key] = ''
             return next
         }
-        return Object.fromEntries(kind.fields.filter((f) => f.default !== undefined).map((f) => [f.key, f.default]))
+        return { ...Object.fromEntries(kind.fields.filter((f) => f.default !== undefined).map((f) => [f.key, f.default])), ...initial }
     })
     const [busy, setBusy] = useState(false)
     const [problem, setProblem] = useState<string>()

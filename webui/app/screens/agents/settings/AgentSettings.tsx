@@ -1,12 +1,14 @@
-import { AbilityList, AbilityRow, AbilitySubChoices, MarkdownEditor, SettingsSection, TextField, selfManageSummary } from '@vizier/design'
-import type { ReactNode } from 'react'
+import { AbilityList, AbilityRow, AbilitySubChoices, Icon, Select, SettingsFold, SettingsSection, TextField, Textarea, selfManageSummary } from '@vizier/design'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Kind } from '../../../api/endpoints/integrations'
-import { mayOfferAddon } from '../../../lib/access'
-import { missingAddonFields, setSelfManage, selfManageOn, toggleSelfManage, type AgentDraft, type SelfManage } from '../../../lib/agentDraft'
-import type { AgentForm } from '../../../lib/agentForm'
+import { setSelfManage, selfManageOn, toggleSelfManage, type AgentDraft, type SelfManage } from '../../../lib/agentDraft'
+import { EMBEDDING_DEFAULT_MODELS, EMBEDDING_PROVIDERS, LOCAL_EMBEDDING_DEFAULT, LOCAL_EMBEDDING_MODELS, type AgentForm } from '../../../lib/agentForm'
 import { FaceField } from '../FaceField'
-import { ModelsFields } from '../ModelsFields'
+import { MediaProviderSelect } from '../MediaProviderSelect'
+import { Abilities } from './Abilities'
+import { AddonsSection } from './AddonsSection'
+import { ModelSection } from './ModelSection'
 
 /** The sections, in page order; `?tab=` and a problem's link scroll to one by id. */
 export const SECTIONS = {
@@ -36,12 +38,25 @@ export function sectionForTab(tab: string | null): string | undefined {
     }
 }
 
-/** The section a field's problem is in, to open and scroll to it. */
+/** The section a field's problem is in, to scroll to it. */
 export function sectionOf(field: string): string {
     if (field === 'name' || field === 'agentId' || field === 'systemPrompt') return SECTIONS.who
     if (field.startsWith('addon:')) return SECTIONS.addons
-    if (field === 'promptTimeout' || field === 'toolsTimeout' || field === 'checkpointPercent' || field === 'silentReadPercent') return SECTIONS.advanced
+    if (ADVANCED_FIELDS.includes(field)) return SECTIONS.advanced
+    if (field === 'ttsSpeed' || field === 'dreamSchedule' || field === 'imageGen') return SECTIONS.abilities
     return SECTIONS.model
+}
+
+const ADVANCED_FIELDS = ['promptTimeout', 'toolsTimeout', 'checkpointPercent', 'silentReadPercent', 'embeddingModel']
+
+/** The folded part a field's problem is in, to open it: a fold, or an ability's settings. */
+export function foldOf(field: string): string | undefined {
+    if (field === 'contextWindow' || field === 'maxTokens' || field === 'vision') return 'limits'
+    if (field === 'ttsSpeed') return 'voice'
+    if (field === 'dreamSchedule') return 'dream'
+    if (field === 'imageGen') return 'draw'
+    if (ADVANCED_FIELDS.includes(field)) return 'advanced'
+    return undefined
 }
 
 type Props = {
@@ -58,120 +73,192 @@ type Props = {
     /** Create: the addon kinds and the person's permissions, for the Addons section. */
     kinds?: Kind[]
     permissions?: string[]
-    advancedOpen?: boolean
-    onAdvancedOpen?: (open: boolean) => void
+    /** A fold to open, from `foldOf`; a new value each time it should open again. */
+    reveal?: { fold: string; at: number }
     /** Edit only. */
     sharing?: ReactNode
     remove?: ReactNode
 }
 
 /** Every setting of an agent on one page: Config for one that exists, Custom for a new one. */
-export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], advancedOpen, onAdvancedOpen, sharing, remove }: Props) {
+export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, remove }: Props) {
     const f = draft.form
     const set = (patch: Partial<AgentForm>) => onDraft({ ...draft, form: { ...f, ...patch } })
     const selfManage = (next: SelfManage) => onDraft({ ...draft, selfManage: next })
     const creating = mode === 'create'
+    const [open, setOpen] = useState<Record<string, boolean>>({})
+    const toggle = (key: string, on: boolean) => setOpen((o) => ({ ...o, [key]: on }))
+    useEffect(() => {
+        if (reveal) toggle(reveal.fold, true)
+    }, [reveal])
 
     return (
-        <div className="flex flex-col gap-32">
-            <SettingsSection id={SECTIONS.who} title="Who it is" description="Its name, its face, and what it is for.">
-                <div className="flex items-start gap-16">
-                    <FaceField
-                        size="xl"
-                        agentId={f.agentId || 'new-agent'}
-                        profile={f.profile}
-                        avatarUrl={f.avatarUrl}
-                        disabled={!canChangeFace}
-                        onChange={({ profile, avatarUrl }) => set({ profile, avatarUrl })}
-                    />
-                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-16 sm:grid-cols-2">
-                        <TextField
-                            label="Name"
-                            value={f.name}
-                            invalid={!!errors.name}
-                            helper={errors.name}
-                            autoFocus={creating}
-                            onChange={(e) => {
-                                const name = e.target.value
-                                // The ID follows the name until it is edited by hand.
-                                onDraft({ ...draft, form: { ...f, name, agentId: creating && !draft.idEdited ? slug(name) : f.agentId } })
-                            }}
+        <div className="flex flex-col">
+            <SettingsSection id={SECTIONS.who} title="Who it is">
+                <div className="flex items-start gap-20">
+                    <div className="pt-20">
+                        <FaceField
+                            size="xl"
+                            agentId={f.agentId || 'new-agent'}
+                            profile={f.profile}
+                            avatarUrl={f.avatarUrl}
+                            disabled={!canChangeFace}
+                            onChange={({ profile, avatarUrl }) => set({ profile, avatarUrl })}
                         />
-                        <TextField
-                            label="Agent ID"
-                            mono
-                            locked={!creating}
-                            readOnly={!creating}
-                            value={f.agentId}
-                            invalid={!!errors.agentId}
-                            helper={errors.agentId ?? (creating ? 'Fixed once it is created.' : undefined)}
-                            onChange={(e) => onDraft({ ...draft, idEdited: true, form: { ...f, agentId: e.target.value } })}
-                        />
-                        <TextField className="sm:col-span-2" label="Description" value={f.description} onChange={(e) => set({ description: e.target.value })} />
+                    </div>
+                    <div className="flex min-w-0 flex-1 flex-col gap-14">
+                        <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
+                            <TextField
+                                label="Name"
+                                value={f.name}
+                                invalid={!!errors.name}
+                                helper={errors.name}
+                                autoFocus={creating}
+                                onChange={(e) => {
+                                    const name = e.target.value
+                                    // The ID follows the name until it is edited by hand.
+                                    onDraft({ ...draft, form: { ...f, name, agentId: creating && !draft.idEdited ? slug(name) : f.agentId } })
+                                }}
+                            />
+                            <TextField
+                                label="ID"
+                                mono
+                                locked={!creating}
+                                readOnly={!creating}
+                                value={f.agentId}
+                                invalid={!!errors.agentId}
+                                helper={errors.agentId ?? (creating ? 'Follows the name. Fixed once created.' : undefined)}
+                                onChange={(e) => onDraft({ ...draft, idEdited: true, form: { ...f, agentId: e.target.value } })}
+                            />
+                        </div>
+                        <TextField label="In one line" value={f.description} placeholder="Optional. Shown where you pick an agent." onChange={(e) => set({ description: e.target.value })} />
                     </div>
                 </div>
                 {!canChangeFace && <p className="type-small text-faint">Only the agent’s owner can change its face.</p>}
-                <div className="flex flex-col gap-6">
-                    <span className="type-label text-muted">What it should help with, and how</span>
-                    <MarkdownEditor look="compact" value={f.systemPrompt} onChange={(systemPrompt) => set({ systemPrompt })} className="h-320" />
-                </div>
+                <Textarea
+                    label="What should it help you with, and how?"
+                    rows={creating ? 4 : 6}
+                    value={f.systemPrompt}
+                    placeholder="This is its prompt. Optional."
+                    invalid={!!errors.systemPrompt}
+                    helper={errors.systemPrompt}
+                    onChange={(e) => set({ systemPrompt: e.target.value })}
+                />
             </SettingsSection>
 
-            <SettingsSection id={SECTIONS.model} title="Model" description="What it thinks with, and the models it uses to listen, speak, see, draw and dream.">
-                <ModelsFields form={f} errors={errors} set={set} />
+            <SettingsSection id={SECTIONS.model} title="Model">
+                <ModelSection form={f} errors={errors} set={set} limitsOpen={!!open.limits} onLimitsOpen={(o) => toggle('limits', o)} />
             </SettingsSection>
 
-            <SettingsSection id={SECTIONS.abilities} title="What it can do" description={creating ? undefined : 'Addons, channels and MCP servers are on their own pages.'}>
+            <SettingsSection id={SECTIONS.abilities} title="What it can do" description="It always remembers, can keep a schedule and learns skills.">
                 <AbilityList label="What it can do">
-                    {maySelfManage || selfManageReadOnly ? (
+                    <Abilities form={f} errors={errors} set={set} open={open} onOpen={toggle} />
+                    {(maySelfManage || selfManageReadOnly) && (
                         <AbilityRow
                             label="Change its own connections"
                             checked={selfManageOn(draft.selfManage)}
                             onChange={(on) => selfManage(toggleSelfManage(on))}
-                            summary={selfManageOn(draft.selfManage) ? selfManageSummary(draft.selfManage) : undefined}
+                            summary={selfManageSummary(draft.selfManage)}
+                            expanded={!!open.self}
+                            onExpandedChange={(o) => toggle('self', o)}
                             readOnly={selfManageReadOnly}
                             note={selfManageReadOnly ? 'Only someone who may manage this agent’s integrations can change this.' : undefined}
                         >
                             <AbilitySubChoices value={draft.selfManage} readOnly={selfManageReadOnly} onChange={(family, on) => selfManage(setSelfManage(draft.selfManage, family, on))} />
                         </AbilityRow>
-                    ) : (
-                        <li className="list-none px-8 type-small text-faint">Letting it change its own connections needs a role that may manage integrations.</li>
                     )}
                 </AbilityList>
                 {!creating && (
-                    <p className="type-small text-muted">
-                        <Link className="text-fg underline underline-offset-2 hover:text-live" to={`/${f.agentId}/integrations/addons`}>Addons</Link>
-                        {' · '}
-                        <Link className="text-fg underline underline-offset-2 hover:text-live" to={`/${f.agentId}/integrations/channels`}>Channels</Link>
-                        {' · '}
-                        <Link className="text-fg underline underline-offset-2 hover:text-live" to={`/${f.agentId}/integrations/mcp`}>MCP servers</Link>
-                    </p>
+                    <Link to={`/${f.agentId}/integrations/addons`} className="inline-flex w-max items-center gap-4 rounded-xs type-small text-muted hover:text-fg hover:underline hover:underline-offset-2">
+                        Web, documents, commands and more are addons
+                        <Icon name="chevron-right" size={13} />
+                    </Link>
                 )}
             </SettingsSection>
 
-            {creating && <AddonsSection draft={draft} onDraft={onDraft} kinds={kinds} permissions={permissions} errors={errors} />}
+            {creating && (
+                <SettingsSection id={SECTIONS.addons} title="Addons" description="Optional. They get their own page once it exists.">
+                    <AddonsSection draft={draft} onDraft={onDraft} kinds={kinds} permissions={permissions} errors={errors} />
+                </SettingsSection>
+            )}
 
             {sharing && (
-                <SettingsSection id={SECTIONS.sharing} title="Who can use it" description="Saved as soon as you change it, without restarting the agent.">
+                <SettingsSection id={SECTIONS.sharing} title="Who can use it" description="Saved at once.">
                     {sharing}
                 </SettingsSection>
             )}
 
-            <SettingsSection id={SECTIONS.advanced} title="Advanced" description="Time limits, context handover and group chats." folded open={advancedOpen} onOpenChange={onAdvancedOpen}>
-                <div className="grid grid-cols-1 gap-16 sm:grid-cols-3">
-                    <TextField label="Prompt timeout" mono value={f.promptTimeout} invalid={!!errors.promptTimeout} helper={errors.promptTimeout ?? 'A turn stops after this long.'} onChange={(e) => set({ promptTimeout: e.target.value })} />
-                    <TextField label="Tool timeout" mono value={f.toolsTimeout} invalid={!!errors.toolsTimeout} helper={errors.toolsTimeout ?? 'One tool call.'} onChange={(e) => set({ toolsTimeout: e.target.value })} />
-                    <TextField label="Checkpoint threshold" mono suffix="%" inputMode="numeric" value={f.checkpointPercent} invalid={!!errors.checkpointPercent} helper={errors.checkpointPercent ?? 'Hand over to a fresh context at this share of the window.'} onChange={(e) => set({ checkpointPercent: e.target.value })} />
-                </div>
-                <TextField label="Silent read chance" mono suffix="%" inputMode="numeric" value={f.silentReadPercent} invalid={!!errors.silentReadPercent} helper={errors.silentReadPercent ?? 'How often it joins a group conversation on chat platforms unprompted.'} onChange={(e) => set({ silentReadPercent: e.target.value })} />
+            <SettingsSection id={SECTIONS.advanced} title="Advanced">
+                <SettingsFold label="Time limits, long chats, group chats, memory search" open={!!open.advanced} onOpenChange={(o) => toggle('advanced', o)}>
+                    <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
+                        <TextField label="Stop a turn after" mono value={f.promptTimeout} invalid={!!errors.promptTimeout} helper={errors.promptTimeout ?? 'One request, with everything it does.'} onChange={(e) => set({ promptTimeout: e.target.value })} />
+                        <TextField label="Stop a tool after" mono value={f.toolsTimeout} invalid={!!errors.toolsTimeout} helper={errors.toolsTimeout} onChange={(e) => set({ toolsTimeout: e.target.value })} />
+                        <TextField
+                            label="Start a fresh context at"
+                            mono
+                            suffix="%"
+                            inputMode="numeric"
+                            value={f.checkpointPercent}
+                            invalid={!!errors.checkpointPercent}
+                            helper={errors.checkpointPercent ?? '% of the context window, with a summary handed over.'}
+                            onChange={(e) => set({ checkpointPercent: e.target.value })}
+                        />
+                        <TextField
+                            label="Join group chats unasked"
+                            mono
+                            suffix="%"
+                            inputMode="numeric"
+                            value={f.silentReadPercent}
+                            invalid={!!errors.silentReadPercent}
+                            helper={errors.silentReadPercent ?? '% of messages on chat platforms.'}
+                            onChange={(e) => set({ silentReadPercent: e.target.value })}
+                        />
+                    </div>
+                    <MemorySearch form={f} errors={errors} set={set} />
+                </SettingsFold>
             </SettingsSection>
 
-            {remove && (
-                <SettingsSection id={SECTIONS.delete} title="Delete" tone="danger" description="Removes it with its memory, tasks, conversations and connections. This can’t be undone.">
-                    {remove}
-                </SettingsSection>
-            )}
+            {remove && <div className="pt-4">{remove}</div>}
         </div>
+    )
+}
+
+/** The list, plus the saved value when it is not in it (an older name stays visible). */
+const withCurrent = (list: { value: string; label: string }[], current: string) =>
+    current && !list.some((o) => o.value === current) ? [{ value: current, label: current }, ...list] : list
+
+/** Who turns the memory into something searchable, with its model. */
+function MemorySearch({ form, errors, set }: { form: AgentForm; errors: Record<string, string>; set: (patch: Partial<AgentForm>) => void }) {
+    return (
+        <MediaProviderSelect
+            label="Memory is searched with"
+            grid="grid grid-cols-1 gap-14 sm:grid-cols-2"
+            values={EMBEDDING_PROVIDERS}
+            value={form.embeddingProvider}
+            onChange={(embeddingProvider) => set({ embeddingProvider, embeddingModel: '' })}
+        >
+            {form.embeddingProvider === 'local' ? (
+                <Select
+                    label="Model"
+                    mono
+                    options={[{ value: '', label: LOCAL_EMBEDDING_DEFAULT }, ...withCurrent(LOCAL_EMBEDDING_MODELS, form.embeddingModel)]}
+                    value={form.embeddingModel}
+                    invalid={!!errors.embeddingModel}
+                    helper={errors.embeddingModel ?? 'Changing this or its model indexes the memory again.'}
+                    onChange={(embeddingModel) => set({ embeddingModel })}
+                />
+            ) : (
+                <TextField
+                    label="Model"
+                    mono
+                    value={form.embeddingModel}
+                    invalid={!!errors.embeddingModel}
+                    placeholder={EMBEDDING_DEFAULT_MODELS[form.embeddingProvider] ?? 'Model name'}
+                    helper={errors.embeddingModel ?? (form.embeddingProvider === 'bedrock' ? 'Empty uses Titan Text Embeddings V2.' : 'Changing this or its model indexes the memory again.')}
+                    onChange={(e) => set({ embeddingModel: e.target.value })}
+                />
+            )}
+        </MediaProviderSelect>
     )
 }
 
@@ -182,56 +269,3 @@ const slug = (name: string) =>
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
 
-/** Custom's addons: every addon this person may add, ticked to add it, with its required settings. */
-function AddonsSection({ draft, onDraft, kinds, permissions, errors }: { draft: AgentDraft; onDraft: (d: AgentDraft) => void; kinds?: Kind[]; permissions: string[]; errors: Record<string, string> }) {
-    const offered = (kinds ?? []).filter((k) => mayOfferAddon(k, permissions))
-    const chosen = (kind: string) => draft.addons.find((a) => a.kind === kind)
-    const toggle = (k: Kind, on: boolean) =>
-        onDraft({ ...draft, addons: on ? [...draft.addons.filter((a) => a.kind !== k.id), { kind: k.id, name: k.name, settings: {} }] : draft.addons.filter((a) => a.kind !== k.id) })
-    const setField = (kind: string, key: string, value: string) =>
-        onDraft({ ...draft, addons: draft.addons.map((a) => (a.kind === kind ? { ...a, settings: { ...a.settings, [key]: value } } : a)) })
-
-    return (
-        <SettingsSection id={SECTIONS.addons} title="Addons" description="Tools it can use. More can be added later on its Addons page.">
-            {!kinds ? (
-                <p className="type-small text-faint">Loading the addons…</p>
-            ) : offered.length === 0 ? (
-                <p className="type-small text-faint">Your role can’t add addons.</p>
-            ) : (
-                <AbilityList label="Addons">
-                    {offered.map((k) => {
-                        const addon = chosen(k.id)
-                        const required = k.fields.filter((field) => field.required)
-                        const missing = addon ? missingAddonFields(k, addon.settings) : []
-                        return (
-                            <AbilityRow key={k.id} label={k.name} checked={!!addon} onChange={(on) => toggle(k, on)} note={addon && k.warning ? k.warning : k.description}>
-                                {addon && required.length > 0 && (
-                                    <div className="flex flex-col gap-12">
-                                        {required.map((field) => (
-                                            <TextField
-                                                key={field.key}
-                                                label={field.label}
-                                                mono
-                                                type={field.type === 'secret' || field.type === 'password' ? 'password' : 'text'}
-                                                value={String(addon.settings[field.key] ?? field.default ?? '')}
-                                                invalid={missing.includes(field.label) && !!errors[`addon:${k.id}`]}
-                                                onChange={(e) => setField(k.id, field.key, e.target.value)}
-                                            />
-                                        ))}
-                                    </div>
-                                )}
-                            </AbilityRow>
-                        )
-                    })}
-                    {Object.entries(errors)
-                        .filter(([key]) => key.startsWith('addon:'))
-                        .map(([key, message]) => (
-                            <li key={key} role="alert" className="list-none px-8 type-small text-failed-text">
-                                {message}
-                            </li>
-                        ))}
-                </AbilityList>
-            )}
-        </SettingsSection>
-    )
-}

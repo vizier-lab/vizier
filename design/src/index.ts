@@ -185,6 +185,8 @@ export * from "./components/SaveBar";
 export * from "./components/SetupChoice";
 export * from "./components/HomeRow";
 export * from "./components/SettingsSection";
+export * from "./components/SettingsFold";
+export * from "./components/AddonCatalogue";
 export * from "./components/ProfileCard";
 export * from "./components/Skeleton";
 export * from "./components/SkillChip";

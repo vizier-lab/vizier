@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { newDraft, toggleSelfManage } from '../../../lib/agentDraft'
 import { saveMessage } from '../../../routes/agent-config'
 import { customProblems } from '../../../routes/agent-new'
-import { AgentSettings, sectionForTab, sectionOf } from './AgentSettings'
+import { AgentSettings, foldOf, sectionForTab, sectionOf } from './AgentSettings'
 
 const page = (props: Partial<Parameters<typeof AgentSettings>[0]> = {}) =>
     renderToString(
@@ -15,8 +15,8 @@ const page = (props: Partial<Parameters<typeof AgentSettings>[0]> = {}) =>
 
 describe('Config as one page', () => {
     it('lays the sections out in order, with no tabs', () => {
-        const html = page({ sharing: <p>people</p>, remove: <p>delete</p> })
-        const order = ['Who it is', 'Model', 'What it can do', 'Who can use it', 'Advanced', 'Delete'].map((t) => html.indexOf(`>${t}<`))
+        const html = page({ sharing: <p>people</p>, remove: <p>Delete Talos</p> })
+        const order = ['Who it is', 'Model', 'What it can do', 'Who can use it', 'Advanced', 'Delete Talos'].map((t) => html.indexOf(`>${t}<`))
         expect(order.every((i) => i > -1)).toBe(true)
         expect(order).toEqual([...order].sort((a, b) => a - b))
         expect(html).not.toContain('role="tab"')
@@ -39,6 +39,25 @@ describe('Config as one page', () => {
         expect(sectionOf('model')).toBe('model')
         expect(sectionOf('promptTimeout')).toBe('advanced')
         expect(sectionOf('addon:searxng')).toBe('addons')
+        expect(sectionOf('dreamSchedule')).toBe('abilities')
+        expect(sectionOf('embeddingModel')).toBe('advanced')
+    })
+
+    it('opens the fold or the ability a problem is in', () => {
+        expect(foldOf('contextWindow')).toBe('limits')
+        expect(foldOf('ttsSpeed')).toBe('voice')
+        expect(foldOf('dreamSchedule')).toBe('dream')
+        expect(foldOf('embeddingModel')).toBe('advanced')
+        expect(foldOf('name')).toBeUndefined()
+    })
+
+    it('lists what belongs to the agent itself under What it can do', () => {
+        const html = page()
+        for (const row of ['Listen and speak', 'Draw pictures', 'Learn from the day’s conversations', 'Change its own connections']) expect(html).toContain(row)
+        expect(html).toContain('Web, documents, commands and more are addons')
+        // The old Models tab, with its one-choice indexer menu, is gone.
+        expect(html).not.toContain('Indexer')
+        expect(html).not.toContain('Memory index')
     })
 
     it('shows self-management read-only to someone who may not change it', () => {
@@ -61,13 +80,20 @@ describe('Custom', () => {
         expect(customProblems(fromGuided, [])).not.toHaveProperty('systemPrompt')
     })
 
-    it('lists the addons the person may add, with the create page’s sections', () => {
-        const kinds = [{ id: 'searxng', family: 'addon' as const, name: 'SearXNG', description: 'Search the web.', icon: '', fields: [{ key: 'url', label: 'URL', type: 'text', required: true }] }]
+    it('lists only the chosen addons, with a way to the catalogue', () => {
+        const kinds = [
+            { id: 'http', family: 'addon' as const, name: 'HTTP', description: 'Fetch webpages.', icon: '', fields: [] },
+            { id: 'searxng', family: 'addon' as const, name: 'SearXNG', description: 'Search the web.', icon: '', fields: [{ key: 'url', label: 'URL', type: 'text', required: true }] },
+        ]
         const html = renderToString(
-            <AgentSettings mode="create" draft={newDraft('custom')} onDraft={() => {}} errors={{}} maySelfManage kinds={kinds} permissions={['agents:integrations']} />
+            <MemoryRouter>
+                <AgentSettings mode="create" draft={newDraft('custom')} onDraft={() => {}} errors={{}} maySelfManage kinds={kinds} permissions={['agents:integrations']} />
+            </MemoryRouter>
         )
-        expect(html).toContain('SearXNG')
+        expect(html).toContain('Fetch webpages.')
+        expect(html).toContain('Add addon')
+        // Not chosen, so it waits in the catalogue rather than on the page.
+        expect(html).not.toContain('Search the web.')
         expect(html).not.toContain('>Who can use it<')
-        expect(html).not.toContain('>Delete<')
     })
 })
