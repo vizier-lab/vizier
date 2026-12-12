@@ -1,14 +1,16 @@
-import { ActivityGrid, AgentSwitcher, HomeRow, HomeSection, Icon, Picker, Skeleton } from '@vizier/design'
+import { AgentSwitcher, Button, HomeRow, HomeSection, Icon, PageHeader, Picker, Skeleton } from '@vizier/design'
 import { nanoid } from 'nanoid'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { agentState } from '../api/endpoints/agents'
+import { getOverview, type Overview } from '../api/endpoints/overview'
 import { assetSrc } from '../lib/fileUrls'
 import { relativeTime } from '../lib/format'
-import { gridRows } from '../lib/overview'
+import { greetingMeta } from '../lib/overview'
 import { zoned } from '../lib/timezone'
 import { useMobile } from '../lib/useMobile'
 import { Composer } from '../screens/chat/Composer'
+import { ActivityPanel } from '../screens/home/ActivityPanel'
 import { AllAgents } from '../screens/home/AllAgents'
 import { FirstRun } from '../screens/home/FirstRun'
 import { MobileHome } from '../screens/home/MobileHome'
@@ -74,9 +76,22 @@ function StartingPage({ hello }: { hello: string }) {
     const agents = useAgents((s) => s.agents)
     const lastAgent = useNav((s) => s.lastAgent)
     const chats = useNotifications((s) => s.chats)
-    const { waiting, recent, activity, failed } = useHome()
+    const canCreate = useSession((s) => s.can('agents:create'))
+    const { waiting, recent, failed } = useHome()
     const [to, setTo] = useState<string>()
     const [showAll, setShowAll] = useState(false)
+    const [overview, setOverview] = useState<Overview>()
+
+    useEffect(() => {
+        let alive = true
+        const load = () => getOverview().then((o) => alive && setOverview(o), () => {})
+        void load()
+        const id = setInterval(() => document.visibilityState === 'visible' && void load(), 30_000)
+        return () => {
+            alive = false
+            clearInterval(id)
+        }
+    }, [agents.length])
 
     const target = useMemo(() => {
         const pick = to ?? lastAgent
@@ -85,21 +100,40 @@ function StartingPage({ hello }: { hello: string }) {
     const unread = (href: string) => chats.some((c) => c.href === href && c.unread > 0)
     const solo = agents.length === 1
 
-    if (showAll) return <AllAgents onBack={() => setShowAll(false)} />
+    const header = (
+        <div className="flex h-76 shrink-0 items-center border-b border-border px-24">
+            <PageHeader
+                className="w-full flex-nowrap! items-center!"
+                title={hello}
+                meta={overview ? greetingMeta(overview) : undefined}
+                actions={
+                    <div className="flex items-center gap-10">
+                        {canCreate && (
+                            <Button variant="primary" icon="plus" onClick={() => navigate('/?new=1')}>
+                                New agent
+                            </Button>
+                        )}
+                        <NotificationsBell />
+                    </div>
+                }
+            />
+        </div>
+    )
+
+    if (showAll)
+        return (
+            <div className="flex min-h-0 flex-1 flex-col">
+                {header}
+                <AllAgents onBack={() => setShowAll(false)} />
+            </div>
+        )
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
+            {header}
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-760 flex-col gap-32 px-32 pt-48 pb-32 max-sm:px-20 max-sm:pt-24">
-                    <header className="flex items-end justify-between gap-32">
-                        <div className="flex min-w-0 flex-col gap-6">
-                            <h1 className="type-title text-fg">{hello}</h1>
-                            <p className="type-small text-faint">{activity && activity.rows.some((r) => r.turns.some(Boolean)) ? 'Last 24 hours' : 'No activity yet'}</p>
-                        </div>
-                        {activity && !failed.activity && activity.rows.length > 0 && (
-                            <ActivityGrid compact className="w-288 shrink-0 max-sm:hidden" rows={gridRows(activity)} />
-                        )}
-                    </header>
+                <div className="mx-auto flex w-full max-w-760 flex-col gap-32 px-32 pt-24 pb-32 max-sm:px-20">
+                    <ActivityPanel onShowAll={() => setShowAll(true)} />
                     <WaitingList waiting={waiting} />
                     <HomeSection
                         title="Recent"
@@ -146,7 +180,9 @@ function StartingPage({ hello }: { hello: string }) {
                 </div>
             </div>
             {target && (
-                <div className="mx-auto w-full max-w-760 shrink-0 px-24 pb-12">
+                <div className="relative mx-auto w-full max-w-760 shrink-0 px-24 pb-12">
+                    {/* The list fades out behind the box, as the chat's messages do, instead of a hard edge. */}
+                    <div aria-hidden className="pointer-events-none absolute inset-x-0 -top-48 h-48 bg-gradient-to-t from-panel via-panel/80 to-transparent" />
                     <Composer
                         agentId={target.agent_id}
                         agentName={target.name}
@@ -163,12 +199,8 @@ function StartingPage({ hello }: { hello: string }) {
                         onSendAudio={() => {}}
                         onCommand={() => {}}
                         onStop={() => {}}
+                        footTrailing={!solo && <AgentChoice value={target.agent_id} onChange={setTo} />}
                     />
-                    {!solo && (
-                        <div className="mt-8 flex justify-end">
-                            <AgentChoice value={target.agent_id} onChange={setTo} />
-                        </div>
-                    )}
                 </div>
             )}
         </div>
@@ -188,7 +220,7 @@ export default function Home() {
 
     return (
         <div className="relative flex min-h-0 flex-1 flex-col">
-            {!mobile && (
+            {firstRun && !mobile && (
                 <div className="absolute top-16 right-20 z-10">
                     <NotificationsBell />
                 </div>
