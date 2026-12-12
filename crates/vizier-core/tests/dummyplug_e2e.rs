@@ -4386,14 +4386,17 @@ except Exception as e:
             assert!(reply.contains("no integration"), "{reply}");
         }
 
-        // A bot that already answers for another agent.
-        let token = json!({ "token": "123456:ABCdefGHIjklMNOpqrSTUvwxYZ012345678" });
-        let deps = harness.runtime.deps();
-        vizier_core::integrations::service::seed_with_settings(deps, "bobs", None, "telegram", "Bot", token.clone())
-            .await
-            .unwrap();
-        let reply = harness.ask("i", "metavizier_add_integration", add("telegram", token)).await;
-        assert!(reply.contains("already used"), "{reply}");
+        // A bot that already answers for another agent; the telegram kind exists only with its channel.
+        #[cfg(feature = "channel-telegram")]
+        {
+            let token = json!({ "token": "123456:ABCdefGHIjklMNOpqrSTUvwxYZ012345678" });
+            let deps = harness.runtime.deps();
+            vizier_core::integrations::service::seed_with_settings(deps, "bobs", None, "telegram", "Bot", token.clone())
+                .await
+                .unwrap();
+            let reply = harness.ask("i", "metavizier_add_integration", add("telegram", token)).await;
+            assert!(reply.contains("already used"), "{reply}");
+        }
 
         let reply = harness.ask("i", "metavizier_add_integration", add("shell", json!({}))).await;
         assert!(reply.contains("agents:shell"), "{reply}");

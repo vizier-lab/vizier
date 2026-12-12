@@ -467,7 +467,26 @@ jobs:
             echo "::warning::TAURI_SIGNING_PRIVATE_KEY is not set; update artifacts will not be signed"
             unset TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD
           fi
-          tauri build ${{ matrix.args }}
+          tauri build ${{ matrix.args }} --no-bundle
+          # CEF 152+ links ANGLE into libcef and no longer ships libEGL/libGLESv2, but the
+          # 3.0.0-alpha.6 bundler still copies them and fails (tauri-apps/tauri#16702, fixed on
+          # tauri's v3 branch, unreleased). Give it placeholders nothing loads; drop this once a
+          # newer CLI ships. Linux gets real empty ELF libraries so the AppImage tooling can read them.
+          shopt -s nullglob
+          caches=(~/.cache/tauri-cef/*/cef_*)
+          if [ -n "${LOCALAPPDATA:-}" ]; then
+            caches+=("$(cygpath -u "$LOCALAPPDATA")"/tauri-cef/*/cef_*)
+          fi
+          for dir in "${caches[@]}"; do
+            for lib in libEGL libGLESv2; do
+              if [ -f "$dir/libcef.dll" ] && [ ! -e "$dir/$lib.dll" ]; then
+                : > "$dir/$lib.dll"
+              elif [ -f "$dir/libcef.so" ] && [ ! -e "$dir/$lib.so" ]; then
+                cc -shared -o "$dir/$lib.so" -x c /dev/null
+              fi
+            done
+          done
+          tauri bundle ${{ matrix.args }}
 
       - name: Verify architectures
         shell: bash
