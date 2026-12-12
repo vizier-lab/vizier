@@ -1,7 +1,7 @@
 {
-  "etag": "\"7378fa121c3a6cf2c91870f2404d0119\"",
-  "fetched_at": "2026-12-12T02:31:30Z",
-  "models": 10090,
+  "etag": "\"fc101841aeec6f0e2625941fe0ffe655\"",
+  "fetched_at": "2026-12-12T19:40:27Z",
+  "models": 10098,
   "no_logo": [
     "aion-labs",
     "aisingapore",
@@ -36,7 +36,6 @@
     "microsoft",
     "mindlab",
     "mixedbread",
-    "moondream",
     "morph",
     "motif-technologies",
     "nex-agi",

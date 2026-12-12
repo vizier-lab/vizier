@@ -18,6 +18,11 @@ All notable changes to this project will be documented in this file.
 
 - *(webui)* Bring back Home's header bar and full activity panel
 - *(webui)* Build Custom and Config as the mockup draws them (#251)
+- *(ci)* Pass the flag-alone and app release builds
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.18.0-rc.1
 ## [0.17.3] - 2026-12-09
 
 ### 🚀 Features
