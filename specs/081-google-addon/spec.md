@@ -22,8 +22,8 @@ This feature adds two things:
    only for its own permissions.
 2. **`google_workspace_gmail`, a trigger kind the addon contributes.** A new message in a watched
    label starts an unattended run. Delivery is by Gmail's push notification through Cloud Pub/Sub
-   when the deployment has a public address, by pulling the Pub/Sub subscription when it does not,
-   and by polling the mailbox on an interval when there is no Pub/Sub project at all.
+   when the deployment has a public address, by pulling the Pub/Sub subscription when the person
+   allowed that, and by polling the mailbox on an interval when there is no Pub/Sub project at all.
 
 Three pieces of framework come before either, because nothing else in the engine provides them: a
 generic OAuth client an integration kind can declare, a background source a trigger kind can run
@@ -143,7 +143,8 @@ second run; restart between passes and confirm no message is handled twice.
 On a server with a public address, the same trigger is told about mail within seconds instead of
 waiting for a pass. Vizier registers a Gmail watch on a Pub/Sub topic; Pub/Sub pushes a signed
 request to the trigger's own address; the source lists what is new. A deployment without a public
-address pulls the subscription instead. Turning push on or off never changes what the agent sees.
+address can pull the subscription instead, if the person turned that on. Turning push on or off
+never changes what the agent sees.
 
 **Why this priority**: It turns minutes into seconds for the deployments that can host it, and it
 is the first integration push that is not authenticated by a path secret — the pattern every later
