@@ -167,8 +167,8 @@ unknown hook.
 5. **Given** a push whose token has the wrong audience, the wrong issuer, an unverified or wrong
    service-account address, an expired token or a broken signature, **When** it arrives, **Then**
    the answer is the same `404` an unknown hook gets, and nothing is recorded.
-6. **Given** no public address but a subscription, **When** the source runs, **Then** it pulls,
-   acknowledges only after the events are recorded, and needs no open port.
+6. **Given** no public address, a subscription and the pull switch on, **When** the source runs,
+   **Then** it pulls, acknowledges only after the events are recorded, and needs no open port.
 7. **Given** a push and a poll discovering the same message, **When** both are processed, **Then**
    the message fires once.
 
@@ -284,8 +284,8 @@ added to the existing grant's set.
   Switching on a service whose scopes were not granted MUST mark the integration as needing
   attention ("consent needed") and MUST NOT offer that service's tools until consent is given.
   Scopes MUST never be requested speculatively.
-- **FR-007**: Starting a flow and completing it MUST require the same permission as editing the
-  integration; the callback itself is not authenticated by a session but only by the state, and a
+- **FR-007**: Starting a flow MUST require the same permission as editing the integration. The
+  callback carries no session and MUST be authorised only by the state it was issued with, and a
   refusal MUST NOT reveal whether the state, the integration or the person existed.
 - **FR-008**: The OAuth configuration MUST be usable by a second integration kind without changing
   the flow: a provider that uses authorization code, a client secret and refresh tokens fits it.
@@ -294,7 +294,8 @@ added to the existing grant's set.
 
 - **FR-009**: `google_workspace` MUST be an addon (one configuration per agent), with settings for
   the client id, the client secret, the connected account, one switch per service group (Gmail;
-  Calendar; Drive, Docs and Sheets) and a send allowance that is off unless a person turns it on.
+  Calendar; Drive, Docs and Sheets), an advanced switch for pulling a Pub/Sub subscription (off, and
+  it alone carries the Pub/Sub scope), and a send allowance that is off unless a person turns it on.
 - **FR-010**: The addon MUST report `incomplete` while a required setting is empty, `needs
   attention` with a reason when the grant cannot be used, and healthy with the connected address
   otherwise; the state MUST survive a restart.
@@ -308,13 +309,13 @@ added to the existing grant's set.
 
 ### Gmail tools
 
-- **FR-014**: `gmail_search` MUST accept Gmail's query syntax and return, per message, its id,
+- **FR-014**: `google_workspace_gmail_search` MUST accept Gmail's query syntax and return, per message, its id,
   thread id, from, subject, date, labels and snippet.
-- **FR-015**: `gmail_read_message` and `gmail_read_thread` MUST return one markdown body per
+- **FR-015**: `google_workspace_gmail_read_message` and `google_workspace_gmail_read_thread` MUST return one markdown body per
   message (the plain-text part, else a conversion of the HTML part), the headers a person reads,
   and the attachments by name and size; bytes MUST be saved as session files only when the caller
   asks for them.
-- **FR-016**: `gmail_create_draft` and `gmail_reply_draft` MUST be available by default (they need
+- **FR-016**: `google_workspace_gmail_create_draft` and `google_workspace_gmail_reply_draft` MUST be available by default (they need
   only the draft permission) and MUST leave a draft; a reply draft MUST be in the original thread.
 - **FR-017**: Every tool result that carries words written by a sender MUST be fenced as untrusted
   data, with a fixed sentence in the tool description saying so, on the same footing as a trigger
@@ -327,10 +328,10 @@ added to the existing grant's set.
 
 ### Calendar, Drive, Docs and Sheets
 
-- **FR-020**: `calendar_list_events` MUST return the events in a time range with start, end,
-  title, location, attendees and id; `calendar_free_busy` MUST return busy intervals only.
-- **FR-021**: `drive_search` MUST search by name and content and return id, name, type, modified
-  time and owner; `drive_read` MUST return a Google Doc as markdown, a Sheet range as CSV, a Slide
+- **FR-020**: `google_workspace_calendar_list_events` MUST return the events in a time range with start, end,
+  title, location, attendees and id; `google_workspace_calendar_free_busy` MUST return busy intervals only.
+- **FR-021**: `google_workspace_drive_search` MUST search by name and content and return id, name, type, modified
+  time and owner; `google_workspace_drive_read` MUST return a Google Doc as markdown, a Sheet range as CSV, a Slide
   deck as text, and any other readable file as a session file.
 - **FR-022**: Results from Drive MUST be fenced as untrusted data, bounded in size, and MUST NOT
   include a file's bytes in the transcript when a session file will do.
@@ -340,13 +341,14 @@ added to the existing grant's set.
 - **FR-023**: `google_workspace_gmail` MUST be contributed by the addon, usable only on agents that
   have it, and named so the engine can tell which addon owns it.
 - **FR-024**: Its settings MUST cover the labels to watch (default the inbox), an optional Gmail
-  query filter, whether the payload carries the body or only the snippet, whether to mark messages
-  read (only where the version supports it; refused otherwise), the delivery mode, the Pub/Sub
-  topic and subscription, the expected push audience and service account, and the polling interval.
+  query filter, whether the payload carries the body or only the snippet, the delivery mode, the
+  Pub/Sub topic and subscription, the expected push audience and service account, and the polling
+  interval. A "mark messages read" setting MUST be shown and refused in this version, because
+  marking read needs a permission this version does not ask for.
 - **FR-025**: Delivery MUST be automatic by default: a signed push when the deployment has a public
-  address and a push subscription is configured, a pull when a subscription exists without a public
-  address, and polling otherwise. The mode MUST be selectable, and switching modes MUST NOT change
-  the payload or fire anything twice.
+  address and a push subscription is configured, a pull when a subscription exists and the pull
+  switch is on, and polling otherwise. The mode MUST be selectable, and switching modes MUST NOT
+  change the payload or fire anything twice.
 - **FR-026**: Polling MUST read the mailbox history from the stored cursor on an interval (no model
   call), default five minutes and never under one minute, and MUST advance the cursor only after the
   events it found are recorded.
@@ -373,10 +375,6 @@ added to the existing grant's set.
 - **FR-035**: Bounded work MUST hold at every mode: a maximum number of messages per pass, a
   maximum payload per event, a capped body, and no message body, subject list or address in logs or
   telemetry.
-- **FR-044**: The bounds MUST be these, and the settings that can lower them MUST be validated
-  against them: at most 10 messages per pass; a body of at most 8 KiB of text per message; a
-  search of at most 25 results; at most 3 attachments saved per call; a poll interval of at least
-  60 s; an event payload within the hook's existing body limit; at most 100 API calls per pass.
 
 ### The background source
 
@@ -404,6 +402,10 @@ added to the existing grant's set.
   of a failing call and a failed push for them.
 - **FR-043**: Every request MUST stay within the account's quota: bounded pages, a bounded number
   of calls per pass, and backoff on a quota refusal rather than a retry storm.
+- **FR-044**: The bounds MUST be these, and the settings that can lower them MUST be validated
+  against them: at most 10 messages per pass; a body of at most 8 KiB of text per message; a
+  search of at most 25 results; at most 3 attachments saved per call; a poll interval of at least
+  60 s; an event payload within the hook's existing body limit; at most 100 API calls per pass.
 
 ### Key Entities
 
