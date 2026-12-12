@@ -39,6 +39,10 @@ pub fn vectors() -> Vec<Vector> {
         v("POST", "/notifications/chats/read", Some(json!({ "href": "/agent-a/chat/none" }))),
         v("GET", "/overview", None),
         v("GET", "/overview/activity", None),
+        v("GET", "/overview/activity?all=true", None),
+        v("GET", "/overview/waiting", None),
+        v("GET", "/overview/recent", None),
+        v("GET", "/overview/recent?limit=3", None),
         v("GET", "/utils/setup-state", None),
         v("GET", "/utils/timezone", None),
     ]
