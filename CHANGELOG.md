@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.0-rc.1] - 2026-12-12
+
+### 🚀 Features
+
+- *(app)* [**breaking**] Run the desktop app on Tauri 3's Chromium and drive the agent's browser over CDP (#243)
+- *(agents)* Let an owner choose an agent's face (#244)
+- *(webui)* Shadow the status pills and color the live spinner by agent
+- *(addons)* Add a SearXNG search addon behind `addon-searxng` (#245)
+- *(webui)* Save the rail order and group tiles into folders (#247)
+- *(addons)* [**breaking**] Add Metavizier, an addon that lets an agent manage agents for the person asking (#249)
+- *(webui)* Home as a starting page, simpler agent setup and one-page Config (#250)
+
+### 🐛 Bug Fixes
+
+- *(webui)* Bring back Home's header bar and full activity panel
+- *(webui)* Build Custom and Config as the mockup draws them (#251)
 ## [0.17.3] - 2026-12-09
 
 ### 🚀 Features
@@ -13,6 +29,10 @@ All notable changes to this project will be documented in this file.
 
 - *(webui)* Drop the saved-file cards under the activity trail
 - *(tools)* Tell the agent both ways to send a file
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.17.3
 ## [0.17.2] - 2026-12-08
 
 ### ⚙️ Miscellaneous Tasks

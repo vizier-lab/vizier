@@ -1,7 +1,7 @@
 {
-  "etag": "\"63753b545e6ea4b4e254e245bd1f11b9\"",
-  "fetched_at": "2026-12-09T09:58:41Z",
-  "models": 10039,
+  "etag": "\"7378fa121c3a6cf2c91870f2404d0119\"",
+  "fetched_at": "2026-12-12T02:31:30Z",
+  "models": 10090,
   "no_logo": [
     "aion-labs",
     "aisingapore",
@@ -72,7 +72,7 @@
     "voyageai",
     "writer"
   ],
-  "providers": 329,
+  "providers": 330,
   "schema": 1,
   "source_url": "https://models.dev/api.json"
 }
