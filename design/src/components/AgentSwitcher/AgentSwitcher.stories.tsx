@@ -83,3 +83,8 @@ export const Open: Story = {
     );
   },
 };
+
+/** Under Home's message box: who the message goes to. */
+export const Compact: Story = {
+  args: { agentId: "archivist", name: "Archivist", state: "live", compact: true },
+};

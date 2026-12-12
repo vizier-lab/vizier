@@ -37,6 +37,18 @@ pub mod tool_sensitive;
 pub mod validate;
 
 pub use model::{QuestionSet, QuestionSetRecord, QuestionState, SensitiveOutcome};
+
+/// Home lists what waits in a person's web conversations, so it re-reads when a question set or
+/// secret ask opens or closes there. Everyone who can see the agent re-reads; nothing of the
+/// question travels with the event.
+pub fn home_changed(transport: &crate::transport::VizierTransport, session: &VizierSession) {
+    if matches!(session.1, crate::schema::VizierChannelId::HTTP(..)) {
+        transport.publish_inbox_event(crate::transport::InboxEvent::Stale {
+            user: None,
+            agent_id: Some(session.0.clone()),
+        });
+    }
+}
 pub use surface::{PlatformSurfaces, QuestionSurface, Refusal};
 
 /// What a person did with an open ask. A timeout is not here: it is what the waiter produces when
@@ -340,5 +352,29 @@ mod tests {
     fn a_conversation_without_a_platform_has_no_surface() {
         let questions = Questions::new();
         assert!(questions.surface_for(&session("webui")).is_none());
+    }
+}
+
+#[cfg(test)]
+mod home_tests {
+    use super::*;
+    use crate::schema::VizierChannelId;
+    use crate::transport::{InboxEvent, VizierTransport};
+
+    #[test]
+    fn home_rereads_for_a_web_conversation_only() {
+        let transport = VizierTransport::new();
+        let mut inbox = transport.subscribe_inbox_events();
+        let web = VizierSession("talos".into(), VizierChannelId::HTTP("ana".into(), "vizier-webui".into()), Some("k3".into()));
+        let telegram = VizierSession("talos".into(), VizierChannelId::TelegramChannel(-9), None);
+
+        home_changed(&transport, &telegram);
+        assert!(inbox.try_recv().is_err(), "a Telegram question is not on Home");
+
+        home_changed(&transport, &web);
+        assert!(matches!(
+            inbox.try_recv(),
+            Ok(InboxEvent::Stale { user: None, agent_id: Some(a) }) if a == "talos"
+        ));
     }
 }

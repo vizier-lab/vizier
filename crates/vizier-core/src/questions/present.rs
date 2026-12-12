@@ -91,6 +91,7 @@ pub async fn present(
         .await
         .map_err(|e| VizierError(e.to_string()))?;
     submit::record_set(storage, transport, &ctx.session, &record).await;
+    super::home_changed(transport, &ctx.session);
     ctx.questions.record_asked(&record.set_id);
     Ok(record)
 }

@@ -80,6 +80,11 @@ describe('the face and saving a config', () => {
         expect(toInput(emptyForm()).profile).toBeNull()
     })
 
+    it('creates an agent with a picture chosen before it existed', () => {
+        expect(toInput({ ...emptyForm(), avatarUrl: 'file://pic' }).avatar_url).toBe('file://pic')
+        expect(toInput(emptyForm()).avatar_url).toBeNull()
+    })
+
     it('gives each new agent a random color of the eight and no seed', () => {
         const colors = new Set(Array.from({ length: 60 }, () => newAgentForm().profile.color))
         expect(colors.size).toBeGreaterThan(3)
@@ -113,6 +118,18 @@ describe('what a Config save has to do', () => {
         const form = { ...base(), name: 'Renamed' }
         expect(configChanged(form, base())).toBe(true)
         expect(faceChanged(form, base())).toBe(false)
+    })
+})
+
+describe('the turn limit', () => {
+    it('gives a new agent the server default of an hour', () => {
+        expect(emptyForm().promptTimeout).toBe('60m')
+        expect(toInput({ ...emptyForm(), promptTimeout: ' ' }).prompt_timeout).toBe('60m')
+    })
+
+    it('keeps the limit an existing agent was saved with', () => {
+        const d = detail({ prompt_timeout: '10m' })
+        expect(toInput(fromDetail(d), d).prompt_timeout).toBe('10m')
     })
 })
 

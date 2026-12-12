@@ -34,6 +34,7 @@ import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
+import { handoff } from '../../stores/handoff'
 import { conversationTitle } from '../../lib/conversations'
 
 const EMPTY = emptyTopic()
@@ -218,6 +219,13 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
         answerSensitive,
         dispatch,
     } = useTurns.getState()
+
+    // A first message typed on Home goes out once this chat's connection is up.
+    useEffect(() => {
+        if (connection !== 'open' || !topicId) return
+        const h = handoff.take(agentId, topicId)
+        if (h) send(agentId, topicId, h.text, h.attachments, h.spoken)
+    }, [connection, agentId, topicId]) // eslint-disable-line react-hooks/exhaustive-deps
 
     // "Back online" shows for a moment after a drop.
     const wasDown = useRef(false)

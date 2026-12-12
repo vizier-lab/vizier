@@ -148,6 +148,7 @@ pub async fn submit(
         },
     });
     questions.clear_draft(&answer.set_id);
+    super::home_changed(transport, session);
     close_controls(questions, closed.as_ref()).await;
 
     Ok(request_for(&record, answer, answerer))

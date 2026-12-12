@@ -29,3 +29,24 @@ export const FirstRun: Story = {
     </>
   ),
 };
+
+/** The current step worked through in place: the provider list sits inside it. */
+export const WithContent: Story = {
+  render: () => (
+    <>
+      <SetupStepCard step={1} state="current" title="Connect a model provider" description="Agents need a model to think with.">
+        <div className="rounded-lg border border-border bg-ground px-14 py-12 type-small text-muted">The provider list and its key form go here.</div>
+      </SetupStepCard>
+      <SetupStepCard step={2} state="upcoming" title="Create your first agent" description="Three short steps, or every setting." />
+    </>
+  ),
+};
+
+/** Someone who may create agents while no provider is connected and they can't connect one. */
+export const AskAnAdmin: Story = {
+  render: () => (
+    <li className="list-none">
+      <Callout>You can create agents here, but no model provider is connected yet. Ask an admin of this Vizier to connect one.</Callout>
+    </li>
+  ),
+};

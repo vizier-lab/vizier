@@ -339,9 +339,94 @@ pub async fn list(
     Ok(ConversationPage { items, counts, total, next })
 }
 
+/// One conversation on Home's Recent list: the agent's conversation item, with the agent.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RecentConversation {
+    pub agent_id: String,
+    #[serde(flatten)]
+    pub item: ConversationItem,
+    /// A turn is running in this conversation now.
+    pub working: bool,
+    /// Where it opens in the WebUI.
+    pub href: String,
+}
+
+/// Kinds Home lists under Recent: the person's own chats and the platform chats they may read.
+/// Consultations and app conversations open elsewhere and are left out.
+fn on_home(kind: ConversationKind) -> bool {
+    !matches!(kind, ConversationKind::Consultation | ConversationKind::App)
+}
+
+/// The conversations the person had most recently, whichever agent they were with, newest
+/// first. Each agent's list is read with the same rules as its conversation picker; `skip`
+/// holds `(agent, topic)` pairs already shown elsewhere on Home.
+pub async fn recent(
+    s: &Services,
+    who: &Principal,
+    limit: usize,
+    skip: &std::collections::HashSet<(String, String)>,
+) -> Result<Vec<RecentConversation>, ServiceError> {
+    let limit = limit.clamp(1, 10);
+    let agents = super::overview::visible_agents(s, who).await?;
+    let mut all: Vec<RecentConversation> = Vec::new();
+    for (agent_id, _) in &agents {
+        // A few extra per agent, so what is skipped still leaves `limit`.
+        let page = match list(s, who, agent_id, None, None, None, Some(limit + skip.len())).await {
+            Ok(page) => page,
+            Err(ServiceError::Forbidden(_)) | Err(ServiceError::NotFound(_)) => continue,
+            Err(e) => return Err(e),
+        };
+        for item in page.items.into_iter().filter(|i| on_home(i.kind)) {
+            if skip.contains(&(agent_id.clone(), item.latest_topic.clone())) {
+                continue;
+            }
+            let href = if item.latest_topic.is_empty() || item.kind != ConversationKind::Webui {
+                format!("/{agent_id}/chat")
+            } else {
+                format!("/{agent_id}/chat/{}", item.latest_topic)
+            };
+            all.push(RecentConversation { agent_id: agent_id.clone(), item, working: false, href });
+        }
+    }
+    all.sort_by(|a, b| b.item.last_activity.cmp(&a.item.last_activity).then(a.agent_id.cmp(&b.agent_id)));
+    all.truncate(limit);
+
+    let storage = &s.deps().storage;
+    for r in &mut all {
+        if r.item.kind != ConversationKind::Webui {
+            continue;
+        }
+        let Some(channel) = webui_channel(&r.item.channel) else { continue };
+        let topic = (!r.item.latest_topic.is_empty()).then(|| r.item.latest_topic.clone());
+        r.working = storage
+            .get_session_detail_by_topic(r.agent_id.clone(), channel, topic)
+            .await
+            .ok()
+            .flatten()
+            .is_some_and(|d| d.is_thinking);
+    }
+    Ok(all)
+}
+
+/// The channel of a WebUI conversation's slug, `http__{user}__{client}`.
+fn webui_channel(slug: &str) -> Option<crate::schema::VizierChannelId> {
+    let rest = slug.strip_prefix("http__")?;
+    let (user, client) = rest.split_once("__")?;
+    Some(crate::schema::VizierChannelId::HTTP(user.to_string(), client.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn home_leaves_out_consultations_and_apps() {
+        assert!(on_home(ConversationKind::Webui));
+        assert!(on_home(ConversationKind::Telegram));
+        assert!(!on_home(ConversationKind::Consultation));
+        assert!(!on_home(ConversationKind::App));
+    }
 
     fn row(channel: &str, ms: i64) -> ConversationRow {
         ConversationRow {

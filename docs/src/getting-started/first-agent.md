@@ -4,43 +4,38 @@ This guide is the same in both editions once Vizier is running: connect a model 
 
 If Vizier is not running yet, start with the [server quick start](../server/quick-start.md) or the [desktop app quick start](../app/quick-start.md).
 
-![Home: the agents at court, with a New agent button](../images/home.png)
+With no agent yet, Home walks you through the first one in two steps, without leaving the page.
 
 ## 1. Connect a provider
 
-An agent needs a model, and a model needs a provider. Open **Settings → Providers** (the gear at the bottom of the left rail).
+An agent needs a model, and a model needs a provider. On Home, step 1 lists the common providers: pick one and paste its API key. The key is checked before it is saved, so a key that doesn't work is never kept. Ollama and llama.cpp on their default local addresses need no key at all. **All providers** opens the full catalogue (OpenAI, Anthropic, Google, OpenRouter and many more) in **Settings → Providers**, where providers are managed later.
 
 ![Settings → Providers](../images/providers.png)
 
-Choose **Add provider**, pick one from the catalogue (OpenAI, Anthropic, Google, OpenRouter, Ollama and many more) and paste its API key. Ollama and llama.cpp on their default local addresses need no key at all. **Test connection** checks the credentials before you save.
-
-![Adding a provider](../images/provider-add.png)
-
 A key can also come from the provider's usual environment variable (for example `ANTHROPIC_API_KEY`), which is handy on a server. See [Providers](../configuration/providers.md) for the full list, custom providers and the setup notes for each.
+
+If you can create agents but your role can't connect providers, Home says to ask an admin instead.
 
 ## 2. Create the agent
 
-On Home choose **New agent**. A five-step wizard asks for:
+Step 2 asks how you want to set it up. Later agents start the same way, from **New agent** on the rail.
 
-1. **Identity**: a name, an agent ID (fixed once created; its sigil and links are built from it) and an optional description.
-2. **Models**: the provider and model for chat, plus optional voice, image and embedding settings.
-3. **Addons**: tools to start with (Shell, HTTP, Brave Search). You can add them later.
-4. **Prompt**: an optional system prompt.
-5. **Review**: nothing is saved until you create it.
+- **Guided** is three short pages: **Who is it?** (a name, its face, and what it should help you with, which becomes its prompt; the examples fill it in), **Which model?**, and **What can it do?** (read the web, work with documents, listen and speak, draw pictures, learn from the day's conversations, change its own connections). Only what your role allows is offered.
+- **Custom** is every setting on one page, the same page as the agent's **Config**. Only a name and a model are required. **Switch to Custom** from Guided keeps everything you have answered.
 
-![The New agent wizard](../images/agent-new.png)
+Nothing is saved until you choose **Create agent**. Its chat opens as soon as it is ready.
 
 The agent starts immediately. Its page has the pages you will use most: **Memory**, **Artifacts**, **Schedule**, **Skills**, **Functions** and **Dreams**, and a list of its conversations.
 
 ## 3. Talk to it
 
-Choose **New** in the agent's column to start a conversation. Type `/` to run a skill, attach files with the paperclip, and use the strip above the composer for what the agent is doing right now (background work, subagents, files).
+Type on Home and the message starts a new conversation with the agent named under the box; pick another from there. Afterwards Home lists what is waiting for you (questions an agent asked, secrets it needs, agents that stopped) and your recent conversations with any agent. In an agent's column, **New** starts a conversation too. Type `/` to run a skill, attach files with the paperclip, and use the strip above the composer for what the agent is doing right now (background work, subagents, files).
 
 ![A new conversation](../images/chat.png)
 
 ## 4. Shape the agent
 
-The agent's **Config** page holds its identity, behaviour (timeouts, when it checkpoints a long conversation, how often it joins group chats unprompted), its models, system prompt, sharing and the danger zone.
+The agent's **Config** is one page: who it is (name, face, prompt), its models, what it can do (including whether it may change its own connections), who can use it, a folded **Advanced** section (timeouts, when it checkpoints a long conversation, how often it joins group chats unprompted) and **Delete**. A bar appears when something has changed and says whether saving restarts the agent: changing only its face or its self-management doesn't.
 
 ![Agent Config](../images/agent-config.png)
 
@@ -72,7 +67,7 @@ Open **Channels** (agent menu → Connections) and choose **Add connection**. Ea
 
 ## 7. Share it
 
-Create more users and decide what they may do under **Settings → Users** and **Roles**; people reach an agent by owning it or by having it shared with them from its **Config → Sharing**. Roles and API keys are described in [Agents](../configuration/agents.md#ownership-and-sharing).
+Create more users and decide what they may do under **Settings → Users** and **Roles**; people reach an agent by owning it or by having it shared with them from its **Config** (Who can use it). Roles and API keys are described in [Agents](../configuration/agents.md#ownership-and-sharing).
 
 > The desktop app has a single local owner, so Users and Roles matter there only if you turn on [web access](../app/web-access.md).
 

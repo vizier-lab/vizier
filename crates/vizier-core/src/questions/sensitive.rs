@@ -87,6 +87,7 @@ pub async fn ask(
         session: session.clone(),
         frame: SessionFrame::SensitiveAsk(record.clone()),
     });
+    super::home_changed(transport, session);
 
     let outcome = tokio::time::timeout(wait, waiter).await;
     let (state, result) = match outcome {
@@ -130,6 +131,7 @@ pub async fn ask(
             outcome: state,
         },
     });
+    super::home_changed(transport, session);
 
     Ok(result)
 }
@@ -179,6 +181,7 @@ pub async fn abandon_session(
                 outcome: AskState::Abandoned,
             },
         });
+        super::home_changed(transport, session);
     }
 }
 

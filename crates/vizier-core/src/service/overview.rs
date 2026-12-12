@@ -201,9 +201,9 @@ const TOP_WITH_ALL: usize = 5;
 const MAX_ROWS: usize = 6;
 
 /// The grid's rows and "All" row from every agent's hourly turns.
-fn arrange(mut agents: Vec<Ranked>, rank: Rank) -> (Vec<ActivityRow>, Option<ActivityRow>) {
+fn arrange(mut agents: Vec<Ranked>, rank: Rank, with_all: bool) -> (Vec<ActivityRow>, Option<ActivityRow>) {
     let total = agents.len();
-    let all = (total >= ALL_ROW_FROM).then(|| {
+    let all = (with_all && total >= ALL_ROW_FROM).then(|| {
         let mut turns = vec![0u64; 24];
         for a in &agents {
             for (sum, n) in turns.iter_mut().zip(&a.turns) {
@@ -222,10 +222,12 @@ fn arrange(mut agents: Vec<Ranked>, rank: Rank) -> (Vec<ActivityRow>, Option<Act
     (rows, all)
 }
 
+/// The last 24 hours. Without `with_all`, no "All N" row is made and up to six agents are listed.
 pub async fn activity(
     services: &Services,
     user: &Principal,
     rank: Rank,
+    with_all: bool,
 ) -> Result<Activity, ServiceError> {
     let deps = services.deps();
     let agents = visible_agents(services, user).await?;
@@ -263,7 +265,7 @@ pub async fn activity(
         })
         .collect();
     let agent_total = ranked.len();
-    let (rows, all) = arrange(ranked, rank);
+    let (rows, all) = arrange(ranked, rank, with_all);
 
     let today_by_kind = if agent_total == 1 {
         let start = start_of_today(now);
@@ -289,6 +291,128 @@ pub async fn activity(
     Ok(Activity { hours, rows, all, agent_total, today_by_kind })
 }
 
+// ---------------------------------------------------------------------------------------------
+// Waiting for you
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum WaitingKind {
+    /// Questions an agent asked in the person's conversation.
+    Question,
+    /// A secret an agent asked for; the value is never here.
+    Secret,
+    /// An agent that stopped and needs its settings looked at.
+    Failed,
+}
+
+/// One thing that needs the person.
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct WaitingItem {
+    pub kind: WaitingKind,
+    pub agent_id: String,
+    /// The first question, the secret's name, or "{Agent} stopped".
+    pub title: String,
+    /// How many questions, why the secret is needed, or the agent's last error.
+    pub detail: Option<String>,
+    /// Where it is answered or fixed in the WebUI.
+    pub href: String,
+    pub at: DateTime<Local>,
+    /// The conversation's topic, for questions and secrets.
+    #[serde(skip)]
+    pub topic: Option<String>,
+}
+
+/// The most Home is sent; it shows fewer, with "N more".
+const WAITING_MAX: usize = 10;
+
+/// A web conversation of `user`'s own: the topic it opens on.
+fn own_web_topic(session: &crate::schema::VizierSession, user: &Principal) -> Option<String> {
+    match &session.1 {
+        crate::schema::VizierChannelId::HTTP(owner, _) if owner == &user.username => {
+            Some(session.2.clone().unwrap_or_default())
+        }
+        _ => None,
+    }
+}
+
+fn chat_href(agent_id: &str, topic: &str) -> String {
+    if topic.is_empty() { format!("/{agent_id}/chat") } else { format!("/{agent_id}/chat/{topic}") }
+}
+
+/// Questions and secrets waiting in the person's own web conversations, and agents they may
+/// edit that have stopped, newest first.
+pub async fn waiting(services: &Services, user: &Principal) -> Result<Vec<WaitingItem>, ServiceError> {
+    use crate::storage::question::{QuestionStorage, SensitiveAskStorage};
+    let deps = services.deps();
+    let agents: std::collections::HashMap<String, AgentConfig> =
+        visible_agents(services, user).await?.into_iter().collect();
+    let mut items = Vec::new();
+
+    for set in deps.storage.open_question_sets_all().await.unwrap_or_default() {
+        let agent_id = set.session.0.clone();
+        if !agents.contains_key(&agent_id) {
+            continue;
+        }
+        let Some(topic) = own_web_topic(&set.session, user) else { continue };
+        let first = set.set.questions.first().map(|q| q.prompt.clone());
+        let n = set.set.questions.len();
+        items.push(WaitingItem {
+            kind: WaitingKind::Question,
+            title: set.set.title.clone().or(first).unwrap_or_else(|| "A question".into()),
+            detail: Some(if n == 1 { "1 question".into() } else { format!("{n} questions") }),
+            href: chat_href(&agent_id, &topic),
+            at: set.created_at,
+            agent_id,
+            topic: Some(topic),
+        });
+    }
+
+    for ask in deps.storage.open_sensitive_asks_all().await.unwrap_or_default() {
+        let agent_id = ask.session.0.clone();
+        if !agents.contains_key(&agent_id) {
+            continue;
+        }
+        let Some(topic) = own_web_topic(&ask.session, user) else { continue };
+        items.push(WaitingItem {
+            kind: WaitingKind::Secret,
+            title: ask.label.clone().unwrap_or_else(|| "A secret".into()),
+            detail: Some(ask.purpose.clone()),
+            href: chat_href(&agent_id, &topic),
+            at: ask.requested_at,
+            agent_id,
+            topic: Some(topic),
+        });
+    }
+
+    let now = crate::time::now();
+    for (agent_id, config) in &agents {
+        if !crate::access::allows(user, config, crate::access::AgentAction::EditConfig) {
+            continue;
+        }
+        let Some(health) = crate::agents::views::read_health(deps, agent_id).await else { continue };
+        if health.state != AgentRunState::Failed {
+            continue;
+        }
+        items.push(WaitingItem {
+            kind: WaitingKind::Failed,
+            agent_id: agent_id.clone(),
+            title: format!("{} stopped", config.name),
+            detail: health.last_error.clone(),
+            href: format!("/{agent_id}/config"),
+            // Health keeps no time of failure: a stopped agent stays at the top until it runs.
+            at: now,
+            topic: None,
+        });
+    }
+
+    items.sort_by(|a, b| b.at.cmp(&a.at).then(a.agent_id.cmp(&b.agent_id)));
+    items.truncate(WAITING_MAX);
+    Ok(items)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,7 +430,7 @@ mod tests {
     #[test]
     fn up_to_six_agents_each_get_a_row_and_there_is_no_all_row() {
         let agents = (0..6).map(|i| agent(&format!("a{i}"), i, false, false, false)).collect();
-        let (rows, all) = arrange(agents, Rank::MostActive);
+        let (rows, all) = arrange(agents, Rank::MostActive, true);
         assert_eq!(rows.len(), 6);
         assert!(all.is_none());
         assert_eq!(ids(&rows), ["a5", "a4", "a3", "a2", "a1", "a0"]);
@@ -315,7 +439,7 @@ mod tests {
     #[test]
     fn seven_or_more_show_the_top_five_and_an_all_row_that_counts_everyone() {
         let agents: Vec<Ranked> = (0..9).map(|i| agent(&format!("a{i}"), i + 1, false, i == 0, false)).collect();
-        let (rows, all) = arrange(agents, Rank::MostActive);
+        let (rows, all) = arrange(agents, Rank::MostActive, true);
         assert_eq!(ids(&rows), ["a8", "a7", "a6", "a5", "a4"]);
         let all = all.expect("an All row");
         assert_eq!(all.label, "All 9");
@@ -334,10 +458,46 @@ mod tests {
                 agent("down", 0, false, false, true),
             ]
         };
-        assert_eq!(ids(&arrange(make(), Rank::Mine).0)[0], "mine");
-        assert_eq!(ids(&arrange(make(), Rank::Live).0)[0], "live");
-        assert_eq!(ids(&arrange(make(), Rank::Failed).0)[0], "down");
-        assert_eq!(ids(&arrange(make(), Rank::MostActive).0)[0], "busy");
+        assert_eq!(ids(&arrange(make(), Rank::Mine, true).0)[0], "mine");
+        assert_eq!(ids(&arrange(make(), Rank::Live, true).0)[0], "live");
+        assert_eq!(ids(&arrange(make(), Rank::Failed, true).0)[0], "down");
+        assert_eq!(ids(&arrange(make(), Rank::MostActive, true).0)[0], "busy");
+    }
+
+    #[test]
+    fn without_the_all_row_six_agents_are_listed() {
+        let agents: Vec<Ranked> = (0..8).map(|i| agent(&format!("a{i}"), i + 1, false, false, false)).collect();
+        let (rows, all) = arrange(agents, Rank::MostActive, false);
+        assert!(all.is_none());
+        assert_eq!(ids(&rows), ["a7", "a6", "a5", "a4", "a3", "a2"]);
+    }
+
+    fn principal(username: &str) -> Principal {
+        Principal {
+            user_id: username.into(),
+            username: username.into(),
+            role: crate::auth::Role {
+                role_id: "r".into(),
+                name: "r".into(),
+                permissions: vec![],
+                is_system: false,
+                created_at: crate::time::now(),
+            },
+            permissions: vec![],
+            method: crate::auth::AuthMethod::Jwt,
+        }
+    }
+
+    #[test]
+    fn only_the_persons_own_web_conversation_counts_as_theirs() {
+        use crate::schema::{VizierChannelId, VizierSession};
+        let ana = principal("ana");
+        let web = VizierSession("talos".into(), VizierChannelId::HTTP("ana".into(), "vizier-webui".into()), Some("k3x9".into()));
+        let other = VizierSession("talos".into(), VizierChannelId::HTTP("rio".into(), "vizier-webui".into()), Some("k3x9".into()));
+        let telegram = VizierSession("talos".into(), VizierChannelId::TelegramChannel(-9), None);
+        assert_eq!(own_web_topic(&web, &ana).as_deref(), Some("k3x9"));
+        assert_eq!(own_web_topic(&other, &ana), None);
+        assert_eq!(own_web_topic(&telegram, &ana), None);
     }
 
     #[test]

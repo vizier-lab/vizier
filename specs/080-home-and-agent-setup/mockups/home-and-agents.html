@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Home, first run, agent creation and Config</title>
+<!-- Two mockups in one file, each in its own frame: #home (Home, first run, Guided) and #agent (Custom, Config). -->
+<style>
+  @font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+  @font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --arrive: cubic-bezier(.16, 1, .3, 1);
+  }
+  /* Values copied from design/src/tokens/tokens.css. */
+  .light { color-scheme: light; --panel:#ffffff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --unlit:#d4d4da; --dot-off:#e4e4e7; --ink:#111114; --ink-hover:#2e2e33; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --focus:#3f3f46; --live:#059669; --rank:#3651c4; --failed:#c8371d; --failed-text:#b4321c; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); }
+  .dark  { color-scheme: dark; --panel:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --unlit:#3a3a42; --dot-off:#26262b; --ink:#f2f2f5; --ink-hover:#d6d6dc; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --focus:#d6d6dc; --live:#10b981; --rank:#9db1f5; --failed:#e5654b; --failed-text:#f0a394; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); }
+
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--panel); color: var(--text); font: 13px var(--sans); }
+  nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  nav div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } nav b { margin-right: 3px; font-weight: 600; } nav .end { margin-left: auto; }
+  button { font: 12px var(--sans); color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  button[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); } button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  iframe { display: block; width: 100%; height: 1200px; border: 0; } iframe[hidden] { display: none; }
+</style>
+</head>
+<body class="light">
+<nav id="nav" aria-label="Screens"></nav>
+<iframe id="f-home" title="Home, first run and Guided"></iframe>
+<iframe id="f-agent" title="Custom creation and Config" hidden></iframe>
+<!-- The face chooser, put into both frames: one copy, the same everywhere. Drawing rules from design/src/lib/agentFace.ts, brand/Sigil and boring-avatars. -->
+<script type="text/plain" id="chooser">
+<style>
+  .fbtn { position: relative; display: inline-flex; flex: none; line-height: 0; } .fbtn .art { overflow: hidden; } .fbtn:hover .art { border-color: var(--border-hover); }
+  .fbtn .pen { position: absolute; right: -5px; bottom: -5px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--panel); color: var(--soft); }
+  .fbtn:hover .pen { color: var(--text); border-color: var(--border-hover); }
+  .art { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border-strong); background: var(--panel); line-height: 0; } .art img { width: 100%; height: 100%; object-fit: cover; }
+  .chooser { position: absolute; z-index: 40; width: 372px; max-width: calc(100% - 24px); padding: 12px 18px 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+  .chooser header, .crop header { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px 8px 0; } .chooser header b, .crop header b { font-size: 14px; font-weight: 600; }
+  .styles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .styles button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 0 7px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; color: var(--muted); } .styles button:hover { background: var(--surface); } .styles [aria-checked=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); color: var(--text); }
+  .nopic { width: 44px; height: 44px; display: grid; place-items: center; border: 1px dashed var(--border-hover); border-radius: 10px; color: var(--faint); }
+  .hues { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 16px; } .hues button { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; } .hues [aria-checked=true] { outline: 2px solid var(--ink); outline-offset: 2px; } .hues .plain { border: 1px solid var(--border-strong); }
+  .acts { display: flex; align-items: center; gap: 14px; margin-top: 16px; } .acts .b { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; font-weight: 500; } .acts .b:hover { background: var(--surface); } .acts .l { font-size: 12.5px; color: var(--muted); border-radius: 4px; } .acts .l:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .chooser .why { margin-top: 10px; font-size: 12.5px; line-height: 17px; color: var(--failed-text); }
+  .cropveil { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .4); } .crop { width: 340px; max-width: 100%; padding: 14px 22px 20px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); }
+  .cut-out { position: relative; width: 240px; height: 240px; margin: 4px auto 14px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 53px; background: var(--surface); cursor: grab; touch-action: none; } .cut-out:active { cursor: grabbing; } .cut-out img { position: absolute; left: 50%; top: 50%; max-width: none; pointer-events: none; }
+  .crop label { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--muted); } .crop input { flex: 1; accent-color: var(--ink); } .crop footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; } .crop footer button { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong); font-weight: 500; } .crop footer .ok { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
+  .phone .acts .b, .phone .crop footer button { height: 44px; } .phone .hues { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 6px; } .phone .hues button { width: auto; height: 32px; }
+</style>
+<script>
+window.Face = (() => {
+  const HUES = { red: '#d03f3f', orange: '#d96a1a', yellow: '#b98a00', green: '#2a8f5a', cyan: '#1b8fa3', blue: '#3366cc', purple: '#7050cc', magenta: '#c43d8c' }
+  const STYLES = { sigil: 'Sigil', bauhaus: 'Bauhaus', ring: 'Ring', pixel: 'Pixel' }
+  const SIZES = { sm: [22, 16, 6], md: [34, 25, 7.5], rail: [42, 31, 9], tile: [44, 32, 10], big: [72, 52, 16] }
+  const I = { x: '<path d="M18 6 6 18M6 6l12 12"/>', pen: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>', image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>', dice: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M16 8h.01M8 8h.01M8 16h.01M16 16h.01M12 12h.01"/>', check: '<path d="M20 6 9 17l-5-5"/>' }
+  const ic = (n, s = 16, c = '') => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="${c || 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  const mix = (a, b, t) => { const y = rgb(b); return '#' + rgb(a).map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('') }
+  const lum = (h) => rgb(h).map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0)
+  const theme = () => document.body.classList.contains('dark') ? { ground: '#0b0b0c', text: '#ededef', light: '#ededef', dark: '#0b0b0c' } : { ground: '#ffffff', text: '#111114', light: '#ffffff', dark: '#111114' }
+  const onShade = (c) => { const t = theme(); return (lum(t.light) + .05) / (lum(c) + .05) >= 3 ? t.light : t.dark }
+  const tones = (c) => { const t = theme(); return c ? [c, mix(c, t.light, .45), mix(c, t.dark, .4), mix(c, t.light, .75), t.light] : [t.text, ...[.35, .6, .82, .92].map((n) => mix(t.text, t.ground, n))] }
+  const hash = (s) => { let r = 0; for (let i = 0; i < s.length; i++) r = ((r << 5) - r + s.charCodeAt(i)) | 0; return Math.abs(r) }
+  const digit = (n, p) => Math.floor(n / 10 ** p % 10), unit = (n, r, p) => p && digit(n, p) % 2 === 0 ? -(n % r) : n % r
+  const ART = {
+    bauhaus(h, c) {
+      const t = [0, 1, 2, 3].map((i) => [c[(h + i) % 5], unit(h * (i + 1), 23 - i, 1), unit(h * (i + 1), 23 - i, 2), (h * (i + 1)) % 360]), turn = (x) => `translate(${x[1]} ${x[2]}) rotate(${x[3]} 40 40)`
+      return [80, `<rect width="80" height="80" fill="${t[0][0]}"/><rect x="10" y="30" width="80" height="${digit(h, 2) % 2 ? 10 : 80}" fill="${t[1][0]}" transform="${turn(t[1])}"/><circle cx="40" cy="40" r="16" fill="${t[2][0]}" transform="translate(${t[2][1]} ${t[2][2]})"/><line y1="40" x2="80" y2="40" stroke-width="2" stroke="${t[3][0]}" transform="${turn(t[3])}"/>`]
+    },
+    ring(h, c) {
+      const s = [0, 1, 1, 2, 2, 3, 3, 0, 4].map((i) => c[(h + i) % 5]), d = ['M0 0h90v45H0z', 'M0 45h90v45H0z', 'M83 45a38 38 0 00-76 0h76z', 'M83 45a38 38 0 01-76 0h76z', 'M77 45a32 32 0 10-64 0h64z', 'M77 45a32 32 0 11-64 0h64z', 'M71 45a26 26 0 00-52 0h52z', 'M71 45a26 26 0 01-52 0h52z']
+      return [90, d.map((p, i) => `<path d="${p}" fill="${s[i]}"/>`).join('') + `<circle cx="45" cy="45" r="23" fill="${s[8]}"/>`]
+    },
+    pixel(h, c) {
+      const at = [0, 20, 40, 60, 10, 30, 50, 70].map((x) => [x, 0]); for (const x of [0, 20, 40, 60, 10, 30, 50, 70]) for (let y = 10; y < 80; y += 10) at.push([x, y])
+      return [80, at.map(([x, y], i) => `<rect x="${x}" y="${y}" width="10" height="10" fill="${c[(h % (i + 1)) % 5]}"/>`).join('')]
+    },
+  }
+  function draw(id, f, size = 'md', live) {
+    const [box, grid, radius] = SIZES[size], hue = HUES[f.color], seed = f.seed || id || 'new-agent'
+    const wrap = (inner, paint = '') => `<span class="art" aria-hidden="true" style="width:${box}px;height:${box}px;border-radius:${radius}px;${paint}">${inner}</span>`
+    if (f.style === 'picture') return wrap(`<img src="${f.pic}" alt="">`)
+    const paint = hue ? `background:${hue};border-color:${mix(hue, theme().dark, .2)}` : ''
+    if (ART[f.style]) { const [v, art] = ART[f.style](hash(seed), tones(hue)); return wrap(`<svg viewBox="0 0 ${v} ${v}" width="${box}" height="${box}">${art}</svg>`, paint) }
+    const c = cells(seed); let sig = -1, best = -99
+    if (live) c.forEach((on, i) => { const s = (i % 8) - (i >> 3); if (on && s > best) { best = s; sig = i } })
+    const dot = hue ? onShade(hue) : 'var(--ink)'
+    return wrap(`<svg viewBox="0 0 16 16" width="${grid}" height="${grid}">${c.map((on, i) => on ? `<circle cx="${(i % 8) * 2 + 1}" cy="${(i >> 3) * 2 + 1}" r="${i === sig ? .8 : .7}" style="fill:${i === sig ? 'var(--live)' : dot}${i === sig && hue ? `;stroke:${dot};stroke-width:.28` : ''}"/>` : '').join('')}</svg>`, paint)
+  }
+  const button = (key, id, f, size) => `<button type="button" class="fbtn" data-face="${key}" aria-haspopup="dialog" aria-expanded="false" aria-label="Change its face" title="Change its face"><span class="now-face">${draw(id, f, size)}</span><i class="pen">${ic('pen', 11)}</i></button>`
+
+  let shut = null
+  function open(btn, id, get, set) {
+    if (shut) return shut()
+    const app = btn.closest('.app'), pop = document.createElement('div'); let why = ''
+    pop.className = 'chooser'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Its face')
+    const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true })
+    const render = (focus) => {
+      const f = get(), pic = f.style === 'picture', style = f.style || 'sigil', radio = (group, k, on, label, inner, cls = '') => `<button type="button" role="radio" data-${group}="${k}" aria-checked="${on}" tabindex="${on ? 0 : -1}" aria-label="${label}" title="${label}" class="${cls}">${inner}</button>`
+      pop.innerHTML = `<header><b>Its face</b><button type="button" class="iconbtn" data-shut aria-label="Close">${ic('x')}</button></header>
+        <div class="styles" role="radiogroup" aria-label="Style">${Object.entries(STYLES).map(([k, n]) => radio('style', k, style === k, n, draw(id, { ...f, style: k }, 'tile') + n)).join('')}${radio('style', 'picture', pic, 'Picture', (f.pic ? draw(id, { style: 'picture', pic: f.pic }, 'tile') : `<span class="nopic">${ic('image', 18)}</span>`) + 'Picture')}</div>
+        ${pic ? `<div class="acts"><button type="button" class="b" data-pick>${ic('image')}Choose another</button></div>` : `<div class="hues" role="radiogroup" aria-label="Color">${['plain', ...Object.keys(HUES)].map((k) => { const on = (f.color || 'plain') === k, n = k[0].toUpperCase() + k.slice(1); return radio('hue', k, on, n, on ? ic('check', 14, HUES[k] ? onShade(HUES[k]) : '') : '', k === 'plain' ? 'plain' : '').replace('class=', HUES[k] ? `style="background:${HUES[k]}" class=` : 'class=') }).join('')}</div>
+        <div class="acts"><button type="button" class="b" data-shuffle>${ic('dice')}Another pattern</button>${f.seed ? '<button type="button" class="l" data-first>Back to the first</button>' : ''}</div>`}${why ? `<p class="why" role="alert">${why}</p>` : ''}`
+      if (focus) pop.querySelector(focus)?.focus({ preventScroll: true })
+    }
+    const change = (part, focus) => { why = ''; set({ ...get(), ...part }); btn.querySelector('.now-face').innerHTML = draw(id, get(), btn.dataset.face === 'guided' ? 'tile' : 'big'); render(focus) }
+    const close = (refocus = true) => { shut = null; pop.remove(); file.remove(); document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', keys, true); document.removeEventListener('scroll', gone, true); btn.setAttribute('aria-expanded', false); if (refocus) btn.focus({ preventScroll: true }) }
+    const gone = (e) => { if (!app.querySelector('.cropveil') && e.target !== pop) close(false) }
+    const outside = (e) => {
+      if (pop.contains(e.target) || btn.contains(e.target) || e.target.closest?.('.cropveil')) return
+      close(false)
+      // A press beside the chooser closes only the chooser, not the dialog under it.
+      if (!e.target.matches?.('.veil')) return
+      e.stopPropagation(); e.preventDefault()
+      document.addEventListener('mousedown', (m) => m.stopPropagation(), { capture: true, once: true })
+      document.addEventListener('click', (c) => { c.stopPropagation(); c.preventDefault() }, { capture: true, once: true })
+    }
+    const keys = (e) => {
+      if (app.querySelector('.cropveil')) return
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); return close() }
+      const r = e.target.closest?.('[role=radio]'), by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+      if (!r || !by || !pop.contains(r)) return
+      e.preventDefault(); const all = [...r.parentNode.children], next = all[(all.indexOf(r) + by + all.length) % all.length]
+      next.focus(); if (next.dataset.style !== 'picture' || get().pic) next.click()
+    }
+    pop.onclick = (e) => {
+      const b = e.target.closest('button'), d = b?.dataset; if (!d) return
+      e.stopPropagation()
+      if ('shut' in d) return close()
+      if (d.style === 'picture' && !get().pic || 'pick' in d) return file.click()
+      if (d.style) return change({ style: d.style }, `[data-style=${d.style}]`)
+      if (d.hue) return change({ color: d.hue }, `[data-hue=${d.hue}]`)
+      if ('shuffle' in d) return change({ seed: Math.random().toString(36).slice(2, 8) }, '[data-shuffle]')
+      if ('first' in d) change({ seed: '' }, '[data-shuffle]')
+    }
+    file.onchange = () => { const x = file.files[0]; file.value = ''; if (!x) return; const r = new FileReader(); r.onload = () => crop(app, r.result, (pic) => change({ style: 'picture', pic }, '[data-style=picture]'), () => pop.querySelector('[data-style=picture]').focus(), () => { why = 'That file isn’t a picture this browser can open.'; render('[data-style=picture]') }); r.readAsDataURL(x) }
+    app.append(pop, file); render('.styles [aria-checked=true]'); btn.setAttribute('aria-expanded', true)
+    const a = app.getBoundingClientRect(), b = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight
+    pop.style.left = Math.max(12, Math.min(b.left - a.left - 4, a.width - w - 12)) + 'px'
+    pop.style.top = Math.max(12, Math.min(b.bottom - a.top + 12, a.height - h - 12)) + 'px'
+    document.addEventListener('pointerdown', outside, true); document.addEventListener('keydown', keys, true); document.addEventListener('scroll', gone, true)
+    shut = close
+  }
+
+  /* As design's ImageCropper: drag, zoom, arrow keys. */
+  function crop(app, src, done, cancel, failed) {
+    const img = new Image(); img.onerror = failed
+    img.onload = () => {
+      const v = document.createElement('div'), N = 240, base = N / Math.min(img.width, img.height); let zoom = 1, x = 0, y = 0, from = null
+      v.className = 'cropveil'; v.innerHTML = `<div class="crop" role="dialog" aria-modal="true" aria-label="Crop picture"><header><b>Crop picture</b><button type="button" class="iconbtn" data-no aria-label="Close">${ic('x')}</button></header><div class="cut-out" tabindex="0" role="group" aria-label="Drag or use the arrow keys to move the picture, plus and minus to zoom."><img src="${src}" alt="" draggable="false"></div><label>Zoom<input type="range" min="1" max="4" step="0.01" value="1"></label><footer><button type="button" data-no>Cancel</button><button type="button" class="ok">Use picture</button></footer></div>`
+      const box = v.querySelector('.cut-out'), pic = v.querySelector('img'), range = v.querySelector('input')
+      const put = () => { const w = img.width * base * zoom, h = img.height * base * zoom, cx = (w - N) / 2, cy = (h - N) / 2; x = Math.max(-cx, Math.min(cx, x)); y = Math.max(-cy, Math.min(cy, y)); pic.style.cssText = `width:${w}px;height:${h}px;transform:translate(calc(-50% + ${x}px),calc(-50% + ${y}px))`; range.value = zoom }
+      const scale = (z) => { zoom = Math.max(1, Math.min(4, z)); put() }, end = (then) => { document.removeEventListener('keydown', esc, true); v.remove(); then() }
+      const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); end(cancel) } }
+      box.onpointerdown = (e) => { box.setPointerCapture(e.pointerId); from = [e.clientX - x, e.clientY - y] }; box.onpointermove = (e) => { if (from) { x = e.clientX - from[0]; y = e.clientY - from[1]; put() } }; box.onpointerup = () => { from = null }
+      box.onwheel = (e) => { e.preventDefault(); scale(zoom - e.deltaY / 400) }; range.oninput = () => scale(+range.value)
+      box.onkeydown = (e) => { const m = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (m) { e.preventDefault(); x += m[0]; y += m[1]; put() } else if (e.key === '+' || e.key === '=') scale(zoom + .1); else if (e.key === '-') scale(zoom - .1) }
+      v.onclick = (e) => { e.stopPropagation(); if (e.target === v || e.target.closest('[data-no]')) return end(cancel); if (e.target.closest('.ok')) { const c = document.createElement('canvas'), k = base * zoom, s = N / k; c.width = c.height = 256; c.getContext('2d').drawImage(img, img.width / 2 - s / 2 - x / k, img.height / 2 - s / 2 - y / k, s, s, 0, 0, 256, 256); const out = c.toDataURL(); end(() => done(out)) } }
+      document.addEventListener('keydown', esc, true); app.append(v); put(); box.focus({ preventScroll: true })
+    }
+    img.src = src
+  }
+  return { draw, button, open }
+})()
+<\/script>
+</script>
+<script type="text/plain" id="home">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Home as a starting page, and the first run</title>
+<style>
+  @font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+  @font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --arrive: cubic-bezier(.16, 1, .3, 1);
+  }
+  /* Values copied from design/src/tokens/tokens.css. */
+  .light { color-scheme: light; --panel:#ffffff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --unlit:#d4d4da; --dot-off:#e4e4e7; --ink:#111114; --ink-hover:#2e2e33; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --focus:#3f3f46; --live:#059669; --rank:#3651c4; --failed:#c8371d; --failed-text:#b4321c; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); }
+  .dark  { color-scheme: dark; --panel:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --unlit:#3a3a42; --dot-off:#26262b; --ink:#f2f2f5; --ink-hover:#d6d6dc; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --focus:#d6d6dc; --live:#10b981; --rank:#9db1f5; --failed:#e5654b; --failed-text:#f0a394; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); }
+
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--unlit) transparent; }
+  ::selection { background: #047857; color: #fff; }
+  body { margin: 0; font-family: var(--sans); font-size: 13px; background: var(--panel); color: var(--text); }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .s13 svg.i, svg.i.s13 { width: 13px; height: 13px; stroke-width: 3.1; }
+  .s15 svg.i, svg.i.s15 { width: 15px; height: 15px; stroke-width: 2.7; }
+  .mono { font-family: var(--mono); font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+  /* The mockup's own controls, not part of the design. */
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar b { font-size: 14px; font-weight: 600; margin-right: 10px; }
+  .bar .gap { flex: 1; }
+  .sw { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+  .sw[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .stage { padding: 20px; display: flex; justify-content: center; }
+  .notes { max-width: 1280px; margin: 0 auto; padding: 4px 28px 48px; columns: 2 380px; column-gap: 48px; color: var(--muted); line-height: 20px; }
+  .notes li { break-inside: avoid; margin-bottom: 10px; max-width: 68ch; }
+  .notes b { color: var(--text); font-weight: 600; }
+
+  /* The shell, as shipped: 66px rail, then the page on its own rounded panel. */
+  .app { display: flex; width: 100%; max-width: 1280px; height: 820px; background: var(--shell); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; position: relative; }
+  .rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 14px; }
+  .rail .sep { width: 22px; height: 1px; background: var(--border-hover); opacity: .7; }
+  .tile { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
+  .tile:hover { background: var(--surface); color: var(--text); }
+  .tile.on { background: var(--surface); color: var(--text); }
+  .tile.on::before { content: ""; position: absolute; left: -8px; top: 10px; width: 2px; height: 22px; border-radius: 9px; background: var(--ink); }
+  .tile .n, .iconbtn .n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: var(--rank); color: var(--shell); font: 500 10.5px var(--mono); box-shadow: 0 0 0 2px var(--shell); }
+  .rail .grow { flex: 1; }
+  .me { width: 30px; height: 30px; border-radius: 99px; background: var(--raised); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+  .panel { flex: 1; min-width: 0; margin: 12px 12px 12px 0; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+  .panel { position: relative; }
+  .corner { position: absolute; top: 14px; right: 16px; z-index: 2; }
+  .iconbtn { position: relative; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .iconbtn:hover { background: var(--raised); color: var(--text); }
+  .iconbtn .n { top: -1px; right: -1px; box-shadow: 0 0 0 2px var(--panel); }
+
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; }
+  .col { width: 100%; max-width: 760px; margin: auto; padding: 56px 39px 32px; }
+  .col.list { margin-top: 0; }
+  .col h1 { font-size: 20px; font-weight: 600; }
+  .hello { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; }
+  .hello h1 { text-wrap: balance; }
+  .hello p { margin-top: 6px; min-height: 16px; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  /* Turns per hour: a row per agent, a column per hour, the newest at the right. */
+  .dots { flex: none; width: 288px; }
+  .dots > div { display: grid; grid-template-columns: repeat(24, 12px); border-radius: 4px; }
+  .dots span { width: 12px; height: 12px; display: grid; place-items: center; }
+  .dots i { border-radius: 99px; background: var(--border-hover); transition: background .12s; }
+  .dots i.off { background: var(--dot-off); } .dots i.live { background: var(--live) !important; }
+  .stack { border-radius: 4px; } .stack .hot i:not(.off) { background: var(--ink); } .solo .r .face, .solo #to, .solo #all { display: none; }
+  .dots:not(.stack) > div:hover i:not(.off), .dots > div:focus-visible i:not(.off) { background: var(--ink); }
+  /* No agents yet: what is left to do, in order; only the next step has a button. */
+  .steps { list-style: none; padding: 0; margin: 24px 0 0; border-top: 1px solid var(--border); }
+  .steps li { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .steps .mk { flex: none; width: 22px; height: 22px; border-radius: 99px; display: grid; place-items: center; border: 1px solid var(--border-strong); font-size: 12px; color: var(--muted); }
+  .steps .done .mk { border-color: transparent; background: var(--raised); color: var(--live); }
+  .steps .next { align-items: flex-start; padding: 18px 0 20px; } .steps .next > .now { margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .steps .next .tx { gap: 6px; padding-top: 2px; }
+  .picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .pick { height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 8px; font-weight: 500; transition: background .12s; }
+  .pick:hover { background: var(--raised); } .pick[aria-pressed=true] { background: var(--raised); border-color: var(--text); }
+  .quiet-pick { border-color: transparent; color: var(--muted); padding: 0 8px; }
+  .line { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; min-height: 34px; } .line .grow { flex: 1; }
+  .in { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); outline: 0; caret-color: var(--live); }
+  .in:focus { border-color: var(--live); } .in::placeholder { color: var(--faint); opacity: 1; }
+  .inline { color: var(--soft); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-hover); } .inline:hover { color: var(--text); }
+  .ways { margin-top: 8px; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; }
+  .way { position: relative; display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 12px 40px 13px 14px; transition: background .12s; }
+  .way + .way { border-top: 1px solid var(--border); } .way:hover { background: var(--surface); } .way:focus-visible { outline-offset: -2px; border-radius: 10px; }
+  .way svg { position: absolute; right: 14px; top: 50%; margin-top: -8px; color: var(--faint); }
+  .quiz h1 { font-size: 20px; font-weight: 600; text-wrap: balance; } .quiz > .mono { margin-top: 6px; }
+  .opts { margin: 20px -10px 0; }
+  .op { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 9px 10px; border-radius: 8px; } .op:hover { background: var(--surface); }
+  .op b { font-size: 14px; font-weight: 500; } .op small { margin-left: auto; font-size: 12px; color: var(--faint); text-align: right; }
+  .find { display: flex; gap: 8px; margin-top: 20px; } .find select { flex: none; width: 130px; }
+  .op[hidden] { display: none; } .models { margin-top: 8px; max-height: 232px; overflow-y: auto; }
+  select.in { color: var(--ink); color-scheme: light; } .dark select.in { color-scheme: dark; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .chip { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 12.5px; color: var(--muted); } .chip:hover { background: var(--raised); color: var(--ink); } .phone .chip { height: 36px; }
+  .sub { margin: 0 10px 8px 39px; max-width: 58ch; font-size: 12.5px; line-height: 18px; color: var(--muted); } .sub .in { width: 100%; margin-top: 4px; } .sub .line { margin-top: 8px; } .sub .line .in { width: auto; margin-top: 0; }
+  .mdl { display: flex; align-items: center; gap: 10px; margin-top: 8px; } .sub .mdl .in { margin: 0; } .sub small { display: block; margin-top: 6px; color: var(--faint); } .selfs { display: flex; flex-wrap: wrap; gap: 0 16px; margin: 4px 0 2px -6px; } .selfs .op { width: auto; min-height: 32px; padding: 4px 6px; gap: 8px; color: var(--text); } .selfs .op b { font-weight: 400; }
+  .quiz { min-width: 0; }
+  .rd, .cb { flex: none; width: 17px; height: 17px; margin-top: 1px; border: 1px solid var(--border-hover); display: grid; place-items: center; }
+  .rd { border-radius: 99px; } .cb { border-radius: 4px; } .cb svg { display: none; color: var(--panel); }
+  [aria-checked=true] > .rd { border: 5px solid var(--ink); } [aria-checked=true] > .cb { background: var(--ink); border-color: var(--ink); } [aria-checked=true] > .cb svg { display: block; }
+  .own { display: block; width: 100%; height: auto; margin-top: 10px; padding: 9px 12px; line-height: 20px; resize: vertical; }
+  .by { margin-top: 12px; font-size: 12.5px; line-height: 18px; color: var(--muted); }
+  .quiz .line { margin-top: 20px; }
+  .nav { display: flex; align-items: center; gap: 14px; margin-top: 24px; } .nav .go { margin-left: auto; } .nav .inline { font-size: 12.5px; color: var(--muted); }
+  .btn { height: 34px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 8px; font-weight: 500; } .btn:hover { background: var(--raised); }
+  .veil { position: absolute; inset: 0; z-index: 20; display: grid; grid-template-columns: minmax(0, 520px); place-content: center; padding: 16px; background: rgb(0 0 0 / .4); }
+  .dlg { width: 100%; max-height: 100%; overflow-y: auto; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); padding: 12px 24px 20px; }
+  .dlg header { display: flex; align-items: center; justify-content: space-between; margin: 0 -12px 8px 0; } .dlg header b { font-size: 15px; font-weight: 600; }
+  .dlg .by:first-of-type { margin-top: 0; } .dlg .quiz h1 { font-size: 17px; }
+  .greet { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px; text-align: center; font-size: 14px; } .greet b { font-weight: 500; } .greet h1, .greet p { width: 100%; }
+  .steps .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .steps .tx b { font-size: 14px; font-weight: 500; } .steps .tx span { font-size: 12.5px; color: var(--muted); line-height: 18px; }
+  .steps .done .tx b, .steps .later .tx b { color: var(--muted); font-weight: 400; }
+  .go { flex: none; height: 34px; padding: 0 14px; border-radius: 8px; background: var(--ink); color: var(--panel); font-weight: 600; } .go:hover { background: var(--ink-hover); } .go:disabled { opacity: .4; cursor: default; }
+  .setup h1 { font-size: 20px; font-weight: 600; }
+  .lead { margin-top: 6px; font-size: 14px; line-height: 22px; color: var(--muted); max-width: 60ch; text-wrap: pretty; }
+  .phone .setup { padding: 24px 8px; } .phone .go, .phone input.in, .phone .pick, .phone .btn { height: 44px; } .phone .line { flex-wrap: wrap; } .phone #connect { width: 100%; text-align: center; }
+  .foot { flex: none; width: 100%; max-width: 760px; margin: 0 auto; padding: 0 24px 12px; }
+
+  /* Composer: the chat's own, where the chat has it. Who it goes to is under the box, in the place of the chat's model picker. */
+  .composer { position: relative; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 10px; transition: border-color .12s; }
+  .composer:focus-within { border-color: var(--live); }
+  .composer textarea { field-sizing: content; min-height: 24px; max-height: 240px; width: 100%; resize: none; border: 0; outline: 0; background: none; font-size: 14px; line-height: 22px; caret-color: var(--live); }
+  .composer textarea::placeholder { color: var(--faint); opacity: 1; }
+  .tools { display: flex; align-items: center; gap: 4px; }
+  .tool { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); }
+  .tool:hover { background: var(--raised); color: var(--text); }
+  .under { position: relative; display: flex; justify-content: flex-end; margin-top: 8px; }
+  .to { display: inline-flex; align-items: center; gap: 7px; height: 28px; max-width: 220px; padding: 0 8px 0 4px; border-radius: 6px; font-size: 12.5px; color: var(--muted); }
+  .to:hover, .to[aria-expanded=true] { background: var(--surface); color: var(--text); }
+  .to > svg { color: var(--faint); }
+  .send { margin-left: auto; width: 34px; height: 34px; border-radius: 99px; background: var(--ink); color: var(--panel); display: grid; place-items: center; }
+  .send:hover { background: var(--ink-hover); } .send:disabled { opacity: .4; cursor: default; }
+  .said { min-height: 16px; margin-bottom: 8px; padding: 0 4px; font-size: 12.5px; color: var(--faint); }
+
+  .pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 10; width: 300px; max-width: calc(100% - 20px); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; transform-origin: calc(100% - 20px) 100%; animation: pop .18s var(--arrive); }
+  @keyframes pop { from { transform: scale(.97); } }
+  .pop .find { display: flex; align-items: center; gap: 8px; padding: 4px 4px 8px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); color: var(--muted); }
+  .pop input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); height: 26px; caret-color: var(--live); }
+  .pop input::placeholder { color: var(--faint); opacity: 1; }
+  .pop ul { max-height: 264px; overflow-y: auto; }
+  .opt { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 38px; padding: 6px 8px; border-radius: 8px; }
+  .opt > .cut { flex: 1; font-weight: 500; }
+  .opt:hover, .opt[aria-selected=true] { background: var(--raised); }
+  .opt:disabled { cursor: default; background: none; } .opt:disabled .cut, .opt:disabled .face { opacity: .5; }
+  .opt small { font-size: 12.5px; color: var(--failed-text); }
+  .none { padding: 14px 8px; color: var(--muted); }
+
+  /* A face: the sigil the app draws from the agent's id. */
+  .face { display: inline-flex; flex: none; align-items: center; justify-content: center; border: 1px solid var(--border-strong); background: var(--panel); }
+
+  .sec { margin-top: 32px; }
+  .sec > h2 { font-size: 12.5px; font-weight: 500; color: var(--faint); margin-bottom: 6px; }
+  .rec { margin: 0 -10px; }
+  .r { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 38px; padding: 6px 10px; border-radius: 8px; transition: background .12s; }
+  .r:hover { background: var(--surface); } .r:active { background: var(--raised); }
+  .r .t { flex: 1; font-size: 14px; }
+  .r .t.un { font-weight: 600; }
+  .r .m { flex: none; font-size: 12.5px; color: var(--faint); }
+  .r .m.bad { color: var(--failed-text); }
+  .more { padding: 8px 0; color: var(--faint); font-size: 12.5px; } .more:hover { color: var(--text); }
+  .now { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--live); }
+  .now::before { content: ""; width: 6px; height: 6px; border-radius: 9px; background: currentColor; animation: breathe 1.8s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .link { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 12.5px; color: var(--faint); border-radius: 4px; }
+  .link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .quiet { color: var(--muted); line-height: 20px; max-width: 60ch; }
+  .sk { display: block; border-radius: 6px; background: var(--raised); animation: breathe 1.6s ease-in-out infinite; }
+
+  .search { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--muted); margin-bottom: 12px; }
+  .search:focus-within { border-color: var(--live); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); }
+
+  /* Phone: Home stays the agents list. */
+  .app.phone { width: 390px; flex: none; background: var(--panel); flex-direction: column; border-radius: 28px; }
+  .top { height: 56px; flex: none; display: flex; align-items: center; padding: 0 6px; }
+  .top b { flex: 1; font-size: 15px; font-weight: 600; padding-left: 4px; }
+  .top .iconbtn { width: 44px; height: 44px; } .top .iconbtn .n { top: 5px; right: 4px; }
+  .phone .body { flex: 1; overflow-y: auto; padding: 8px 12px 24px; }
+  .phone .sec:first-child { margin-top: 0; } .phone .sec { margin-top: 24px; }
+  .phone .sec > h2 { padding: 0 4px; }
+  .phone .sec > h2 { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+  .phone .r { min-height: 48px; padding: 8px 10px; } .phone .rec { margin: 0; }
+  .phone .r .t { white-space: normal; line-height: 19px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .phone .more { padding: 10px; }
+  .label { font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--faint); display: flex; align-items: center; justify-content: space-between; padding-left: 4px; }
+  .label .iconbtn { width: 44px; height: 44px; }
+  .row { display: flex; width: 100%; align-items: center; gap: 12px; min-height: 52px; padding: 8px; border-radius: 10px; }
+  .row:hover, .row.on { background: var(--raised); }
+  .row .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .row .tx b { font-weight: 500; } .row small { font-size: 12.5px; color: var(--failed-text); }
+
+  @media (max-width: 900px) { .hello { flex-direction: column; align-items: flex-start; gap: 16px; } }
+  @media (max-width: 700px) { .stage { padding: 8px; } .app.phone { width: 100%; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+<style>.bar { display: none !important; }</style>
+</head>
+<body class="light">
+<div class="bar">
+  <b>Home as a starting page</b>
+  <span id="states" style="display:contents"></span>
+  <span class="gap"></span>
+  <button class="sw" id="phone">Phone</button>
+  <button class="sw" id="theme">Dark</button>
+</div>
+<div class="stage" id="stage"></div>
+<ul class="notes">
+  <li><b>Composer.</b> At the foot of the page, exactly where a chat has it. It starts on the agent you last used, and sending opens a new chat with it. The agent is chosen under the box, where a chat has its model picker.</li>
+  <li><b>Dots.</b> The last 24 hours: a row per agent (the six most active), a column per hour, bigger means more turns, green is running now. Point at a dot and the line under the greeting says what it is. No box, labels, axis or filters.</li>
+  <li><b>Few agents.</b> Two or more: one row each, so the grid is just shorter. One: its hours are stacked into columns instead, and Home drops the faces, the agent switcher and “All agents”, since there is nobody to tell apart.</li>
+  <li><b>One line per row.</b> The face says which agent, the words say what. The whole row opens it, so there are no buttons. Bold means unread.</li>
+  <li><b>Waiting for you.</b> Unanswered questions, a script asking for a secret, agents that failed. Three at most, then "2 more". With nothing open it is gone.</li>
+  <li><b>Recent.</b> Your five latest conversations across every agent. One that is waiting for you isn't repeated here.</li>
+  <li><b>Gone from the first version.</b> Excerpts, action buttons, unread counts, the box, the header bar, and New agent (the rail's + does it).</li>
+  <li><b>First run.</b> All of it happens on Home: connect a provider, create the agent, and its chat opens by itself. Click through it: any text works as a key.</li>
+  <li><b>Guided.</b> Three pages: who it is, its model, what it can do. One line per option; ticking one says what matters about it. Only the web and documents start ticked, and no model is picked for you.</li>
+  <li><b>Custom.</b> One page for everything finer: dream times, voices, which model draws or describes pictures. Switching to it from Guided keeps the answers.</li>
+  <li><b>Look after your other agents</b> is the Metavizier addon. Listed only for someone who may add it.</li>
+  <li><b>New agent, later on.</b> The + in the rail opens the same choice in a dialog.</li>
+  <li><b>When there is nothing to set up.</b> Someone who can't add providers, or can't create agents, is told whom to ask instead of seeing steps they can't take.</li>
+  <li><b>Phone.</b> Home is still the agents list, with "Waiting for you" above it.</li>
+</ul>
+
+<script>
+const ICON = {
+  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  attach: '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+  mic: '<path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+  down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  up: '<path d="m5 12 7-7 7 7M12 19V5"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  discord: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  telegram: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+  settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>', search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  menu: '<path d="M4 5h16M4 12h16M4 19h16"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
+}
+const icon = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`
+
+/* The sigil rule from design/src/brand/Sigil/sigilCells.ts. */
+function cells(id) {
+  for (let seed = id; ; seed += '#') {
+    let h = 0x811c9dc5
+    for (const b of new TextEncoder().encode(seed)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0 }
+    const out = []
+    for (let r = 0; r < 8; r++) { const l = [0, 1, 2, 3].map((c) => (h >>> (r * 4 + c)) & 1); out.push(...l, l[3], l[2], l[1], l[0]) }
+    const lit = out.filter(Boolean).length
+    if (lit >= 14 && lit <= 44) return out
+  }
+}
+const SIZE = { sm: [22, 16, 6], md: [34, 25, 7.5], rail: [42, 31, 9] }
+function face(id, size = 'md', color) {
+  const a = AGENTS[id] || { color }, [box, grid, radius] = SIZE[size], c = cells(id)
+  let sig = -1, best = -99
+  c.forEach((on, i) => { const s = (i % 8) - (i >> 3); if (on && s > best) { best = s; sig = i } })
+  const dots = c.map((on, i) => {
+    if (!on) return ''
+    const live = a.live && i === sig
+    const fill = live ? 'var(--live)' : a.color ? '#fff' : 'var(--ink)'
+    return `<circle cx="${(i % 8) * 2 + 1}" cy="${(i >> 3) * 2 + 1}" r="${live && a.color ? .8 : .7}" style="fill:${fill}${live && a.color ? ';stroke:#fff;stroke-width:.28' : ''}"/>`
+  }).join('')
+  const paint = a.color ? `background:${a.color};border-color:color-mix(in srgb, ${a.color} 80%, #000)` : ''
+  return `<span class="face" style="width:${box}px;height:${box}px;border-radius:${radius}px;${paint}" aria-hidden="true"><svg viewBox="0 0 16 16" width="${grid}" height="${grid}">${dots}</svg></span>`
+}
+
+const ALL_AGENTS = {
+  archivist: { name: 'Archivist' },
+  talos: { name: 'Talos', color: '#3366cc', live: true },
+  scout: { name: 'Scout', failed: true },
+  ledger: { name: 'Ledger', color: '#2a8f5a' },
+  herald: { name: 'Herald' },
+  quill: { name: 'Quill' },
+  almanac: { name: 'Almanac' },
+}
+const ALL_WAITING = [
+  { a: 'archivist', q: 'Keep the 2025 gateway logs, or drop everything older than 90 days?', m: '12 min' },
+  { a: 'ledger', q: 'Ledger’s script needs a secret', m: '3 min' },
+  { a: 'scout', q: 'Scout couldn’t start: the provider rejected its key', m: 'Failed', bad: true },
+  { a: 'quill', q: 'Which tone should the release notes take?', m: '2 h' },
+  { a: 'herald', q: 'Post the digest to the general channel as well?', m: 'Yesterday' },
+]
+const ALL_RECENT = [
+  { a: 'talos', t: 'Retry storm in the gateway', live: true },
+  { a: 'archivist', t: 'Where the backups live', time: '14:02', un: true },
+  { a: 'herald', t: '#general', time: '11:40', un: true },
+  { a: 'ledger', t: 'What did the agents cost in November?', time: 'Yesterday' },
+  { a: 'quill', t: 'Tighten the onboarding copy', time: 'Tue' },
+]
+let AGENTS = ALL_AGENTS, WAITING = ALL_WAITING, RECENT = ALL_RECENT
+// The same Home with fewer agents.
+function cast() {
+  const ids = { one: ['archivist'], three: ['archivist', 'talos', 'ledger'] }[S.state]
+  AGENTS = ids ? Object.fromEntries(ids.map((id) => [id, ALL_AGENTS[id]])) : ALL_AGENTS
+  WAITING = ids ? ALL_WAITING.filter((w) => AGENTS[w.a]) : ALL_WAITING
+  RECENT = !ids ? ALL_RECENT : S.state === 'one' ? ALL_RECENT.filter((r) => r.a !== 'talos').map((r) => ({ ...r, a: 'archivist' })) : ALL_RECENT.filter((r) => AGENTS[r.a])
+  if (!AGENTS[S.to]) S.to = 'archivist'
+}
+const STATES = { usual: 'Usual', three: 'Three agents', one: 'One agent', clear: 'Nothing waiting', busy: 'A lot waiting', fresh: 'No chats yet', loading: 'Loading', agents: 'All agents', setup: 'First run', noprov: 'First run, can’t add providers', guest: 'No agents, can’t create', create: 'New agent' }
+
+const fresh = () => ({ q: 0, about: '', prov2: null, model: null, uses: ['web', 'docs'], selfs: ['selfAddon', 'selfChannel', 'selfMcp'], draws: '', drawModel: '', keys: {}, face: { style: 'sigil', color: 'purple', seed: '', pic: '' } })
+const qs = new URLSearchParams(location.search)
+const S = { state: STATES[qs.get('state')] ? qs.get('state') : 'usual', phone: qs.has('phone'), dark: qs.get('theme') === 'dark', to: 'archivist', more: false, text: '', phase: 'pick', prov: null, name: '', ...fresh() }
+
+/* Sample turns per hour, oldest first. The API's most active agents, six at most. */
+const HOURS = {
+  talos:     [0,0,1,0,0,0,0,0,2,4,6,5,3,1,4,7,8,6,3,2,4,6,7,9],
+  archivist: [0,0,0,5,7,3,0,0,0,1,3,4,2,0,1,2,5,3,1,0,0,2,1,0],
+  herald:    [0,0,0,0,0,0,3,4,1,1,0,2,1,2,1,0,1,3,2,1,1,0,1,0],
+  ledger:    [1,0,0,0,0,0,0,0,0,2,5,3,0,0,0,0,1,0,0,0,0,0,2,0],
+  quill:     [0,0,0,0,0,0,0,0,0,0,1,2,4,3,1,0,0,2,1,0,0,0,0,0],
+  almanac:   [0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0],
+}
+function dots() {
+  const quiet = S.state === 'fresh' || S.state === 'loading'
+  const rows = Object.entries(HOURS).filter(([id]) => AGENTS[id])
+  // One agent: a single row would be a thin line, so its hours are stacked instead, six dots at the busiest one.
+  if (rows.length === 1) {
+    const [[id, h]] = rows, top = Math.max(...h), total = h.reduce((a, b) => a + b, 0), tall = h.map((n) => Math.ceil(n / top * 6))
+    return `<div class="dots stack" id="dots" tabindex="0" role="img" aria-label="${total} turns in the last 24 hours" data-a="${id}" data-total="${total}">${[6, 5, 4, 3, 2, 1].map((y) => `<div data-a="${id}">${h.map((n, i) => `<span data-h="${i}" data-n="${n}"><i class="${tall[i] >= y ? (AGENTS[id].live && i === 23 ? 'live' : '') : 'off'}" style="${tall[i] >= y ? 'width:7px;height:7px' : 'width:2px;height:2px'}"></i></span>`).join('')}</div>`).join('')}</div>`
+  }
+  return `<div class="dots" id="dots" role="group" aria-label="Turns per hour, last 24 hours">${rows.map(([id, h]) => {
+    const total = h.reduce((a, b) => a + b, 0)
+    return `<div data-a="${id}" ${quiet ? '' : `tabindex="0" role="img" aria-label="${AGENTS[id].name}, ${total} turns"`} data-total="${total}">${h.map((n, i) => {
+      const v = quiet ? 0 : n, d = v ? Math.max(4, Math.round(v / 9 * 10)) : 2
+      return `<span data-h="${i}" data-n="${v}"><i class="${v ? (AGENTS[id]?.live && i === 23 ? 'live' : '') : 'off'}" style="width:${d}px;height:${d}px"></i></span>`
+    }).join('')}</div>`
+  }).join('')}</div>`
+}
+const hello = () => `<header class="hello"><div><h1>Good evening, mara.</h1><p id="read">${S.state === 'fresh' ? 'No activity yet' : 'Last 24 hours'}</p></div>${dots()}</header>`
+/* The first run, on Home itself. `pick` a provider, give its `key`, name the `agent`, `making` it, then its `chat`. */
+const PROVIDERS = {
+  Anthropic: 'Claude Sonnet 5.5', OpenAI: 'GPT-5', Google: 'Gemini 2.5 Pro', OpenRouter: 'Claude Sonnet 5.5', Ollama: 'qwen3:8b',
+}
+const none = () => ['setup', 'noprov', 'guest'].includes(S.state)
+const slug = (n) => n.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-agent'
+const step = (n, state, title, body = '') => `<li class="${state}"><span class="mk">${state === 'done' ? icon('check', 's13') : n}</span><div class="tx"><b>${title}</b>${body}</div></li>`
+const providerStep = () => `<span>Agents need a model to think with.</span>
+  <div class="picks" role="group" aria-label="Provider">${Object.keys(PROVIDERS).map((p) => `<button class="pick" data-prov="${p}" aria-pressed="${p === S.prov}">${p}</button>`).join('')}<button class="pick quiet-pick" data-note="Opens the whole catalogue">All providers</button></div>
+  ${!S.prov ? '' : S.prov === 'Ollama' ? `<div class="line"><span class="grow">No key needed. It runs open models on this machine.</span><button class="go" id="connect">Connect</button></div>`
+    : `<div class="line"><input class="in" id="key" type="password" placeholder="${S.prov} API key" aria-label="${S.prov} API key" autocomplete="off"><button class="go" id="connect" disabled>Connect</button></div><span>The key is checked before it is saved.</span>`}`
+/* Two ways to create an agent. Guided is three short pages; anything finer is in Custom. */
+const EXAMPLES = {
+  'Everyday help': 'Help me with everyday things: plans, questions and reminders.',
+  Research: 'Look things up, compare sources and keep notes.',
+  Writing: 'Draft and edit my writing. Keep it short and plain.',
+  Code: 'Help me with code. Answer first, explain only when asked.',
+}
+const newFace = (size) => Face.draw(slug(S.name), S.face, size)
+// Sample models. The real list and prices come from the catalogue. The third value: the provider's default. The fourth: can't see pictures.
+const MODELS = {
+  Anthropic: [['Claude Opus 5.5', 'claude-opus-5-5'], ['Claude Sonnet 5.5', 'claude-sonnet-5-5', 1], ['Claude Haiku 5.5', 'claude-haiku-5-5'], ['Claude Fable 5.2', 'claude-fable-5-2']],
+  Ollama: [['Qwen3 8B', 'qwen3:8b', 1, 1], ['Gemma 3 12B', 'gemma3:12b'], ['Llama 3.1 8B', 'llama3.1:8b', 0, 1]],
+}
+const modelsOf = (p) => MODELS[p] || [['Sample model, large', 'sample-large'], ['Sample model', 'sample-medium', 1], ['Sample model, small', 'sample-small']]
+const prov = () => S.prov2 || S.prov || 'Anthropic'
+// The first run has only the provider just connected; later on there may be several.
+const connected = () => S.state === 'create' ? ['Anthropic', 'Ollama'] : [prov()]
+// Each with the model Vizier uses when none is named.
+const ARTISTS = { OpenAI: 'dall-e-3', OpenRouter: 'bytedance-seed/seedream-4.5', xAI: 'grok-2-image-1212', Together: 'black-forest-labs/FLUX.1-schnell' }
+const ready = (p) => connected().includes(p) || S.keys[p]
+/* What it can do: its name, and what is worth saying once it is ticked. */
+const USES = {
+  web: ['Read the web'], docs: ['Work with documents'],
+  voice: ['Listen and speak', 'Runs on this machine for free. Downloads about 800 MB once.'],
+  draw: ['Draw pictures'],
+  dream: ['Learn from the day’s conversations', 'Every night at 03:00 it rereads what is new and keeps what matters in its memory. Vizier calls this dreaming. It uses tokens.'],
+  self: ['Change its own connections'],
+  agents: ['Look after your other agents', 'It can create, change, connect and delete agents for whoever is talking to it, if their role allows it. For you, an administrator, that is every agent here. It asks before deleting.'],
+  shell: ['Run commands', 'It gets full access to the machine Vizier runs on.'],
+}
+const SELF = { selfAddon: 'Addons', selfChannel: 'Channels', selfMcp: 'MCP servers' }
+const selfs = () => `It can add, change and remove these itself, from a conversation.<div class="selfs">${Object.entries(SELF).map(([k, n]) => `<button class="op" role="checkbox" aria-checked="${S.selfs.includes(k)}" data-self="${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>`).join('')}</div>${S.selfs.includes('selfMcp') ? 'Local MCP servers run commands on the machine Vizier runs on.' : ''}`
+const artist = () => `<select class="in" id="draws" aria-label="Who draws"><option value="">Choose who draws</option>${Object.keys(ARTISTS).map((a) => `<option value="${a}" ${a === S.draws ? 'selected' : ''}>${a}${ready(a) ? ' · connected' : ''}</option>`).join('')}</select>
+  ${S.draws && !ready(S.draws) ? `<div class="line"><input class="in" type="password" id="dkey" placeholder="${S.draws} API key" aria-label="${S.draws} API key" autocomplete="off"><button class="btn" id="dconnect">Connect</button></div>` : S.draws ? `<label class="mdl">Model<input class="in" id="dmodel" value="${S.drawModel}" autocomplete="off"></label>${S.drawModel === ARTISTS[S.draws] ? '<small>The usual one. Type another to change it.</small>' : ''}` : ''}`
+const ways = () => `<div class="ways">
+  <button class="way" id="guided"><b>Guided</b><span>Three short steps.</span>${icon('right', 's15')}</button>
+  <button class="way" id="custom"><b>Custom</b><span>Every setting.</span>${icon('right', 's15')}</button></div>`
+const QS = [
+  { t: 'Who is it?', miss: () => !S.name.trim() ? ['#name', 'Give it a name first'] : !S.about.trim() && ['#about', 'Say what it should help you with, or pick an example'], body: () => `<div class="line">${Face.button('guided', slug(S.name), S.face, 'tile')}<input class="in" id="name" placeholder="Name" aria-label="Name" value="${S.name}" autocomplete="off"></div>
+    <textarea class="in own" id="about" rows="3" aria-label="What should it help you with, and how?" placeholder="What should it help you with, and how?">${S.about}</textarea>
+    <div class="chips">${Object.keys(EXAMPLES).map((e) => `<button class="chip" data-ex="${e}">${e}</button>`).join('')}</div>` },
+  { t: 'Which model?', miss: () => !S.model && ['[data-model]', 'Pick a model first'], body: () => `<div class="find">${connected().length > 1 ? `<select class="in" id="prov2" aria-label="Provider">${connected().map((p) => `<option ${p === prov() ? 'selected' : ''}>${p}</option>`).join('')}</select>` : ''}<input class="in" id="mq" placeholder="Search ${connected().length > 1 ? '' : prov() + ' '}models" aria-label="Search models" autocomplete="off"></div>
+    <div class="opts models" role="radiogroup" aria-labelledby="qt">${modelsOf(prov()).map(([n, id, d, blind]) => `<button class="op" role="radio" aria-checked="${S.model === id}" data-model="${id}"><i class="rd"></i><b>${n}</b><small>${[d && 'provider’s default', blind && 'can’t see pictures', 'price'].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>` },
+  { t: 'What can it do?', miss: () => S.uses.includes('draw') && !ready(S.draws) && [S.draws ? '#dkey' : '#draws', S.draws ? `Connect ${S.draws} first, or untick Draw pictures` : 'Choose who draws, or untick Draw pictures'], body: () => `<div class="opts">${Object.entries(USES).map(([k, [n, more]]) => { const on = S.uses.includes(k); return `<button class="op" role="checkbox" aria-checked="${on}" data-use="${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>${!on ? '' : k === 'draw' ? `<div class="sub">${artist()}</div>` : k === 'self' ? `<div class="sub">${selfs()}</div>` : more ? `<p class="sub">${more}</p>` : ''}` }).join('')}</div>` },
+]
+const guided = () => { const q = QS[S.q], last = S.q === QS.length - 1; return `<div class="quiz"><h1 id="qt">${q.t}</h1><p class="mono">${S.q + 1} of ${QS.length}</p>${q.body()}
+  <div class="nav"><button class="btn" id="qback">Back</button><button class="inline" id="custom">Switch to Custom</button><button class="go" id="qnext">${last ? 'Create agent' : 'Continue'}</button></div><p class="said" id="note" role="status"></p></div>` }
+const dialog = () => `<div class="veil" id="veil"><div class="dlg" role="dialog" aria-modal="true" aria-label="New agent"><header><b>New agent</b><button class="iconbtn" id="shut" aria-label="Close">${icon('x')}</button></header>${S.phase === 'q' ? guided() : `<p class="by">How do you want to set it up?</p>${ways()}<p class="said" id="note" role="status"></p>`}</div></div>`
+function setup() {
+  if (S.state === 'guest') return `<div class="setup"><h1>Good evening, mara.</h1><p class="lead">No agent has been shared with you yet. Ask whoever runs this Vizier to share one, and it will show up here.</p></div>`
+  if (S.phase === 'ask') return `<div class="setup"><h1>Good evening, mara.</h1><p class="lead">You can create agents here, but no model provider is connected yet. Ask an admin of this Vizier to connect one.</p></div>`
+  if (S.phase === 'q') return `<div class="setup">${guided()}</div>`
+  if (S.phase === 'chat') return `<div class="greet">${newFace('sm')}<b>${S.name}</b><h1>What shall we deliberate?</h1><p class="mono">Nothing sent yet</p></div>`
+  const first = S.phase === 'pick'
+  return `<div class="setup"><h1>Welcome, mara.</h1><p class="lead">${first ? 'Two steps before you have someone to talk to.' : S.phase === 'agent' ? 'One step left.' : `${S.name}’s chat opens as soon as it is ready.`}</p><ol class="steps">
+  ${first ? step(1, 'next', 'Connect a model provider', providerStep()) : step(1, 'done', `${S.prov} connected`)}
+  ${S.phase === 'agent' ? step(2, 'next', 'Create your first agent', ways()) : S.phase === 'making' ? `<li class="next">${newFace('sm')}<div class="tx"><b>Getting ${S.name} ready</b><span>Downloading its memory model. This happens once.</span></div><span class="now" id="pct">12%</span></li>` : step(2, 'later', 'Create your first agent')}</ol>
+  <p class="said" id="note" role="status"></p></div>`
+}
+const waitRow = (w) => `<li><button class="r" data-say="${w.bad ? 'Opens ' + AGENTS[w.a].name + '’s config' : 'Opens that conversation, at the question'}">${face(w.a, 'sm')}<span class="t cut">${w.q}</span><span class="m ${w.bad ? 'bad' : ''}">${w.m}</span></button></li>`
+function waiting() {
+  const all = S.state === 'busy' ? WAITING : ['usual', 'create', 'one', 'three'].includes(S.state) ? WAITING.slice(0, 2) : []
+  if (!all.length) return ''
+  const shown = S.more ? all : all.slice(0, S.phone ? 2 : 3), rest = all.length - shown.length
+  return `<section class="sec" aria-labelledby="w"><h2 id="w">Waiting for you</h2><ul class="rec">${shown.map(waitRow).join('')}</ul>${rest ? `<button class="more" id="more">${rest} more</button>` : ''}</section>`
+}
+const recRow = (r) => `<li><button class="r" data-say="Opens the conversation" aria-label="${r.t}, with ${AGENTS[r.a].name}${r.un ? ', unread' : ''}">${face(r.a, 'sm')}<span class="t cut ${r.un ? 'un' : ''}">${r.t}</span>${r.live ? '<span class="now">Working</span>' : `<span class="m">${r.time}</span>`}</button></li>`
+const count = Object.keys(AGENTS).length
+function recent() {
+  if (S.state === 'loading') return `<section class="sec" aria-busy="true"><h2>Recent</h2><ul class="rec">${[46, 62, 38, 54].map((w) => `<li class="r"><span class="sk" style="width:22px;height:22px"></span><span class="sk" style="width:${w}%;height:11px"></span></li>`).join('')}</ul></section>`
+  if (S.state === 'fresh') return `<section class="sec"><h2>Recent</h2><p class="quiet">Your conversations will be listed here, whichever agent they were with.</p><button class="link" id="all">All ${Object.keys(AGENTS).length} agents ${icon('right', 's13')}</button></section>`
+  return `<section class="sec" aria-labelledby="r"><h2 id="r">Recent</h2><ul class="rec">${RECENT.map(recRow).join('')}</ul><button class="link" id="all">All ${Object.keys(AGENTS).length} agents ${icon('right', 's13')}</button></section>`
+}
+const composer = (to = AGENTS[S.to].name) => `<p class="said" id="said" role="status"></p><div class="composer" id="composer">
+  <textarea id="text" rows="1" placeholder="Message ${to}" aria-label="Message ${to}">${S.text}</textarea>
+  <div class="tools">
+    <button class="tool" aria-label="Attach files">${icon('attach')}</button>
+    <button class="tool" aria-label="Record a voice message">${icon('mic')}</button>
+    <button class="send" id="send" aria-label="Send" ${S.text.trim() ? '' : 'disabled'}>${icon('up', 's15')}</button>
+  </div></div>${S.phase === 'chat' ? '<div class="under" style="height:28px"></div>' : `<div class="under" id="under"><button class="to" id="to" aria-haspopup="listbox" aria-expanded="false" aria-label="Agent: ${AGENTS[S.to].name}">${face(S.to, 'sm')}<span class="cut">${AGENTS[S.to].name}</span>${icon('down', 's13')}</button></div>`}`
+const agentsList = () => `<button class="link" id="back" style="margin:0 0 16px">${icon('left', 's13')} Home</button>
+  <label class="search">${icon('search', 's15')}<input id="q" placeholder="Search agents" aria-label="Search agents"><span class="mono">${count}</span></label>
+  <ul class="rec" id="list"></ul>`
+const agentRow = ([id, a]) => `<li><button class="r" data-say="Opens the chat">${face(id, 'sm')}<span class="t cut">${a.name}</span>${a.live ? '<span class="now">Working</span>' : a.failed ? '<span class="m bad">Failed</span>' : ''}</button></li>`
+
+const rail = () => `<nav class="rail" aria-label="Agents">
+  <button class="tile ${S.phase === 'chat' ? '' : 'on'}" aria-label="Home">${icon('home')}</button><span class="sep"></span>
+  ${none() ? (S.phase === 'chat' || S.phase === 'making' ? `<button class="tile ${S.phase === 'chat' ? 'on' : ''}" aria-label="${S.name}">${newFace('rail')}</button>` : '') : Object.keys(AGENTS).map((id) => `<button class="tile" aria-label="${AGENTS[id].name}">${face(id, 'rail')}${id === 'archivist' ? '<span class="n">2</span>' : id === 'herald' ? '<span class="n">1</span>' : ''}</button>`).join('')}
+  ${S.state === 'guest' ? '' : `<button class="tile" data-new aria-label="New agent" style="border:1px solid var(--border-strong)">${icon('plus')}</button>`}<span class="grow"></span>
+  <button class="tile" aria-label="Theme">${icon('moon')}</button><button class="tile" aria-label="Settings">${icon('settings')}</button><span class="me">M</span></nav>`
+
+const bell = () => `<button class="iconbtn" aria-label="Notifications">${icon('bell')}${none() ? '' : '<span class="n">3</span>'}</button>`
+const desktop = () => `<div class="app">${rail()}<main class="panel">
+  <div class="corner">${bell()}</div>
+  <div class="scroll"><div class="col ${S.state === 'agents' ? 'list' : ''}">${none() ? setup() : S.state === 'agents' ? agentsList() : hello() + waiting() + recent()}</div></div>
+  ${none() && S.phase !== 'chat' ? '' : `<div class="foot">${composer(S.phase === 'chat' ? S.name : undefined)}</div>`}</main>${S.state === 'create' ? dialog() : ''}</div>`
+const phone = () => `<div class="app phone"><header class="top"><button class="iconbtn" aria-label="Menu">${icon('menu')}</button><b>Vizier</b>${bell()}</header>
+  <div class="body">${none() ? setup() : `${waiting()}<section class="sec"><h2 class="label">Agents <button class="iconbtn" data-new aria-label="New agent">${icon('plus')}</button></h2>
+  ${Object.entries(AGENTS).map(([id, a]) => `<button class="row ${id === 'archivist' ? 'on' : ''}">${face(id)}<span class="tx"><b>${a.name}</b>${a.failed ? '<small>Failed · retries in 4 min</small>' : ''}</span>${a.live ? '<span class="now">Working</span>' : ''}</button>`).join('')}</section>`}</div>${S.state === 'create' ? dialog() : ''}</div>`
+
+const $ = (s) => document.querySelector(s)
+function closePop(focus) { $('.pop')?.remove(); $('#to')?.setAttribute('aria-expanded', 'false'); if (focus) $('#to')?.focus() }
+function openPop() {
+  const pop = document.createElement('div')
+  pop.className = 'pop'
+  pop.innerHTML = `<div class="find">${icon('search', 's15')}<input placeholder="Find an agent" aria-label="Find an agent"><button class="tool" aria-label="Close">${icon('x', 's15')}</button></div><ul role="listbox" aria-label="Agents"></ul>`
+  const input = pop.querySelector('input'), ul = pop.querySelector('ul')
+  const fill = () => {
+    const hit = Object.entries(AGENTS).filter(([, a]) => a.name.toLowerCase().includes(input.value.toLowerCase()))
+    ul.innerHTML = hit.map(([id, a]) => `<li><button class="opt" role="option" data-id="${id}" aria-selected="${id === S.to}" ${a.failed ? 'disabled' : ''}>${face(id, 'sm')}<span class="cut">${a.name}</span>${a.failed ? '<small>Failed</small>' : id === S.to ? icon('check', 's15') : ''}</button></li>`).join('') || '<li class="none">No agent by that name</li>'
+  }
+  fill()
+  input.oninput = fill
+  input.onkeydown = (e) => { if (e.key === 'Enter') ul.querySelector('.opt:not(:disabled)')?.click() }
+  pop.querySelector('.find button').onclick = () => closePop(true)
+  ul.onclick = (e) => { const o = e.target.closest('.opt'); if (o && !o.disabled) { S.to = o.dataset.id; draw(); $('#text').focus() } }
+  $('#under').append(pop)
+  $('#to').setAttribute('aria-expanded', 'true')
+  input.focus()
+}
+document.addEventListener('keydown', (e) => e.key === 'Escape' && ($('.pop') ? closePop(true) : $('#shut')?.click()))
+document.addEventListener('pointerdown', (e) => $('.pop') && !e.target.closest('.pop, #to') && closePop())
+
+function draw() {
+  cast()
+  document.body.className = (S.dark ? 'dark' : 'light') + (S.state === 'one' ? ' solo' : '')
+  $('#theme').setAttribute('aria-pressed', S.dark); $('#phone').setAttribute('aria-pressed', S.phone)
+  $('#states').innerHTML = Object.entries(STATES).map(([k, v]) => `<button class="sw" data-state="${k}" aria-pressed="${k === S.state}">${v}</button>`).join('')
+  $('#stage').innerHTML = S.phone ? phone() : desktop()
+  const say = (t) => { const el = $('#said'); if (el) el.textContent = t }
+  const on = (s, f) => { const el = $(s); if (el) el.onclick = f }
+  on('#more', () => { S.more = true; draw() })
+  on('#all', () => { S.state = 'agents'; draw() })
+  on('#back', () => { S.state = 'usual'; draw() })
+  document.querySelectorAll('[data-prov]').forEach((b) => { b.onclick = () => { S.prov = b.dataset.prov; draw(); ($('#key') || $('#connect')).focus() } })
+  document.querySelectorAll('[data-note]').forEach((b) => { b.onclick = () => { $('#note').textContent = b.dataset.note + '.' } })
+  const enter = (field, button) => { const f = $(field), b = $(button); if (f) { f.addEventListener('input', () => { b.disabled = !f.value.trim() }); f.onkeydown = (e) => { if (e.key === 'Enter') b.click() } } }
+  enter('#key', '#connect')
+  on('#connect', () => { S.phase = 'agent'; draw(); $('#guided').focus() })
+  const note = (t) => { $('#note').textContent = t }
+  on('#guided', () => { S.phase = 'q'; S.q = 0; draw(); $('#name').focus() })
+  on('#custom', () => {
+    const has = (k) => S.uses.includes(k), m = modelsOf(prov()).find((x) => x[1] === S.model)
+    parent.openCustom(S.phase !== 'q' ? null : { name: S.name, id: S.name.trim() ? slug(S.name) : '', about: S.about, face: S.face, provider: prov(), model: m ? m[0] : '', ...Object.fromEntries(Object.keys(USES).map((k) => [k, has(k)])), ...Object.fromEntries(Object.keys(SELF).map((k) => [k, S.selfs.includes(k)])), ...(S.draws ? { artist: S.draws, artistM: S.drawModel } : {}) })
+  })
+  document.querySelectorAll('[data-new]').forEach((b) => { b.onclick = () => { Object.assign(S, fresh(), { state: 'create', phase: 'choose', name: '' }); draw() } })
+  const shut = () => { S.state = 'usual'; S.phase = 'pick'; draw() }
+  on('#shut', shut)
+  if ($('#veil')) $('#veil').onpointerdown = (e) => e.target.id === 'veil' && shut()
+  const clean = (v) => v.replace(/[<>&"]/g, ''), check = () => note('')
+  document.querySelectorAll('[data-model]').forEach((b) => { b.onclick = () => { S.model = b.dataset.model; draw(); document.querySelector('[aria-checked=true]').focus() } })
+  document.querySelectorAll('[data-self]').forEach((b) => { b.onclick = () => { const k = b.dataset.self; S.selfs = S.selfs.includes(k) ? S.selfs.filter((x) => x !== k) : [...S.selfs, k]; const none = !S.selfs.length; if (none) { S.uses = S.uses.filter((x) => x !== 'self'); S.selfs = Object.keys(SELF) } draw(); $(none ? '[data-use=self]' : `[data-self=${k}]`).focus() } })
+  document.querySelectorAll('[data-use]').forEach((b) => { b.onclick = () => { const k = b.dataset.use; S.uses = S.uses.includes(k) ? S.uses.filter((x) => x !== k) : [...S.uses, k]; draw(); document.querySelector(`[data-use=${k}]`).focus() } })
+  document.querySelectorAll('[data-ex]').forEach((b) => { b.onclick = () => { $('#about').value = S.about = EXAMPLES[b.dataset.ex]; $('#about').focus(); check() } })
+  if ($('#about')) $('#about').oninput = (e) => { S.about = clean(e.target.value); check() }
+  if ($('#prov2')) $('#prov2').onchange = (e) => { S.prov2 = e.target.value; S.model = null; draw(); $('#prov2').focus() }
+  if ($('#mq')) $('#mq').oninput = (e) => { const q = e.target.value.toLowerCase(); document.querySelectorAll('.models .op').forEach((b) => { b.hidden = !b.textContent.toLowerCase().includes(q) }) }
+  if ($('#draws')) $('#draws').onchange = (e) => { S.draws = e.target.value; S.drawModel = ARTISTS[S.draws] || ''; draw(); ($('#dkey') || $('#draws')).focus() }
+  if ($('#dmodel')) $('#dmodel').onchange = (e) => { S.drawModel = clean(e.target.value.trim()) || ARTISTS[S.draws]; draw() }
+  on('#dconnect', () => { if (!$('#dkey').value.trim()) return $('#dkey').focus(); S.keys[S.draws] = 1; draw() })
+  on('[data-face]', (e) => Face.open($('[data-face]'), slug(S.name), () => S.face, (f) => { S.face = f }))
+  if ($('#name')) $('#name').oninput = (e) => { S.name = clean(e.target.value); $('.now-face').innerHTML = newFace('tile'); check() }
+  on('#qback', () => { if (S.q) S.q--; else S.phase = S.state === 'create' ? 'choose' : 'agent'; draw() })
+  if ($('#name')) $('#name').onkeydown = (e) => { if (e.key !== 'Enter') return; e.preventDefault(); S.name.trim() && !S.about.trim() ? $('#about').focus() : $('#qnext').click() }
+  if ($('#dkey')) $('#dkey').onkeydown = (e) => { if (e.key === 'Enter') $('#dconnect').click() }
+  on('#qnext', () => {
+    const miss = QS[S.q].miss()
+    if (miss) { $(miss[0]).focus(); return note(miss[1] + '.') }
+    if (S.q < QS.length - 1) { S.q++; draw(); $('#name')?.focus(); return }
+    if (S.state === 'create') { const n = S.name; shut(); return say(`${n} appears in the rail, busy until it is ready.`) }
+    S.phase = 'making'; draw()
+    let n = 12
+    const t = setInterval(() => { if (S.phase !== 'making') return clearInterval(t); n += 11; if (n >= 100) { clearInterval(t); S.phase = 'chat'; draw() } else $('#pct').textContent = n + '%' }, 260)
+  })
+  on('#to', () => ($('.pop') ? closePop() : openPop()))
+  const send = () => S.text.trim() && S.phase !== 'chat' && say(`Opens a new chat with ${AGENTS[S.to].name} and sends this.`)
+  on('#send', send)
+  const t = $('#text')
+  if (t) {
+    t.oninput = () => { S.text = t.value; $('#send').disabled = !t.value.trim(); say('') }
+    t.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }
+  }
+  document.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => say(b.dataset.say + '.')))
+  const grid = $('#dots'), read = $('#read')
+  if (grid && S.state !== 'fresh' && S.state !== 'loading') {
+    const turns = (n) => (n === 0 ? 'no turns' : n === 1 ? '1 turn' : `${n} turns`)
+    const whole = (row) => `${AGENTS[row.dataset.a].name} · ${turns(+row.dataset.total)} in 24 hours`
+    grid.onpointerover = (e) => { const c = e.target.closest('[data-h]'); if (!c) return; const solo = grid.matches('.stack'); if (solo) grid.querySelectorAll('[data-h]').forEach((x) => x.classList.toggle('hot', x.dataset.h === c.dataset.h)); read.textContent = `${solo ? '' : AGENTS[c.parentNode.dataset.a].name + ' · '}${String((+c.dataset.h + 20) % 24).padStart(2, '0')}:00 · ${turns(+c.dataset.n)}` }
+    grid.addEventListener('focusin', (e) => { read.textContent = whole(e.target) })
+    grid.onpointerleave = () => { grid.querySelectorAll('.hot').forEach((x) => x.classList.remove('hot')); read.textContent = 'Last 24 hours' }
+    grid.addEventListener('focusout', () => { read.textContent = 'Last 24 hours' })
+  }
+  const q = $('#q')
+  if (q) { const list = () => { $('#list').innerHTML = Object.entries(AGENTS).filter(([, a]) => a.name.toLowerCase().includes(q.value.toLowerCase())).map(agentRow).join('') || '<li class="quiet" style="padding:12px">No agents match. Try a different search.</li>' }; q.oninput = list; list() }
+}
+$('#states').onclick = (e) => { const b = e.target.closest('[data-state]'); if (b) { S.state = b.dataset.state; S.more = false; S.phase = S.state === 'noprov' ? 'ask' : 'pick'; S.prov = null; S.name = ''; Object.assign(S, fresh()); draw() } }
+$('#theme').onclick = () => { S.dark = !S.dark; draw() }
+$('#phone').onclick = () => { S.phone = !S.phone; draw() }
+draw()
+<\/script>
+</body>
+</html>
+</script>
+<script type="text/plain" id="agent">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: one page for creating and changing an agent</title>
+<style>
+  @font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+  @font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+    --arrive: cubic-bezier(.16, 1, .3, 1);
+  }
+  /* Values copied from design/src/tokens/tokens.css. */
+  .light { color-scheme: light; --panel:#ffffff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --unlit:#d4d4da; --dot-off:#e4e4e7; --ink:#111114; --ink-hover:#2e2e33; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --focus:#3f3f46; --live:#059669; --rank:#3651c4; --failed:#c8371d; --failed-text:#b4321c; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); }
+  .dark  { color-scheme: dark; --panel:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --unlit:#3a3a42; --dot-off:#26262b; --ink:#f2f2f5; --ink-hover:#d6d6dc; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --focus:#d6d6dc; --live:#10b981; --rank:#9db1f5; --failed:#e5654b; --failed-text:#f0a394; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); }
+
+  * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--unlit) transparent; }
+  ::selection { background: #047857; color: #fff; }
+  body { margin: 0; font-family: var(--sans); font-size: 13px; background: var(--panel); color: var(--text); }
+  button, input, textarea { font: inherit; color: inherit; }
+  button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  h1, h2, h3, p, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .s13 svg.i, svg.i.s13 { width: 13px; height: 13px; stroke-width: 3.1; }
+  .s15 svg.i, svg.i.s15 { width: 15px; height: 15px; stroke-width: 2.7; }
+  .mono { font-family: var(--mono); font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+  /* The mockup's own controls, not part of the design. */
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar b { font-size: 14px; font-weight: 600; margin-right: 10px; }
+  .bar .gap { flex: 1; }
+  .sw { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; }
+  .sw[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .stage { padding: 20px; display: flex; justify-content: center; }
+  .notes { max-width: 1280px; margin: 0 auto; padding: 4px 28px 48px; columns: 2 380px; column-gap: 48px; color: var(--muted); line-height: 20px; }
+  .notes li { break-inside: avoid; margin-bottom: 10px; max-width: 68ch; }
+  .notes b { color: var(--text); font-weight: 600; }
+
+  /* The shell, as shipped: 66px rail, then the page on its own rounded panel. */
+  .app { display: flex; width: 100%; max-width: 1280px; height: 820px; background: var(--shell); border: 1px solid var(--border-strong); border-radius: 14px; overflow: hidden; position: relative; }
+  .rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 14px; }
+  .rail .sep { width: 22px; height: 1px; background: var(--border-hover); opacity: .7; }
+  .tile { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; color: var(--muted); }
+  .tile:hover { background: var(--surface); color: var(--text); }
+  .tile.on { background: var(--surface); color: var(--text); }
+  .tile.on::before { content: ""; position: absolute; left: -8px; top: 10px; width: 2px; height: 22px; border-radius: 9px; background: var(--ink); }
+  .tile .n, .iconbtn .n { position: absolute; top: -4px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px; display: grid; place-items: center; background: var(--rank); color: var(--shell); font: 500 10.5px var(--mono); box-shadow: 0 0 0 2px var(--shell); }
+  .rail .grow { flex: 1; }
+  .me { width: 30px; height: 30px; border-radius: 99px; background: var(--raised); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+  .panel { flex: 1; min-width: 0; margin: 12px 12px 12px 0; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+  .panel { position: relative; }
+  .corner { position: absolute; top: 14px; right: 16px; z-index: 2; }
+  .iconbtn { position: relative; width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .iconbtn:hover { background: var(--raised); color: var(--text); }
+  .iconbtn .n { top: -1px; right: -1px; box-shadow: 0 0 0 2px var(--panel); }
+  .two { gap: 20px; flex-wrap: wrap; } .two .app { flex: 1 1 560px; max-width: 900px; min-width: 0; }
+  .app { height: 860px; } .app.phone { width: 390px; max-width: 390px; flex: none; height: 780px; border-radius: 28px; } .phone .panel { margin: 0; border: 0; border-radius: 0; }
+  .two .app.phone { flex: none; }
+  .rail .tile .face { border: 1px solid var(--border-strong); } .face { display: inline-grid; place-items: center; flex: none; border: 1px solid var(--border-strong); background: var(--panel); }
+  .hd { flex: none; display: flex; align-items: baseline; gap: 10px; padding: 20px 32px 14px; border-bottom: 1px solid var(--border); } .hd h1 { font-size: 18px; font-weight: 600; } .hd small { font-size: 12.5px; color: var(--faint); } .hd .link { margin-left: auto; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; } .col { max-width: 860px; margin: 0 auto; padding: 0 32px 40px; container-type: inline-size; }
+  /* A section: its name at the left, its fields at the right; stacked when there is no room. */
+  .sec { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 8px 28px; padding: 26px 0; border-bottom: 1px solid var(--border); } .sec:last-child, .sec:has(+ .end) { border-bottom: 0; }
+  .sec h2 { font-size: 14px; font-weight: 600; } .sec header p { margin-top: 5px; font-size: 12.5px; line-height: 18px; color: var(--faint); }
+  .bd { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  @container (max-width: 620px) { .sec { grid-template-columns: minmax(0, 1fr); gap: 14px; } }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } .none { display: block; } @container (max-width: 460px) { .grid { grid-template-columns: minmax(0, 1fr); } .none { display: none; } }
+  .f { display: flex; flex-direction: column; gap: 6px; min-width: 0; } .f > span { font-size: 12.5px; font-weight: 500; color: var(--soft); } .f small { font-size: 12px; line-height: 17px; color: var(--faint); }
+  .in { width: 100%; min-width: 0; height: 36px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel); outline: 0; caret-color: var(--live); } .in:focus { border-color: var(--live); } .in::placeholder { color: var(--faint); opacity: 1; } .own { height: auto; padding: 9px 11px; line-height: 20px; resize: vertical; }
+  select.in, input[type=time] { color: var(--ink); } .code .in, .fixed { font-family: var(--mono); font-size: 12px; } .fixed { height: 36px; line-height: 36px; color: var(--muted); }
+  .who { display: flex; gap: 20px; } .who .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; } .pic { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 22px; } .pic .fbtn { border-radius: 16px; }
+  .link { display: inline-flex; align-items: center; gap: 4px; width: max-content; border-radius: 4px; font-size: 12.5px; color: var(--muted); } .link:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+  .fold { margin: 0 -8px; } .fh { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 34px; padding: 0 8px; border-radius: 8px; color: var(--muted); } .fh:hover { background: var(--surface); } .fh b { font-weight: 500; } .fh small { margin-left: auto; font-size: 12.5px; color: var(--faint); } .fold .fb { padding: 8px 8px 4px 31px; }
+  .can { margin: -8px -8px 0; } .op { display: flex; align-items: center; border-radius: 8px; } .op:hover { background: var(--surface); }
+  .ck { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 6px 8px; border-radius: 8px; } .ck b { font-size: 13.5px; font-weight: 500; }
+  .set { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 12.5px; color: var(--faint); } .set:hover { color: var(--text); }
+  .cb { flex: none; width: 17px; height: 17px; border-radius: 4px; border: 1px solid var(--border-hover); display: grid; place-items: center; } .cb svg { display: none !important; color: var(--panel); } [aria-checked=true] > .cb { background: var(--ink); border-color: var(--ink); } [aria-checked=true] > .cb svg { display: block !important; }
+  .self .ck { width: 100%; align-items: flex-start; margin-left: -8px; } .self .tx { display: grid; gap: 1px; text-align: left; } .self .ck small { font-size: 12.5px; line-height: 17px; color: var(--faint); }
+  .can .fb { padding: 4px 8px 14px 37px; } .say { max-width: 60ch; margin-bottom: 12px; font-size: 12.5px; line-height: 18px; color: var(--muted); } .say:last-child { margin-bottom: 0; }
+  .added { margin: -6px -8px 0; } .added li { display: flex; align-items: center; gap: 4px; border-radius: 8px; } .added li:hover { background: var(--surface); } .ad { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 8px; border-radius: 8px; } .ad .i { color: var(--faint); } .logo { flex: none; border-radius: 7px; }
+  .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } .tx b { font-weight: 500; font-size: 13.5px; } .tx small { font-size: 12.5px; line-height: 17px; color: var(--muted); } .add { display: inline-flex; align-items: center; gap: 7px; width: max-content; }
+  .adlg { display: flex; flex-direction: column; width: 520px; max-width: 100%; max-height: 100%; min-height: 0; padding: 16px 20px 18px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); } .veil:has(.adlg) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); } .veil:has(.adlg) .adlg { justify-self: center; align-self: center; } .adlg:has(.hits) { height: 600px; }
+  .adlg header { display: flex; align-items: center; gap: 10px; margin: 0 -8px 12px 0; } .adlg header h2 { flex: 1; font-size: 15px; font-weight: 600; } .adlg header [data-back] { margin-left: -8px; }
+  .hits { flex: 1; min-height: 0; overflow-y: auto; margin: 8px -8px 0; } .hits li { display: flex; align-items: center; gap: 12px; padding: 9px 8px; } .hits .btn { height: 32px; } .has { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); } .nohit { color: var(--muted); }
+  .adlg .body { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; margin: 0 -4px; padding: 0 4px 4px; } .adlg .body > p { max-width: 60ch; line-height: 19px; color: var(--muted); } .adlg .body .warn { padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); } .adlg .ck { flex: none; padding-left: 0; } .adlg .fold { margin: 0 -4px; } .adlg .fold .fb { display: flex; flex-direction: column; gap: 14px; padding: 8px 4px 4px 27px; } .own.mono { font-family: var(--mono); font-size: 12px; }
+  .adlg footer { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; } .phone .veil:has(.adlg) { padding: 12px; } .phone .adlg:has(.hits) { height: 100%; } .phone .hits .btn { min-height: 40px; }
+  .people li { display: flex; align-items: center; gap: 10px; min-height: 44px; } .people b { flex: 1; font-weight: 500; } .people .in { width: 136px; } .line { display: flex; gap: 8px; }
+  .btn, .go { flex: none; height: 36px; padding: 0 14px; border-radius: 8px; font-weight: 600; white-space: nowrap; } .btn { border: 1px solid var(--border-strong); font-weight: 500; } .btn:hover { background: var(--raised); } .go { background: var(--ink); color: var(--panel); } .go:hover { background: var(--ink-hover); }
+  .act { flex: none; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 10px 32px; border-top: 1px solid var(--border); } .said { flex: 1; min-width: 0; font-size: 12.5px; line-height: 17px; color: var(--muted); }
+  .end { padding: 4px 0 0; } .bad { color: var(--failed-text); font-weight: 500; border-radius: 4px; } .bad:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .veil { position: absolute; inset: 0; z-index: 9; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .4); } .dlg { width: 360px; max-width: 100%; padding: 20px 22px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); } .dlg h2 { font-size: 15px; font-weight: 600; } .dlg p { margin: 8px 0 18px; color: var(--muted); line-height: 19px; } .dlg .line { justify-content: flex-end; }
+  .phone .hd { padding: 18px 20px 14px; } .phone .col { padding: 0 20px 32px; } .phone .act { padding: 10px 20px; flex-wrap: wrap; } .phone .in:not(.own), .phone .btn, .phone .go, .phone .ck, .phone .set, .phone .fh { min-height: 44px; } .phone .who { gap: 14px; }
+</style>
+<style>.bar { display: none !important; }</style>
+</head>
+<body class="light">
+<div class="bar"><b>Agent config and creation</b><span id="views" style="display:contents"></span><span class="gap"></span><button class="sw" id="phone">Phone</button><button class="sw" id="theme">Dark</button></div>
+<div class="stage" id="stage"></div>
+<ul class="notes">
+  <li><b>One page for both.</b> Creating an agent in Custom and changing it later in Config are the same sections in the same order, with the words Guided uses. No tabs, no steps, no Review.</li>
+  <li><b>Creating</b> needs a name and a model; the rest can stay as it is. Coming from Guided, the answers are already filled in.</li>
+  <li><b>What it can do</b> is voice, pictures, dreaming and changing its own connections (self-management): what belongs to the agent itself. Tick a row to turn it on; its settings are behind the text at its right.</li>
+  <li><b>Addons</b> in Custom: only the ones you added are listed, so the page stays short however many exist. "Add addon" opens the whole catalogue with a search. Each addon's settings open on their own, drawn from what the addon declares, in the same form as its Addons page. Config only links to that page. The addons in "Many addons" are invented, apart from the first two and Shell.</li>
+  <li><b>Its face:</b> press it. Four drawn styles, nine colors, another pattern, or a picture of your own, cropped. The same chooser in Guided, Custom and Config. Today a picture can only be added after the agent exists.</li>
+  <li><b>A provider always comes with its model:</b> voice, drawing, dreaming, reading pictures and memory search. The usual model is filled in where there is one; memory search on a provider has none, so it asks for a name.</li>
+  <li><b>Saving.</b> The bar appears only when something changed and says whether the agent restarts, so there is no second question. Leaving with unsaved changes asks first: change something, then press another agent in the rail.</li>
+  <li><b>Sharing and Delete</b> appear once each. Delete is the last thing on the page.</li>
+  <li><b>Gone:</b> the Indexer menu with one choice, and the preview beside the form. The stop after 10 minutes is now 60, as on the server.</li>
+  <li><b>Look after your other agents</b> is Metavizier: shown only to someone who may add it.</li>
+</ul>
+<script>
+const ICON = {
+  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  attach: '<path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/>',
+  mic: '<path d="M12 19v3M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+  down: '<path d="m6 9 6 6 6-6"/>', left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  up: '<path d="m5 12 7-7 7 7M12 19V5"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  discord: '<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',
+  telegram: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+  settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>', search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  moon: '<path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/>',
+  menu: '<path d="M4 5h16M4 12h16M4 19h16"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>',
+}
+const icon = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`
+
+/* The sigil rule from design/src/brand/Sigil/sigilCells.ts. */
+function cells(id) {
+  for (let seed = id; ; seed += '#') {
+    let h = 0x811c9dc5
+    for (const b of new TextEncoder().encode(seed)) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0 }
+    const out = []
+    for (let r = 0; r < 8; r++) { const l = [0, 1, 2, 3].map((c) => (h >>> (r * 4 + c)) & 1); out.push(...l, l[3], l[2], l[1], l[0]) }
+    const lit = out.filter(Boolean).length
+    if (lit >= 14 && lit <= 44) return out
+  }
+}
+const SIZE = { sm: [22, 16, 6], md: [34, 25, 7.5], rail: [42, 31, 9], big: [72, 52, 16] }
+function face(id, size = 'md', color) {
+  const a = AGENTS[id] || { color }, [box, grid, radius] = SIZE[size], c = cells(id)
+  let sig = -1, best = -99
+  c.forEach((on, i) => { const s = (i % 8) - (i >> 3); if (on && s > best) { best = s; sig = i } })
+  const dots = c.map((on, i) => {
+    if (!on) return ''
+    const live = a.live && i === sig
+    const fill = live ? 'var(--live)' : a.color ? '#fff' : 'var(--ink)'
+    return `<circle cx="${(i % 8) * 2 + 1}" cy="${(i >> 3) * 2 + 1}" r="${live && a.color ? .8 : .7}" style="fill:${fill}${live && a.color ? ';stroke:#fff;stroke-width:.28' : ''}"/>`
+  }).join('')
+  const paint = a.color ? `background:${a.color};border-color:color-mix(in srgb, ${a.color} 80%, #000)` : ''
+  return `<span class="face" style="width:${box}px;height:${box}px;border-radius:${radius}px;${paint}" aria-hidden="true"><svg viewBox="0 0 16 16" width="${grid}" height="${grid}">${dots}</svg></span>`
+}
+const AGENTS = { archivist: { name: 'Archivist' }, talos: { name: 'Talos', color: '#3366cc', live: true }, ledger: { name: 'Ledger', color: '#2a8f5a' } }
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)]
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+const slug = (n) => n.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+// Sample models; the real list, limits and prices come from the catalogue.
+const MODELS = { Anthropic: ['Claude Opus 5.5', 'Claude Sonnet 5.5', 'Claude Haiku 5.5', 'Claude Fable 5.2'], Ollama: ['Qwen3 8B', 'Gemma 3 12B', 'Llama 3.1 8B'] }
+const modelsOf = (f) => MODELS[f.provider] || [...new Set(['Sample model, large', 'Sample model', 'Sample model, small'])]
+// What each provider can run, its usual model first: the server's own defaults. On this machine they are a list; elsewhere a name can be typed.
+const RUNS = {
+  hear: { 'Whisper, on this machine': ['ggml-small · 466 MB', 'ggml-tiny · 75 MB', 'ggml-base · 142 MB', 'ggml-medium · 1.5 GB', 'ggml-large-v3-turbo · 1.6 GB'], OpenAI: ['whisper-1'], OpenRouter: ['openai/whisper-large-v3'], Groq: ['whisper-large-v3'], ElevenLabs: ['scribe_v1'] },
+  speak: { 'Kokoro, on this machine': ['Kokoro-82M · 327 MB'], OpenAI: ['tts-1'], OpenRouter: ['hexgrad/kokoro-82m'], ElevenLabs: ['eleven_multilingual_v2'] },
+  artist: { OpenAI: ['dall-e-3'], OpenRouter: ['bytedance-seed/seedream-4.5'], xAI: ['grok-2-image-1212'], Together: ['black-forest-labs/FLUX.1-schnell'] },
+  index: { 'Built-in, on this machine': ['all_mini_lml6_v2', 'bge_small_env15', 'nomic_embed_text_v15', 'multilingual_e5_small', 'mxbai_embed_large_v1'], OpenAI: [], OpenRouter: [], Ollama: [], Mistral: [] },
+  dreamer: { 'The same model': null, ...MODELS }, eyes: { 'Its own model': null, ...MODELS },
+}
+const VOICES = { 'Kokoro, on this machine': 'af_heart', OpenAI: 'alloy', OpenRouter: 'af_alloy', ElevenLabs: 'pqHfZKP75CvOlQylNhV4' }
+const EMPTY = { name: '', id: '', line: '', about: '', face: { style: 'sigil', color: 'green', seed: '', pic: '' }, provider: 'Anthropic', model: '', eyes: 'Its own model', context: '', reply: '', steps: '100',
+  addons: [{ kind: 'http', vals: {} }, { kind: 'office', vals: {} }], voice: false, draw: false, dream: false, self: false, selfAddon: true, selfChannel: true, selfMcp: true,
+  hear: 'Whisper, on this machine', lang: '', speak: 'Kokoro, on this machine', tone: 'af_heart', speed: '1', artist: 'OpenAI', size: '', when: 'Every night', cron: '0 3 * * *', at: '03:00', dreamer: 'The same model', dreamerM: '', eyesM: '', hearM: 'ggml-small · 466 MB', speakM: 'Kokoro-82M · 327 MB', artistM: 'dall-e-3', indexM: 'all_mini_lml6_v2',
+  turn: '60m', tool: '30m', fresh: '80', join: '0', index: 'Built-in, on this machine' }
+const SAVED = { ...EMPTY, name: 'Talos', id: 'talos', face: { ...EMPTY.face, color: 'blue' }, line: 'Watches the servers', about: 'Keep an eye on the servers and tell me when something needs me.\n\nAnswer first, explain only when asked.', model: 'Claude Sonnet 5.5', voice: true, dream: true }
+const DRAFT = { ...EMPTY, name: 'Ada', id: 'ada', face: { ...EMPTY.face, color: 'purple' }, about: 'Draft and edit my writing. Keep it short and plain.', model: 'Claude Opus 5.5' }
+const qs = new URLSearchParams(location.search)
+const VIEWS = { both: 'Side by side', config: 'Config', create: 'New agent, Custom', draft: 'Custom, coming from Guided', many: 'Custom, many addons' }
+const MANY = ['http', 'office', 'x_Calendar', 'x_Mail', 'x_Notes', 'x_Database', 'shell'].map((kind) => ({ kind, vals: kind.startsWith('x_') ? Object.fromEntries(['Account', 'Address', 'Password', 'Folder', 'Connection'].map((k) => [k, 'sample'])) : {} }))
+const S = { view: VIEWS[qs.get('view')] ? qs.get('view') : 'both', phone: qs.has('phone'), dark: qs.get('theme') === 'dark', open: {}, ask: null, said: {}, shared: [['noor', 'Chat'], ['sam', 'Collaborator']],
+  saved: { ...SAVED }, config: { ...SAVED }, create: { ...EMPTY }, draft: { ...DRAFT } }
+
+const look = (f, size, live) => Face.draw(f.id, f.face, size, live)
+const F = (k, p) => S[p][k]
+const text = (p, k, label, o = {}) => `<label class="f ${o.cls || ''}"><span>${label}</span><input class="in" data-b="${p}.${k}" value="${esc(F(k, p))}" ${o.ph ? `placeholder="${o.ph}"` : ''} ${o.mode ? `inputmode="${o.mode}"` : ''} type="${o.type || 'text'}" autocomplete="off">${o.help ? `<small>${o.help}</small>` : ''}</label>`
+const pick = (p, k, label, opts, o = {}) => `<label class="f ${o.cls || ''}"><span>${label}</span><select class="in" data-b="${p}.${k}" data-redraw>${o.ph ? `<option value="">${o.ph}</option>` : ''}${opts.map((x) => `<option ${x === F(k, p) ? 'selected' : ''}>${x}</option>`).join('')}</select>${o.help ? `<small>${o.help}</small>` : ''}</label>`
+// A provider and the model it runs, always together.
+const pair = (p, k, label, o = {}) => {
+  const v = F(k, p), list = RUNS[k][v], m = `${k}M`
+  const model = !list ? '' : list.length > 1 ? pick(p, m, 'Model', list, { ph: v in MODELS ? 'Choose a model' : '' }) : text(p, m, 'Model', { ph: list.length ? '' : 'Model name', help: list.length && F(m, p) === list[0] ? 'The usual one. Type another to change it.' : '' })
+  return pick(p, k, label, Object.keys(RUNS[k]), o) + (model || '<i class="none"></i>')
+}
+const fold = (p, k, label, sum, body) => { const on = S.open[p + k]; return `<div class="fold"><button class="fh" data-open="${p}${k}" aria-expanded="${!!on}">${icon(on ? 'down' : 'right', 's15')}<b>${label}</b><small class="cut">${sum}</small></button>${on ? `<div class="fb">${body}</div>` : ''}</div>` }
+const sec = (title, note, body) => `<section class="sec"><header><h2>${title}</h2>${note ? `<p>${note}</p>` : ''}</header><div class="bd">${body}</div></section>`
+
+/* Self-management. Turning it on allows all three; turning the last one off turns it off. */
+const SELF = [['selfAddon', 'Addons', 'The tools it uses.'], ['selfChannel', 'Channels', 'Its Discord, Telegram and WhatsApp connections, with their tokens.'], ['selfMcp', 'MCP servers', 'Local ones run commands on the machine Vizier runs on.']]
+/* What it can do: only what belongs to the agent itself. Addons are their own list, and after creation their own page. */
+const short = (v) => v.replace(', on this machine', '')
+const CAN = [
+  ['voice', 'Listen and speak', (f) => `${short(f.hear)}, ${short(f.speak)}`, (p) => `<div class="grid">${pair(p, 'hear', 'Listens with')}${text(p, 'lang', 'Language', { ph: 'Detected' })}<i class="none"></i>${pair(p, 'speak', 'Speaks with')}${F('speak', p).startsWith('Kokoro') ? pick(p, 'tone', 'Voice', ['af_heart', 'af_bella', 'am_michael', 'bf_emma']) : text(p, 'tone', 'Voice')}${text(p, 'speed', 'Speed', { mode: 'decimal' })}</div>`],
+  ['draw', 'Draw pictures', (f) => f.artist, (p) => `<div class="grid">${pair(p, 'artist', 'Drawn by')}${text(p, 'size', 'Size', { ph: 'Provider default' })}</div>`],
+  ['dream', 'Learn from the day’s conversations', (f) => f.when === 'Own schedule' ? f.cron : `${f.when}, ${f.at}`, (p) => `<p class="say">It rereads what is new and keeps what matters in its memory. Vizier calls this dreaming. It uses tokens.</p><div class="grid">${pick(p, 'when', 'When', ['Every night', 'Once a week', 'Own schedule'])}${F('when', p) === 'Own schedule' ? text(p, 'cron', 'Cron expression') : text(p, 'at', 'At', { type: 'time' })}${pair(p, 'dreamer', 'With')}</div>`],
+]
+CAN.push(['self', 'Change its own connections', (f) => SELF.every(([k]) => f[k]) ? 'All' : SELF.filter(([k]) => f[k]).map(([, n]) => n).join(', '), (p) => `<p class="say">It can add, change and remove these itself, from a conversation.</p><div class="self">${SELF.map(([k, n, d]) => `<button class="ck" role="checkbox" aria-checked="${F(k, p)}" data-tick="${p}.${k}"><i class="cb">${icon('check', 's13')}</i><span class="tx"><b>${n}</b><small>${d}</small></span></button>`).join('')}</div>`])
+const can = (p, list) => `<ul class="can">${list.map(([k, n, sum, body]) => { const on = F(k, p), o = on && S.open[p + k]; return `<li><div class="op"><button class="ck" role="checkbox" aria-checked="${on}" data-tick="${p}.${k}"><i class="cb">${icon('check', 's13')}</i><b>${n}</b></button>${on && body ? `<button class="set" data-open="${p}${k}" aria-expanded="${!!o}" aria-label="${n}: settings"><span class="cut">${sum(S[p])}</span>${icon(o ? 'down' : 'right', 's15')}</button>` : ''}</div>${o ? `<div class="fb">${body(p)}</div>` : ''}</li>` }).join('')}</ul>`
+
+const LOGOS = {"http": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#5b7be8\"/><circle cx=\"32\" cy=\"32\" r=\"15\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4\"/><path d=\"M17 32h30M32 17c5 5 7 10 7 15s-2 10-7 15c-5-5-7-10-7-15s2-10 7-15z\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.5\" stroke-linecap=\"round\"/>", "office": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#2b579a\"/><path d=\"M20 14h17l9 9v27a2 2 0 0 1-2 2H20a2 2 0 0 1-2-2V16a2 2 0 0 1 2-2z\" fill=\"#fff\"/><path d=\"M37 14v9h9\" fill=\"#a9c1e8\"/><path d=\"M24 32h16M24 38h16M24 44h10\" stroke=\"#2b579a\" stroke-width=\"3\" stroke-linecap=\"round\"/>", "brave_search": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#fb542b\"/><circle cx=\"28\" cy=\"28\" r=\"13\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\"/><path d=\"M37.5 37.5 50 50\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/>", "searxng": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#3050ff\"/><circle cx=\"28\" cy=\"28\" r=\"13\" fill=\"none\" stroke=\"#fff\" stroke-width=\"5\"/><circle cx=\"28\" cy=\"28\" r=\"5\" fill=\"#fff\"/><path d=\"M37.5 37.5 50 50\" stroke=\"#fff\" stroke-width=\"6\" stroke-linecap=\"round\"/>", "shell": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#52525b\"/><path d=\"M18 23l9 9-9 9\" fill=\"none\" stroke=\"#fff\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M32 44h14\" stroke=\"#fff\" stroke-width=\"4.5\" stroke-linecap=\"round\"/>", "metavizier": "<rect width=\"64\" height=\"64\" rx=\"14\" fill=\"#27272a\"/><g fill=\"none\" stroke=\"#fff\" stroke-width=\"4.5\" stroke-linecap=\"round\"><circle cx=\"32\" cy=\"19\" r=\"5.5\"/><circle cx=\"19\" cy=\"44\" r=\"5.5\"/><circle cx=\"45\" cy=\"44\" r=\"5.5\"/><path d=\"M29.4 24 22 38.8M34.6 24 42 38.8M24.8 44h14.4\"/></g>"}
+/* Addons, as the catalogue gives them: each says what it adds and which settings it has, and one form draws them all. */
+const KINDS = {
+  http: ['HTTP', 'Fetch webpages and call HTTP APIs, so the agent can read and post to the web'],
+  office: ['Office', 'Read and create Word, Excel and PDF files'],
+  brave_search: ['Brave Search', 'Search the web and the news with Brave Search', [['api_key', 'API key', 'secret', { req: 'Enter the API key first.' }], ['safesearch', 'Safe search', 'bool', { def: true }]]],
+  searxng: ['SearXNG', 'Search the web and the news through a SearXNG instance', [['url', 'Instance URL', 'text', { req: 'Enter the instance URL first.', ph: 'https://search.example.com' }], ['safesearch', 'Safe search', ['off', 'moderate', 'strict'], { def: 'moderate' }], ['language', 'Language', 'text', { adv: 1 }], ['engines', 'Engines (comma-separated)', 'text', { adv: 1 }], ['username', 'Username', 'text', { adv: 1 }], ['password', 'Password', 'secret', { adv: 1 }]]],
+  shell: ['Shell', 'Run commands on the machine running Vizier, starting in its home directory', [['env', 'Environment', 'lines', { help: 'Optional. One KEY=value per line.' }]]],
+  metavizier: ['Metavizier', 'Create and manage other agents for the person talking to this one', [], 'This agent will be able to create, change, connect and delete agents for whoever is talking to it, if their role allows it. For you, an administrator, that is every agent here. It asks before deleting.'],
+}
+/* Invented, to see the page with a long catalogue. */
+const LATER = Object.fromEntries([['Calendar', 'See and plan events', 'Account'], ['Mail', 'Read, search and draft mail', 'Address', 'Password'], ['Notes', 'Search and write notes', 'Folder'], ['Code hosting', 'Read repositories, issues and reviews', 'Access token'], ['Database', 'Ask questions of a database', 'Connection'], ['Weather', 'Forecasts and warnings'], ['Maps', 'Places, routes and travel times', 'API key'], ['Home control', 'Lights, heating and sensors', 'Hub address', 'Token'], ['Feeds', 'Follow sites and summarize what is new', 'Feeds'], ['Translation', 'Translate text and files', 'API key'], ['Tasks', 'Read and tick off to-do lists', 'Account'], ['Storage', 'Keep files in a bucket', 'Bucket', 'Key'], ['Monitoring', 'Read charts and alerts', 'Address'], ['Contacts', 'Look people up', 'Account']].map(([n, d, ...fs]) => ['x_' + n, [n, d, fs.map((x) => [x, x, /key|token|password/i.test(x) ? 'secret' : 'text', { req: `Enter the ${x.toLowerCase()} first.` }])]]))
+const catalogue = () => S.many ? { ...KINDS, ...LATER } : KINDS
+const kindOf = (k) => KINDS[k] || LATER[k]
+const logo = (k, size = 30) => `<svg class="logo" viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true">${LOGOS[k] || `<rect width="64" height="64" rx="14" fill="var(--raised)"/><text x="32" y="43" text-anchor="middle" font-size="30" font-weight="600" fill="var(--soft)">${kindOf(k)[0][0]}</text>`}</svg>`
+const addons = (p) => { const list = S[p].addons; return `${list.length ? `<ul class="added">${list.map((a) => { const [n, d] = kindOf(a.kind); return `<li><button class="ad" data-setup="${p}.${a.kind}" aria-label="${n}: settings">${logo(a.kind)}<span class="tx"><b>${n}</b><small class="cut">${d}</small></span>${icon('right', 's15')}</button><button class="iconbtn" data-unadd="${p}.${a.kind}" aria-label="Remove ${n}">${icon('x', 's15')}</button></li>` }).join('')}</ul>` : ''}<button class="btn add" data-catalogue="${p}">${icon('plus', 's15')}Add addon</button>` }
+
+const field = ([k, label, type, o = {}]) => {
+  const v = S.dlg.vals[k] ?? o.def ?? ''
+  if (type === 'bool') return `<button class="ck" role="checkbox" aria-checked="${!!v}" data-flag="${k}"><i class="cb">${icon('check', 's13')}</i><b>${label}</b></button>`
+  const inner = Array.isArray(type) ? `<select class="in" data-v="${k}">${type.map((x) => `<option ${x === v ? 'selected' : ''}>${x}</option>`).join('')}</select>` : type === 'lines' ? `<textarea class="in own mono" rows="4" data-v="${k}">${esc(v)}</textarea>` : `<input class="in" data-v="${k}" type="${type === 'secret' ? 'password' : 'text'}" value="${esc(v)}" placeholder="${o.ph || ''}" autocomplete="off">`
+  return `<label class="f"><span>${label}</span>${inner}${o.help ? `<small>${o.help}</small>` : ''}</label>`
+}
+const hits = () => { const has = S[S.dlg.p].addons.map((a) => a.kind), q = S.dlg.q.trim().toLowerCase(), list = Object.entries(catalogue()).filter(([, [n, d]]) => (n + ' ' + d).toLowerCase().includes(q)); return list.map(([k, [n, d, fs = [], warn]]) => `<li>${logo(k, 34)}<span class="tx"><b>${n}</b><small>${d}</small></span>${has.includes(k) ? `<span class="has">${icon('check', 's15')}Added</span>` : `<button class="btn" data-add="${k}" aria-label="Add ${n}">${fs.length || warn ? 'Set up' : 'Add'}</button>`}</li>`).join('') || '<li class="nohit">No addon matches.</li>' }
+function addonDlg() {
+  const d = S.dlg, close = `<button class="iconbtn" data-x aria-label="Close">${icon('x')}</button>`
+  if (!d.kind) return `<div class="veil" data-veil><div class="adlg" role="dialog" aria-modal="true" aria-label="Add addons"><header><h2>Add addons</h2>${close}</header><input class="in" id="aq" type="search" placeholder="Search addons" aria-label="Search addons" value="${esc(d.q)}" autocomplete="off"><ul class="hits">${hits()}</ul><footer><button class="go" data-x>Done</button></footer></div></div>`
+  const [n, desc, fs = [], warn] = kindOf(d.kind), adv = fs.filter((x) => x[3]?.adv), main = fs.filter((x) => !x[3]?.adv)
+  return `<div class="veil" data-veil><form class="adlg" role="dialog" aria-modal="true" aria-label="${n}"><header>${d.edit ? '' : `<button type="button" class="iconbtn" data-back aria-label="Back to all addons">${icon('left')}</button>`}${logo(d.kind)}<h2>${n}</h2>${close}</header><div class="body"><p>${desc}</p>${warn ? `<p class="warn">${warn}</p>` : ''}${main.map(field).join('')}${adv.length ? `<div class="fold"><button type="button" class="fh" data-adv aria-expanded="${!!d.adv}">${icon(d.adv ? 'down' : 'right', 's15')}<b>More settings</b></button>${d.adv ? `<div class="fb">${adv.map(field).join('')}</div>` : ''}</div>` : ''}${d.edit && !fs.length && !warn ? '<p>It has no settings.</p>' : ''}</div><footer><span class="said" role="status">${d.said || ''}</span>${d.edit ? `<button type="button" class="btn" data-drop>Remove</button><button class="go">${fs.length ? 'Save' : 'Done'}</button>` : `<button class="go">Add addon</button>`}</footer></form></div>`
+}
+const shutDlg = (back) => { S.dlg = null; draw(back) }
+const put = (p, kind, vals = {}) => { const list = S[p].addons, at = list.findIndex((a) => a.kind === kind); S[p].addons = at < 0 ? [...list, { kind, vals }] : list.map((a, i) => i === at ? { kind, vals } : a); S.said[p] = '' }
+const drop = (p, kind) => { S[p].addons = S[p].addons.filter((a) => a.kind !== kind) }
+function addonClick(t, d) {
+  const g = S.dlg
+  if (d.catalogue) { S.dlg = { p: d.catalogue, q: '', vals: {} }; draw('#aq'); return true }
+  if (d.setup) { const [p, kind] = d.setup.split('.'); S.dlg = { p, kind, edit: true, q: '', vals: { ...S[p].addons.find((a) => a.kind === kind).vals } }; draw('.adlg [data-v], .adlg .go'); return true }
+  if (d.unadd) { const [p, kind] = d.unadd.split('.'); drop(p, kind); draw(`[data-catalogue=${p}]`); return true }
+  if (!g) return false
+  if ('x' in d) { shutDlg(g.edit ? `[data-setup="${g.p}.${g.kind}"]` : `[data-catalogue=${g.p}]`); return true }
+  if (d.add) { const [, , fs = [], warn] = kindOf(d.add); if (fs.length || warn) { Object.assign(g, { kind: d.add, vals: {}, adv: false, said: '' }); draw('.adlg [data-v], .adlg .go') } else { put(g.p, d.add); const at = $('.hits').scrollTop; draw('#aq'); $('.hits').scrollTop = at } return true }
+  if ('back' in d) { g.kind = null; draw('#aq'); return true }
+  if ('adv' in d) { g.adv = !g.adv; draw('[data-adv]'); return true }
+  if (d.flag) { const f = kindOf(g.kind)[2].find((x) => x[0] === d.flag); g.vals[d.flag] = !(g.vals[d.flag] ?? f[3].def); draw(`[data-flag=${d.flag}]`); return true }
+  if ('drop' in d) { drop(g.p, g.kind); shutDlg(`[data-catalogue=${g.p}]`); return true }
+  return false
+}
+document.addEventListener('input', (e) => { if (!S.dlg) return; if (e.target.id === 'aq') { S.dlg.q = e.target.value; $('.hits').innerHTML = hits() } else if (e.target.dataset.v) { S.dlg.vals[e.target.dataset.v] = e.target.value; S.dlg.said = ''; $('.adlg .said').textContent = '' } })
+document.addEventListener('submit', (e) => {
+  e.preventDefault(); const g = S.dlg, miss = (kindOf(g.kind)[2] || []).find((x) => x[3]?.req && !String(g.vals[x[0]] ?? '').trim())
+  if (miss) { g.said = miss[3].req; return draw(`[data-v="${miss[0]}"]`) }
+  put(g.p, g.kind, g.vals)
+  if (g.edit) return shutDlg(`[data-setup="${g.p}.${g.kind}"]`)
+  g.kind = null; draw('#aq')
+})
+document.addEventListener('mousedown', (e) => { if (S.dlg && 'veil' in e.target.dataset) shutDlg(`[data-catalogue=${S.dlg.p}]`) })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.dlg) { e.preventDefault(); shutDlg(S.dlg.edit ? `[data-setup="${S.dlg.p}.${S.dlg.kind}"]` : `[data-catalogue=${S.dlg.p}]`) } })
+
+const body = (p) => { const f = S[p], isNew = p !== 'config'; return `
+  ${sec('Who it is', '', `<div class="who"><div class="pic">${Face.button(p, f.id, f.face, 'big')}</div>
+    <div class="grow"><div class="grid">${text(p, 'name', 'Name')}${isNew ? text(p, 'id', 'ID', { help: 'Follows the name. Fixed once created.', cls: 'code' }) : `<div class="f"><span>ID</span><p class="fixed">${f.id}</p></div>`}</div>${text(p, 'line', 'In one line', { ph: 'Optional. Shown where you pick an agent.' })}</div></div>
+    <label class="f"><span>What should it help you with, and how?</span><textarea class="in own" data-b="${p}.about" rows="${isNew ? 4 : 6}" placeholder="This is its prompt. Optional.">${esc(f.about)}</textarea></label>`)}
+  ${sec('Model', '', `<div class="grid">${pick(p, 'provider', 'Provider', [...new Set([...Object.keys(MODELS), f.provider])])}${pick(p, 'model', 'Model', modelsOf(f), { ph: 'Choose a model' })}</div>
+    ${fold(p, 'limits', 'Limits and pictures', 'From the model', `<div class="grid">${text(p, 'context', 'Context window', { ph: 'From the model' })}${text(p, 'reply', 'Longest reply', { ph: 'From the model' })}${text(p, 'steps', 'Most steps in one turn', { mode: 'numeric' })}<i class="none"></i>${pair(p, 'eyes', 'Pictures are read by')}</div>`)}`)}
+  ${sec('What it can do', 'It always remembers, can keep a schedule and learns skills.', can(p, CAN) + (isNew ? '' : `<button class="link" data-say="config|Opens the agent’s Addons page">Web, documents, commands and more are addons ${icon('right', 's13')}</button>`))}
+  ${isNew ? sec('Addons', 'Optional. They get their own page once it exists.', addons(p)) : ''}
+  ${isNew ? '' : sec('Who can use it', 'Saved at once.', `<ul class="people">${S.shared.map(([n, r], i) => `<li><span class="me">${n[0].toUpperCase()}</span><b>${n}</b><select class="in" aria-label="What ${n} can do" data-role="${i}">${['Chat', 'Collaborator', 'Full'].map((x) => `<option ${x === r ? 'selected' : ''}>${x}</option>`).join('')}</select><button class="iconbtn" data-unshare="${i}" aria-label="Stop sharing with ${n}">${icon('x', 's15')}</button></li>`).join('')}</ul><div class="line"><input class="in" id="who" placeholder="Username" aria-label="Username"><button class="btn" id="share">Share</button></div>`)}
+  ${sec('Advanced', '', fold(p, 'adv', 'Time limits, long chats, group chats, memory search', '', `<div class="grid">${text(p, 'turn', 'Stop a turn after', { help: 'One request, with everything it does.' })}${text(p, 'tool', 'Stop a tool after')}${text(p, 'fresh', 'Start a fresh context at', { mode: 'numeric', help: '% of the context window, with a summary handed over.' })}${text(p, 'join', 'Join group chats unasked', { mode: 'numeric', help: '% of messages on chat platforms.' })}${pair(p, 'index', 'Memory is searched with', { help: 'Changing this or its model indexes the memory again.' })}</div>`))}
+  ${isNew ? '' : `<div class="end"><button class="bad" data-say="config|Asks you to type the agent’s ID first, as today">Delete ${esc(f.name || 'agent')}</button></div>`}` }
+
+/* The face and self-management apply without a restart. */
+const QUIET = ['face', 'self', 'selfAddon', 'selfChannel', 'selfMcp']
+const changed = () => Object.keys(S.saved).filter((k) => JSON.stringify(S.saved[k]) !== JSON.stringify(S.config[k]))
+const foot = (p) => {
+  const said = `<span class="said" role="status">${S.said[p] || ''}</span>`
+  if (p !== 'config') return `<footer class="act">${said}<button class="btn" data-cancel="${p}">Cancel</button><button class="go" data-make="${p}">Create agent</button></footer>`
+  const c = changed(); if (!c.length) return S.said.config ? `<footer class="act">${said}</footer>` : ''
+  const restarts = c.some((k) => !QUIET.includes(k))
+  return `<footer class="act"><span class="said">${S.said.config || (restarts ? `Saving restarts ${S.saved.name}. What it is doing now stops.` : `Saving doesn’t restart ${S.saved.name}.`)}</span><button class="btn" id="discard">Discard</button><button class="go" id="save">Save</button></footer>`
+}
+const rail = (on) => `<nav class="rail" aria-label="Agents"><button class="tile" data-leave aria-label="Home">${icon('home')}</button><span class="sep"></span>${Object.keys(AGENTS).map((id) => `<button class="tile ${on === id ? 'on' : ''}" ${on === id ? '' : 'data-leave'} aria-label="${AGENTS[id].name}">${id === 'talos' ? look(S.saved, 'rail', true) : face(id, 'rail')}</button>`).join('')}<button class="tile ${on === 'new' ? 'on' : ''}" aria-label="New agent" style="border:1px solid var(--border-strong)">${icon('plus')}</button><span class="grow"></span><button class="tile" data-leave aria-label="Settings">${icon('settings')}</button><span class="me">M</span></nav>`
+const page = (p) => `<main class="panel"><header class="hd"><h1>${p === 'config' ? 'Config' : 'New agent'}</h1>${p === 'config' ? `<small>${esc(S.saved.name)}</small>` : `<button class="link" data-guided>Use Guided instead</button>`}</header><div class="scroll" data-scroll="${p}"><div class="col">${body(p)}</div></div>${foot(p)}</main>`
+const leave = () => S.ask ? `<div class="veil"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="lt"><h2 id="lt">Leave without saving?</h2><p>Your changes to ${esc(S.saved.name)} will be lost.</p><div class="line"><button class="btn" id="stay">Keep editing</button><button class="go" id="drop">Leave</button></div></div></div>` : ''
+const frame = (p) => `<div class="app ${S.phone ? 'phone' : ''}" data-p="${p}">${S.phone ? '' : rail(p === 'config' ? 'talos' : 'new')}${page(p)}${p === 'config' ? leave() : ''}${S.dlg?.p === p ? addonDlg() : ''}</div>`
+
+function draw(focus) {
+  const at = document.activeElement?.dataset || {}, keep = focus || (at.b ? `[data-b="${at.b}"]` : at.open ? `[data-open="${at.open}"]` : at.tick ? `[data-tick="${at.tick}"]` : null)
+  const tops = Object.fromEntries($$('[data-scroll]').map((e) => [e.dataset.scroll, e.scrollTop]))
+  document.body.className = S.dark ? 'dark' : 'light'
+  $('#views').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button class="sw" data-view="${k}" aria-pressed="${k === S.view}">${v}</button>`).join('')
+  $('#phone').setAttribute('aria-pressed', S.phone); $('#theme').setAttribute('aria-pressed', S.dark)
+  $('#stage').className = 'stage' + (S.view === 'both' ? ' two' : '')
+  $('#stage').innerHTML = S.view === 'both' ? frame('config') + frame('create') : frame(S.view)
+  $$('[data-scroll]').forEach((e) => { e.scrollTop = tops[e.dataset.scroll] || 0 })
+  if (keep) $(keep)?.focus({ preventScroll: !focus })
+}
+const missing = (p) => {
+  const f = S[p], own = (k) => RUNS[k][f[k]] && !f[k + 'M'].trim()
+  return !f.name.trim() ? ['name', 'Give it a name first.'] : p !== 'config' && !/^[a-z0-9][a-z0-9_-]*$/.test(f.id) ? ['id', 'The ID takes lowercase letters, numbers, - and _.'] : !f.model ? ['model', 'Choose a model first.']
+    : own('eyes') ? ['eyesM', 'Choose the model that reads pictures.', 'limits'] : f.dream && own('dreamer') ? ['dreamerM', 'Choose the model it dreams with.', 'dream'] : f.draw && own('artist') ? ['artistM', 'Name the model that draws.', 'draw'] : f.voice && own('hear') ? ['hearM', 'Name the model that listens.', 'voice'] : f.voice && own('speak') ? ['speakM', 'Name the model that speaks.', 'voice'] : own('index') ? ['indexM', 'Name the model memory is searched with.', 'adv'] : null
+}
+const stop = (p) => { const m = missing(p); if (!m) return false; S.said[p] = m[1]; if (m[2]) S.open[p + m[2]] = true; draw(`[data-b="${p}.${m[0]}"]`); return true }
+const feet = (p) => { const a = $(`[data-p=${p}] .panel`), old = $('.act', a); old?.remove(); a.insertAdjacentHTML('beforeend', foot(p)) }
+document.addEventListener('input', (e) => {
+  const b = e.target.dataset.b; if (!b) return
+  const [p, k] = b.split('.'), f = S[p]; f[k] = e.target.value; S.said[p] = ''
+  if (k === 'id') f.idOwn = true
+  if (k === 'name' && p !== 'config' && !f.idOwn) { f.id = slug(f.name); $(`[data-b="${p}.id"]`).value = f.id }
+  if (k === 'name' || k === 'id') $(`[data-face=${p}] .now-face`).innerHTML = look(f, 'big')
+  if (k === 'provider') f.model = ''
+  if (RUNS[k]) { const list = RUNS[k][f[k]]; f[k + 'M'] = !list || f[k] in MODELS ? '' : list[0] || ''; if (k === 'speak') f.tone = VOICES[f.speak] }
+  if ('redraw' in e.target.dataset) draw(); else feet(p)
+})
+document.addEventListener('change', (e) => { if (e.target.dataset.role) S.shared[e.target.dataset.role][1] = e.target.value })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.ask) { S.ask = null; draw() } if (e.key === 'Enter' && e.target.id === 'who') $('#share').click() })
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return
+  const d = t.dataset
+  if ('guided' in d) return parent.openGuided()
+  if (t.id === 'phone') { S.phone = !S.phone; return draw() }
+  if (t.id === 'theme') { S.dark = !S.dark; return draw() }
+  if (d.view) { S.many = d.view === 'many'; S.dlg = null; S.view = S.many ? 'create' : d.view; S.create.addons = S.many ? MANY : EMPTY.addons; S.said = {}; return draw() }
+  if (addonClick(t, d)) return
+  if (d.open) { S.open[d.open] = !S.open[d.open]; return draw() }
+  if (d.tick) { const [p, k] = d.tick.split('.'); S[p][k] = !S[p][k]; S.said[p] = ''; if (!SELF.some(([x]) => x === k)) S.open[p + k] = S[p][k] && (k === 'draw' || k === 'self'); else if (!SELF.some(([x]) => S[p][x])) { S[p].self = false; SELF.forEach(([x]) => { S[p][x] = true }); return draw(`[data-tick="${p}.self"]`) } return draw() }
+  if (d.face) { const f = S[d.face]; return Face.open(t, f.id, () => f.face, (v) => { f.face = v; S.said[d.face] = ''; feet(d.face) }) }
+  if (d.say) { const [p, m] = d.say.split('|'); S.said[p] = m + '.'; return feet(p) }
+  if (d.cancel) { S[d.cancel] = { ...(d.cancel === 'draft' ? DRAFT : EMPTY) }; S.said[d.cancel] = 'Closes it. Nothing was saved.'; return draw() }
+  if (d.make) { const p = d.make; if (stop(p)) return; S.said[p] = `${S[p].name} is being made. Its chat opens when it is ready.`; return draw() }
+  if (t.id === 'save') { if (stop('config')) return; S.saved = { ...S.config }; S.said.config = 'Saved.'; return draw() }
+  if (t.id === 'discard' || t.id === 'drop') { S.config = { ...S.saved }; S.said.config = t.id === 'drop' ? 'Leaves the page.' : ''; S.ask = null; return draw() }
+  if (t.id === 'stay') { S.ask = null; return draw() }
+  if (t.id === 'share') { const w = $('#who').value.trim().toLowerCase(); if (w) { S.shared.push([w, 'Chat']); draw('#who') } else $('#who').focus(); return }
+  if (d.unshare) { S.shared.splice(+d.unshare, 1); return draw() }
+  if ('leave' in d && t.closest('[data-p=config]') && changed().length) { S.ask = true; return draw('#stay') }
+})
+window.fill = (a) => { S.dlg = null; S.many = false; if (a) a = { ...a, addons: Object.entries({ web: 'http', docs: 'office', agents: 'metavizier', shell: 'shell' }).filter(([k]) => a[k]).map(([, kind]) => ({ kind, vals: {} })) }; S[a ? 'draft' : 'create'] = { ...EMPTY, ...a }; S.said = {}; S.view = a ? 'draft' : 'create'; draw() }
+draw()
+<\/script>
+</body>
+</html></script>
+<script>
+const SCREENS = {
+  'Home': { 'Usual': ['home', 'usual'], 'Three agents': ['home', 'three'], 'One agent': ['home', 'one'], 'Nothing waiting': ['home', 'clear'], 'A lot waiting': ['home', 'busy'], 'No chats yet': ['home', 'fresh'], 'Loading': ['home', 'loading'], 'All agents': ['home', 'agents'] },
+  'First run': { 'Start': ['home', 'setup'], 'Can’t add providers': ['home', 'noprov'], 'Can’t create agents': ['home', 'guest'] },
+  'New agent': { 'Guided or Custom': ['home', 'create'], 'Custom': ['agent', 'create'], 'Custom, from Guided': ['agent', 'draft'], 'Custom, many addons': ['agent', 'many'] },
+  'Config': { 'Config': ['agent', 'config'], 'Beside Custom': ['agent', 'both'] },
+}
+const $ = (s) => document.querySelector(s), frame = (f) => $('#f-' + f), inner = (f) => frame(f).contentDocument
+let now = ['home', 'usual'], phone = false, dark = false
+const fit = (f) => { const d = inner(f); if (d?.body) frame(f).style.height = d.body.scrollHeight + 'px' }
+function show(f, key, press = true) {
+  now = [f, key]
+  for (const x of ['home', 'agent']) frame(x).hidden = x !== f
+  if (press) inner(f).querySelector(f === 'home' ? `[data-state=${key}]` : `[data-view=${key}]`).click()
+  menu(); fit(f); scrollTo(0, 0)
+}
+function menu() {
+  document.body.className = dark ? 'dark' : 'light'
+  $('#nav').innerHTML = Object.entries(SCREENS).map(([g, items]) => `<div role="group" aria-label="${g}"><b>${g}</b>${Object.entries(items).map(([n, [f, k]]) => `<button data-f="${f}" data-k="${k}" aria-pressed="${f === now[0] && k === now[1]}">${n}</button>`).join('')}</div>`).join('') + `<div class="end"><button id="phone" aria-pressed="${phone}">Phone</button><button id="dark" aria-pressed="${dark}">Dark</button></div>`
+}
+// The two frames lead to each other as the real screens would.
+window.openCustom = (answers) => { frame('agent').contentWindow.fill(answers); show('agent', answers ? 'draft' : 'create', false) }
+window.openGuided = () => show('home', 'create')
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#nav button'); if (!b) return
+  if (b.dataset.f) return show(b.dataset.f, b.dataset.k)
+  const id = b.id === 'phone' ? '#phone' : '#theme'
+  if (b.id === 'phone') phone = !phone; else dark = !dark
+  for (const x of ['home', 'agent']) inner(x).querySelector(id).click()
+  menu(); fit(now[0])
+})
+for (const f of ['home', 'agent']) {
+  frame(f).onload = () => new ResizeObserver(() => fit(f)).observe(inner(f).body)
+  frame(f).srcdoc = $('#' + f).textContent.replace('<script>', () => $('#chooser').textContent + '<script>').replaceAll('<\\/script', '</' + 'script')
+}
+menu()
+</script>
+</body>
+</html>

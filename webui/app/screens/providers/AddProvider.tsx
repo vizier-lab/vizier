@@ -25,6 +25,8 @@ type Props = {
     onCustom: (name?: string) => void
     /** On its own page: the list takes the height left, and "Add custom provider" is the page's. */
     page?: boolean
+    /** Test a key before saving it (the first run). */
+    checkFirst?: boolean
 }
 
 const sub = (p: ProviderSummary) => (p.model_count ? `${count(p.model_count)} models` : p.kind === 'local' ? 'local server' : p.kind === 'media' ? 'speech, images, embeddings' : '')
@@ -33,7 +35,7 @@ const sub = (p: ProviderSummary) => (p.model_count ? `${count(p.model_count)} mo
  * Search the catalogue for a provider to connect. One list, popular first and then A to Z, and a
  * row opens its credentials form where it stands: nothing to dismiss, nowhere else to go.
  */
-export function AddProvider({ providers, onConnected, onCustom, page }: Props) {
+export function AddProvider({ providers, onConnected, onCustom, page, checkFirst }: Props) {
     const [query, setQuery] = useState('')
     const [filter, setFilter] = useState<Filter>('all')
     const [open, setOpen] = useState<string | null>(null)
@@ -80,6 +82,7 @@ export function AddProvider({ providers, onConnected, onCustom, page }: Props) {
                                 <ConnectForm
                                     key={p.id}
                                     provider={p}
+                                    checkFirst={checkFirst}
                                     onCancel={() => setOpen(null)}
                                     onDone={() => {
                                         setOpen(null)

@@ -139,3 +139,18 @@ export function usePermissions(): string[] {
 export function useCan(permission: string): boolean {
     return useSession((s) => s.user?.permissions.includes(permission) ?? false)
 }
+
+/** Adding addons or letting an agent change its own connections needs this, even on one's own agent. */
+export const INTEGRATIONS_PERMISSION = 'agents:integrations'
+
+/**
+ * Whether a new agent may be given this addon by this person: managing an agent's addons needs
+ * `agents:integrations` on top of whatever the addon itself asks for (Shell, Metavizier). Hiding is
+ * only for the person's sake: the server refuses either way.
+ */
+export function mayOfferAddon(kind: Guarded | undefined, permissions: string[]): boolean {
+    return permissions.includes(INTEGRATIONS_PERMISSION) && mayAddAddon(kind, permissions)
+}
+
+/** Whether this person may let a new agent change its own connections. */
+export const maySelfManage = (permissions: string[]) => permissions.includes(INTEGRATIONS_PERMISSION)

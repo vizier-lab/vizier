@@ -16,6 +16,8 @@ import {
     hiddenEssentialPages,
     hiddenMenuPages,
     mayAddAddon,
+    mayOfferAddon,
+    maySelfManage,
     offeredAddons,
     type AgentAction,
     type AccessLevel,
@@ -68,4 +70,15 @@ test('an addon needing no permission is open to everyone', () => {
     assert.equal(mayAddAddon(search, []), true)
     assert.equal(mayAddAddon(undefined, []), true)
     assert.equal(mayAddAddon(shell, ['metavizier']), false)
+})
+
+test('a new agent is offered addons and self-management only with agents:integrations', () => {
+    const shell = { id: 'shell', required_permission: 'agents:shell' }
+    const brave = { id: 'brave_search' }
+    assert.equal(mayOfferAddon(brave, ['agents:create']), false)
+    assert.equal(mayOfferAddon(brave, ['agents:create', 'agents:integrations']), true)
+    assert.equal(mayOfferAddon(shell, ['agents:integrations']), false)
+    assert.equal(mayOfferAddon(shell, ['agents:integrations', 'agents:shell']), true)
+    assert.equal(maySelfManage(['agents:create']), false)
+    assert.equal(maySelfManage(['agents:integrations']), true)
 })
