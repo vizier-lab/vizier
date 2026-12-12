@@ -125,7 +125,7 @@ otherwise                                                   -> poll
 
 Log line names the resolved mode, the trigger slug and nothing else.
 
-## 7. `trigger_source_state` (new table — replaces `monitor_record`)
+## 7. `trigger_source_state` (new table — replaces `trigger_monitor`)
 
 | Column | Type | Notes |
 |---|---|---|
@@ -138,7 +138,7 @@ Log line names the resolved mode, the trigger slug and nothing else.
 | `last_error` | TEXT NULL | Fixed short text, never a URL or a body. |
 
 Migration: `INSERT INTO trigger_source_state (trigger_id, state, next_check_at…) SELECT … FROM
-monitor_record` with `state = '{}'`; the old table is dropped. `MonitorRecord` becomes `SourceRecord`
+trigger_monitor` with `state = '{}'`; the old table is dropped. `MonitorRecord` becomes `SourceRecord`
 with the same fields plus `state`.
 
 ### State JSON — `google_workspace_gmail`

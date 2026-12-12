@@ -196,7 +196,7 @@ backoff and never marks the connection as needing a person.
 **Decision**: `TriggerKind::source() -> Option<Arc<dyn TriggerSource>>` (default `None`);
 `#[async_trait] TriggerSource { fn id(&self) -> &'static str; async fn run(&self, deps, gate); }`.
 The scheduler iterates `TriggerKinds::all()` and spawns each declared source once. `monitor.rs`'s
-`run_source` becomes `MonitorSource::run` with the same body. `monitor_record` becomes
+`run_source` becomes `MonitorSource::run` with the same body. The `trigger_monitor` table becomes
 `trigger_source_state` (`trigger_id` key, `state` JSON, `next_run_at`, `last_run_at`, `failures`,
 `failed_at`, `last_error`) with a data move in the migration. The three `kind == "monitor"` branches
 in `service/triggers.rs` and `monitor.rs` read the state table instead of a kind id.

@@ -17,7 +17,7 @@ Three framework pieces, then one addon and one trigger kind on top of them.
 2. **A trigger source a kind can declare**: `TriggerKind::source()` returns an
    `Arc<dyn TriggerSource>`; the scheduler spawns one per declared kind under the `control` gate,
    replacing the hard-coded `monitor::run_source` spawn. The monitor moves onto the same trait, and
-   `monitor_record` becomes the kind-agnostic `trigger_source_state`, so there is one state table,
+   the `trigger_monitor` table (behind `monitor_record`) becomes the kind-agnostic `trigger_source_state`, so there is one state table,
    one spawn point and no kind-id matching outside a kind.
 3. **Verifying a Google push**: Pub/Sub push carries an OIDC JWT in `Authorization`. The Gmail kind
    verifies it (JWKS signature, both accepted issuers, audience = the trigger's hook URL, verified
@@ -39,7 +39,7 @@ checks; `ring` (already a dependency) hashes the PKCE verifier; `base64` (alread
 decodes Pub/Sub payloads; `reqwest` through `deps.http`; `async-trait` for the source trait.
 
 **Storage**: SQLite and PostgreSQL through the shared storage layer, migration
-`0024_google_workspace.sql`: `oauth_pending`, `trigger_source_state` (from `monitor_record`), and an
+`0024_google_workspace.sql`: `oauth_pending`, `trigger_source_state` (from `trigger_monitor`), and an
 `attention` column on `integration`.
 
 **Testing**: `cargo test --workspace`, plus the CI `web` job for the WebUI. End to end: dummyplug
@@ -94,7 +94,7 @@ crates/vizier-core/src/
   schema/trigger.rs         CHANGED  SourceRecord replaces MonitorRecord; MonitorHealth stays
   storage/integration.rs    CHANGED  set_integration_attention
   storage/oauth.rs          NEW  OAuthStorage: insert, take (single use), purge
-  storage/trigger.rs        CHANGED  source_state/save_source_state replace monitor_record
+  storage/trigger.rs        CHANGED  source_state/save_source_state replace monitor_record/trigger_monitor
   storage/sqlite/integration.rs  CHANGED  attention column, read/write
   storage/sqlite/oauth.rs   NEW  the implementation + expiry purge
   storage/sqlite/trigger.rs CHANGED  trigger_source_state
@@ -208,7 +208,7 @@ Technical decisions taken here:
   token at rest would add write churn on every refresh and another secret to redact. The cache is
   keyed by integration and dropped when attention is set.
 - **D7 — The monitor moves onto the source hook.** One spawn point and one state table beat a second
-  hard-wired loop; `monitor_record` becomes `trigger_source_state` with a data move, and the trigger
+  hard-wired loop; the `trigger_monitor` table becomes `trigger_source_state` with a data move, and the trigger
   response keeps its `monitor` field name for clients.
 - **D8 — Services are three booleans**, not a new multi-select field type: the kind form already
   renders booleans, and each switch must gate both tools and scopes on its own (FR-006, FR-009).

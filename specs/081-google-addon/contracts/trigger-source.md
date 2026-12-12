@@ -68,7 +68,7 @@ impl TriggerSource for MonitorSource {
 
 - `MonitorKind::source()` returns `Arc::new(MonitorSource { limits })`;
 - the loop drops its `t.kind == "monitor"` filter and lists `self.id()`;
-- `monitor_record` becomes `trigger_source_state`; `MonitorRecord` becomes `SourceRecord` with a
+- the `trigger_monitor` table becomes `trigger_source_state`; `MonitorRecord` becomes `SourceRecord` with a
   `state: Value` (`'{}'` for a monitor);
 - `service/triggers.rs`: the `is_monitor` guards read `deps.triggers.kinds.get(kind)` and ask for the
   source's state instead of matching the id. The response field stays `monitor` (client
