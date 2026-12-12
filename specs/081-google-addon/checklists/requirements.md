@@ -1,7 +1,7 @@
-# Specification Quality Checklist: Google Workspace Add-on for Gmail
+# Specification Quality Checklist: Google Workspace Addon with a Gmail Inbox Trigger
 
 **Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-03
+**Created**: 2026-12-12
 **Feature**: [spec.md](../spec.md)
 
 ## Content Quality
@@ -31,12 +31,14 @@
 
 ## Notes
 
-- Validation run 1: **pass**. One iteration was needed on FR-016/FR-037, which had drifted into
-  mechanism ("drafts.create"); they now state the behaviour (a draft in the thread, never a send).
-- Google, Gmail and Pub/Sub are named because they are the feature's domain, not a stack choice; the
-  requirements do not name a language, framework or module.
-- Two product decisions are recorded in `research.md` as D1 (distribution shape: own OAuth client vs
-  private listing vs public listing) and D3 (default ingestion policy: notify-only). Both are
-  operational/product choices with a cost, not technical gaps, so they are Assumptions and Clarifications
-  rather than markers.
+- Validation run 1 (2026-12-12): **pass**, no iteration needed. The spec was rewritten from issue
+  `vizier-lab/vizier#231`; the previous 073/081 draft (a Gmail side panel) was removed rather than
+  edited, because its premise — an Apps Script card inside Gmail — contradicts the issue.
+- Google, Gmail and Pub/Sub are named because they are the feature's domain, not a stack choice.
+  The requirements avoid naming a crate, a module, a table or a function.
+- No `[NEEDS CLARIFICATION]` markers: the issue's four open questions are answered in
+  `## Clarifications` with the most conservative option and marked provisional (D1–D4), so planning
+  can proceed and the owner can overturn one without rewriting the spec.
+- Deliberate scope boundary: the issue's fourth phase (sends, modifies, writes, the other Google
+  triggers) is in `## Out of Scope` with the reason, so no requirement silently promises it.
 - `[NEEDS CLARIFICATION]` count: 0.
