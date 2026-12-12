@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate } from 'react-router'
 import { maySelfManage, usePermissions } from '../lib/access'
 import { draftProblems, hasAnswers, newDraft, type AgentDraft } from '../lib/agentDraft'
-import { AgentSettings, SECTIONS, sectionOf } from '../screens/agents/settings/AgentSettings'
-import { useAddonKinds, useCreate } from '../screens/agents/NewAgent'
+import { AgentSettings, foldOf, sectionOf } from '../screens/agents/settings/AgentSettings'
+import { useAddonKinds, useCreate, withNewAgent } from '../screens/agents/NewAgent'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 
@@ -26,7 +26,7 @@ export default function AgentNew() {
     const [draft, setDraft] = useState<AgentDraft>(() => handed ?? newDraft('custom'))
     const [tried, setTried] = useState(false)
     const [refused, setRefused] = useState<string>()
-    const [advancedOpen, setAdvancedOpen] = useState(false)
+    const [reveal, setReveal] = useState<{ fold: string; at: number }>()
     const leaving = useRef(false)
 
     const problems = useMemo(() => customProblems(draft, kinds), [draft, kinds])
@@ -52,7 +52,8 @@ export default function AgentNew() {
         if (first) {
             setTried(true)
             const section = sectionOf(first)
-            if (section === SECTIONS.advanced) setAdvancedOpen(true)
+            const fold = foldOf(first)
+            if (fold) setReveal({ fold, at: Date.now() })
             requestAnimationFrame(() => {
                 const el = document.getElementById(section)
                 el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -68,11 +69,10 @@ export default function AgentNew() {
     return (
         <PageFrame
             title="New agent"
-            meta="Custom: every setting"
             width="narrow"
             actions={
-                <Button variant="primary" icon="plus" onClick={submit}>
-                    Create agent
+                <Button variant="ghost" onClick={() => navigate(`${withNewAgent('/')}&step=who`)}>
+                    Use Guided instead
                 </Button>
             }
         >
@@ -89,10 +89,9 @@ export default function AgentNew() {
                 maySelfManage={maySelfManage(permissions)}
                 kinds={kinds}
                 permissions={permissions}
-                advancedOpen={advancedOpen}
-                onAdvancedOpen={setAdvancedOpen}
+                reveal={reveal}
             />
-            <div className="flex justify-end gap-8 border-t border-border pt-16">
+            <div className="sticky bottom-0 z-10 flex justify-end gap-8 border-t border-border bg-ground py-12">
                 <Button variant="ghost" onClick={() => navigate(-1)}>
                     Cancel
                 </Button>

@@ -371,7 +371,7 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
  * True when the dream cycle has a model of its own. The form defaults it to the language model, and
  * that pair is sent as "none" so it keeps following the language model instead of freezing on it.
  */
-function ownDreamModel(f: AgentForm): boolean {
+export function ownDreamModel(f: AgentForm): boolean {
     return f.dreamProvider !== f.provider || f.dreamModel !== f.model
 }
 

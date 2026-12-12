@@ -8,7 +8,7 @@ import { getGrants, setGrant } from '../api/endpoints/integrations'
 import { canEditAgent, maySelfManage, usePermissions } from '../lib/access'
 import { NO_SELF_MANAGE, type AgentDraft, type SelfManage } from '../lib/agentDraft'
 import { configChanged, faceChanged, fromDetail, problems, toInput } from '../lib/agentForm'
-import { AgentSettings, SECTIONS, sectionForTab, sectionOf } from '../screens/agents/settings/AgentSettings'
+import { AgentSettings, foldOf, sectionForTab, sectionOf } from '../screens/agents/settings/AgentSettings'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useAgents } from '../stores/agents'
@@ -35,7 +35,7 @@ export default function AgentConfig() {
     const [saveError, setSaveError] = useState<string>()
     const [saving, setSaving] = useState(false)
     const [deleting, setDeleting] = useState(false)
-    const [advancedOpen, setAdvancedOpen] = useState(false)
+    const [reveal, setReveal] = useState<{ fold: string; at: number }>()
     const leaving = useRef(false)
 
     const load = useCallback(() => {
@@ -66,7 +66,7 @@ export default function AgentConfig() {
     const target = sectionForTab(params.get('tab'))
     useEffect(() => {
         if (!target || !draft) return
-        if (target === SECTIONS.advanced) setAdvancedOpen(true)
+        if (target === 'advanced') setReveal({ fold: 'advanced', at: Date.now() })
         requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ block: 'start' }))
     }, [target, !!draft]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -84,9 +84,9 @@ export default function AgentConfig() {
         if (!draft || !saved || !detail) return
         const first = Object.keys(errors)[0]
         if (first) {
-            const section = sectionOf(first)
-            if (section === SECTIONS.advanced) setAdvancedOpen(true)
-            document.getElementById(section)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+            const fold = foldOf(first)
+            if (fold) setReveal({ fold, at: Date.now() })
+            requestAnimationFrame(() => document.getElementById(sectionOf(first))?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
             return
         }
         setSaving(true)
@@ -137,15 +137,12 @@ export default function AgentConfig() {
                 canChangeFace={!detail.access || canEditAgent(detail)}
                 maySelfManage={maySelf}
                 selfManageReadOnly={!maySelf}
-                advancedOpen={advancedOpen}
-                onAdvancedOpen={setAdvancedOpen}
+                reveal={reveal}
                 sharing={<Sharing agentId={agentId} />}
                 remove={
-                    <div>
-                        <Button variant="destructive" icon="trash" onClick={() => setDeleting(true)}>
-                            Delete agent
-                        </Button>
-                    </div>
+                    <button type="button" className="rounded-xs type-ui-medium text-failed-text hover:underline hover:underline-offset-2" onClick={() => setDeleting(true)}>
+                        Delete {form.name}
+                    </button>
                 }
             />
 

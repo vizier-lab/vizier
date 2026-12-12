@@ -27,7 +27,7 @@ export const CATALOGUE_ID: Record<string, string> = {
 }
 
 /** What a setting value that runs on this machine is called in the list. */
-const LOCAL_NAMES: Record<string, string> = {
+export const LOCAL_NAMES: Record<string, string> = {
     kokoro: 'Kokoro',
     whisper: 'Whisper',
     local: 'Built-in',
