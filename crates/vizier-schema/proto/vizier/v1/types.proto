@@ -813,6 +813,16 @@ message FixKind {
   }
 }
 
+// Which kind of build this is.
+message Flavour {
+  enum Enum {
+    FLAVOUR_UNSPECIFIED = 0;
+    full = 1;
+    default = 2;
+    custom = 3;
+  }
+}
+
 // Who drove an app that has no driver now.
 message FormerDriver {
   // The agent was deleted; otherwise the owner may no longer use it.

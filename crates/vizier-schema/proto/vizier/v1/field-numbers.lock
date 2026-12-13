@@ -743,6 +743,9 @@ Fix.kind 2
 FixKind.Enum.integrations 1
 FixKind.Enum.secrets 2
 FixKind.Enum.model 3
+Flavour.Enum.full 1
+Flavour.Enum.default 2
+Flavour.Enum.custom 3
 FormerDriver.deleted 1
 FormerDriver.name 2
 Gap.fix 1
@@ -883,6 +886,9 @@ GetAppResponseData.manifest 19
 GetAppResponseData.report 20
 GetCapabilitiesResponse.data 1
 GetCapabilitiesResponseData.apps 1
+GetCapabilitiesResponseData.features 2
+GetCapabilitiesResponseData.flavour 3
+GetCapabilitiesResponseData.version 4
 GetCatalogueLogoRequest.file 1
 GetCatalogueLogoRequest.range 2
 GetCatalogueModelRequest.id 1

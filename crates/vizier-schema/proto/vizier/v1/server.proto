@@ -18,14 +18,20 @@ message GetCapabilitiesRequest {
 }
 
 message GetCapabilitiesResponse {
-  // What this host offers beyond the usual.
+  // What this host offers beyond the usual, and what its build was compiled with.
   GetCapabilitiesResponseData data = 1;
 }
 
-// What this host offers beyond the usual.
+// What this host offers beyond the usual, and what its build was compiled with.
 message GetCapabilitiesResponseData {
   // Agent apps: the desktop app and its web access only.
   bool apps = 1;
+  // The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
+  // (`channel/discord`, `addon/docker`, `role/worker`).
+  repeated string features = 2;
+  Flavour.Enum flavour = 3;
+  // The server's version.
+  string version = 4;
 }
 
 message GetSetupStateRequest {
