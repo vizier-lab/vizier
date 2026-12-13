@@ -18,6 +18,10 @@ mod gateway_grpc;
 mod gateway_http;
 mod worker;
 
+pub mod gates;
+pub mod lease;
+pub mod nodes;
+
 pub mod testing;
 
 pub use channels::Channels;
@@ -25,6 +29,10 @@ pub use control::Control;
 pub use gateway_grpc::GatewayGrpc;
 pub use gateway_http::GatewayHttp;
 pub use worker::Worker;
+
+pub use gates::{LEADER_LEASE, LeaderGate};
+pub use lease::{LeaseKeeper, LeaseState};
+pub use nodes::{Heartbeat, NodeEvent, NodeLoad, NodeRecord, NodeRegistry};
 
 /// The sub-issue that wires `role` into `vizier run`, while it is still a skeleton.
 ///
