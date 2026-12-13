@@ -19,7 +19,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use vizier_core::config::VizierConfig;
 use vizier_core::dependencies::VizierDependencies;
-use vizier_core::runtime::{ControlClaim, ControlClaimer, Gate, RuntimeOptions, VizierRuntime};
+use vizier_core::runtime::{ControlClaim, ControlClaimer, Gate, VizierRuntime};
 use vizier_core::schema::{AgentCommand, AgentCommandResult, AgentConfig, AgentSummary};
 use vizier_core::server_role::{ServerRole, ServerRoleSet};
 use vizier_core::storage::agent::AgentStorage;
@@ -29,7 +29,8 @@ use vizier_schema::{Bus, Capabilities, FencingToken, Subject};
 
 use crate::gates::LEADER_LEASE;
 use crate::lease::{LeaseKeeper, LeaseState};
-use crate::nodes::{Heartbeat, NodeEvent, NodeRecord, NodeRegistry};
+use crate::node::Node;
+use crate::nodes::{NodeEvent, NodeRegistry};
 use crate::options::NodeOptions;
 use crate::placement::{self, PlacementRecord, is_worker, placement_key};
 
@@ -45,15 +46,7 @@ const FORWARD_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// One control node: the leader, or a standby waiting for the lease.
 pub struct Control {
-    node_id: String,
-    bus: Bus,
-    runtime: VizierRuntime,
-    gate: Arc<ClaimedLeader>,
-    /// Sent on shutdown; dropping the node drops it too, which ends the background task the
-    /// same way.
-    stop: watch::Sender<bool>,
-    leader: Option<JoinHandle<()>>,
-    heartbeat: Option<Heartbeat>,
+    node: Node,
 }
 
 impl Control {
@@ -62,14 +55,61 @@ impl Control {
         Self::start_with(bus, config, node_id, NodeOptions::default()).await
     }
 
-    /// [`Self::start`] with the options spelled out. Must be called inside a tokio runtime.
+    /// [`Self::start`] with the options a test or a host chooses.
     pub async fn start_with(
         bus: Bus,
         config: VizierConfig,
         node_id: impl Into<String>,
         options: NodeOptions,
     ) -> vizier_core::Result<Self> {
-        let node_id = node_id.into();
+        let node = Node::start(bus, config, node_id, ServerRoleSet::only(ServerRole::Control), options).await?;
+        Ok(Self { node })
+    }
+
+    /// What this role needs from the bus; startup refuses a backend that lacks any of it
+    /// (`Bus::require`).
+    pub fn needs() -> Capabilities {
+        Capabilities { messaging: true, leases: true, shared_state: true }
+    }
+
+    pub fn bus(&self) -> &Bus {
+        self.node.bus()
+    }
+
+    pub fn node_id(&self) -> &str {
+        self.node.node_id()
+    }
+
+    /// The engine this node runs.
+    pub fn runtime(&self) -> &VizierRuntime {
+        self.node.runtime()
+    }
+
+    /// Whether this node leads now: it holds the lease and has claimed control under it.
+    pub fn is_leader(&self) -> bool {
+        self.node.is_leader()
+    }
+
+    /// Stop leading and standing by, release the lease so a standby takes over without waiting it
+    /// out, delete the heartbeat and stop the engine.
+    pub async fn shutdown(self) -> vizier_core::Result<()> {
+        self.node.shutdown().await
+    }
+}
+
+/// What a node running the control role adds to its engine: the leader lease and its gate,
+/// prepared before the engine starts and run once it has.
+pub(crate) struct ControlPieces {
+    bus: Bus,
+    pub(crate) gate: Arc<ClaimedLeader>,
+    claim: Arc<HostClaim>,
+    registry: Arc<NodeRegistry>,
+    settle_until: Instant,
+    every: Duration,
+}
+
+impl ControlPieces {
+    pub(crate) async fn prepare(bus: &Bus, config: &VizierConfig, options: &NodeOptions) -> vizier_core::Result<Self> {
         let leader_ttl = config
             .fleet
             .as_ref()
@@ -80,91 +120,45 @@ impl Control {
                 .await
                 .map_err(|e| vizier_core::error::VizierError(format!("cannot watch the node records: {e}")))?,
         );
-        let settle_until = Instant::now() + options.settle;
         let keeper = Arc::new(LeaseKeeper::start(bus.leases.clone(), LEADER_LEASE, leader_ttl));
-        let gate = Arc::new(ClaimedLeader { keeper: keeper.clone(), claimed: Arc::new(AtomicU64::new(0)) });
-        let claim = Arc::new(HostClaim::default());
-        let runtime = VizierRuntime::start(RuntimeOptions {
-            config,
-            roles: ServerRoleSet::only(ServerRole::Control),
-            gate: Some(gate.clone()),
-            bus: Some(bus.clone()),
-            control_claim: Some(claim.clone()),
-            node_id: Some(node_id.clone()),
-            database: options.database.clone(),
-            key_policy: options.key_policy,
-            ..Default::default()
-        })
-        .await?;
-        let record = NodeRecord::new(
-            node_id.clone(),
-            vec![ServerRole::Control.as_str().to_string()],
-            options.schema.clone(),
-            options.capabilities.clone(),
-            env!("CARGO_PKG_VERSION"),
-        );
-        let heartbeat = Heartbeat::start_with(bus.state.clone(), record, options.heartbeat_every, options.node_ttl);
-        let (stop, stop_rx) = watch::channel(false);
-        let leader = Leader {
+        Ok(Self {
             bus: bus.clone(),
-            deps: runtime.deps().clone(),
-            keeper,
-            claim,
-            claimed: gate.claimed.clone(),
+            gate: Arc::new(ClaimedLeader { keeper, claimed: Arc::new(AtomicU64::new(0)) }),
+            claim: Arc::new(HostClaim::default()),
             registry,
-            settle_until,
+            settle_until: Instant::now() + options.settle,
             every: options.placement_every,
+        })
+    }
+
+    pub(crate) fn gate(&self) -> Arc<dyn Gate> {
+        self.gate.clone()
+    }
+
+    pub(crate) fn claim(&self) -> Arc<dyn ControlClaim> {
+        self.claim.clone()
+    }
+
+    /// Lead whenever the lease is won, until `stop`.
+    pub(crate) fn spawn(self, deps: VizierDependencies, stop: watch::Receiver<bool>) -> JoinHandle<()> {
+        let leader = Leader {
+            bus: self.bus,
+            deps,
+            keeper: self.gate.keeper.clone(),
+            claim: self.claim,
+            claimed: self.gate.claimed.clone(),
+            registry: self.registry,
+            settle_until: self.settle_until,
+            every: self.every,
         };
-        let leader = tokio::spawn(leader.run(stop_rx));
-        Ok(Self { node_id, bus, runtime, gate, stop, leader: Some(leader), heartbeat: Some(heartbeat) })
-    }
-
-    /// What this role needs from the bus; startup refuses a backend that lacks any of it
-    /// (`Bus::require`).
-    pub fn needs() -> Capabilities {
-        Capabilities { messaging: true, leases: true, shared_state: true }
-    }
-
-    pub fn bus(&self) -> &Bus {
-        &self.bus
-    }
-
-    pub fn node_id(&self) -> &str {
-        &self.node_id
-    }
-
-    /// The engine this node runs.
-    pub fn runtime(&self) -> &VizierRuntime {
-        &self.runtime
-    }
-
-    /// Whether this node leads now: it holds the lease and has claimed control under it.
-    pub fn is_leader(&self) -> bool {
-        self.gate.may_run()
-    }
-
-    /// Stop leading and standing by, release the lease so a standby takes over without waiting it
-    /// out, delete the heartbeat and stop the engine.
-    pub async fn shutdown(mut self) -> vizier_core::Result<()> {
-        let _ = self.stop.send(true);
-        if let Some(leader) = self.leader.take() {
-            let _ = leader.await;
-        }
-        // The engine keeps the gate, and so the keeper, for as long as it lives: the lease is
-        // let go of here, explicitly, rather than when the last copy drops.
-        self.gate.keeper.halt().await;
-        if let Some(heartbeat) = self.heartbeat.take() {
-            heartbeat.stop().await;
-        }
-        self.runtime.shutdown().await
+        tokio::spawn(leader.run(stop))
     }
 }
 
-
 /// The runtime's gate on a control node: open while the lease is held **and** control has been
 /// claimed under that same lease, so the scheduler never runs ahead of the claim's recovery.
-struct ClaimedLeader {
-    keeper: Arc<LeaseKeeper>,
+pub(crate) struct ClaimedLeader {
+    pub(crate) keeper: Arc<LeaseKeeper>,
     /// The token control was last claimed under, `0` when not claimed.
     claimed: Arc<AtomicU64>,
 }

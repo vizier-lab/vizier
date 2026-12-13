@@ -383,16 +383,22 @@ mod tests {
     }
 
     #[test]
-    fn a_selected_role_is_refused_with_its_sub_issue() {
+    fn a_role_still_pending_is_refused_with_its_sub_issue() {
         let error = check_roles(
-            ServerRoleSet::only(ServerRole::Worker),
+            ServerRoleSet::only(ServerRole::Channels),
             ServerRoleSet::all(),
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("worker"), "{error}");
-        assert!(error.contains("issues/168"), "{error}");
+        assert!(error.contains("channels"), "{error}");
+        assert!(error.contains("issues/167"), "{error}");
         assert!(error.contains("--role all"), "{error}");
+    }
+
+    #[test]
+    fn a_real_role_is_accepted_alone() {
+        let roles = check_roles(ServerRoleSet::only(ServerRole::Worker), ServerRoleSet::all()).unwrap();
+        assert!(roles.contains(ServerRole::Worker));
     }
 
     #[test]

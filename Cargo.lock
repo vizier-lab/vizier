@@ -11363,6 +11363,7 @@ dependencies = [
  "tracing",
  "tracing-opentelemetry",
  "tracing-subscriber",
+ "uuid",
  "vizier-bus-nats",
  "vizier-core",
  "vizier-fleet",
@@ -11502,13 +11503,17 @@ version = "0.18.0-rc.1"
 dependencies = [
  "anyhow",
  "async-trait",
+ "futures",
+ "reqwest 0.13.5",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-tungstenite 0.30.0",
  "tracing",
  "uuid",
  "vizier-core",
+ "vizier-http",
  "vizier-schema",
 ]
 
@@ -11574,6 +11579,7 @@ dependencies = [
  "utoipa-axum",
  "utoipa-swagger-ui",
  "vizier-core",
+ "vizier-schema",
  "zip 9.1.3",
 ]
 

@@ -17,6 +17,7 @@ mod cluster;
 mod control;
 mod gateway_grpc;
 mod gateway_http;
+mod node;
 mod options;
 mod validate;
 mod worker;
@@ -39,6 +40,7 @@ pub use gateway_http::{GatewayHttp, GatewayNode};
 pub use validate::{
     ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
 };
+pub use node::Node;
 pub use options::NodeOptions;
 pub use worker::Worker;
 
@@ -51,14 +53,11 @@ pub use nodes::{Heartbeat, NodeEvent, NodeLoad, NodeRecord, NodeRegistry};
 /// `None` once the role is real. This is the one place that knows the order of the work, so
 /// the CLI's refusal message and the README cannot drift apart.
 pub fn pending(role: ServerRole) -> Option<&'static str> {
-    let issue = match role {
-        ServerRole::GatewayHttp => "https://github.com/vizier-lab/vizier/issues/169",
-        ServerRole::GatewayGrpc => "https://github.com/vizier-lab/vizier/issues/170",
-        ServerRole::Worker => "https://github.com/vizier-lab/vizier/issues/168",
-        ServerRole::Channels => "https://github.com/vizier-lab/vizier/issues/167",
-        ServerRole::Control => "https://github.com/vizier-lab/vizier/issues/166",
-    };
-    Some(issue)
+    match role {
+        ServerRole::GatewayHttp | ServerRole::Worker | ServerRole::Control => None,
+        ServerRole::GatewayGrpc => Some("https://github.com/vizier-lab/vizier/issues/170"),
+        ServerRole::Channels => Some("https://github.com/vizier-lab/vizier/issues/167"),
+    }
 }
 
 /// What `role` needs from the bus. `vizier run` checks it against the backend before serving, so
@@ -86,10 +85,10 @@ mod tests {
     }
 
     #[test]
-    fn every_role_names_the_issue_that_wires_it() {
-        for role in ServerRole::ALL {
-            let issue = pending(role).expect("a role without an owner");
+    fn a_role_still_pending_names_the_issue_that_wires_it() {
+        for issue in ServerRole::ALL.into_iter().filter_map(pending) {
             assert!(issue.starts_with("https://github.com/vizier-lab/vizier/issues/"), "{issue}");
         }
+        assert_eq!(pending(ServerRole::Worker), None);
     }
 }

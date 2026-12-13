@@ -21,8 +21,7 @@ use tokio::time::Instant;
 use vizier_core::agents::AgentHostHandle;
 use vizier_core::agents::placement::{PlacedAgent, Placement};
 use vizier_core::config::VizierConfig;
-use vizier_core::error::VizierError;
-use vizier_core::runtime::{RuntimeOptions, VizierRuntime};
+use vizier_core::runtime::VizierRuntime;
 use vizier_core::server_role::{ServerRole, ServerRoleSet};
 use vizier_core::storage::VizierStorage;
 use vizier_core::storage::agent::AgentStorage;
@@ -30,7 +29,8 @@ use vizier_core::storage::turn::{TurnState, TurnStorage};
 use vizier_schema::{Bus, Capabilities, FencingToken, Leases, StateEvent, StateWatch};
 
 use crate::lease::LeaseKeeper;
-use crate::nodes::{Heartbeat, NodeLoad, NodeRecord};
+use crate::node::Node;
+use crate::nodes::{Heartbeat, NodeLoad};
 use crate::options::NodeOptions;
 use crate::placement::{self, PLACEMENT_PREFIX, PlacementRecord, agent_lease, agent_of_key};
 
@@ -44,14 +44,7 @@ const TAKE_RETRY: Duration = Duration::from_secs(2);
 /// One worker node: an engine running only the agent host, and the task that makes it follow
 /// placement.
 pub struct Worker {
-    node_id: String,
-    bus: Bus,
-    runtime: VizierRuntime,
-    host: AgentHostHandle,
-    /// Sent on shutdown; dropping the node drops it too, which ends the background task the
-    /// same way.
-    stop: watch::Sender<bool>,
-    follower: Option<JoinHandle<Arc<Heartbeat>>>,
+    node: Node,
 }
 
 impl Worker {
@@ -60,60 +53,15 @@ impl Worker {
         Self::start_with(bus, config, node_id, NodeOptions::default()).await
     }
 
-    /// [`Self::start`] with the options spelled out. Must be called inside a tokio runtime.
+    /// [`Self::start`] with the options a test or a host chooses.
     pub async fn start_with(
         bus: Bus,
         config: VizierConfig,
         node_id: impl Into<String>,
         options: NodeOptions,
     ) -> vizier_core::Result<Self> {
-        let node_id = node_id.into();
-        let agent_ttl = config
-            .fleet
-            .as_ref()
-            .map_or(DEFAULT_AGENT_TTL, |fleet| *fleet.leases.agent_ttl);
-        let runtime = VizierRuntime::start(RuntimeOptions {
-            config,
-            roles: ServerRoleSet::only(ServerRole::Worker),
-            bus: Some(bus.clone()),
-            node_id: Some(node_id.clone()),
-            // Nothing is held at start: every agent arrives through placement and its lease.
-            placement: Some(Arc::new(Unplaced)),
-            database: options.database.clone(),
-            key_policy: options.key_policy,
-            ..Default::default()
-        })
-        .await?;
-        let host = runtime
-            .agent_host()
-            .ok_or_else(|| VizierError("the worker runtime has no agent host".into()))?;
-        let record = NodeRecord::new(
-            node_id.clone(),
-            vec![ServerRole::Worker.as_str().to_string()],
-            options.schema.clone(),
-            options.capabilities.clone(),
-            env!("CARGO_PKG_VERSION"),
-        );
-        let heartbeat = Arc::new(Heartbeat::start_with(
-            bus.state.clone(),
-            record,
-            options.heartbeat_every,
-            options.node_ttl,
-        ));
-        let (stop, stop_rx) = watch::channel(false);
-        let follower = Follower {
-            node: node_id.clone(),
-            host: host.clone(),
-            bus: bus.clone(),
-            storage: runtime.deps().storage.clone(),
-            ttl: agent_ttl,
-            heartbeat,
-            owners: HashMap::new(),
-            stopping: HashMap::new(),
-            epochs: HashMap::new(),
-        };
-        let follower = tokio::spawn(follower.run(stop_rx, options.heartbeat_every));
-        Ok(Self { node_id, bus, runtime, host, stop, follower: Some(follower) })
+        let node = Node::start(bus, config, node_id, ServerRoleSet::only(ServerRole::Worker), options).await?;
+        Ok(Self { node })
     }
 
     /// What this role needs from the bus; startup refuses a backend that lacks any of it
@@ -123,37 +71,65 @@ impl Worker {
     }
 
     pub fn bus(&self) -> &Bus {
-        &self.bus
+        self.node.bus()
     }
 
     pub fn node_id(&self) -> &str {
-        &self.node_id
+        self.node.node_id()
     }
 
     /// The engine this worker runs.
     pub fn runtime(&self) -> &VizierRuntime {
-        &self.runtime
+        self.node.runtime()
     }
 
     /// The agents this worker holds now, sorted.
     pub async fn held(&self) -> Vec<String> {
-        self.host.held().await.unwrap_or_default()
+        self.node.held().await
     }
 
     /// Stop gracefully: release every agent and its lease so the next owner takes over at once,
     /// delete the heartbeat so control sees this node leave, and stop the engine.
-    pub async fn shutdown(mut self) -> vizier_core::Result<()> {
-        let _ = self.stop.send(true);
-        if let Some(follower) = self.follower.take()
-            && let Ok(heartbeat) = follower.await
-            && let Ok(heartbeat) = Arc::try_unwrap(heartbeat)
-        {
-            heartbeat.stop().await;
-        }
-        self.runtime.shutdown().await
+    pub async fn shutdown(self) -> vizier_core::Result<()> {
+        self.node.shutdown().await
     }
 }
 
+/// How long an agent lease lasts on this node.
+pub(crate) fn agent_ttl(config: &VizierConfig) -> Duration {
+    config.fleet.as_ref().map_or(DEFAULT_AGENT_TTL, |fleet| *fleet.leases.agent_ttl)
+}
+
+/// A worker's placement at start: nothing.
+pub(crate) fn unplaced() -> Arc<dyn Placement> {
+    Arc::new(Unplaced)
+}
+
+/// Follow placement for `host` until `stop`; the task hands the heartbeat back when it ends.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn follow(
+    node: String,
+    host: AgentHostHandle,
+    bus: Bus,
+    storage: Arc<VizierStorage>,
+    ttl: Duration,
+    heartbeat: Arc<Heartbeat>,
+    stop: watch::Receiver<bool>,
+    every: Duration,
+) -> JoinHandle<Arc<Heartbeat>> {
+    let follower = Follower {
+        node,
+        host,
+        bus,
+        storage,
+        ttl,
+        heartbeat,
+        owners: HashMap::new(),
+        stopping: HashMap::new(),
+        epochs: HashMap::new(),
+    };
+    tokio::spawn(follower.run(stop, every))
+}
 
 /// A worker's placement at start: nothing. Agents arrive one by one, each under its lease.
 struct Unplaced;

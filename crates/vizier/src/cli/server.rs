@@ -14,6 +14,71 @@ use vizier_core::{
 };
 use vizier_http::health::HealthHandle;
 
+/// What this process runs: today's single node, or a cluster node with its roles' parts.
+#[allow(clippy::large_enum_variant)]
+enum Engine {
+    Single(VizierRuntime),
+    Node(vizier_fleet::Node),
+}
+
+impl Engine {
+    /// A single node keeps today's path. A subset of the roles, or any bus the config names,
+    /// makes this a cluster node: it shares the database and the bus with the others, so it
+    /// takes only the operator's encryption key.
+    async fn start(config: VizierConfig, roles: ServerRoleSet, bus: Option<vizier_schema::Bus>) -> Result<Self> {
+        if roles.is_all() && bus.is_none() {
+            let runtime = VizierRuntime::start(RuntimeOptions { config, roles, ..Default::default() }).await?;
+            return Ok(Self::Single(runtime));
+        }
+        let bus = bus.unwrap_or_else(|| vizier_schema::InProcess::new().bus());
+        let node_id = node_id(&config);
+        let options = vizier_fleet::NodeOptions {
+            capabilities: vizier_core::build::rows()
+                .into_iter()
+                .filter(|feature| feature.enabled)
+                .map(|feature| feature.name.to_string())
+                .collect(),
+            ..Default::default()
+        };
+        tracing::info!(node = %node_id, roles = %roles, "starting a cluster node");
+        let node = vizier_fleet::Node::start(bus, config, node_id, roles, options).await?;
+        Ok(Self::Node(node))
+    }
+
+    fn runtime(&self) -> &VizierRuntime {
+        match self {
+            Self::Single(runtime) => runtime,
+            Self::Node(node) => node.runtime(),
+        }
+    }
+
+    fn runtime_mut(&mut self) -> &mut VizierRuntime {
+        match self {
+            Self::Single(runtime) => runtime,
+            Self::Node(node) => node.runtime_mut(),
+        }
+    }
+
+    async fn shutdown(self) -> vizier_core::Result<()> {
+        match self {
+            Self::Single(runtime) => runtime.shutdown().await,
+            Self::Node(node) => node.shutdown().await,
+        }
+    }
+}
+
+/// `fleet.node_id`, else the host's name and a random suffix: a restarted node is a new node.
+fn node_id(config: &VizierConfig) -> String {
+    if let Some(id) = config.fleet.as_ref().and_then(|fleet| fleet.node_id.clone()) {
+        return id;
+    }
+    let host = std::env::var("HOSTNAME")
+        .or_else(|_| std::env::var("COMPUTERNAME"))
+        .unwrap_or_else(|_| "node".into());
+    let suffix = uuid::Uuid::new_v4().simple().to_string();
+    format!("{}-{}", host.to_lowercase(), &suffix[..6])
+}
+
 enum Stop {
     Graceful(&'static str),
     Failed { name: &'static str, outcome: String },
@@ -31,19 +96,13 @@ pub fn run_server(
 
     runtime.block_on(async move {
         let bus = super::bus::from_config(&config, roles).await?;
-        let mut engine = VizierRuntime::start(RuntimeOptions {
-            config: config.clone(),
-            roles,
-            bus,
-            ..Default::default()
-        })
-        .await?;
+        let mut engine = Engine::start(config.clone(), roles, bus).await?;
 
         // A backend that lacks something a selected role needs is refused here, by name, rather
         // than failing on first use.
         for role in ServerRole::ALL {
             if roles.contains(role) {
-                engine.transport().bus().require(&vizier_fleet::needs(role)).map_err(|e| {
+                engine.runtime().transport().bus().require(&vizier_fleet::needs(role)).map_err(|e| {
                     anyhow::anyhow!("the bus cannot serve the {} role: {e}", role.as_str())
                 })?;
             }
@@ -58,7 +117,7 @@ pub fn run_server(
                 let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
                 http_shutdown = Some(shutdown_tx);
                 let serve = vizier_http::serve_with_shutdown(
-                    &engine,
+                    engine.runtime(),
                     http_config,
                     health.clone(),
                     async move {
@@ -73,7 +132,7 @@ pub fn run_server(
             tracing::info!("the gateway-http role is not in this process: nothing is served");
         }
 
-        let commands = VizierCommandServer::new(engine.deps().clone(), roles)?;
+        let commands = VizierCommandServer::new(engine.runtime().deps().clone(), roles)?;
         servers.spawn("command server", async move { commands.run().await });
 
         tracing::info!(roles = %roles, "vizier is running!");
@@ -82,7 +141,7 @@ pub fn run_server(
         // reason, leaves vizier half-working. Exit instead, and let the workload manager start
         // it again whole (#51).
         let stop = tokio::select! {
-            exit = engine.wait() => match exit {
+            exit = engine.runtime_mut().wait() => match exit {
                 RuntimeExit::Requested => Stop::Graceful("shutdown command"),
                 RuntimeExit::SubsystemStopped { name, outcome } => Stop::Failed { name, outcome },
             },

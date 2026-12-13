@@ -36,6 +36,7 @@ gateway-grpc = ["dep:vizier-grpc", "role-gateway-grpc"]
 vizier-core = { workspace = true, features = ["full"] }
 vizier-fleet.workspace = true
 vizier-schema.workspace = true
+uuid.workspace = true
 vizier-http.workspace = true
 vizier-bus-nats = { workspace = true, optional = true }
 vizier-grpc = { workspace = true, optional = true }
