@@ -169,6 +169,7 @@ async fn desktop_dispatch_matches_the_network_router() {
                 }
                 None => legacy.clone(),
             };
+            let (named, legacy) = (portable_name(named), portable_name(legacy));
             let file = if !record && !out_dir.join(&named).exists() { out_dir.join(&legacy) } else { out_dir.join(&named) };
             let mut snapshot = json!({ "status": desk.0, "body": desk.1 });
             strip_ids(&mut snapshot, &people);
@@ -217,6 +218,16 @@ async fn desktop_dispatch_matches_the_network_router() {
     }
     let new: Vec<_> = pending.difference(&allowed).collect();
     assert!(new.is_empty(), "routes without a conformance vector (add one in tests/conformance/groups/): {new:?}");
+}
+
+/// Windows refuses some characters a vector's path carries (`?` of a query string); elsewhere the
+/// name is kept as recorded so existing baselines still match.
+fn portable_name(name: String) -> String {
+    if cfg!(windows) {
+        name.chars().map(|c| if matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*') { '_' } else { c }).collect()
+    } else {
+        name
+    }
 }
 
 /// User ids are generated per run; replace them so two runs compare.
