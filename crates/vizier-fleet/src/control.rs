@@ -125,7 +125,7 @@ impl ControlPieces {
         let keeper = Arc::new(LeaseKeeper::start(bus.leases.clone(), LEADER_LEASE, leader_ttl));
         Ok(Self {
             bus: bus.clone(),
-            gate: Arc::new(ClaimedLeader { keeper, claimed: Arc::new(AtomicU64::new(0)) }),
+            gate: Arc::new(ClaimedLeader { keeper, claimed: Arc::new(Claimed::default()) }),
             claim: Arc::new(HostClaim::default()),
             registry,
             settle_until: Instant::now() + options.settle,
@@ -162,14 +162,42 @@ impl ControlPieces {
 /// claimed under that same lease, so the scheduler never runs ahead of the claim's recovery.
 pub(crate) struct ClaimedLeader {
     pub(crate) keeper: Arc<LeaseKeeper>,
-    /// The token control was last claimed under, `0` when not claimed.
-    claimed: Arc<AtomicU64>,
+    claimed: Arc<Claimed>,
+}
+
+/// The token control was last claimed under (`0` when not claimed), and a tick on every
+/// change, so the scheduler runs the moment this node starts leading.
+pub(crate) struct Claimed {
+    token: AtomicU64,
+    changes: watch::Sender<u64>,
+}
+
+impl Default for Claimed {
+    fn default() -> Self {
+        Self { token: AtomicU64::new(0), changes: watch::channel(0).0 }
+    }
+}
+
+impl Claimed {
+    fn set(&self, token: u64) {
+        if self.token.swap(token, Ordering::AcqRel) != token {
+            self.changes.send_modify(|n| *n = n.wrapping_add(1));
+        }
+    }
+
+    fn get(&self) -> u64 {
+        self.token.load(Ordering::Acquire)
+    }
 }
 
 impl Gate for ClaimedLeader {
     fn may_run(&self) -> bool {
-        let claimed = self.claimed.load(Ordering::Acquire);
+        let claimed = self.claimed.get();
         claimed != 0 && self.keeper.held() == Some(FencingToken(claimed))
+    }
+
+    fn changes(&self) -> Option<watch::Receiver<u64>> {
+        Some(self.claimed.changes.subscribe())
     }
 }
 
@@ -190,7 +218,7 @@ struct Leader {
     deps: VizierDependencies,
     keeper: Arc<LeaseKeeper>,
     claim: Arc<HostClaim>,
-    claimed: Arc<AtomicU64>,
+    claimed: Arc<Claimed>,
     registry: Arc<NodeRegistry>,
     settle_until: Instant,
     every: Duration,
@@ -214,7 +242,7 @@ impl Leader {
             };
             match self.claim.0.get() {
                 Some(claimer) => match claimer.claim(Some(token)).await {
-                    Ok(()) => self.claimed.store(token.0, Ordering::Release),
+                    Ok(()) => self.claimed.set(token.0),
                     Err(error) => {
                         // A newer leader already claimed: this lease is about to be lost.
                         tracing::warn!(token = token.0, "won the leader lease but could not claim control: {error}");
@@ -230,7 +258,7 @@ impl Leader {
                 tracing::warn!("cannot record this node as the leader: {error}");
             }
             let stopped = self.lead(token, &mut state, &mut stop).await;
-            self.claimed.store(0, Ordering::Release);
+            self.claimed.set(0);
             if stopped {
                 return;
             }

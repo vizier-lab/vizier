@@ -105,9 +105,22 @@ impl VizierScheduler {
         let mut interval = tokio::time::interval(Duration::from_mins(1));
         // Startup already purged, so the first daily purge is a day from now.
         let mut last_purge = crate::time::now();
+        // A node that starts leading ticks at once rather than up to a minute later, so a task
+        // due during a failover is not held back by the old leader's schedule.
+        let mut gate_changes = self.gate.changes();
 
         loop {
             tokio::select! {
+                Some(()) = async {
+                    match gate_changes.as_mut() {
+                        Some(changes) => changes.changed().await.ok(),
+                        None => std::future::pending().await,
+                    }
+                } => {
+                    if self.gate.may_run() {
+                        interval.reset_immediately();
+                    }
+                }
                 _ = interval.tick() => {
                     // A closed gate is "not now", never "stop": a standby waits for the lease
                     // and takes over on a later tick (#159), so the subsystem keeps running.

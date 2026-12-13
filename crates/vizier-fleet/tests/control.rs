@@ -234,3 +234,55 @@ async fn the_cluster_view_names_the_nodes_the_leader_and_an_unplaceable_agent() 
     assert_eq!(alpha.unplaceable.as_deref(), Some(NO_WORKER));
     control.shutdown().await.expect("shutdown");
 }
+
+#[tokio::test]
+async fn a_one_shot_task_due_across_failovers_runs_exactly_once() {
+    use vizier_core::schema::{Requester, Task, TaskSchedule};
+    use vizier_core::storage::task::TaskStorage;
+    use vizier_core::storage::task_run::TaskRunStorage;
+
+    let backend = vizier_schema::InProcess::new();
+    let harness = Harness::with_bus(backend.bus()).await.expect("harness");
+    store_agent(&harness, "alpha").await;
+    let now = vizier_core::time::now();
+    harness
+        .storage
+        .save_task(Task {
+            slug: "once".into(),
+            requester: Requester::Agent("alpha".into()),
+            agent_id: "alpha".into(),
+            title: "Once".into(),
+            instruction: "run once".into(),
+            is_active: true,
+            schedule: TaskSchedule::OneTimeTask(now),
+            last_executed_at: None,
+            timestamp: now,
+        })
+        .await
+        .expect("task saved");
+    let runs = || async {
+        harness.storage.list_task_runs("alpha".into(), "once".into(), None, None, 10).await.expect("runs").len()
+    };
+
+    // The first leader fires the due task as soon as it leads.
+    let leases_a = cluster::FailingRenews::new(backend.clone());
+    let a = control_with_leases(&harness, &backend, leases_a.clone(), "c1").await;
+    eventually("c1 to lead", || leads(&a)).await;
+    eventually("the task to run", || async { (runs().await == 1).then_some(()) }).await;
+
+    // Three failovers, each new leader ticking at once: none of them runs it again.
+    let b = harness.start_control("c2").await.expect("c2");
+    leases_a.fail(true);
+    eventually("c2 to lead", || leads(&b)).await;
+    let c = harness.start_control("c3").await.expect("c3");
+    b.shutdown().await.expect("c2 leaves");
+    eventually("c3 to lead", || leads(&c)).await;
+    let d = harness.start_control("c4").await.expect("c4");
+    c.shutdown().await.expect("c3 leaves");
+    eventually("c4 to lead", || leads(&d)).await;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(runs().await, 1, "a one-shot task runs once, whoever leads");
+
+    a.shutdown().await.expect("shutdown");
+    d.shutdown().await.expect("shutdown");
+}
