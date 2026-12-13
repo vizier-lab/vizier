@@ -222,23 +222,23 @@ description: "Task list for Fleet cluster roles"
 
 ### Tests for User Story 6
 
-- [ ] T089 [P] [US6] Test that every feature in `crates/vizier-core/Cargo.toml` and `crates/vizier/Cargo.toml` `[features]` has a registry row unless excluded (`full`, `utoipa`, `subapp`, `default`), reading the manifests through `CARGO_MANIFEST_DIR`, in `crates/vizier-core/src/build.rs`
-- [ ] T090 [P] [US6] HTTP tests: `GET /api/v1/utils/capabilities` without auth returns `apps`, `features`, `version`, `flavour`; creating an integration of a kind whose capability is missing returns 422 `capability_unavailable` with `data.flag`, in `crates/vizier-http/tests/capabilities.rs`
-- [ ] T091 [P] [US6] Vitest for the store and `useCapability` (missing `features` from an older server means "everything on") in `webui/app/stores/capabilities.test.ts`
+- [x] T089 [P] [US6] Test that every feature in `crates/vizier-core/Cargo.toml` and `crates/vizier/Cargo.toml` `[features]` has a registry row unless excluded (`full`, `utoipa`, `subapp`, `default`), reading the manifests through `CARGO_MANIFEST_DIR`, in `crates/vizier-core/src/build.rs`
+- [x] T090 [P] [US6] HTTP tests: `GET /api/v1/utils/capabilities` without auth returns `apps`, `features`, `version`, `flavour`; creating an integration of a kind whose capability is missing returns 422 `capability_unavailable` with `data.flag`, in `crates/vizier-http/tests/capabilities.rs`
+- [x] T091 [P] [US6] Vitest for the store and `useCapability` (missing `features` from an older server means "everything on") in `webui/app/stores/capabilities.test.ts`
 
 ### Implementation for User Story 6
 
-- [ ] T092 [US6] Create `crates/vizier-core/src/build.rs` with `BuildCapabilities`, the `FEATURES` table of `(flag, name, enabled)` built with `cfg!(feature = …)`, `flavour()`, and a way for the binary to add its own rows (`role-*`, `gateway-grpc`, `bus-nats`); export from `crates/vizier-core/src/lib.rs`
-- [ ] T093 [US6] Add `ServiceError::capability_unavailable(name, flag)` (an `Unprocessable` with `code: "capability_unavailable"` and `data {capability, flag}`) in `crates/vizier-core/src/service/error.rs`
-- [ ] T094 [US6] Declare required capabilities where they live: integration kinds declare theirs on the `IntegrationKind` trait (default none) in `crates/vizier-core/src/integrations/`; agent config fields through one table in `crates/vizier-core/src/service/agents.rs` (Docker shell → `addon/docker`; TTS/STT/voice → `provider/media`; document tools → `addon/documents`); media provider settings in `crates/vizier-core/src/service/providers.rs`
-- [ ] T095 [US6] Refuse in the service layer before create/update in `crates/vizier-core/src/service/integrations.rs`, `service/agents.rs`, `service/agent_patch.rs` and `service/providers.rs` using T093 and T094
-- [ ] T096 [US6] Extend `Capabilities` in `crates/vizier-http/src/api/v1/utils.rs` with `features`, `version`, `flavour` from `BuildCapabilities`, move the route to the public routes in `crates/vizier-http/src/lib.rs`, and update its utoipa docs; add a checklist entry to #82 only if any compatibility shim is kept
-- [ ] T097 [US6] Regenerate `webui/app/api/schema.d.ts` (`just openapi`) and update `webui/app/api/endpoints/utils.ts` types
-- [ ] T098 [US6] Extend `webui/app/stores/capabilities.ts` with `features`, `has(name)` and export `useCapability(name)`; loaded once at startup through the transport seam (already the case via `getCapabilities`); missing `features` means everything on
-- [ ] T099 [US6] Audit the WebUI for controls that need a capability and record the list (file, control, capability) at the end of this tasks.md under "Capability audit"; start from `webui/app/screens/agents/settings/Abilities.tsx`, `AgentSettings.tsx`, `webui/app/routes/integrations-addons.tsx`, `integrations-channels.tsx`, `agent-new.tsx`, provider and telemetry settings; confirm server-driven lists (integration kinds, tool categories, provider catalogue) need no change
+- [x] T092 [US6] Create `crates/vizier-core/src/build.rs` with `BuildCapabilities`, the `FEATURES` table of `(flag, name, enabled)` built with `cfg!(feature = …)`, `flavour()`, and a way for the binary to add its own rows (`role-*`, `gateway-grpc`, `bus-nats`); export from `crates/vizier-core/src/lib.rs`
+- [x] T093 [US6] Add `ServiceError::capability_unavailable(name, flag)` (an `Unprocessable` with `code: "capability_unavailable"` and `data {capability, flag}`) in `crates/vizier-core/src/service/error.rs`
+- [x] T094 [US6] Declare required capabilities where they live: integration kinds declare theirs on the `IntegrationKind` trait (default none) in `crates/vizier-core/src/integrations/`; agent config fields through one table in `crates/vizier-core/src/service/agents.rs` (Docker shell → `addon/docker`; TTS/STT/voice → `provider/media`; document tools → `addon/documents`); media provider settings in `crates/vizier-core/src/service/providers.rs`
+- [x] T095 [US6] Refuse in the service layer before create/update in `crates/vizier-core/src/service/integrations.rs`, `service/agents.rs`, `service/agent_patch.rs` and `service/providers.rs` using T093 and T094
+- [x] T096 [US6] Extend `Capabilities` in `crates/vizier-http/src/api/v1/utils.rs` with `features`, `version`, `flavour` from `BuildCapabilities`, move the route to the public routes in `crates/vizier-http/src/lib.rs`, and update its utoipa docs; add a checklist entry to #82 only if any compatibility shim is kept
+- [x] T097 [US6] Regenerate `webui/app/api/schema.d.ts` (`just openapi`) and update `webui/app/api/endpoints/utils.ts` types
+- [x] T098 [US6] Extend `webui/app/stores/capabilities.ts` with `features`, `has(name)` and export `useCapability(name)`; loaded once at startup through the transport seam (already the case via `getCapabilities`); missing `features` means everything on
+- [x] T099 [US6] Audit the WebUI for controls that need a capability and record the list (file, control, capability) at the end of this tasks.md under "Capability audit"; start from `webui/app/screens/agents/settings/Abilities.tsx`, `AgentSettings.tsx`, `webui/app/routes/integrations-addons.tsx`, `integrations-channels.tsx`, `agent-new.tsx`, provider and telemetry settings; confirm server-driven lists (integration kinds, tool categories, provider catalogue) need no change
 - [ ] T100 [US6] Hide each audited control with `useCapability` in its file from T099 (render nothing; no placeholder); if any hidden area leaves an empty region needing explanation, stop and get a mockup reviewed first (design-first rule)
-- [ ] T101 [P] [US6] Vitest per gated area asserting the control is absent without its capability and present with it, beside each changed screen's tests in `webui/app/`
-- [ ] T102 [P] [US6] Document capability names and the endpoint in `docs/src/configuration/build-flavours.md` and the API reference in `docs/src/`
+- [x] T101 [P] [US6] Vitest per gated area asserting the control is absent without its capability and present with it, beside each changed screen's tests in `webui/app/`
+- [x] T102 [P] [US6] Document capability names and the endpoint in `docs/src/configuration/build-flavours.md` and the API reference in `docs/src/`
 
 **Checkpoint**: quickstart §8 passes; `just web-check` green.
 
