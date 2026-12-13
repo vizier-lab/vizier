@@ -139,8 +139,9 @@ impl Harness {
         Ok(Control::start_with(self.bus.clone(), self.node_config(node_id)?, node_id, self.node_options()).await?)
     }
 
-    pub fn build_channels(&self) -> Channels {
-        Channels::new(self.bus.clone(), self.config.clone(), self.storage.clone(), self.blobs.clone())
+    /// A channels node on this harness's bus and database.
+    pub async fn start_channels(&self, node_id: &str) -> Result<Channels, Error> {
+        Ok(Channels::start_with(self.bus.clone(), self.node_config(node_id)?, node_id, self.node_options()).await?)
     }
 
     pub fn build_gateway_http(&self) -> GatewayHttp {

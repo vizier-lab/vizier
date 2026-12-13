@@ -44,7 +44,7 @@ pub use node::Node;
 pub use options::NodeOptions;
 pub use worker::Worker;
 
-pub use gates::{LEADER_LEASE, LeaderGate};
+pub use gates::{LEADER_LEASE, LeaderGate, ReaderGate, reader_lease};
 pub use lease::{LeaseKeeper, LeaseState};
 pub use nodes::{Heartbeat, NodeEvent, NodeLoad, NodeRecord, NodeRegistry};
 
@@ -54,9 +54,8 @@ pub use nodes::{Heartbeat, NodeEvent, NodeLoad, NodeRecord, NodeRegistry};
 /// the CLI's refusal message and the README cannot drift apart.
 pub fn pending(role: ServerRole) -> Option<&'static str> {
     match role {
-        ServerRole::GatewayHttp | ServerRole::Worker | ServerRole::Control => None,
+        ServerRole::GatewayHttp | ServerRole::Worker | ServerRole::Control | ServerRole::Channels => None,
         ServerRole::GatewayGrpc => Some("https://github.com/vizier-lab/vizier/issues/170"),
-        ServerRole::Channels => Some("https://github.com/vizier-lab/vizier/issues/167"),
     }
 }
 

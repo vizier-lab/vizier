@@ -14,15 +14,20 @@ use vizier_core::server_role::{ServerRole, ServerRoleSet};
 use vizier_schema::Bus;
 
 use crate::control::{ClaimedLeader, ControlPieces};
+use crate::gates::ReaderGate;
 use crate::nodes::{Heartbeat, NodeRecord};
 use crate::options::NodeOptions;
 use crate::worker;
+
+/// How long a reader lease lasts when the config names none.
+const DEFAULT_READER_TTL: std::time::Duration = std::time::Duration::from_secs(30);
 
 pub struct Node {
     node_id: String,
     bus: Bus,
     runtime: VizierRuntime,
     leader_gate: Option<Arc<ClaimedLeader>>,
+    reader_gate: Option<Arc<ReaderGate>>,
     host: Option<AgentHostHandle>,
     /// Sent on shutdown; dropping the node drops it too, which ends the background tasks the
     /// same way.
@@ -48,18 +53,27 @@ impl Node {
             false => None,
         };
         let is_worker = roles.contains(ServerRole::Worker);
+        let reader_gate = roles.contains(ServerRole::Channels).then(|| {
+            let ttl = config
+                .fleet
+                .as_ref()
+                .map_or(DEFAULT_READER_TTL, |fleet| *fleet.leases.reader_ttl);
+            Arc::new(ReaderGate::new(bus.leases.clone(), ttl))
+        });
         let agent_ttl = worker::agent_ttl(&config);
         let runtime = VizierRuntime::start(RuntimeOptions {
             config,
             roles,
             gate: control.as_ref().map(ControlPieces::gate),
             control_claim: control.as_ref().map(ControlPieces::claim),
+            reader_gate: reader_gate.clone().map(|gate| gate as Arc<dyn vizier_core::runtime::Gate>),
             bus: Some(bus.clone()),
             node_id: Some(node_id.clone()),
             // A worker holds nothing at start: every agent arrives through placement and its lease.
             placement: is_worker.then(worker::unplaced),
             database: options.database.clone(),
             key_policy: options.key_policy,
+            addons: options.kinds.clone(),
             ..Default::default()
         })
         .await?;
@@ -104,7 +118,7 @@ impl Node {
         } else {
             (None, None, Some(heartbeat))
         };
-        Ok(Self { node_id, bus, runtime, leader_gate, host, stop, leader, follower, heartbeat })
+        Ok(Self { node_id, bus, runtime, leader_gate, reader_gate, host, stop, leader, follower, heartbeat })
     }
 
     pub fn bus(&self) -> &Bus {
@@ -139,6 +153,12 @@ impl Node {
         }
     }
 
+    /// The integrations whose reader lease this node holds now, sorted; empty on a node without
+    /// the channels role.
+    pub fn reading(&self) -> Vec<String> {
+        self.reader_gate.as_ref().map(|gate| gate.held()).unwrap_or_default()
+    }
+
     /// Stop gracefully: let the leader lease go so a standby takes over at once, release every
     /// agent and its lease, delete the heartbeat so control sees this node leave, and stop the
     /// engine.
@@ -151,6 +171,11 @@ impl Node {
         // let go of here, explicitly, rather than when the last copy drops.
         if let Some(gate) = &self.leader_gate {
             gate.keeper.halt().await;
+        }
+        if let Some(gate) = &self.reader_gate {
+            // The readers stop first, so no bot is read by two nodes once its lease is free.
+            self.runtime.stop_channel_readers().await;
+            gate.release_all().await;
         }
         if let Some(follower) = self.follower.take()
             && let Ok(heartbeat) = follower.await

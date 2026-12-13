@@ -16,7 +16,7 @@ leases for a worker). `vizier run --role all` without a bus is today's single no
 | `gateway-http` | runs: REST, WebSocket and the WebUI, reaching agents over the bus | #169 |
 | `gateway-grpc` | refused by `vizier run` until its server lands | #170 |
 | `worker` | runs: holds the agents placed on it, each under its lease | #168 |
-| `channels` | refused by `vizier run` until reader leases land | #167 |
+| `channels` | runs: one reader per bot, each under its lease; reader health is shared | #167 |
 | `control` | runs: one leader, standbys, placement and the scheduler | #166 |
 
 ## Testing a role

@@ -239,15 +239,30 @@ impl ChannelConnections {
         Some(RunningReader { running, reader, stopping, task })
     }
 
-    /// Reconcile on every channel change until the process stops.
+    /// Reconcile on every channel change, and whenever the gate's answers change (a reader
+    /// lease won or lost), until the process stops.
     pub async fn watch(self: Arc<Self>) {
         let mut events = self.deps.transport.subscribe_integration_changes();
+        let mut gate = self.gate.changes();
         loop {
-            match events.recv().await {
-                Ok(event) if event.family == IntegrationFamily::Channel => self.reconcile().await,
-                Ok(_) => {}
-                Err(RecvError::Lagged(_)) => self.reconcile().await,
-                Err(RecvError::Closed) => return,
+            let gate_changed = async {
+                match gate.as_mut() {
+                    Some(changes) => changes.changed().await.is_ok(),
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                event = events.recv() => match event {
+                    Ok(event) if event.family == IntegrationFamily::Channel => self.reconcile().await,
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(_)) => self.reconcile().await,
+                    Err(RecvError::Closed) => return,
+                },
+                open = gate_changed => match open {
+                    true => self.reconcile().await,
+                    // The gate stopped reporting: carry on with channel changes alone.
+                    false => gate = None,
+                },
             }
         }
     }

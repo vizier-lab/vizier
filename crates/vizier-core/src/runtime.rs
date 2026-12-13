@@ -56,6 +56,13 @@ pub trait Gate: Send + Sync {
         let _ = key;
         self.may_run()
     }
+
+    /// Ticks whenever an answer may have changed on its own (a lease won or lost), so work that
+    /// asked can ask again at once rather than on its next event. `None` for a gate whose
+    /// answers never change by themselves.
+    fn changes(&self) -> Option<tokio::sync::watch::Receiver<u64>> {
+        None
+    }
 }
 
 /// A piece of work a [`Gate`] can open on its own.
@@ -149,6 +156,9 @@ pub struct RuntimeOptions {
     /// Asked by the scheduler and the channel readers before they work. `None` is
     /// [`AlwaysYes`]; anything else comes from the host (`vizier-fleet`).
     pub gate: Option<Arc<dyn Gate>>,
+    /// The channel readers' gate, when it is not [`Self::gate`]: a node that is both a control
+    /// standby and a channels node reads its bots whether or not it leads. `None` uses `gate`.
+    pub reader_gate: Option<Arc<dyn Gate>>,
     /// Whether this host offers agent apps. Only the desktop app sets
     /// it; the server never does. It is ignored without the `subapp` feature, and with it the
     /// storage backend must be SQLite.
@@ -191,6 +201,10 @@ impl std::fmt::Debug for RuntimeOptions {
             .field(
                 "gate",
                 &self.gate.as_ref().map_or("always-yes", |_| "from the host"),
+            )
+            .field(
+                "reader_gate",
+                &self.reader_gate.as_ref().map_or("the gate", |_| "from the host"),
             )
             .field("apps", &self.apps)
             .field("addons", &self.addons.iter().map(|kind| kind.id()).collect::<Vec<_>>())
@@ -287,6 +301,7 @@ impl VizierRuntime {
             config,
             roles,
             gate,
+            reader_gate,
             apps,
             addons,
             bus,
@@ -383,10 +398,25 @@ impl VizierRuntime {
         }
 
         if roles.contains(ServerRole::Channels) {
-            let running = Arc::new(ChannelReaders::new(deps.clone(), gate));
+            let reads = reader_gate.unwrap_or_else(|| gate.clone());
+            let running = Arc::new(ChannelReaders::new(deps.clone(), reads));
             let task = running.clone();
             subsystems.spawn("channel readers", async move { task.run().await });
             readers = Some(running);
+        }
+
+        // Reader health crosses nodes through shared state: published where the readers run,
+        // mirrored everywhere else. A process on a bus of its own has every reader at hand.
+        if shared_bus {
+            let deps = deps.clone();
+            if roles.contains(ServerRole::Channels) {
+                let node = node.clone();
+                subsystems.spawn("reader board", async move {
+                    crate::channels::shared_board::publish(deps, node).await
+                });
+            } else {
+                subsystems.spawn("reader board", async move { crate::channels::shared_board::mirror(deps).await });
+            }
         }
 
         // Client tool calls for the sockets this process holds, from turns on other nodes. One
@@ -489,6 +519,14 @@ impl VizierRuntime {
 
     /// Stops every subsystem the way a requested exit does: running turns are aborted and
     /// resume on the next start. Releases the workspace.
+    /// Stop every channel reader of this node now, ahead of [`Self::shutdown`]: a cluster node
+    /// does it before letting its reader leases go, so no bot is read twice.
+    pub async fn stop_channel_readers(&self) {
+        if let Some(readers) = &self.readers {
+            readers.shutdown().await;
+        }
+    }
+
     pub async fn shutdown(mut self) -> crate::Result<()> {
         self.subsystems.abort_all();
         if let Some(readers) = &self.readers {

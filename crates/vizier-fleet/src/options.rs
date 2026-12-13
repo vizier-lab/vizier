@@ -16,6 +16,8 @@ pub struct NodeOptions {
     /// Where the encryption key comes from. Nodes share a database but not a disk, so a real node
     /// takes only the operator's key; a test cluster in one process may hand out a key file.
     pub key_policy: KeyPolicy,
+    /// Integration kinds the host adds to the built-in ones, as `RuntimeOptions::addons`.
+    pub kinds: Vec<std::sync::Arc<dyn vizier_core::integrations::kind::IntegrationKind>>,
     /// The latest storage migration, as the startup validation found it, for the heartbeat.
     pub schema: String,
     /// The build capabilities, for the heartbeat.
@@ -38,6 +40,7 @@ impl Default for NodeOptions {
         Self {
             database: None,
             key_policy: KeyPolicy::External,
+            kinds: Vec::new(),
             schema: String::new(),
             capabilities: vec![],
             heartbeat_every: HEARTBEAT_EVERY,
@@ -53,6 +56,7 @@ impl std::fmt::Debug for NodeOptions {
         f.debug_struct("NodeOptions")
             .field("database", &self.database.as_ref().map_or("configured", |_| "from the host"))
             .field("key_policy", &self.key_policy)
+            .field("kinds", &self.kinds.iter().map(|kind| kind.id()).collect::<Vec<_>>())
             .field("schema", &self.schema)
             .field("capabilities", &self.capabilities)
             .field("heartbeat_every", &self.heartbeat_every)
