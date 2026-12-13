@@ -146,15 +146,15 @@ description: "Task list for Fleet cluster roles"
 
 ### Tests for User Story 3
 
-- [ ] T061 [P] [US3] Role test with a fake clock: control A leads; A's renewals fail; A stops the scheduler before the lease expires; B leads after expiry, in `crates/vizier-fleet/tests/control.rs`
+- [x] T061 [P] [US3] Role test with a fake clock: control A leads; A's renewals fail; A stops the scheduler before the lease expires; B leads after expiry, in `crates/vizier-fleet/tests/control.rs`
 - [ ] T062 [P] [US3] Exactly-once test: two control runtimes and a scripted worker; a one-shot task due during the failover produces exactly one `task_run` row and one request on `agent.{id}.req`; a cron task across three failovers runs once per tick, in `crates/vizier-fleet/tests/control.rs`
-- [ ] T063 [P] [US3] Fencing test: the old leader's late write to a running `task_run` is refused after the new leader claimed `Scope::Control`, in `crates/vizier-fleet/tests/control.rs`
+- [x] T063 [P] [US3] Fencing test: the old leader's late write to a running `task_run` is refused after the new leader claimed `Scope::Control`, in `crates/vizier-fleet/tests/control.rs`
 
 ### Implementation for User Story 3
 
-- [ ] T064 [US3] Implement the host `ControlClaim` (T017) in `crates/vizier-fleet/src/control.rs`: on acquiring `lease.leader`, claim `Scope::Control` with the lease token and node id, then `recovery::recover_control` (retrying with backoff as runtime.rs does); on loss, the `LeaderGate` closes and in-flight scheduler ticks stop
-- [ ] T065 [US3] Record `owner_node` = this node on the `running` `task_run` row (instead of `local`) through the fenced write in `crates/vizier-core/src/scheduler/mod.rs` and `crates/vizier-core/src/storage/` task-run methods; keep `storage/sqlite/fence_tests.rs` passing and add a row if a new fenced write appears
-- [ ] T066 [US3] Gate the remaining leader work on `LeaderGate`: retention purge, notification `project_replies`, catalogue refresh, and dream scheduling, checking each call site in `crates/vizier-core/src/scheduler/`, `crates/vizier-core/src/notifications/` and `crates/vizier-core/src/catalogue/` asks the gate; migrations: only the leader applies them (T079)
+- [x] T064 [US3] Implement the host `ControlClaim` (T017) in `crates/vizier-fleet/src/control.rs`: on acquiring `lease.leader`, claim `Scope::Control` with the lease token and node id, then `recovery::recover_control` (retrying with backoff as runtime.rs does); on loss, the `LeaderGate` closes and in-flight scheduler ticks stop
+- [x] T065 [US3] Record `owner_node` = this node on the `running` `task_run` row (instead of `local`) through the fenced write in `crates/vizier-core/src/scheduler/mod.rs` and `crates/vizier-core/src/storage/` task-run methods; keep `storage/sqlite/fence_tests.rs` passing and add a row if a new fenced write appears
+- [x] T066 [US3] Gate the remaining leader work on `LeaderGate`: retention purge, notification `project_replies`, catalogue refresh, and dream scheduling, checking each call site in `crates/vizier-core/src/scheduler/`, `crates/vizier-core/src/notifications/` and `crates/vizier-core/src/catalogue/` asks the gate; migrations: only the leader applies them (T079)
 - [ ] T067 [US3] Report unplaceable agents in health and `agent ps` from `placement.agent.*` records in `crates/vizier-fleet/src/placement.rs` and the health read path in `crates/vizier-core/src/runtime.rs`
 
 **Checkpoint**: quickstart §5 passes. US1–US3 together are the plan's PR 3/4 scope.
