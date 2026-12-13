@@ -170,15 +170,15 @@ description: "Task list for Fleet cluster roles"
 ### Tests for User Story 4
 
 - [ ] T068 [P] [US4] Fake Discord gateway/REST endpoint for tests in `crates/vizier-fleet/tests/support/fake_discord.rs`, and a way to point the Discord reader at it (a test-only base URL on the integration settings, checked under `#[cfg(test)]` or a hidden setting) in `crates/vizier-core/src/channels/discord/`
-- [ ] T069 [P] [US4] Role test: two channels runtimes with one integration: exactly one holds `lease.reader.{id}` and one connection exists; stopping the holder → exactly one connection again on the other within TTL, in `crates/vizier-fleet/tests/channels.rs`
+- [x] T069 [P] [US4] Role test: two channels runtimes with one integration: exactly one holds `lease.reader.{id}` and one connection exists; stopping the holder → exactly one connection again on the other within TTL, in `crates/vizier-fleet/tests/channels.rs`
 - [ ] T070 [P] [US4] Role test: a scripted worker's reply and a woken-turn frame published on `session.{id}.events` reach the fake chat through the reader that holds the lease; a `FatalChannelError` marks the reader failed and is not retried, in `crates/vizier-fleet/tests/channels.rs`
 
 ### Implementation for User Story 4
 
-- [ ] T071 [US4] Implement `ReaderGate` in `crates/vizier-fleet/src/gates.rs`: one `LeaseKeeper` per integration seen through `may_run_for(Reader(id))`, TTL from `fleet.leases.reader_ttl`; integrations of kinds this build lacks are never competed for
-- [ ] T072 [US4] Make `Channels` real in `crates/vizier-fleet/src/channels.rs`: start a `VizierRuntime` with only `Channels`, the network bus, `ReaderGate` and node id; remove its `pending` arm in `crates/vizier-fleet/src/lib.rs`
-- [ ] T073 [US4] Move reader state to shared state in a cluster: the holder writes `reader.{integration}` (data-model.md) with `put_ttl` 30 s every 10 s from `crates/vizier-core/src/channels/connections.rs`; health reads use it when a network bus is configured, `channel_board` otherwise (`crates/vizier-core/src/service/integrations.rs`, `crates/vizier-core/src/agents/supervisor.rs`)
-- [ ] T074 [US4] Only the lease holder syncs platform commands in `crates/vizier-core/src/channels/commands.rs` (it already runs inside the reader; confirm and add a test); document side-chat memory as per node in `docs/src/fleet/guide.md`
+- [x] T071 [US4] Implement `ReaderGate` in `crates/vizier-fleet/src/gates.rs`: one `LeaseKeeper` per integration seen through `may_run_for(Reader(id))`, TTL from `fleet.leases.reader_ttl`; integrations of kinds this build lacks are never competed for
+- [x] T072 [US4] Make `Channels` real in `crates/vizier-fleet/src/channels.rs`: start a `VizierRuntime` with only `Channels`, the network bus, `ReaderGate` and node id; remove its `pending` arm in `crates/vizier-fleet/src/lib.rs`
+- [x] T073 [US4] Move reader state to shared state in a cluster: the holder writes `reader.{integration}` (data-model.md) with `put_ttl` 30 s every 10 s from `crates/vizier-core/src/channels/connections.rs`; health reads use it when a network bus is configured, `channel_board` otherwise (`crates/vizier-core/src/service/integrations.rs`, `crates/vizier-core/src/agents/supervisor.rs`)
+- [x] T074 [US4] Only the lease holder syncs platform commands in `crates/vizier-core/src/channels/commands.rs` (it already runs inside the reader; confirm and add a test); document side-chat memory as per node in `docs/src/fleet/guide.md`
 - [ ] T075 [US4] Add `deploy/fleet/compose.fake-discord.yml` running the fake endpoint and wiring the channels node to it, for quickstart §6
 
 **Checkpoint**: quickstart §6 passes.
