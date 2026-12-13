@@ -44,7 +44,13 @@ impl Engine {
             refuse(&[problem]);
         }
         let schema = vizier_core::storage::sql::facts::applied_schema(&database)?.unwrap_or_default();
-        let mine = vizier_fleet::ClusterVersion::new(vizier_schema::FLEET_PROTOCOL, schema.clone(), capabilities.clone());
+        // The binary's own flags (roles, bus, gRPC server) say what this node runs, not what data
+        // it understands, so lean per-role builds join one cluster; the engine's must all match.
+        let engine_capabilities = capabilities
+            .iter()
+            .filter(|name| !vizier_core::build::HOST_FEATURES.iter().any(|host| host.name == name.as_str()))
+            .cloned();
+        let mine = vizier_fleet::ClusterVersion::new(vizier_schema::FLEET_PROTOCOL, schema.clone(), engine_capabilities);
         match vizier_fleet::check_or_create(bus.state.as_ref(), &mine).await {
             Ok(vizier_fleet::Joined::Ready) => {}
             // Opening the database brought it to this build's schema: the cluster record says so.

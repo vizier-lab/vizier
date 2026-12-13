@@ -70,70 +70,9 @@ capabilities too: `role/gateway-http`, `role/gateway-grpc`, `role/worker`, `role
 `role/control`, `bus/nats` and `gateway/grpc`. `role-all` is an umbrella and is not reported itself.
 
 They decide which roles a build *carries*. `vizier run --role <role>` refuses a role the binary does
-not have, naming the flag to rebuild with. They do not remove any code yet: the role crates land with
-[#166](https://github.com/vizier-lab/vizier/issues/166)–[#170](https://github.com/vizier-lab/vizier/issues/170),
-and until then **`--role all` is the only role that runs** — every other one is refused with the
-sub-issue that wires it in.
-
-## What a client reads
-
-`GET /api/v1/utils/capabilities` needs no sign-in: it holds nothing sensitive, and the sign-in page
-may read it. The desktop app answers the same through its API command, with the desktop build's
-features.
-
-```json
-{
-  "status": 200,
-  "message": null,
-  "data": {
-    "apps": false,
-    "features": ["addon/docker", "addon/documents", "addon/metavizier", "addon/searxng",
-                 "bus/nats", "channel/discord", "channel/telegram", "channel/whatsapp",
-                 "gateway/grpc", "provider/media", "role/channels", "role/control",
-                 "role/gateway-grpc", "role/gateway-http", "role/worker", "telemetry"],
-    "version": "0.18.0",
-    "flavour": "full"
-  }
-}
-```
-
-- `features`: the sorted capability names this build has.
-- `flavour`: `full` (every optional flag), `default` (exactly the shipped default build) or `custom`.
-- `apps`: whether this host runs agent apps.
-
-The WebUI hides what the build cannot do, rendering nothing in its place:
-
-| Capability | Hidden without it |
-|---|---|
-| `channel/discord`, `channel/telegram`, `channel/whatsapp` | The platform in a channel's **Add connection**, and the platform's row in **Connected accounts** (one that still holds an account stays, so it can be unlinked) |
-| `provider/media` | Kokoro and Whisper in **Listen and speak**, and **Listen and speak** in Guided creation (Guided's voice is local) |
-| `addon/documents`, `addon/searxng`, `addon/metavizier` | Their addons, which the server leaves out of `/integrations/kinds` |
-
-A server that sends no `features` (one from before them) counts as having everything.
-
-### Refusals
-
-The server refuses what the build cannot run, whatever the client shows, over REST, gRPC and the
-desktop app alike:
-
-- creating or changing an integration whose kind the build left out (Discord without
-  `channel-discord`, the Office addon without `addon-documents`, …);
-- saving an agent with a Docker shell without `addon-docker`, or with Kokoro or Whisper switched on
-  without `provider-media`. A setting the agent already had is not refused, so an agent moved to a
-  leaner build can still be edited.
-
-```json
-{
-  "status": 422,
-  "message": "this build has no addon/docker; rebuild with the addon-docker feature",
-  "code": "capability_unavailable",
-  "data": { "capability": "addon/docker", "flag": "addon-docker" }
-}
-```
-
-## What the default build includes
-
-All of the flags above (`full`).
+not have, naming the flag to rebuild with. `gateway-http`, `worker`, `channels` and `control` run as
+cluster nodes (see [Running a Cluster](../fleet/guide.md)); `gateway-grpc` is still refused, naming
+[#170](https://github.com/vizier-lab/vizier/issues/170).
 
 ## Building a lean binary
 
@@ -144,11 +83,23 @@ directly and pick flags:
 cargo build -p vizier-core --no-default-features --features channel-discord,addon-documents
 ```
 
-The binary's roles are flags of their own, and each one must build alone (CI checks every one):
+The binary's roles are flags of their own, and each one must build alone (CI checks every one).
+A node that runs one role needs only that role and the bus it talks over:
+
+| Node | Build |
+|---|---|
+| HTTP gateway | `--no-default-features --features role-gateway-http,bus-nats` |
+| Worker | `--no-default-features --features role-worker,bus-nats` |
+| Channels | `--no-default-features --features role-channels,bus-nats` |
+| Control | `--no-default-features --features role-control,bus-nats` |
 
 ```sh
-cargo build -p vizier --no-default-features --features role-worker
+cargo build -p vizier --release --no-default-features --features role-worker,bus-nats
 ```
+
+The nodes of one cluster may differ in these binary flags, but every node must carry the same
+engine flags (the table at the top): a worker without `addon-docker` could not run an agent that
+uses it, so a node whose engine flags differ from the cluster's is refused at start.
 
 Check one flag on its own the way CI does:
 

@@ -1,0 +1,144 @@
+# A whole vizier cluster on one machine, for trying it out: two HTTP gateways behind one port,
+# two workers, a channels node, two control nodes, a three-server NATS cluster, PostgreSQL and
+# MinIO. See docs/src/fleet/guide.md.
+#
+# Usage:
+#   cp .env.example .env    # and fill it in
+#   docker compose up -d
+#   docker compose exec gateway-1 vizier agent ps
+#
+# The WebUI is on http://localhost:9999 (gateway-1) and http://localhost:9998 (gateway-2).
+
+x-vizier: &vizier
+  # A release with cluster roles, or one built from this checkout: docker build -t vizier:dev ../..
+  image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
+  restart: unless-stopped
+  volumes:
+    - ./vizier.yaml:/etc/vizier/vizier.yaml:ro
+  environment: &vizier-env
+    VIZIER_CONFIG: /etc/vizier/vizier.yaml
+    VIZIER_DATA_DIR: /data
+    VIZIER_DATABASE_URL: postgres://vizier:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/vizier
+    VIZIER_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+    VIZIER_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    VIZIER_JWT_SECRET: ${VIZIER_JWT_SECRET:?set VIZIER_JWT_SECRET}
+    VIZIER_ENCRYPTION_KEY: ${VIZIER_ENCRYPTION_KEY:?set VIZIER_ENCRYPTION_KEY}
+    RUST_LOG: vizier=info
+  depends_on:
+    postgres: { condition: service_healthy }
+    minio-bucket: { condition: service_completed_successfully }
+    nats-1: { condition: service_healthy }
+    nats-2: { condition: service_healthy }
+    nats-3: { condition: service_healthy }
+
+x-nats: &nats
+  image: nats:2.11
+  restart: unless-stopped
+  command: ["-c", "/etc/nats/nats.conf"]
+  volumes:
+    - ./nats.conf:/etc/nats/nats.conf:ro
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz?js-enabled-only=true"]
+    interval: 5s
+    retries: 12
+
+services:
+  # Control first: the first node creates the cluster record and brings the schema up.
+  control-1:
+    <<: *vizier
+    hostname: control-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: control }
+  control-2:
+    <<: *vizier
+    hostname: control-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: control }
+
+  worker-1:
+    <<: *vizier
+    hostname: worker-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: worker }
+  worker-2:
+    <<: *vizier
+    hostname: worker-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: worker }
+
+  channels-1:
+    <<: *vizier
+    hostname: channels-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: channels }
+
+  gateway-1:
+    <<: *vizier
+    hostname: gateway-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: gateway-http }
+    ports: ["9999:9999"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/health/ready"]
+      interval: 5s
+      retries: 24
+  gateway-2:
+    <<: *vizier
+    hostname: gateway-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: gateway-http }
+    ports: ["9998:9999"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/health/ready"]
+      interval: 5s
+      retries: 24
+
+  nats-1:
+    <<: *nats
+    hostname: nats-1
+    environment: { NATS_NAME: nats-1 }
+  nats-2:
+    <<: *nats
+    hostname: nats-2
+    environment: { NATS_NAME: nats-2 }
+  nats-3:
+    <<: *nats
+    hostname: nats-3
+    environment: { NATS_NAME: nats-3 }
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vizier
+      POSTGRES_DB: vizier
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vizier"]
+      interval: 5s
+      retries: 12
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 12
+
+  # Creates the bucket once, then exits.
+  minio-bucket:
+    image: minio/mc:latest
+    depends_on:
+      minio: { condition: service_healthy }
+    entrypoint: >
+      sh -c "mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+             mc mb --ignore-existing local/vizier"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+
+volumes:
+  postgres-data:
+  minio-data:
