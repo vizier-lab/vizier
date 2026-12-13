@@ -4,6 +4,7 @@ mod reply;
 pub mod wire;
 
 use crate::time::Timestamp;
+use tracing::Instrument;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -508,9 +509,7 @@ impl VizierTransport {
     ) -> Result<crate::schema::MemoryOpResponse> {
         let envelope = Envelope::json(wire::KIND_MEMORY_OP, &op)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::agent_memop(agent_id), envelope, MEMORY_OP_TIMEOUT)
+            .ask(&Subject::agent_memop(agent_id), envelope, MEMORY_OP_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => {
@@ -639,14 +638,27 @@ impl VizierTransport {
         Ok(tx)
     }
 
+    /// A bus request carrying the current trace, timed for `vizier.bus.request.duration`.
+    async fn ask(
+        &self,
+        subject: &Subject,
+        envelope: Envelope,
+        timeout: std::time::Duration,
+    ) -> std::result::Result<Envelope, vizier_schema::BusError> {
+        let envelope = crate::telemetry::RequestTrace::current().stamp(envelope);
+        let started = std::time::Instant::now();
+        let reply = self.bus.messaging.request(subject, envelope, timeout).await;
+        let family = subject.as_str().split('.').next().unwrap_or_default();
+        crate::telemetry::metrics::bus_request(family, started.elapsed(), crate::telemetry::metrics::Outcome::of(&reply));
+        reply
+    }
+
     #[doc(hidden)]
     /// Ask this process a command (the command socket's) and wait for its answer.
     pub async fn send_command(&self, req: CommandRequest) -> Result<CommandResponse> {
         let envelope = Envelope::json(wire::KIND_COMMAND_REQUEST, &req)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&self.process_subject, envelope, PROCESS_COMMAND_TIMEOUT)
+            .ask(&self.process_subject, envelope, PROCESS_COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the command handler is not running"),
@@ -661,9 +673,7 @@ impl VizierTransport {
         let (request, awaiting) = wire::split_agent_command(cmd);
         let envelope = Envelope::json(wire::KIND_AGENT_COMMAND, &request)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::agents_cmd(), envelope, COMMAND_TIMEOUT)
+            .ask(&Subject::agents_cmd(), envelope, COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the agent manager is not running"),
@@ -693,9 +703,7 @@ impl VizierTransport {
         let (request, awaiting) = wire::split_agent_command(cmd);
         let envelope = Envelope::json(wire::KIND_AGENT_SCOPED_COMMAND, &request)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::agent_cmd(agent_id), envelope, timeout)
+            .ask(&Subject::agent_cmd(agent_id), envelope, timeout)
             .await?;
         match reply.decode::<wire::AgentCommandReply>()? {
             wire::AgentCommandReply::Dropped => awaiting.abandon(),
@@ -802,9 +810,7 @@ impl VizierTransport {
     async fn file_request(&self, request: wire::FileRequest) -> Result<wire::FileReply> {
         let envelope = Envelope::json(wire::KIND_FILE_COMMAND, &request)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::files_cmd(), envelope, FILE_COMMAND_TIMEOUT)
+            .ask(&Subject::files_cmd(), envelope, FILE_COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the file manager is not running"),
@@ -1051,14 +1057,21 @@ impl AgentCommands {
             let (command, answer) = wire::open_agent_command(request);
             let messaging = self.messaging.clone();
             let kind = self.reply_kind;
-            tokio::spawn(async move {
-                let reply = answer.into_reply().await.unwrap_or(wire::AgentCommandReply::Dropped);
-                if let Ok(out) = Envelope::json(kind, &reply)
-                    && let Err(e) = vizier_schema::reply(messaging.as_ref(), &envelope, out).await
-                {
-                    tracing::warn!("could not answer an agent command: {e}");
+            // The handling joins the sender's trace, so a command sent on one node and handled
+            // on another reads as one trace.
+            let span = tracing::info_span!("vizier.agent.command", vizier.bus.kind = kind);
+            crate::telemetry::RequestTrace::of(&envelope).adopt(&span);
+            tokio::spawn(
+                async move {
+                    let reply = answer.into_reply().await.unwrap_or(wire::AgentCommandReply::Dropped);
+                    if let Ok(out) = Envelope::json(kind, &reply)
+                        && let Err(e) = vizier_schema::reply(messaging.as_ref(), &envelope, out).await
+                    {
+                        tracing::warn!("could not answer an agent command: {e}");
+                    }
                 }
-            });
+                .instrument(span),
+            );
             return Some(command);
         }
     }

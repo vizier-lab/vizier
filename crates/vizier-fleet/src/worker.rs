@@ -28,6 +28,8 @@ use vizier_core::storage::agent::AgentStorage;
 use vizier_core::storage::turn::{TurnState, TurnStorage};
 use vizier_schema::{Bus, Capabilities, FencingToken, Leases, StateEvent, StateWatch};
 
+use tracing::Instrument;
+
 use crate::lease::LeaseKeeper;
 use crate::node::Node;
 use crate::nodes::{Heartbeat, NodeLoad};
@@ -128,7 +130,7 @@ pub(crate) fn follow(
         stopping: HashMap::new(),
         epochs: HashMap::new(),
     };
-    tokio::spawn(follower.run(stop, every))
+    tokio::spawn(follower.run(stop, every).in_current_span())
 }
 
 /// A worker's placement at start: nothing. Agents arrive one by one, each under its lease.
@@ -263,14 +265,14 @@ impl Follower {
         if here && !self.owners.contains_key(&agent) {
             let previous = self.stopping.remove(&agent);
             let (stop, stop_rx) = watch::channel(false);
-            let task = tokio::spawn(own(
+            let task = tokio::spawn(Instrument::in_current_span(own(
                 self.host.clone(),
                 self.bus.leases.clone(),
                 agent.clone(),
                 self.ttl,
                 previous,
                 stop_rx,
-            ));
+            )));
             self.owners.insert(agent, Owner { stop, task });
         } else if !here && let Some(owner) = self.owners.remove(&agent) {
             tracing::info!(agent_id = %agent, "placement moved the agent away; releasing it");
@@ -283,13 +285,16 @@ impl Follower {
     async fn report_load(&self) {
         let held = self.host.held().await.unwrap_or_default();
         let mut running_turns = 0u32;
+        let mut queued = 0u64;
         for agent in &held {
             if let Ok(turns) = self.storage.pending_turns(agent).await {
                 let running = turns.iter().filter(|turn| turn.state == TurnState::Running).count();
                 running_turns = running_turns.saturating_add(u32::try_from(running).unwrap_or(u32::MAX));
+                queued = queued.saturating_add((turns.len() - running) as u64);
             }
         }
         let held_agents = u32::try_from(held.len()).unwrap_or(u32::MAX);
+        vizier_core::telemetry::metrics::worker_load(&self.node, running_turns.into(), held_agents.into(), queued);
         self.heartbeat.set_load(NodeLoad { running_turns, held_agents });
     }
 }

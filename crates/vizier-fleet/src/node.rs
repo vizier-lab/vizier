@@ -82,7 +82,8 @@ impl Node {
             .into_iter()
             .filter(|role| roles.contains(*role))
             .map(|role| role.as_str().to_string())
-            .collect();
+            .collect::<Vec<_>>();
+        let role_list = names.join(",");
         let record = NodeRecord::new(
             node_id.clone(),
             names,
@@ -98,6 +99,10 @@ impl Node {
         ));
         let (stop, stop_rx) = watch::channel(false);
 
+        // Every task the node spawns below runs under this span, so its logs and spans carry
+        // the node and its roles.
+        let span = tracing::info_span!("vizier.node", vizier.node = %node_id, vizier.role = %role_list);
+        let _entered = span.enter();
         let leader_gate = control.as_ref().map(|pieces| pieces.gate.clone());
         let leader = control.map(|pieces| pieces.spawn(runtime.deps().clone(), node_id.clone(), stop_rx.clone()));
         let (host, follower, heartbeat) = if is_worker {

@@ -167,3 +167,26 @@ refused at start, with both versions named. To upgrade:
   agent moves starts with an empty memory.
 - **File commands** are answered by any node, so a file that exists only on one node's disk
   may not be found. Keep agent files in the workspace, which is stored.
+
+## Observing a cluster
+
+With the `telemetry` build flag and an OTLP endpoint (see
+[Observability](../configuration/observability.md)), a cluster reports through the same exporter
+as one node:
+
+- **Traces cross nodes.** A turn or command sent on a gateway carries its W3C trace headers over
+  the bus, so the work a worker or control node does for it lands in the same trace. Node spans
+  carry `vizier.node` and `vizier.role`, and lease spans carry `vizier.lease`.
+- **Metrics:**
+
+| Metric | Kind | Attributes |
+|---|---|---|
+| `vizier.bus.request.duration` | histogram, seconds | `vizier.bus.subject` (the subject's first token), `vizier.bus.outcome` (`ok`, `no_responders`, `timeout`, `error`) |
+| `vizier.lease.renewals` | counter | `vizier.lease` (`agent`, `reader`, `leader`) |
+| `vizier.lease.losses` | counter | `vizier.lease` |
+| `vizier.worker.load` | gauge | `vizier.node`, `vizier.load` (`running_turns`, `held_agents`) |
+| `vizier.agent.queue_depth` | gauge | `vizier.node`: turns waiting behind the agents that worker holds |
+| `vizier.placement.decisions` | counter | `vizier.placement` (`placed`, `unplaceable`) |
+
+Attributes never name an agent, a person or a message, so the metrics stay small and carry no
+content.

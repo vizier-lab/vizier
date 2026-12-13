@@ -27,6 +27,8 @@ use vizier_core::storage::user::UserStorage;
 use vizier_core::transport::AgentCommands;
 use vizier_schema::{Bus, Capabilities, FencingToken, Subject};
 
+use tracing::Instrument;
+
 use crate::gates::LEADER_LEASE;
 use crate::lease::{LeaseKeeper, LeaseState};
 use crate::node::Node;
@@ -152,7 +154,7 @@ impl ControlPieces {
             settle_until: self.settle_until,
             every: self.every,
         };
-        tokio::spawn(leader.run(stop))
+        tokio::spawn(leader.run(stop).in_current_span())
     }
 }
 
@@ -336,8 +338,14 @@ impl Leader {
             match self.bus.state.put(&placement_key(&agent), record.encode()).await {
                 Ok(_) => {
                     match &record.node {
-                        Some(node) => tracing::info!(agent_id = %agent, node, epoch = record.epoch, "placed"),
-                        None => tracing::warn!(agent_id = %agent, reason = ?record.unplaceable, "unplaceable"),
+                        Some(node) => {
+                            vizier_core::telemetry::metrics::placement("placed");
+                            tracing::info!(agent_id = %agent, node, epoch = record.epoch, "placed")
+                        }
+                        None => {
+                            vizier_core::telemetry::metrics::placement("unplaceable");
+                            tracing::warn!(agent_id = %agent, reason = ?record.unplaceable, "unplaceable")
+                        }
                     }
                     book.placements.insert(agent, record);
                 }

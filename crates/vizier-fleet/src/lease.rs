@@ -98,7 +98,8 @@ impl LeaseKeeper {
         let (state_tx, state) = watch::channel(LeaseState::Competing);
         let (stop, stop_rx) = watch::channel(false);
         let run = Run { leases, name: name.clone(), ttl, shared: shared.clone(), state: state_tx };
-        let task = tokio::spawn(run.run(stop_rx));
+        let span = tracing::info_span!("vizier.lease", vizier.lease = %name);
+        let task = tokio::spawn(tracing::Instrument::instrument(run.run(stop_rx), span));
         Self { name, ttl, shared, state, stop, task: Some(task) }
     }
 
@@ -239,6 +240,7 @@ impl Run {
         };
         match outcome {
             Some(Ok(renewed)) => {
+                vizier_core::telemetry::metrics::lease_renewed(&self.name);
                 // Measured from before the request: the backend may have stamped the renew any
                 // time after that.
                 self.shared.set_safe_until(started + self.safe_for());
@@ -265,6 +267,9 @@ impl Run {
     }
 
     fn lose(&self, state: LeaseState) {
+        if self.shared.token.load(Ordering::Acquire) != 0 {
+            vizier_core::telemetry::metrics::lease_lost(&self.name);
+        }
         self.shared.token.store(0, Ordering::Release);
         self.state.send_replace(state);
     }
