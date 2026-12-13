@@ -110,6 +110,9 @@ fn scrub(value: &mut Value) {
         "media_accounting_since",
         "hours",
         "date",
+        // A provider's reachability comes from a background probe: unknown on the first
+        // read, known on a later one.
+        "reachable",
     ];
     match value {
         Value::Object(map) => {

@@ -672,8 +672,12 @@ mod tests {
 
         assert!(b.remove(&SkillScope::Global, "triage").await.unwrap());
         assert!(cluster.blobs.list(&key("skills/global/triage").unwrap()).await.unwrap().is_empty());
-        eventually(|| SkillScopes::of(a.as_ref(), &agent()).find("triage").is_none()).await;
-        assert!(!a.dir(&SkillScope::Global).join("triage").exists(), "the cached folder is gone too");
+        // The mirror deletes the files before their folder, so wait for both.
+        let cached = a.dir(&SkillScope::Global).join("triage");
+        eventually(|| {
+            SkillScopes::of(a.as_ref(), &agent()).find("triage").is_none() && !cached.exists()
+        })
+        .await;
         assert!(!b.remove(&SkillScope::Global, "triage").await.unwrap(), "a second removal finds nothing");
     }
 
