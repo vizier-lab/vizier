@@ -24,7 +24,7 @@ description: "Task list for Fleet cluster roles"
 
 **Purpose**: new crates, flags and CI wiring that later phases build on.
 
-- [ ] T001 Run `just checkout 082-fleet-cluster-roles` so the branch exists in the `landing` and `dummyplug` submodules too (constitution: matching branches); first commit or stash the submodules' own pending changes with the user's agreement
+- [x] T001 Run `just checkout 082-fleet-cluster-roles` so the branch exists in the `landing` and `dummyplug` submodules too (constitution: matching branches); first commit or stash the submodules' own pending changes with the user's agreement
 - [ ] T002 Create crate `crates/vizier-bus-nats/` (`Cargo.toml` with `async-nats` using rustls, `vizier-schema`, `tokio`, `serde_json`; `src/lib.rs` empty module tree `connect`, `messaging`, `leases`, `state`; `README.md`) and add it to the root `Cargo.toml` workspace members and `[workspace.dependencies]` with `async-nats` pinned there
 - [ ] T003 [P] Create crate `crates/vizier-grpc/` (`Cargo.toml` with `tonic`, `prost`, `pbjson`, `pbjson-types`, `tonic-health`, `tonic-reflection`, `vizier-core`, `vizier-http`, `vizier-schema`; build-deps `protox`, `tonic-build`, `pbjson-build`; empty `build.rs` and `src/lib.rs`; `README.md`) and register it in the root `Cargo.toml`
 - [ ] T004 Add binary features in `crates/vizier/Cargo.toml`: `bus-nats = ["dep:vizier-bus-nats"]`, `gateway-grpc = ["dep:vizier-grpc", "role-gateway-grpc"]`; make both part of `default`; keep `role-all` unchanged
