@@ -68,12 +68,12 @@ description: "Task list for Fleet cluster roles"
 
 ### Fleet building blocks (used by every role)
 
-- [ ] T028 Implement `LeaseKeeper` in new `crates/vizier-fleet/src/lease.rs`: competes for one lease name, renews every `ttl/3`, exposes `held() -> Option<FencingToken>` backed by atomics and a `watch` channel of `Held(token)`/`Lost`; declares the lease lost on `LeaseLost` or when `ttl − ttl/4` passes since the last successful renew; never reports held while unsure; releases on drop
-- [ ] T029 [P] Tests for `LeaseKeeper` with a paused clock on the in-process bus in `crates/vizier-fleet/tests/lease.rs`: acquire, renew, loss on renew failure, loss by safety window when renews stall, a second keeper acquires only after expiry, token strictly increases
-- [ ] T030 Implement the node heartbeat in new `crates/vizier-fleet/src/nodes.rs`: `NodeRecord` (data-model.md) written with `put_ttl` 15 s every 5 s, deleted on shutdown; `NodeRegistry` watching the `node.` prefix with `live()` and join/leave events
-- [ ] T031 [P] Tests for heartbeat and registry (join seen, leave seen after TTL, graceful delete seen at once) in `crates/vizier-fleet/tests/nodes.rs`
-- [ ] T032 Implement `LeaderGate` (a `Gate` reading a `LeaseKeeper` on `lease.leader`) in new `crates/vizier-fleet/src/gates.rs`
-- [ ] T033 Fill `crates/vizier-schema/src/contracts/control.rs`, `channels.rs`, `gateway_grpc.rs` and update `worker.rs`, `gateway_http.rs` to the table in contracts/bus-subjects-and-keys.md; keep `RoleContract::validate` tests passing
+- [x] T028 Implement `LeaseKeeper` in new `crates/vizier-fleet/src/lease.rs`: competes for one lease name, renews every `ttl/3`, exposes `held() -> Option<FencingToken>` backed by atomics and a `watch` channel of `Held(token)`/`Lost`; declares the lease lost on `LeaseLost` or when `ttl − ttl/4` passes since the last successful renew; never reports held while unsure; releases on drop
+- [x] T029 [P] Tests for `LeaseKeeper` with a paused clock on the in-process bus in `crates/vizier-fleet/tests/lease.rs`: acquire, renew, loss on renew failure, loss by safety window when renews stall, a second keeper acquires only after expiry, token strictly increases
+- [x] T030 Implement the node heartbeat in new `crates/vizier-fleet/src/nodes.rs`: `NodeRecord` (data-model.md) written with `put_ttl` 15 s every 5 s, deleted on shutdown; `NodeRegistry` watching the `node.` prefix with `live()` and join/leave events
+- [x] T031 [P] Tests for heartbeat and registry (join seen, leave seen after TTL, graceful delete seen at once) in `crates/vizier-fleet/tests/nodes.rs`
+- [x] T032 Implement `LeaderGate` (a `Gate` reading a `LeaseKeeper` on `lease.leader`) in new `crates/vizier-fleet/src/gates.rs`
+- [x] T033 Fill `crates/vizier-schema/src/contracts/control.rs`, `channels.rs`, `gateway_grpc.rs` and update `worker.rs`, `gateway_http.rs` to the table in contracts/bus-subjects-and-keys.md; keep `RoleContract::validate` tests passing
 
 **Checkpoint**: single node unchanged (`cargo test --workspace` green); NATS backend passes conformance in CI; lease keeper and node registry tested.
 
