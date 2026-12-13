@@ -252,11 +252,11 @@ description: "Task list for Fleet cluster roles"
 
 ### PR 7a — OpenAPI hygiene and shared handler logic
 
-- [ ] T103 [US7] Add an explicit `tag` and a unique `operation_id` to every `#[utoipa::path]` under `crates/vizier-http/src/api/` (203 operations; tag = resource, operation id = verb_noun such as `get_integration`); add a test in `crates/vizier-http/tests/openapi.rs` failing on a missing tag or a duplicate id
-- [ ] T104 [US7] Expose `pub fn openapi() -> utoipa::openapi::OpenApi` (wrapping the private `ApiDoc`) in `crates/vizier-http/src/lib.rs`
-- [ ] T105 [US7] Audit REST handlers that do more than parse → call `core::service` → wrap (patch assembly, confirmation flags, multipart parsing, range handling, inline storage access) and record the list under "Handler audit" at the end of this tasks.md
-- [ ] T106 [US7] Move each audited handler's extra logic into the matching module of `crates/vizier-core/src/service/`, one commit per resource, so REST handlers become parse/call/wrap; REST conformance (`cargo test -p vizier-http --test conformance`) unchanged after each commit
-- [ ] T107 [US7] Fill typing gaps in the OpenAPI document found while generating (untyped bodies, `Value` responses that have a real type, missing `ToSchema`) in the affected handler and schema files under `crates/vizier-http/src/` and `crates/vizier-core/src/schema/`
+- [x] T103 [US7] Add an explicit `tag` and a unique `operation_id` to every `#[utoipa::path]` under `crates/vizier-http/src/api/` (203 operations; tag = resource, operation id = verb_noun such as `get_integration`); add a test in `crates/vizier-http/tests/openapi.rs` failing on a missing tag or a duplicate id
+- [x] T104 [US7] Expose `pub fn openapi() -> utoipa::openapi::OpenApi` (wrapping the private `ApiDoc`) in `crates/vizier-http/src/lib.rs`
+- [x] T105 [US7] Audit REST handlers that do more than parse → call `core::service` → wrap (patch assembly, confirmation flags, multipart parsing, range handling, inline storage access) and record the list under "Handler audit" at the end of this tasks.md
+- [x] T106 [US7] Move each audited handler's extra logic into the matching module of `crates/vizier-core/src/service/`, one commit per resource, so REST handlers become parse/call/wrap; REST conformance (`cargo test -p vizier-http --test conformance`) unchanged after each commit
+- [x] T107 [US7] Fill typing gaps in the OpenAPI document found while generating (untyped bodies, `Value` responses that have a real type, missing `ToSchema`) in the affected handler and schema files under `crates/vizier-http/src/` and `crates/vizier-core/src/schema/`
 
 ### PR 7b — generator, crate, auth, streams
 
