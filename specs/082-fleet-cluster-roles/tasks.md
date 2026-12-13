@@ -298,9 +298,9 @@ description: "Task list for Fleet cluster roles"
 
 - [x] T131 [P] Update `docs/src/fleet/bus-contract.md` with the filled role table, the new KV keys and rule 15; update `docs/architecture/runtime.md` and `docs/architecture/workspace.md` for `RuntimeOptions.bus`, `key_policy`, `node_id`, `placement`, `control_claim` and the two new crates; update the workspace table in `CLAUDE.md`
 - [x] T132 [P] Update `crates/vizier-fleet/README.md`, `crates/vizier-schema/README.md` and new crate READMEs to describe what is real now
-- [ ] T133 Run each role alone as CI does: `cargo test -p vizier --no-default-features --features role-<each>` for all five, and `cargo test -p vizier-core --no-default-features --features <flag>` for every flag touched
-- [ ] T134 Lint hygiene (constitution): `cargo clippy --workspace --all-targets` zero warnings on Linux/WSL, `cargo clippy` in `app/` zero warnings, `just web-check` green with no new token-lint findings; no spec/task ids or commented-out code in comments
-- [ ] T135 Run the binary on a single node (`just run`) and walk quickstart §0 with a dummyplug agent: nothing changed
+- [x] T133 Run each role alone as CI does: `cargo test -p vizier --no-default-features --features role-<each>` for all five, and `cargo test -p vizier-core --no-default-features --features <flag>` for every flag touched
+- [x] T134 Lint hygiene (constitution): `cargo clippy --workspace --all-targets` zero warnings on Linux/WSL, `cargo clippy` in `app/` zero warnings, `just web-check` green with no new token-lint findings; no spec/task ids or commented-out code in comments
+- [x] T135 Run the binary on a single node (`just run`) and walk quickstart §0 with a dummyplug agent: nothing changed
 - [ ] T136 Bring up `deploy/fleet/docker-compose.yml` and walk quickstart §1–§9 with dummyplug agents (constitution e2e gate); record results in the PR description
 - [ ] T137 `cross build` for the targets in `Cross.toml` with the default features, to confirm `async-nats` (rustls) and `protox` add no system dependency
 - [ ] T138 Close or update the sub-issues: tick the epic #159 list for #165–#171 and #173 as their PRs merge; leave #172 open
