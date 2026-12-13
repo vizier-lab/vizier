@@ -90,9 +90,11 @@ identifier is written as one token by percent-encoding every byte outside `[A-Za
 | `agents.cmd` | the fleet-wide agent commands, the create among them | request and reply |
 | `files.cmd` | a file upload or read | request and reply (bytes are staged in the blob store) |
 | `dream.cmd` | a dream trigger | fire and forget |
-| `process.cmd` | a command from the command socket | request and reply |
+| `process.{node}.cmd` | a command from that node's command socket | request and reply, to that node only |
 | `session.{id}.events` | a session event | fan-out; subscribers use `session.>` |
 | `integration.changed` | an integration write | fan-out |
+| `skill.changed` | an installed skill written or removed in the blob store | fan-out |
+| `gateway.{node}.client` | a client tool call for a socket held by that gateway node | request and reply |
 | `app.{id}.events` | an agent app's data, version, driver, badge or lock changed (desktop only) | fan-out; subscribers use `app.>` |
 | `inbox.events` | a notification created, read state changed, or live setup changed | fan-out; each gateway decides per connection who may see it |
 | `lease.{name}` | the lease name space | the `Leases` trait |
@@ -152,16 +154,31 @@ learns its agent stopped.
 ## Per-role contract
 
 Each role has a `RoleContract` constant listing the patterns it subscribes to, the subjects it
-publishes and the leases it takes, with a `validate()` that checks any entry added. They are empty
-today; the sub-issue that builds the role fills its row in.
+publishes and the leases it takes, with a `validate()` that checks any entry added. On top of its
+own row, **every node** subscribes to `session.>`, `inbox.events`, `app.>`, `integration.changed`,
+`skill.changed`, `files.cmd` and its own `process.{node}.cmd` (each engine's event pump, file
+commands and command socket), and may publish the event families and `process.*.cmd`
+(`EVERY_NODE_SUBSCRIBES`, `EVERY_NODE_PUBLISHES`). `crates/vizier-fleet/tests/contracts.rs` runs
+each role on a recording bus and fails on any subject outside its contract, and
+`vizier fleet nats-permissions` turns the contracts into NATS permissions.
 
-| Role | Needs from the bus | Subscribes | Publishes | Leases | Filled in by |
-|---|---|---|---|---|---|
-| `gateway-http` | messaging | none yet | `agent.*.req`, `agent.*.cmd`, `agents.cmd` | none yet | #163, then #169 |
-| `gateway-grpc` | messaging | none yet | none yet | none yet | #170 |
-| `worker` | messaging, leases | `agent.*.req`, `agent.*.cmd`, `agents.cmd` | none yet | `lease.agent.*` | #163, then #168 |
-| `channels` | messaging, leases | none yet | none yet | none yet | #167 |
-| `control` | messaging, leases | none yet | none yet | none yet | #166 |
+| Role | Needs from the bus | Subscribes | Publishes | Leases |
+|---|---|---|---|---|
+| `gateway-http` | messaging, leases, shared state | `session.>`, `inbox.events`, `gateway.*.client` | `agent.*.req`, `agent.*.cmd`, `agents.cmd`, `integration.changed`, `skill.changed`, `files.cmd`, `dream.cmd` | none |
+| `gateway-grpc` | messaging, leases, shared state | as `gateway-http` | as `gateway-http` | none |
+| `worker` | messaging, leases, shared state | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `integration.changed`, `skill.changed`, `files.cmd` | `session.*.events`, `inbox.events`, `gateway.*.client` | `lease.agent.*` |
+| `channels` | messaging, leases, shared state | `session.>`, `integration.changed` | `agent.*.req`, `agent.*.cmd` | `lease.reader.*` |
+| `control` | messaging, leases, shared state | `agents.cmd`, `dream.cmd` | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `inbox.events` | `lease.leader` |
+
+## Cluster keys in shared state
+
+| Key | Written by | Read by |
+|---|---|---|
+| `cluster.version` | the first node, then the node that moves the schema forward | every node at start (protocol, schema and engine capabilities must match) |
+| `cluster.leader` | the control node that wins `lease.leader` | `agent ps`, `/health/cluster` |
+| `node.{id}` | every node's heartbeat, with an expiry | control placement, `agent ps`, `/health/cluster` |
+| `placement.agent.{id}` | the control leader: the agent's worker and epoch, or why it has none | workers (to take or let go), `agent ps`, `/health/cluster` |
+| `reader.{integration}` | the channels node reading the bot, every 10 s with a 30 s expiry | every other node's channel board (agent health, integration status) |
 
 ## Testing a role alone
 
