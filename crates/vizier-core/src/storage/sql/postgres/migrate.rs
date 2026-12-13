@@ -135,6 +135,38 @@ const MIGRATIONS: &[Migration] = &[
     },
 ];
 
+/// The newest migration this binary carries, e.g. `0023_agent_change`: the schema a node of this
+/// build expects to find once migrations have run.
+pub fn newest_known() -> &'static str {
+    MIGRATIONS.last().map_or("", |m| m.name)
+}
+
+/// The newest migration applied to the database `conn` sees, `None` before the first one.
+pub fn newest_applied(conn: &Connection<'_>) -> anyhow::Result<Option<String>> {
+    anyhow::ensure!(
+        conn.backend() == Backend::Postgres,
+        "storage: PostgreSQL migrations run on a PostgreSQL connection only"
+    );
+    let has_table: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM information_schema.tables \
+             WHERE table_schema = current_schema() AND table_name = 'vizier_schema_migrations'",
+            [],
+            |row| row.get(0),
+        )
+        .context("storage: cannot read the schema version")?;
+    if has_table == 0 {
+        return Ok(None);
+    }
+    conn.query_row(
+        "SELECT name FROM vizier_schema_migrations ORDER BY version DESC LIMIT 1",
+        [],
+        |row| row.get(0),
+    )
+    .optional()
+    .context("storage: cannot read the schema version")
+}
+
 /// Bring the schema `conn` sees (its `search_path`) up to the newest embedded migration.
 ///
 /// The `vector` extension is an operator prerequisite (creating it needs more privilege than the
@@ -224,6 +256,17 @@ mod tests {
                 migration.name
             );
         }
+    }
+
+    #[test]
+    fn the_newest_known_migration_is_the_last_file() {
+        assert_eq!(newest_known(), MIGRATIONS.last().unwrap().name);
+        let Some(store) = crate::tests_support::postgres_store() else {
+            return;
+        };
+        let conn = store.lock().unwrap();
+        migrate(&conn).unwrap();
+        assert_eq!(newest_applied(&conn).unwrap().as_deref(), Some(newest_known()));
     }
 
     #[test]

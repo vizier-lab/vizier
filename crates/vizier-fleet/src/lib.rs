@@ -13,17 +13,26 @@
 use vizier_core::server_role::ServerRole;
 
 mod channels;
+mod cluster;
 mod control;
 mod gateway_grpc;
 mod gateway_http;
+mod validate;
 mod worker;
 
 pub mod testing;
 
 pub use channels::Channels;
+pub use cluster::{
+    CLUSTER_VERSION_KEY, ClusterError, ClusterVersion, Joined, check_or_create, rewrite_schema,
+    wait_for_schema,
+};
 pub use control::Control;
 pub use gateway_grpc::GatewayGrpc;
 pub use gateway_http::GatewayHttp;
+pub use validate::{
+    ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
+};
 pub use worker::Worker;
 
 /// The sub-issue that wires `role` into `vizier run`, while it is still a skeleton.
