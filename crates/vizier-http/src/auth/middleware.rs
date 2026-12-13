@@ -6,7 +6,11 @@ use axum::{
 };
 
 use crate::{auth::{AuthMethod, AuthService, Principal}, state::{AuthMode, HTTPState}};
-use vizier_core::storage::user::{Role, User, UserStorage};
+use vizier_core::{
+    config::HTTPChannelConfig,
+    storage::{VizierStorage, user::{Role, User, UserStorage}},
+    utils::rate_limit::RateLimiter,
+};
 
 /// When the bearer token that authenticated a request expires, as Unix seconds. Present only
 /// for a token (an API key or the desktop principal does not expire this way). A handler that
@@ -93,16 +97,14 @@ fn is_chat_socket(path: &str) -> bool {
     )
 }
 
-async fn resolve_user(state: &HTTPState, user_id: &str) -> Result<(User, Role), AuthError> {
-    let user = state
-        .storage
+async fn resolve_user(storage: &VizierStorage, user_id: &str) -> Result<(User, Role), AuthError> {
+    let user = storage
         .get_user_by_id(user_id)
         .await
         .map_err(|_| AuthError::InternalError)?
         .ok_or(AuthError::InvalidCredentials)?;
 
-    let role = state
-        .storage
+    let role = storage
         .get_role(&user.role_id)
         .await
         .map_err(|_| AuthError::InternalError)?
@@ -113,7 +115,7 @@ async fn resolve_user(state: &HTTPState, user_id: &str) -> Result<(User, Role), 
 
 /// The one person the desktop app signed in as, with role and permissions re-read.
 async fn desktop_principal(state: &HTTPState, user_id: &str) -> Result<Principal, AuthError> {
-    let (user, role) = resolve_user(state, user_id).await?;
+    let (user, role) = resolve_user(&state.storage, user_id).await?;
     Ok(Principal {
         user_id: user.user_id,
         username: user.username,
@@ -162,6 +164,35 @@ async fn principal_from_credentials(
         .as_ref()
         .ok_or(AuthError::InternalError)?;
 
+    // The path is the full one: this middleware runs inside nested routers, which see a
+    // shortened URI.
+    let path = original_path.unwrap_or_else(|| uri.path());
+    resolve_credential(
+        &state.storage,
+        http_config,
+        Some(&state.visit_throttle),
+        &auth_type,
+        &credentials,
+        |capabilities| scoped_key_may_reach(capabilities, path),
+    )
+    .await
+}
+
+/// Who a credential belongs to: `Bearer <JWT>` or `ApiKey <key>`, with the role and its
+/// permissions read now, so a changed role or a revoked key applies on the next request.
+/// `may_reach` decides whether a **scoped** key may make this request (it gets the key's scope).
+///
+/// Shared by [`require_auth`] and other network transports (the gRPC gateway), so every
+/// transport establishes identity the same way. `visits`, when given, throttles the "this person
+/// is here" write a JWT caller makes.
+pub async fn resolve_credential(
+    storage: &VizierStorage,
+    http_config: &HTTPChannelConfig,
+    visits: Option<&RateLimiter>,
+    auth_type: &str,
+    credentials: &str,
+    may_reach: impl FnOnce(&[String]) -> bool,
+) -> Result<(Principal, TokenExpiry), AuthError> {
     let auth_service = AuthService::new(http_config);
 
     // When the credential expires, for a long-lived connection that must end with it.
@@ -171,16 +202,16 @@ async fn principal_from_credentials(
         "bearer" => {
             // JWT token authentication
             let claims = auth_service
-                .validate_token(&credentials)
+                .validate_token(credentials)
                 .map_err(|_| AuthError::InvalidToken)?;
             token_expiry = TokenExpiry(claims.exp as u64);
 
-            let (_, role) = resolve_user(state, &claims.sub).await?;
+            let (_, role) = resolve_user(storage, &claims.sub).await?;
 
             // A person using the WebUI is "here"; a script with an API key is not. A failed write
             // is logged and never fails the request.
-            if state.visit_throttle.check(&claims.sub)
-                && let Err(e) = state.storage.record_visit(&claims.sub, vizier_core::time::now()).await {
+            if visits.is_some_and(|v| v.check(&claims.sub))
+                && let Err(e) = storage.record_visit(&claims.sub, vizier_core::time::now()).await {
                     tracing::warn!("couldn't record a visit for {}: {e}", claims.sub);
                 }
 
@@ -194,30 +225,24 @@ async fn principal_from_credentials(
         }
         "apikey" => {
             // API key authentication
-            let key_hash = auth_service.hash_api_key(&credentials);
-            let api_key = state
-                .storage
+            let key_hash = auth_service.hash_api_key(credentials);
+            let api_key = storage
                 .get_api_key_by_hash(&key_hash)
                 .await
                 .map_err(|_| AuthError::InternalError)?
                 .ok_or(AuthError::InvalidCredentials)?;
 
             // Update last used timestamp
-            let _ = state
-                .storage
-                .update_api_key_last_used(&api_key.id)
-                .await;
+            let _ = storage.update_api_key_last_used(&api_key.id).await;
 
             // Get the user associated with this API key
-            let (owner, role) = resolve_user(state, &api_key.user_id).await?;
-            // T109/FR-062: a scoped key reaches only what its scope names. The path is the full
-            // one: this middleware runs inside nested routers, which see a shortened URI.
+            let (owner, role) = resolve_user(storage, &api_key.user_id).await?;
+            // A scoped key reaches only what its scope names.
             let scoped = api_key.capabilities.is_some();
-            if let Some(capabilities) = &api_key.capabilities {
-                let path = original_path.unwrap_or_else(|| uri.path());
-                if !scoped_key_may_reach(capabilities, path) {
-                    return Err(AuthError::Forbidden);
-                }
+            if let Some(capabilities) = &api_key.capabilities
+                && !may_reach(capabilities)
+            {
+                return Err(AuthError::Forbidden);
             }
 
             Principal {
@@ -229,8 +254,8 @@ async fn principal_from_credentials(
                 role,
                 method: AuthMethod::ApiKey {
                     scoped,
-                    // T110: the session this key opens must be findable when the key is
-                    // revoked or lapses, and both facts are known here and nowhere cheaper.
+                    // The session this key opens must be findable when the key is revoked or
+                    // lapses, and both facts are known here and nowhere cheaper.
                     key_id: Some(api_key.id),
                     expires_at: api_key.expires_at,
                 },

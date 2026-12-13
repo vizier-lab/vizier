@@ -1,0 +1,192 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Auth {
+  rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
+  rpc ClearUnverifiedConnection(ClearUnverifiedConnectionRequest) returns (ClearUnverifiedConnectionResponse);
+  rpc CreateApiKey(CreateApiKeyRequest) returns (CreateApiKeyRpcResponse);
+  rpc DeleteApiKey(DeleteApiKeyRequest) returns (DeleteApiKeyResponse);
+  rpc GetRail(GetRailRequest) returns (GetRailResponse);
+  rpc ListApiKeys(ListApiKeysRequest) returns (ListApiKeysResponse);
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+  rpc Login(LoginRequest) returns (LoginRpcResponse);
+  rpc PreviewConnection(PreviewConnectionRequest) returns (PreviewConnectionResponse);
+  rpc RedeemConnection(RedeemConnectionRequest) returns (RedeemConnectionResponse);
+  rpc UnlinkConnection(UnlinkConnectionRequest) returns (UnlinkConnectionResponse);
+  rpc UpdateRail(UpdateRailRequest) returns (UpdateRailResponse);
+}
+
+message ChangePasswordRequest {
+  string current_password = 1;
+  string new_password = 2;
+}
+
+message ChangePasswordResponse {
+}
+
+message ClearUnverifiedConnectionRequest {
+  // `discord`, `telegram` or `whatsapp`
+  string platform = 1;
+}
+
+message ClearUnverifiedConnectionResponse {
+}
+
+message CreateApiKeyRequest {
+  // Where the key may go. Absent, the default and what the API keys page sends,
+  // makes a key that reaches everything its owner can, as every key did before scopes existed.
+  // `["live_voice"]` makes a key that acts as its owner but reaches only the chat socket, for
+  // live voice frames: the key a third-party voice client is handed. Unknown names are refused.
+  repeated string capabilities = 1;
+  optional int64 expires_in_days = 2;
+  string name = 3;
+}
+
+message CreateApiKeyRpcResponse {
+  CreateApiKeyRpcResponseData data = 1;
+}
+
+message CreateApiKeyRpcResponseData {
+  string created_at = 1;
+  optional string expires_at = 2;
+  string id = 3;
+  string key = 4;
+  string name = 5;
+}
+
+message DeleteApiKeyRequest {
+  // API key ID to delete
+  string key_id = 1;
+}
+
+message DeleteApiKeyResponse {
+}
+
+message GetRailRequest {
+}
+
+message GetRailResponse {
+  GetRailResponseData data = 1;
+}
+
+message GetRailResponseData {
+  RailArrangement arrangement = 1;
+}
+
+message ListApiKeysRequest {
+  // Free-text search, matched by the entity's own rule.
+  optional string q = 1;
+  // One filter key (e.g. `active`); `all` or absent means no filter.
+  optional string filter = 2;
+  // The entity's sort key; an unknown one uses the default.
+  optional string sort = 3;
+  optional SortOrder.Enum order = 4;
+  optional uint64 offset = 5;
+  // Present switches the response to a `Page`; clamped to 1..=100.
+  optional uint64 limit = 6;
+}
+
+message ListApiKeysResponse {
+  repeated ListApiKeysResponseData data = 1;
+}
+
+// One API key as its owner sees it: never the key itself.
+message ListApiKeysResponseData {
+  // What the key may do; absent for a key that carries its owner's permissions.
+  repeated string capabilities = 1;
+  string created_at = 2;
+  optional string expires_at = 3;
+  string id = 4;
+  optional string last_used_at = 5;
+  string name = 6;
+  // The first characters of the key; empty for a key made before they were kept.
+  optional string prefix = 7;
+}
+
+message ListConnectionsRequest {
+}
+
+message ListConnectionsResponse {
+  ListConnectionsResponseData data = 1;
+}
+
+message ListConnectionsResponseData {
+  // Newest first.
+  repeated ConnectionChange events = 1;
+  repeated ConnectedAccount links = 2;
+  repeated UnverifiedAccount unverified = 3;
+}
+
+message LoginRequest {
+  string password = 1;
+  string username = 2;
+}
+
+message LoginRpcResponse {
+  LoginRpcResponseData data = 1;
+}
+
+message LoginRpcResponseData {
+  string token = 1;
+}
+
+message PreviewConnectionRequest {
+  // As typed: case, spaces and dashes don't matter.
+  string code = 1;
+}
+
+message PreviewConnectionResponse {
+  // What confirming a code would do. Nothing has changed yet.
+  PreviewConnectionResponseData data = 1;
+}
+
+// What confirming a code would do. Nothing has changed yet.
+message PreviewConnectionResponseData {
+  ChannelPlatform.Enum platform = 1;
+  optional string platform_display_name = 2;
+  string platform_user_id = 3;
+  optional string platform_username = 4;
+  ConnectedAccount replaces = 5;
+  // The Vizier account the platform account would be connected to.
+  string vizier_username = 6;
+}
+
+message RedeemConnectionRequest {
+  // As typed: case, spaces and dashes don't matter.
+  string code = 1;
+}
+
+message RedeemConnectionResponse {
+  RedeemConnectionResponseData data = 1;
+}
+
+message RedeemConnectionResponseData {
+  ConnectedAccount link = 1;
+  ConnectedAccount replaced = 2;
+}
+
+message UnlinkConnectionRequest {
+  // `discord`, `telegram` or `whatsapp`
+  string platform = 1;
+}
+
+message UnlinkConnectionResponse {
+}
+
+message UpdateRailRequest {
+  repeated RailEntry agents = 1;
+  repeated RailEntry apps = 2;
+}
+
+message UpdateRailResponse {
+  UpdateRailResponseData data = 1;
+}
+
+message UpdateRailResponseData {
+  RailArrangement arrangement = 1;
+}

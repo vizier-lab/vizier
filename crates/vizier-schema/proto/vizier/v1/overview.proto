@@ -1,0 +1,108 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Overview {
+  rpc GetOverview(GetOverviewRequest) returns (GetOverviewResponse);
+  rpc GetOverviewActivity(GetOverviewActivityRequest) returns (GetOverviewActivityResponse);
+  rpc ListOverviewRecent(ListOverviewRecentRequest) returns (ListOverviewRecentResponse);
+  rpc ListOverviewWaiting(ListOverviewWaitingRequest) returns (ListOverviewWaitingResponse);
+}
+
+message GetOverviewActivityRequest {
+  optional Rank.Enum rank = 1;
+  // With `false`, no "All N" row is made and up to six agents are listed. Default `true`.
+  optional bool all = 2;
+  // Ignored. Days follow the instance's timezone. Kept so older clients keep working.
+  optional string tz = 3;
+}
+
+message GetOverviewActivityResponse {
+  GetOverviewActivityResponseData data = 1;
+}
+
+message GetOverviewActivityResponseData {
+  uint64 agent_total = 1;
+  ActivityRow all = 2;
+  // The start of each of the last 24 hours, oldest first, ending with the current hour.
+  repeated string hours = 3;
+  // At most 6: the top 5 when `all` is present, otherwise every agent.
+  repeated ActivityRow rows = 4;
+  TodayByKind today_by_kind = 5;
+}
+
+message GetOverviewRequest {
+  // Ignored. Days follow the instance's timezone. Kept so older clients keep working.
+  optional string tz = 1;
+}
+
+message GetOverviewResponse {
+  GetOverviewResponseData data = 1;
+}
+
+message GetOverviewResponseData {
+  // Where complete usage accounting starts; spend from before it is partial.
+  optional string accounting_since = 1;
+  AgentCounts agents = 2;
+  // Today's estimated spend across these agents, in USD. Calls to models without a catalogue
+  // price add nothing.
+  double cost_today_usd = 3;
+}
+
+message ListOverviewRecentRequest {
+  // 1 to 10; default 5.
+  optional uint64 limit = 1;
+}
+
+message ListOverviewRecentResponse {
+  repeated ListOverviewRecentResponseData data = 1;
+}
+
+// One conversation on Home's Recent list: the agent's conversation item, with the agent.
+message ListOverviewRecentResponseData {
+  // The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its
+  // channel.
+  string channel = 1;
+  // An app conversation this agent held while it drove the app, which another agent (or
+  // none) drives now: it opens as an ordinary chat with this agent.
+  optional bool former = 2;
+  ConversationKind.Enum kind = 3;
+  string last_activity = 4;
+  // The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics.
+  string latest_topic = 5;
+  // Under the title: "topic 3 of 5", or the server a Discord channel is in.
+  string place = 6;
+  // An app conversation whose app was removed: it opens as an ordinary chat with its agent.
+  optional bool removed = 7;
+  string title = 8;
+  uint64 topics = 9;
+  string agent_id = 10;
+  // Where it opens in the WebUI.
+  string href = 11;
+  // A turn is running in this conversation now.
+  bool working = 12;
+}
+
+message ListOverviewWaitingRequest {
+}
+
+message ListOverviewWaitingResponse {
+  repeated ListOverviewWaitingResponseData data = 1;
+}
+
+// One thing that needs the person.
+message ListOverviewWaitingResponseData {
+  string agent_id = 1;
+  string at = 2;
+  // How many questions, why the secret is needed, or the agent's last error.
+  optional string detail = 3;
+  // Where it is answered or fixed in the WebUI.
+  string href = 4;
+  WaitingKind.Enum kind = 5;
+  // The first question, the secret's name, or "{Agent} stopped".
+  string title = 6;
+}

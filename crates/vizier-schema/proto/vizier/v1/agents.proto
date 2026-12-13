@@ -1,0 +1,465 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Agents {
+  rpc CheckAgentsHealth(CheckAgentsHealthRequest) returns (CheckAgentsHealthResponse);
+  rpc CreateAgent(CreateAgentRpcRequest) returns (CreateAgentResponse);
+  rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse);
+  rpc GetAgent(GetAgentRequest) returns (GetAgentResponse);
+  rpc GetAgentConversationUsage(GetAgentConversationUsageRequest) returns (GetAgentConversationUsageResponse);
+  rpc GetAgentSharing(GetAgentSharingRequest) returns (GetAgentSharingResponse);
+  rpc GetAgentUsage(GetAgentUsageRequest) returns (GetAgentUsageResponse);
+  rpc ListAgentChanges(ListAgentChangesRequest) returns (ListAgentChangesResponse);
+  // The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.
+  rpc ListAgentConversations(ListAgentConversationsRequest) returns (ListAgentConversationsResponse);
+  rpc ListAgentUsageCalls(ListAgentUsageCallsRequest) returns (ListAgentUsageCallsResponse);
+  rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  rpc PingAgent(PingAgentRequest) returns (PingAgentResponse);
+  rpc RestartAgent(RestartAgentRequest) returns (RestartAgentResponse);
+  rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
+  // Change the agent's face. It is saved at once and the agent is not restarted, so a running
+  // turn carries on.
+  rpc UpdateAgentProfile(UpdateAgentProfileRequest) returns (UpdateAgentProfileResponse);
+  rpc UpdateAgentSharing(UpdateAgentSharingRequest) returns (UpdateAgentSharingResponse);
+}
+
+message CheckAgentsHealthRequest {
+}
+
+message CheckAgentsHealthResponse {
+  repeated CheckAgentsHealthResponseData data = 1;
+}
+
+message CheckAgentsHealthResponseData {
+  string agent_id = 1;
+  // `state == Running`, kept for clients that only read this.
+  bool alive = 2;
+  // The agent's chat platform readers, while it is running (#50).
+  repeated ChannelHealth channels = 3;
+  // Failed starts since it last ran for a while.
+  optional uint32 failures = 4;
+  // Why the agent last failed to start or stopped running, while it is `Failed`.
+  optional string last_error = 5;
+  // A turn is running now. Filled by the HTTP handler from the session state, not the supervisor.
+  optional bool live = 6;
+  AgentModelInfo model = 7;
+  optional string next_retry_at = 8;
+  // Why the agent's provider is refusing while the agent itself is available: the AWS SSO
+  // session ended, and signing in again clears it. Never a token, never a
+  // key or a model — only the session's own wording.
+  optional string session_failure = 9;
+  optional AgentRunState.Enum state = 10;
+  // Configuration that works but probably isn't what was meant.
+  repeated string warnings = 11;
+}
+
+message CreateAgentResponse {
+  // A saved agent, with anything about its model worth knowing.
+  CreateAgentResponseData data = 1;
+}
+
+// A saved agent, with anything about its model worth knowing.
+message CreateAgentResponseData {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  optional string description = 3;
+  string name = 4;
+  optional string owner_id = 5;
+  optional string owner_username = 6;
+  AgentProfile profile = 7;
+  repeated string shared_to = 8;
+  repeated AgentWarning warnings = 9;
+}
+
+message CreateAgentRpcRequest {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  optional double checkpoint_threshold = 3;
+  optional uint64 context_window = 4;
+  optional string description = 5;
+  optional bool dream_enabled = 6;
+  optional string dream_model = 7;
+  optional string dream_provider = 8;
+  optional string dream_schedule = 9;
+  EmbeddingConfig embedding = 10;
+  IndexerConfig indexer = 11;
+  optional uint64 max_tokens = 12;
+  string model = 13;
+  string name = 14;
+  AgentProfile profile = 15;
+  optional string prompt_timeout = 16;
+  string provider = 17;
+  optional float silent_read_initiative_chance = 18;
+  optional string system_prompt = 19;
+  optional uint64 thinking_depth = 20;
+  CreateAgentTools tools = 21;
+}
+
+message DeleteAgentRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message DeleteAgentResponse {
+  string data = 1;
+}
+
+message GetAgentConversationUsageRequest {
+  // Agent ID
+  string agent_id = 1;
+  // A `channel` from the report's `costliest` (a session slug).
+  optional string channel = 2;
+  optional string topic = 3;
+  optional string start_date = 4;
+  optional string end_date = 5;
+  optional string activity = 6;
+  optional string kind = 7;
+  // Calls to return, 1–100. Default 20.
+  optional uint64 limit = 8;
+}
+
+message GetAgentConversationUsageResponse {
+  GetAgentConversationUsageResponseData data = 1;
+}
+
+message GetAgentConversationUsageResponseData {
+  repeated CallRow calls = 1;
+  optional string detail = 2;
+  optional string insight = 3;
+  string label = 4;
+  UsageLink link = 5;
+  uint64 more = 6;
+  optional NoLinkReason.Enum no_link_reason = 7;
+  UsageSummary summary = 8;
+}
+
+message GetAgentRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message GetAgentResponse {
+  GetAgentResponseData data = 1;
+}
+
+message GetAgentResponseData {
+  AgentAccess access = 1;
+  string agent_id = 2;
+  optional string avatar_url = 3;
+  double checkpoint_threshold = 4;
+  optional uint64 context_window = 5;
+  optional string description = 6;
+  bool dream_enabled = 7;
+  optional string dream_model = 8;
+  optional string dream_provider = 9;
+  optional string dream_schedule = 10;
+  EmbeddingConfig embedding = 11;
+  bool fetch = 12;
+  bool http_client = 13;
+  bool image_gen = 14;
+  ImageGenToolSettings image_gen_settings = 15;
+  IndexerConfig indexer = 16;
+  // Whether this agent can hold a live voice conversation: the switch is on **and**
+  // it has a usable recogniser and voice. Additive: an older client ignores it.
+  bool live_voice = 17;
+  // How long a silence ends the utterance, from the agent's live voice settings (G1).
+  //
+  // It travels to the client because the client is where the gate runs: the value used to be
+  // hardcoded in the browser, so the setting was never read by anything.
+  uint32 live_voice_end_of_utterance_ms = 18;
+  // Which half of a session is missing, named only while the switch is on.
+  //
+  // `null` when the switch is off, and when nothing is missing. The pill is drawn for every
+  // agent whose switch is off — the default — and naming a machine there would send a person to
+  // the second step while the first (turning the switch on) is still undone.
+  //
+  // Because it is `null` for both, a client **must not** read readiness from it: `null` does not
+  // mean "ready", only "nothing to name". Readiness is [`Self::live_voice`], which is false while
+  // the switch is off; deciding `missing == null` is enough would offer a start button to every
+  // agent that never turned the feature on.
+  optional string live_voice_missing = 19;
+  optional uint64 max_tokens = 20;
+  string model = 21;
+  string name = 22;
+  AgentProfile profile = 23;
+  string prompt_timeout = 24;
+  string provider = 25;
+  bool read_image = 26;
+  ReadImageToolSettings read_image_settings = 27;
+  ShellConfig shell = 28;
+  float silent_read_initiative_chance = 29;
+  bool stt = 30;
+  SttToolSettings stt_settings = 31;
+  optional string system_prompt = 32;
+  uint64 thinking_depth = 33;
+  string tools_timeout = 34;
+  bool tts = 35;
+  TtsToolSettings tts_settings = 36;
+}
+
+message GetAgentSharingRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message GetAgentSharingResponse {
+  GetAgentSharingResponseData data = 1;
+}
+
+message GetAgentSharingResponseData {
+  // The ids of everyone the agent is shared with.
+  repeated string shared_to = 1;
+  // Each sharee with what they may do.
+  repeated ShareView shares = 2;
+}
+
+message GetAgentUsageRequest {
+  // Agent ID
+  string agent_id = 1;
+  // RFC 3339. Default: `end_date` − 30 days.
+  optional string start_date = 2;
+  // RFC 3339. Default: now.
+  optional string end_date = 3;
+  // Narrows every figure to one activity.
+  optional string activity = 4;
+  // Narrows every figure to one kind of call: `text`, `image`, `speech`, `transcription` or
+  // `embedding`. Composes with `activity`.
+  optional string kind = 5;
+}
+
+message GetAgentUsageResponse {
+  GetAgentUsageResponseData data = 1;
+}
+
+message GetAgentUsageResponseData {
+  // When complete accounting started; ranges before it lack dreams, compaction and
+  // failed rounds.
+  optional string accounting_since = 1;
+  optional UsageActivity.Enum activity = 2;
+  repeated BreakdownRow by_activity = 3;
+  // Empty when the report is narrowed to one kind.
+  repeated KindRow by_kind = 4;
+  repeated ModelRow by_model = 5;
+  repeated BreakdownRow by_place = 6;
+  repeated ConversationRow costliest = 7;
+  repeated DailyUsage daily = 8;
+  optional UsageKind.Enum kind = 9;
+  // When media calls started being recorded.
+  optional string media_accounting_since = 10;
+  PeriodTotals previous = 11;
+  UsageRange range = 12;
+  // The catalogue sources the rows' labels name, for their display names.
+  repeated SourceSummary sources = 13;
+  UsageSummary summary = 14;
+  UnpricedNote unpriced = 15;
+}
+
+message ListAgentChangesRequest {
+  // Only changes to this agent
+  optional string agent = 1;
+  // The previous page's `next`
+  optional string before = 2;
+  // 1 to 100, 50 by default
+  optional uint64 limit = 3;
+}
+
+message ListAgentChangesResponse {
+  ListAgentChangesResponseData data = 1;
+}
+
+message ListAgentChangesResponseData {
+  repeated AgentChangeItem items = 1;
+  // Pass as `before` for the next page; absent on the last one.
+  optional string next = 2;
+}
+
+message ListAgentConversationsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Matches titles, and message text within the agent's newest 5,000 messages.
+  optional string q = 2;
+  optional ConversationKind.Enum channel = 3;
+  // The `next` of the previous page.
+  optional string cursor = 4;
+  // 1–100; default 25.
+  optional uint64 limit = 5;
+}
+
+message ListAgentConversationsResponse {
+  ListAgentConversationsResponseData data = 1;
+}
+
+message ListAgentConversationsResponseData {
+  ConversationCounts counts = 1;
+  repeated ConversationItem items = 2;
+  // Pass as `cursor` for the next page.
+  optional string next = 3;
+  // Matches after `q` and `channel`, before paging.
+  uint64 total = 4;
+}
+
+message ListAgentUsageCallsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Comma-separated `execute_python` call ids (history `ToolCall.call_id`), 1–50.
+  optional string ids = 2;
+}
+
+message ListAgentUsageCallsResponse {
+  ListAgentUsageCallsResponseData data = 1;
+}
+
+message ListAgentUsageCallsResponseData {
+  // Keyed by `execute_python` call id; an id with no media records is absent.
+  map<string, google.protobuf.Value> calls = 1;
+}
+
+message ListAgentsRequest {
+  // Free-text search, matched by the entity's own rule.
+  optional string q = 1;
+  // One filter key (e.g. `active`); `all` or absent means no filter.
+  optional string filter = 2;
+  // The entity's sort key; an unknown one uses the default.
+  optional string sort = 3;
+  optional SortOrder.Enum order = 4;
+  optional uint64 offset = 5;
+  // Present switches the response to a `Page`; clamped to 1..=100.
+  optional uint64 limit = 6;
+}
+
+message ListAgentsResponse {
+  repeated ListAgentsResponseData data = 1;
+}
+
+// One row of `GET /agents`: the summary, plus when the agent was last active.
+message ListAgentsResponseData {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  optional string description = 3;
+  string name = 4;
+  optional string owner_id = 5;
+  optional string owner_username = 6;
+  AgentProfile profile = 7;
+  repeated string shared_to = 8;
+  AgentAccess access = 9;
+  optional string last_active = 10;
+}
+
+message PingAgentRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message PingAgentResponse {
+  PingAgentResponseData data = 1;
+}
+
+message PingAgentResponseData {
+  bool alive = 1;
+}
+
+message RestartAgentRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message RestartAgentResponse {
+  RestartAgentResponseData data = 1;
+}
+
+message RestartAgentResponseData {
+  string agent_id = 1;
+  // `state == Running`, kept for clients that only read this.
+  bool alive = 2;
+  // The agent's chat platform readers, while it is running (#50).
+  repeated ChannelHealth channels = 3;
+  // Failed starts since it last ran for a while.
+  optional uint32 failures = 4;
+  // Why the agent last failed to start or stopped running, while it is `Failed`.
+  optional string last_error = 5;
+  // A turn is running now. Filled by the HTTP handler from the session state, not the supervisor.
+  optional bool live = 6;
+  AgentModelInfo model = 7;
+  optional string next_retry_at = 8;
+  // Why the agent's provider is refusing while the agent itself is available: the AWS SSO
+  // session ended, and signing in again clears it. Never a token, never a
+  // key or a model — only the session's own wording.
+  optional string session_failure = 9;
+  optional AgentRunState.Enum state = 10;
+  // Configuration that works but probably isn't what was meant.
+  repeated string warnings = 11;
+}
+
+message UpdateAgentProfileRequest {
+  // Agent ID
+  string agent_id = 1;
+  // The uploaded picture's file reference. Absent or empty means no picture.
+  optional string avatar_url = 2;
+  optional ProfileColor.Enum color = 3;
+  // The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id.
+  optional string seed = 4;
+  optional ProfileStyle.Enum style = 5;
+}
+
+message UpdateAgentProfileResponse {
+  // What `PUT /agents/{id}/profile` saved.
+  UpdateAgentProfileResponseData data = 1;
+}
+
+// What `PUT /agents/{id}/profile` saved.
+message UpdateAgentProfileResponseData {
+  optional string avatar_url = 1;
+  AgentProfile profile = 2;
+}
+
+message UpdateAgentRequest {
+  // Agent ID
+  string agent_id = 1;
+  CreateAgentRequest body = 2;
+}
+
+message UpdateAgentResponse {
+  // A saved agent, with anything about its model worth knowing.
+  UpdateAgentResponseData data = 1;
+}
+
+// A saved agent, with anything about its model worth knowing.
+message UpdateAgentResponseData {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  optional string description = 3;
+  string name = 4;
+  optional string owner_id = 5;
+  optional string owner_username = 6;
+  AgentProfile profile = 7;
+  repeated string shared_to = 8;
+  repeated AgentWarning warnings = 9;
+}
+
+message UpdateAgentSharingRequest {
+  // Agent ID
+  string agent_id = 1;
+  // User ids to share with at the Chat level. Someone already shared with keeps their level.
+  repeated string add = 2;
+  // User ids to stop sharing with.
+  repeated string remove = 3;
+  // Shares to create or change, each at a preset.
+  repeated SetShare set = 4;
+}
+
+message UpdateAgentSharingResponse {
+  UpdateAgentSharingResponseData data = 1;
+}
+
+message UpdateAgentSharingResponseData {
+  // The ids of everyone the agent is shared with.
+  repeated string shared_to = 1;
+  // Each sharee with what they may do.
+  repeated ShareView shares = 2;
+}

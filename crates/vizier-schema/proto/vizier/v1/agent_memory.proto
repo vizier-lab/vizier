@@ -1,0 +1,238 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service AgentMemory {
+  rpc CreateMemory(CreateMemoryRequest) returns (CreateMemoryRpcResponse);
+  rpc DeleteMemory(DeleteMemoryRequest) returns (DeleteMemoryResponse);
+  rpc GetMemory(GetMemoryRequest) returns (GetMemoryResponse);
+  rpc ListMemories(ListMemoriesRequest) returns (ListMemoriesResponse);
+  rpc ListMemoryBundles(ListMemoryBundlesRequest) returns (ListMemoryBundlesResponse);
+  rpc ListMemoryHistory(ListMemoryHistoryRequest) returns (ListMemoryHistoryResponse);
+  rpc QueryMemories(QueryMemoriesRequest) returns (QueryMemoriesResponse);
+  rpc RollbackMemory(RollbackMemoryRequest) returns (RollbackMemoryResponse);
+  rpc UpdateMemory(UpdateMemoryRequest) returns (UpdateMemoryRpcResponse);
+}
+
+message CreateMemoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional string bundle = 2;
+  string content = 3;
+  optional string path = 4;
+  repeated string tags = 5;
+  string title = 6;
+}
+
+message CreateMemoryRpcResponse {
+  CreateMemoryRpcResponseData data = 1;
+}
+
+message CreateMemoryRpcResponseData {
+  string agent_id = 1;
+  string bundle = 2;
+  string message = 3;
+  string path = 4;
+  repeated string relations = 5;
+  repeated string tags = 6;
+  string title = 7;
+  // Present only when the content went over the soft limit. Additive: a client that ignores
+  // it behaves exactly as before.
+  optional string warning = 8;
+}
+
+message DeleteMemoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Memory path within the default bundle
+  string slug = 2;
+}
+
+message DeleteMemoryResponse {
+  string data = 1;
+}
+
+message GetMemoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Memory path within the default bundle
+  string slug = 2;
+}
+
+message GetMemoryResponse {
+  GetMemoryResponseData data = 1;
+}
+
+message GetMemoryResponseData {
+  string agent_id = 1;
+  string bundle = 2;
+  string content = 3;
+  string created_at = 4;
+  string path = 5;
+  repeated string relations = 6;
+  repeated string tags = 7;
+  string title = 8;
+  string updated_at = 9;
+}
+
+message ListMemoriesRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Narrow to one bundle; omitted lists across all bundles
+  optional string bundle = 2;
+}
+
+message ListMemoriesResponse {
+  ListMemoriesResponseData data = 1;
+}
+
+message ListMemoriesResponseData {
+  uint64 limit = 1;
+  repeated MemorySummary memories = 2;
+  uint64 offset = 3;
+  uint64 total = 4;
+}
+
+message ListMemoryBundlesRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Free-text search, matched by the entity's own rule.
+  optional string q = 2;
+  // One filter key (e.g. `active`); `all` or absent means no filter.
+  optional string filter = 3;
+  // The entity's sort key; an unknown one uses the default.
+  optional string sort = 4;
+  optional SortOrder.Enum order = 5;
+  optional uint64 offset = 6;
+  // Present switches the response to a `Page`; clamped to 1..=100.
+  optional uint64 limit = 7;
+}
+
+message ListMemoryBundlesResponse {
+  repeated ListMemoryBundlesResponseData data = 1;
+}
+
+message ListMemoryBundlesResponseData {
+  uint64 concept_count = 1;
+  // Links from this bundle's documents (to anywhere), for the "Most linked" sort.
+  optional uint64 link_count = 2;
+  string name = 3;
+  // The bundle cannot be deleted, though the documents inside it can.
+  // Additive: a client that ignores it is unchanged.
+  optional bool protected = 4;
+  optional string updated_at = 5;
+}
+
+message ListMemoryHistoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Bundle name
+  string bundle = 2;
+  // Concept path within the bundle (may contain `/`)
+  string path = 3;
+  optional uint64 offset = 4;
+  optional uint64 limit = 5;
+  optional int64 seq = 6;
+  optional int64 from = 7;
+  optional int64 to = 8;
+}
+
+message ListMemoryHistoryResponse {
+  // The three shapes `GET /history/...` can answer with, depending on the query.
+  google.protobuf.Value data = 1;
+}
+
+message QueryMemoriesRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional string bundle = 2;
+  optional uint64 limit = 3;
+  string query = 4;
+  optional double threshold = 5;
+}
+
+message QueryMemoriesResponse {
+  repeated QueryMemoriesResponseData data = 1;
+}
+
+// One search hit: a passage of a memory document, carrying everything needed to act on it
+// without searching again. Shared by the agent-facing `memory_search` tool, the
+// automatic-context assembly, and the HTTP query endpoint, so one shape serves all three
+// surfaces rather than three near-identical ones (Principle II).
+//
+// `text` is sliced out of the document at query time and never stored.
+message QueryMemoriesResponseData {
+  string bundle = 1;
+  uint64 line_end = 2;
+  // 1-based line span within the document.
+  uint64 line_start = 3;
+  // 0-based ordinal of this passage within its document; the first ordinal when merged.
+  uint64 ordinal = 4;
+  // Last ordinal when adjacent passages were merged; equals `ordinal` otherwise.
+  uint64 ordinal_end = 5;
+  string path = 6;
+  // Relevance of the passage itself, independent of its document.
+  double score = 7;
+  string text = 8;
+  string title = 9;
+  // Set when the text was cut to fit the automatic-context size budget. Always
+  // `false` for search results, which are not size-capped.
+  optional bool truncated = 10;
+}
+
+message RollbackMemoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Bundle name
+  string bundle = 2;
+  // Concept path within the bundle (may contain `/`)
+  string path = 3;
+  int64 seq = 4;
+}
+
+message RollbackMemoryResponse {
+  RollbackMemoryResponseData data = 1;
+}
+
+message RollbackMemoryResponseData {
+  optional int64 new_seq = 1;
+  // `true` when the restored content was already identical to the current one, so no new
+  // revision was appended.
+  bool no_change = 2;
+  int64 restored_from = 3;
+}
+
+message UpdateMemoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Memory path within the default bundle
+  string slug = 2;
+  // The revision this edit started from, when the client knows it. When the document has
+  // moved on, the save is refused with `409 stale_revision` and the newer content instead of
+  // overwriting it. Optional and additive: a client that omits it keeps the old
+  // last-write-wins behaviour.
+  optional int64 base_seq = 3;
+  string content = 4;
+  repeated string tags = 5;
+  string title = 6;
+}
+
+message UpdateMemoryRpcResponse {
+  UpdateMemoryRpcResponseData data = 1;
+}
+
+message UpdateMemoryRpcResponseData {
+  string agent_id = 1;
+  string bundle = 2;
+  string message = 3;
+  string path = 4;
+  repeated string relations = 5;
+  repeated string tags = 6;
+  // Present only when the content went over the soft limit.
+  optional string warning = 7;
+}

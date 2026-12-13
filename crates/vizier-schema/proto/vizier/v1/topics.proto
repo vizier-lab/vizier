@@ -1,0 +1,529 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Topics {
+  rpc ClearTopicFiles(ClearTopicFilesRequest) returns (ClearTopicFilesResponse);
+  rpc DeleteTopic(DeleteTopicRequest) returns (DeleteTopicResponse);
+  rpc GetDetachedScript(GetDetachedScriptRequest) returns (GetDetachedScriptResponse);
+  rpc GetSubagent(GetSubagentRequest) returns (GetSubagentResponse);
+  rpc GetSubagentHistory(GetSubagentHistoryRequest) returns (GetSubagentHistoryResponse);
+  rpc GetTopic(GetTopicRequest) returns (GetTopicResponse);
+  rpc GetTopicHistory(GetTopicHistoryRequest) returns (GetTopicHistoryResponse);
+  // A page frame: public, because the ticket is the
+  // proof. The document is built here with the kit inlined and served with its own policy.
+  rpc GetUiFrame(GetUiFrameRequest) returns (stream BlobChunk);
+  // A file of an app's frame, beside its document: public, because the ticket is the proof. The
+  // frame's origin is opaque, so the file is offered to any origin; it is one file of one saved
+  // version, reached only through its ticket.
+  rpc GetUiFrameAsset(GetUiFrameAssetRequest) returns (stream BlobChunk);
+  rpc GetUiPage(GetUiPageRequest) returns (GetUiPageResponse);
+  rpc GetUiPageFrameTicket(GetUiPageFrameTicketRequest) returns (GetUiPageFrameTicketResponse);
+  rpc GetUiPageVersion(GetUiPageVersionRequest) returns (stream BlobChunk);
+  rpc ListDetachedScripts(ListDetachedScriptsRequest) returns (ListDetachedScriptsResponse);
+  rpc ListSubagents(ListSubagentsRequest) returns (ListSubagentsResponse);
+  rpc ListTopicFiles(ListTopicFilesRequest) returns (ListTopicFilesResponse);
+  rpc ListTopicPrompts(ListTopicPromptsRequest) returns (ListTopicPromptsResponse);
+  rpc ListTopics(ListTopicsRequest) returns (ListTopicsResponse);
+  rpc PromoteTopicFile(PromoteTopicFileRequest) returns (PromoteTopicFileResponse);
+  rpc RenameTopic(RenameTopicRequest) returns (RenameTopicResponse);
+}
+
+message ClearTopicFilesRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+}
+
+message ClearTopicFilesResponse {
+  ClearTopicFilesResponseData data = 1;
+}
+
+message ClearTopicFilesResponseData {
+  uint64 bytes = 1;
+  uint64 removed = 2;
+}
+
+message DeleteTopicRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+}
+
+message DeleteTopicResponse {
+  string data = 1;
+}
+
+message GetDetachedScriptRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  // Script ID, e.g. d_k3x9a1b2
+  string script_id = 4;
+}
+
+message GetDetachedScriptResponse {
+  // One script as the panel draws it: the activity trail's run detail.
+  GetDetachedScriptResponseData data = 1;
+}
+
+// One script as the panel draws it: the activity trail's run detail.
+message GetDetachedScriptResponseData {
+  string created_at = 1;
+  bool delivered = 2;
+  optional string finished_at = 3;
+  string id = 4;
+  string intent = 5;
+  optional string parent_id = 6;
+  DetachedScriptState.Enum state = 7;
+  uint64 timeout_secs = 8;
+  uint32 tool_call_count = 9;
+  string code = 10;
+  // The `ExecutionReport` once final (or the failure message as a string).
+  google.protobuf.Struct report = 11;
+  // `[{seq, name, arguments, ok, error?, duration_ms}]`.
+  repeated google.protobuf.Struct tool_calls = 12;
+}
+
+message GetSubagentHistoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  // Worker ID, e.g. s_k3x9a1b2
+  string subagent_id = 4;
+}
+
+message GetSubagentHistoryResponse {
+  repeated GetSubagentHistoryResponseData data = 1;
+}
+
+message GetSubagentHistoryResponseData {
+  google.protobuf.Value content = 1;
+  repeated ReactionEntry reactions = 2;
+  // Explicit ordering position within the agent's history, breaking the ties that
+  // `timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight
+  // loop, so sharing a millisecond is the normal case.
+  //
+  // Assigned by the storage layer on insert and never by a caller. `None` means the entry
+  // was recorded before the column existed; such entries are not retroactively ordered.
+  // It lives on the row rather than
+  // inside the serialized `data` blob, so reads read it from the column.
+  optional int64 seq = 3;
+  optional string timestamp = 4;
+  string uid = 5;
+  repeated google.protobuf.Struct vizier_session = 6;
+}
+
+message GetSubagentRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  // Worker ID, e.g. s_k3x9a1b2
+  string subagent_id = 4;
+}
+
+message GetSubagentResponse {
+  // The `subagent` session frame, published on the hiring conversation after every change.
+  GetSubagentResponseData data = 1;
+}
+
+// The `subagent` session frame, published on the hiring conversation after every change.
+message GetSubagentResponseData {
+  optional string consultee = 1;
+  optional string ended_at = 2;
+  optional string error = 3;
+  // Follow-ups sent to a consultation after an answer.
+  optional uint32 follow_ups = 4;
+  uint32 group_size = 5;
+  string id = 6;
+  uint32 position = 7;
+  // The open question, only while `asking`.
+  optional string question = 8;
+  optional string result = 9;
+  string started_at = 10;
+  SubagentState.Enum state = 11;
+  optional SubagentStopReason.Enum stop_reason = 12;
+  string task = 13;
+  // The worker's conversation topic, where its full history stays.
+  string topic = 14;
+  bool truncated = 15;
+  string group = 16;
+  // The main agent has the newest outcome (an answer, a failure or a question).
+  optional bool handed_over = 17;
+  optional string parent_detached_id = 18;
+  string updated_at = 19;
+}
+
+message GetTopicHistoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  optional string before = 4;
+  // The ordering position of the oldest entry of the previous page, completing the
+  // `before` cursor so a group of entries sharing a millisecond cannot be split across a
+  // page boundary. Ignored without `before`; omitting it keeps the pre-`seq` behaviour.
+  optional int64 before_seq = 5;
+  optional uint64 limit = 6;
+  // Read back to this entry (inclusive) instead of a page of `limit`: everything from it up
+  // to the `before` cursor, so a reader jumping to an older entry leaves no gap.
+  optional string since = 7;
+  // The `seq` of the entry `since` names, making it exact. Ignored without `since`.
+  optional int64 since_seq = 8;
+}
+
+message GetTopicHistoryResponse {
+  repeated GetTopicHistoryResponseData data = 1;
+}
+
+message GetTopicHistoryResponseData {
+  google.protobuf.Value content = 1;
+  repeated ReactionEntry reactions = 2;
+  // Explicit ordering position within the agent's history, breaking the ties that
+  // `timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight
+  // loop, so sharing a millisecond is the normal case.
+  //
+  // Assigned by the storage layer on insert and never by a caller. `None` means the entry
+  // was recorded before the column existed; such entries are not retroactively ordered.
+  // It lives on the row rather than
+  // inside the serialized `data` blob, so reads read it from the column.
+  optional int64 seq = 3;
+  optional string timestamp = 4;
+  string uid = 5;
+  repeated google.protobuf.Struct vizier_session = 6;
+}
+
+message GetTopicRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+}
+
+message GetTopicResponse {
+  GetTopicResponseData data = 1;
+}
+
+message GetTopicResponseData {
+  string agent_id = 1;
+  string channel = 2;
+  bool is_thinking = 3;
+  // Detached scripts launched from this topic that are still running.
+  uint64 running_scripts = 4;
+  string title = 5;
+  string topic_id = 6;
+}
+
+message GetUiFrameAssetRequest {
+  // A ticket from the app's frame-ticket route
+  string ticket = 1;
+  // The file's path in the app, e.g. src/main.js
+  string path = 2;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 3;
+}
+
+message GetUiFrameRequest {
+  // A ticket from the frame route
+  string ticket = 1;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 2;
+}
+
+message GetUiPageFrameTicketRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  // Page ID
+  string page_id = 4;
+  // Version number, from 1
+  uint32 version = 5;
+}
+
+message GetUiPageFrameTicketResponse {
+  // Where a frame of one version is loaded from, and until when (epoch ms).
+  GetUiPageFrameTicketResponseData data = 1;
+}
+
+// Where a frame of one version is loaded from, and until when (epoch ms).
+message GetUiPageFrameTicketResponseData {
+  int64 expires_at = 1;
+  // Relative to `/api/v1`: `/ui-frames/{ticket}`. It carries no credential of the person.
+  string path = 2;
+}
+
+message GetUiPageRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  // Page ID, e.g. pg_3f9K…
+  string page_id = 4;
+}
+
+message GetUiPageResponse {
+  // A page with its versions and saved state.
+  GetUiPageResponseData data = 1;
+}
+
+// A page with its versions and saved state.
+message GetUiPageResponseData {
+  uint32 latest_version = 1;
+  string page_id = 2;
+  google.protobuf.Value state = 3;
+  uint64 state_seq = 4;
+  string title = 5;
+  repeated UiPageVersionView versions = 6;
+}
+
+message GetUiPageVersionRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  // Page ID
+  string page_id = 4;
+  // Version number, from 1
+  uint32 version = 5;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 6;
+}
+
+message ListDetachedScriptsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+}
+
+message ListDetachedScriptsResponse {
+  repeated ListDetachedScriptsResponseData data = 1;
+}
+
+// The list route's rows and the `detached_script` session frame. Small enough to push on
+// every change.
+message ListDetachedScriptsResponseData {
+  string created_at = 1;
+  bool delivered = 2;
+  optional string finished_at = 3;
+  string id = 4;
+  string intent = 5;
+  optional string parent_id = 6;
+  DetachedScriptState.Enum state = 7;
+  uint64 timeout_secs = 8;
+  uint32 tool_call_count = 9;
+}
+
+message ListSubagentsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+}
+
+message ListSubagentsResponse {
+  repeated ListSubagentsResponseData data = 1;
+}
+
+// The `subagent` session frame, published on the hiring conversation after every change.
+message ListSubagentsResponseData {
+  optional string consultee = 1;
+  optional string ended_at = 2;
+  optional string error = 3;
+  // Follow-ups sent to a consultation after an answer.
+  optional uint32 follow_ups = 4;
+  uint32 group_size = 5;
+  string id = 6;
+  uint32 position = 7;
+  // The open question, only while `asking`.
+  optional string question = 8;
+  optional string result = 9;
+  string started_at = 10;
+  SubagentState.Enum state = 11;
+  optional SubagentStopReason.Enum stop_reason = 12;
+  string task = 13;
+  // The worker's conversation topic, where its full history stays.
+  string topic = 14;
+  bool truncated = 15;
+  string group = 16;
+  // The main agent has the newest outcome (an answer, a failure or a question).
+  optional bool handed_over = 17;
+  optional string parent_detached_id = 18;
+  string updated_at = 19;
+}
+
+message ListTopicFilesRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  optional uint64 offset = 4;
+  optional uint64 limit = 5;
+}
+
+message ListTopicFilesResponse {
+  ListTopicFilesResponseData data = 1;
+}
+
+message ListTopicFilesResponseData {
+  // Matches per filter key after `q`, ignoring `filter`. Always has `all`.
+  map<string, uint64> counts = 1;
+  repeated ListTopicFilesResponseDataItems items = 2;
+  // Matches after `q` and `filter`, before `offset`/`limit`.
+  uint64 total = 3;
+}
+
+message ListTopicFilesResponseDataItems {
+  string added_at = 1;
+  string agent_id = 2;
+  string file_id = 3;
+  string filename = 4;
+  // The request entry the file arrived with, when it was attached to one.
+  optional string history_uid = 5;
+  string id = 6;
+  string mime_type = 7;
+  // Who the file came from: a person's username, or the agent id.
+  optional string sender = 8;
+  string session_slug = 9;
+  uint64 size = 10;
+}
+
+message ListTopicPromptsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+}
+
+message ListTopicPromptsResponse {
+  repeated ListTopicPromptsResponseData data = 1;
+}
+
+// One message a person sent in a conversation, for the WebUI's prompt ruler: where it is in
+// the history (`uid`, `seq`, `timestamp`, the history cursor) and the start of what it said.
+message ListTopicPromptsResponseData {
+  // The first line of the message, at most [`PROMPT_PREVIEW_CHARS`] characters.
+  string preview = 1;
+  optional int64 seq = 2;
+  string timestamp = 3;
+  string uid = 4;
+}
+
+message ListTopicsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+}
+
+message ListTopicsResponse {
+  repeated ListTopicsResponseData data = 1;
+}
+
+message ListTopicsResponseData {
+  string agent_id = 1;
+  string channel = 2;
+  bool is_thinking = 3;
+  // Detached scripts launched from this topic that are still running.
+  uint64 running_scripts = 4;
+  string title = 5;
+  string topic_id = 6;
+}
+
+message PromoteTopicFileRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  string filename = 4;
+  optional string name = 5;
+}
+
+message PromoteTopicFileResponse {
+  // A permanent, agent-owned file.
+  PromoteTopicFileResponseData data = 1;
+}
+
+// A permanent, agent-owned file.
+message PromoteTopicFileResponseData {
+  string agent_id = 1;
+  // The current content file name inside the artifact directory (`content.v<n>`).
+  string content_file = 2;
+  string created_at = 3;
+  Requester created_by = 4;
+  string id = 5;
+  ArtifactKind.Enum kind = 6;
+  string mime_type = 7;
+  string name = 8;
+  optional string origin_channel = 9;
+  optional string origin_topic = 10;
+  uint64 size = 11;
+  optional string source_filename = 12;
+  string updated_at = 13;
+  uint32 version = 14;
+}
+
+message RenameTopicRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Channel ID
+  string channel_id = 2;
+  // Topic ID
+  string topic_id = 3;
+  string title = 4;
+}
+
+message RenameTopicResponse {
+  RenameTopicResponseData data = 1;
+}
+
+message RenameTopicResponseData {
+  string agent_id = 1;
+  string channel = 2;
+  bool is_thinking = 3;
+  // Detached scripts launched from this topic that are still running.
+  uint64 running_scripts = 4;
+  string title = 5;
+  string topic_id = 6;
+}

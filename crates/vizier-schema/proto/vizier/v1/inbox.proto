@@ -1,0 +1,14 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Inbox {
+  rpc StreamInbox(StreamInboxRequest) returns (stream InboxEvent);
+}
+
+message StreamInboxRequest {
+}

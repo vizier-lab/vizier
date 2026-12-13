@@ -1,0 +1,223 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Catalogue {
+  rpc GetCatalogueLogo(GetCatalogueLogoRequest) returns (stream BlobChunk);
+  rpc GetCatalogueModel(GetCatalogueModelRequest) returns (GetCatalogueModelResponse);
+  rpc GetCatalogueStatus(GetCatalogueStatusRequest) returns (GetCatalogueStatusResponse);
+  rpc ListCatalogueModels(ListCatalogueModelsRequest) returns (ListCatalogueModelsResponse);
+  rpc ListCatalogueProviders(ListCatalogueProvidersRequest) returns (ListCatalogueProvidersResponse);
+  rpc ListLocalEmbeddingModels(ListLocalEmbeddingModelsRequest) returns (ListLocalEmbeddingModelsResponse);
+  rpc ListMediaModels(ListMediaModelsRequest) returns (ListMediaModelsResponse);
+  rpc RefreshCatalogue(RefreshCatalogueRequest) returns (RefreshCatalogueResponse);
+  rpc RefreshMediaModels(RefreshMediaModelsRequest) returns (RefreshMediaModelsResponse);
+}
+
+message GetCatalogueLogoRequest {
+  // `<provider or lab id>.svg`
+  string file = 1;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 2;
+}
+
+message GetCatalogueModelRequest {
+  // Provider id
+  string id = 1;
+  // Model id
+  string model = 2;
+}
+
+message GetCatalogueModelResponse {
+  GetCatalogueModelResponseData data = 1;
+}
+
+message GetCatalogueModelResponseData {
+  ModelCaps caps = 1;
+  Cost cost = 2;
+  bool default = 3;
+  // Custom providers: the fields filled in from the catalogue.
+  repeated string filled_from_catalogue = 4;
+  string id = 5;
+  optional string knowledge = 6;
+  Limits limit = 7;
+  optional string logo = 8;
+  bool logo_full_color = 9;
+  string name = 10;
+  // `server` for a local provider's live model the catalogue doesn't have.
+  optional string origin = 11;
+  EntryPricingView pricing = 12;
+  optional string release_date = 13;
+  ModelStatus.Enum status = 14;
+}
+
+message GetCatalogueStatusRequest {
+}
+
+message GetCatalogueStatusResponse {
+  GetCatalogueStatusResponseData data = 1;
+}
+
+message GetCatalogueStatusResponseData {
+  optional string checked_at = 1;
+  string fetched_at = 2;
+  uint64 model_count = 3;
+  uint64 provider_count = 4;
+  RefreshStatus refresh = 5;
+  // `bundled` (the build-time seed) or `cached` (a refreshed copy).
+  string source = 6;
+  // Every catalogue source, in registration order. The fields above stay
+  // models.dev's, so existing readers keep working.
+  repeated SourceStatus sources = 7;
+}
+
+message ListCatalogueModelsRequest {
+  // Provider id
+  string id = 1;
+  // Every model, deprecated and not tool-capable ones included.
+  bool all = 2;
+  // What is being picked: `chat` when absent. `embedding` and `image` answer with that
+  // capability's foundation models only and never a saved inference-profile entry, because an
+  // ARN is a chat model.
+  optional string capability = 3;
+}
+
+message ListCatalogueModelsResponse {
+  repeated ListCatalogueModelsResponseData data = 1;
+}
+
+message ListCatalogueModelsResponseData {
+  ModelCaps caps = 1;
+  Cost cost = 2;
+  bool default = 3;
+  // Custom providers: the fields filled in from the catalogue.
+  repeated string filled_from_catalogue = 4;
+  string id = 5;
+  optional string knowledge = 6;
+  Limits limit = 7;
+  optional string logo = 8;
+  bool logo_full_color = 9;
+  string name = 10;
+  // `server` for a local provider's live model the catalogue doesn't have.
+  optional string origin = 11;
+  EntryPricingView pricing = 12;
+  optional string release_date = 13;
+  ModelStatus.Enum status = 14;
+}
+
+message ListCatalogueProvidersRequest {
+  optional string q = 1;
+  // `chat`, `media`, `local` or `custom`.
+  optional string kind = 2;
+  optional bool connected = 3;
+}
+
+message ListCatalogueProvidersResponse {
+  repeated ListCatalogueProvidersResponseData data = 1;
+}
+
+message ListCatalogueProvidersResponseData {
+  Connection connection = 1;
+  optional DialectKind.Enum dialect = 2;
+  // The provider's documentation page.
+  optional string doc = 3;
+  // Where requests go by default (may hold `${VAR}`); custom providers: their base URL.
+  optional string endpoint = 4;
+  repeated string env = 5;
+  repeated CredentialField.Enum fields = 6;
+  ProviderGuide guide = 7;
+  string id = 8;
+  ProviderKind.Enum kind = 9;
+  optional string logo = 10;
+  // The logo has its own colours; don't invert it on a dark theme.
+  bool logo_full_color = 11;
+  uint64 model_count = 12;
+  string name = 13;
+  ProviderOrigin.Enum origin = 14;
+  // One of the providers vizier supported before the catalogue.
+  bool popular = 15;
+}
+
+message ListLocalEmbeddingModelsRequest {
+}
+
+message ListLocalEmbeddingModelsResponse {
+  repeated ListLocalEmbeddingModelsResponseData data = 1;
+}
+
+// One local embedding model. `variant` is what an agent's config names; today it is the name.
+message ListLocalEmbeddingModelsResponseData {
+  string name = 1;
+  string tier = 2;
+  string variant = 3;
+}
+
+message ListMediaModelsRequest {
+  // `speech`, `transcription` or `image`.
+  optional string capability = 1;
+}
+
+message ListMediaModelsResponse {
+  // One OpenRouter media capability's listing (spec 028, contract `media-catalogue-api.md`).
+  ListMediaModelsResponseData data = 1;
+}
+
+// One OpenRouter media capability's listing (spec 028, contract `media-catalogue-api.md`).
+message ListMediaModelsResponseData {
+  MediaCapability.Enum capability = 1;
+  optional string checked_at = 2;
+  // The documented default voice; `Some` for speech, `None` otherwise.
+  optional string default_voice = 3;
+  string fetched_at = 4;
+  repeated MediaModelSummary models = 5;
+  RefreshStatus refresh = 6;
+  // `bundled` (the embedded seed) or `cached` (a refreshed copy).
+  string source = 7;
+}
+
+message RefreshCatalogueRequest {
+}
+
+message RefreshCatalogueResponse {
+  RefreshCatalogueResponseData data = 1;
+}
+
+message RefreshCatalogueResponseData {
+  optional string checked_at = 1;
+  string fetched_at = 2;
+  uint64 model_count = 3;
+  uint64 provider_count = 4;
+  RefreshStatus refresh = 5;
+  // `bundled` (the build-time seed) or `cached` (a refreshed copy).
+  string source = 6;
+  // Every catalogue source, in registration order. The fields above stay
+  // models.dev's, so existing readers keep working.
+  repeated SourceStatus sources = 7;
+}
+
+message RefreshMediaModelsRequest {
+  // `speech`, `transcription` or `image`
+  string capability = 1;
+}
+
+message RefreshMediaModelsResponse {
+  // One OpenRouter media capability's listing (spec 028, contract `media-catalogue-api.md`).
+  RefreshMediaModelsResponseData data = 1;
+}
+
+// One OpenRouter media capability's listing (spec 028, contract `media-catalogue-api.md`).
+message RefreshMediaModelsResponseData {
+  MediaCapability.Enum capability = 1;
+  optional string checked_at = 2;
+  // The documented default voice; `Some` for speech, `None` otherwise.
+  optional string default_voice = 3;
+  string fetched_at = 4;
+  repeated MediaModelSummary models = 5;
+  RefreshStatus refresh = 6;
+  // `bundled` (the embedded seed) or `cached` (a refreshed copy).
+  string source = 7;
+}

@@ -1,0 +1,119 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Notifications {
+  rpc CountNotifications(CountNotificationsRequest) returns (CountNotificationsResponse);
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc ListUnreadChats(ListUnreadChatsRequest) returns (ListUnreadChatsResponse);
+  rpc ReadAllNotifications(ReadAllNotificationsRequest) returns (ReadAllNotificationsResponse);
+  rpc ReadChatNotifications(ReadChatNotificationsRequest) returns (ReadChatNotificationsResponse);
+  rpc SetNotificationRead(SetNotificationReadRequest) returns (SetNotificationReadResponse);
+}
+
+message CountNotificationsRequest {
+}
+
+message CountNotificationsResponse {
+  // Counts over the whole visible, retained set, independent of the selected page/filter.
+  CountNotificationsResponseData data = 1;
+}
+
+// Counts over the whole visible, retained set, independent of the selected page/filter.
+message CountNotificationsResponseData {
+  uint64 all = 1;
+  uint64 read = 2;
+  uint64 unread = 3;
+}
+
+message ListNotificationsRequest {
+  // `all` (default), `unread` or `read`.
+  optional string filter = 1;
+  // The `next` of the previous page.
+  optional string before = 2;
+  // 1–50; default 20.
+  optional uint64 limit = 3;
+}
+
+message ListNotificationsResponse {
+  // One page of the inbox plus the counts for its filters.
+  ListNotificationsResponseData data = 1;
+}
+
+// One page of the inbox plus the counts for its filters.
+message ListNotificationsResponseData {
+  NotificationCounts counts = 1;
+  repeated NotificationItem items = 2;
+  // Pass as `before` for the next page; absent on the last one.
+  optional string next = 3;
+}
+
+message ListUnreadChatsRequest {
+}
+
+message ListUnreadChatsResponse {
+  repeated ListUnreadChatsResponseData data = 1;
+}
+
+// How many replies one person has not read in one of their own WebUI conversations.
+message ListUnreadChatsResponseData {
+  string agent_id = 1;
+  // The conversation's in-app path, as its notifications link to it.
+  string href = 2;
+  uint64 unread = 3;
+}
+
+message ReadAllNotificationsRequest {
+}
+
+message ReadAllNotificationsResponse {
+  // Counts over the whole visible, retained set, independent of the selected page/filter.
+  ReadAllNotificationsResponseData data = 1;
+}
+
+// Counts over the whole visible, retained set, independent of the selected page/filter.
+message ReadAllNotificationsResponseData {
+  uint64 all = 1;
+  uint64 read = 2;
+  uint64 unread = 3;
+}
+
+message ReadChatNotificationsRequest {
+  // The conversation's `href`, as `GET /notifications/chats` gives it.
+  optional string href = 1;
+}
+
+message ReadChatNotificationsResponse {
+  // Counts over the whole visible, retained set, independent of the selected page/filter.
+  ReadChatNotificationsResponseData data = 1;
+}
+
+// Counts over the whole visible, retained set, independent of the selected page/filter.
+message ReadChatNotificationsResponseData {
+  uint64 all = 1;
+  uint64 read = 2;
+  uint64 unread = 3;
+}
+
+message SetNotificationReadRequest {
+  // The notification's public id
+  int64 id = 1;
+  // `true` marks it read, `false` marks it unread.
+  optional bool read = 2;
+}
+
+message SetNotificationReadResponse {
+  // Counts over the whole visible, retained set, independent of the selected page/filter.
+  SetNotificationReadResponseData data = 1;
+}
+
+// Counts over the whole visible, retained set, independent of the selected page/filter.
+message SetNotificationReadResponseData {
+  uint64 all = 1;
+  uint64 read = 2;
+  uint64 unread = 3;
+}

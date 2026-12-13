@@ -28,6 +28,8 @@ A typed gRPC API with the same operations as the REST API, served over the same 
 
 Wire JSON of every generated message (pbjson) equals the REST JSON of the core type it came from; a round-trip test per message checks it against the OpenAPI examples.
 
+One difference is accepted: proto3 cannot tell an absent repeated or map field from an empty one, so a list or map REST leaves out comes back as `[]` or `{}`. Every such field in core deserializes a missing value as empty (`#[serde(default)]`), so the two mean the same to a REST client and to core. The round-trip test (`crates/vizier-grpc/tests/round_trip.rs`) treats them as equal and checks everything else exactly, on samples generated from the schema since the document has no examples.
+
 ## Example (generated shape)
 
 ```proto

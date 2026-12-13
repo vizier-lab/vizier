@@ -1,0 +1,136 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service AgentDream {
+  rpc GetDreamCycles(GetDreamCyclesRequest) returns (GetDreamCyclesResponse);
+  rpc GetDreamEntry(GetDreamEntryRequest) returns (GetDreamEntryResponse);
+  rpc GetDreamStatus(GetDreamStatusRequest) returns (GetDreamStatusResponse);
+  rpc ListDreamJournal(ListDreamJournalRequest) returns (ListDreamJournalResponse);
+  rpc ListDreamNights(ListDreamNightsRequest) returns (ListDreamNightsResponse);
+  rpc StartDream(StartDreamRequest) returns (StartDreamResponse);
+}
+
+message GetDreamCyclesRequest {
+  // Agent ID
+  string agent_id = 1;
+  // The `next` of the previous page: an RFC 3339 start time; cycles older than it follow.
+  optional string before = 2;
+  // 1–50; default 20.
+  optional uint64 limit = 3;
+}
+
+message GetDreamCyclesResponse {
+  GetDreamCyclesResponseData data = 1;
+}
+
+message GetDreamCyclesResponseData {
+  repeated DreamCycle cycles = 1;
+  // Pass as `before` for the next page; `null` at the end.
+  optional string next = 2;
+}
+
+message GetDreamEntryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Entry ID
+  string entry_id = 2;
+}
+
+message GetDreamEntryResponse {
+  GetDreamEntryResponseData data = 1;
+}
+
+message GetDreamEntryResponseData {
+  string agent_id = 1;
+  string content = 2;
+  string dream_cycle_id = 3;
+  optional uint64 duration_ms = 4;
+  string id = 5;
+  optional string model_used = 6;
+  optional string provider_used = 7;
+  optional string session_context = 8;
+  repeated string source_sessions = 9;
+  DreamStage.Enum stage = 10;
+  string timestamp = 11;
+}
+
+message GetDreamStatusRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message GetDreamStatusResponse {
+  GetDreamStatusResponseData data = 1;
+}
+
+message GetDreamStatusResponseData {
+  optional uint64 completed_sessions = 1;
+  optional string dream_model = 2;
+  optional string dream_provider = 3;
+  optional string last_dream = 4;
+  optional string next_dream = 5;
+  string status = 6;
+  optional uint64 total_sessions = 7;
+}
+
+message ListDreamJournalRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Max entries
+  optional uint64 limit = 2;
+  // Offset
+  optional uint64 offset = 3;
+}
+
+message ListDreamJournalResponse {
+  repeated ListDreamJournalResponseData data = 1;
+}
+
+message ListDreamJournalResponseData {
+  string agent_id = 1;
+  string content = 2;
+  string dream_cycle_id = 3;
+  optional uint64 duration_ms = 4;
+  string id = 5;
+  optional string model_used = 6;
+  optional string provider_used = 7;
+  optional string session_context = 8;
+  repeated string source_sessions = 9;
+  DreamStage.Enum stage = 10;
+  string timestamp = 11;
+}
+
+message ListDreamNightsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // 1–90; default 30.
+  optional uint32 days = 2;
+  // Ignored. Nights follow the instance's timezone. Kept so older clients keep working.
+  optional string tz = 3;
+}
+
+message ListDreamNightsResponse {
+  ListDreamNightsResponseData data = 1;
+}
+
+message ListDreamNightsResponseData {
+  // One per night, oldest first.
+  repeated DreamNight nights = 1;
+  // Dream revisions that belong to no cycle: written before cycles were recorded and
+  // outside every cycle's journal window.
+  uint32 unattributed = 2;
+}
+
+message StartDreamRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message StartDreamResponse {
+  string data = 1;
+}

@@ -153,6 +153,10 @@ pbjson = "0.9"
 pbjson-types = "0.9"
 pbjson-build = "0.9"
 protox = "0.10"
+# Reads the compiled descriptors at run time (field kinds for the JSON conversion, reflection).
+prost-reflect = "0.16"
+# Rust names of the generated messages, as prost spells them (`vizier-grpc`'s build script).
+heck = "0.5"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
 # The workspace's own crates. One version for all seven, bumped in this file only.
 vizier-derive = { path = "crates/vizier-derive", version = "0.18.0-rc.1" }
