@@ -297,10 +297,11 @@ pub struct CommandSync {
 }
 
 impl CommandSync {
-    pub fn new(agent_id: AgentId, workspace: &str, rules: PlatformRules) -> Self {
+    pub fn new(agent_id: AgentId, skills: &dyn crate::skill::source::SkillSource, rules: PlatformRules) -> Self {
+        use crate::skill::{scopes::SkillScope, source::manager};
         Self {
-            agent: SkillManager::for_agent(workspace, &agent_id),
-            global: SkillManager::new(workspace),
+            agent: manager(skills, &SkillScope::Agent(agent_id.clone())),
+            global: manager(skills, &SkillScope::Global),
             agent_id,
             rules,
             sent: Mutex::new(None),

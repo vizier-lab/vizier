@@ -1616,8 +1616,7 @@ pub async fn handle_request(
             // them as `Chat`, so this is the one place they are told apart.
             // A person's `/name` resolves the same scopes the tools do: the agent's own skills
             // first, then the global ones.
-            let skills =
-                crate::skill::scopes::SkillScopes::workspace(&deps.config.workspace, &session.0);
+            let skills = crate::skill::source::scopes(deps.skills.as_ref(), &session.0).await;
 
             let mut invoked = None;
             if let VizierRequestContent::Chat(text) = &request.content

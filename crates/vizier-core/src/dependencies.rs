@@ -60,6 +60,8 @@ pub struct VizierDependencies {
     /// Where uploads and artifact versions live (`specs/045-pluggable-storage`
     /// contracts/blob-store.md).
     pub blobs: Arc<dyn crate::storage::blob::BlobStore>,
+    /// Where installed skills are read and written: the workspace, or the blob store in a cluster.
+    pub skills: Arc<dyn crate::skill::source::SkillSource>,
     /// Permanent artifacts: metadata in SQLite, content in `blobs`,
     /// and the one resolver for artifact attachment bytes.
     pub artifacts: Arc<crate::artifacts::Artifacts>,
@@ -279,6 +281,7 @@ impl VizierDependencies {
         }
         .with_blobs(blobs.clone());
         let file_manager = FileManager::new(config.workspace.clone(), blobs.clone());
+        let skills = crate::skill::source::open(&config, blobs.clone(), &transport).await;
 
         let fm = file_manager.clone();
         // Subscribed before the task starts, so a command sent right away is not lost.
@@ -391,6 +394,7 @@ impl VizierDependencies {
             transport,
             file_manager,
             blobs,
+            skills,
             artifacts,
             session_files,
             // Detached scripts first, then workers: sections ready together keep this order.

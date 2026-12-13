@@ -2,7 +2,7 @@
 //!
 //! `publish_session_event` and `publish_integration_change` stay synchronous fire-and-forget calls,
 //! and the subscribers keep their `broadcast` receivers (and their lag behaviour). In between sits
-//! one pump task: it subscribes to `session.>` and `integration.changed` **before** it publishes
+//! one pump task: it subscribes to `session.>`, `integration.changed` and `skill.changed` **before** it publishes
 //! anything, publishes the outbox in order, and fans what comes back into the local broadcasts. So an
 //! event another node publishes reaches the same subscribers as one published here.
 //!
@@ -13,12 +13,13 @@ use tokio::sync::{broadcast, mpsc};
 use vizier_schema::{Bus, Envelope, Subject, SubjectPattern};
 
 use super::{InboxEvent, SessionEvent};
-use crate::{apps::events::AppEvent, schema::IntegrationChanged};
+use crate::{apps::events::AppEvent, schema::IntegrationChanged, skill::source::SkillChanged};
 
 pub const KIND_SESSION_EVENT: &str = "session_event";
 pub const KIND_INTEGRATION_CHANGED: &str = "integration_changed";
 pub const KIND_INBOX_EVENT: &str = "inbox_event";
 pub const KIND_APP_EVENT: &str = "app_event";
+pub const KIND_SKILL_CHANGED: &str = "skill_changed";
 
 #[allow(clippy::large_enum_variant)]
 pub(super) enum Outgoing {
@@ -26,6 +27,7 @@ pub(super) enum Outgoing {
     Integration(IntegrationChanged),
     Inbox(InboxEvent),
     App(AppEvent),
+    Skill(SkillChanged),
 }
 
 /// Start the pump. Needs a running tokio runtime.
@@ -35,30 +37,35 @@ pub(super) fn start(
     integration_tx: broadcast::Sender<IntegrationChanged>,
     inbox_tx: broadcast::Sender<InboxEvent>,
     app_tx: broadcast::Sender<AppEvent>,
+    skill_tx: broadcast::Sender<SkillChanged>,
 ) -> mpsc::UnboundedSender<Outgoing> {
     let (outbox, rx) = mpsc::unbounded_channel();
-    tokio::spawn(pump(bus, rx, session_tx, integration_tx, inbox_tx, app_tx));
+    tokio::spawn(pump(bus, rx, Locals { session_tx, integration_tx, inbox_tx, app_tx, skill_tx }));
     outbox
 }
 
-async fn pump(
-    bus: Bus,
-    mut outbox: mpsc::UnboundedReceiver<Outgoing>,
+/// The local broadcasts the pump fans into.
+struct Locals {
     session_tx: broadcast::Sender<SessionEvent>,
     integration_tx: broadcast::Sender<IntegrationChanged>,
     inbox_tx: broadcast::Sender<InboxEvent>,
     app_tx: broadcast::Sender<AppEvent>,
-) {
+    skill_tx: broadcast::Sender<SkillChanged>,
+}
+
+async fn pump(bus: Bus, mut outbox: mpsc::UnboundedReceiver<Outgoing>, locals: Locals) {
+    let Locals { session_tx, integration_tx, inbox_tx, app_tx, skill_tx } = locals;
     let sessions = bus.messaging.subscribe(SubjectPattern::parse("session.>").expect("a valid pattern")).await;
     let integrations = bus.messaging.subscribe(SubjectPattern::from(&Subject::integration_changed())).await;
     let inboxes = bus.messaging.subscribe(SubjectPattern::from(&Subject::inbox_events())).await;
     let apps = bus.messaging.subscribe(SubjectPattern::parse("app.>").expect("a valid pattern")).await;
-    let (mut sessions, mut integrations, mut inboxes, mut apps) = match (sessions, integrations, inboxes, apps) {
-        (Ok(s), Ok(i), Ok(b), Ok(a)) => (s, i, b, a),
-        (s, i, b, a) => {
+    let skills = bus.messaging.subscribe(SubjectPattern::from(&Subject::skill_changed())).await;
+    let (mut sessions, mut integrations, mut inboxes, mut apps, mut skills) = match (sessions, integrations, inboxes, apps, skills) {
+        (Ok(s), Ok(i), Ok(b), Ok(a), Ok(k)) => (s, i, b, a, k),
+        (s, i, b, a, k) => {
             tracing::error!(
                 "could not subscribe to events on the bus: {:?}",
-                s.err().or(i.err()).or(b.err()).or(a.err())
+                s.err().or(i.err()).or(b.err()).or(a.err()).or(k.err())
             );
             // Nothing can come back, so deliver what is published here straight to the subscribers.
             while let Some(out) = outbox.recv().await {
@@ -75,6 +82,9 @@ async fn pump(
                     Outgoing::App(ev) => {
                         let _ = app_tx.send(ev);
                     }
+                    Outgoing::Skill(ev) => {
+                        let _ = skill_tx.send(ev);
+                    }
                 }
             }
             return;
@@ -90,6 +100,7 @@ async fn pump(
                     Outgoing::Integration(ev) => publish_integration(&bus, &integration_tx, ev).await,
                     Outgoing::Inbox(ev) => publish_inbox(&bus, &inbox_tx, ev).await,
                     Outgoing::App(ev) => publish_app(&bus, &app_tx, ev).await,
+                    Outgoing::Skill(ev) => publish_skill(&bus, &skill_tx, ev).await,
                 }
             }
             Some((_, envelope)) = apps.recv() => {
@@ -127,6 +138,12 @@ async fn pump(
                 match envelope.decode::<IntegrationChanged>() {
                     Ok(ev) => { let _ = integration_tx.send(ev); }
                     Err(e) => tracing::warn!("dropping an undecodable integration event: {e}"),
+                }
+            }
+            Some((_, envelope)) = skills.recv() => {
+                match envelope.decode::<SkillChanged>() {
+                    Ok(ev) => { let _ = skill_tx.send(ev); }
+                    Err(e) => tracing::warn!("dropping an undecodable skill change: {e}"),
                 }
             }
         }
@@ -190,6 +207,21 @@ async fn publish_integration(bus: &Bus, local: &broadcast::Sender<IntegrationCha
         }
         Err(e) => {
             tracing::warn!("an integration change cannot go on the bus ({e}); delivering it locally");
+            let _ = local.send(ev);
+        }
+    }
+}
+
+async fn publish_skill(bus: &Bus, local: &broadcast::Sender<SkillChanged>, ev: SkillChanged) {
+    match Envelope::json(KIND_SKILL_CHANGED, &ev) {
+        Ok(envelope) => {
+            if let Err(e) = bus.messaging.publish(&Subject::skill_changed(), envelope).await {
+                tracing::warn!("could not publish a skill change, delivering it locally: {e}");
+                let _ = local.send(ev);
+            }
+        }
+        Err(e) => {
+            tracing::warn!("a skill change cannot go on the bus ({e}); delivering it locally");
             let _ = local.send(ev);
         }
     }

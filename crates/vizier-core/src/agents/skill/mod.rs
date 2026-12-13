@@ -41,11 +41,17 @@ impl VizierSkills {
         deps: VizierDependencies,
         indexer: Option<VizierIndexer>,
     ) -> Result<Self> {
-        let workspace = deps.config.workspace.clone();
+        let agent_scope = crate::skill::scopes::SkillScope::Agent(agent_id.clone());
+        let global_scope = crate::skill::scopes::SkillScope::Global;
+        for scope in [&agent_scope, &global_scope] {
+            if let Err(e) = deps.skills.refresh(scope).await {
+                tracing::warn!(agent = %agent_id, scope = scope.label(), "could not refresh skills: {e}");
+            }
+        }
         Ok(Self {
             agent_id: agent_id.clone(),
-            global_manager: SkillManager::new(&workspace),
-            agent_manager: SkillManager::for_agent(&workspace, &agent_id),
+            global_manager: crate::skill::source::manager(deps.skills.as_ref(), &global_scope),
+            agent_manager: crate::skill::source::manager(deps.skills.as_ref(), &agent_scope),
             indexer,
         })
     }

@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-
-
 use crate::skill::{SkillManager, SkillMeta, SkillSource};
+use crate::skill::scopes::SkillScope;
+use crate::skill::source::SkillSource as SkillStore;
 
 const DEFAULT_REGISTRY: &str = "https://github.com/vizier-lab/vizier.git";
 
@@ -76,6 +76,29 @@ pub fn install_skill(
             Err(crate::VizierError("Cannot install created skills".into()))
         }
     }
+}
+
+/// [`install_skill`] into `store`: the skills are fetched into a staging folder first, then each
+/// is handed to the store, which in a cluster writes the blob store before any node is told.
+pub async fn install_into(store: &dyn SkillStore, scope: &SkillScope, source: &str) -> crate::Result<Vec<String>> {
+    let staging = tempfile::TempDir::new()
+        .map_err(|e| crate::VizierError(format!("Failed to create temp dir: {}", e)))?;
+    let agent_id = match scope {
+        SkillScope::Agent(id) => Some(id.clone()),
+        SkillScope::Global => None,
+    };
+    let root = staging.path().to_path_buf();
+    let spec = source.to_string();
+    let installed = tokio::task::spawn_blocking(move || {
+        let manager = SkillManager::at(root.clone(), agent_id);
+        install_skill(&manager, &spec, &root)
+    })
+    .await
+    .map_err(|e| crate::VizierError(format!("skill install stopped: {}", e)))??;
+    for slug in &installed {
+        store.install(scope, slug, &staging.path().join(slug)).await?;
+    }
+    Ok(installed)
 }
 
 fn install_from_registry(
@@ -327,7 +350,7 @@ fn install_from_local(
     Ok(installed)
 }
 
-fn copy_dir_all(src: &Path, dst: &Path) -> crate::Result<()> {
+pub(crate) fn copy_dir_all(src: &Path, dst: &Path) -> crate::Result<()> {
     std::fs::create_dir_all(dst)
         .map_err(|e| crate::VizierError(format!("Failed to create directory: {}", e)))?;
 
