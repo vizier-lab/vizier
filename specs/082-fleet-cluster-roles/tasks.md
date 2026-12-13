@@ -120,7 +120,7 @@ description: "Task list for Fleet cluster roles"
 ### Tests for User Story 2
 
 - [x] T050 [P] [US2] Role test: worker whose lease renewal starts failing stops the agent (`AgentHost::release`) and does not resume its turn, in `crates/vizier-fleet/tests/worker.rs`
-- [ ] T051 [P] [US2] Takeover test with two worker runtimes on one bus and a dummyplug agent mid-turn: worker A's lease is made to expire; B resumes the turn from its last saved step, the reply is marked resumed, no step appears twice; A's late step write is refused by fencing, in `crates/vizier-fleet/tests/two_nodes.rs`
+- [x] T051 [P] [US2] Takeover test with two worker runtimes on one bus and a dummyplug agent mid-turn: worker A's lease is made to expire; B resumes the turn from its last saved step, the reply is marked resumed, no step appears twice; A's late step write is refused by fencing, in `crates/vizier-fleet/tests/two_nodes.rs`
 - [x] T052 [P] [US2] Placement test: a worker leaving (heartbeat expires) gets its agents reassigned; a worker joining receives agents one at a time until loads differ by at most one; no move happens on load change alone, in `crates/vizier-fleet/tests/control.rs`
 
 ### Implementation for User Story 2
@@ -147,7 +147,7 @@ description: "Task list for Fleet cluster roles"
 ### Tests for User Story 3
 
 - [x] T061 [P] [US3] Role test with a fake clock: control A leads; A's renewals fail; A stops the scheduler before the lease expires; B leads after expiry, in `crates/vizier-fleet/tests/control.rs`
-- [ ] T062 [P] [US3] Exactly-once test: two control runtimes and a scripted worker; a one-shot task due during the failover produces exactly one `task_run` row and one request on `agent.{id}.req`; a cron task across three failovers runs once per tick, in `crates/vizier-fleet/tests/control.rs`
+- [x] T062 [P] [US3] Exactly-once test: two control runtimes and a scripted worker; a one-shot task due during the failover produces exactly one `task_run` row and one request on `agent.{id}.req`; a cron task across three failovers runs once per tick, in `crates/vizier-fleet/tests/control.rs`
 - [x] T063 [P] [US3] Fencing test: the old leader's late write to a running `task_run` is refused after the new leader claimed `Scope::Control`, in `crates/vizier-fleet/tests/control.rs`
 
 ### Implementation for User Story 3
