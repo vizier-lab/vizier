@@ -131,6 +131,7 @@ async fn desktop_dispatch_matches_the_network_router() {
     }
 
     let mut covered = BTreeSet::new();
+    let mut occurrences = std::collections::HashMap::new();
     for person in &people {
         let dispatcher = Dispatcher::new(&runtime, person.id.clone());
         for (i, vector) in groups::all().iter().enumerate() {
@@ -170,6 +171,17 @@ async fn desktop_dispatch_matches_the_network_router() {
                 None => legacy.clone(),
             };
             let (named, legacy) = (portable_name(named), portable_name(legacy));
+            // The same request sent again later (a read after writes) gets its own file; the first
+            // keeps the name it always had.
+            let seen = occurrences.entry(named.clone()).or_insert(0usize);
+            *seen += 1;
+            let (named, legacy) = match *seen {
+                1 => (named, legacy),
+                n => {
+                    let again = format!("{}_{n}.json", named.trim_end_matches(".json"));
+                    (again.clone(), again)
+                }
+            };
             let file = if !record && !out_dir.join(&named).exists() { out_dir.join(&legacy) } else { out_dir.join(&named) };
             let mut snapshot = json!({ "status": desk.0, "body": desk.1 });
             strip_ids(&mut snapshot, &people);
