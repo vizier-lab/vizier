@@ -85,6 +85,8 @@ pub(crate) fn respond<T: Serialize + Clone>(
                     message,
                     serde_json::json!({"error": code}),
                 ),
+                // Its code and details are what the client reads (`capability_unavailable`).
+                ServiceError::Unprocessable { .. } => crate::error::ApiError(e).into_response(),
                 _ => err_response::<String>(status, message).into_response(),
             }
         }

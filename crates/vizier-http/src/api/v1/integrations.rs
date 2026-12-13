@@ -106,6 +106,8 @@ pub(crate) fn failure(e: ServiceError, required: Option<serde_json::Value>) -> R
             message,
             serde_json::json!({ "error": "forbidden", "required": required }),
         ),
+        // Its code and details are what the client reads (`capability_unavailable`).
+        e @ ServiceError::Unprocessable { .. } => crate::error::ApiError(e).into_response(),
         other => plain(status, other.message().to_string()),
     }
 }

@@ -38,6 +38,8 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
     Router::new()
         .route("/ping", get(ping))
         .route("/status", get(status))
+        // Public: what this build can do, read before sign-in too.
+        .route("/utils/capabilities", get(utils::capabilities))
         // Auth routes (some public, some protected)
         .route("/auth/login", post(auth::login))
         .route(

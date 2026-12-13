@@ -23,6 +23,10 @@ impl IntegrationKind for TelegramKind {
         "telegram"
     }
 
+    fn required_flag(&self) -> Option<&'static str> {
+        Some("channel-telegram")
+    }
+
     fn family(&self) -> IntegrationFamily {
         IntegrationFamily::Channel
     }

@@ -3,7 +3,7 @@
 //! The crate has two tiers of public items:
 //!
 //! - **Stable**: [`runtime::VizierRuntime`] and its options, events and health, [`auth`],
-//!   [`config`], [`error`], [`schema`] (the request/response types a host sends and reads),
+//!   [`build`], [`config`], [`error`], [`schema`] (the request/response types a host sends and reads),
 //!   [`server_role`] (which of the server's roles a process runs), [`transport::VizierTransport`],
 //!   [`agents_client`] (the seam the gateway side reaches agents through) and [`access`]. These
 //!   are documented and checked for breaking changes.
@@ -73,6 +73,8 @@ pub mod prelude {
 pub mod access;
 pub mod agents_client;
 pub mod auth;
+/// What this build was compiled with, as capability names.
+pub mod build;
 pub mod config;
 pub mod error;
 pub mod recovery;

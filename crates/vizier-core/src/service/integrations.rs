@@ -68,6 +68,7 @@ pub fn refusal(e: core_service::ServiceError) -> ServiceError {
         },
         core_service::ServiceError::Conflict(c) => conflict(&c),
         core_service::ServiceError::Storage(e) => storage(e),
+        core_service::ServiceError::CapabilityUnavailable(flag) => ServiceError::missing_flag(flag),
     }
 }
 

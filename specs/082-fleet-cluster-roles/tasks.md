@@ -365,7 +365,27 @@ Every PR: its own tests green, clippy clean, quickstart steps it enables walked 
 
 ## Capability audit
 
-*(filled by T099)*
+WebUI controls that need a build capability. Paths are relative to `webui/app/`. "Hidden" renders nothing; the server refuses the same thing with `capability_unavailable` whatever the client shows.
+
+**Gated** (with `useCapability` / `hasCapability`):
+
+| File | Control | Capability |
+|---|---|---|
+| `routes/integrations-channels.tsx` | Add connection: each platform tab; the Add buttons when no platform is left | `channel/discord`, `channel/telegram`, `channel/whatsapp` |
+| `screens/settings/ConnectedAccountsCard.tsx` | A platform's "not connected" row (a row still holding an account stays, so it can be unlinked) | `channel/discord`, `channel/telegram`, `channel/whatsapp` |
+| `screens/agents/settings/Abilities.tsx` (Config and Custom creation) | Kokoro and Whisper in the speech provider pickers, and their model and voice selects | `provider/media` |
+| `lib/guidedAbilities.ts` via `screens/agents/NewAgent.tsx` | "Listen and speak" in Guided creation (Guided's voice is local Kokoro + Whisper) | `provider/media` |
+
+**Server-driven, confirmed unchanged**: the addon catalogue (`routes/integrations-addons.tsx`, `screens/agents/settings/AddonsSection.tsx`, Guided's web/docs/agents/shell abilities through `offeredAbilities`) reads `/integrations/kinds`, which a build without `addon-documents`, `addon-searxng` or `addon-metavizier` already leaves those kinds out of; tool categories and the provider catalogue come from the server too.
+
+**Nothing to gate**: the WebUI has no Docker shell option (`addon/docker`; the agent `tools.shell` field is API-only, refused server-side), no telemetry settings (`telemetry`), and no media provider settings (`provider/media` gates only the local Kokoro and Whisper engines, which are agent settings, not providers). `role/*`, `bus/nats` and `gateway/grpc` gate nothing in the WebUI.
+
+**Left for review** (copy or an empty region, not hidden in code):
+
+- `routes/integrations-channels.tsx`: with no channel capability at all, the Channels page keeps its empty state "Connect a Discord or Telegram bot, or a WhatsApp number…" with no way to add one. Needs a mockup.
+- `screens/settings/ConnectedAccountsCard.tsx`: with no channel capability, the card has no rows but keeps its description and code form; with some, the description still names all three platforms. Needs a mockup.
+- Copy naming all platforms regardless of build: `layouts/AuthLayout.tsx` ("Serves Discord, Telegram, WhatsApp, Web"), `routes/connect.tsx`, `screens/integrations/SelfManagementCard.tsx`.
+- `screens/chat/ConversationPicker.tsx` platform filter: history of past conversations, kept as data.
 
 ## Handler audit
 

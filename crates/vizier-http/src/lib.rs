@@ -582,6 +582,7 @@ where
             vizier_core::apps::turn::FixKind,
             api::v1::apps::SetAppVersionRequest,
             api::v1::utils::Capabilities,
+            vizier_core::build::Flavour,
             vizier_core::setup::SetupStates,
             vizier_core::setup::SetupState,
             vizier_core::setup::SetupPhase,

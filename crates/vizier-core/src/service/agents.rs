@@ -817,6 +817,34 @@ fn unavailable(e: crate::error::VizierError) -> ServiceError {
     ServiceError::Unavailable(e.0)
 }
 
+/// Agent settings that need an engine flag, each with whether a config uses it. Document tools
+/// are the Office addon, so the integration kinds hold that requirement, not this table.
+/// A Cargo flag and whether a config uses what it gates.
+type Requirement = (&'static str, fn(&AgentConfig) -> bool);
+
+const CONFIG_REQUIREMENTS: &[Requirement] = &[
+    ("addon-docker", |c| matches!(c.tools.shell, Some(crate::config::shell::ShellConfig::Docker(_)))),
+    // Only the local engines are compiled behind the flag; the hosted ones work without it.
+    ("provider-media", |c| {
+        c.tools.tts.enabled && c.tools.tts.settings.provider == crate::schema::agent::TtsProvider::Kokoro
+    }),
+    ("provider-media", |c| {
+        c.tools.stt.enabled && c.tools.stt.settings.provider == crate::schema::agent::SttProvider::Whisper
+    }),
+];
+
+/// Refuse a setting this build cannot run. One the agent already had is left alone, so an
+/// agent moved to a leaner build can still be edited.
+fn check_capabilities(config: &AgentConfig, existing: Option<&AgentConfig>) -> Result<(), ServiceError> {
+    for (flag, uses) in CONFIG_REQUIREMENTS {
+        if crate::build::has_flag(flag) || !uses(config) || existing.is_some_and(uses) {
+            continue;
+        }
+        return Err(ServiceError::missing_flag(flag));
+    }
+    Ok(())
+}
+
 pub async fn create(
     s: &Services,
     who: &Principal,
@@ -833,6 +861,7 @@ pub async fn create(
     if config.tools.shell.is_some() {
         crate::access::require(who, crate::access::perm::SHELL)?;
     }
+    check_capabilities(&config, None)?;
     config.owner_id = Some(who.user_id.clone());
     let saved = config.clone();
 
@@ -893,6 +922,7 @@ pub(super) async fn save(
     existing: &AgentConfig,
     mut config: AgentConfig,
 ) -> Result<AgentSaved, ServiceError> {
+    check_capabilities(&config, Some(existing))?;
     config.owner_id = existing.owner_id.clone();
     config.shared_to = existing.shared_to.clone();
     let saved = config.clone();
@@ -1624,5 +1654,61 @@ mod live_voice_input_tests {
         let mut incoming = body(serde_json::json!({ "fetch": true })).into_config();
         merge_live_voice(&mut incoming, None, &stored);
         assert_eq!(incoming.tools.live_voice.settings.idle_stop_seconds, 30);
+    }
+}
+
+#[cfg(test)]
+mod capability_tests {
+    use super::*;
+    use crate::config::shell::{DockerShellConfig, ShellConfig};
+    use crate::schema::agent::{SttProvider, TtsProvider};
+
+    fn plain() -> AgentConfig {
+        serde_json::from_value::<CreateAgentRequest>(serde_json::json!({
+            "agent_id": "helper",
+            "name": "helper",
+            "provider": "openai",
+            "model": "gpt",
+        }))
+        .expect("a request")
+        .into_config()
+    }
+
+    fn refused_flag(result: Result<(), ServiceError>) -> Option<String> {
+        match result {
+            Ok(()) => None,
+            Err(ServiceError::Unprocessable { code, data, .. }) => {
+                assert_eq!(code, "capability_unavailable");
+                data["flag"].as_str().map(str::to_string)
+            }
+            Err(e) => panic!("unexpected refusal: {e}"),
+        }
+    }
+
+    #[test]
+    fn a_docker_shell_needs_addon_docker() {
+        let mut config = plain();
+        assert_eq!(refused_flag(check_capabilities(&config, None)), None);
+        config.tools.shell = Some(ShellConfig::Docker(DockerShellConfig::default()));
+        let expected = (!cfg!(feature = "addon-docker")).then(|| "addon-docker".to_string());
+        assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
+        // Already saved that way: editing the agent is not refused.
+        assert_eq!(refused_flag(check_capabilities(&config, Some(&config.clone()))), None);
+    }
+
+    #[test]
+    fn local_speech_needs_provider_media_and_only_when_switched_on() {
+        let expected = (!cfg!(feature = "provider-media")).then(|| "provider-media".to_string());
+        let mut config = plain();
+        config.tools.tts.settings.provider = TtsProvider::Kokoro;
+        config.tools.stt.settings.provider = SttProvider::Whisper;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), None, "off: the default provider is no use of it");
+        config.tools.tts.enabled = true;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
+        config.tools.tts.settings.provider = TtsProvider::Openai;
+        config.tools.stt.enabled = true;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
+        config.tools.stt.settings.provider = SttProvider::Openai;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), None, "hosted speech needs no flag");
     }
 }

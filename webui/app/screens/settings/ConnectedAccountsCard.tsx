@@ -9,10 +9,20 @@ import {
     type Platform,
 } from '../../api/endpoints/connections'
 import { accountName, bareHandle, connectedSince, isCodeShaped, normalizeCode, platformName } from '../../lib/connect'
+import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
 import { useConnect } from './useConnect'
 
 const PLATFORMS: Platform[] = ['discord', 'telegram', 'whatsapp']
+
+/**
+ * The platforms to list: those this build can connect to, and any other that still holds an
+ * account of this person's, so it can be unlinked.
+ */
+export const listedPlatforms = (found: Connections, features: string[] | null) =>
+    PLATFORMS.filter(
+        (p) => hasCapability(features, `channel/${p}`) || found.links.some((l) => l.platform === p) || found.unverified.some((u) => u.platform === p)
+    )
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : undefined)
 
@@ -27,6 +37,7 @@ export function ConnectedAccountsCard() {
     const [asking, setAsking] = useState(false)
     const [unlinking, setUnlinking] = useState(false)
     const [removing, setRemoving] = useState<Platform>()
+    const features = useCapabilities((s) => s.features)
 
     const load = useCallback(
         () =>
@@ -128,7 +139,7 @@ export function ConnectedAccountsCard() {
             ) : !connections ? (
                 <Skeleton className="h-120" />
             ) : (
-                <div className="flex flex-col gap-8">{PLATFORMS.map((platform) => row(platform, connections))}</div>
+                <div className="flex flex-col gap-8">{listedPlatforms(connections, features).map((platform) => row(platform, connections))}</div>
             )}
             <form className="flex flex-col gap-6 border-t border-border pt-14" onSubmit={submit}>
                 <div className="flex flex-wrap items-end gap-8">

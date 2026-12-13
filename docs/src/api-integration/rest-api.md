@@ -204,6 +204,8 @@ Discord and Telegram bots, addons (Shell, HTTP, Brave Search, Office) and MCP se
 
 Changes apply from the agent's next turn and never restart it.
 
+Creating or changing an integration whose kind this build left out (Discord without `channel-discord`, for example) is refused with `422`, `code: "capability_unavailable"` and `data: { "capability", "flag" }`; see [Build Flavours](../configuration/build-flavours.md#refusals).
+
 ## Functions (custom tools)
 
 `GET /agents/{id}/custom-tools` (and `/{tool}`, `/{tool}/versions`, `/{tool}/diff`, `/events`), `PUT /agents/{id}/custom-tools/{tool}`, `…/{tool}/enabled`, `…/{tool}/rollback`, `DELETE …/{tool}` and `PUT /agents/{id}/custom-tool-categories/{name}`. Changes need `manage_functions`; there is no create or run route. See [Functions](../configuration/custom-tools.md).
@@ -361,6 +363,7 @@ An item is `{ id, at, action, agent_id, agent_name, agent_exists, via_agent_id, 
 | `GET` | `/utils/timezone` | The server's timezone `{ name, offset }` |
 | `GET` | `/inbox/stream` | WebSocket: live notifications and setup progress (frames `hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) |
 | `GET` | `/status` | No auth. `{ online, version, setup_required }`: what the sign-in page shows before anyone has signed in |
+| `GET` | `/utils/capabilities` | No auth. `{ apps, features, version, flavour }`: whether this host has apps, the sorted [capability names](../configuration/build-flavours.md#what-a-client-reads) of its build, and `full`, `default` or `custom`. A client hides what needs a capability that is not listed; a server that sends no `features` has them all |
 
 ## WebSocket chat
 

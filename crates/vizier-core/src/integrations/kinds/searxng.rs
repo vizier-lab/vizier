@@ -41,6 +41,10 @@ impl IntegrationKind for SearxngKind {
         "searxng"
     }
 
+    fn required_flag(&self) -> Option<&'static str> {
+        Some("addon-searxng")
+    }
+
     fn family(&self) -> IntegrationFamily {
         IntegrationFamily::Addon
     }

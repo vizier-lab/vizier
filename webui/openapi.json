@@ -17,9 +17,9 @@
     "/agent-changes": {
       "get": {
         "tags": [
-          "api::v1::agent_changes"
+          "agents"
         ],
-        "operationId": "list",
+        "operationId": "list_agent_changes",
         "parameters": [
           {
             "name": "agent",
@@ -67,7 +67,7 @@
     "/agents": {
       "get": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
         "operationId": "list_agents",
         "parameters": [
@@ -173,7 +173,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
         "operationId": "create_agent",
         "requestBody": {
@@ -220,12 +220,32 @@
         }
       }
     },
+    "/agents/health": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "check_agents_health",
+        "responses": {
+          "200": {
+            "description": "Health status of all agents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_AgentHealthStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}": {
       "get": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
-        "operationId": "agent_detail",
+        "operationId": "get_agent",
         "parameters": [
           {
             "name": "agent_id",
@@ -262,7 +282,7 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
         "operationId": "update_agent",
         "parameters": [
@@ -321,7 +341,7 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
         "operationId": "delete_agent",
         "parameters": [
@@ -362,9 +382,9 @@
     "/agents/{agent_id}/artifacts": {
       "get": {
         "tags": [
-          "api::v1::agents::artifacts"
+          "agent_artifacts"
         ],
-        "operationId": "list_artifacts",
+        "operationId": "list_agent_artifacts",
         "parameters": [
           {
             "name": "agent_id",
@@ -490,9 +510,9 @@
     "/agents/{agent_id}/artifacts/activity": {
       "get": {
         "tags": [
-          "api::v1::agents::artifacts"
+          "agent_artifacts"
         ],
-        "operationId": "activity",
+        "operationId": "list_agent_artifact_activity",
         "parameters": [
           {
             "name": "agent_id",
@@ -574,9 +594,9 @@
     "/agents/{agent_id}/artifacts/{artifact_id}": {
       "get": {
         "tags": [
-          "api::v1::agents::artifacts"
+          "agent_artifacts"
         ],
-        "operationId": "artifact_detail",
+        "operationId": "get_agent_artifact",
         "parameters": [
           {
             "name": "agent_id",
@@ -632,9 +652,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents::artifacts"
+          "agent_artifacts"
         ],
-        "operationId": "delete_artifact",
+        "operationId": "delete_agent_artifact",
         "parameters": [
           {
             "name": "agent_id",
@@ -692,9 +712,9 @@
     "/agents/{agent_id}/artifacts/{artifact_id}/content": {
       "get": {
         "tags": [
-          "api::v1::agents::artifacts"
+          "agent_artifacts"
         ],
-        "operationId": "artifact_content",
+        "operationId": "get_agent_artifact_content",
         "parameters": [
           {
             "name": "agent_id",
@@ -717,10 +737,34 @@
         ],
         "responses": {
           "200": {
-            "description": "Current artifact bytes"
+            "description": "Current artifact bytes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           },
           "206": {
-            "description": "A byte range of the current content"
+            "description": "A byte range of the current content",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           },
           "403": {
             "description": "No artifact view permission",
@@ -748,9 +792,9 @@
     "/agents/{agent_id}/btw": {
       "post": {
         "tags": [
-          "api::v1::agents"
+          "chat"
         ],
-        "operationId": "agent_btw",
+        "operationId": "send_agent_btw",
         "parameters": [
           {
             "name": "agent_id",
@@ -859,7 +903,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}": {
       "delete": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
         "operationId": "delete_topic",
         "parameters": [
@@ -916,7 +960,7 @@
       },
       "patch": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
         "operationId": "rename_topic",
         "parameters": [
@@ -995,9 +1039,9 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/chat": {
       "get": {
         "tags": [
-          "api::v1::agents::channel"
+          "chat"
         ],
-        "operationId": "chat",
+        "operationId": "stream_topic_chat",
         "parameters": [
           {
             "name": "agent_id",
@@ -1040,7 +1084,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detached-scripts": {
       "get": {
         "tags": [
-          "api::v1::agents::detached"
+          "topics"
         ],
         "operationId": "list_detached_scripts",
         "parameters": [
@@ -1099,7 +1143,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detached-scripts/{script_id}": {
       "get": {
         "tags": [
-          "api::v1::agents::detached"
+          "topics"
         ],
         "operationId": "get_detached_script",
         "parameters": [
@@ -1164,10 +1208,79 @@
         }
       }
     },
+    "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detail": {
+      "get": {
+        "tags": [
+          "topics"
+        ],
+        "operationId": "get_topic",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "path",
+            "description": "Channel ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic_id",
+            "in": "path",
+            "description": "Topic ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Topic detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_TopicEntry"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent or topic not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/files": {
       "get": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
         "operationId": "list_topic_files",
         "parameters": [
@@ -1255,12 +1368,89 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "topics"
+        ],
+        "operationId": "clear_topic_files",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel_id",
+            "in": "path",
+            "description": "Channel ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic_id",
+            "in": "path",
+            "description": "Topic ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "How many session files were removed and their stored bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_ClearResult"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A turn is running or queued in this conversation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/files/promote": {
       "post": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
         "operationId": "promote_topic_file",
         "parameters": [
@@ -1359,7 +1549,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/history": {
       "get": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
         "operationId": "get_topic_history",
         "parameters": [
@@ -1428,7 +1618,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}": {
       "get": {
         "tags": [
-          "api::v1::agents::ui_pages"
+          "topics"
         ],
         "operationId": "get_ui_page",
         "parameters": [
@@ -1496,7 +1686,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}/versions/{version}": {
       "get": {
         "tags": [
-          "api::v1::agents::ui_pages"
+          "topics"
         ],
         "operationId": "get_ui_page_version",
         "parameters": [
@@ -1550,7 +1740,14 @@
         ],
         "responses": {
           "200": {
-            "description": "The version's HTML source as text/plain (it runs only in its frame); a version never changes, so it may be cached for good"
+            "description": "The version's HTML source as text/plain (it runs only in its frame); a version never changes, so it may be cached for good",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "description": "Page or version not found",
@@ -1568,9 +1765,9 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}/versions/{version}/frame": {
       "get": {
         "tags": [
-          "api::v1::agents::ui_pages"
+          "topics"
         ],
-        "operationId": "get_ui_frame_ticket",
+        "operationId": "get_ui_page_frame_ticket",
         "parameters": [
           {
             "name": "agent_id",
@@ -1647,9 +1844,9 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/prompts": {
       "get": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
-        "operationId": "get_topic_prompts",
+        "operationId": "list_topic_prompts",
         "parameters": [
           {
             "name": "agent_id",
@@ -1706,7 +1903,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/subagents": {
       "get": {
         "tags": [
-          "api::v1::agents::subagents"
+          "topics"
         ],
         "operationId": "list_subagents",
         "parameters": [
@@ -1765,7 +1962,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/subagents/{subagent_id}": {
       "get": {
         "tags": [
-          "api::v1::agents::subagents"
+          "topics"
         ],
         "operationId": "get_subagent",
         "parameters": [
@@ -1833,9 +2030,9 @@
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/subagents/{subagent_id}/history": {
       "get": {
         "tags": [
-          "api::v1::agents::subagents"
+          "topics"
         ],
-        "operationId": "subagent_history",
+        "operationId": "get_subagent_history",
         "parameters": [
           {
             "name": "agent_id",
@@ -1901,7 +2098,7 @@
     "/agents/{agent_id}/channel/{channel_id}/topics": {
       "get": {
         "tags": [
-          "api::v1::agents::channel"
+          "topics"
         ],
         "operationId": "list_topics",
         "parameters": [
@@ -1961,9 +2158,9 @@
     "/agents/{agent_id}/chat": {
       "post": {
         "tags": [
-          "api::v1::agents"
+          "chat"
         ],
-        "operationId": "agent_chat",
+        "operationId": "send_agent_chat",
         "parameters": [
           {
             "name": "agent_id",
@@ -2011,10 +2208,10 @@
     "/agents/{agent_id}/conversations": {
       "get": {
         "tags": [
-          "api::v1::agents::conversations"
+          "agents"
         ],
         "description": "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.",
-        "operationId": "list",
+        "operationId": "list_agent_conversations",
         "parameters": [
           {
             "name": "agent_id",
@@ -2111,11 +2308,11 @@
     "/agents/{agent_id}/core": {
       "get": {
         "tags": [
-          "api::v1::agents::core"
+          "agent_core"
         ],
         "summary": "**Deprecated.** Read the identity document at `GET /agents/{agent_id}/memory/doc/core/soul`\ninstead; this is a projection over that same document.",
         "description": "DEPRECATED — identity is the memory document `core/soul`. Use `GET /agents/{agent_id}/memory/doc/core/soul` instead. Kept working with unchanged response shapes; it reads the same document, so the two can never disagree.",
-        "operationId": "get_core",
+        "operationId": "get_agent_core",
         "parameters": [
           {
             "name": "agent_id",
@@ -2152,11 +2349,11 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents::core"
+          "agent_core"
         ],
         "summary": "**Deprecated.** Write the identity document at `PUT /agents/{agent_id}/memory/doc/core/soul`\ninstead; this is a projection over that same document.",
         "description": "DEPRECATED — identity is the memory document `core/soul`. Use `PUT /agents/{agent_id}/memory/doc/core/soul` instead. `base_seq` still refuses a stale save with 409.",
-        "operationId": "update_core",
+        "operationId": "update_agent_core",
         "parameters": [
           {
             "name": "agent_id",
@@ -2225,11 +2422,11 @@
     "/agents/{agent_id}/core/history": {
       "get": {
         "tags": [
-          "api::v1::agents::core"
+          "agent_core"
         ],
         "summary": "**Deprecated.** Use the memory revision endpoints for `core/soul` instead; this projects the\nsame `memory_revision` rows.",
         "description": "DEPRECATED — this projects the memory revision history of `core/soul`. Use the memory revision endpoints for `core/soul` instead.",
-        "operationId": "get_core_history",
+        "operationId": "list_agent_core_history",
         "parameters": [
           {
             "name": "agent_id",
@@ -2326,11 +2523,11 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents::core"
+          "agent_core"
         ],
         "summary": "**Deprecated.** Use the memory rollback endpoint for `core/soul` instead; this restores\nthrough the same write path.",
         "description": "DEPRECATED — this restores a memory revision of `core/soul`. Use the memory rollback endpoint for `core/soul` instead.",
-        "operationId": "rollback_core",
+        "operationId": "rollback_agent_core",
         "parameters": [
           {
             "name": "agent_id",
@@ -2379,9 +2576,9 @@
     "/agents/{agent_id}/custom-tool-categories/{name}": {
       "put": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "update_category",
+        "operationId": "update_custom_tool_category",
         "parameters": [
           {
             "name": "agent_id",
@@ -2438,9 +2635,9 @@
     "/agents/{agent_id}/custom-tools": {
       "get": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "list",
+        "operationId": "list_custom_tools",
         "parameters": [
           {
             "name": "agent_id",
@@ -2472,9 +2669,9 @@
     "/agents/{agent_id}/custom-tools/events": {
       "get": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "events",
+        "operationId": "list_custom_tool_events",
         "parameters": [
           {
             "name": "agent_id",
@@ -2532,9 +2729,9 @@
     "/agents/{agent_id}/custom-tools/{tool}": {
       "get": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "detail",
+        "operationId": "get_custom_tool",
         "parameters": [
           {
             "name": "agent_id",
@@ -2586,9 +2783,9 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "edit",
+        "operationId": "update_custom_tool",
         "parameters": [
           {
             "name": "agent_id",
@@ -2646,9 +2843,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "remove",
+        "operationId": "delete_custom_tool",
         "parameters": [
           {
             "name": "agent_id",
@@ -2685,9 +2882,9 @@
     "/agents/{agent_id}/custom-tools/{tool}/diff": {
       "get": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "diff",
+        "operationId": "get_custom_tool_diff",
         "parameters": [
           {
             "name": "agent_id",
@@ -2750,9 +2947,9 @@
     "/agents/{agent_id}/custom-tools/{tool}/enabled": {
       "put": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "set_enabled",
+        "operationId": "set_custom_tool_enabled",
         "parameters": [
           {
             "name": "agent_id",
@@ -2806,9 +3003,9 @@
     "/agents/{agent_id}/custom-tools/{tool}/rollback": {
       "post": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "rollback",
+        "operationId": "rollback_custom_tool",
         "parameters": [
           {
             "name": "agent_id",
@@ -2868,9 +3065,9 @@
     "/agents/{agent_id}/custom-tools/{tool}/versions": {
       "get": {
         "tags": [
-          "api::v1::agents::custom_tools"
+          "agent_custom_tools"
         ],
-        "operationId": "versions",
+        "operationId": "list_custom_tool_versions",
         "parameters": [
           {
             "name": "agent_id",
@@ -2937,9 +3134,9 @@
     "/agents/{agent_id}/dream/cycles": {
       "get": {
         "tags": [
-          "api::v1::agents::dream"
+          "agent_dream"
         ],
-        "operationId": "dream_cycles",
+        "operationId": "get_dream_cycles",
         "parameters": [
           {
             "name": "agent_id",
@@ -3011,12 +3208,143 @@
         }
       }
     },
+    "/agents/{agent_id}/dream/journal": {
+      "get": {
+        "tags": [
+          "agent_dream"
+        ],
+        "operationId": "list_dream_journal",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Max entries",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Offset",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dream journal entries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_DreamJournalEntry"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/dream/journal/{entry_id}": {
+      "get": {
+        "tags": [
+          "agent_dream"
+        ],
+        "operationId": "get_dream_entry",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "description": "Entry ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dream journal entry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DreamJournalEntry"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Entry not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/dream/nights": {
       "get": {
         "tags": [
-          "api::v1::agents::dream"
+          "agent_dream"
         ],
-        "operationId": "dream_nights",
+        "operationId": "list_dream_nights",
         "parameters": [
           {
             "name": "agent_id",
@@ -3089,12 +3417,114 @@
         }
       }
     },
+    "/agents/{agent_id}/dream/status": {
+      "get": {
+        "tags": [
+          "agent_dream"
+        ],
+        "operationId": "get_dream_status",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dream status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_DreamStatusResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/dream/trigger": {
+      "post": {
+        "tags": [
+          "agent_dream"
+        ],
+        "operationId": "start_dream",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dream cycle started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/integrations": {
       "get": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "list",
+        "operationId": "list_agent_integrations",
         "parameters": [
           {
             "name": "agent_id",
@@ -3215,9 +3645,9 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "create",
+        "operationId": "create_agent_integration",
         "parameters": [
           {
             "name": "agent_id",
@@ -3265,9 +3695,9 @@
     "/agents/{agent_id}/integrations/events": {
       "get": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "list_events",
+        "operationId": "list_agent_integration_events",
         "parameters": [
           {
             "name": "agent_id",
@@ -3334,9 +3764,9 @@
     "/agents/{agent_id}/integrations/grants": {
       "get": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "get_grants",
+        "operationId": "get_agent_integration_grants",
         "parameters": [
           {
             "name": "agent_id",
@@ -3366,9 +3796,9 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "set_grants",
+        "operationId": "set_agent_integration_grants",
         "parameters": [
           {
             "name": "agent_id",
@@ -3413,9 +3843,9 @@
     "/agents/{agent_id}/integrations/{integration_id}": {
       "delete": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "remove",
+        "operationId": "remove_agent_integration",
         "parameters": [
           {
             "name": "agent_id",
@@ -3459,9 +3889,9 @@
     "/agents/{agent_id}/integrations/{integration_id}/attachment": {
       "put": {
         "tags": [
-          "api::v1::agents::integrations"
+          "agent_integrations"
         ],
-        "operationId": "set_attachment",
+        "operationId": "set_agent_integration_attachment",
         "parameters": [
           {
             "name": "agent_id",
@@ -3515,9 +3945,9 @@
     "/agents/{agent_id}/link-targets": {
       "get": {
         "tags": [
-          "api::v1::agents::link_targets"
+          "agent_link_targets"
         ],
-        "operationId": "index_or_search",
+        "operationId": "list_link_targets",
         "parameters": [
           {
             "name": "agent_id",
@@ -3612,9 +4042,9 @@
     "/agents/{agent_id}/link-targets/resolve": {
       "post": {
         "tags": [
-          "api::v1::agents::link_targets"
+          "agent_link_targets"
         ],
-        "operationId": "resolve",
+        "operationId": "resolve_link_targets",
         "parameters": [
           {
             "name": "agent_id",
@@ -3683,9 +4113,9 @@
     "/agents/{agent_id}/memory": {
       "get": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
-        "operationId": "get_all_memories",
+        "operationId": "list_memories",
         "parameters": [
           {
             "name": "agent_id",
@@ -3731,7 +4161,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
         "operationId": "create_memory",
         "parameters": [
@@ -3802,9 +4232,9 @@
     "/agents/{agent_id}/memory/bundles": {
       "get": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
-        "operationId": "list_bundles",
+        "operationId": "list_memory_bundles",
         "parameters": [
           {
             "name": "agent_id",
@@ -3909,9 +4339,9 @@
     "/agents/{agent_id}/memory/history/{bundle}/{path}": {
       "get": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
-        "operationId": "get_memory_history",
+        "operationId": "list_memory_history",
         "parameters": [
           {
             "name": "agent_id",
@@ -4026,7 +4456,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
         "operationId": "rollback_memory",
         "parameters": [
@@ -4105,7 +4535,7 @@
     "/agents/{agent_id}/memory/query": {
       "get": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
         "operationId": "query_memories",
         "parameters": [
@@ -4166,9 +4596,9 @@
     "/agents/{agent_id}/memory/{slug}": {
       "get": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
-        "operationId": "get_memory_detail",
+        "operationId": "get_memory",
         "parameters": [
           {
             "name": "agent_id",
@@ -4214,7 +4644,7 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
         "operationId": "update_memory",
         "parameters": [
@@ -4282,7 +4712,7 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents::memory"
+          "agent_memory"
         ],
         "operationId": "delete_memory",
         "parameters": [
@@ -4329,13 +4759,54 @@
         }
       }
     },
+    "/agents/{agent_id}/ping": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "ping_agent",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent ping result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_PingResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/profile": {
       "put": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
         "summary": "Change the agent's face. It is saved at once and the agent is not restarted, so a running\nturn carries on.",
-        "operationId": "update_profile",
+        "operationId": "update_agent_profile",
         "parameters": [
           {
             "name": "agent_id",
@@ -4404,7 +4875,7 @@
     "/agents/{agent_id}/restart": {
       "post": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
         "operationId": "restart_agent",
         "parameters": [
@@ -4465,9 +4936,9 @@
     "/agents/{agent_id}/secrets": {
       "get": {
         "tags": [
-          "api::v1::agents::secrets"
+          "agent_secrets"
         ],
-        "operationId": "list",
+        "operationId": "list_agent_secrets",
         "parameters": [
           {
             "name": "agent_id",
@@ -4578,9 +5049,9 @@
     "/agents/{agent_id}/secrets/events": {
       "get": {
         "tags": [
-          "api::v1::agents::secrets"
+          "agent_secrets"
         ],
-        "operationId": "events",
+        "operationId": "list_agent_secret_events",
         "parameters": [
           {
             "name": "agent_id",
@@ -4625,9 +5096,9 @@
     "/agents/{agent_id}/secrets/{name}": {
       "put": {
         "tags": [
-          "api::v1::agents::secrets"
+          "agent_secrets"
         ],
-        "operationId": "set",
+        "operationId": "set_agent_secret",
         "parameters": [
           {
             "name": "agent_id",
@@ -4692,9 +5163,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents::secrets"
+          "agent_secrets"
         ],
-        "operationId": "remove",
+        "operationId": "delete_agent_secret",
         "parameters": [
           {
             "name": "agent_id",
@@ -4735,12 +5206,122 @@
         }
       }
     },
+    "/agents/{agent_id}/sharing": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "get_agent_sharing",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agent sharing list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SharingResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "update_agent_sharing",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSharingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Agent sharing updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_SharingResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/tasks": {
       "get": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
-        "operationId": "get_tasks",
+        "operationId": "list_tasks",
         "parameters": [
           {
             "name": "agent_id",
@@ -4873,7 +5454,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
         "operationId": "create_task",
         "parameters": [
@@ -4944,7 +5525,7 @@
     "/agents/{agent_id}/tasks/{slug}": {
       "get": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
         "operationId": "get_task",
         "parameters": [
@@ -5002,7 +5583,7 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
         "operationId": "update_task",
         "parameters": [
@@ -5080,7 +5661,7 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
         "operationId": "delete_task",
         "parameters": [
@@ -5140,9 +5721,9 @@
     "/agents/{agent_id}/tasks/{slug}/runs": {
       "get": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
-        "operationId": "list_runs",
+        "operationId": "list_task_runs",
         "parameters": [
           {
             "name": "agent_id",
@@ -5220,9 +5801,9 @@
     "/agents/{agent_id}/tasks/{slug}/runs/{run_id}/history": {
       "get": {
         "tags": [
-          "api::v1::agents::task"
+          "agent_tasks"
         ],
-        "operationId": "get_run_history",
+        "operationId": "get_task_run_history",
         "parameters": [
           {
             "name": "agent_id",
@@ -5309,9 +5890,9 @@
     "/agents/{agent_id}/trigger-summary": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "summary",
+        "operationId": "get_trigger_summary",
         "parameters": [
           {
             "name": "agent_id",
@@ -5327,7 +5908,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TriggerSummary"
+                  "$ref": "#/components/schemas/APIResponse_TriggerSummary"
                 }
               }
             }
@@ -5340,9 +5921,9 @@
     "/agents/{agent_id}/triggers": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "list",
+        "operationId": "list_triggers",
         "parameters": [
           {
             "name": "agent_id",
@@ -5358,10 +5939,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TriggerResponse"
-                  }
+                  "$ref": "#/components/schemas/APIResponse_Vec_TriggerResponse"
                 }
               }
             }
@@ -5372,9 +5950,9 @@
       },
       "post": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "create",
+        "operationId": "create_trigger",
         "parameters": [
           {
             "name": "agent_id",
@@ -5401,7 +5979,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedTrigger"
+                  "$ref": "#/components/schemas/APIResponse_CreatedTrigger"
                 }
               }
             }
@@ -5415,9 +5993,9 @@
     "/agents/{agent_id}/triggers/{slug}": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "read",
+        "operationId": "get_trigger",
         "parameters": [
           {
             "name": "agent_id",
@@ -5441,7 +6019,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TriggerResponse"
+                  "$ref": "#/components/schemas/APIResponse_TriggerResponse"
                 }
               }
             }
@@ -5452,9 +6030,9 @@
       },
       "put": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "update",
+        "operationId": "update_trigger",
         "parameters": [
           {
             "name": "agent_id",
@@ -5488,7 +6066,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TriggerResponse"
+                  "$ref": "#/components/schemas/APIResponse_TriggerResponse"
                 }
               }
             }
@@ -5500,9 +6078,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "remove",
+        "operationId": "delete_trigger",
         "parameters": [
           {
             "name": "agent_id",
@@ -5531,9 +6109,9 @@
     "/agents/{agent_id}/triggers/{slug}/approve": {
       "post": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "approve",
+        "operationId": "approve_trigger",
         "parameters": [
           {
             "name": "agent_id",
@@ -5568,7 +6146,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedTrigger"
+                  "$ref": "#/components/schemas/APIResponse_CreatedTrigger"
                 }
               }
             }
@@ -5582,9 +6160,9 @@
     "/agents/{agent_id}/triggers/{slug}/events": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "events",
+        "operationId": "list_trigger_events",
         "parameters": [
           {
             "name": "agent_id",
@@ -5645,10 +6223,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TriggerEvent"
-                  }
+                  "$ref": "#/components/schemas/APIResponse_Vec_TriggerEvent"
                 }
               }
             }
@@ -5661,9 +6236,9 @@
     "/agents/{agent_id}/triggers/{slug}/runs": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "runs",
+        "operationId": "list_trigger_runs",
         "parameters": [
           {
             "name": "agent_id",
@@ -5724,10 +6299,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TriggerRun"
-                  }
+                  "$ref": "#/components/schemas/APIResponse_Vec_TriggerRun"
                 }
               }
             }
@@ -5740,9 +6312,9 @@
     "/agents/{agent_id}/triggers/{slug}/runs/{run_id}": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "run_detail",
+        "operationId": "get_trigger_run",
         "parameters": [
           {
             "name": "agent_id",
@@ -5775,7 +6347,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunDetail"
+                  "$ref": "#/components/schemas/APIResponse_RunDetail"
                 }
               }
             }
@@ -5788,9 +6360,9 @@
     "/agents/{agent_id}/triggers/{slug}/secret": {
       "post": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "replace_secret",
+        "operationId": "replace_trigger_secret",
         "parameters": [
           {
             "name": "agent_id",
@@ -5815,7 +6387,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedTrigger"
+                  "$ref": "#/components/schemas/APIResponse_CreatedTrigger"
                 }
               }
             }
@@ -5828,9 +6400,9 @@
     "/agents/{agent_id}/triggers/{slug}/test": {
       "post": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "test",
+        "operationId": "test_trigger",
         "parameters": [
           {
             "name": "agent_id",
@@ -5851,7 +6423,14 @@
         ],
         "responses": {
           "200": {
-            "description": "What the monitor's script returned. Nothing fires and no state is saved, but the script's tool calls really happen"
+            "description": "What the monitor's script returned. Nothing fires and no state is saved, but the script's tool calls really happen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CheckOutcome"
+                }
+              }
+            }
           },
           "400": {},
           "403": {},
@@ -5862,9 +6441,9 @@
     "/agents/{agent_id}/usage": {
       "get": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
-        "operationId": "agent_usage",
+        "operationId": "get_agent_usage",
         "parameters": [
           {
             "name": "agent_id",
@@ -5971,9 +6550,9 @@
     "/agents/{agent_id}/usage/calls": {
       "get": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
-        "operationId": "agent_usage_calls",
+        "operationId": "list_agent_usage_calls",
         "parameters": [
           {
             "name": "agent_id",
@@ -6044,9 +6623,9 @@
     "/agents/{agent_id}/usage/conversation": {
       "get": {
         "tags": [
-          "api::v1::agents"
+          "agents"
         ],
-        "operationId": "agent_usage_conversation",
+        "operationId": "get_agent_conversation_usage",
         "parameters": [
           {
             "name": "agent_id",
@@ -6185,7 +6764,7 @@
     "/apps": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "list_apps",
         "responses": {
@@ -6203,7 +6782,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "create_app",
         "requestBody": {
@@ -6233,7 +6812,7 @@
     "/apps/from-page": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "create_app_from_page",
         "requestBody": {
@@ -6273,7 +6852,7 @@
     "/apps/{app_id}": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "get_app",
         "parameters": [
@@ -6312,7 +6891,7 @@
       },
       "delete": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "delete_app",
         "parameters": [
@@ -6341,7 +6920,7 @@
       },
       "patch": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "update_app",
         "parameters": [
@@ -6392,7 +6971,7 @@
     "/apps/{app_id}/chat": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "send_app_chat",
         "parameters": [
@@ -6463,7 +7042,7 @@
     "/apps/{app_id}/current": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "set_app_version",
         "parameters": [
@@ -6504,7 +7083,7 @@
     "/apps/{app_id}/db/download": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "download_app_database",
         "parameters": [
@@ -6531,9 +7110,9 @@
     "/apps/{app_id}/db/query": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
-        "operationId": "query_app",
+        "operationId": "query_app_database",
         "parameters": [
           {
             "name": "app_id",
@@ -6582,7 +7161,7 @@
     "/apps/{app_id}/db/tables": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "list_app_tables",
         "parameters": [
@@ -6613,7 +7192,7 @@
     "/apps/{app_id}/driver": {
       "put": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "set_app_driver",
         "parameters": [
@@ -6664,7 +7243,7 @@
     "/apps/{app_id}/drivers": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "list_app_drivers",
         "parameters": [
@@ -6695,7 +7274,7 @@
     "/apps/{app_id}/files": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "list_app_files",
         "parameters": [
@@ -6733,7 +7312,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "add_app_file",
         "parameters": [
@@ -6784,7 +7363,7 @@
     "/apps/{app_id}/files/{file_id}": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "get_app_file",
         "parameters": [
@@ -6824,7 +7403,7 @@
     "/apps/{app_id}/files/{file_id}/keep": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "keep_app_file",
         "parameters": [
@@ -6873,7 +7452,7 @@
     "/apps/{app_id}/files/{file_id}/share": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "share_app_file",
         "parameters": [
@@ -6922,9 +7501,9 @@
     "/apps/{app_id}/frame-ticket": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
-        "operationId": "app_frame_ticket",
+        "operationId": "get_app_frame_ticket",
         "parameters": [
           {
             "name": "app_id",
@@ -6964,7 +7543,7 @@
     "/apps/{app_id}/functions/{name}/call": {
       "post": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "call_app_function",
         "parameters": [
@@ -7014,7 +7593,7 @@
     "/apps/{app_id}/removed": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "get_removed_app",
         "parameters": [
@@ -7055,7 +7634,7 @@
     "/apps/{app_id}/schedules": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "list_app_schedules",
         "parameters": [
@@ -7086,7 +7665,7 @@
     "/apps/{app_id}/versions": {
       "get": {
         "tags": [
-          "api::v1::apps"
+          "apps"
         ],
         "operationId": "list_app_versions",
         "parameters": [
@@ -7138,7 +7717,7 @@
     "/auth/api-keys": {
       "get": {
         "tags": [
-          "api::v1::auth"
+          "auth"
         ],
         "operationId": "list_api_keys",
         "parameters": [
@@ -7244,7 +7823,7 @@
       },
       "post": {
         "tags": [
-          "api::v1::auth"
+          "auth"
         ],
         "operationId": "create_api_key",
         "requestBody": {
@@ -7284,7 +7863,7 @@
     "/auth/api-keys/{key_id}": {
       "delete": {
         "tags": [
-          "api::v1::auth"
+          "auth"
         ],
         "operationId": "delete_api_key",
         "parameters": [
@@ -7328,7 +7907,7 @@
     "/auth/change-password": {
       "post": {
         "tags": [
-          "api::v1::auth"
+          "auth"
         ],
         "operationId": "change_password",
         "requestBody": {
@@ -7371,7 +7950,7 @@
     "/auth/login": {
       "post": {
         "tags": [
-          "api::v1::auth"
+          "auth"
         ],
         "operationId": "login",
         "requestBody": {
@@ -7421,9 +8000,9 @@
     "/auth/users/me/connections": {
       "get": {
         "tags": [
-          "api::v1::connections"
+          "auth"
         ],
-        "operationId": "list",
+        "operationId": "list_connections",
         "responses": {
           "200": {
             "description": "Connected accounts, unverified hand-typed ones and recent changes",
@@ -7439,9 +8018,9 @@
       },
       "post": {
         "tags": [
-          "api::v1::connections"
+          "auth"
         ],
-        "operationId": "redeem",
+        "operationId": "redeem_connection",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7478,9 +8057,9 @@
     "/auth/users/me/connections/preview": {
       "post": {
         "tags": [
-          "api::v1::connections"
+          "auth"
         ],
-        "operationId": "preview",
+        "operationId": "preview_connection",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7517,9 +8096,9 @@
     "/auth/users/me/connections/{platform}": {
       "delete": {
         "tags": [
-          "api::v1::connections"
+          "auth"
         ],
-        "operationId": "unlink",
+        "operationId": "unlink_connection",
         "parameters": [
           {
             "name": "platform",
@@ -7544,9 +8123,9 @@
     "/auth/users/me/connections/{platform}/unverified": {
       "delete": {
         "tags": [
-          "api::v1::connections"
+          "auth"
         ],
-        "operationId": "clear_unverified",
+        "operationId": "clear_unverified_connection",
         "parameters": [
           {
             "name": "platform",
@@ -7568,9 +8147,9 @@
     "/auth/users/me/rail": {
       "get": {
         "tags": [
-          "api::v1::rail"
+          "auth"
         ],
-        "operationId": "get",
+        "operationId": "get_rail",
         "responses": {
           "200": {
             "description": "The saved arrangement of the rail, or null if never saved",
@@ -7586,9 +8165,9 @@
       },
       "put": {
         "tags": [
-          "api::v1::rail"
+          "auth"
         ],
-        "operationId": "put",
+        "operationId": "update_rail",
         "requestBody": {
           "content": {
             "application/json": {
@@ -7619,9 +8198,9 @@
     "/catalogue": {
       "get": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "catalogue_status",
+        "operationId": "get_catalogue_status",
         "responses": {
           "200": {
             "description": "Catalogue status",
@@ -7639,9 +8218,9 @@
     "/catalogue/logos/{file}": {
       "get": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "logo",
+        "operationId": "get_catalogue_logo",
         "parameters": [
           {
             "name": "file",
@@ -7669,9 +8248,9 @@
     "/catalogue/media-models": {
       "get": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "media_models",
+        "operationId": "list_media_models",
         "parameters": [
           {
             "name": "capability",
@@ -7713,9 +8292,9 @@
     "/catalogue/media-models/{capability}/refresh": {
       "post": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "refresh_media",
+        "operationId": "refresh_media_models",
         "parameters": [
           {
             "name": "capability",
@@ -7774,9 +8353,9 @@
     "/catalogue/providers": {
       "get": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "list_providers",
+        "operationId": "list_catalogue_providers",
         "parameters": [
           {
             "name": "q",
@@ -7830,9 +8409,9 @@
     "/catalogue/providers/{id}/models": {
       "get": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "list_models",
+        "operationId": "list_catalogue_models",
         "parameters": [
           {
             "name": "id",
@@ -7902,9 +8481,9 @@
     "/catalogue/providers/{id}/models/{model}": {
       "get": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "get_model",
+        "operationId": "get_catalogue_model",
         "parameters": [
           {
             "name": "id",
@@ -7952,9 +8531,9 @@
     "/catalogue/refresh": {
       "post": {
         "tags": [
-          "api::v1::catalogue"
+          "catalogue"
         ],
-        "operationId": "refresh",
+        "operationId": "refresh_catalogue",
         "responses": {
           "200": {
             "description": "Refreshed (or already current)",
@@ -7989,10 +8568,30 @@
         }
       }
     },
+    "/embedding-models/local": {
+      "get": {
+        "tags": [
+          "catalogue"
+        ],
+        "operationId": "list_local_embedding_models",
+        "responses": {
+          "200": {
+            "description": "List of local embedding models",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_LocalEmbeddingModel"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/files/upload": {
       "post": {
         "tags": [
-          "api::v1::files"
+          "files"
         ],
         "operationId": "upload_file",
         "requestBody": {
@@ -8052,7 +8651,7 @@
     "/files/{file_id}": {
       "get": {
         "tags": [
-          "api::v1::files"
+          "files"
         ],
         "operationId": "download_file",
         "parameters": [
@@ -8068,7 +8667,19 @@
         ],
         "responses": {
           "200": {
-            "description": "File downloaded"
+            "description": "File downloaded",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           },
           "404": {
             "description": "File not found",
@@ -8086,9 +8697,9 @@
     "/hooks/{trigger_id}": {
       "post": {
         "tags": [
-          "api::v1::hooks"
+          "triggers"
         ],
-        "operationId": "receive",
+        "operationId": "receive_trigger_hook",
         "parameters": [
           {
             "name": "trigger_id",
@@ -8106,7 +8717,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Accepted"
+                  "$ref": "#/components/schemas/APIResponse_Accepted"
                 }
               }
             }
@@ -8137,9 +8748,9 @@
     "/inbox/stream": {
       "get": {
         "tags": [
-          "api::v1::notifications"
+          "inbox"
         ],
-        "operationId": "stream",
+        "operationId": "stream_inbox",
         "responses": {
           "101": {
             "description": "WebSocket established. The server pushes JSON frames (`hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends"
@@ -8160,9 +8771,9 @@
     "/integrations/kinds": {
       "get": {
         "tags": [
-          "api::v1::integrations"
+          "integrations"
         ],
-        "operationId": "list_kinds",
+        "operationId": "list_integration_kinds",
         "parameters": [
           {
             "name": "family",
@@ -8197,9 +8808,9 @@
     "/integrations/kinds/{id}/icon": {
       "get": {
         "tags": [
-          "api::v1::integrations"
+          "integrations"
         ],
-        "operationId": "kind_icon",
+        "operationId": "get_integration_kind_icon",
         "parameters": [
           {
             "name": "id",
@@ -8227,7 +8838,7 @@
     "/integrations/{id}": {
       "get": {
         "tags": [
-          "api::v1::integrations"
+          "integrations"
         ],
         "operationId": "get_integration",
         "parameters": [
@@ -8259,7 +8870,7 @@
       },
       "put": {
         "tags": [
-          "api::v1::integrations"
+          "integrations"
         ],
         "operationId": "update_integration",
         "parameters": [
@@ -8307,7 +8918,7 @@
       },
       "delete": {
         "tags": [
-          "api::v1::integrations"
+          "integrations"
         ],
         "operationId": "delete_integration",
         "parameters": [
@@ -8349,9 +8960,9 @@
     "/notifications": {
       "get": {
         "tags": [
-          "api::v1::notifications"
+          "notifications"
         ],
-        "operationId": "list",
+        "operationId": "list_notifications",
         "parameters": [
           {
             "name": "filter",
@@ -8418,9 +9029,9 @@
     "/notifications/chats": {
       "get": {
         "tags": [
-          "api::v1::notifications"
+          "notifications"
         ],
-        "operationId": "chats",
+        "operationId": "list_unread_chats",
         "responses": {
           "200": {
             "description": "The caller's unread replies, per conversation of theirs",
@@ -8438,9 +9049,9 @@
     "/notifications/chats/read": {
       "post": {
         "tags": [
-          "api::v1::notifications"
+          "notifications"
         ],
-        "operationId": "read_chat",
+        "operationId": "read_chat_notifications",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8478,9 +9089,9 @@
     "/notifications/count": {
       "get": {
         "tags": [
-          "api::v1::notifications"
+          "notifications"
         ],
-        "operationId": "count",
+        "operationId": "count_notifications",
         "responses": {
           "200": {
             "description": "Unread and total counts across the caller's visible agents",
@@ -8498,9 +9109,9 @@
     "/notifications/read-all": {
       "post": {
         "tags": [
-          "api::v1::notifications"
+          "notifications"
         ],
-        "operationId": "read_all",
+        "operationId": "read_all_notifications",
         "responses": {
           "200": {
             "description": "Marks every visible unread notification read, with the new counts",
@@ -8518,9 +9129,9 @@
     "/notifications/{id}/read": {
       "put": {
         "tags": [
-          "api::v1::notifications"
+          "notifications"
         ],
-        "operationId": "set_read",
+        "operationId": "set_notification_read",
         "parameters": [
           {
             "name": "id",
@@ -8580,9 +9191,9 @@
     "/overview": {
       "get": {
         "tags": [
-          "api::v1::overview"
+          "overview"
         ],
-        "operationId": "overview_counts",
+        "operationId": "get_overview",
         "parameters": [
           {
             "name": "tz",
@@ -8615,9 +9226,9 @@
     "/overview/activity": {
       "get": {
         "tags": [
-          "api::v1::overview"
+          "overview"
         ],
-        "operationId": "activity",
+        "operationId": "get_overview_activity",
         "parameters": [
           {
             "name": "rank",
@@ -8631,6 +9242,18 @@
                 {
                   "type": "null"
                 }
+              ]
+            }
+          },
+          {
+            "name": "all",
+            "in": "path",
+            "description": "With `false`, no \"All N\" row is made and up to six agents are listed. Default `true`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
               ]
             }
           },
@@ -8662,10 +9285,65 @@
         }
       }
     },
+    "/overview/recent": {
+      "get": {
+        "tags": [
+          "overview"
+        ],
+        "operationId": "list_overview_recent",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1 to 10; default 5.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The caller's most recent conversations across the agents they can see, newest first, leaving out those waiting for them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_RecentConversation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/overview/waiting": {
+      "get": {
+        "tags": [
+          "overview"
+        ],
+        "operationId": "list_overview_waiting",
+        "responses": {
+          "200": {
+            "description": "Questions and secrets waiting in the caller's own web conversations, and stopped agents they may edit, newest first (at most 10)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_WaitingItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/ping": {
       "get": {
         "tags": [
-          "api::v1"
+          "server"
         ],
         "operationId": "ping",
         "responses": {
@@ -8685,7 +9363,7 @@
     "/providers": {
       "get": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
         "operationId": "list_providers",
         "responses": {
@@ -8705,9 +9383,9 @@
     "/providers/custom": {
       "get": {
         "tags": [
-          "api::v1::providers::custom"
+          "custom_providers"
         ],
-        "operationId": "list",
+        "operationId": "list_custom_providers",
         "responses": {
           "200": {
             "description": "Custom providers, without secrets",
@@ -8723,9 +9401,9 @@
       },
       "post": {
         "tags": [
-          "api::v1::providers::custom"
+          "custom_providers"
         ],
-        "operationId": "create",
+        "operationId": "create_custom_provider",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8773,9 +9451,9 @@
     "/providers/custom/test": {
       "post": {
         "tags": [
-          "api::v1::providers::custom"
+          "custom_providers"
         ],
-        "operationId": "test",
+        "operationId": "test_custom_provider",
         "requestBody": {
           "content": {
             "application/json": {
@@ -8803,9 +9481,9 @@
     "/providers/custom/{id}": {
       "put": {
         "tags": [
-          "api::v1::providers::custom"
+          "custom_providers"
         ],
-        "operationId": "update",
+        "operationId": "update_custom_provider",
         "parameters": [
           {
             "name": "id",
@@ -8852,9 +9530,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::providers::custom"
+          "custom_providers"
         ],
-        "operationId": "remove",
+        "operationId": "delete_custom_provider",
         "parameters": [
           {
             "name": "id",
@@ -8902,9 +9580,9 @@
     "/providers/custom/{id}/fetch-models": {
       "post": {
         "tags": [
-          "api::v1::providers::custom"
+          "custom_providers"
         ],
-        "operationId": "fetch_models",
+        "operationId": "fetch_custom_provider_models",
         "parameters": [
           {
             "name": "id",
@@ -8943,7 +9621,7 @@
     "/providers/{id}": {
       "get": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
         "operationId": "get_provider",
         "parameters": [
@@ -8982,7 +9660,7 @@
       },
       "put": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
         "operationId": "upsert_provider",
         "parameters": [
@@ -9031,7 +9709,7 @@
       },
       "delete": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
         "operationId": "delete_provider",
         "parameters": [
@@ -9081,10 +9759,10 @@
     "/providers/{id}/profiles": {
       "get": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
         "summary": "One entry. Used as the body of both the add and the replace, so a person sends exactly what a\nresponse row holds and the ARN is always in clear (contracts §4, FR-022, FR-026).",
-        "operationId": "list_entries",
+        "operationId": "list_provider_profiles",
         "parameters": [
           {
             "name": "id",
@@ -9121,9 +9799,9 @@
       },
       "post": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "add_entry",
+        "operationId": "add_provider_profile",
         "parameters": [
           {
             "name": "id",
@@ -9172,9 +9850,9 @@
     "/providers/{id}/profiles/{arn}": {
       "put": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "update_entry",
+        "operationId": "update_provider_profile",
         "parameters": [
           {
             "name": "id",
@@ -9250,9 +9928,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "remove_entry",
+        "operationId": "delete_provider_profile",
         "parameters": [
           {
             "name": "id",
@@ -9328,9 +10006,9 @@
     "/providers/{id}/sso/accounts": {
       "get": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "sso_accounts",
+        "operationId": "list_provider_sso_accounts",
         "parameters": [
           {
             "name": "id",
@@ -9403,9 +10081,9 @@
     "/providers/{id}/sso/accounts/{account_id}/roles": {
       "get": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "sso_roles",
+        "operationId": "list_provider_sso_roles",
         "parameters": [
           {
             "name": "id",
@@ -9497,9 +10175,9 @@
     "/providers/{id}/sso/sign-in": {
       "post": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "sso_sign_in",
+        "operationId": "sign_in_provider_sso",
         "parameters": [
           {
             "name": "id",
@@ -9569,9 +10247,9 @@
     "/providers/{id}/sso/sign-out": {
       "post": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
-        "operationId": "sso_sign_out",
+        "operationId": "sign_out_provider_sso",
         "parameters": [
           {
             "name": "id",
@@ -9621,7 +10299,7 @@
     "/providers/{id}/test": {
       "post": {
         "tags": [
-          "api::v1::providers"
+          "providers"
         ],
         "operationId": "test_provider",
         "parameters": [
@@ -9663,9 +10341,9 @@
     "/shares": {
       "get": {
         "tags": [
-          "api::v1::shares"
+          "shares"
         ],
-        "operationId": "list",
+        "operationId": "list_shares",
         "parameters": [
           {
             "name": "before_created_at",
@@ -9736,9 +10414,9 @@
       },
       "post": {
         "tags": [
-          "api::v1::shares"
+          "shares"
         ],
-        "operationId": "create",
+        "operationId": "create_share",
         "requestBody": {
           "content": {
             "application/json": {
@@ -9787,9 +10465,9 @@
     "/shares/people": {
       "get": {
         "tags": [
-          "api::v1::shares"
+          "shares"
         ],
-        "operationId": "search_people",
+        "operationId": "search_share_people",
         "parameters": [
           {
             "name": "q",
@@ -9827,9 +10505,9 @@
     "/shares/{share_id}": {
       "get": {
         "tags": [
-          "api::v1::shares"
+          "shares"
         ],
-        "operationId": "read",
+        "operationId": "get_share",
         "parameters": [
           {
             "name": "share_id",
@@ -9865,9 +10543,9 @@
       },
       "delete": {
         "tags": [
-          "api::v1::shares"
+          "shares"
         ],
-        "operationId": "revoke",
+        "operationId": "revoke_share",
         "parameters": [
           {
             "name": "share_id",
@@ -9895,9 +10573,9 @@
     "/status": {
       "get": {
         "tags": [
-          "api::v1"
+          "server"
         ],
-        "operationId": "status",
+        "operationId": "get_status",
         "responses": {
           "200": {
             "description": "Public. Whether vizier is up, its version, and whether first-run setup is still needed",
@@ -9915,18 +10593,15 @@
     "/trigger-kinds": {
       "get": {
         "tags": [
-          "api::v1::agents::triggers"
+          "triggers"
         ],
-        "operationId": "kinds",
+        "operationId": "list_trigger_kinds",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/KindResponse"
-                  }
+                  "$ref": "#/components/schemas/APIResponse_Vec_KindResponse"
                 }
               }
             }
@@ -9937,10 +10612,10 @@
     "/ui-frames/{ticket}": {
       "get": {
         "tags": [
-          "api::v1::agents::ui_pages"
+          "topics"
         ],
         "summary": "A page frame: public, because the ticket is the\nproof. The document is built here with the kit inlined and served with its own policy.",
-        "operationId": "ui_frame",
+        "operationId": "get_ui_frame",
         "parameters": [
           {
             "name": "ticket",
@@ -9954,7 +10629,14 @@
         ],
         "responses": {
           "200": {
-            "description": "The page's frame document (text/html), sandboxed by its Content-Security-Policy header"
+            "description": "The page's frame document (text/html), sandboxed by its Content-Security-Policy header",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "404": {
             "description": "Ticket forged, expired, or the version is gone",
@@ -9972,10 +10654,10 @@
     "/ui-frames/{ticket}/{path}": {
       "get": {
         "tags": [
-          "api::v1::agents::ui_pages"
+          "topics"
         ],
         "summary": "A file of an app's frame, beside its document: public, because the ticket is the proof. The\nframe's origin is opaque, so the file is offered to any origin; it is one file of one saved\nversion, reached only through its ticket.",
-        "operationId": "ui_frame_asset",
+        "operationId": "get_ui_frame_asset",
         "parameters": [
           {
             "name": "ticket",
@@ -9998,10 +10680,34 @@
         ],
         "responses": {
           "200": {
-            "description": "The file, with its media type"
+            "description": "The file, with its media type",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           },
           "206": {
-            "description": "The requested byte range of the file"
+            "description": "The requested byte range of the file",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
           },
           "404": {
             "description": "Ticket forged or of another kind, the version is gone, or no such file",
@@ -10022,12 +10728,12 @@
     "/utils/capabilities": {
       "get": {
         "tags": [
-          "api::v1::utils"
+          "server"
         ],
-        "operationId": "capabilities",
+        "operationId": "get_capabilities",
         "responses": {
           "200": {
-            "description": "What this host offers; the WebUI shows app surfaces only when `apps` is true",
+            "description": "What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI shows app surfaces only when `apps` is true, and hides what needs a capability absent from `features`",
             "content": {
               "application/json": {
                 "schema": {
@@ -10042,9 +10748,9 @@
     "/utils/setup-state": {
       "get": {
         "tags": [
-          "api::v1::utils"
+          "server"
         ],
-        "operationId": "setup_state",
+        "operationId": "get_setup_state",
         "responses": {
           "200": {
             "description": "Every setup in progress, plus recently finished ones, of the agents the caller can view",
@@ -10062,9 +10768,9 @@
     "/utils/timezone": {
       "get": {
         "tags": [
-          "api::v1::utils"
+          "server"
         ],
-        "operationId": "timezone",
+        "operationId": "get_timezone",
         "responses": {
           "200": {
             "description": "The timezone this instance runs in. Every time it returns is in this zone",
@@ -10082,6 +10788,43 @@
   },
   "components": {
     "schemas": {
+      "APIResponse_Accepted": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A webhook event the trigger took.",
+            "required": [
+              "event_id",
+              "outcome"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "outcome": {
+                "$ref": "#/components/schemas/AdmitOutcome",
+                "description": "`accepted`, `ignored`, `dropped`, `refused` or `duplicate`."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_AccountList": {
         "type": "object",
         "required": [
@@ -11454,14 +12197,32 @@
         "properties": {
           "data": {
             "type": "object",
-            "description": "What this host offers beyond the usual.",
+            "description": "What this host offers beyond the usual, and what its build was compiled with.",
             "required": [
-              "apps"
+              "apps",
+              "features",
+              "version",
+              "flavour"
             ],
             "properties": {
               "apps": {
                 "type": "boolean",
                 "description": "Agent apps: the desktop app and its web access only."
+              },
+              "features": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The capability names this build has, sorted: a Cargo flag with its first `-` made `/`\n(`channel/discord`, `addon/docker`, `role/worker`)."
+              },
+              "flavour": {
+                "$ref": "#/components/schemas/Flavour",
+                "description": "`full` (every optional flag), `default` (the shipped default build) or `custom`."
+              },
+              "version": {
+                "type": "string",
+                "description": "The server's version."
               }
             }
           },
@@ -11574,6 +12335,86 @@
                     "type": "null"
                   }
                 ]
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CheckOutcome": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What a check produced: the script's last expression, or why it failed.",
+            "properties": {
+              "calls": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The tools the script called, by name, for the test result."
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unavailable": {
+                "type": "boolean",
+                "description": "The check never ran because the agent could not be reached, which is no failure of the\nscript's."
+              },
+              "value": {}
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_ClearResult": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "removed",
+              "bytes"
+            ],
+            "properties": {
+              "bytes": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "removed": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           },
@@ -11992,6 +12833,14 @@
             "properties": {
               "message": {
                 "type": "string"
+              },
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "The revision just saved; null only when it could not be read back."
               }
             }
           },
@@ -12150,6 +12999,43 @@
               "url_path": {
                 "type": "string",
                 "description": "`/share/<id>`, relative to the instance's address."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CreatedTrigger": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What creating a trigger, or replacing its secret, returns: the secret, this once.",
+            "required": [
+              "trigger"
+            ],
+            "properties": {
+              "secret": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "trigger": {
+                "$ref": "#/components/schemas/TriggerResponse"
               }
             }
           },
@@ -12339,6 +13225,90 @@
           }
         }
       },
+      "APIResponse_DreamJournalEntry": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "dream_cycle_id",
+              "agent_id",
+              "timestamp",
+              "stage",
+              "source_sessions",
+              "content"
+            ],
+            "properties": {
+              "agent_id": {
+                "$ref": "#/components/schemas/String"
+              },
+              "content": {
+                "type": "string"
+              },
+              "dream_cycle_id": {
+                "type": "string"
+              },
+              "duration_ms": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "minimum": 0
+              },
+              "id": {
+                "type": "string"
+              },
+              "model_used": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "provider_used": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "session_context": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "source_sessions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "stage": {
+                "$ref": "#/components/schemas/DreamStage"
+              },
+              "timestamp": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_DreamNights": {
         "type": "object",
         "required": [
@@ -12363,6 +13333,75 @@
                 "type": "integer",
                 "format": "int32",
                 "description": "Dream revisions that belong to no cycle: written before cycles were recorded and\noutside every cycle's journal window.",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_DreamStatusResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "completed_sessions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "dream_model": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "dream_provider": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "last_dream": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "next_dream": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "total_sessions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 0
               }
             }
@@ -13467,6 +14506,36 @@
           }
         }
       },
+      "APIResponse_PingResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "alive"
+            ],
+            "properties": {
+              "alive": {
+                "type": "boolean"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_ProfileSaved": {
         "type": "object",
         "required": [
@@ -13862,6 +14931,51 @@
           }
         }
       },
+      "APIResponse_RunDetail": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A run, its events and its conversation.",
+            "required": [
+              "run",
+              "events",
+              "history"
+            ],
+            "properties": {
+              "events": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TriggerEvent"
+                }
+              },
+              "history": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SessionHistory"
+                }
+              },
+              "run": {
+                "$ref": "#/components/schemas/TriggerRun"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_SecretDeleted": {
         "type": "object",
         "required": [
@@ -14133,6 +15247,48 @@
               },
               "title": {
                 "type": "string"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_SharingResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "shared_to",
+              "shares"
+            ],
+            "properties": {
+              "shared_to": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The ids of everyone the agent is shared with."
+              },
+              "shares": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ShareView"
+                },
+                "description": "Each sharee with what they may do."
               }
             }
           },
@@ -14522,6 +15678,124 @@
           }
         }
       },
+      "APIResponse_TriggerResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Trigger"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "runs_last_hour",
+                  "needs_person"
+                ],
+                "properties": {
+                  "address_path": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The address a webhook receives requests at, relative to the server."
+                  },
+                  "latest_run": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/TriggerRun",
+                        "description": "The newest run, if it ever ran."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "monitor": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/MonitorHealth",
+                        "description": "A monitor's last check, last error and next check, so a quiet monitor is told apart from a\nbroken one."
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "needs_person": {
+                    "type": "boolean",
+                    "description": "Whether it waits for a person: for approval, because something it needs is gone, or\nbecause its checks stopped."
+                  },
+                  "runs_last_hour": {
+                    "type": "integer",
+                    "format": "int32",
+                    "description": "Runs started in the last hour, which the hourly limit bounds.",
+                    "minimum": 0
+                  }
+                }
+              }
+            ],
+            "description": "A trigger as people read it: secrets masked, with what the page needs to warn."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_TriggerSummary": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "An agent's triggers in numbers, for the page's heading and its sidebar badge.",
+            "required": [
+              "total",
+              "active",
+              "needs_person"
+            ],
+            "properties": {
+              "active": {
+                "type": "integer",
+                "description": "Those taking events now.",
+                "minimum": 0
+              },
+              "needs_person": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "total": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_UiFrameTicket": {
         "type": "object",
         "required": [
@@ -14870,6 +16144,103 @@
           }
         }
       },
+      "APIResponse_Vec_AgentHealthStatus": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "agent_id",
+                "alive"
+              ],
+              "properties": {
+                "agent_id": {
+                  "$ref": "#/components/schemas/String"
+                },
+                "alive": {
+                  "type": "boolean",
+                  "description": "`state == Running`, kept for clients that only read this."
+                },
+                "channels": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelHealth"
+                  },
+                  "description": "The agent's chat platform readers, while it is running (#50)."
+                },
+                "failures": {
+                  "type": "integer",
+                  "format": "int32",
+                  "description": "Failed starts since it last ran for a while.",
+                  "minimum": 0
+                },
+                "last_error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why the agent last failed to start or stopped running, while it is `Failed`."
+                },
+                "live": {
+                  "type": "boolean",
+                  "description": "A turn is running now. Filled by the HTTP handler from the session state, not the supervisor."
+                },
+                "model": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentModelInfo",
+                      "description": "What the agent's model resolved to, once it has been built."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "next_retry_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "session_failure": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why the agent's provider is refusing while the agent itself is available: the AWS SSO\nsession ended, and signing in again clears it. Never a token, never a\nkey or a model — only the session's own wording."
+                },
+                "state": {
+                  "$ref": "#/components/schemas/AgentRunState"
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Configuration that works but probably isn't what was meant."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_AgentListItem": {
         "type": "object",
         "required": [
@@ -15011,6 +16382,7 @@
             "type": "array",
             "items": {
               "type": "object",
+              "description": "One API key as its owner sees it: never the key itself.",
               "required": [
                 "id",
                 "name",
@@ -15539,6 +16911,93 @@
           }
         }
       },
+      "APIResponse_Vec_DreamJournalEntry": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "dream_cycle_id",
+                "agent_id",
+                "timestamp",
+                "stage",
+                "source_sessions",
+                "content"
+              ],
+              "properties": {
+                "agent_id": {
+                  "$ref": "#/components/schemas/String"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "dream_cycle_id": {
+                  "type": "string"
+                },
+                "duration_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "minimum": 0
+                },
+                "id": {
+                  "type": "string"
+                },
+                "model_used": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "provider_used": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "session_context": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source_sessions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "stage": {
+                  "$ref": "#/components/schemas/DreamStage"
+                },
+                "timestamp": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_DriverOption": {
         "type": "object",
         "required": [
@@ -15569,6 +17028,48 @@
                 },
                 "report": {
                   "$ref": "#/components/schemas/Report"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_KindResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A kind as the create form reads it.",
+              "required": [
+                "id",
+                "listing",
+                "public"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "listing": {
+                  "$ref": "#/components/schemas/KindListing"
+                },
+                "public": {
+                  "type": "boolean"
                 }
               }
             }
@@ -15639,6 +17140,48 @@
                     "null"
                   ],
                   "description": "What to tell a person before they add it."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_LocalEmbeddingModel": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One local embedding model. `variant` is what an agent's config names; today it is the name.",
+              "required": [
+                "variant",
+                "name",
+                "tier"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "tier": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": "string"
                 }
               }
             }
@@ -16522,6 +18065,57 @@
           }
         }
       },
+      "APIResponse_Vec_RecentConversation": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/ConversationItem"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "agent_id",
+                    "working",
+                    "href"
+                  ],
+                  "properties": {
+                    "agent_id": {
+                      "type": "string"
+                    },
+                    "href": {
+                      "type": "string",
+                      "description": "Where it opens in the WebUI."
+                    },
+                    "working": {
+                      "type": "boolean",
+                      "description": "A turn is running in this conversation now."
+                    }
+                  }
+                }
+              ],
+              "description": "One conversation on Home's Recent list: the agent's conversation item, with the agent."
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_ScheduleSummary": {
         "type": "object",
         "required": [
@@ -16984,6 +18578,314 @@
           }
         }
       },
+      "APIResponse_Vec_TriggerEvent": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "trigger_id",
+                "agent_id",
+                "received_at",
+                "status",
+                "untriaged",
+                "count",
+                "attempts"
+              ],
+              "properties": {
+                "agent_id": {
+                  "$ref": "#/components/schemas/String"
+                },
+                "attempts": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "count": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Events folded into this record (a collapsed drop record counts more than one)."
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "payload": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "Redacted and capped; `None` on a collapsed drop record and after\n[`PAYLOAD_RETENTION_DAYS`]."
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The filter, the triage verdict's reason, or why it was dropped."
+                },
+                "received_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "run_id": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/EventStatus"
+                },
+                "trigger_id": {
+                  "type": "string"
+                },
+                "untriaged": {
+                  "type": "boolean",
+                  "description": "Triage failed and the event was counted as important."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_TriggerResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Trigger"
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "runs_last_hour",
+                    "needs_person"
+                  ],
+                  "properties": {
+                    "address_path": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The address a webhook receives requests at, relative to the server."
+                    },
+                    "latest_run": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/TriggerRun",
+                          "description": "The newest run, if it ever ran."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "monitor": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/MonitorHealth",
+                          "description": "A monitor's last check, last error and next check, so a quiet monitor is told apart from a\nbroken one."
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "needs_person": {
+                      "type": "boolean",
+                      "description": "Whether it waits for a person: for approval, because something it needs is gone, or\nbecause its checks stopped."
+                    },
+                    "runs_last_hour": {
+                      "type": "integer",
+                      "format": "int32",
+                      "description": "Runs started in the last hour, which the hourly limit bounds.",
+                      "minimum": 0
+                    }
+                  }
+                }
+              ],
+              "description": "A trigger as people read it: secrets masked, with what the page needs to warn."
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_TriggerRun": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "trigger_id",
+                "agent_id",
+                "trigger_slug",
+                "started_at",
+                "state",
+                "session_key"
+              ],
+              "properties": {
+                "agent_id": {
+                  "$ref": "#/components/schemas/String"
+                },
+                "delivered_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "finished_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "quiet_note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Set when the run ended with \"nothing to report\"."
+                },
+                "session_key": {
+                  "type": "string"
+                },
+                "started_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/TriggerRunState"
+                },
+                "trigger_id": {
+                  "type": "string"
+                },
+                "trigger_slug": {
+                  "type": "string",
+                  "description": "The trigger's slug when the run started; the conversation is addressed by it."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_WaitingItem": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One thing that needs the person.",
+              "required": [
+                "kind",
+                "agent_id",
+                "title",
+                "href",
+                "at"
+              ],
+              "properties": {
+                "agent_id": {
+                  "type": "string"
+                },
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "detail": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "How many questions, why the secret is needed, or the agent's last error."
+                },
+                "href": {
+                  "type": "string",
+                  "description": "Where it is answered or fixed in the WebUI."
+                },
+                "kind": {
+                  "$ref": "#/components/schemas/WaitingKind"
+                },
+                "title": {
+                  "type": "string",
+                  "description": "The first question, the secret's name, or \"{Agent} stopped\"."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Zone": {
         "type": "object",
         "required": [
@@ -17025,6 +18927,7 @@
       },
       "Accepted": {
         "type": "object",
+        "description": "A webhook event the trigger took.",
         "required": [
           "event_id",
           "outcome"
@@ -17960,6 +19863,7 @@
       },
       "ApiKeyResponse": {
         "type": "object",
+        "description": "One API key as its owner sees it: never the key itself.",
         "required": [
           "id",
           "name",
@@ -19254,14 +21158,32 @@
       },
       "Capabilities": {
         "type": "object",
-        "description": "What this host offers beyond the usual.",
+        "description": "What this host offers beyond the usual, and what its build was compiled with.",
         "required": [
-          "apps"
+          "apps",
+          "features",
+          "version",
+          "flavour"
         ],
         "properties": {
           "apps": {
             "type": "boolean",
             "description": "Agent apps: the desktop app and its web access only."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The capability names this build has, sorted: a Cargo flag with its first `-` made `/`\n(`channel/discord`, `addon/docker`, `role/worker`)."
+          },
+          "flavour": {
+            "$ref": "#/components/schemas/Flavour",
+            "description": "`full` (every optional flag), `default` (the shipped default build) or `custom`."
+          },
+          "version": {
+            "type": "string",
+            "description": "The server's version."
           }
         }
       },
@@ -19489,6 +21411,30 @@
           }
         }
       },
+      "CheckOutcome": {
+        "type": "object",
+        "description": "What a check produced: the script's last expression, or why it failed.",
+        "properties": {
+          "calls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The tools the script called, by name, for the test result."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unavailable": {
+            "type": "boolean",
+            "description": "The check never ran because the agent could not be reached, which is no failure of the\nscript's."
+          },
+          "value": {}
+        }
+      },
       "ChoiceOption": {
         "type": "object",
         "description": "One choice a `choice` or `multi_choice` question offers.\n\nNamed `ChoiceOption` rather than `Option` so it does not shadow the prelude's `Option` in\nevery signature that mentions both.",
@@ -19511,6 +21457,24 @@
           "value": {
             "type": "string",
             "description": "What the agent receives when this option is chosen. Never travels inside a control id."
+          }
+        }
+      },
+      "ClearResult": {
+        "type": "object",
+        "required": [
+          "removed",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -20267,6 +22231,14 @@
         "properties": {
           "message": {
             "type": "string"
+          },
+          "seq": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The revision just saved; null only when it could not be read back."
           }
         }
       },
@@ -21629,6 +23601,71 @@
           }
         }
       },
+      "DreamJournalEntry": {
+        "type": "object",
+        "required": [
+          "id",
+          "dream_cycle_id",
+          "agent_id",
+          "timestamp",
+          "stage",
+          "source_sessions",
+          "content"
+        ],
+        "properties": {
+          "agent_id": {
+            "$ref": "#/components/schemas/String"
+          },
+          "content": {
+            "type": "string"
+          },
+          "dream_cycle_id": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "id": {
+            "type": "string"
+          },
+          "model_used": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_used": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "session_context": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_sessions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stage": {
+            "$ref": "#/components/schemas/DreamStage"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
       "DreamNight": {
         "type": "object",
         "required": [
@@ -21693,6 +23730,63 @@
             "type": "integer",
             "format": "int32",
             "description": "Dream revisions that belong to no cycle: written before cycles were recorded and\noutside every cycle's journal window.",
+            "minimum": 0
+          }
+        }
+      },
+      "DreamStage": {
+        "type": "string",
+        "enum": [
+          "extraction",
+          "consolidation"
+        ]
+      },
+      "DreamStatusResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "completed_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "dream_model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dream_provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_dream": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "next_dream": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_sessions": {
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0
           }
         }
@@ -22005,6 +24099,15 @@
           "integrations",
           "secrets",
           "model"
+        ]
+      },
+      "Flavour": {
+        "type": "string",
+        "description": "Which kind of build this is.",
+        "enum": [
+          "full",
+          "default",
+          "custom"
         ]
       },
       "FormerDriver": {
@@ -23042,6 +25145,26 @@
           },
           "settings": {
             "type": "object"
+          }
+        }
+      },
+      "LocalEmbeddingModel": {
+        "type": "object",
+        "description": "One local embedding model. `variant` is what an agent's config names; today it is the name.",
+        "required": [
+          "variant",
+          "name",
+          "tier"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
           }
         }
       },
@@ -24192,6 +26315,17 @@
           }
         }
       },
+      "PingResponse": {
+        "type": "object",
+        "required": [
+          "alive"
+        ],
+        "properties": {
+          "alive": {
+            "type": "boolean"
+          }
+        }
+      },
       "PlatformMessageId": {
         "oneOf": [
           {
@@ -24230,6 +26364,15 @@
               }
             }
           }
+        ]
+      },
+      "Preset": {
+        "type": "string",
+        "description": "A named set of grants. Shares store grants; the preset is read back from them.",
+        "enum": [
+          "chat",
+          "collaborator",
+          "full"
         ]
       },
       "PriceAlternative": {
@@ -25237,6 +27380,35 @@
             ]
           }
         }
+      },
+      "RecentConversation": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ConversationItem"
+          },
+          {
+            "type": "object",
+            "required": [
+              "agent_id",
+              "working",
+              "href"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string"
+              },
+              "href": {
+                "type": "string",
+                "description": "Where it opens in the WebUI."
+              },
+              "working": {
+                "type": "boolean",
+                "description": "A turn is running in this conversation now."
+              }
+            }
+          }
+        ],
+        "description": "One conversation on Home's Recent list: the agent's conversation item, with the agent."
       },
       "RefreshStatus": {
         "type": "object",
@@ -26547,6 +28719,7 @@
       },
       "SetGrants": {
         "type": "object",
+        "description": "A grants request: each family given is turned on or off; one left out stays as it is.",
         "properties": {
           "addon": {
             "type": [
@@ -26577,6 +28750,22 @@
           "value": {
             "type": "string",
             "description": "The value to store. Never returned by any route."
+          }
+        }
+      },
+      "SetShare": {
+        "type": "object",
+        "description": "One share to create or change.",
+        "required": [
+          "user_id",
+          "preset"
+        ],
+        "properties": {
+          "preset": {
+            "$ref": "#/components/schemas/Preset"
+          },
+          "user_id": {
+            "type": "string"
           }
         }
       },
@@ -26746,6 +28935,29 @@
           },
           "title": {
             "type": "string"
+          }
+        }
+      },
+      "SharingResponse": {
+        "type": "object",
+        "required": [
+          "shared_to",
+          "shares"
+        ],
+        "properties": {
+          "shared_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The ids of everyone the agent is shared with."
+          },
+          "shares": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShareView"
+            },
+            "description": "Each sharee with what they may do."
           }
         }
       },
@@ -28549,6 +30761,33 @@
           }
         }
       },
+      "UpdateSharingRequest": {
+        "type": "object",
+        "description": "Applied in order: `add`, then `set`, then `remove`.",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "User ids to share with at the Chat level. Someone already shared with keeps their level."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "User ids to stop sharing with."
+          },
+          "set": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetShare"
+            },
+            "description": "Shares to create or change, each at a preset."
+          }
+        }
+      },
       "UploadRequest": {
         "type": "object",
         "required": [
@@ -29732,6 +31971,52 @@
         },
         "maxItems": 3,
         "minItems": 3
+      },
+      "WaitingItem": {
+        "type": "object",
+        "description": "One thing that needs the person.",
+        "required": [
+          "kind",
+          "agent_id",
+          "title",
+          "href",
+          "at"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How many questions, why the secret is needed, or the agent's last error."
+          },
+          "href": {
+            "type": "string",
+            "description": "Where it is answered or fixed in the WebUI."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/WaitingKind"
+          },
+          "title": {
+            "type": "string",
+            "description": "The first question, the secret's name, or \"{Agent} stopped\"."
+          }
+        }
+      },
+      "WaitingKind": {
+        "type": "string",
+        "enum": [
+          "question",
+          "secret",
+          "failed"
+        ]
       },
       "Zone": {
         "type": "object",

@@ -167,6 +167,12 @@ pub trait IntegrationKind: Send + Sync {
         true
     }
 
+    /// The engine Cargo flag this kind needs (`channel-discord`). A build without it refuses to
+    /// create or change an integration of this kind. Default: none.
+    fn required_flag(&self) -> Option<&'static str> {
+        None
+    }
+
     /// What a person should know before adding this kind.
     fn warning(&self) -> Option<&'static str> {
         None

@@ -42,4 +42,9 @@ describe('Guided abilities', () => {
         expect(all).toEqual(['web', 'docs', 'voice', 'draw', 'dream', 'self', 'agents', 'shell'])
         expect(offeredAbilities(kinds, ['agents:integrations'])).not.toContain('shell')
     })
+
+    it('offers voice only when the build has local speech', () => {
+        expect(offeredAbilities(kinds, ['agents:create'], (c) => c === 'provider/media')).toContain('voice')
+        expect(offeredAbilities(kinds, ['agents:create'], () => false)).toEqual(['draw', 'dream'])
+    })
 })
