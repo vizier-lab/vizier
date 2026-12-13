@@ -24,9 +24,19 @@ pbjson.workspace = true
 pbjson-types.workspace = true
 tonic-health.workspace = true
 tonic-reflection.workspace = true
+prost-reflect.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+tempfile.workspace = true
 
 [build-dependencies]
 protox.workspace = true
+prost.workspace = true
+heck.workspace = true
 tonic-build.workspace = true
 tonic-prost-build.workspace = true
 pbjson-build.workspace = true

@@ -1,0 +1,155 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+
+service AgentCustomTools {
+  rpc DeleteCustomTool(DeleteCustomToolRequest) returns (DeleteCustomToolResponse);
+  rpc GetCustomTool(GetCustomToolRequest) returns (GetCustomToolResponse);
+  rpc GetCustomToolDiff(GetCustomToolDiffRequest) returns (GetCustomToolDiffResponse);
+  rpc ListCustomToolEvents(ListCustomToolEventsRequest) returns (ListCustomToolEventsResponse);
+  rpc ListCustomToolVersions(ListCustomToolVersionsRequest) returns (ListCustomToolVersionsResponse);
+  rpc ListCustomTools(ListCustomToolsRequest) returns (ListCustomToolsResponse);
+  rpc RollbackCustomTool(RollbackCustomToolRequest) returns (RollbackCustomToolResponse);
+  rpc SetCustomToolEnabled(SetCustomToolEnabledRequest) returns (SetCustomToolEnabledResponse);
+  rpc UpdateCustomTool(UpdateCustomToolRequest) returns (UpdateCustomToolResponse);
+  rpc UpdateCustomToolCategory(UpdateCustomToolCategoryRequest) returns (UpdateCustomToolCategoryResponse);
+}
+
+message DeleteCustomToolRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+}
+
+message DeleteCustomToolResponse {
+}
+
+message GetCustomToolDiffRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+  int64 from = 3;
+  // The current version when left out.
+  optional int64 to = 4;
+}
+
+message GetCustomToolDiffResponse {
+  google.protobuf.Value data = 1;
+}
+
+message GetCustomToolRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+  // A past version; the current one when left out.
+  optional int64 version = 3;
+}
+
+message GetCustomToolResponse {
+  google.protobuf.Value data = 1;
+}
+
+message ListCustomToolEventsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Exclusive bound: a version number for versions, epoch milliseconds for events.
+  optional int64 before = 2;
+  // Default 50, max 200.
+  optional uint64 limit = 3;
+}
+
+message ListCustomToolEventsResponse {
+  google.protobuf.Value data = 1;
+}
+
+message ListCustomToolVersionsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+  // Exclusive bound: a version number for versions, epoch milliseconds for events.
+  optional int64 before = 3;
+  // Default 50, max 200.
+  optional uint64 limit = 4;
+}
+
+message ListCustomToolVersionsResponse {
+  google.protobuf.Value data = 1;
+}
+
+message ListCustomToolsRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message ListCustomToolsResponse {
+  google.protobuf.Value data = 1;
+}
+
+message RollbackCustomToolRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+  int64 expected_version = 3;
+  optional string reason = 4;
+  int64 to_version = 5;
+}
+
+message RollbackCustomToolResponse {
+  google.protobuf.Value data = 1;
+}
+
+message SetCustomToolEnabledRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+  bool enabled = 3;
+}
+
+message SetCustomToolEnabledResponse {
+  google.protobuf.Value data = 1;
+}
+
+message UpdateCustomToolCategoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Category name
+  string name = 2;
+  optional string description = 3;
+  optional string new_name = 4;
+}
+
+message UpdateCustomToolCategoryResponse {
+  google.protobuf.Value data = 1;
+}
+
+message UpdateCustomToolRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Tool id or name
+  string tool = 2;
+  optional string category = 3;
+  // Required when `category` is new.
+  optional string category_description = 4;
+  optional string description = 5;
+  // The version the person was editing; a newer one is `409 out_of_date`.
+  int64 expected_version = 6;
+  google.protobuf.Struct input_schema = 7;
+  optional string name = 8;
+  optional string output_description = 9;
+  optional string reason = 10;
+  optional string script = 11;
+}
+
+message UpdateCustomToolResponse {
+  google.protobuf.Value data = 1;
+}

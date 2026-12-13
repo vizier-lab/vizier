@@ -1,0 +1,167 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service CustomProviders {
+  rpc CreateCustomProvider(CreateCustomProviderRequest) returns (CreateCustomProviderResponse);
+  rpc DeleteCustomProvider(DeleteCustomProviderRequest) returns (DeleteCustomProviderResponse);
+  rpc FetchCustomProviderModels(FetchCustomProviderModelsRequest) returns (FetchCustomProviderModelsResponse);
+  rpc ListCustomProviders(ListCustomProvidersRequest) returns (ListCustomProvidersResponse);
+  rpc TestCustomProvider(TestCustomProviderRequest) returns (TestCustomProviderResponse);
+  rpc UpdateCustomProvider(UpdateCustomProviderRequest) returns (UpdateCustomProviderResponse);
+}
+
+message CreateCustomProviderRequest {
+  // Omitted keeps the stored key; `""` clears it.
+  optional string api_key = 1;
+  string base_url = 2;
+  // An omitted header keeps its stored value; `null` removes it.
+  map<string, google.protobuf.Value> headers = 3;
+  // Defaults to a slug of `name`; fixed once saved.
+  optional string id = 4;
+  repeated CustomModel models = 5;
+  string name = 6;
+  CustomProtocol.Enum protocol = 7;
+}
+
+message CreateCustomProviderResponse {
+  // A custom provider without its secrets.
+  CreateCustomProviderResponseData data = 1;
+}
+
+// A custom provider without its secrets.
+message CreateCustomProviderResponseData {
+  string base_url = 1;
+  bool has_api_key = 2;
+  // Header names only; values are never returned.
+  repeated string headers = 3;
+  string id = 4;
+  repeated CustomModel models = 5;
+  optional string models_fetched_at = 6;
+  string name = 7;
+  CustomProtocol.Enum protocol = 8;
+  optional bool reachable = 9;
+  UsedBy used_by = 10;
+}
+
+message DeleteCustomProviderRequest {
+  // Custom provider id
+  string id = 1;
+  // Delete even though agents use the provider.
+  bool confirm = 2;
+}
+
+message DeleteCustomProviderResponse {
+  string data = 1;
+}
+
+message FetchCustomProviderModelsRequest {
+  // Custom provider id
+  string id = 1;
+}
+
+message FetchCustomProviderModelsResponse {
+  // A custom provider without its secrets.
+  FetchCustomProviderModelsResponseData data = 1;
+}
+
+// A custom provider without its secrets.
+message FetchCustomProviderModelsResponseData {
+  string base_url = 1;
+  bool has_api_key = 2;
+  // Header names only; values are never returned.
+  repeated string headers = 3;
+  string id = 4;
+  repeated CustomModel models = 5;
+  optional string models_fetched_at = 6;
+  string name = 7;
+  CustomProtocol.Enum protocol = 8;
+  optional bool reachable = 9;
+  UsedBy used_by = 10;
+}
+
+message ListCustomProvidersRequest {
+}
+
+message ListCustomProvidersResponse {
+  repeated ListCustomProvidersResponseData data = 1;
+}
+
+// A custom provider without its secrets.
+message ListCustomProvidersResponseData {
+  string base_url = 1;
+  bool has_api_key = 2;
+  // Header names only; values are never returned.
+  repeated string headers = 3;
+  string id = 4;
+  repeated CustomModel models = 5;
+  optional string models_fetched_at = 6;
+  string name = 7;
+  CustomProtocol.Enum protocol = 8;
+  optional bool reachable = 9;
+  UsedBy used_by = 10;
+}
+
+message TestCustomProviderRequest {
+  // Omitted keeps the stored key; `""` clears it.
+  optional string api_key = 1;
+  string base_url = 2;
+  // An omitted header keeps its stored value; `null` removes it.
+  map<string, google.protobuf.Value> headers = 3;
+  // Defaults to a slug of `name`; fixed once saved.
+  optional string id = 4;
+  repeated CustomModel models = 5;
+  string name = 6;
+  CustomProtocol.Enum protocol = 7;
+}
+
+message TestCustomProviderResponse {
+  // The answer to "Test connection".
+  TestCustomProviderResponseData data = 1;
+}
+
+// The answer to "Test connection".
+message TestCustomProviderResponseData {
+  // The marker of one billable inference call. Set only when the test really invoked a model —
+  // the SSO test spends exactly one call — and never by a listing or a
+  // failure, which spend nothing.
+  optional string billing = 1;
+  optional string error = 2;
+  // The target the test invoked, when the test is a real call: the SSO provider's test proves
+  // one model or inference profile, so it names it (contract `media-and-test.md` §1).
+  optional string model = 3;
+  optional uint64 model_count = 4;
+  bool ok = 5;
+  optional uint32 status = 6;
+}
+
+message UpdateCustomProviderRequest {
+  // Custom provider id
+  string id = 1;
+  CustomProviderBody body = 2;
+}
+
+message UpdateCustomProviderResponse {
+  // A custom provider without its secrets.
+  UpdateCustomProviderResponseData data = 1;
+}
+
+// A custom provider without its secrets.
+message UpdateCustomProviderResponseData {
+  string base_url = 1;
+  bool has_api_key = 2;
+  // Header names only; values are never returned.
+  repeated string headers = 3;
+  string id = 4;
+  repeated CustomModel models = 5;
+  optional string models_fetched_at = 6;
+  string name = 7;
+  CustomProtocol.Enum protocol = 8;
+  optional bool reachable = 9;
+  UsedBy used_by = 10;
+}

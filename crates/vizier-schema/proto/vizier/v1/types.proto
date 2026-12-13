@@ -1,0 +1,1940 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+
+// One account the portal listed, for the picker (contracts §3).
+message AccountView {
+  string account_id = 1;
+  string account_name = 2;
+  optional string email = 3;
+}
+
+message ActivityRow {
+  // `null` for the "All N" row.
+  optional string agent_id = 1;
+  string label = 2;
+  bool live = 3;
+  // Turns started in each of the 24 hours of [`Activity::hours`].
+  repeated uint64 turns = 4;
+}
+
+// How an event was received, as the webhook answers its sender.
+message AdmitOutcome {
+  enum Enum {
+    ADMIT_OUTCOME_UNSPECIFIED = 0;
+    accepted = 1;
+    ignored = 2;
+    dropped = 3;
+    refused = 4;
+    duplicate = 5;
+  }
+}
+
+// How a person stands with an agent, for clients to decide what to offer.
+message AgentAccess {
+  // Everything the person may do on the agent now.
+  repeated AgentAction.Enum actions = 1;
+  // `owner`, `admin`, `chat`, `collaborator`, `full`, `custom` or `viewer`.
+  string level = 2;
+}
+
+// Everything a person can do to an agent.
+message AgentAction {
+  enum Enum {
+    AGENT_ACTION_UNSPECIFIED = 0;
+    chat = 1;
+    read_memory = 2;
+    write_memory = 3;
+    read_artifacts = 4;
+    manage_artifacts = 5;
+    read_tasks = 6;
+    manage_tasks = 7;
+    open_public_webhook = 8;
+    read_platform_chats = 9;
+    share_conversation = 10;
+    override_model = 11;
+    view_config = 12;
+    edit_config = 13;
+    delete = 14;
+    manage_sharing = 15;
+    secrets = 16;
+    integrations = 17;
+    functions = 18;
+    shell = 19;
+  }
+}
+
+message AgentChangeAction {
+  enum Enum {
+    AGENT_CHANGE_ACTION_UNSPECIFIED = 0;
+    created = 1;
+    edited = 2;
+    deleted = 3;
+    integration_added = 4;
+    integration_edited = 5;
+    integration_removed = 6;
+  }
+}
+
+// One change. The names are the ones used at the time.
+message AgentChangeItem {
+  AgentChangeAction.Enum action = 1;
+  // Whether there is still an agent with this id.
+  bool agent_exists = 2;
+  string agent_id = 3;
+  string agent_name = 4;
+  string asked_by_name = 5;
+  string at = 6;
+  // Names of the settings changed, never their values.
+  repeated string fields = 7;
+  string id = 8;
+  // The integration's name, for the integration actions.
+  optional string target = 9;
+  string via_agent_id = 10;
+  string via_agent_name = 11;
+}
+
+message AgentCounts {
+  // Failed to start or run, whatever their retry state.
+  uint64 failed = 1;
+  // With a turn running now.
+  uint64 live = 2;
+  uint64 total = 3;
+}
+
+// The model an agent runs on, with its effective limits and where they came from.
+message AgentModelInfo {
+  ContextSource.Enum context_source = 1;
+  optional uint64 context_window = 2;
+  optional uint64 max_output = 3;
+  string model = 4;
+  string provider = 5;
+}
+
+// How an agent's face is drawn when it has no uploaded picture. Every member is optional: an
+// agent can set one thing and leave the rest to the defaults.
+message AgentProfile {
+  optional ProfileColor.Enum color = 1;
+  // The text the pattern is drawn from, 1 to 64 characters. Absent means the agent's id.
+  optional string seed = 2;
+  optional ProfileStyle.Enum style = 3;
+}
+
+message AgentRef {
+  string agent_id = 1;
+  string name = 2;
+}
+
+// Where an agent's supervisor is (#42).
+message AgentRunState {
+  enum Enum {
+    AGENT_RUN_STATE_UNSPECIFIED = 0;
+    starting = 1;
+    running = 2;
+    failed = 3;
+    stopped = 4;
+  }
+}
+
+// A setting that saves but probably isn't what was meant. Never blocks a
+// save.
+message AgentWarning {
+  string code = 1;
+  string message = 2;
+}
+
+// Where the app's conversations are: listed and opened through the topic routes of the
+// driver, with this channel id.
+message AppConversationsRef {
+  string channel_id = 1;
+  string last_topic = 2;
+}
+
+message AppDriver {
+  string agent_id = 1;
+  string name = 2;
+}
+
+message AppStatus {
+  enum Enum {
+    APP_STATUS_UNSPECIFIED = 0;
+    ready = 1;
+    no_driver = 2;
+    missing = 3;
+  }
+}
+
+message ArtifactEventAction {
+  enum Enum {
+    ARTIFACT_EVENT_ACTION_UNSPECIFIED = 0;
+    promoted = 1;
+    replaced = 2;
+    deleted = 3;
+  }
+}
+
+message ArtifactEventView {
+  ArtifactEventAction.Enum action = 1;
+  Requester actor = 2;
+  string actor_name = 3;
+  string artifact_id = 4;
+  string artifact_name = 5;
+  string created_at = 6;
+  string id = 7;
+  optional string source_channel = 8;
+  optional string source_filename = 9;
+  optional string source_topic = 10;
+}
+
+message ArtifactItemView {
+  string agent_id = 1;
+  bool available = 2;
+  string created_at = 3;
+  string id = 4;
+  ArtifactKind.Enum kind = 5;
+  string mime_type = 6;
+  string name = 7;
+  uint64 size = 8;
+  string updated_at = 9;
+  uint32 version = 10;
+}
+
+// What an artifact is, derived from its MIME type (or extension) at promotion.
+message ArtifactKind {
+  enum Enum {
+    ARTIFACT_KIND_UNSPECIFIED = 0;
+    image = 1;
+    pdf = 2;
+    text = 3;
+    markdown = 4;
+    csv = 5;
+    audio = 6;
+    video = 7;
+    other = 8;
+  }
+}
+
+// Where an artifact came from: the promoting conversation and the session file that supplied
+// the current content. All parts are optional (an agent promotion in a dream has a source
+// conversation; a migration may have none).
+message ArtifactOrigin {
+  optional string channel = 1;
+  optional string source_filename = 2;
+  optional string topic = 3;
+}
+
+message ArtifactReferenceView {
+  string created_at = 1;
+  optional string href = 2;
+  string kind = 3;
+  string label = 4;
+}
+
+// Who may open a share. Fixed at creation (there is no update).
+//
+// Nothing outside [`Audience::allows`] and [`Audience::cache_policy`] branches on the variant
+// (constitution II); the name used on the wire and in storage comes from one table.
+message Audience {
+  enum Enum {
+    AUDIENCE_UNSPECIFIED = 0;
+    specific = 1;
+    signed_in = 2;
+    public = 3;
+  }
+}
+
+// One piece of a byte stream: the first carries the header, the others the bytes in order.
+message BlobChunk {
+  oneof part {
+    // What the stream holds; first only.
+    BlobHeader header = 1;
+    // The next bytes.
+    bytes data = 2;
+  }
+}
+
+// What a byte stream holds, sent before its bytes.
+message BlobHeader {
+  // The media type, as REST's `Content-Type`.
+  string content_type = 1;
+  // The number of bytes that follow, when known.
+  optional uint64 length = 2;
+  // A file name, as REST's `Content-Disposition`.
+  optional string name = 3;
+  // The part sent, as REST's `Content-Range`, for a ranged request.
+  optional string range = 4;
+}
+
+message BreakdownRow {
+  uint64 calls = 1;
+  optional double cost_usd = 2;
+  optional string detail = 3;
+  string key = 4;
+  string label = 5;
+  // Fraction of the report's cost; `null` for an unpriced row.
+  optional double share = 6;
+  uint64 tokens = 7;
+  Units units = 8;
+}
+
+message CallRow {
+  UsageActivity.Enum activity = 1;
+  string at = 2;
+  uint64 cached_input_tokens = 3;
+  optional double cost_usd = 4;
+  bool failed = 5;
+  uint64 input_tokens = 6;
+  UsageKind.Enum kind = 7;
+  bool measured = 8;
+  string model = 9;
+  uint64 output_tokens = 10;
+  string provider = 11;
+  optional uint32 round = 12;
+  optional string served_model = 13;
+  Units units = 14;
+  optional string variant = 15;
+}
+
+// What a dream did to one document.
+message ChangeKind {
+  enum Enum {
+    CHANGE_KIND_UNSPECIFIED = 0;
+    wrote = 1;
+    revised = 2;
+    removed = 3;
+    core = 4;
+  }
+}
+
+// One of an agent's platform readers, as its health reports it.
+message ChannelHealth {
+  // Stops since it last ran for a while.
+  optional uint32 failures = 1;
+  // Why it last stopped, while it is reconnecting or failed.
+  optional string last_error = 2;
+  optional string next_retry_at = 3;
+  ChannelPlatform.Enum platform = 4;
+  ChannelState.Enum state = 5;
+}
+
+message ChannelPlatform {
+  enum Enum {
+    CHANNEL_PLATFORM_UNSPECIFIED = 0;
+    discord = 1;
+    telegram = 2;
+    whatsapp = 3;
+  }
+}
+
+message ChannelState {
+  enum Enum {
+    CHANNEL_STATE_UNSPECIFIED = 0;
+    running = 1;
+    reconnecting = 2;
+    failed = 3;
+  }
+}
+
+// A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.
+message ChatClientFrame {
+  google.protobuf.Value json = 1;
+}
+
+// A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.
+message ChatServerFrame {
+  google.protobuf.Value json = 1;
+}
+
+message ConnectedAccount {
+  string linked_at = 1;
+  ChannelPlatform.Enum platform = 2;
+  optional string platform_display_name = 3;
+  string platform_user_id = 4;
+  optional string platform_username = 5;
+}
+
+message Connection {
+  // `saved`, `env:NAME`, or `null` (a local provider, or none found).
+  optional string source = 1;
+  // `connected`, `missing` or `unreachable`.
+  string status = 2;
+}
+
+message ConnectionChange {
+  LinkAction.Enum action = 1;
+  string at = 2;
+  ChannelPlatform.Enum platform = 3;
+  string platform_user_id = 4;
+}
+
+// Where an agent's effective context window came from, shown in agent health.
+message ContextSource {
+  enum Enum {
+    CONTEXT_SOURCE_UNSPECIFIED = 0;
+    override = 1;
+    catalogue = 2;
+    listing = 3;
+    name = 4;
+    unknown = 5;
+  }
+}
+
+message ConversationCounts {
+  uint64 all = 1;
+  optional uint64 app = 2;
+  optional uint64 consultation = 3;
+  uint64 discord = 4;
+  uint64 telegram = 5;
+  uint64 webui = 6;
+  optional uint64 whatsapp = 7;
+}
+
+message ConversationItem {
+  // The channel slug. A WebUI or app conversation is the one topic `latest_topic` of its
+  // channel.
+  string channel = 1;
+  // An app conversation this agent held while it drove the app, which another agent (or
+  // none) drives now: it opens as an ordinary chat with this agent.
+  optional bool former = 2;
+  ConversationKind.Enum kind = 3;
+  string last_activity = 4;
+  // The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics.
+  string latest_topic = 5;
+  // Under the title: "topic 3 of 5", or the server a Discord channel is in.
+  string place = 6;
+  // An app conversation whose app was removed: it opens as an ordinary chat with its agent.
+  optional bool removed = 7;
+  string title = 8;
+  uint64 topics = 9;
+}
+
+message ConversationKind {
+  enum Enum {
+    CONVERSATION_KIND_UNSPECIFIED = 0;
+    webui = 1;
+    discord = 2;
+    telegram = 3;
+    whatsapp = 4;
+    consultation = 5;
+    app = 6;
+  }
+}
+
+message ConversationRow {
+  UsageActivity.Enum activity = 1;
+  string channel = 2;
+  optional double cost_usd = 3;
+  optional string detail = 4;
+  bool exists = 5;
+  optional double failed_share = 6;
+  string label = 7;
+  string last_at = 8;
+  string model = 9;
+  uint64 tokens = 10;
+  optional string topic = 11;
+}
+
+// USD per 1M tokens.
+message Cost {
+  optional double cache_read = 1;
+  optional double cache_write = 2;
+  double input = 3;
+  double output = 4;
+}
+
+message CreateAgentRequest {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  optional double checkpoint_threshold = 3;
+  optional uint64 context_window = 4;
+  optional string description = 5;
+  optional bool dream_enabled = 6;
+  optional string dream_model = 7;
+  optional string dream_provider = 8;
+  optional string dream_schedule = 9;
+  EmbeddingConfig embedding = 10;
+  IndexerConfig indexer = 11;
+  optional uint64 max_tokens = 12;
+  string model = 13;
+  string name = 14;
+  AgentProfile profile = 15;
+  optional string prompt_timeout = 16;
+  string provider = 17;
+  optional float silent_read_initiative_chance = 18;
+  optional string system_prompt = 19;
+  optional uint64 thinking_depth = 20;
+  CreateAgentTools tools = 21;
+}
+
+message CreateAgentTools {
+  optional bool fetch = 1;
+  optional bool http_client = 2;
+  optional bool image_gen = 3;
+  ImageGenToolSettings image_gen_settings = 4;
+  LiveVoiceInput live_voice = 5;
+  optional bool read_image = 6;
+  ReadImageToolSettings read_image_settings = 7;
+  ShellConfig shell = 8;
+  optional bool stt = 9;
+  SttToolSettings stt_settings = 10;
+  optional string timeout = 11;
+  optional bool tts = 12;
+  TtsToolSettings tts_settings = 13;
+}
+
+message CreateTaskRequest {
+  string instruction = 1;
+  // Whether the task is switched on. Omitted means on, which is what both routes always did.
+  optional bool is_active = 2;
+  ScheduleRequest schedule = 3;
+  string slug = 4;
+  string title = 5;
+}
+
+// A credential field a provider's connect form asks for.
+message CredentialField {
+  enum Enum {
+    CREDENTIAL_FIELD_UNSPECIFIED = 0;
+    api_key = 1;
+    endpoint = 2;
+    base_url = 3;
+    access_token = 4;
+    account_id = 5;
+    access_key_id = 6;
+    secret_access_key = 7;
+    session_token = 8;
+    region = 9;
+    start_url = 10;
+    sso_region = 11;
+    role_name = 12;
+    sso_profile = 13;
+  }
+}
+
+// A model an operator listed for a custom provider; unset fields are filled from the
+// catalogue.
+message CustomModel {
+  optional uint64 context = 1;
+  // Set when the operator changed the row; a fetch never overwrites an edited row.
+  optional bool edited = 2;
+  string id = 3;
+  optional bool image_input = 4;
+  optional uint64 output = 5;
+  optional bool reasoning = 6;
+  optional bool tool_call = 7;
+}
+
+// The wire protocol an operator-defined provider speaks.
+message CustomProtocol {
+  enum Enum {
+    CUSTOM_PROTOCOL_UNSPECIFIED = 0;
+    openai_compatible = 1;
+    anthropic = 2;
+  }
+}
+
+// A custom provider as the form sends it.
+message CustomProviderBody {
+  // Omitted keeps the stored key; `""` clears it.
+  optional string api_key = 1;
+  string base_url = 2;
+  // An omitted header keeps its stored value; `null` removes it.
+  map<string, google.protobuf.Value> headers = 3;
+  // Defaults to a slug of `name`; fixed once saved.
+  optional string id = 4;
+  repeated CustomModel models = 5;
+  string name = 6;
+  CustomProtocol.Enum protocol = 7;
+}
+
+message DailyUsage {
+  // Keyed by `UsageActivity` (snake_case).
+  map<string, DayActivity> by_activity = 1;
+  // Keyed by `UsageKind` (snake_case), for the day's tooltip.
+  map<string, DayActivity> by_kind = 2;
+  string date = 3;
+}
+
+message DayActivity {
+  uint64 calls = 1;
+  optional double cost_usd = 2;
+  uint64 tokens = 3;
+}
+
+// Every transition out of `running` is one guarded update, so of two racing causes
+// (a cancel and the script finishing, say) exactly one wins.
+message DetachedScriptState {
+  enum Enum {
+    DETACHED_SCRIPT_STATE_UNSPECIFIED = 0;
+    running = 1;
+    succeeded = 2;
+    failed = 3;
+    timed_out = 4;
+    cancelled = 5;
+    interrupted = 6;
+  }
+}
+
+message DialectKind {
+  enum Enum {
+    DIALECT_KIND_UNSPECIFIED = 0;
+    open_ai_chat = 1;
+    open_ai_responses = 2;
+    anthropic = 3;
+    bedrock = 4;
+    gemini = 5;
+    ollama = 6;
+  }
+}
+
+message DocTarget {
+  string bundle = 1;
+  string path = 2;
+}
+
+message DockerSourceConfig {
+  // Which variant this is: `pull`, `dockerfile`.
+  string source = 1;
+  optional string name = 2;
+  optional string path = 3;
+}
+
+// What kind of artifact a download is fetching.
+message DownloadKind {
+  enum Enum {
+    DOWNLOAD_KIND_UNSPECIFIED = 0;
+    model = 1;
+    embedding = 2;
+    stt = 3;
+    tts = 4;
+  }
+}
+
+// One in-flight download.
+message DownloadStatus {
+  // Bytes done. `total == 0` means the size is unknown (indeterminate).
+  uint64 completed = 1;
+  optional string error = 2;
+  DownloadKind.Enum kind = 3;
+  string label = 4;
+  // Human status from the source, e.g. `pulling manifest`.
+  string status = 5;
+  uint64 total = 6;
+}
+
+message DreamChange {
+  string at = 1;
+  // Memory changes only.
+  optional string bundle = 2;
+  ChangeKind.Enum kind = 3;
+  optional string path = 4;
+  // The revision's `seq` (of the document, or of CORE).
+  int64 seq = 5;
+}
+
+message DreamCycle {
+  // At most [`MAX_CHANGES`]; `more` counts the rest.
+  repeated DreamChange changes = 1;
+  // Did this cycle change the agent's identity? Recomputed from `core_changes` so the flag
+  // and the count can never disagree.
+  bool core = 2;
+  // How many identity changes: any revision whose **bundle** is the reserved one.
+  // Excluded from
+  // written/revised/removed — an identity change is not also a memory change.
+  optional uint32 core_changes = 3;
+  optional double cost_usd = 4;
+  string cycle_id = 5;
+  optional string ended_at = 6;
+  optional string model = 7;
+  uint32 more = 8;
+  uint32 removed = 9;
+  uint32 revised = 10;
+  uint64 sessions_read = 11;
+  // The conversations it read, by session slug.
+  repeated string sources = 12;
+  string started_at = 13;
+  DreamCycleState.Enum state = 14;
+  uint32 written = 15;
+}
+
+message DreamCycleState {
+  enum Enum {
+    DREAM_CYCLE_STATE_UNSPECIFIED = 0;
+    running = 1;
+    complete = 2;
+    failed = 3;
+  }
+}
+
+message DreamNight {
+  bool core = 1;
+  uint32 core_changes = 2;
+  // The latest cycle of the night.
+  optional string cycle_id = 3;
+  string date = 4;
+  // written + revised + removed, excluding identity changes
+  uint32 memories = 5;
+  optional DreamCycleState.Enum state = 6;
+}
+
+message DreamStage {
+  enum Enum {
+    DREAM_STAGE_UNSPECIFIED = 0;
+    extraction = 1;
+    consolidation = 2;
+  }
+}
+
+message EmbeddingConfig {
+  string model = 1;
+  EmbeddingProvider.Enum provider = 2;
+}
+
+message EmbeddingProvider {
+  enum Enum {
+    EMBEDDING_PROVIDER_UNSPECIFIED = 0;
+    local = 1;
+    openrouter = 2;
+    ollama = 3;
+    openai = 4;
+    gemini = 5;
+    voyageai = 6;
+    mistral = 7;
+    together = 8;
+    cohere = 9;
+    copilot = 10;
+    bedrock = 11;
+    dummyplug = 12;
+  }
+}
+
+// One entry's `pricing` as the API reports it (contracts §4a): the state, the figure when there
+// is one, and — for every absence — the label plus a cause-specific reason that carries the way
+// out. Computed per request from the entry's current state, never stored (FR-034a.2, FR-034b,
+// SC-021). Fields that do not belong to an outcome are omitted, so the three absence shapes stay
+// distinct without a stored column.
+message EntryPricingView {
+  Cost cost = 1;
+  // The label a person sees for an absence: `pricing not set` or `pricing not resolved`.
+  optional string flag = 2;
+  // The paired catalogue id, for `from_catalogue` and `not_resolved`.
+  optional string model = 3;
+  // Why it is unpriced and the way out: never empty, never shared between causes.
+  optional string reason = 4;
+  // Where the figure came from, for `explicit` (`entered price`).
+  optional string source = 5;
+  // `explicit`, `from_catalogue`, `not_resolved`, `not_set` or `no_catalogue`.
+  string state = 6;
+}
+
+message EventAction {
+  enum Enum {
+    EVENT_ACTION_UNSPECIFIED = 0;
+    created = 1;
+    edited = 2;
+    enabled = 3;
+    disabled = 4;
+    deleted = 5;
+    unlinked = 6;
+    grant_on = 7;
+    grant_off = 8;
+  }
+}
+
+message EventItem {
+  EventAction.Enum action = 1;
+  Requester actor = 2;
+  string agent_id = 3;
+  string at = 4;
+  IntegrationFamily.Enum family = 5;
+  repeated string fields = 6;
+  string id = 7;
+  optional string integration_id = 8;
+  // The integration's name at the time, or the family for a grant event.
+  string integration_name = 9;
+  // The session an agent acted from.
+  optional string session = 10;
+  // The agent's name, or the username.
+  string actor_name = 11;
+}
+
+// What became of one event.
+message EventStatus {
+  enum Enum {
+    EVENT_STATUS_UNSPECIFIED = 0;
+    triage_pending = 1;
+    unimportant = 2;
+    waiting = 3;
+    handled = 4;
+    ignored = 5;
+    dropped = 6;
+    refused = 7;
+    failed = 8;
+  }
+}
+
+message FailedTotals {
+  // `null` when nothing failed is priced.
+  optional double cost_usd = 1;
+  uint64 tokens = 2;
+  uint64 turns = 3;
+}
+
+message FieldType {
+  enum Enum {
+    FIELD_TYPE_UNSPECIFIED = 0;
+    secret = 1;
+    string = 2;
+    bool = 3;
+    string_list = 4;
+    secret_map = 5;
+    select = 6;
+    number = 7;
+    code = 8;
+  }
+}
+
+message Fix {
+  string agent_id = 1;
+  FixKind.Enum kind = 2;
+}
+
+// Where a missing requirement is set up.
+message FixKind {
+  enum Enum {
+    FIX_KIND_UNSPECIFIED = 0;
+    integrations = 1;
+    secrets = 2;
+    model = 3;
+  }
+}
+
+// Who drove an app that has no driver now.
+message FormerDriver {
+  // The agent was deleted; otherwise the owner may no longer use it.
+  bool deleted = 1;
+  string name = 2;
+}
+
+// Something the app needs that its driver lacks.
+message Gap {
+  Fix fix = 1;
+  // The app's functions that are off until it is met.
+  repeated string functions = 2;
+  string reason = 3;
+  // `secret:CAL_TOKEN`, `tool:google_calendar_list_events`, `model:vision`, …
+  string requirement = 4;
+}
+
+message GrantState {
+  optional string granted_at = 1;
+  // The username of whoever switched it on.
+  optional string granted_by = 2;
+  bool on = 3;
+}
+
+message GrantStates {
+  GrantState addon = 1;
+  GrantState channel = 2;
+  GrantState mcp = 3;
+}
+
+message GuideLink {
+  string label = 1;
+  string url = 2;
+}
+
+// A copyable policy or snippet.
+message GuidePolicy {
+  string code = 1;
+  string language = 2;
+}
+
+// One numbered step of a guide.
+message GuideStep {
+  string body = 1;
+  string title = 2;
+}
+
+message ImageGenProvider {
+  enum Enum {
+    IMAGE_GEN_PROVIDER_UNSPECIFIED = 0;
+    openai = 1;
+    openrouter = 2;
+    xai = 3;
+    huggingface = 4;
+    hyperbolic = 5;
+    bedrock = 6;
+    venice = 7;
+    together = 8;
+    dummyplug = 9;
+  }
+}
+
+message ImageGenToolSettings {
+  optional string model = 1;
+  optional ImageGenProvider.Enum provider = 2;
+  optional string size = 3;
+}
+
+// A frame of the stream, as the JSON the WebSocket carries. Typed once the frame types are in the OpenAPI document.
+message InboxEvent {
+  google.protobuf.Value json = 1;
+}
+
+message IndexerConfig {
+  optional IndexerKind.Enum kind = 1;
+}
+
+message IndexerKind {
+  enum Enum {
+    INDEXER_KIND_UNSPECIFIED = 0;
+    sqlite = 1;
+  }
+}
+
+message IntegrationFamily {
+  enum Enum {
+    INTEGRATION_FAMILY_UNSPECIFIED = 0;
+    channel = 1;
+    addon = 2;
+    mcp = 3;
+  }
+}
+
+// One of the agent's integrations as its page shows it.
+message IntegrationItem {
+  Requester creator = 1;
+  // The agent's name, or the username.
+  optional string creator_name = 2;
+  bool enabled = 3;
+  IntegrationFamily.Enum family = 4;
+  string id = 5;
+  string kind = 6;
+  // Required settings that are missing; the integration contributes nothing until set.
+  repeated string missing = 7;
+  string name = 8;
+  google.protobuf.Struct settings = 9;
+  bool can_edit = 10;
+  LegacyLinked legacy_linked = 11;
+  IntegrationStatus status = 12;
+}
+
+// One agent's view of one integration.
+message IntegrationStatus {
+  // Which variant this is: `disabled`, `incomplete`, `connecting`, `pairing`, `running`, `reconnecting`, `failed`, `unreachable`, `unknown`.
+  string state = 1;
+  repeated string missing = 2;
+  optional string code = 3;
+  optional string expires_at = 4;
+  optional uint64 tools = 5;
+  optional string last_error = 6;
+  optional string next_retry_at = 7;
+}
+
+message KindField {
+  // Rarely needed, so a form may keep it folded away.
+  optional bool advanced = 1;
+  google.protobuf.Struct default = 2;
+  // The server fills it in, so a form never asks for it.
+  optional bool generated = 3;
+  string key = 4;
+  string label = 5;
+  repeated string options = 6;
+  optional bool required = 7;
+  FieldType.Enum type = 8;
+}
+
+// What the catalogue shows for a kind; for an addon, its tile. The description also
+// describes an addon's tool category in the system prompt.
+message KindListing {
+  string description = 1;
+  repeated KindField fields = 2;
+  // An embedded icon, served from `/integrations/kinds/{id}/icon`.
+  string icon = 3;
+  string name = 4;
+}
+
+message KindRow {
+  uint64 calls = 1;
+  optional double cost_usd = 2;
+  optional string detail = 3;
+  string key = 4;
+  string label = 5;
+  // Fraction of the report's cost; `null` for an unpriced row.
+  optional double share = 6;
+  uint64 tokens = 7;
+  Units units = 8;
+  UsageKind.Enum kind = 9;
+}
+
+// The other agents a legacy integration is still linked to.
+message LegacyLinked {
+  // Those the caller can see.
+  repeated AgentRef agents = 1;
+  // How many more the caller can't.
+  uint64 others = 2;
+}
+
+// Token limits; a `0` in the catalogue is unknown.
+message Limits {
+  optional uint64 context = 1;
+  optional uint64 input = 2;
+  optional uint64 output = 3;
+}
+
+// Which of an entry's two limits the person set by hand. Two bits, written by
+// the server on every entry write: the numbers the person typed are never overwritten by the
+// limit fill, and the ones they did not type are the fill's to refresh when the pair changes.
+message LimitsEdited {
+  // The context window is the person's, not the paired model's.
+  bool context = 1;
+  // The output limit is the person's, not the paired model's.
+  bool output = 2;
+}
+
+// What changed about a person's links.
+message LinkAction {
+  enum Enum {
+    LINK_ACTION_UNSPECIFIED = 0;
+    linked = 1;
+    replaced = 2;
+    unlinked = 3;
+  }
+}
+
+// The live voice block a person may send when saving an agent.
+//
+// Without this the session could never be turned on: `into_config` used to hard-code
+// `enabled: false`, so every API call was ignored and `agent_detail` reported `live_voice: false`
+// no matter what anyone asked for.
+//
+// `settings` is the same [`LiveVoiceSettings`] the config stores: the call's timings. The
+// recogniser and voice are always the agent's own `stt` / `tts`.
+message LiveVoiceInput {
+  bool enabled = 1;
+  google.protobuf.Struct settings = 2;
+}
+
+// The one axis discovery varies on (data-model §1). It is also the storage key and the API
+// query value.
+message MediaCapability {
+  enum Enum {
+    MEDIA_CAPABILITY_UNSPECIFIED = 0;
+    speech = 1;
+    transcription = 2;
+    image = 3;
+  }
+}
+
+// The listing the API serves: `MediaModel` plus whether it is the documented default and
+// whether it came from a fetched list (data-model §2).
+message MediaModelSummary {
+  repeated string aspect_ratios = 1;
+  bool default = 2;
+  string id = 3;
+  bool listed = 4;
+  string name = 5;
+  repeated string resolutions = 6;
+  repeated string voices = 7;
+}
+
+message MemorySummary {
+  string agent_id = 1;
+  string bundle = 2;
+  string created_at = 3;
+  string path = 4;
+  repeated string relations = 5;
+  repeated string tags = 6;
+  string title = 7;
+  string updated_at = 8;
+}
+
+message MemoryTargets {
+  repeated string bundles = 1;
+  repeated DocTarget docs = 2;
+}
+
+message ModelCaps {
+  optional bool attachment = 1;
+  optional bool image_input = 2;
+  optional bool reasoning = 3;
+  optional bool tool_call = 4;
+}
+
+// An explicit per-chat model choice. Provider and complete model id remain separate.
+message ModelOverrideRequest {
+  string model = 1;
+  string provider = 2;
+}
+
+message ModelRow {
+  uint64 calls = 1;
+  optional double cost_usd = 2;
+  optional string detail = 3;
+  string key = 4;
+  string label = 5;
+  // Fraction of the report's cost; `null` for an unpriced row.
+  optional double share = 6;
+  uint64 tokens = 7;
+  Units units = 8;
+  // The provider a `borrowed` price came from.
+  optional string borrowed_from = 9;
+  optional double cache_hit_rate = 10;
+  uint64 failed_tokens = 11;
+  UsageKind.Enum kind = 12;
+  string model = 13;
+  // Up to three other sources that price this row differently.
+  repeated PriceAlternative price_alternatives = 14;
+  // Which source or rule priced the row: `models_dev`, `openrouter`, `venice`,
+  // `curated`, `inference_profile`, `local`, `subscription`, `borrowed`, or `none`. Open: a
+  // new source adds a value, never a schema change.
+  string price_source = 15;
+  bool priced = 16;
+  string provider = 17;
+  repeated string served_models = 18;
+}
+
+message ModelStatus {
+  enum Enum {
+    MODEL_STATUS_UNSPECIFIED = 0;
+    active = 1;
+    beta = 2;
+    alpha = 3;
+    deprecated = 4;
+  }
+}
+
+message MonitorHealth {
+  optional string failed_at = 1;
+  uint32 failures = 2;
+  optional string last_check_at = 3;
+  optional string last_error = 4;
+  optional string next_check_at = 5;
+}
+
+message NoLinkReason {
+  enum Enum {
+    NO_LINK_REASON_UNSPECIFIED = 0;
+    no_web_page = 1;
+    deleted = 2;
+  }
+}
+
+// What kind of event a notification records. Exposed for semantics and tests; never offered as
+// a filter.
+message NotificationCategory {
+  enum Enum {
+    NOTIFICATION_CATEGORY_UNSPECIFIED = 0;
+    agent_start_failure = 1;
+    agent_setup_ready = 2;
+    task_run = 3;
+    dream_cycle = 4;
+    background_work = 5;
+    integration = 6;
+    chat_reply = 7;
+    trigger_result = 8;
+    trigger_notice = 9;
+    app_driver_lost = 10;
+    app_schedule_failed = 11;
+    agent_changed = 12;
+  }
+}
+
+// Counts over the whole visible, retained set, independent of the selected page/filter.
+message NotificationCounts {
+  uint64 all = 1;
+  uint64 read = 2;
+  uint64 unread = 3;
+}
+
+// One row as the API returns it.
+message NotificationItem {
+  string agent_id = 1;
+  string at = 2;
+  NotificationCategory.Enum category = 3;
+  // A short plain-text excerpt of what the source said.
+  optional string excerpt = 4;
+  string href = 5;
+  // Stable public id; cursors and read marks use it.
+  int64 id = 6;
+  // This person's read state.
+  bool read = 7;
+  // The stored summary; the WebUI renders it as text.
+  string text = 8;
+  // The conversation's current title or the task's title. Absent when the source has none,
+  // or when the viewer may not see it.
+  optional string title = 9;
+  NotificationTone.Enum tone = 10;
+}
+
+// How a row reads: ordinary, a failure, or a successful outcome.
+message NotificationTone {
+  enum Enum {
+    NOTIFICATION_TONE_UNSPECIFIED = 0;
+    default = 1;
+    failed = 2;
+    success = 3;
+  }
+}
+
+// What happens to events that arrive while a run is in progress.
+message OverlapPolicy {
+  enum Enum {
+    OVERLAP_POLICY_UNSPECIFIED = 0;
+    wait = 1;
+    drop = 2;
+  }
+}
+
+message PeriodTotals {
+  uint64 calls = 1;
+  optional double cost_usd = 2;
+  uint64 tokens = 3;
+}
+
+// A named set of grants. Shares store grants; the preset is read back from them.
+message Preset {
+  enum Enum {
+    PRESET_UNSPECIFIED = 0;
+    chat = 1;
+    collaborator = 2;
+    full = 3;
+  }
+}
+
+message PriceAlternative {
+  double cost_usd = 1;
+  string source = 2;
+}
+
+// A slot in the theme's accent palette, or `plain` for no color.
+message ProfileColor {
+  enum Enum {
+    PROFILE_COLOR_UNSPECIFIED = 0;
+    plain = 1;
+    red = 2;
+    orange = 3;
+    yellow = 4;
+    green = 5;
+    cyan = 6;
+    blue = 7;
+    purple = 8;
+    magenta = 9;
+  }
+}
+
+// One Application Inference Profile a connection may chat through (spec 044, data-model
+// "profile entry"). Non-secret: the ARN as saved, an optional display name and optional
+// limits, plus the optional pricing pairing (`model` + `price`, FR-034a).
+message ProfileEntry {
+  // The ARN exactly as saved; sent to the runtime unchanged.
+  string arn = 1;
+  // Context window; unset is unknown, never "unsupported".
+  optional uint64 context = 2;
+  // Set once a person changed the row, so a future fetch never overwrites it (the
+  // `CustomModel.edited` convention).
+  optional bool edited = 3;
+  // Whether the profile takes images; unset is unknown.
+  optional bool image_input = 4;
+  LimitsEdited limits_edited = 5;
+  // The pricing pairing: one catalogue Bedrock model id, re-resolved on every read so a
+  // catalogue refresh reprices the entry and an id that has left the catalogue stays saved.
+  optional string model = 6;
+  // Shown instead of the profile id when set.
+  optional string name = 7;
+  // Output limit; unset is unknown.
+  optional uint64 output = 8;
+  Cost price = 9;
+  // Whether the profile takes tools; unset is unknown.
+  optional bool tool_call = 10;
+}
+
+// One saved inference-profile entry as the settings row shows it (contracts §4): the ARN the
+// person pasted, the limits they set, the optional pricing pairing, and a name to show for it.
+message ProfileEntryResponse {
+  // The ARN exactly as saved.
+  string arn = 1;
+  // Unknown when unset — never "unsupported", never copied from the paired model (FR-028,
+  // FR-034a.6).
+  optional uint64 context = 2;
+  // The entry's name, or the profile id from its ARN when it has none.
+  string display_name = 3;
+  bool edited = 4;
+  optional bool image_input = 5;
+  LimitsEdited limits_edited = 6;
+  // The catalogue model id the entry is priced from, when the person paired one.
+  optional string model = 7;
+  optional string name = 8;
+  optional uint64 output = 9;
+  Cost price = 10;
+  EntryPricingView pricing = 11;
+  optional bool tool_call = 12;
+}
+
+message ProfileStyle {
+  enum Enum {
+    PROFILE_STYLE_UNSPECIFIED = 0;
+    sigil = 1;
+    bauhaus = 2;
+    ring = 3;
+    pixel = 4;
+  }
+}
+
+// What the connect form shows above the fields. Static metadata, never stored or editable.
+message ProviderGuide {
+  string intro = 1;
+  repeated GuideLink links = 2;
+  GuidePolicy policy = 3;
+  repeated GuideStep steps = 4;
+}
+
+message ProviderKind {
+  enum Enum {
+    PROVIDER_KIND_UNSPECIFIED = 0;
+    cloud = 1;
+    local = 2;
+    media = 3;
+  }
+}
+
+message ProviderOrigin {
+  enum Enum {
+    PROVIDER_ORIGIN_UNSPECIFIED = 0;
+    catalogue = 1;
+    builtin = 2;
+    custom = 3;
+  }
+}
+
+// The rail's two sections, each top to bottom.
+message RailArrangement {
+  repeated RailEntry agents = 1;
+  repeated RailEntry apps = 2;
+}
+
+// One place in a rail section: a tile, or a folder of tiles of the same kind.
+message RailEntry {
+  // Which variant this is: `tile`, `folder`.
+  string type = 1;
+  optional string id = 2;
+  repeated string tiles = 3;
+}
+
+// How agents are ordered when there are more rows than the grid shows.
+message Rank {
+  enum Enum {
+    RANK_UNSPECIFIED = 0;
+    most_active = 1;
+    mine = 2;
+    live = 3;
+    failed = 4;
+  }
+}
+
+message ReactionEntry {
+  string emoji = 1;
+  string user_id = 2;
+  optional string user_name = 3;
+}
+
+message ReadImageToolSettings {
+  optional string model = 1;
+  optional string provider = 2;
+}
+
+message RefreshStatus {
+  bool enabled = 1;
+  optional string failed_at = 2;
+  bool in_progress = 3;
+  optional string last_error = 4;
+  string ttl = 5;
+}
+
+// Whether an agent can drive all of an app.
+message Report {
+  repeated Gap gaps = 1;
+  // The requirements the agent does meet, by the same keys as the gaps'.
+  repeated string met = 2;
+  bool ready = 3;
+}
+
+// Who wanted a task to exist.
+//
+// The one distinction that matters — somebody asked, versus the agent set this
+// up on its own initiative — made unforgeable in the type. `User`'s payload is
+// deliberately not an account: most people reaching an agent have none, and the
+// chat channels already synthesise an identity string for them.
+message Requester {
+  oneof variant {
+    // Someone asked for this task, identified as the channel they reached the
+    // agent on knows them — `"@dani (DiscordId: 182…)"`, a web username.
+    string user = 1;
+    string agent = 2;
+  }
+}
+
+// One link to settle exactly, keyed by its `kind:name` token in the response.
+message ResolveLink {
+  string kind = 1;
+  string name = 2;
+}
+
+// One role the identity may assume in an account.
+message RoleView {
+  string account_id = 1;
+  string role_name = 2;
+}
+
+// A streak of failures not yet followed by a success.
+message ScheduleEpisode {
+  uint64 failures = 1;
+  string last_reason = 2;
+  // When its first failure started, in epoch milliseconds.
+  int64 since = 3;
+}
+
+message ScheduleRequest {
+  // Which variant this is: `Cron`, `OneTime`.
+  string type = 1;
+  optional string expression = 2;
+  optional string datetime = 3;
+}
+
+// One run of a schedule, as the owner and the driver see it.
+message ScheduleRun {
+  optional string reason = 1;
+  // Epoch milliseconds.
+  int64 started_at = 2;
+  // `running`, `ok`, `failed` or `skipped`.
+  string state = 3;
+}
+
+message SecretAction {
+  enum Enum {
+    SECRET_ACTION_UNSPECIFIED = 0;
+    created = 1;
+    replaced = 2;
+    deleted = 3;
+  }
+}
+
+message SecretEventItem {
+  SecretAction.Enum action = 1;
+  Requester actor = 2;
+  string actor_name = 3;
+  string at = 4;
+  string id = 5;
+  string name = 6;
+}
+
+// One secret as a person sees it: its name, the server's mask, and who changed it when.
+message SecretItem {
+  string created_at = 1;
+  // `utils::mask_secret` of the stored value. There is no field for the value itself.
+  string masked = 2;
+  string name = 3;
+  string updated_at = 4;
+  Requester updated_by = 5;
+  // The username or the agent's name; the id when it cannot be resolved.
+  string updated_by_name = 6;
+}
+
+message SessionHistory {
+  google.protobuf.Value content = 1;
+  repeated ReactionEntry reactions = 2;
+  // Explicit ordering position within the agent's history, breaking the ties that
+  // `timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight
+  // loop, so sharing a millisecond is the normal case.
+  //
+  // Assigned by the storage layer on insert and never by a caller. `None` means the entry
+  // was recorded before the column existed; such entries are not retroactively ordered.
+  // It lives on the row rather than
+  // inside the serialized `data` blob, so reads read it from the column.
+  optional int64 seq = 3;
+  optional string timestamp = 4;
+  string uid = 5;
+  repeated google.protobuf.Struct vizier_session = 6;
+}
+
+// One share to create or change.
+message SetShare {
+  Preset.Enum preset = 1;
+  string user_id = 2;
+}
+
+// Where an agent's setup currently is.
+message SetupPhase {
+  enum Enum {
+    SETUP_PHASE_UNSPECIFIED = 0;
+    starting = 1;
+    downloading = 2;
+    ready = 3;
+    failed = 4;
+  }
+}
+
+// One agent's setup, as the WebUI sees it.
+message SetupState {
+  string agent_id = 1;
+  repeated DownloadStatus downloads = 2;
+  optional string error = 3;
+  string message = 4;
+  // The agent's display name from the build's config; a create build is not in the agent
+  // store yet, so the panel cannot always resolve it.
+  optional string name = 5;
+  SetupPhase.Enum phase = 6;
+}
+
+// A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
+// kind is not among them: a reader is not told who else can read.
+message ShareView {
+  int64 created_at = 1;
+  int64 format_version = 2;
+  bool include_trail = 3;
+  string share_id = 4;
+  // The stored document, as stored.
+  google.protobuf.Struct snapshot = 5;
+  string title = 6;
+}
+
+message ShellConfig {
+  // Which variant this is: `docker`, `local`.
+  string environment = 1;
+  optional string container_name = 2;
+  map<string, string> env = 3;
+  DockerSourceConfig image = 4;
+  optional string path = 5;
+}
+
+message SideChatTurn {
+  string answer = 1;
+  string question = 2;
+}
+
+message SkillTarget {
+  // `agent` or `global` — the workspace scopes only.
+  string scope = 1;
+  string slug = 2;
+}
+
+message SortOrder {
+  enum Enum {
+    SORT_ORDER_UNSPECIFIED = 0;
+    asc = 1;
+    desc = 2;
+  }
+}
+
+message SourceStatus {
+  optional string checked_at = 1;
+  string fetched_at = 2;
+  string id = 3;
+  uint64 model_count = 4;
+  string name = 5;
+  // `bundled` (the build-time seed) or `cached` (a refreshed copy).
+  string origin = 6;
+  RefreshStatus refresh = 7;
+  // Upstream entries left out because their names did not map onto vizier's ids.
+  uint32 unmapped = 8;
+}
+
+message SourceSummary {
+  string fetched_at = 1;
+  string id = 2;
+  string name = 3;
+}
+
+message SttProvider {
+  enum Enum {
+    STT_PROVIDER_UNSPECIFIED = 0;
+    openai = 1;
+    openrouter = 2;
+    elevenlabs = 3;
+    groq = 4;
+    mistral = 5;
+    huggingface = 6;
+    gemini = 7;
+    whisper = 8;
+    dummyplug = 9;
+  }
+}
+
+message SttToolSettings {
+  optional string language = 1;
+  optional string model = 2;
+  optional SttProvider.Enum provider = 3;
+}
+
+// `answered`, `failed`, `timed_out` and `stopped` are final. `asking` returns to `running` only
+// through a reply. Every transition is one guarded update, so of two racing causes exactly one
+// wins.
+message SubagentState {
+  enum Enum {
+    SUBAGENT_STATE_UNSPECIFIED = 0;
+    running = 1;
+    asking = 2;
+    answered = 3;
+    failed = 4;
+    timed_out = 5;
+    stopped = 6;
+  }
+}
+
+// Why a worker is `stopped`.
+message SubagentStopReason {
+  enum Enum {
+    SUBAGENT_STOP_REASON_UNSPECIFIED = 0;
+    by_agent = 1;
+    conversation_deleted = 2;
+    agent_deleted = 3;
+    consultee_deleted = 4;
+  }
+}
+
+// One run as the task screen reads it.
+//
+// `response` is `Some` only on the detail route, where the response is what a person came
+// to read. The listing and the task list leave it `None`, so neither can spend a page of
+// JSON on text nobody asked for.
+message TaskRunResponse {
+  optional string finished_at = 1;
+  int64 id = 2;
+  string ran_at = 3;
+  // Absent on the listing routes; `null` for a run that answered nothing.
+  optional string response = 4;
+  // The run's address — its `ran_at` — which the detail routes take.
+  string run_id = 5;
+  TaskRunState.Enum state = 6;
+}
+
+// Terminal states are terminal — nothing re-opens a closed run. *Not yet run*
+// is the **absence** of rows for a task, not a state.
+//
+// `Answered` means the agent produced a response, not that the news was good: a
+// run whose response reports a failure is still `Answered`.
+message TaskRunState {
+  enum Enum {
+    TASK_RUN_STATE_UNSPECIFIED = 0;
+    running = 1;
+    answered = 2;
+    no_response = 3;
+    interrupted = 4;
+  }
+}
+
+message TaskSchedule {
+  oneof variant {
+    string CronTask = 1;
+    string OneTimeTask = 2;
+  }
+}
+
+message TaskTarget {
+  string slug = 1;
+  string title = 2;
+}
+
+message TodayByKind {
+  uint64 background = 1;
+  uint64 chat = 2;
+  uint64 dream_stages = 3;
+  uint64 scheduled = 4;
+}
+
+// Optional triage by a model the person chose.
+message TriageConfig {
+  optional uint32 calls_per_hour = 1;
+  // What counts as important, in the person's words.
+  string criteria = 2;
+  optional string model = 3;
+  // The provider and model that judge. `None` until a person approves an agent-made trigger,
+  // which is when the model is chosen.
+  optional string provider = 4;
+}
+
+message TriggerEvent {
+  string agent_id = 1;
+  uint32 attempts = 2;
+  // Events folded into this record (a collapsed drop record counts more than one).
+  int64 count = 3;
+  int64 id = 4;
+  // Redacted and capped; `None` on a collapsed drop record and after
+  // [`PAYLOAD_RETENTION_DAYS`].
+  google.protobuf.Struct payload = 5;
+  // The filter, the triage verdict's reason, or why it was dropped.
+  optional string reason = 6;
+  string received_at = 7;
+  optional int64 run_id = 8;
+  EventStatus.Enum status = 9;
+  string trigger_id = 10;
+  // Triage failed and the event was counted as important.
+  bool untriaged = 11;
+}
+
+// The fields a person sets. On update, a field left out keeps its value.
+message TriggerInput {
+  optional uint32 cooldown_secs = 1;
+  // `null` switches the limit off.
+  optional uint32 hourly_limit = 2;
+  optional string instruction = 3;
+  optional bool is_active = 4;
+  optional string kind = 5;
+  optional OverlapPolicy.Enum overlap = 6;
+  google.protobuf.Struct settings = 7;
+  optional string slug = 8;
+  optional uint32 summary_hours = 9;
+  optional string title = 10;
+  TriageConfig triage = 11;
+}
+
+// A trigger as people read it: secrets masked, with what the page needs to warn.
+message TriggerResponse {
+  string agent_id = 1;
+  // Set for every trigger an agent creates, until a person approves it.
+  optional bool awaiting_approval = 2;
+  optional uint32 cooldown_secs = 3;
+  string created_at = 4;
+  // The person results and notices go to: a user id, resolved when the trigger is
+  // created. `None` means the agent's owner.
+  optional string delivers_to = 5;
+  // Runs per hour; `None` is no limit.
+  optional uint32 hourly_limit = 6;
+  // Random and global: a webhook's address.
+  string id = 7;
+  string instruction = 8;
+  bool is_active = 9;
+  // A trigger kind id: `webhook`, `monitor`, or an addon's.
+  string kind = 10;
+  optional string last_fired_at = 11;
+  optional string last_summary_at = 12;
+  // Why the trigger needs a person's attention, such as a removed triage model.
+  optional string needs_attention = 13;
+  optional OverlapPolicy.Enum overlap = 14;
+  Requester requester = 15;
+  // A person has been shown the current secret: they created the trigger, approved it or
+  // replaced the secret. Approving it again then leaves the secret as it is.
+  optional bool secret_held = 16;
+  // The kind's settings. Secrets are encrypted at rest and masked in every response.
+  google.protobuf.Struct settings = 17;
+  // Unique on the agent.
+  string slug = 18;
+  // Hours per summary; `None` is off.
+  optional uint32 summary_hours = 19;
+  string title = 20;
+  TriageConfig triage = 21;
+  // The address a webhook receives requests at, relative to the server.
+  optional string address_path = 22;
+  TriggerRun latest_run = 23;
+  MonitorHealth monitor = 24;
+  // Whether it waits for a person: for approval, because something it needs is gone, or
+  // because its checks stopped.
+  bool needs_person = 25;
+  // Runs started in the last hour, which the hourly limit bounds.
+  uint32 runs_last_hour = 26;
+}
+
+message TriggerRun {
+  string agent_id = 1;
+  optional string delivered_at = 2;
+  optional string finished_at = 3;
+  int64 id = 4;
+  // Set when the run ended with "nothing to report".
+  optional string quiet_note = 5;
+  string session_key = 6;
+  string started_at = 7;
+  TriggerRunState.Enum state = 8;
+  string trigger_id = 9;
+  // The trigger's slug when the run started; the conversation is addressed by it.
+  string trigger_slug = 10;
+}
+
+// The state of one run.
+message TriggerRunState {
+  enum Enum {
+    TRIGGER_RUN_STATE_UNSPECIFIED = 0;
+    running = 1;
+    answered = 2;
+    no_response = 3;
+    interrupted = 4;
+  }
+}
+
+message TtsProvider {
+  enum Enum {
+    TTS_PROVIDER_UNSPECIFIED = 0;
+    openai = 1;
+    openrouter = 2;
+    elevenlabs = 3;
+    xai = 4;
+    hyperbolic = 5;
+    kokoro = 6;
+    dummyplug = 7;
+  }
+}
+
+message TtsToolSettings {
+  optional string model = 1;
+  optional TtsProvider.Enum provider = 2;
+  optional float speed = 3;
+  optional string voice = 4;
+}
+
+// One version, as the page route lists it.
+message UiPageVersionView {
+  optional uint32 base_version = 1;
+  // Epoch milliseconds.
+  int64 created_at = 2;
+  // `full` or `edits`.
+  string origin = 3;
+  uint64 size = 4;
+  // `{"state": "pending" | "unverified" | "clean" | "problems", ...}`.
+  google.protobuf.Value verification = 5;
+  uint32 version = 6;
+}
+
+// A media amount in its kind's own unit (spec 065 data-model §9). Only the fields of the kinds
+// in the row are set.
+message Units {
+  // Known durations only.
+  optional double audio_seconds = 1;
+  optional uint64 characters = 2;
+  optional uint64 images = 3;
+  // Embedding input tokens.
+  optional uint64 tokens = 4;
+}
+
+message UnpricedNote {
+  repeated string models = 1;
+  uint64 tokens = 2;
+  // Unpriced media amounts, by kind.
+  map<string, Units> units = 3;
+}
+
+// An id or username typed by hand before accounts could be proven. It identifies nobody (#82).
+message UnverifiedAccount {
+  ChannelPlatform.Enum platform = 1;
+  optional string platform_user_id = 2;
+  optional string platform_username = 3;
+}
+
+// What a model call was for. Decided once, when the call is recorded.
+message UsageActivity {
+  enum Enum {
+    USAGE_ACTIVITY_UNSPECIFIED = 0;
+    chat = 1;
+    project = 2;
+    workspace = 3;
+    background = 4;
+    scheduled = 5;
+    dreams = 6;
+    compaction = 7;
+    vision = 8;
+    other = 9;
+    consultation = 10;
+    indexing = 11;
+    trigger = 12;
+    trigger_triage = 13;
+    app = 14;
+  }
+}
+
+// What kind of model call a usage record is (`specs/065-media-usage-accounting` data-model §1).
+// Every completion is `Text`. Display order; append only.
+message UsageKind {
+  enum Enum {
+    USAGE_KIND_UNSPECIFIED = 0;
+    text = 1;
+    image = 2;
+    speech = 3;
+    transcription = 4;
+    embedding = 5;
+  }
+}
+
+message UsageLink {
+  UsageLinkKind.Enum kind = 1;
+  string path = 2;
+}
+
+message UsageLinkKind {
+  enum Enum {
+    USAGE_LINK_KIND_UNSPECIFIED = 0;
+    chat = 1;
+    task_run = 2;
+    dream = 3;
+    topic = 4;
+  }
+}
+
+message UsageRange {
+  string end = 1;
+  string start = 2;
+}
+
+message UsageSummary {
+  uint64 cache_creation_input_tokens = 1;
+  optional double cache_hit_rate = 2;
+  uint64 cached_input_tokens = 3;
+  uint64 calls = 4;
+  // `null` (not `0`) when nothing in scope has a known price.
+  optional double cost_usd = 5;
+  FailedTotals failed = 6;
+  uint64 input_tokens = 7;
+  // Set only when the report is narrowed to one kind: its share of all kinds' cost
+  // under the same activity filter.
+  optional double kind_share_of_all = 8;
+  uint64 output_tokens = 9;
+  // Set only when the report is narrowed to one activity: its share of all activities' cost.
+  optional double share_of_all = 10;
+  uint64 tokens = 11;
+}
+
+// Agents per feature using one provider's credentials. Dream and read-image count as chat.
+message UsedBy {
+  uint64 chat = 1;
+  uint64 embedding = 2;
+  uint64 image_gen = 3;
+  uint64 stt = 4;
+  uint64 tts = 5;
+}
+
+message VizierAttachment {
+  google.protobuf.Value content = 1;
+  string filename = 2;
+}
+
+message VizierResponseStats {
+  uint64 cache_creation_input_tokens = 1;
+  uint64 cached_input_tokens = 2;
+  optional uint64 context_window = 3;
+  optional uint64 current_context_size = 4;
+  // The turn reached `thinking_depth`, and the reply is what it had by then (#48).
+  optional bool depth_exhausted = 5;
+  string duration = 6;
+  // The turn ended because this turn-ending tool succeeded, not because the model answered.
+  optional string ended_by_tool = 7;
+  uint64 input_tokens = 8;
+  optional string model = 9;
+  // The provider and model that answered, for the usage view's cost estimate.
+  optional string provider = 10;
+  uint64 total_cache_creation_input_tokens = 11;
+  uint64 total_cached_input_tokens = 12;
+  uint64 total_input_tokens = 13;
+  uint64 total_output_tokens = 14;
+  uint64 total_tokens = 15;
+}
+
+message WaitingKind {
+  enum Enum {
+    WAITING_KIND_UNSPECIFIED = 0;
+    question = 1;
+    secret = 2;
+    failed = 3;
+  }
+}

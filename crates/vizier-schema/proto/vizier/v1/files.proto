@@ -1,0 +1,36 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Files {
+  rpc DownloadFile(DownloadFileRequest) returns (stream BlobChunk);
+  rpc UploadFile(UploadFileRequest) returns (UploadFileResponse);
+}
+
+message DownloadFileRequest {
+  // File ID to download
+  string file_id = 1;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 2;
+}
+
+message UploadFileRequest {
+  // Base64-encoded file content
+  string file = 1;
+  // Original filename
+  string filename = 2;
+}
+
+message UploadFileResponse {
+  UploadFileResponseData data = 1;
+}
+
+message UploadFileResponseData {
+  string file_id = 1;
+  string filename = 2;
+  string url = 3;
+}

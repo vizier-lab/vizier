@@ -1,0 +1,236 @@
+//! Converting between generated messages and core types, through serde.
+//!
+//! The proto is generated so that each message's JSON is the REST JSON of the core type it came
+//! from, so one serde round trip converts either way. Two differences of the proto3 JSON mapping
+//! are undone here, from the compiled descriptors, when a message is read as REST JSON:
+//!
+//! - 64-bit integers, which proto3 JSON writes as strings, become numbers again;
+//! - numbers inside `google.protobuf.Value`/`Struct` (always doubles in proto) become integers
+//!   again when they are whole, as a REST client wrote them.
+//!
+//! Hand conversions (where this cannot work) are listed in `contracts/grpc-api.md`.
+
+use std::sync::LazyLock;
+
+use prost_reflect::{DescriptorPool, Kind, MessageDescriptor};
+use serde::{Serialize, de::DeserializeOwned};
+use serde_json::Value;
+use tonic::{Code, Status};
+
+/// The compiled `vizier.v1` descriptors (for reflection and the JSON fix-ups).
+pub const FILE_DESCRIPTOR_SET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vizier_descriptor.bin"));
+
+static POOL: LazyLock<DescriptorPool> = LazyLock::new(|| {
+    DescriptorPool::decode(FILE_DESCRIPTOR_SET).unwrap_or_else(|e| {
+        tracing::error!("the compiled vizier.v1 descriptors don't decode: {e}");
+        DescriptorPool::new()
+    })
+});
+
+/// The descriptors of the generated messages.
+pub fn descriptor_pool() -> &'static DescriptorPool {
+    &POOL
+}
+
+/// A value that did not convert. Which side was wrong decides the status: a request the client
+/// sent is its mistake, a reply the server built is ours.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConvertError {
+    /// A request does not fit the core input type.
+    Request(String),
+    /// A core result does not fit the reply message.
+    Reply(String),
+}
+
+impl std::fmt::Display for ConvertError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ConvertError::Request(m) => write!(f, "invalid request: {m}"),
+            ConvertError::Reply(m) => write!(f, "couldn't build the reply: {m}"),
+        }
+    }
+}
+
+impl std::error::Error for ConvertError {}
+
+impl From<ConvertError> for Status {
+    fn from(e: ConvertError) -> Self {
+        let (code, http) = match &e {
+            ConvertError::Request(_) => (Code::InvalidArgument, 400),
+            ConvertError::Reply(_) => (Code::Internal, 500),
+        };
+        let message = e.to_string();
+        let envelope = serde_json::json!({ "status": http, "message": message, "data": null });
+        crate::status::with_envelope(code, &message, &envelope)
+    }
+}
+
+/// Any serializable value into any deserializable one with the same JSON shape.
+pub fn convert<A: Serialize, B: DeserializeOwned>(a: &A) -> Result<B, String> {
+    let value = serde_json::to_value(a).map_err(|e| e.to_string())?;
+    serde_json::from_value(value).map_err(|e| e.to_string())
+}
+
+/// A generated message as the REST JSON of the same value.
+pub fn proto_to_json<P: prost::Name + Serialize>(message: &P) -> Result<Value, String> {
+    let mut value = serde_json::to_value(message).map_err(|e| e.to_string())?;
+    normalize(&P::full_name(), &mut value);
+    Ok(value)
+}
+
+/// A request message into the core input type.
+pub fn to_core<P: prost::Name + Serialize, C: DeserializeOwned>(message: &P) -> Result<C, ConvertError> {
+    let value = proto_to_json(message).map_err(ConvertError::Request)?;
+    serde_json::from_value(value).map_err(|e| ConvertError::Request(e.to_string()))
+}
+
+/// A request message into the core type of its body: the request's JSON without the parameter
+/// fields (`params`), for requests whose body fields sit beside the path and query parameters.
+pub fn body_to_core<P: prost::Name + Serialize, C: DeserializeOwned>(
+    message: &P,
+    params: &[&str],
+) -> Result<C, ConvertError> {
+    let mut value = proto_to_json(message).map_err(ConvertError::Request)?;
+    if let Value::Object(map) = &mut value {
+        for p in params {
+            map.remove(*p);
+        }
+    }
+    serde_json::from_value(value).map_err(|e| ConvertError::Request(e.to_string()))
+}
+
+/// A core result into a reply message.
+pub fn from_core<C: Serialize, P: DeserializeOwned>(value: &C) -> Result<P, ConvertError> {
+    convert(value).map_err(ConvertError::Reply)
+}
+
+/// A core result into the `data` of a reply message (`{ "data": value }`).
+pub fn reply<C: Serialize, P: DeserializeOwned>(data: &C) -> Result<P, ConvertError> {
+    let data = serde_json::to_value(data).map_err(|e| ConvertError::Reply(e.to_string()))?;
+    serde_json::from_value(serde_json::json!({ "data": data })).map_err(|e| ConvertError::Reply(e.to_string()))
+}
+
+/// REST JSON → message → REST JSON: what the round-trip test checks for every message.
+pub fn json_round_trip<P: prost::Name + Serialize + DeserializeOwned>(json: Value) -> Result<Value, String> {
+    let message: P = serde_json::from_value(json).map_err(|e| format!("into {}: {e}", P::full_name()))?;
+    proto_to_json(&message)
+}
+
+/// Undoes the proto3 JSON mapping's differences from REST JSON in `value`, a message of type
+/// `full_name` (`vizier.v1.Foo`) as pbjson wrote it.
+pub fn normalize(full_name: &str, value: &mut Value) {
+    if let Some(desc) = POOL.get_message_by_name(full_name) {
+        fix_message(&desc, value);
+    }
+}
+
+fn fix_message(desc: &MessageDescriptor, value: &mut Value) {
+    match desc.full_name() {
+        "google.protobuf.Value" | "google.protobuf.Struct" | "google.protobuf.ListValue" => {
+            return whole_numbers(value);
+        }
+        _ => {}
+    }
+    let Value::Object(map) = value else {
+        return;
+    };
+    for field in desc.fields() {
+        let Some(v) = map.get_mut(field.name()) else {
+            continue;
+        };
+        if field.is_map() {
+            let Kind::Message(entry) = field.kind() else {
+                continue;
+            };
+            let kind = entry.map_entry_value_field().kind();
+            if let Value::Object(entries) = v {
+                entries.values_mut().for_each(|v| fix_kind(&kind, v));
+            }
+        } else if field.is_list() {
+            if let Value::Array(items) = v {
+                let kind = field.kind();
+                items.iter_mut().for_each(|v| fix_kind(&kind, v));
+            }
+        } else {
+            fix_kind(&field.kind(), v);
+        }
+    }
+}
+
+fn fix_kind(kind: &Kind, value: &mut Value) {
+    match kind {
+        Kind::Int64 | Kind::Sint64 | Kind::Sfixed64 => {
+            if let Some(n) = value.as_str().and_then(|s| s.parse::<i64>().ok()) {
+                *value = Value::from(n);
+            }
+        }
+        Kind::Uint64 | Kind::Fixed64 => {
+            if let Some(n) = value.as_str().and_then(|s| s.parse::<u64>().ok()) {
+                *value = Value::from(n);
+            }
+        }
+        Kind::Message(m) => fix_message(m, value),
+        _ => {}
+    }
+}
+
+/// Free-form JSON passes through proto as doubles; a whole one was an integer on the REST side.
+fn whole_numbers(value: &mut Value) {
+    match value {
+        Value::Number(n) if n.is_f64() => {
+            if let Some(f) = n.as_f64()
+                && f.is_finite()
+                && f.fract() == 0.0
+                && f.abs() < 9.007_199_254_740_992e15
+            {
+                *value = Value::from(f as i64);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(whole_numbers),
+        Value::Object(map) => map.values_mut().for_each(whole_numbers),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn whole_doubles_become_integers() {
+        let mut v = json!({ "a": 3.0, "b": [1.5, 2.0, "x"], "c": { "d": -4.0 } });
+        whole_numbers(&mut v);
+        assert_eq!(v, json!({ "a": 3, "b": [1.5, 2, "x"], "c": { "d": -4 } }));
+    }
+
+    #[test]
+    fn convert_goes_through_json() {
+        #[derive(serde::Serialize)]
+        struct A {
+            id: String,
+            n: i64,
+        }
+        #[derive(serde::Deserialize, Debug, PartialEq)]
+        struct B {
+            n: i64,
+            id: String,
+        }
+        let b: B = convert(&A { id: "x".into(), n: 7 }).unwrap();
+        assert_eq!(b, B { n: 7, id: "x".into() });
+    }
+
+    #[test]
+    fn a_bad_request_is_invalid_argument_and_a_bad_reply_internal() {
+        let req: Status = ConvertError::Request("missing field `name`".into()).into();
+        assert_eq!(req.code(), Code::InvalidArgument);
+        assert_eq!(crate::status::envelope(&req).unwrap()["status"], json!(400));
+        let rep: Status = ConvertError::Reply("x".into()).into();
+        assert_eq!(rep.code(), Code::Internal);
+    }
+
+    #[test]
+    fn the_descriptors_decode() {
+        assert!(descriptor_pool().get_message_by_name("vizier.v1.BlobChunk").is_some());
+    }
+}

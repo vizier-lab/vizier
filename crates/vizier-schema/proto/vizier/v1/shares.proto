@@ -1,0 +1,127 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Shares {
+  rpc CreateShare(CreateShareRequest) returns (CreateShareResponse);
+  rpc GetShare(GetShareRequest) returns (GetShareResponse);
+  rpc ListShares(ListSharesRequest) returns (ListSharesResponse);
+  rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
+  rpc SearchSharePeople(SearchSharePeopleRequest) returns (SearchSharePeopleResponse);
+}
+
+// Documentation twin of the `POST /shares` body (the service reads the raw bytes itself).
+message CreateShareRequest {
+  string agent_id = 1;
+  Audience.Enum audience = 2;
+  optional bool include_trail = 3;
+  // Required (1 to 50 existing people) when the audience is `specific`; absent otherwise.
+  repeated string people = 4;
+  // Counts by kind of what was left out (`credentials`, `paths`, `recall`, `reasoning`, `media`).
+  google.protobuf.Struct removals = 5;
+  // The document of `contracts/snapshot-format.md`, format version 1.
+  google.protobuf.Struct snapshot = 6;
+  // At most 120 characters.
+  string title = 7;
+  string topic_id = 8;
+}
+
+message CreateShareResponse {
+  CreateShareResponseData data = 1;
+}
+
+message CreateShareResponseData {
+  // Unix milliseconds.
+  int64 created_at = 1;
+  string share_id = 2;
+  // `/share/<id>`, relative to the instance's address.
+  string url_path = 3;
+}
+
+message GetShareRequest {
+  // 21 URL-safe characters
+  string share_id = 1;
+}
+
+message GetShareResponse {
+  // A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
+  // kind is not among them: a reader is not told who else can read.
+  GetShareResponseData data = 1;
+}
+
+// A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
+// kind is not among them: a reader is not told who else can read.
+message GetShareResponseData {
+  int64 created_at = 1;
+  int64 format_version = 2;
+  bool include_trail = 3;
+  string share_id = 4;
+  // The stored document, as stored.
+  google.protobuf.Struct snapshot = 5;
+  string title = 6;
+}
+
+message ListSharesRequest {
+  // Keyset pagination: created_at timestamp
+  optional int64 before_created_at = 1;
+  // Keyset pagination: share_id tie-breaker
+  optional string before_share_id = 2;
+  // Max items to return (≤ 100, default 50)
+  optional uint64 limit = 3;
+  // List all shares across instance (requires admin)
+  optional bool all = 4;
+  // Filter for active (unrevoked) shares only
+  optional bool active = 5;
+}
+
+message ListSharesResponse {
+  repeated ListSharesResponseData data = 1;
+}
+
+// A share item in a list (`GET /shares`).
+message ListSharesResponseData {
+  string agent_id = 1;
+  string agent_name = 2;
+  Audience.Enum audience = 3;
+  int64 created_at = 4;
+  optional string creator_name = 5;
+  bool include_trail = 6;
+  uint64 people_count = 7;
+  google.protobuf.Struct removals = 8;
+  optional int64 revoked_at = 9;
+  string share_id = 10;
+  int64 size_bytes = 11;
+  // Withheld (absent) in the administrator's list for a share whose audience does not
+  // include the administrator: the title comes from the conversation.
+  optional string title = 12;
+  string topic_id = 13;
+}
+
+message RevokeShareRequest {
+  // 21 URL-safe characters
+  string share_id = 1;
+}
+
+message RevokeShareResponse {
+}
+
+message SearchSharePeopleRequest {
+  // Prefix match on username (≥ 2 characters)
+  string q = 1;
+}
+
+message SearchSharePeopleResponse {
+  repeated SearchSharePeopleResponseData data = 1;
+}
+
+// A matching user for naming in `specific` audience (`GET /shares/people?q=`).
+// Returns only `user_id` and `username` (no email or role leaks).
+message SearchSharePeopleResponseData {
+  string user_id = 1;
+  string username = 2;
+}
