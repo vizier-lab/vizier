@@ -1,10 +1,14 @@
-//! The `control` role's bus contract. Empty until #166 fills it in.
+//! The `control` role's bus contract.
+//!
+//! One leader at a time holds `lease.leader`. While leader it serves the fleet-wide creates of
+//! `agents.cmd` (store the agent, place it, forward the create to its owner on `agent.{id}.cmd`),
+//! sends scheduled task runs and dreams to the owning agent, and raises inbox notices.
 
 use super::RoleContract;
 
 pub const CONTRACT: RoleContract = RoleContract {
     role: "control",
-    subscribes: &[],
-    publishes: &[],
-    leases: &[],
+    subscribes: &["agents.cmd"],
+    publishes: &["agent.*.req", "agent.*.cmd", "dream.cmd", "inbox.events"],
+    leases: &["lease.leader"],
 };

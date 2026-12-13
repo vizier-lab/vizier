@@ -11378,8 +11378,13 @@ dependencies = [
 name = "vizier-fleet"
 version = "0.18.0-rc.1"
 dependencies = [
+ "async-trait",
+ "serde",
+ "serde_json",
  "tempfile",
  "tokio",
+ "tracing",
+ "uuid",
  "vizier-core",
  "vizier-schema",
 ]

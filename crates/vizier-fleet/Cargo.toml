@@ -17,8 +17,13 @@ include = ["/src/**/*", "/Cargo.toml", "/README.md"]
 [dependencies]
 vizier-core.workspace = true
 vizier-schema.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["rt", "time"] }
+tokio = { workspace = true, features = ["rt", "time", "sync", "macros"] }
+tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "time", "test-util"] }
