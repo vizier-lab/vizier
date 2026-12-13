@@ -229,10 +229,8 @@ pub async fn set_read(
     Path(id): Path<i64>,
     body: Result<Json<NotificationReadRequest>, JsonRejection>,
 ) -> models::response::Response<NotificationCounts> {
-    let read = match body {
-        Ok(Json(NotificationReadRequest { read: Some(read) })) => read,
-        _ => return err_response(StatusCode::BAD_REQUEST, "a `read` boolean is required".into()),
-    };
+    // A body that doesn't parse is a missing `read`, which the service refuses.
+    let read = body.ok().and_then(|Json(body)| body.read);
     match notifications::set_read(&auth::services(&state), &user, id, read).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
@@ -296,11 +294,8 @@ pub async fn read_chat(
     Extension(user): Extension<Principal>,
     body: Result<Json<ChatReadRequest>, JsonRejection>,
 ) -> models::response::Response<NotificationCounts> {
-    let href = match body {
-        Ok(Json(ChatReadRequest { href: Some(href) })) if !href.is_empty() => href,
-        _ => return err_response(StatusCode::BAD_REQUEST, "an `href` is required".into()),
-    };
-    match notifications::mark_chat_read(&auth::services(&state), &user, &href).await {
+    let href = body.ok().and_then(|Json(body)| body.href);
+    match notifications::mark_chat_read(&auth::services(&state), &user, href.as_deref()).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
     }

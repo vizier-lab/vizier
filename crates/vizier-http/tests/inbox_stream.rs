@@ -169,7 +169,7 @@ async fn read_state_reaches_every_socket_of_that_person_and_nobody_else() {
 
     let services = fx.services();
     let principal = services.principal_for(&olive_id, AuthMethod::Jwt).await.unwrap();
-    notifications::set_read(&services, &principal, id.as_i64().unwrap(), true).await.unwrap();
+    notifications::set_read(&services, &principal, id.as_i64().unwrap(), Some(true)).await.unwrap();
 
     for socket in [&mut first, &mut second] {
         let read = frame(socket).await;
