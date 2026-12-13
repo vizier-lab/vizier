@@ -126,13 +126,7 @@ pub async fn recent(
     Extension(user): Extension<Principal>,
     Query(query): Query<RecentQuery>,
 ) -> models::response::Response<Vec<RecentConversation>> {
-    let services = super::auth::services(&state);
-    // What is waiting is listed above Recent, so it is not listed twice.
-    let skip = match overview::waiting(&services, &user).await {
-        Ok(items) => items.into_iter().filter_map(|w| Some((w.agent_id, w.topic?))).collect(),
-        Err(e) => return super::auth::err(e),
-    };
-    match vizier_core::service::conversations::recent(&services, &user, query.limit.unwrap_or(5), &skip).await {
+    match overview::recent(&super::auth::services(&state), &user, query.limit).await {
         Ok(items) => api_response(StatusCode::OK, items),
         Err(e) => super::auth::err(e),
     }
