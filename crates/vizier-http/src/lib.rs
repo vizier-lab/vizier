@@ -57,7 +57,13 @@ fn router_with_health(
         .layer(DefaultBodyLimit::disable())
         .with_state(state);
 
-    app.merge(SwaggerUi::new("/swagger").url("/openapi.json", ApiDoc::openapi()))
+    app.merge(SwaggerUi::new("/swagger").url("/openapi.json", openapi()))
+}
+
+/// The OpenAPI document of the REST API, as served at `/openapi.json`. Other transports
+/// generate their typed surface from it (one service per tag, one call per operation id).
+pub fn openapi() -> utoipa::openapi::OpenApi {
+    ApiDoc::openapi()
 }
 
 pub(crate) fn new_state(runtime: &VizierRuntime, auth: state::AuthMode) -> HTTPState {
