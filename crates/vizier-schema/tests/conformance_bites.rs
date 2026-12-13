@@ -17,6 +17,7 @@ enum Fault {
     ReorderMessages,
     IgnorePayloadLimit,
     ReuseFencingToken,
+    IgnoreTtl,
 }
 
 struct Faulty {
@@ -104,6 +105,12 @@ impl SharedState for Faulty {
     async fn put(&self, key: &str, value: Vec<u8>) -> Result<Revision, BusError> {
         self.inner.put(key, value).await
     }
+    async fn put_ttl(&self, key: &str, value: Vec<u8>, ttl: Duration) -> Result<Revision, BusError> {
+        match self.fault {
+            Fault::IgnoreTtl => self.inner.put(key, value).await,
+            _ => self.inner.put_ttl(key, value, ttl).await,
+        }
+    }
     async fn cas(&self, key: &str, expected: Option<Revision>, value: Vec<u8>) -> Result<Revision, BusError> {
         self.inner.cas(key, expected, value).await
     }
@@ -146,4 +153,11 @@ async fn a_backend_that_ignores_the_payload_limit_is_caught() {
 async fn a_backend_that_reuses_a_fencing_token_is_caught() {
     let report = run(|| faulty_bus(Fault::ReuseFencingToken)).await;
     assert_fails(&report, "fencing_token_monotonic");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_backend_that_ignores_a_ttl_is_caught() {
+    let report = run(|| faulty_bus(Fault::IgnoreTtl)).await;
+    assert_fails(&report, "state_ttl_expiry");
+    assert_fails(&report, "state_ttl_rewrite_extends");
 }

@@ -11,6 +11,6 @@ fn backend() -> Bus {
 async fn in_process_passes_conformance() {
     let report = run(backend).await;
     assert!(report.is_ok(), "\n{report}");
-    assert_eq!(report.passed(), 15, "\n{report}");
+    assert_eq!(report.passed(), 18, "\n{report}");
     assert!(report.results.iter().all(|r| r.outcome == Outcome::Passed));
 }

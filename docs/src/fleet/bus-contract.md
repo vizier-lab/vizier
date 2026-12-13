@@ -59,10 +59,14 @@ A networked backend only has to implement the traits and pass the suite.
     revision equals `expected_revision` (`None` meaning the key must not exist), else `Conflict`;
     revisions increase on every write.
 14. **Watch.** `watch(prefix)` yields put and delete events for keys under the prefix.
+15. **Expiry.** `put_ttl(key, value, ttl)` writes like `put`; a key not written again within `ttl`
+    is removed and `watch` yields a delete for it. Another `put_ttl` restarts the expiry; a plain
+    `put` (or a `cas`) clears it. Records that must vanish with their writer, such as node
+    heartbeats, use it.
 
 ## Capabilities
 
-15. A backend reports which of messaging, leases and shared state it implements. Startup refuses a
+16. A backend reports which of messaging, leases and shared state it implements. Startup refuses a
     role that needs one the backend lacks, naming it (`vizier run` does this for every selected
     role before serving).
 
@@ -181,7 +185,7 @@ async fn my_backend_passes_conformance() {
 The suite waits out lease TTLs with `tokio::time::sleep`, so run it on a paused clock. A group for a
 capability the backend does not advertise is reported as skipped. The suite is tested against
 deliberately faulty backends (a timeout in place of `NoResponders`, reordered messages, an ignored
-payload limit, a reused fencing token) to prove it fails when it should.
+payload limit, a reused fencing token, an ignored TTL) to prove it fails when it should.
 
 ## Rules and checks
 
@@ -201,4 +205,5 @@ payload limit, a reused fencing token) to prove it fails when it should.
 | 12 | `lease_watch` |
 | 13 | `state_cas` |
 | 14 | `state_watch` |
-| 15 | `Bus::require` unit test (`require_names_the_missing_capability`) and the harness test in `vizier-fleet/tests/roles.rs` |
+| 15 | `state_ttl_expiry`, `state_ttl_rewrite_extends`, `state_put_clears_ttl` |
+| 16 | `Bus::require` unit test (`require_names_the_missing_capability`) and the harness test in `vizier-fleet/tests/roles.rs` |
