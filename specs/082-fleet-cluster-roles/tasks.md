@@ -285,7 +285,7 @@ description: "Task list for Fleet cluster roles"
 ### PR 7d — byte streams, import, completeness, docs
 
 - [x] T126 [US7] Server-streaming byte rpcs (`BlobHeader` then chunks; ranges as request fields) for artifacts, files, catalogue logos, integration kind icons, ui pages and app assets in `crates/vizier-grpc/src/streams/blobs.rs`
-- [ ] T127 [US7] Client-streaming `Memory.Import` in `crates/vizier-grpc/src/streams/memory_import.rs` sharing the import logic moved into `core::service` in T106
+- [ ] T127 [US7] Client-streaming `Memory.Import` in `crates/vizier-grpc/src/streams/memory_import.rs` sharing the import logic moved into `core::service` in T106 — **Deferred:** memory bundle export and import stay REST-only for now (their routes are not in the OpenAPI document, so they have no rpc)
 - [x] T128 [US7] Add `crates/vizier-grpc/tests/every_operation_served.rs` failing when an OpenAPI operation has no registered rpc handler; `pending.txt` has no "grpc" lines left
 - [x] T129 [P] [US7] Write `docs/src/fleet/grpc.md` (services, auth modes and their risk, status mapping, streams, stability rules for field numbers) with a minimal client example (grpcurl and a short Rust client) and link it from `docs/src/SUMMARY.md`
 - [x] T130 [P] [US7] Confirm a build without `gateway-grpc` compiles and passes tests: `cargo test -p vizier --no-default-features --features role-all,bus-nats`

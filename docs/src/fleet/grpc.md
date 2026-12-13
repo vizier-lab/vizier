@@ -8,6 +8,8 @@ named after its operation id: `list_agents` is `vizier.v1.Agents/ListAgents`. Ea
 same code as its REST route, so it gives the same answers, makes the same checks and applies the
 same limits. A test sends every REST request to both and compares the answers.
 
+Memory bundle export and import are REST-only for now.
+
 Like the HTTP gateway, the gRPC gateway runs no agents. It reaches them over the bus, so it can
 run alone or next to `gateway-http`, behind its own load balancer.
 
