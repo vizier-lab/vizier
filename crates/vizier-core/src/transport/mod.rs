@@ -246,6 +246,12 @@ impl VizierTransport {
         Self { journal: Some(JournalHandle(storage)), ..Self::new() }
     }
 
+    /// [`Self::durable`] on a bus the host built (a network bus in a cluster) instead of a fresh
+    /// in-process one.
+    pub fn with_bus(bus: Bus, storage: crate::storage::VizierStorage) -> Self {
+        Self { bus, ..Self::durable(storage) }
+    }
+
     #[doc(hidden)]
     pub fn new() -> Self {
         let exit_channel = Arc::new(flume::unbounded());

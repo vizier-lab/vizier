@@ -46,6 +46,19 @@ impl KeySource {
     }
 }
 
+/// Whether the engine may fall back to a key file of its own when the operator supplies none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum KeyPolicy {
+    /// Read `{workspace}/.runtime/encryption.key`, generating it on a fresh workspace. One node
+    /// owns its workspace, so a key kept beside the database is enough.
+    #[default]
+    Generate,
+    /// Only the operator's key is accepted, and the workspace key file is neither read nor
+    /// written. Cluster nodes share one database but not a disk: a key generated on one node
+    /// would leave every other node unable to read what it wrote.
+    External,
+}
+
 /// The two environment sources, injected so tests never race on process environment variables.
 #[derive(Debug, Clone, Default)]
 pub struct KeyRequest {
@@ -53,6 +66,8 @@ pub struct KeyRequest {
     pub env_key: Option<String>,
     /// `VIZIER_ENCRYPTION_KEY_FILE`; set-but-missing is an error.
     pub env_file: Option<String>,
+    /// Chosen by the host, never read from the environment.
+    pub policy: KeyPolicy,
 }
 
 impl KeyRequest {
@@ -60,7 +75,12 @@ impl KeyRequest {
         Self {
             env_key: std::env::var("VIZIER_ENCRYPTION_KEY").ok(),
             env_file: std::env::var("VIZIER_ENCRYPTION_KEY_FILE").ok(),
+            policy: KeyPolicy::default(),
         }
+    }
+
+    pub fn with_policy(self, policy: KeyPolicy) -> Self {
+        Self { policy, ..self }
     }
 }
 
@@ -96,6 +116,12 @@ fn resolve(
     if let Some(path) = &request.env_file {
         let path = PathBuf::from(path);
         return Ok((read_key_file(&path)?, KeySource::File(path)));
+    }
+
+    if request.policy == KeyPolicy::External {
+        bail!(
+            "no encryption key was supplied; set VIZIER_ENCRYPTION_KEY or VIZIER_ENCRYPTION_KEY_FILE (this node never uses a generated key)"
+        );
     }
 
     let path = default_key_path(workspace);
@@ -343,6 +369,7 @@ mod tests {
         KeyRequest {
             env_key: key.map(|k| STANDARD.encode(k)),
             env_file: file.map(|p| p.display().to_string()),
+            ..Default::default()
         }
     }
 
@@ -462,7 +489,7 @@ mod tests {
             &conn,
             &KeyRequest {
                 env_key: Some(String::new()),
-                env_file: None,
+                ..Default::default()
             },
         )
         .unwrap_err();
@@ -479,7 +506,7 @@ mod tests {
                 &store.lock().unwrap(),
                 &KeyRequest {
                     env_key: Some(value.to_string()),
-                    env_file: None,
+                    ..Default::default()
                 },
             )
             .unwrap_err();
@@ -651,9 +678,40 @@ mod tests {
         let dir = workspace();
         let request = KeyRequest {
             env_key: Some(STANDARD.encode(KEY)),
-            env_file: None,
+            ..Default::default()
         };
         let cipher = load_or_generate(&workspace_str(&dir), &conn, &request).unwrap();
         assert_eq!(cipher.key_id(), crate::encryption::cipher::key_id_for(&KEY));
+    }
+
+    #[test]
+    fn an_external_policy_without_a_key_names_both_variables_and_writes_nothing() {
+        let store = store();
+        let conn = store.lock().unwrap();
+        let dir = workspace();
+        let external = KeyRequest::default().with_policy(KeyPolicy::External);
+        let err = load_or_generate(&workspace_str(&dir), &conn, &external).unwrap_err();
+        let text = format!("{err}");
+        assert!(text.contains("VIZIER_ENCRYPTION_KEY "), "{text}");
+        assert!(text.contains("VIZIER_ENCRYPTION_KEY_FILE"), "{text}");
+        assert!(!default_key_path(&workspace_str(&dir)).exists());
+        assert_eq!(read_key_id(&conn).unwrap(), None);
+    }
+
+    #[test]
+    fn an_external_policy_ignores_a_generated_key_file_on_disk() {
+        let store = store();
+        let conn = store.lock().unwrap();
+        let dir = workspace();
+        let path = default_key_path(&workspace_str(&dir));
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        write_file(&path, &KEY);
+        let external = KeyRequest::default().with_policy(KeyPolicy::External);
+        assert!(load_or_generate(&workspace_str(&dir), &conn, &external).is_err());
+
+        let supplied = request(Some(&[9u8; 32]), None).with_policy(KeyPolicy::External);
+        let cipher = load_or_generate(&workspace_str(&dir), &conn, &supplied).unwrap();
+        assert_eq!(cipher.source(), KeySource::Env);
+        assert_eq!(cipher.key_id(), crate::encryption::cipher::key_id_for(&[9u8; 32]));
     }
 }

@@ -58,7 +58,7 @@ pub mod prelude {
     pub use crate::config::VizierConfig;
     pub use crate::error::VizierError;
     pub use crate::runtime::{
-        AlwaysYes, Gate, HealthReport, RuntimeEvent, RuntimeEvents, RuntimeExit, RuntimeOptions,
+        AlwaysYes, ControlClaim, ControlClaimer, Gate, GateKey, HealthReport, RuntimeEvent, RuntimeEvents, RuntimeExit, RuntimeOptions,
         SubsystemState, VizierRuntime,
     };
     pub use crate::server_role::{ServerRole, ServerRoleSet};

@@ -158,6 +158,16 @@ struct LegacyMemoryRow {
     read_count: u64,
 }
 
+/// What the host decides when the dependencies are built. The default is a single node.
+#[derive(Clone, Default)]
+pub struct DependencyOptions {
+    /// Integration kinds only this host has, beside the built-in ones.
+    pub kinds: Vec<Arc<dyn crate::integrations::kind::IntegrationKind>>,
+    /// The bus to carry requests, commands and events. `None` is a fresh in-process bus.
+    pub bus: Option<vizier_schema::Bus>,
+    pub key_policy: crate::encryption::KeyPolicy,
+}
+
 impl VizierDependencies {
     pub async fn new(config: VizierConfig) -> Result<Self> {
         Self::with_kinds(config, vec![]).await
@@ -168,6 +178,13 @@ impl VizierDependencies {
         config: VizierConfig,
         kinds: Vec<Arc<dyn crate::integrations::kind::IntegrationKind>>,
     ) -> Result<Self> {
+        Self::with_options(config, DependencyOptions { kinds, ..Default::default() }).await
+    }
+
+    /// [`Self::new`] with what the host decides: its own integration kinds, the bus, and where
+    /// the encryption key may come from.
+    pub async fn with_options(config: VizierConfig, options: DependencyOptions) -> Result<Self> {
+        let DependencyOptions { kinds, bus, key_policy } = options;
         let sql = crate::storage::open_store(&config)?;
 
         let blobs = crate::storage::blob::open(&config).await?;
@@ -183,7 +200,7 @@ impl VizierDependencies {
         let cipher = crate::encryption::load_or_generate(
             &config.workspace,
             &sql.lock()?,
-            &crate::encryption::KeyRequest::from_env(),
+            &crate::encryption::KeyRequest::from_env().with_policy(key_policy),
         )?;
         let integration_kinds = Arc::new(crate::integrations::IntegrationKinds::builtin().with(kinds));
         let secret_paths: Arc<dyn crate::encryption::IntegrationSecretPaths> =
@@ -256,7 +273,11 @@ impl VizierDependencies {
         }
         Self::mark_media_accounting_since(&storage).await;
 
-        let transport = VizierTransport::durable(storage.clone()).with_blobs(blobs.clone());
+        let transport = match bus {
+            Some(bus) => VizierTransport::with_bus(bus, storage.clone()),
+            None => VizierTransport::durable(storage.clone()),
+        }
+        .with_blobs(blobs.clone());
         let file_manager = FileManager::new(config.workspace.clone(), blobs.clone());
 
         let fm = file_manager.clone();

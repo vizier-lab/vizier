@@ -58,7 +58,15 @@ pub struct SingleNodePlacement {
 
 impl SingleNodePlacement {
     pub fn new(storage: std::sync::Arc<crate::storage::VizierStorage>) -> Self {
-        Self { storage, node: "local".to_string() }
+        Self::for_node(storage, crate::runtime::LOCAL_NODE)
+    }
+
+    /// Every stored agent, owned by `node`.
+    pub fn for_node(
+        storage: std::sync::Arc<crate::storage::VizierStorage>,
+        node: impl Into<String>,
+    ) -> Self {
+        Self { storage, node: node.into() }
     }
 
     /// The name of the one local host.

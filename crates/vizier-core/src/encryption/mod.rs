@@ -15,7 +15,7 @@ pub mod migrate;
 
 pub use cipher::{CipherFailure, SecretCipher};
 pub use fields::ProtectMode;
-pub use key::{KeyRequest, KeySource, default_key_path, load_or_generate};
+pub use key::{KeyPolicy, KeyRequest, KeySource, default_key_path, load_or_generate};
 
 /// Which paths in an integration's `settings` are secret. Implemented once by
 /// [`crate::integrations::IntegrationKinds`] from each kind's `listing().fields`, so a new kind
