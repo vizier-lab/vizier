@@ -168,6 +168,12 @@ impl Subject {
         Self(PROCESS_CMD.into())
     }
 
+    /// `process.{node}.cmd`: one node's command socket. On a shared bus every node has its own,
+    /// so a command typed on one machine (a shutdown) is answered by that node alone.
+    pub fn process_cmd_of(node: &str) -> Self {
+        Self::with_id("process", node, Some("cmd"))
+    }
+
     pub fn integration_changed() -> Self {
         Self(INTEGRATION_CHANGED.into())
     }

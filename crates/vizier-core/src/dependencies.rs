@@ -290,6 +290,10 @@ impl VizierDependencies {
             None => VizierTransport::durable(storage.clone()),
         }
         .with_blobs(blobs.clone());
+        let transport = match &node {
+            Some(node) => transport.for_node(node),
+            None => transport,
+        };
         let file_manager = FileManager::new(config.workspace.clone(), blobs.clone());
         let skills = crate::skill::source::open(&config, blobs.clone(), &transport).await;
 

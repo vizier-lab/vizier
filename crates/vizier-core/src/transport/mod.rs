@@ -257,6 +257,10 @@ pub struct VizierTransport {
     /// there is, so a request to one it has not registered fails at once; on a shared bus the
     /// agent may be held elsewhere.
     shared_bus: bool,
+
+    /// This node's command subject: `process.{node}.cmd` once the node is known, so the command
+    /// socket of one node never reaches another on a shared bus.
+    process_subject: Subject,
 }
 
 impl VizierTransport {
@@ -295,7 +299,15 @@ impl VizierTransport {
             pump: Arc::new(std::sync::OnceLock::new()),
             journal: None,
             shared_bus: false,
+            process_subject: Subject::process_cmd(),
         }
+    }
+
+    #[doc(hidden)]
+    /// Answer and send this process's commands on `node`'s own subject.
+    pub fn for_node(mut self, node: &str) -> Self {
+        self.process_subject = Subject::process_cmd_of(node);
+        self
     }
 
     /// The pump's outbox, starting the pump on first use. `None` outside a runtime.
@@ -634,7 +646,7 @@ impl VizierTransport {
         let reply = self
             .bus
             .messaging
-            .request(&Subject::process_cmd(), envelope, PROCESS_COMMAND_TIMEOUT)
+            .request(&self.process_subject, envelope, PROCESS_COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the command handler is not running"),
@@ -837,7 +849,7 @@ impl VizierTransport {
         let mut commands = self
             .bus
             .messaging
-            .subscribe(SubjectPattern::from(&Subject::process_cmd()))
+            .subscribe(SubjectPattern::from(&self.process_subject))
             .await?;
         while let Some((_, envelope)) = commands.recv().await {
             let req = match envelope.decode::<CommandRequest>() {

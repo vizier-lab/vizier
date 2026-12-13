@@ -23,6 +23,7 @@ pub const CONTRACT: RoleContract = RoleContract {
         "integration.changed",
         "skill.changed",
         "files.cmd",
+        "dream.cmd",
     ],
     leases: &[],
 };

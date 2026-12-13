@@ -398,13 +398,13 @@ mod tests {
     #[test]
     fn a_role_still_pending_is_refused_with_its_sub_issue() {
         let error = check_roles(
-            ServerRoleSet::only(ServerRole::Channels),
+            ServerRoleSet::only(ServerRole::GatewayGrpc),
             ServerRoleSet::all(),
         )
         .unwrap_err()
         .to_string();
-        assert!(error.contains("channels"), "{error}");
-        assert!(error.contains("issues/167"), "{error}");
+        assert!(error.contains("gateway-grpc"), "{error}");
+        assert!(error.contains("issues/170"), "{error}");
         assert!(error.contains("--role all"), "{error}");
     }
 
