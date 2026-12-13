@@ -95,5 +95,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/080-home-and-agent-setup/plan.md`.
+`specs/082-fleet-cluster-roles/plan.md`.
 <!-- SPECKIT END -->
