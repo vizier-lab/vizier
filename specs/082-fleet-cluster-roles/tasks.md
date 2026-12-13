@@ -260,13 +260,13 @@ description: "Task list for Fleet cluster roles"
 
 ### PR 7b — generator, crate, auth, streams
 
-- [ ] T108 [US7] Write the proto generator in `crates/vizier-grpc/src/gen/` (library code used by the test only): render one `.proto` per tag into `crates/vizier-schema/proto/vizier/v1/` following the mapping table in contracts/grpc-api.md, reading and updating `field-numbers.lock` (new fields get the next number, removed ones become `reserved`)
-- [ ] T109 [US7] Add `crates/vizier-grpc/tests/proto_in_sync.rs`: regenerate from `vizier_http::openapi()` and fail on any difference; `UPDATE_PROTO=1` rewrites; commit the first generated proto set and lock file
-- [ ] T110 [US7] Compile the proto in `crates/vizier-grpc/build.rs` with `protox` + `tonic-build` + `pbjson-build`
-- [ ] T111 [P] [US7] Round-trip test per generated message: OpenAPI example JSON → proto message → JSON equals the input, in `crates/vizier-grpc/tests/round_trip.rs`
-- [ ] T112 [US7] Implement the generic `convert::<A, B>()` (serde through `serde_json::Value`) in `crates/vizier-grpc/src/convert.rs`, with hand conversions only where it cannot work, each listed in contracts/grpc-api.md
-- [ ] T113 [US7] Implement auth in `crates/vizier-grpc/src/auth.rs`: `required` resolves `authorization: Bearer` (JWT or API key) per call exactly as `require_auth` does (shared helper extracted from `crates/vizier-http/src/auth/middleware.rs` if needed), never accepts a `Desktop` principal; `none` uses `act_as`; public operations stay public
-- [ ] T114 [US7] Implement the `ServiceError` → gRPC status mapping with the JSON envelope in `vizier-error-bin` metadata in `crates/vizier-grpc/src/status.rs`, per the contract table
+- [x] T108 [US7] Write the proto generator in `crates/vizier-grpc/src/gen/` (library code used by the test only): render one `.proto` per tag into `crates/vizier-schema/proto/vizier/v1/` following the mapping table in contracts/grpc-api.md, reading and updating `field-numbers.lock` (new fields get the next number, removed ones become `reserved`)
+- [x] T109 [US7] Add `crates/vizier-grpc/tests/proto_in_sync.rs`: regenerate from `vizier_http::openapi()` and fail on any difference; `UPDATE_PROTO=1` rewrites; commit the first generated proto set and lock file
+- [x] T110 [US7] Compile the proto in `crates/vizier-grpc/build.rs` with `protox` + `tonic-build` + `pbjson-build`
+- [x] T111 [P] [US7] Round-trip test per generated message: OpenAPI example JSON → proto message → JSON equals the input, in `crates/vizier-grpc/tests/round_trip.rs`
+- [x] T112 [US7] Implement the generic `convert::<A, B>()` (serde through `serde_json::Value`) in `crates/vizier-grpc/src/convert.rs`, with hand conversions only where it cannot work, each listed in contracts/grpc-api.md
+- [x] T113 [US7] Implement auth in `crates/vizier-grpc/src/auth.rs`: `required` resolves `authorization: Bearer` (JWT or API key) per call exactly as `require_auth` does (shared helper extracted from `crates/vizier-http/src/auth/middleware.rs` if needed), never accepts a `Desktop` principal; `none` uses `act_as`; public operations stay public
+- [x] T114 [US7] Implement the `ServiceError` → gRPC status mapping with the JSON envelope in `vizier-error-bin` metadata in `crates/vizier-grpc/src/status.rs`, per the contract table
 - [ ] T115 [US7] Implement the server in `crates/vizier-grpc/src/server.rs`: tonic with TLS options, `grpc.health.v1` (serving when bus and storage are reachable), reflection, bind guard for `auth: none` on non-loopback; make `GatewayGrpc` real in `crates/vizier-fleet/src/gateway_grpc.rs`, remove its `pending` arm, start it from `crates/vizier/src/cli/server.rs` when the role is selected
 - [ ] T116 [US7] Implement `Chat.Stream` in `crates/vizier-grpc/src/streams/chat.rs` with the same behaviour as `TopicConnection` in `crates/vizier-http/src/topic.rs` (open, send, abort, client tool declare/call/answer through `gateway.{node}.client`, session events, live voice frames); share logic with `topic.rs` rather than copy it
 - [ ] T117 [US7] Implement `Inbox.Stream` in `crates/vizier-grpc/src/streams/inbox.rs` equivalent to `crates/vizier-http/src/inbox.rs`
