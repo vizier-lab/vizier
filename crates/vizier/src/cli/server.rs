@@ -30,9 +30,11 @@ pub fn run_server(
     let runtime = builder.enable_all().build()?;
 
     runtime.block_on(async move {
+        let bus = super::bus::from_config(&config, roles).await?;
         let mut engine = VizierRuntime::start(RuntimeOptions {
             config: config.clone(),
             roles,
+            bus,
             ..Default::default()
         })
         .await?;

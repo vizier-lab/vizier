@@ -92,7 +92,7 @@ impl Leases for InProcess {
             let expires_at = now + ttl;
             slot.held = Some(Held { holder: holder.clone(), token, expires_at });
             slot.emit(LeaseEvent::Acquired { holder: holder.clone(), token: FencingToken(token) });
-            Lease { name: name.to_string(), holder, token: FencingToken(token), ttl, expires_at }
+            Lease { name: name.to_string(), holder, token: FencingToken(token), ttl, expires_at, revision: token }
         };
         spawn_expiry(Arc::downgrade(&self.inner), name.to_string(), lease.token.0);
         Ok(lease)

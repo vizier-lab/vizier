@@ -30,6 +30,10 @@ pub struct Lease {
     pub token: FencingToken,
     pub ttl: Duration,
     pub expires_at: Instant,
+    /// The backend's version of the lease record, for its own compare-and-swap on renew and
+    /// release. It moves on every renew, unlike `token`, so keep the lease `renew` returns.
+    /// Opaque to callers; the in-process backend keeps it equal to the token.
+    pub revision: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

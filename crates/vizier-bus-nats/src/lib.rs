@@ -1,18 +1,17 @@
 //! The NATS backend of the Fleet bus contract (`vizier-schema`).
 //!
 //! Messaging maps onto NATS core subjects; leases and shared state onto two JetStream KV
-//! buckets (`vizier_leases`, `vizier_state`). Callers only ever see a [`vizier_schema::Bus`].
-//! Nothing is implemented yet: the modules below are filled in one at a time, each passing the
-//! shared conformance suite.
+//! buckets (`vizier_leases`, `vizier_state`). Callers only ever see a [`vizier_schema::Bus`],
+//! built by [`connect()`].
 
-/// Connecting: server checks, credentials, and creating or binding the KV buckets.
-pub mod connect {}
+pub mod connect;
+mod keys;
+mod kv;
+pub mod leases;
+pub mod messaging;
+pub mod state;
 
-/// `Messaging` over NATS core: publish, request with a reply inbox, subscribe.
-pub mod messaging {}
-
-/// `Leases` over the `vizier_leases` KV bucket with per-key TTLs.
-pub mod leases {}
-
-/// `SharedState` over the `vizier_state` KV bucket.
-pub mod state {}
+pub use connect::{
+    ConnectError, LEASES_BUCKET, MIN_MAX_PAYLOAD, MIN_SERVER_VERSION, NatsConfig, NatsCredentials,
+    NatsTls, STATE_BUCKET, connect, redact_url,
+};

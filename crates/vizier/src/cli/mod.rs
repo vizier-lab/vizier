@@ -3,6 +3,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod agent;
+mod bus;
 pub mod config_resolve;
 mod logo;
 mod onboard;
