@@ -193,13 +193,13 @@ description: "Task list for Fleet cluster roles"
 
 ### Tests for User Story 5
 
-- [ ] T076 [P] [US5] Tests for `validate`: every code in contracts/fleet-config.md is produced by its case, all problems are reported together, no message contains a value of a credential env variable (set them to sentinels and assert absence), in `crates/vizier-fleet/tests/validate.rs`
-- [ ] T077 [P] [US5] Tests for the cluster record: first node creates it; a node with another protocol, schema or capability set is refused naming both sides, in `crates/vizier-fleet/tests/cluster.rs`
+- [x] T076 [P] [US5] Tests for `validate`: every code in contracts/fleet-config.md is produced by its case, all problems are reported together, no message contains a value of a credential env variable (set them to sentinels and assert absence), in `crates/vizier-fleet/tests/validate.rs`
+- [x] T077 [P] [US5] Tests for the cluster record: first node creates it; a node with another protocol, schema or capability set is refused naming both sides, in `crates/vizier-fleet/tests/cluster.rs`
 
 ### Implementation for User Story 5
 
-- [ ] T078 [US5] Implement `vizier_fleet::validate(&VizierConfig, ServerRoleSet, env: &EnvView) -> Result<(), Vec<ConfigProblem>>` in new `crates/vizier-fleet/src/validate.rs` with the codes and messages of contracts/fleet-config.md (the binary passes an `EnvView` of presence flags, never values); projects counted through storage
-- [ ] T079 [US5] Implement the cluster record (`cluster.version` with protocol, schema, capabilities) in new `crates/vizier-fleet/src/cluster.rs`: create with `cas(None)`, compare otherwise; only the leader applies migrations and then rewrites `schema`; non-leaders wait for the stored schema to equal theirs before serving
+- [x] T078 [US5] Implement `vizier_fleet::validate(&VizierConfig, ServerRoleSet, env: &EnvView) -> Result<(), Vec<ConfigProblem>>` in new `crates/vizier-fleet/src/validate.rs` with the codes and messages of contracts/fleet-config.md (the binary passes an `EnvView` of presence flags, never values); projects counted through storage
+- [x] T079 [US5] Implement the cluster record (`cluster.version` with protocol, schema, capabilities) in new `crates/vizier-fleet/src/cluster.rs`: create with `cas(None)`, compare otherwise; only the leader applies migrations and then rewrites `schema`; non-leaders wait for the stored schema to equal theirs before serving
 - [ ] T080 [US5] Call validation and the cluster check from `crates/vizier/src/cli/run.rs` and `crates/vizier/src/cli/server.rs` before `VizierRuntime::start` (and after the bus connects for the cluster check); pass `KeyPolicy::External` for any role set other than `all`; exit with code 2 on a refusal
 - [ ] T081 [US5] Propagate W3C trace context through `Envelope.headers` on publish/request and extract it on receipt in `crates/vizier-core/src/transport/mod.rs` and `events.rs`, behind the `telemetry` feature; add `vizier.node`, `vizier.role` and `vizier.lease` span attributes in `crates/vizier-fleet/src/` role code; content attributes stay behind `capture_content()`
 - [ ] T082 [US5] Add metrics `vizier.bus.request.duration`, `vizier.lease.renewals`, `vizier.lease.losses`, `vizier.agent.queue_depth`, `vizier.worker.load`, `vizier.placement.decisions` via the existing OpenTelemetry meter in `crates/vizier-core/src/telemetry.rs` and the fleet call sites
