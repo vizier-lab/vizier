@@ -127,6 +127,8 @@ pub struct PeopleQuery {
 
 #[utoipa::path(
     get,
+    tag = "shares",
+    operation_id = "search_share_people",
     path = "/shares/people",
     params(("q" = String, Query, description = "Prefix match on username (≥ 2 characters)")),
     responses(
@@ -157,6 +159,8 @@ pub async fn search_people(
 
 #[utoipa::path(
     post,
+    tag = "shares",
+    operation_id = "create_share",
     path = "/shares",
     request_body = CreateShareRequest,
     responses(
@@ -214,6 +218,8 @@ fn matches_etag(headers: &HeaderMap, share_id: &str) -> bool {
 
 #[utoipa::path(
     get,
+    tag = "shares",
+    operation_id = "get_share",
     path = "/shares/{share_id}",
     params(("share_id" = String, Path, description = "21 URL-safe characters")),
     responses(
@@ -291,6 +297,8 @@ pub struct ListSharesQuery {
 
 #[utoipa::path(
     get,
+    tag = "shares",
+    operation_id = "list_shares",
     path = "/shares",
     params(
         ("before_created_at" = Option<i64>, Query, description = "Keyset pagination: created_at timestamp"),
@@ -332,6 +340,8 @@ pub async fn list(
 
 #[utoipa::path(
     delete,
+    tag = "shares",
+    operation_id = "revoke_share",
     path = "/shares/{share_id}",
     params(("share_id" = String, Path, description = "21 URL-safe characters")),
     responses(

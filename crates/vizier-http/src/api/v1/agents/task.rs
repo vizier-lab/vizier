@@ -94,6 +94,8 @@ impl Listing<TaskResponse> for TaskListing {
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "list_tasks",
     path = "/agents/{agent_id}/tasks",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -124,6 +126,8 @@ pub async fn get_tasks(
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "get_task",
     path = "/agents/{agent_id}/tasks/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -148,6 +152,8 @@ pub async fn get_task(
 
 #[utoipa::path(
     post,
+    tag = "agent_tasks",
+    operation_id = "create_task",
     path = "/agents/{agent_id}/tasks",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -174,6 +180,8 @@ pub async fn create_task(
 
 #[utoipa::path(
     put,
+    tag = "agent_tasks",
+    operation_id = "update_task",
     path = "/agents/{agent_id}/tasks/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -201,6 +209,8 @@ pub async fn update_task(
 
 #[utoipa::path(
     delete,
+    tag = "agent_tasks",
+    operation_id = "delete_task",
     path = "/agents/{agent_id}/tasks/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -236,6 +246,8 @@ pub struct RunsQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "list_task_runs",
     path = "/agents/{agent_id}/tasks/{slug}/runs",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -273,6 +285,8 @@ pub async fn list_runs(
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "get_task_run_history",
     path = "/agents/{agent_id}/tasks/{slug}/runs/{run_id}/history",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

@@ -104,6 +104,8 @@ fn fail(e: ServiceError) -> Response {
 
 #[utoipa::path(
     get,
+    tag = "agent_secrets",
+    operation_id = "list_agent_secrets",
     path = "/agents/{agent_id}/secrets",
     params(("agent_id" = String, Path, description = "Agent ID"), ListQuery),
     responses(
@@ -144,6 +146,8 @@ pub async fn list(
 
 #[utoipa::path(
     get,
+    tag = "agent_secrets",
+    operation_id = "list_agent_secret_events",
     path = "/agents/{agent_id}/secrets/events",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -169,6 +173,8 @@ pub async fn events(
 
 #[utoipa::path(
     put,
+    tag = "agent_secrets",
+    operation_id = "set_agent_secret",
     path = "/agents/{agent_id}/secrets/{name}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -201,6 +207,8 @@ pub async fn set(
 
 #[utoipa::path(
     delete,
+    tag = "agent_secrets",
+    operation_id = "delete_agent_secret",
     path = "/agents/{agent_id}/secrets/{name}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

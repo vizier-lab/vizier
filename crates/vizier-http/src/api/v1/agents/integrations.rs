@@ -112,6 +112,8 @@ fn fail(e: vizier_core::service::ServiceError) -> Response {
 
 #[utoipa::path(
     get,
+    tag = "agent_integrations",
+    operation_id = "list_agent_integrations",
     path = "/agents/{agent_id}/integrations",
     params(("agent_id" = String, Path, description = "Agent ID"), FamilyQuery, ListQuery),
     responses(
@@ -174,6 +176,8 @@ fn default_true() -> bool {
 
 #[utoipa::path(
     post,
+    tag = "agent_integrations",
+    operation_id = "create_agent_integration",
     path = "/agents/{agent_id}/integrations",
     params(("agent_id" = String, Path, description = "Agent ID")),
     request_body = CreateIntegration,
@@ -204,6 +208,8 @@ pub async fn create(
 
 #[utoipa::path(
     delete,
+    tag = "agent_integrations",
+    operation_id = "remove_agent_integration",
     path = "/agents/{agent_id}/integrations/{integration_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -233,6 +239,8 @@ pub struct AttachmentBody {
 
 #[utoipa::path(
     put,
+    tag = "agent_integrations",
+    operation_id = "set_agent_integration_attachment",
     path = "/agents/{agent_id}/integrations/{integration_id}/attachment",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -263,6 +271,8 @@ pub async fn set_attachment(
 
 #[utoipa::path(
     get,
+    tag = "agent_integrations",
+    operation_id = "get_agent_integration_grants",
     path = "/agents/{agent_id}/integrations/grants",
     params(("agent_id" = String, Path, description = "Agent ID")),
     responses(
@@ -290,6 +300,8 @@ pub struct SetGrants {
 
 #[utoipa::path(
     put,
+    tag = "agent_integrations",
+    operation_id = "set_agent_integration_grants",
     path = "/agents/{agent_id}/integrations/grants",
     params(("agent_id" = String, Path, description = "Agent ID")),
     request_body = SetGrants,
@@ -333,6 +345,8 @@ pub struct EventsQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_integrations",
+    operation_id = "list_agent_integration_events",
     path = "/agents/{agent_id}/integrations/events",
     params(("agent_id" = String, Path, description = "Agent ID"), EventsQuery),
     responses(

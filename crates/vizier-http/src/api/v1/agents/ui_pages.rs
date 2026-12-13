@@ -52,6 +52,8 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_page",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -77,6 +79,8 @@ pub async fn get_ui_page(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_page_version",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}/versions/{version}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -116,6 +120,8 @@ pub async fn get_ui_page_version(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_page_frame_ticket",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}/versions/{version}/frame",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -144,6 +150,8 @@ pub async fn get_ui_frame_ticket(
 /// proof. The document is built here with the kit inlined and served with its own policy.
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_frame",
     path = "/ui-frames/{ticket}",
     params(("ticket" = String, Path, description = "A ticket from the frame route")),
     responses(
@@ -209,6 +217,8 @@ fn frame_prefix(headers: &HeaderMap, ticket: &str) -> String {
 /// version, reached only through its ticket.
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_frame_asset",
     path = "/ui-frames/{ticket}/{path}",
     params(
         ("ticket" = String, Path, description = "A ticket from the app's frame-ticket route"),

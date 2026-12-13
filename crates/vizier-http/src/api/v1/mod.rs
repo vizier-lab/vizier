@@ -362,6 +362,8 @@ pub struct ServerStatus {
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_status",
     path = "/status",
     responses(
         (status = 200, description = "Public. Whether vizier is up, its version, and whether first-run setup is still needed", body = APIResponse<ServerStatus>)
@@ -387,6 +389,8 @@ async fn status(
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "ping",
     path = "/ping",
     responses(
         (status = 200, description = "pong", body = APIResponse<String>)

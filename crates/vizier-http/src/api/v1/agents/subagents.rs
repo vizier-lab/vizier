@@ -44,6 +44,8 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "list_subagents",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/subagents",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -68,6 +70,8 @@ pub async fn list_subagents(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_subagent",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/subagents/{subagent_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -93,6 +97,8 @@ pub async fn get_subagent(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_subagent_history",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/subagents/{subagent_id}/history",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

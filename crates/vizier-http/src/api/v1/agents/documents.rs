@@ -56,6 +56,8 @@ fn write_document(path: &str, content: &str) -> Result<(), std::io::Error> {
 
 #[utoipa::path(
     get,
+    tag = "agent_documents",
+    operation_id = "get_agent_document",
     path = "/agents/{agent_id}/documents/agent",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -83,6 +85,8 @@ pub async fn get_agent_doc(
 
 #[utoipa::path(
     put,
+    tag = "agent_documents",
+    operation_id = "update_agent_document",
     path = "/agents/{agent_id}/documents/agent",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -113,6 +117,8 @@ pub async fn update_agent_doc(
 
 #[utoipa::path(
     get,
+    tag = "agent_documents",
+    operation_id = "get_identity_document",
     path = "/agents/{agent_id}/documents/identity",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -140,6 +146,8 @@ pub async fn get_identity_doc(
 
 #[utoipa::path(
     put,
+    tag = "agent_documents",
+    operation_id = "update_identity_document",
     path = "/agents/{agent_id}/documents/identity",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -170,6 +178,8 @@ pub async fn update_identity_doc(
 
 #[utoipa::path(
     get,
+    tag = "agent_documents",
+    operation_id = "get_heartbeat_document",
     path = "/agents/{agent_id}/documents/heartbeat",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -197,6 +207,8 @@ pub async fn get_heartbeat_doc(
 
 #[utoipa::path(
     put,
+    tag = "agent_documents",
+    operation_id = "update_heartbeat_document",
     path = "/agents/{agent_id}/documents/heartbeat",
     params(
         ("agent_id" = String, Path, description = "Agent ID")

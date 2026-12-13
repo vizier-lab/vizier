@@ -28,6 +28,8 @@ pub struct UploadRequest {
 
 #[utoipa::path(
     post,
+    tag = "files",
+    operation_id = "upload_file",
     path = "/files/upload",
     request_body = UploadRequest,
     responses(
@@ -53,6 +55,8 @@ pub async fn upload_file(
 
 #[utoipa::path(
     get,
+    tag = "files",
+    operation_id = "download_file",
     path = "/files/{file_id}",
     params(
         ("file_id" = String, Path, description = "File ID to download")

@@ -49,6 +49,8 @@ pub struct LinkTargetsQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_link_targets",
+    operation_id = "list_link_targets",
     path = "/agents/{agent_id}/link-targets",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -82,6 +84,8 @@ pub async fn index_or_search(
 
 #[utoipa::path(
     post,
+    tag = "agent_link_targets",
+    operation_id = "resolve_link_targets",
     path = "/agents/{agent_id}/link-targets/resolve",
     params(("agent_id" = String, Path, description = "Agent ID")),
     request_body = ResolveRequest,

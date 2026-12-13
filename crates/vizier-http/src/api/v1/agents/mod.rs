@@ -186,6 +186,8 @@ impl Listing<AgentListItem> for AgentListing {
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "list_agents",
     path = "/agents",
     params(ListQuery),
     responses(
@@ -208,6 +210,8 @@ pub use vizier_core::service::agents::AgentDetail;
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "get_agent",
     path = "/agents/{agent_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -284,6 +288,8 @@ pub use vizier_core::service::agents::AgentSaved;
 
 #[utoipa::path(
     post,
+    tag = "agents",
+    operation_id = "create_agent",
     path = "/agents",
     request_body = CreateAgentRequest,
     responses(
@@ -309,6 +315,8 @@ async fn create_agent(
 
 #[utoipa::path(
     put,
+    tag = "agents",
+    operation_id = "update_agent",
     path = "/agents/{agent_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -346,6 +354,8 @@ pub struct DeleteAgentQuery {
 
 #[utoipa::path(
     delete,
+    tag = "agents",
+    operation_id = "delete_agent",
     path = "/agents/{agent_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -369,6 +379,8 @@ async fn delete_agent(
 
 #[utoipa::path(
     post,
+    tag = "agents",
+    operation_id = "restart_agent",
     path = "/agents/{agent_id}/restart",
     params(("agent_id" = String, Path, description = "Agent ID")),
     responses(
@@ -423,6 +435,8 @@ pub struct ConversationUsageParams {
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "get_agent_usage",
     path = "/agents/{agent_id}/usage",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -458,6 +472,8 @@ async fn agent_usage(
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "list_agent_usage_calls",
     path = "/agents/{agent_id}/usage/calls",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -484,6 +500,8 @@ async fn agent_usage_calls(
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "get_agent_conversation_usage",
     path = "/agents/{agent_id}/usage/conversation",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -524,6 +542,8 @@ pub use vizier_core::service::agents::SharingResponse;
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "get_agent_sharing",
     path = "/agents/{agent_id}/sharing",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -548,6 +568,8 @@ pub use vizier_core::service::agents::{ProfileSaved, UpdateProfileRequest};
 /// turn carries on.
 #[utoipa::path(
     put,
+    tag = "agents",
+    operation_id = "update_agent_profile",
     path = "/agents/{agent_id}/profile",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -576,6 +598,8 @@ pub use vizier_core::service::agents::UpdateSharingRequest;
 
 #[utoipa::path(
     patch,
+    tag = "agents",
+    operation_id = "update_agent_sharing",
     path = "/agents/{agent_id}/sharing",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -601,6 +625,8 @@ async fn update_sharing(
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "check_agents_health",
     path = "/agents/health",
     responses(
         (status = 200, description = "Health status of all agents", body = APIResponse<Vec<AgentHealthStatus>>)
@@ -617,6 +643,8 @@ pub use vizier_core::service::agents::PingResponse;
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "ping_agent",
     path = "/agents/{agent_id}/ping",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -638,6 +666,8 @@ pub use vizier_core::service::agents::{ChatRequest, ChatResponse};
 
 #[utoipa::path(
     post,
+    tag = "chat",
+    operation_id = "send_agent_chat",
     path = "/agents/{agent_id}/chat",
     params(("agent_id" = String, Path, description = "Agent ID")),
     request_body = ChatRequest,
@@ -664,6 +694,8 @@ pub use vizier_core::service::agents::{BtwRequest, BtwResponse};
 
 #[utoipa::path(
     post,
+    tag = "chat",
+    operation_id = "send_agent_btw",
     path = "/agents/{agent_id}/btw",
     params(("agent_id" = String, Path, description = "Agent ID")),
     request_body = BtwRequest,

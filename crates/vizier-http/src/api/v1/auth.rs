@@ -206,6 +206,8 @@ pub struct UpdateUserProfileRequest {
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "login",
     path = "/auth/login",
     request_body = LoginRequest,
     responses(
@@ -261,6 +263,8 @@ pub async fn get_current_user(
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "change_password",
     path = "/auth/change-password",
     request_body = ChangePasswordRequest,
     responses(
@@ -285,6 +289,8 @@ pub async fn change_password(
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "create_api_key",
     path = "/auth/api-keys",
     request_body = CreateApiKeyRequest,
     responses(
@@ -325,6 +331,8 @@ pub async fn create_api_key(
 
 #[utoipa::path(
     get,
+    tag = "auth",
+    operation_id = "list_api_keys",
     path = "/auth/api-keys",
     params(ListQuery),
     responses(
@@ -392,6 +400,8 @@ impl Listing<ApiKeyResponse> for ApiKeyListing {
 
 #[utoipa::path(
     delete,
+    tag = "auth",
+    operation_id = "delete_api_key",
     path = "/auth/api-keys/{key_id}",
     params(
         ("key_id" = String, Path, description = "API key ID to delete")

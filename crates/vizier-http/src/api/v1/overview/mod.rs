@@ -42,6 +42,8 @@ pub struct TzQuery {
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "get_overview",
     path = "/overview",
     params(TzQuery),
     responses((status = 200, description = "Counts and today's spend across the agents the caller can see", body = APIResponse<Overview>))
@@ -68,6 +70,8 @@ pub struct ActivityQuery {
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "get_overview_activity",
     path = "/overview/activity",
     params(ActivityQuery, TzQuery),
     responses((status = 200, description = "Turns per hour for the last 24 hours, for the agents the caller can see", body = APIResponse<Activity>))
@@ -88,6 +92,8 @@ pub async fn activity(
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "list_overview_waiting",
     path = "/overview/waiting",
     responses((status = 200, description = "Questions and secrets waiting in the caller's own web conversations, and stopped agents they may edit, newest first (at most 10)", body = APIResponse<Vec<WaitingItem>>))
 )]
@@ -109,6 +115,8 @@ pub struct RecentQuery {
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "list_overview_recent",
     path = "/overview/recent",
     params(RecentQuery),
     responses((status = 200, description = "The caller's most recent conversations across the agents they can see, newest first, leaving out those waiting for them", body = APIResponse<Vec<RecentConversation>>))

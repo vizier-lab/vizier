@@ -66,6 +66,8 @@ fn services(state: &HTTPState) -> Services {
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "list_memories",
     path = "/agents/{agent_id}/memory",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -88,6 +90,8 @@ pub async fn get_all_memories(
 
 #[utoipa::path(
     post,
+    tag = "agent_memory",
+    operation_id = "create_memory",
     path = "/agents/{agent_id}/memory",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -112,6 +116,8 @@ pub async fn create_memory(
 
 #[utoipa::path(
     put,
+    tag = "agent_memory",
+    operation_id = "update_memory",
     path = "/agents/{agent_id}/memory/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -147,6 +153,8 @@ pub async fn update_memory_scoped(
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "query_memories",
     path = "/agents/{agent_id}/memory/query",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -190,6 +198,8 @@ pub async fn get_bundle_graph(
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "get_memory",
     path = "/agents/{agent_id}/memory/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -240,6 +250,8 @@ pub async fn get_related_memories_scoped(
 
 #[utoipa::path(
     delete,
+    tag = "agent_memory",
+    operation_id = "delete_memory",
     path = "/agents/{agent_id}/memory/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -310,6 +322,8 @@ impl Listing<BundleSummary> for BundleListing {
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "list_memory_bundles",
     path = "/agents/{agent_id}/memory/bundles",
     params(("agent_id" = String, Path, description = "Agent ID"), ListQuery),
     responses(
@@ -407,6 +421,8 @@ pub async fn import_bundle_handler(
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "list_memory_history",
     path = "/agents/{agent_id}/memory/history/{bundle}/{path}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -432,6 +448,8 @@ pub async fn get_memory_history(
 
 #[utoipa::path(
     post,
+    tag = "agent_memory",
+    operation_id = "rollback_memory",
     path = "/agents/{agent_id}/memory/history/{bundle}/{path}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

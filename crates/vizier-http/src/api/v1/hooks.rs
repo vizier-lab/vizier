@@ -40,6 +40,8 @@ pub struct Accepted {
 
 #[utoipa::path(
     post,
+    tag = "triggers",
+    operation_id = "receive_trigger_hook",
     path = "/hooks/{trigger_id}",
     params(("trigger_id" = String, Path, description = "The trigger's address")),
     responses(

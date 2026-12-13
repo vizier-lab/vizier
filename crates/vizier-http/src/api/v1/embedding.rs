@@ -16,6 +16,8 @@ pub fn embedding() -> Router<HTTPState> {
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "list_local_embedding_models",
     path = "/embedding-models/local",
     responses(
         (status = 200, description = "List of local embedding models", body = models::response::APIResponse<Vec<LocalEmbeddingModel>>)

@@ -86,6 +86,8 @@ fn no_such_platform() -> Response {
 
 #[utoipa::path(
     get,
+    tag = "auth",
+    operation_id = "list_connections",
     path = "/auth/users/me/connections",
     responses((status = 200, description = "Connected accounts, unverified hand-typed ones and recent changes", body = APIResponse<Connections>))
 )]
@@ -98,6 +100,8 @@ pub async fn list(State(state): State<HTTPState>, Extension(user): Extension<Pri
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "preview_connection",
     path = "/auth/users/me/connections/preview",
     request_body = ConnectCodeRequest,
     responses(
@@ -125,6 +129,8 @@ pub async fn preview(
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "redeem_connection",
     path = "/auth/users/me/connections",
     request_body = ConnectCodeRequest,
     responses(
@@ -152,6 +158,8 @@ pub async fn redeem(
 
 #[utoipa::path(
     delete,
+    tag = "auth",
+    operation_id = "unlink_connection",
     path = "/auth/users/me/connections/{platform}",
     params(("platform" = String, Path, description = "`discord`, `telegram` or `whatsapp`")),
     responses(
@@ -175,6 +183,8 @@ pub async fn unlink(
 
 #[utoipa::path(
     delete,
+    tag = "auth",
+    operation_id = "clear_unverified_connection",
     path = "/auth/users/me/connections/{platform}/unverified",
     params(("platform" = String, Path, description = "`discord`, `telegram` or `whatsapp`")),
     responses((status = 204, description = "The hand-typed values for that platform are gone"))

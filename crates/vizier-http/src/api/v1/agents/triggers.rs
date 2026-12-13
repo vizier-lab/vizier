@@ -54,13 +54,16 @@ pub struct ApproveRequest {
     pub triage_model: Option<(String, String)>,
 }
 
-#[utoipa::path(get, path = "/trigger-kinds", responses((status = 200, body = Vec<KindResponse>)))]
+#[utoipa::path(get, tag = "triggers", operation_id = "list_trigger_kinds", path = "/trigger-kinds", responses((status = 200, body = Vec<KindResponse>)))]
 pub async fn kinds(State(state): State<HTTPState>) -> Response {
     ok(StatusCode::OK, service::kinds(&state.deps))
 }
 
 #[utoipa::path(
-    get, path = "/agents/{agent_id}/trigger-summary",
+    get,
+    tag = "triggers",
+    operation_id = "get_trigger_summary",
+    path = "/agents/{agent_id}/trigger-summary",
     params(("agent_id" = String, Path)),
     responses((status = 200, body = TriggerSummary), (status = 403), (status = 404))
 )]
@@ -76,7 +79,10 @@ pub async fn summary(
 }
 
 #[utoipa::path(
-    get, path = "/agents/{agent_id}/triggers",
+    get,
+    tag = "triggers",
+    operation_id = "list_triggers",
+    path = "/agents/{agent_id}/triggers",
     params(("agent_id" = String, Path)),
     responses((status = 200, body = Vec<TriggerResponse>), (status = 403), (status = 404))
 )]
@@ -92,7 +98,10 @@ pub async fn list(
 }
 
 #[utoipa::path(
-    post, path = "/agents/{agent_id}/triggers",
+    post,
+    tag = "triggers",
+    operation_id = "create_trigger",
+    path = "/agents/{agent_id}/triggers",
     params(("agent_id" = String, Path)),
     request_body = TriggerInput,
     responses(
@@ -113,7 +122,10 @@ pub async fn create(
 }
 
 #[utoipa::path(
-    get, path = "/agents/{agent_id}/triggers/{slug}",
+    get,
+    tag = "triggers",
+    operation_id = "get_trigger",
+    path = "/agents/{agent_id}/triggers/{slug}",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     responses((status = 200, body = TriggerResponse), (status = 403), (status = 404))
 )]
@@ -129,7 +141,10 @@ pub async fn read(
 }
 
 #[utoipa::path(
-    put, path = "/agents/{agent_id}/triggers/{slug}",
+    put,
+    tag = "triggers",
+    operation_id = "update_trigger",
+    path = "/agents/{agent_id}/triggers/{slug}",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     request_body = TriggerInput,
     responses((status = 200, body = TriggerResponse), (status = 400), (status = 403), (status = 404))
@@ -147,7 +162,10 @@ pub async fn update(
 }
 
 #[utoipa::path(
-    delete, path = "/agents/{agent_id}/triggers/{slug}",
+    delete,
+    tag = "triggers",
+    operation_id = "delete_trigger",
+    path = "/agents/{agent_id}/triggers/{slug}",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     responses((status = 204), (status = 403), (status = 404))
 )]
@@ -163,7 +181,10 @@ pub async fn remove(
 }
 
 #[utoipa::path(
-    post, path = "/agents/{agent_id}/triggers/{slug}/approve",
+    post,
+    tag = "triggers",
+    operation_id = "approve_trigger",
+    path = "/agents/{agent_id}/triggers/{slug}/approve",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     request_body = ApproveRequest,
     responses((status = 200, description = "Approved. A webhook's new secret is in this response only", body = CreatedTrigger), (status = 400), (status = 403), (status = 404))
@@ -181,7 +202,10 @@ pub async fn approve(
 }
 
 #[utoipa::path(
-    post, path = "/agents/{agent_id}/triggers/{slug}/secret",
+    post,
+    tag = "triggers",
+    operation_id = "replace_trigger_secret",
+    path = "/agents/{agent_id}/triggers/{slug}/secret",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     responses((status = 200, description = "The new secret, in this response only", body = CreatedTrigger), (status = 403), (status = 404))
 )]
@@ -197,7 +221,10 @@ pub async fn replace_secret(
 }
 
 #[utoipa::path(
-    get, path = "/agents/{agent_id}/triggers/{slug}/events",
+    get,
+    tag = "triggers",
+    operation_id = "list_trigger_events",
+    path = "/agents/{agent_id}/triggers/{slug}/events",
     params(("agent_id" = String, Path), ("slug" = String, Path), PageQuery),
     responses((status = 200, body = Vec<TriggerEvent>), (status = 403), (status = 404))
 )]
@@ -214,7 +241,10 @@ pub async fn events(
 }
 
 #[utoipa::path(
-    get, path = "/agents/{agent_id}/triggers/{slug}/runs",
+    get,
+    tag = "triggers",
+    operation_id = "list_trigger_runs",
+    path = "/agents/{agent_id}/triggers/{slug}/runs",
     params(("agent_id" = String, Path), ("slug" = String, Path), PageQuery),
     responses((status = 200, body = Vec<TriggerRun>), (status = 403), (status = 404))
 )]
@@ -231,7 +261,10 @@ pub async fn runs(
 }
 
 #[utoipa::path(
-    get, path = "/agents/{agent_id}/triggers/{slug}/runs/{run_id}",
+    get,
+    tag = "triggers",
+    operation_id = "get_trigger_run",
+    path = "/agents/{agent_id}/triggers/{slug}/runs/{run_id}",
     params(("agent_id" = String, Path), ("slug" = String, Path), ("run_id" = i64, Path)),
     responses((status = 200, body = RunDetail), (status = 403), (status = 404))
 )]
@@ -247,7 +280,10 @@ pub async fn run_detail(
 }
 
 #[utoipa::path(
-    post, path = "/agents/{agent_id}/triggers/{slug}/test",
+    post,
+    tag = "triggers",
+    operation_id = "test_trigger",
+    path = "/agents/{agent_id}/triggers/{slug}/test",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     responses(
         (status = 200, description = "What the monitor's script returned. Nothing fires and no state is saved, but the script's tool calls really happen"),

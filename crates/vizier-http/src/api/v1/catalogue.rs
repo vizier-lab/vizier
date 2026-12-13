@@ -64,6 +64,8 @@ pub struct MediaModelsQuery {
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "list_media_models",
     path = "/catalogue/media-models",
     params(MediaModelsQuery),
     responses(
@@ -83,6 +85,8 @@ pub async fn media_models(
 
 #[utoipa::path(
     post,
+    tag = "catalogue",
+    operation_id = "refresh_media_models",
     path = "/catalogue/media-models/{capability}/refresh",
     params(("capability" = String, Path, description = "`speech`, `transcription` or `image`")),
     responses(
@@ -105,6 +109,8 @@ pub async fn refresh_media(
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "get_catalogue_status",
     path = "/catalogue",
     responses((status = 200, description = "Catalogue status", body = APIResponse<CatalogueStatus>))
 )]
@@ -122,6 +128,8 @@ pub struct ProvidersQuery {
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "list_catalogue_providers",
     path = "/catalogue/providers",
     params(ProvidersQuery),
     responses((status = 200, description = "Selectable providers", body = APIResponse<Vec<ProviderSummary>>))
@@ -149,6 +157,8 @@ pub struct ModelsQuery {
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "list_catalogue_models",
     path = "/catalogue/providers/{id}/models",
     params(("id" = String, Path, description = "Provider id"), ModelsQuery),
     responses(
@@ -170,6 +180,8 @@ pub async fn list_models(
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "get_catalogue_model",
     path = "/catalogue/providers/{id}/models/{model}",
     params(("id" = String, Path, description = "Provider id"), ("model" = String, Path, description = "Model id")),
     responses(
@@ -189,6 +201,8 @@ pub async fn get_model(
 
 #[utoipa::path(
     post,
+    tag = "catalogue",
+    operation_id = "refresh_catalogue",
     path = "/catalogue/refresh",
     responses(
         (status = 200, description = "Refreshed (or already current)", body = APIResponse<CatalogueStatus>),
@@ -224,6 +238,8 @@ fn svg_response(svg: Vec<u8>) -> Response {
 
 #[utoipa::path(
     get,
+    tag = "catalogue",
+    operation_id = "get_catalogue_logo",
     path = "/catalogue/logos/{file}",
     params(("file" = String, Path, description = "`<provider or lab id>.svg`")),
     responses(
