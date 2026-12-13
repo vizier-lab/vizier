@@ -26,6 +26,9 @@ pub use crate::utils::{MASK, mask_secret};
 /// Every integration kind the binary knows, registered in one place.
 pub struct IntegrationKinds {
     kinds: Vec<Arc<dyn IntegrationKind>>,
+    /// Built-in kinds this build left out, by id, with the engine flag that brings each back, so
+    /// a request for one is refused as a missing capability rather than an unknown kind.
+    absent: Vec<(&'static str, &'static str)>,
 }
 
 impl IntegrationKinds {
@@ -49,6 +52,30 @@ impl IntegrationKinds {
                 Arc::new(kinds::office::OfficeKind),
                 Arc::new(kinds::mcp::McpKind),
             ],
+            absent: vec![
+                #[cfg(not(feature = "channel-discord"))]
+                ("discord", "channel-discord"),
+                #[cfg(not(feature = "channel-telegram"))]
+                ("telegram", "channel-telegram"),
+                #[cfg(not(feature = "channel-whatsapp"))]
+                ("whatsapp", "channel-whatsapp"),
+                #[cfg(not(feature = "addon-searxng"))]
+                ("searxng", "addon-searxng"),
+                #[cfg(not(feature = "addon-metavizier"))]
+                ("metavizier", "addon-metavizier"),
+                #[cfg(not(feature = "addon-documents"))]
+                ("office", "addon-documents"),
+            ],
+        }
+    }
+
+    /// The engine flag a kind id needs and this build lacks: a left-out built-in kind, or a
+    /// registered kind whose `required_flag` is off. `None` when the kind can be used or is
+    /// simply unknown.
+    pub fn missing_flag(&self, id: &str) -> Option<&'static str> {
+        match self.get(id) {
+            Some(kind) => kind.required_flag().filter(|flag| !crate::build::has_flag(flag)),
+            None => self.absent.iter().find(|(absent, _)| *absent == id).map(|(_, flag)| *flag),
         }
     }
 
@@ -300,6 +327,28 @@ mod tests {
             deps,
         };
         (ctx, dir)
+    }
+
+    #[test]
+    fn a_left_out_kind_names_its_flag_and_a_present_one_none() {
+        let kinds = IntegrationKinds::builtin();
+        for (id, flag) in [
+            ("discord", "channel-discord"),
+            ("telegram", "channel-telegram"),
+            ("whatsapp", "channel-whatsapp"),
+            ("searxng", "addon-searxng"),
+            ("metavizier", "addon-metavizier"),
+            ("office", "addon-documents"),
+        ] {
+            let on = crate::build::has_flag(flag);
+            assert_eq!(kinds.get(id).is_some(), on, "{id} is registered exactly when {flag} is on");
+            assert_eq!(kinds.missing_flag(id), (!on).then_some(flag), "{id}");
+            if let Some(kind) = kinds.get(id) {
+                assert_eq!(kind.required_flag(), Some(flag), "{id} declares its flag");
+            }
+        }
+        assert_eq!(kinds.missing_flag("mcp"), None);
+        assert_eq!(kinds.missing_flag("no-such-kind"), None);
     }
 
     fn integration(

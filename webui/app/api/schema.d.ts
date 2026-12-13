@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_agent_changes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -36,6 +36,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["check_agents_health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}": {
         parameters: {
             query?: never;
@@ -43,7 +59,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["agent_detail"];
+        get: operations["get_agent"];
         put: operations["update_agent"];
         post?: never;
         delete: operations["delete_agent"];
@@ -59,7 +75,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_artifacts"];
+        get: operations["list_agent_artifacts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -75,7 +91,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["activity"];
+        get: operations["list_agent_artifact_activity"];
         put?: never;
         post?: never;
         delete?: never;
@@ -91,10 +107,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["artifact_detail"];
+        get: operations["get_agent_artifact"];
         put?: never;
         post?: never;
-        delete: operations["delete_artifact"];
+        delete: operations["delete_agent_artifact"];
         options?: never;
         head?: never;
         patch?: never;
@@ -107,7 +123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["artifact_content"];
+        get: operations["get_agent_artifact_content"];
         put?: never;
         post?: never;
         delete?: never;
@@ -125,7 +141,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["agent_btw"];
+        post: operations["send_agent_btw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -155,7 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["chat"];
+        get: operations["stream_topic_chat"];
         put?: never;
         post?: never;
         delete?: never;
@@ -196,6 +212,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_topic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/files": {
         parameters: {
             query?: never;
@@ -206,7 +238,7 @@ export interface paths {
         get: operations["list_topic_files"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["clear_topic_files"];
         options?: never;
         head?: never;
         patch?: never;
@@ -283,7 +315,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_ui_frame_ticket"];
+        get: operations["get_ui_page_frame_ticket"];
         put?: never;
         post?: never;
         delete?: never;
@@ -299,7 +331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_topic_prompts"];
+        get: operations["list_topic_prompts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -347,7 +379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["subagent_history"];
+        get: operations["get_subagent_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -381,7 +413,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["agent_chat"];
+        post: operations["send_agent_chat"];
         delete?: never;
         options?: never;
         head?: never;
@@ -396,7 +428,7 @@ export interface paths {
             cookie?: never;
         };
         /** @description The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found. */
-        get: operations["list"];
+        get: operations["list_agent_conversations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -417,13 +449,13 @@ export interface paths {
          *     instead; this is a projection over that same document.
          * @description DEPRECATED — identity is the memory document `core/soul`. Use `GET /agents/{agent_id}/memory/doc/core/soul` instead. Kept working with unchanged response shapes; it reads the same document, so the two can never disagree.
          */
-        get: operations["get_core"];
+        get: operations["get_agent_core"];
         /**
          * **Deprecated.** Write the identity document at `PUT /agents/{agent_id}/memory/doc/core/soul`
          *     instead; this is a projection over that same document.
          * @description DEPRECATED — identity is the memory document `core/soul`. Use `PUT /agents/{agent_id}/memory/doc/core/soul` instead. `base_seq` still refuses a stale save with 409.
          */
-        put: operations["update_core"];
+        put: operations["update_agent_core"];
         post?: never;
         delete?: never;
         options?: never;
@@ -443,14 +475,14 @@ export interface paths {
          *     same `memory_revision` rows.
          * @description DEPRECATED — this projects the memory revision history of `core/soul`. Use the memory revision endpoints for `core/soul` instead.
          */
-        get: operations["get_core_history"];
+        get: operations["list_agent_core_history"];
         put?: never;
         /**
          * **Deprecated.** Use the memory rollback endpoint for `core/soul` instead; this restores
          *     through the same write path.
          * @description DEPRECATED — this restores a memory revision of `core/soul`. Use the memory rollback endpoint for `core/soul` instead.
          */
-        post: operations["rollback_core"];
+        post: operations["rollback_agent_core"];
         delete?: never;
         options?: never;
         head?: never;
@@ -465,7 +497,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_category"];
+        put: operations["update_custom_tool_category"];
         post?: never;
         delete?: never;
         options?: never;
@@ -480,7 +512,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_custom_tools"];
         put?: never;
         post?: never;
         delete?: never;
@@ -496,7 +528,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["events"];
+        get: operations["list_custom_tool_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -512,10 +544,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail"];
-        put: operations["edit"];
+        get: operations["get_custom_tool"];
+        put: operations["update_custom_tool"];
         post?: never;
-        delete: operations["remove"];
+        delete: operations["delete_custom_tool"];
         options?: never;
         head?: never;
         patch?: never;
@@ -528,7 +560,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["diff"];
+        get: operations["get_custom_tool_diff"];
         put?: never;
         post?: never;
         delete?: never;
@@ -545,7 +577,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["set_enabled"];
+        put: operations["set_custom_tool_enabled"];
         post?: never;
         delete?: never;
         options?: never;
@@ -562,7 +594,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["rollback"];
+        post: operations["rollback_custom_tool"];
         delete?: never;
         options?: never;
         head?: never;
@@ -576,7 +608,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["versions"];
+        get: operations["list_custom_tool_versions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -592,7 +624,39 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["dream_cycles"];
+        get: operations["get_dream_cycles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/dream/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_dream_journal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/dream/journal/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_dream_entry"];
         put?: never;
         post?: never;
         delete?: never;
@@ -608,9 +672,41 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["dream_nights"];
+        get: operations["list_dream_nights"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/dream/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_dream_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/dream/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_dream"];
         delete?: never;
         options?: never;
         head?: never;
@@ -624,9 +720,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_agent_integrations"];
         put?: never;
-        post: operations["create"];
+        post: operations["create_agent_integration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -640,7 +736,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_events"];
+        get: operations["list_agent_integration_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -656,8 +752,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_grants"];
-        put: operations["set_grants"];
+        get: operations["get_agent_integration_grants"];
+        put: operations["set_agent_integration_grants"];
         post?: never;
         delete?: never;
         options?: never;
@@ -675,7 +771,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["remove"];
+        delete: operations["remove_agent_integration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -689,7 +785,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["set_attachment"];
+        put: operations["set_agent_integration_attachment"];
         post?: never;
         delete?: never;
         options?: never;
@@ -704,7 +800,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["index_or_search"];
+        get: operations["list_link_targets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -722,7 +818,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resolve"];
+        post: operations["resolve_link_targets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -736,7 +832,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_all_memories"];
+        get: operations["list_memories"];
         put?: never;
         post: operations["create_memory"];
         delete?: never;
@@ -752,7 +848,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_bundles"];
+        get: operations["list_memory_bundles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -768,7 +864,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_memory_history"];
+        get: operations["list_memory_history"];
         put?: never;
         post: operations["rollback_memory"];
         delete?: never;
@@ -800,10 +896,26 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_memory_detail"];
+        get: operations["get_memory"];
         put: operations["update_memory"];
         post?: never;
         delete: operations["delete_memory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ping_agent"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -821,7 +933,7 @@ export interface paths {
          * Change the agent's face. It is saved at once and the agent is not restarted, so a running
          *     turn carries on.
          */
-        put: operations["update_profile"];
+        put: operations["update_agent_profile"];
         post?: never;
         delete?: never;
         options?: never;
@@ -852,7 +964,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_agent_secrets"];
         put?: never;
         post?: never;
         delete?: never;
@@ -868,7 +980,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["events"];
+        get: operations["list_agent_secret_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -885,12 +997,28 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["set"];
+        put: operations["set_agent_secret"];
         post?: never;
-        delete: operations["remove"];
+        delete: operations["delete_agent_secret"];
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_agent_sharing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_agent_sharing"];
         trace?: never;
     };
     "/agents/{agent_id}/tasks": {
@@ -900,7 +1028,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_tasks"];
+        get: operations["list_tasks"];
         put?: never;
         post: operations["create_task"];
         delete?: never;
@@ -932,7 +1060,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_runs"];
+        get: operations["list_task_runs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -948,7 +1076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_run_history"];
+        get: operations["get_task_run_history"];
         put?: never;
         post?: never;
         delete?: never;
@@ -964,7 +1092,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["summary"];
+        get: operations["get_trigger_summary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -980,9 +1108,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_triggers"];
         put?: never;
-        post: operations["create"];
+        post: operations["create_trigger"];
         delete?: never;
         options?: never;
         head?: never;
@@ -996,10 +1124,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["read"];
-        put: operations["update"];
+        get: operations["get_trigger"];
+        put: operations["update_trigger"];
         post?: never;
-        delete: operations["remove"];
+        delete: operations["delete_trigger"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1014,7 +1142,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve"];
+        post: operations["approve_trigger"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1028,7 +1156,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["events"];
+        get: operations["list_trigger_events"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1044,7 +1172,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["runs"];
+        get: operations["list_trigger_runs"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1060,7 +1188,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["run_detail"];
+        get: operations["get_trigger_run"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1078,7 +1206,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["replace_secret"];
+        post: operations["replace_trigger_secret"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1094,7 +1222,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["test"];
+        post: operations["test_trigger"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1108,7 +1236,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["agent_usage"];
+        get: operations["get_agent_usage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1124,7 +1252,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["agent_usage_calls"];
+        get: operations["list_agent_usage_calls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1140,7 +1268,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["agent_usage_conversation"];
+        get: operations["get_agent_conversation_usage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1254,7 +1382,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["query_app"];
+        post: operations["query_app_database"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1380,7 +1508,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["app_frame_ticket"];
+        get: operations["get_app_frame_ticket"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1524,9 +1652,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_connections"];
         put?: never;
-        post: operations["redeem"];
+        post: operations["redeem_connection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1542,7 +1670,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview"];
+        post: operations["preview_connection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1559,7 +1687,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["unlink"];
+        delete: operations["unlink_connection"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1575,7 +1703,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["clear_unverified"];
+        delete: operations["clear_unverified_connection"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1588,8 +1716,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
-        put: operations["put"];
+        get: operations["get_rail"];
+        put: operations["update_rail"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1604,7 +1732,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["catalogue_status"];
+        get: operations["get_catalogue_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1620,7 +1748,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["logo"];
+        get: operations["get_catalogue_logo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1636,7 +1764,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["media_models"];
+        get: operations["list_media_models"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1654,7 +1782,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["refresh_media"];
+        post: operations["refresh_media_models"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1668,7 +1796,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_providers"];
+        get: operations["list_catalogue_providers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1684,7 +1812,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_models"];
+        get: operations["list_catalogue_models"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1700,7 +1828,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_model"];
+        get: operations["get_catalogue_model"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1718,7 +1846,23 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["refresh"];
+        post: operations["refresh_catalogue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/embedding-models/local": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_local_embedding_models"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1766,7 +1910,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["receive"];
+        post: operations["receive_trigger_hook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1780,7 +1924,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream"];
+        get: operations["stream_inbox"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1796,7 +1940,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_kinds"];
+        get: operations["list_integration_kinds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1812,7 +1956,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["kind_icon"];
+        get: operations["get_integration_kind_icon"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1844,7 +1988,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_notifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1860,7 +2004,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["chats"];
+        get: operations["list_unread_chats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1878,7 +2022,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["read_chat"];
+        post: operations["read_chat_notifications"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1892,7 +2036,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["count"];
+        get: operations["count_notifications"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1910,7 +2054,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["read_all"];
+        post: operations["read_all_notifications"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1925,7 +2069,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["set_read"];
+        put: operations["set_notification_read"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1940,7 +2084,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["overview_counts"];
+        get: operations["get_overview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1956,7 +2100,39 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["activity"];
+        get: operations["get_overview_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overview/recent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_overview_recent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/overview/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_overview_waiting"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2004,9 +2180,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_custom_providers"];
         put?: never;
-        post: operations["create"];
+        post: operations["create_custom_provider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2022,7 +2198,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["test"];
+        post: operations["test_custom_provider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2037,9 +2213,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update"];
+        put: operations["update_custom_provider"];
         post?: never;
-        delete: operations["remove"];
+        delete: operations["delete_custom_provider"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2054,7 +2230,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["fetch_models"];
+        post: operations["fetch_custom_provider_models"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2088,9 +2264,9 @@ export interface paths {
          * One entry. Used as the body of both the add and the replace, so a person sends exactly what a
          *     response row holds and the ARN is always in clear (contracts §4, FR-022, FR-026).
          */
-        get: operations["list_entries"];
+        get: operations["list_provider_profiles"];
         put?: never;
-        post: operations["add_entry"];
+        post: operations["add_provider_profile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2105,9 +2281,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_entry"];
+        put: operations["update_provider_profile"];
         post?: never;
-        delete: operations["remove_entry"];
+        delete: operations["delete_provider_profile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2120,7 +2296,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["sso_accounts"];
+        get: operations["list_provider_sso_accounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2136,7 +2312,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["sso_roles"];
+        get: operations["list_provider_sso_roles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2154,7 +2330,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["sso_sign_in"];
+        post: operations["sign_in_provider_sso"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2170,7 +2346,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["sso_sign_out"];
+        post: operations["sign_out_provider_sso"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2200,9 +2376,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["list_shares"];
         put?: never;
-        post: operations["create"];
+        post: operations["create_share"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2216,7 +2392,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["search_people"];
+        get: operations["search_share_people"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2232,10 +2408,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["read"];
+        get: operations["get_share"];
         put?: never;
         post?: never;
-        delete: operations["revoke"];
+        delete: operations["revoke_share"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2248,7 +2424,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status"];
+        get: operations["get_status"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2264,7 +2440,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["kinds"];
+        get: operations["list_trigger_kinds"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2284,7 +2460,7 @@ export interface paths {
          * A page frame: public, because the ticket is the
          *     proof. The document is built here with the kit inlined and served with its own policy.
          */
-        get: operations["ui_frame"];
+        get: operations["get_ui_frame"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2305,7 +2481,7 @@ export interface paths {
          *     frame's origin is opaque, so the file is offered to any origin; it is one file of one saved
          *     version, reached only through its ticket.
          */
-        get: operations["ui_frame_asset"];
+        get: operations["get_ui_frame_asset"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2321,7 +2497,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["capabilities"];
+        get: operations["get_capabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2337,7 +2513,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["setup_state"];
+        get: operations["get_setup_state"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2353,7 +2529,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["timezone"];
+        get: operations["get_timezone"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2366,6 +2542,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        APIResponse_Accepted: {
+            /** @description A webhook event the trigger took. */
+            data?: {
+                /** Format: int64 */
+                event_id: number;
+                /** @description `accepted`, `ignored`, `dropped`, `refused` or `duplicate`. */
+                outcome: components["schemas"]["AdmitOutcome"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_AccountList: {
             /** @description The account list, with the free-text fallback only when the portal listed nothing. */
             data?: {
@@ -2723,10 +2911,19 @@ export interface components {
             status: number;
         };
         APIResponse_Capabilities: {
-            /** @description What this host offers beyond the usual. */
+            /** @description What this host offers beyond the usual, and what its build was compiled with. */
             data?: {
                 /** @description Agent apps: the desktop app and its web access only. */
                 apps: boolean;
+                /**
+                 * @description The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
+                 *     (`channel/discord`, `addon/docker`, `role/worker`).
+                 */
+                features: string[];
+                /** @description `full` (every optional flag), `default` (the shipped default build) or `custom`. */
+                flavour: components["schemas"]["Flavour"];
+                /** @description The server's version. */
+                version: string;
             };
             message?: string | null;
             /** Format: int32 */
@@ -2758,6 +2955,33 @@ export interface components {
                 attachments: components["schemas"]["VizierAttachment"][];
                 content: string;
                 stats?: components["schemas"]["VizierResponseStats"] | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CheckOutcome: {
+            /** @description What a check produced: the script's last expression, or why it failed. */
+            data?: {
+                /** @description The tools the script called, by name, for the test result. */
+                calls?: string[];
+                error?: string | null;
+                /**
+                 * @description The check never ran because the agent could not be reached, which is no failure of the
+                 *     script's.
+                 */
+                unavailable?: boolean;
+                value?: unknown;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_ClearResult: {
+            data?: {
+                /** Format: int64 */
+                bytes: number;
+                removed: number;
             };
             message?: string | null;
             /** Format: int32 */
@@ -2862,6 +3086,11 @@ export interface components {
         APIResponse_CoreUpdateResponse: {
             data?: {
                 message: string;
+                /**
+                 * Format: int64
+                 * @description The revision just saved; null only when it could not be read back.
+                 */
+                seq?: number | null;
             };
             message?: string | null;
             /** Format: int32 */
@@ -2915,6 +3144,16 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_CreatedTrigger: {
+            /** @description What creating a trigger, or replacing its secret, returns: the secret, this once. */
+            data?: {
+                secret?: string | null;
+                trigger: components["schemas"]["TriggerResponse"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_CustomProviderResponse: {
             /** @description A custom provider without its secrets. */
             data?: {
@@ -2961,6 +3200,26 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_DreamJournalEntry: {
+            data?: {
+                agent_id: components["schemas"]["String"];
+                content: string;
+                dream_cycle_id: string;
+                /** Format: int64 */
+                duration_ms?: number | null;
+                id: string;
+                model_used?: string | null;
+                provider_used?: string | null;
+                session_context?: string | null;
+                source_sessions: string[];
+                stage: components["schemas"]["DreamStage"];
+                /** Format: date-time */
+                timestamp: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_DreamNights: {
             data?: {
                 /** @description One per night, oldest first. */
@@ -2971,6 +3230,21 @@ export interface components {
                  *     outside every cycle's journal window.
                  */
                 unattributed: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_DreamStatusResponse: {
+            data?: {
+                completed_sessions?: number | null;
+                dream_model?: string | null;
+                dream_provider?: string | null;
+                /** Format: date-time */
+                last_dream?: string | null;
+                next_dream?: string | null;
+                status: string;
+                total_sessions?: number | null;
             };
             message?: string | null;
             /** Format: int32 */
@@ -3255,6 +3529,14 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_PingResponse: {
+            data?: {
+                alive: boolean;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_ProfileSaved: {
             /** @description What `PUT /agents/{id}/profile` saved. */
             data?: {
@@ -3368,6 +3650,17 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_RunDetail: {
+            /** @description A run, its events and its conversation. */
+            data?: {
+                events: components["schemas"]["TriggerEvent"][];
+                history: components["schemas"]["SessionHistory"][];
+                run: components["schemas"]["TriggerRun"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_SecretDeleted: {
             data?: {
                 deleted: boolean;
@@ -3447,6 +3740,17 @@ export interface components {
                 /** @description The stored document, as stored. */
                 snapshot: Record<string, never>;
                 title: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_SharingResponse: {
+            data?: {
+                /** @description The ids of everyone the agent is shared with. */
+                shared_to: string[];
+                /** @description Each sharee with what they may do. */
+                shares: components["schemas"]["ShareView"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -3564,6 +3868,40 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_TriggerResponse: {
+            /** @description A trigger as people read it: secrets masked, with what the page needs to warn. */
+            data?: components["schemas"]["Trigger"] & {
+                /** @description The address a webhook receives requests at, relative to the server. */
+                address_path?: string | null;
+                latest_run?: components["schemas"]["TriggerRun"] | null;
+                monitor?: components["schemas"]["MonitorHealth"] | null;
+                /**
+                 * @description Whether it waits for a person: for approval, because something it needs is gone, or
+                 *     because its checks stopped.
+                 */
+                needs_person: boolean;
+                /**
+                 * Format: int32
+                 * @description Runs started in the last hour, which the hourly limit bounds.
+                 */
+                runs_last_hour: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_TriggerSummary: {
+            /** @description An agent's triggers in numbers, for the page's heading and its sidebar badge. */
+            data?: {
+                /** @description Those taking events now. */
+                active: number;
+                needs_person: number;
+                total: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_UiFrameTicket: {
             /** @description Where a frame of one version is loaded from, and until when (epoch ms). */
             data?: {
@@ -3652,6 +3990,39 @@ export interface components {
         };
         APIResponse_Value: {
             data?: unknown;
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_AgentHealthStatus: {
+            data?: {
+                agent_id: components["schemas"]["String"];
+                /** @description `state == Running`, kept for clients that only read this. */
+                alive: boolean;
+                /** @description The agent's chat platform readers, while it is running (#50). */
+                channels?: components["schemas"]["ChannelHealth"][];
+                /**
+                 * Format: int32
+                 * @description Failed starts since it last ran for a while.
+                 */
+                failures?: number;
+                /** @description Why the agent last failed to start or stopped running, while it is `Failed`. */
+                last_error?: string | null;
+                /** @description A turn is running now. Filled by the HTTP handler from the session state, not the supervisor. */
+                live?: boolean;
+                model?: components["schemas"]["AgentModelInfo"] | null;
+                /** Format: date-time */
+                next_retry_at?: string | null;
+                /**
+                 * @description Why the agent's provider is refusing while the agent itself is available: the AWS SSO
+                 *     session ended, and signing in again clears it. Never a token, never a
+                 *     key or a model — only the session's own wording.
+                 */
+                session_failure?: string | null;
+                state?: components["schemas"]["AgentRunState"];
+                /** @description Configuration that works but probably isn't what was meant. */
+                warnings?: string[];
+            }[];
             message?: string | null;
             /** Format: int32 */
             status: number;
@@ -3826,6 +4197,26 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_Vec_DreamJournalEntry: {
+            data?: {
+                agent_id: components["schemas"]["String"];
+                content: string;
+                dream_cycle_id: string;
+                /** Format: int64 */
+                duration_ms?: number | null;
+                id: string;
+                model_used?: string | null;
+                provider_used?: string | null;
+                session_context?: string | null;
+                source_sessions: string[];
+                stage: components["schemas"]["DreamStage"];
+                /** Format: date-time */
+                timestamp: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Vec_DriverOption: {
             data?: {
                 agent_id: string;
@@ -3833,6 +4224,16 @@ export interface components {
                 current: boolean;
                 name: string;
                 report: components["schemas"]["Report"];
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_KindResponse: {
+            data?: {
+                id: string;
+                listing: components["schemas"]["KindListing"];
+                public: boolean;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -3850,6 +4251,16 @@ export interface components {
                 required_permission?: string | null;
                 /** @description What to tell a person before they add it. */
                 warning?: string | null;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_LocalEmbeddingModel: {
+            data?: {
+                name: string;
+                tier: string;
+                variant: string;
             }[];
             message?: string | null;
             /** Format: int32 */
@@ -4084,6 +4495,18 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_Vec_RecentConversation: {
+            data?: (components["schemas"]["ConversationItem"] & {
+                agent_id: string;
+                /** @description Where it opens in the WebUI. */
+                href: string;
+                /** @description A turn is running in this conversation now. */
+                working: boolean;
+            })[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Vec_ScheduleSummary: {
             data?: {
                 /** @description Five-field cron, in local time. */
@@ -4216,6 +4639,99 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_Vec_TriggerEvent: {
+            data?: {
+                agent_id: components["schemas"]["String"];
+                /** Format: int32 */
+                attempts: number;
+                /**
+                 * Format: int64
+                 * @description Events folded into this record (a collapsed drop record counts more than one).
+                 */
+                count: number;
+                /** Format: int64 */
+                id: number;
+                /**
+                 * @description Redacted and capped; `None` on a collapsed drop record and after
+                 *     [`PAYLOAD_RETENTION_DAYS`].
+                 */
+                payload?: Record<string, never> | null;
+                /** @description The filter, the triage verdict's reason, or why it was dropped. */
+                reason?: string | null;
+                /** Format: date-time */
+                received_at: string;
+                /** Format: int64 */
+                run_id?: number | null;
+                status: components["schemas"]["EventStatus"];
+                trigger_id: string;
+                /** @description Triage failed and the event was counted as important. */
+                untriaged: boolean;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_TriggerResponse: {
+            data?: (components["schemas"]["Trigger"] & {
+                /** @description The address a webhook receives requests at, relative to the server. */
+                address_path?: string | null;
+                latest_run?: components["schemas"]["TriggerRun"] | null;
+                monitor?: components["schemas"]["MonitorHealth"] | null;
+                /**
+                 * @description Whether it waits for a person: for approval, because something it needs is gone, or
+                 *     because its checks stopped.
+                 */
+                needs_person: boolean;
+                /**
+                 * Format: int32
+                 * @description Runs started in the last hour, which the hourly limit bounds.
+                 */
+                runs_last_hour: number;
+            })[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_TriggerRun: {
+            data?: {
+                agent_id: components["schemas"]["String"];
+                /** Format: date-time */
+                delivered_at?: string | null;
+                /** Format: date-time */
+                finished_at?: string | null;
+                /** Format: int64 */
+                id: number;
+                /** @description Set when the run ended with "nothing to report". */
+                quiet_note?: string | null;
+                session_key: string;
+                /** Format: date-time */
+                started_at: string;
+                state: components["schemas"]["TriggerRunState"];
+                trigger_id: string;
+                /** @description The trigger's slug when the run started; the conversation is addressed by it. */
+                trigger_slug: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_WaitingItem: {
+            data?: {
+                agent_id: string;
+                /** Format: date-time */
+                at: string;
+                /** @description How many questions, why the secret is needed, or the agent's last error. */
+                detail?: string | null;
+                /** @description Where it is answered or fixed in the WebUI. */
+                href: string;
+                kind: components["schemas"]["WaitingKind"];
+                /** @description The first question, the secret's name, or "{Agent} stopped". */
+                title: string;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Zone: {
             /** @description The instance's timezone, as reported to clients and the startup log. */
             data?: {
@@ -4231,6 +4747,7 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        /** @description A webhook event the trigger took. */
         Accepted: {
             /** Format: int64 */
             event_id: number;
@@ -4495,6 +5012,7 @@ export interface components {
          *     than a tagged wrapper the agent would have to learn.
          */
         AnswerValue: string | string[] | boolean;
+        /** @description One API key as its owner sees it: never the key itself. */
         ApiKeyResponse: {
             /** @description What the key may do; absent for a key that carries its owner's permissions. */
             capabilities?: string[] | null;
@@ -4877,10 +5395,19 @@ export interface components {
             units?: components["schemas"]["Units"] | null;
             variant?: string | null;
         };
-        /** @description What this host offers beyond the usual. */
+        /** @description What this host offers beyond the usual, and what its build was compiled with. */
         Capabilities: {
             /** @description Agent apps: the desktop app and its web access only. */
             apps: boolean;
+            /**
+             * @description The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
+             *     (`channel/discord`, `addon/docker`, `role/worker`).
+             */
+            features: string[];
+            /** @description `full` (every optional flag), `default` (the shipped default build) or `custom`. */
+            flavour: components["schemas"]["Flavour"];
+            /** @description The server's version. */
+            version: string;
         };
         CatalogueStatus: {
             /** Format: date-time */
@@ -4949,6 +5476,18 @@ export interface components {
             /** Format: int64 */
             unread: number;
         };
+        /** @description What a check produced: the script's last expression, or why it failed. */
+        CheckOutcome: {
+            /** @description The tools the script called, by name, for the test result. */
+            calls?: string[];
+            error?: string | null;
+            /**
+             * @description The check never ran because the agent could not be reached, which is no failure of the
+             *     script's.
+             */
+            unavailable?: boolean;
+            value?: unknown;
+        };
         /**
          * @description One choice a `choice` or `multi_choice` question offers.
          *
@@ -4962,6 +5501,11 @@ export interface components {
             label: string;
             /** @description What the agent receives when this option is chosen. Never travels inside a control id. */
             value: string;
+        };
+        ClearResult: {
+            /** Format: int64 */
+            bytes: number;
+            removed: number;
         };
         /** @description How a client tool call ended, or `Pending` while it is in flight. */
         ClientCallOutcome: {
@@ -5176,6 +5720,11 @@ export interface components {
         };
         CoreUpdateResponse: {
             message: string;
+            /**
+             * Format: int64
+             * @description The revision just saved; null only when it could not be read back.
+             */
+            seq?: number | null;
         };
         /** @description USD per 1M tokens. */
         Cost: {
@@ -5558,6 +6107,21 @@ export interface components {
              */
             next?: string | null;
         };
+        DreamJournalEntry: {
+            agent_id: components["schemas"]["String"];
+            content: string;
+            dream_cycle_id: string;
+            /** Format: int64 */
+            duration_ms?: number | null;
+            id: string;
+            model_used?: string | null;
+            provider_used?: string | null;
+            session_context?: string | null;
+            source_sessions: string[];
+            stage: components["schemas"]["DreamStage"];
+            /** Format: date-time */
+            timestamp: string;
+        };
         DreamNight: {
             core: boolean;
             /** Format: int32 */
@@ -5582,6 +6146,18 @@ export interface components {
              *     outside every cycle's journal window.
              */
             unattributed: number;
+        };
+        /** @enum {string} */
+        DreamStage: "extraction" | "consolidation";
+        DreamStatusResponse: {
+            completed_sessions?: number | null;
+            dream_model?: string | null;
+            dream_provider?: string | null;
+            /** Format: date-time */
+            last_dream?: string | null;
+            next_dream?: string | null;
+            status: string;
+            total_sessions?: number | null;
         };
         /** @description An agent the owner may make the driver, held against what the app needs. */
         DriverOption: {
@@ -5673,6 +6249,11 @@ export interface components {
          * @enum {string}
          */
         FixKind: "integrations" | "secrets" | "model";
+        /**
+         * @description Which kind of build this is.
+         * @enum {string}
+         */
+        Flavour: "full" | "default" | "custom";
         /** @description Who drove an app that has no driver now. */
         FormerDriver: {
             /** @description The agent was deleted; otherwise the owner may no longer use it. */
@@ -5971,6 +6552,12 @@ export interface components {
         LiveVoiceInput: {
             enabled: boolean;
             settings?: Record<string, never>;
+        };
+        /** @description One local embedding model. `variant` is what an agent's config names; today it is the name. */
+        LocalEmbeddingModel: {
+            name: string;
+            tier: string;
+            variant: string;
         };
         LocalShellConfig: {
             env?: {
@@ -6322,6 +6909,9 @@ export interface components {
             user_id: string;
             username: string;
         };
+        PingResponse: {
+            alive: boolean;
+        };
         PlatformMessageId: {
             /** Format: int64 */
             discord: number;
@@ -6331,6 +6921,11 @@ export interface components {
         } | {
             whatsapp: string;
         };
+        /**
+         * @description A named set of grants. Shares store grants; the preset is read back from them.
+         * @enum {string}
+         */
+        Preset: "chat" | "collaborator" | "full";
         PriceAlternative: {
             /** Format: double */
             cost_usd: number;
@@ -6647,6 +7242,14 @@ export interface components {
             /** Format: float */
             score: number;
             title?: string | null;
+        };
+        /** @description One conversation on Home's Recent list: the agent's conversation item, with the agent. */
+        RecentConversation: components["schemas"]["ConversationItem"] & {
+            agent_id: string;
+            /** @description Where it opens in the WebUI. */
+            href: string;
+            /** @description A turn is running in this conversation now. */
+            working: boolean;
         };
         RefreshStatus: {
             enabled: boolean;
@@ -7045,6 +7648,7 @@ export interface components {
         SetCustomToolEnabledRequest: {
             enabled: boolean;
         };
+        /** @description A grants request: each family given is turned on or off; one left out stays as it is. */
         SetGrants: {
             addon?: boolean | null;
             channel?: boolean | null;
@@ -7053,6 +7657,11 @@ export interface components {
         SetSecretRequest: {
             /** @description The value to store. Never returned by any route. */
             value: string;
+        };
+        /** @description One share to create or change. */
+        SetShare: {
+            preset: components["schemas"]["Preset"];
+            user_id: string;
         };
         /**
          * @description Where an agent's setup currently is.
@@ -7113,6 +7722,12 @@ export interface components {
             /** @description The stored document, as stored. */
             snapshot: Record<string, never>;
             title: string;
+        };
+        SharingResponse: {
+            /** @description The ids of everyone the agent is shared with. */
+            shared_to: string[];
+            /** @description Each sharee with what they may do. */
+            shares: components["schemas"]["ShareView"][];
         };
         ShellConfig: (components["schemas"]["DockerShellConfig"] & {
             /** @enum {string} */
@@ -7702,6 +8317,15 @@ export interface components {
             seed?: string | null;
             style?: components["schemas"]["ProfileStyle"] | null;
         };
+        /** @description Applied in order: `add`, then `set`, then `remove`. */
+        UpdateSharingRequest: {
+            /** @description User ids to share with at the Chat level. Someone already shared with keeps their level. */
+            add?: string[];
+            /** @description User ids to stop sharing with. */
+            remove?: string[];
+            /** @description Shares to create or change, each at a preset. */
+            set?: components["schemas"]["SetShare"][];
+        };
         UploadRequest: {
             /** @description Base64-encoded file content */
             file: string;
@@ -8111,6 +8735,21 @@ export interface components {
             total_tokens: number;
         };
         VizierSession: Record<string, never>[];
+        /** @description One thing that needs the person. */
+        WaitingItem: {
+            agent_id: string;
+            /** Format: date-time */
+            at: string;
+            /** @description How many questions, why the secret is needed, or the agent's last error. */
+            detail?: string | null;
+            /** @description Where it is answered or fixed in the WebUI. */
+            href: string;
+            kind: components["schemas"]["WaitingKind"];
+            /** @description The first question, the secret's name, or "{Agent} stopped". */
+            title: string;
+        };
+        /** @enum {string} */
+        WaitingKind: "question" | "secret" | "failed";
         /** @description The instance's timezone, as reported to clients and the startup log. */
         Zone: {
             /** @description IANA name, such as `Asia/Jakarta`. `None` only when the host's zone cannot be named. */
@@ -8130,7 +8769,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list: {
+    list_agent_changes: {
         parameters: {
             query?: {
                 /** @description Only changes to this agent */
@@ -8239,7 +8878,27 @@ export interface operations {
             };
         };
     };
-    agent_detail: {
+    check_agents_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Health status of all agents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_AgentHealthStatus"];
+                };
+            };
+        };
+    };
+    get_agent: {
         parameters: {
             query?: never;
             header?: never;
@@ -8348,7 +9007,7 @@ export interface operations {
             };
         };
     };
-    list_artifacts: {
+    list_agent_artifacts: {
         parameters: {
             query?: never;
             header?: never;
@@ -8404,7 +9063,7 @@ export interface operations {
             };
         };
     };
-    activity: {
+    list_agent_artifact_activity: {
         parameters: {
             query?: never;
             header?: never;
@@ -8456,7 +9115,7 @@ export interface operations {
             };
         };
     };
-    artifact_detail: {
+    get_agent_artifact: {
         parameters: {
             query?: never;
             header?: never;
@@ -8499,7 +9158,7 @@ export interface operations {
             };
         };
     };
-    delete_artifact: {
+    delete_agent_artifact: {
         parameters: {
             query?: never;
             header?: never;
@@ -8542,7 +9201,7 @@ export interface operations {
             };
         };
     };
-    artifact_content: {
+    get_agent_artifact_content: {
         parameters: {
             query?: never;
             header?: never;
@@ -8561,14 +9220,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/octet-stream": number[];
+                };
             };
             /** @description A byte range of the current content */
             206: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/octet-stream": number[];
+                };
             };
             /** @description No artifact view permission */
             403: {
@@ -8590,7 +9253,7 @@ export interface operations {
             };
         };
     };
-    agent_btw: {
+    send_agent_btw: {
         parameters: {
             query?: never;
             header?: never;
@@ -8765,7 +9428,7 @@ export interface operations {
             };
         };
     };
-    chat: {
+    stream_topic_chat: {
         parameters: {
             query?: never;
             header?: never;
@@ -8871,6 +9534,51 @@ export interface operations {
             };
         };
     };
+    get_topic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Channel ID */
+                channel_id: string;
+                /** @description Topic ID */
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Topic detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_TopicEntry"];
+                };
+            };
+            /** @description Agent or topic not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Internal server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
     list_topic_files: {
         parameters: {
             query?: never;
@@ -8909,6 +9617,60 @@ export interface operations {
             };
             /** @description Agent not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    clear_topic_files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Channel ID */
+                channel_id: string;
+                /** @description Topic ID */
+                topic_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many session files were removed and their stored bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_ClearResult"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description A turn is running or queued in this conversation */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9088,7 +9850,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/plain": string;
+                };
             };
             /** @description Page or version not found */
             404: {
@@ -9101,7 +9865,7 @@ export interface operations {
             };
         };
     };
-    get_ui_frame_ticket: {
+    get_ui_page_frame_ticket: {
         parameters: {
             query?: never;
             header?: never;
@@ -9141,7 +9905,7 @@ export interface operations {
             };
         };
     };
-    get_topic_prompts: {
+    list_topic_prompts: {
         parameters: {
             query?: never;
             header?: never;
@@ -9251,7 +10015,7 @@ export interface operations {
             };
         };
     };
-    subagent_history: {
+    get_subagent_history: {
         parameters: {
             query?: never;
             header?: never;
@@ -9332,7 +10096,7 @@ export interface operations {
             };
         };
     };
-    agent_chat: {
+    send_agent_chat: {
         parameters: {
             query?: never;
             header?: never;
@@ -9380,7 +10144,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_agent_conversations: {
         parameters: {
             query?: never;
             header?: never;
@@ -9433,7 +10197,7 @@ export interface operations {
             };
         };
     };
-    get_core: {
+    get_agent_core: {
         parameters: {
             query?: never;
             header?: never;
@@ -9465,7 +10229,7 @@ export interface operations {
             };
         };
     };
-    update_core: {
+    update_agent_core: {
         parameters: {
             query?: never;
             header?: never;
@@ -9519,7 +10283,7 @@ export interface operations {
             };
         };
     };
-    get_core_history: {
+    list_agent_core_history: {
         parameters: {
             query?: never;
             header?: never;
@@ -9556,7 +10320,7 @@ export interface operations {
             };
         };
     };
-    rollback_core: {
+    rollback_agent_core: {
         parameters: {
             query?: never;
             header?: never;
@@ -9592,7 +10356,7 @@ export interface operations {
             };
         };
     };
-    update_category: {
+    update_custom_tool_category: {
         parameters: {
             query?: never;
             header?: never;
@@ -9642,7 +10406,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_custom_tools: {
         parameters: {
             query?: never;
             header?: never;
@@ -9672,7 +10436,7 @@ export interface operations {
             };
         };
     };
-    events: {
+    list_custom_tool_events: {
         parameters: {
             query?: never;
             header?: never;
@@ -9706,7 +10470,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    get_custom_tool: {
         parameters: {
             query?: never;
             header?: never;
@@ -9740,7 +10504,7 @@ export interface operations {
             };
         };
     };
-    edit: {
+    update_custom_tool: {
         parameters: {
             query?: never;
             header?: never;
@@ -9797,7 +10561,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    delete_custom_tool: {
         parameters: {
             query?: never;
             header?: never;
@@ -9834,7 +10598,7 @@ export interface operations {
             };
         };
     };
-    diff: {
+    get_custom_tool_diff: {
         parameters: {
             query?: never;
             header?: never;
@@ -9869,7 +10633,7 @@ export interface operations {
             };
         };
     };
-    set_enabled: {
+    set_custom_tool_enabled: {
         parameters: {
             query?: never;
             header?: never;
@@ -9912,7 +10676,7 @@ export interface operations {
             };
         };
     };
-    rollback: {
+    rollback_custom_tool: {
         parameters: {
             query?: never;
             header?: never;
@@ -9969,7 +10733,7 @@ export interface operations {
             };
         };
     };
-    versions: {
+    list_custom_tool_versions: {
         parameters: {
             query?: never;
             header?: never;
@@ -10005,7 +10769,7 @@ export interface operations {
             };
         };
     };
-    dream_cycles: {
+    get_dream_cycles: {
         parameters: {
             query?: never;
             header?: never;
@@ -10050,7 +10814,96 @@ export interface operations {
             };
         };
     };
-    dream_nights: {
+    list_dream_journal: {
+        parameters: {
+            query?: {
+                /** @description Max entries */
+                limit?: number;
+                /** @description Offset */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dream journal entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_DreamJournalEntry"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    get_dream_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Entry ID */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dream journal entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_DreamJournalEntry"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    list_dream_nights: {
         parameters: {
             query?: never;
             header?: never;
@@ -10098,7 +10951,89 @@ export interface operations {
             };
         };
     };
-    list: {
+    get_dream_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dream status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_DreamStatusResponse"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    start_dream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dream cycle started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    list_agent_integrations: {
         parameters: {
             query?: never;
             header?: never;
@@ -10139,7 +11074,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_agent_integration: {
         parameters: {
             query?: never;
             header?: never;
@@ -10187,7 +11122,7 @@ export interface operations {
             };
         };
     };
-    list_events: {
+    list_agent_integration_events: {
         parameters: {
             query?: never;
             header?: never;
@@ -10221,7 +11156,7 @@ export interface operations {
             };
         };
     };
-    get_grants: {
+    get_agent_integration_grants: {
         parameters: {
             query?: never;
             header?: never;
@@ -10251,7 +11186,7 @@ export interface operations {
             };
         };
     };
-    set_grants: {
+    set_agent_integration_grants: {
         parameters: {
             query?: never;
             header?: never;
@@ -10292,7 +11227,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    remove_agent_integration: {
         parameters: {
             query?: never;
             header?: never;
@@ -10331,7 +11266,7 @@ export interface operations {
             };
         };
     };
-    set_attachment: {
+    set_agent_integration_attachment: {
         parameters: {
             query?: never;
             header?: never;
@@ -10374,7 +11309,7 @@ export interface operations {
             };
         };
     };
-    index_or_search: {
+    list_link_targets: {
         parameters: {
             query?: never;
             header?: never;
@@ -10429,7 +11364,7 @@ export interface operations {
             };
         };
     };
-    resolve: {
+    resolve_link_targets: {
         parameters: {
             query?: never;
             header?: never;
@@ -10483,7 +11418,7 @@ export interface operations {
             };
         };
     };
-    get_all_memories: {
+    list_memories: {
         parameters: {
             query?: {
                 /** @description Narrow to one bundle; omitted lists across all bundles */
@@ -10572,7 +11507,7 @@ export interface operations {
             };
         };
     };
-    list_bundles: {
+    list_memory_bundles: {
         parameters: {
             query?: never;
             header?: never;
@@ -10605,7 +11540,7 @@ export interface operations {
             };
         };
     };
-    get_memory_history: {
+    list_memory_history: {
         parameters: {
             query?: never;
             header?: never;
@@ -10740,7 +11675,7 @@ export interface operations {
             };
         };
     };
-    get_memory_detail: {
+    get_memory: {
         parameters: {
             query?: never;
             header?: never;
@@ -10855,7 +11790,39 @@ export interface operations {
             };
         };
     };
-    update_profile: {
+    ping_agent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agent ping result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_PingResponse"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    update_agent_profile: {
         parameters: {
             query?: never;
             header?: never;
@@ -10959,7 +11926,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_agent_secrets: {
         parameters: {
             query?: never;
             header?: never;
@@ -11006,7 +11973,7 @@ export interface operations {
             };
         };
     };
-    events: {
+    list_agent_secret_events: {
         parameters: {
             query?: {
                 /** @description How many changes, newest first. Default 20, max 100 */
@@ -11046,7 +12013,7 @@ export interface operations {
             };
         };
     };
-    set: {
+    set_agent_secret: {
         parameters: {
             query?: never;
             header?: never;
@@ -11105,7 +12072,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    delete_agent_secret: {
         parameters: {
             query?: never;
             header?: never;
@@ -11144,7 +12111,93 @@ export interface operations {
             };
         };
     };
-    get_tasks: {
+    get_agent_sharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agent sharing list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SharingResponse"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    update_agent_sharing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSharingRequest"];
+            };
+        };
+        responses: {
+            /** @description Agent sharing updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_SharingResponse"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    list_tasks: {
         parameters: {
             query?: never;
             header?: never;
@@ -11395,7 +12448,7 @@ export interface operations {
             };
         };
     };
-    list_runs: {
+    list_task_runs: {
         parameters: {
             query?: never;
             header?: never;
@@ -11451,7 +12504,7 @@ export interface operations {
             };
         };
     };
-    get_run_history: {
+    get_task_run_history: {
         parameters: {
             query?: never;
             header?: never;
@@ -11509,7 +12562,7 @@ export interface operations {
             };
         };
     };
-    summary: {
+    get_trigger_summary: {
         parameters: {
             query?: never;
             header?: never;
@@ -11525,7 +12578,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriggerSummary"];
+                    "application/json": components["schemas"]["APIResponse_TriggerSummary"];
                 };
             };
             403: {
@@ -11542,7 +12595,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_triggers: {
         parameters: {
             query?: never;
             header?: never;
@@ -11558,7 +12611,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriggerResponse"][];
+                    "application/json": components["schemas"]["APIResponse_Vec_TriggerResponse"];
                 };
             };
             403: {
@@ -11575,7 +12628,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_trigger: {
         parameters: {
             query?: never;
             header?: never;
@@ -11596,7 +12649,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedTrigger"];
+                    "application/json": components["schemas"]["APIResponse_CreatedTrigger"];
                 };
             };
             400: {
@@ -11619,7 +12672,7 @@ export interface operations {
             };
         };
     };
-    read: {
+    get_trigger: {
         parameters: {
             query?: never;
             header?: never;
@@ -11636,7 +12689,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriggerResponse"];
+                    "application/json": components["schemas"]["APIResponse_TriggerResponse"];
                 };
             };
             403: {
@@ -11653,7 +12706,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_trigger: {
         parameters: {
             query?: never;
             header?: never;
@@ -11674,7 +12727,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriggerResponse"];
+                    "application/json": components["schemas"]["APIResponse_TriggerResponse"];
                 };
             };
             400: {
@@ -11697,7 +12750,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    delete_trigger: {
         parameters: {
             query?: never;
             header?: never;
@@ -11729,7 +12782,7 @@ export interface operations {
             };
         };
     };
-    approve: {
+    approve_trigger: {
         parameters: {
             query?: never;
             header?: never;
@@ -11751,7 +12804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedTrigger"];
+                    "application/json": components["schemas"]["APIResponse_CreatedTrigger"];
                 };
             };
             400: {
@@ -11774,7 +12827,7 @@ export interface operations {
             };
         };
     };
-    events: {
+    list_trigger_events: {
         parameters: {
             query?: never;
             header?: never;
@@ -11796,7 +12849,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriggerEvent"][];
+                    "application/json": components["schemas"]["APIResponse_Vec_TriggerEvent"];
                 };
             };
             403: {
@@ -11813,7 +12866,7 @@ export interface operations {
             };
         };
     };
-    runs: {
+    list_trigger_runs: {
         parameters: {
             query?: never;
             header?: never;
@@ -11835,7 +12888,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TriggerRun"][];
+                    "application/json": components["schemas"]["APIResponse_Vec_TriggerRun"];
                 };
             };
             403: {
@@ -11852,7 +12905,7 @@ export interface operations {
             };
         };
     };
-    run_detail: {
+    get_trigger_run: {
         parameters: {
             query?: never;
             header?: never;
@@ -11870,7 +12923,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunDetail"];
+                    "application/json": components["schemas"]["APIResponse_RunDetail"];
                 };
             };
             403: {
@@ -11887,7 +12940,7 @@ export interface operations {
             };
         };
     };
-    replace_secret: {
+    replace_trigger_secret: {
         parameters: {
             query?: never;
             header?: never;
@@ -11905,7 +12958,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CreatedTrigger"];
+                    "application/json": components["schemas"]["APIResponse_CreatedTrigger"];
                 };
             };
             403: {
@@ -11922,7 +12975,7 @@ export interface operations {
             };
         };
     };
-    test: {
+    test_trigger: {
         parameters: {
             query?: never;
             header?: never;
@@ -11939,7 +12992,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CheckOutcome"];
+                };
             };
             400: {
                 headers: {
@@ -11961,7 +13016,7 @@ export interface operations {
             };
         };
     };
-    agent_usage: {
+    get_agent_usage: {
         parameters: {
             query?: never;
             header?: never;
@@ -12022,7 +13077,7 @@ export interface operations {
             };
         };
     };
-    agent_usage_calls: {
+    list_agent_usage_calls: {
         parameters: {
             query?: never;
             header?: never;
@@ -12074,7 +13129,7 @@ export interface operations {
             };
         };
     };
-    agent_usage_conversation: {
+    get_agent_conversation_usage: {
         parameters: {
             query?: never;
             header?: never;
@@ -12405,7 +13460,7 @@ export interface operations {
             };
         };
     };
-    query_app: {
+    query_app_database: {
         parameters: {
             query?: never;
             header?: never;
@@ -12666,7 +13721,7 @@ export interface operations {
             };
         };
     };
-    app_frame_ticket: {
+    get_app_frame_ticket: {
         parameters: {
             query?: {
                 /** @description The running version by default */
@@ -12998,7 +14053,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_connections: {
         parameters: {
             query?: never;
             header?: never;
@@ -13018,7 +14073,7 @@ export interface operations {
             };
         };
     };
-    redeem: {
+    redeem_connection: {
         parameters: {
             query?: never;
             header?: never;
@@ -13063,7 +14118,7 @@ export interface operations {
             };
         };
     };
-    preview: {
+    preview_connection: {
         parameters: {
             query?: never;
             header?: never;
@@ -13108,7 +14163,7 @@ export interface operations {
             };
         };
     };
-    unlink: {
+    unlink_connection: {
         parameters: {
             query?: never;
             header?: never;
@@ -13136,7 +14191,7 @@ export interface operations {
             };
         };
     };
-    clear_unverified: {
+    clear_unverified_connection: {
         parameters: {
             query?: never;
             header?: never;
@@ -13157,7 +14212,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    get_rail: {
         parameters: {
             query?: never;
             header?: never;
@@ -13177,7 +14232,7 @@ export interface operations {
             };
         };
     };
-    put: {
+    update_rail: {
         parameters: {
             query?: never;
             header?: never;
@@ -13208,7 +14263,7 @@ export interface operations {
             };
         };
     };
-    catalogue_status: {
+    get_catalogue_status: {
         parameters: {
             query?: never;
             header?: never;
@@ -13228,7 +14283,7 @@ export interface operations {
             };
         };
     };
-    logo: {
+    get_catalogue_logo: {
         parameters: {
             query?: never;
             header?: never;
@@ -13258,7 +14313,7 @@ export interface operations {
             };
         };
     };
-    media_models: {
+    list_media_models: {
         parameters: {
             query?: never;
             header?: never;
@@ -13290,7 +14345,7 @@ export interface operations {
             };
         };
     };
-    refresh_media: {
+    refresh_media_models: {
         parameters: {
             query?: never;
             header?: never;
@@ -13340,7 +14395,7 @@ export interface operations {
             };
         };
     };
-    list_providers: {
+    list_catalogue_providers: {
         parameters: {
             query?: never;
             header?: never;
@@ -13365,7 +14420,7 @@ export interface operations {
             };
         };
     };
-    list_models: {
+    list_catalogue_models: {
         parameters: {
             query?: never;
             header?: never;
@@ -13414,7 +14469,7 @@ export interface operations {
             };
         };
     };
-    get_model: {
+    get_catalogue_model: {
         parameters: {
             query?: never;
             header?: never;
@@ -13448,7 +14503,7 @@ export interface operations {
             };
         };
     };
-    refresh: {
+    refresh_catalogue: {
         parameters: {
             query?: never;
             header?: never;
@@ -13482,6 +14537,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    list_local_embedding_models: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List of local embedding models */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_LocalEmbeddingModel"];
                 };
             };
         };
@@ -13554,7 +14629,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/octet-stream": number[];
+                };
             };
             /** @description File not found */
             404: {
@@ -13567,7 +14644,7 @@ export interface operations {
             };
         };
     };
-    receive: {
+    receive_trigger_hook: {
         parameters: {
             query?: never;
             header?: never;
@@ -13585,7 +14662,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Accepted"];
+                    "application/json": components["schemas"]["APIResponse_Accepted"];
                 };
             };
             /** @description Unknown, inactive, or not authenticated (one body) */
@@ -13625,7 +14702,7 @@ export interface operations {
             };
         };
     };
-    stream: {
+    stream_inbox: {
         parameters: {
             query?: never;
             header?: never;
@@ -13652,7 +14729,7 @@ export interface operations {
             };
         };
     };
-    list_kinds: {
+    list_integration_kinds: {
         parameters: {
             query?: never;
             header?: never;
@@ -13674,7 +14751,7 @@ export interface operations {
             };
         };
     };
-    kind_icon: {
+    get_integration_kind_icon: {
         parameters: {
             query?: never;
             header?: never;
@@ -13813,7 +14890,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_notifications: {
         parameters: {
             query?: never;
             header?: never;
@@ -13849,7 +14926,7 @@ export interface operations {
             };
         };
     };
-    chats: {
+    list_unread_chats: {
         parameters: {
             query?: never;
             header?: never;
@@ -13869,7 +14946,7 @@ export interface operations {
             };
         };
     };
-    read_chat: {
+    read_chat_notifications: {
         parameters: {
             query?: never;
             header?: never;
@@ -13902,7 +14979,7 @@ export interface operations {
             };
         };
     };
-    count: {
+    count_notifications: {
         parameters: {
             query?: never;
             header?: never;
@@ -13922,7 +14999,7 @@ export interface operations {
             };
         };
     };
-    read_all: {
+    read_all_notifications: {
         parameters: {
             query?: never;
             header?: never;
@@ -13942,7 +15019,7 @@ export interface operations {
             };
         };
     };
-    set_read: {
+    set_notification_read: {
         parameters: {
             query?: never;
             header?: never;
@@ -13987,7 +15064,7 @@ export interface operations {
             };
         };
     };
-    overview_counts: {
+    get_overview: {
         parameters: {
             query?: never;
             header?: never;
@@ -14013,12 +15090,14 @@ export interface operations {
             };
         };
     };
-    activity: {
+    get_overview_activity: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 rank: components["schemas"]["Rank"] | null;
+                /** @description With `false`, no "All N" row is made and up to six agents are listed. Default `true`. */
+                all: boolean | null;
                 /**
                  * @deprecated
                  * @description Ignored. Days follow the instance's timezone. Kept so older clients keep working.
@@ -14036,6 +15115,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIResponse_Activity"];
+                };
+            };
+        };
+    };
+    list_overview_recent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 1 to 10; default 5. */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's most recent conversations across the agents they can see, newest first, leaving out those waiting for them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_RecentConversation"];
+                };
+            };
+        };
+    };
+    list_overview_waiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Questions and secrets waiting in the caller's own web conversations, and stopped agents they may edit, newest first (at most 10) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_WaitingItem"];
                 };
             };
         };
@@ -14080,7 +15202,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_custom_providers: {
         parameters: {
             query?: never;
             header?: never;
@@ -14100,7 +15222,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_custom_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -14142,7 +15264,7 @@ export interface operations {
             };
         };
     };
-    test: {
+    test_custom_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -14166,7 +15288,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_custom_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -14202,7 +15324,7 @@ export interface operations {
             };
         };
     };
-    remove: {
+    delete_custom_provider: {
         parameters: {
             query?: never;
             header?: never;
@@ -14236,7 +15358,7 @@ export interface operations {
             };
         };
     };
-    fetch_models: {
+    fetch_custom_provider_models: {
         parameters: {
             query?: never;
             header?: never;
@@ -14370,7 +15492,7 @@ export interface operations {
             };
         };
     };
-    list_entries: {
+    list_provider_profiles: {
         parameters: {
             query?: never;
             header?: never;
@@ -14402,7 +15524,7 @@ export interface operations {
             };
         };
     };
-    add_entry: {
+    add_provider_profile: {
         parameters: {
             query?: never;
             header?: never;
@@ -14438,7 +15560,7 @@ export interface operations {
             };
         };
     };
-    update_entry: {
+    update_provider_profile: {
         parameters: {
             query?: never;
             header?: never;
@@ -14494,7 +15616,7 @@ export interface operations {
             };
         };
     };
-    remove_entry: {
+    delete_provider_profile: {
         parameters: {
             query?: never;
             header?: never;
@@ -14547,7 +15669,7 @@ export interface operations {
             };
         };
     };
-    sso_accounts: {
+    list_provider_sso_accounts: {
         parameters: {
             query?: never;
             header?: never;
@@ -14583,7 +15705,7 @@ export interface operations {
             };
         };
     };
-    sso_roles: {
+    list_provider_sso_roles: {
         parameters: {
             query?: never;
             header?: never;
@@ -14630,7 +15752,7 @@ export interface operations {
             };
         };
     };
-    sso_sign_in: {
+    sign_in_provider_sso: {
         parameters: {
             query?: never;
             header?: never;
@@ -14685,7 +15807,7 @@ export interface operations {
             };
         };
     };
-    sso_sign_out: {
+    sign_out_provider_sso: {
         parameters: {
             query?: never;
             header?: never;
@@ -14750,7 +15872,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    list_shares: {
         parameters: {
             query?: {
                 /** @description Keyset pagination: created_at timestamp */
@@ -14795,7 +15917,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_share: {
         parameters: {
             query?: never;
             header?: never;
@@ -14868,7 +15990,7 @@ export interface operations {
             };
         };
     };
-    search_people: {
+    search_share_people: {
         parameters: {
             query: {
                 /** @description Prefix match on username (≥ 2 characters) */
@@ -14912,7 +16034,7 @@ export interface operations {
             };
         };
     };
-    read: {
+    get_share: {
         parameters: {
             query?: never;
             header?: never;
@@ -14956,7 +16078,7 @@ export interface operations {
             };
         };
     };
-    revoke: {
+    revoke_share: {
         parameters: {
             query?: never;
             header?: never;
@@ -14991,7 +16113,7 @@ export interface operations {
             };
         };
     };
-    status: {
+    get_status: {
         parameters: {
             query?: never;
             header?: never;
@@ -15011,7 +16133,7 @@ export interface operations {
             };
         };
     };
-    kinds: {
+    list_trigger_kinds: {
         parameters: {
             query?: never;
             header?: never;
@@ -15025,12 +16147,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["KindResponse"][];
+                    "application/json": components["schemas"]["APIResponse_Vec_KindResponse"];
                 };
             };
         };
     };
-    ui_frame: {
+    get_ui_frame: {
         parameters: {
             query?: never;
             header?: never;
@@ -15047,7 +16169,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "text/html": string;
+                };
             };
             /** @description Ticket forged, expired, or the version is gone */
             404: {
@@ -15060,7 +16184,7 @@ export interface operations {
             };
         };
     };
-    ui_frame_asset: {
+    get_ui_frame_asset: {
         parameters: {
             query?: never;
             header?: never;
@@ -15079,14 +16203,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/octet-stream": number[];
+                };
             };
             /** @description The requested byte range of the file */
             206: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/octet-stream": number[];
+                };
             };
             /** @description Ticket forged or of another kind, the version is gone, or no such file */
             404: {
@@ -15106,7 +16234,7 @@ export interface operations {
             };
         };
     };
-    capabilities: {
+    get_capabilities: {
         parameters: {
             query?: never;
             header?: never;
@@ -15115,7 +16243,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description What this host offers; the WebUI shows app surfaces only when `apps` is true */
+            /** @description What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI shows app surfaces only when `apps` is true, and hides what needs a capability absent from `features` */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15126,7 +16254,7 @@ export interface operations {
             };
         };
     };
-    setup_state: {
+    get_setup_state: {
         parameters: {
             query?: never;
             header?: never;
@@ -15146,7 +16274,7 @@ export interface operations {
             };
         };
     };
-    timezone: {
+    get_timezone: {
         parameters: {
             query?: never;
             header?: never;

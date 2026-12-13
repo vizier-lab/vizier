@@ -28,6 +28,10 @@ impl IntegrationKind for OfficeKind {
         ID
     }
 
+    fn required_flag(&self) -> Option<&'static str> {
+        Some("addon-documents")
+    }
+
     fn family(&self) -> IntegrationFamily {
         IntegrationFamily::Addon
     }

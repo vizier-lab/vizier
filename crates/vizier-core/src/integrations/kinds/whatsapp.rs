@@ -36,6 +36,10 @@ impl IntegrationKind for WhatsAppKind {
         "whatsapp"
     }
 
+    fn required_flag(&self) -> Option<&'static str> {
+        Some("channel-whatsapp")
+    }
+
     fn family(&self) -> IntegrationFamily {
         IntegrationFamily::Channel
     }

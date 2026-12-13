@@ -7,6 +7,7 @@ use std::process;
 use tracing_subscriber::{EnvFilter, fmt, layer::SubscriberExt, util::SubscriberInitExt};
 use vizier_core::Result;
 
+mod build_features;
 mod cli;
 mod command;
 
@@ -56,6 +57,7 @@ fn main() -> Result<()> {
     // its TLS config from that default and would panic without one.
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
+    build_features::register();
     let exit_code = match cli::start() {
         Ok(()) => 0,
         Err(err) => {

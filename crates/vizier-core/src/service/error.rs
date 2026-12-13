@@ -26,6 +26,22 @@ impl ServiceError {
         Self::Invalid { status: 400, message: message.into(), code: None }
     }
 
+    /// This build lacks what the request needs: `422 capability_unavailable`, naming the
+    /// capability and the Cargo flag to rebuild with.
+    pub fn capability_unavailable(name: &str, flag: &str) -> Self {
+        Self::Unprocessable {
+            code: "capability_unavailable".into(),
+            message: format!("this build has no {name}; rebuild with the {flag} feature"),
+            data: serde_json::json!({ "capability": name, "flag": flag }),
+        }
+    }
+
+    /// [`Self::capability_unavailable`] for an engine flag (`addon-docker`).
+    pub fn missing_flag(flag: &str) -> Self {
+        let name = crate::build::engine_flag(flag).map_or(flag, |f| f.name);
+        Self::capability_unavailable(name, flag)
+    }
+
     pub fn status(&self) -> u16 {
         match self {
             Self::NotFound(_) => 404,
@@ -98,5 +114,15 @@ mod tests {
         assert_eq!(ServiceError::invalid("x").status(), 400);
         assert_eq!(ServiceError::Gone { code: "c".into(), message: "m".into() }.status(), 410);
         assert_eq!(ServiceError::from(VizierError("boom".into())).status(), 500);
+    }
+
+    #[test]
+    fn capability_unavailable_names_the_capability_and_the_flag() {
+        let e = ServiceError::missing_flag("addon-docker");
+        assert_eq!(e.status(), 422);
+        assert_eq!(e.code(), Some("capability_unavailable"));
+        assert_eq!(e.message(), "this build has no addon/docker; rebuild with the addon-docker feature");
+        let ServiceError::Unprocessable { data, .. } = e else { panic!("unprocessable") };
+        assert_eq!(data, serde_json::json!({ "capability": "addon/docker", "flag": "addon-docker" }));
     }
 }

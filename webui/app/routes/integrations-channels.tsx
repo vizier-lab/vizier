@@ -11,6 +11,7 @@ import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsAp
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
+import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
 
 const PLATFORMS = [
@@ -20,6 +21,9 @@ const PLATFORMS = [
 ] as const
 
 type Platform = (typeof PLATFORMS)[number]['value']
+
+/** The platforms this build can connect to: each is its own `channel/<platform>` capability. */
+export const builtPlatforms = (features: string[] | null) => PLATFORMS.filter((p) => hasCapability(features, `channel/${p.value}`))
 
 const platformLabel = (kind: string) => PLATFORMS.find((p) => p.value === kind)?.label ?? kind
 
@@ -42,6 +46,8 @@ export default function IntegrationsChannels() {
     const [replacing, setReplacing] = useState<IntegrationItem | null>(null)
     const [editing, setEditing] = useState<IntegrationItem | null>(null)
     const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
+    const platforms = builtPlatforms(useCapabilities((s) => s.features))
+    const canAdd = !!data?.can_manage && platforms.length > 0
 
     const change = async (what: Promise<unknown>, failure: string) => {
         try {
@@ -58,7 +64,7 @@ export default function IntegrationsChannels() {
             title="Channels"
             meta="Where this agent talks besides the WebUI · one connection per platform"
             actions={
-                data?.can_manage ? (
+                canAdd ? (
                     <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
                         Add connection
                     </Button>
@@ -76,7 +82,7 @@ export default function IntegrationsChannels() {
                         icon="channels"
                         title="No channels yet"
                         message="Connect a Discord or Telegram bot, or a WhatsApp number, to chat with this agent there."
-                        action={data.can_manage ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
+                        action={canAdd ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
                     />
                 ) : (
                     data.items.map((item) => {
@@ -128,6 +134,7 @@ export default function IntegrationsChannels() {
             </Panes>
 
             <AddConnection
+                platforms={platforms}
                 open={adding}
                 onClose={() => setAdding(false)}
                 onAdd={async (kind, settings) => {
@@ -180,8 +187,22 @@ export default function IntegrationsChannels() {
     )
 }
 
-function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (kind: Platform, settings: Record<string, unknown>) => Promise<void> }) {
-    const [kind, setKind] = useState<Platform>('discord')
+type PlatformOption = (typeof PLATFORMS)[number]
+
+function AddConnection({
+    platforms,
+    open,
+    onClose,
+    onAdd,
+}: {
+    platforms: PlatformOption[]
+    open: boolean
+    onClose: () => void
+    onAdd: (kind: Platform, settings: Record<string, unknown>) => Promise<void>
+}) {
+    const [chosen, setKind] = useState<Platform>(platforms[0]?.value ?? 'discord')
+    // The capabilities arrive after the first render; a platform the build lacks is never chosen.
+    const kind = platforms.some((p) => p.value === chosen) ? chosen : (platforms[0]?.value ?? chosen)
     const [token, setToken] = useState('')
     const [whatsapp, setWhatsApp] = useState<WhatsAppDraft>(() => draftOf())
     const [busy, setBusy] = useState(false)
@@ -209,7 +230,7 @@ function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () =>
             >
                 <FilterTabs
                     aria-label="Platform"
-                    options={[...PLATFORMS]}
+                    options={platforms}
                     value={kind}
                     onChange={(next) => {
                         setKind(next)

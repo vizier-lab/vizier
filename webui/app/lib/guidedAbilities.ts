@@ -80,10 +80,18 @@ export function chooseArtist(d: AgentDraft, provider: string): AgentDraft {
     return { ...d, form: { ...d.form, imageGenProvider: provider, imageGenModel: IMAGE_GEN_DEFAULT_MODELS[provider] ?? '' } }
 }
 
-/** The abilities this person may give a new agent: addons they may not add are left out. */
-export function offeredAbilities(kinds: Pick<Kind, 'id' | 'required_permission'>[] | undefined, permissions: string[]): Ability[] {
+/**
+ * The abilities this person may give a new agent: addons they may not add are left out, and so is
+ * voice when the build has no local speech (`provider/media`), since Guided's voice is local.
+ */
+export function offeredAbilities(
+    kinds: Pick<Kind, 'id' | 'required_permission'>[] | undefined,
+    permissions: string[],
+    has: (capability: string) => boolean = () => true,
+): Ability[] {
     return ABILITIES.filter((a) => {
         if (a === 'self') return maySelfManage(permissions)
+        if (a === 'voice') return has('provider/media')
         const addon = ABILITY_ADDON[a]
         if (!addon) return true
         const kind = kinds?.find((k) => k.id === addon)

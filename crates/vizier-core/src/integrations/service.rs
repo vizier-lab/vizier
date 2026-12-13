@@ -4,6 +4,7 @@
 //! change record in one transaction, and publishes `IntegrationChanged` after the commit.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 
@@ -76,6 +77,8 @@ pub enum ServiceError {
     Invalid(String),
     Conflict(IntegrationConflict),
     Storage(anyhow::Error),
+    /// This build lacks the engine flag the kind needs.
+    CapabilityUnavailable(&'static str),
 }
 
 impl ServiceError {
@@ -93,6 +96,7 @@ impl ServiceError {
             Self::Invalid(_) => "invalid",
             Self::Conflict(conflict) => conflict.code(),
             Self::Storage(_) => "error",
+            Self::CapabilityUnavailable(_) => "capability_unavailable",
         }
     }
 }
@@ -105,11 +109,26 @@ impl std::fmt::Display for ServiceError {
             Self::MissingPermission(permission) => write!(f, "Your role doesn't include {permission}"),
             Self::Conflict(conflict) => write!(f, "{conflict}"),
             Self::Storage(e) => write!(f, "{e}"),
+            Self::CapabilityUnavailable(flag) => {
+                let name = crate::build::engine_flag(flag).map_or(*flag, |f| f.name);
+                write!(f, "this build has no {name}; rebuild with the {flag} feature")
+            }
         }
     }
 }
 
 pub type ServiceResult<T> = Result<T, ServiceError>;
+
+/// The kind a write needs. One this build left out, or whose flag it lacks, is refused as a
+/// missing capability so every caller (a person, an agent) hears which flag to rebuild with.
+fn usable_kind(deps: &VizierDependencies, id: &str) -> ServiceResult<Arc<dyn IntegrationKind>> {
+    if let Some(flag) = deps.integration_kinds.missing_flag(id) {
+        return Err(ServiceError::CapabilityUnavailable(flag));
+    }
+    deps.integration_kinds
+        .get(id)
+        .ok_or_else(|| ServiceError::Invalid(format!("unknown kind '{id}'")))
+}
 
 /// The agent's own view of its integrations, or nothing if it cannot be reached. Channel
 /// connections are answered by `channels::connections::status_of` instead.
@@ -238,10 +257,7 @@ pub async fn create(
     agent: &AgentConfig,
     new: NewIntegration,
 ) -> ServiceResult<Integration> {
-    let kind = deps
-        .integration_kinds
-        .get(&new.kind)
-        .ok_or_else(|| ServiceError::Invalid(format!("unknown kind '{}'", new.kind)))?;
+    let kind = usable_kind(deps, &new.kind)?;
     match actor {
         Actor::Person(caller) | Actor::OnBehalf(caller) => {
             may_manage(*caller, agent).map_err(ServiceError::Forbidden)?;
@@ -391,10 +407,7 @@ pub async fn update(
     can_view: &(dyn Fn(&AgentConfig) -> bool + Sync),
 ) -> ServiceResult<(Integration, Vec<AgentId>)> {
     let mut integration = editable(deps, actor, id, can_view).await?;
-    let kind = deps
-        .integration_kinds
-        .get(&integration.kind)
-        .ok_or_else(|| ServiceError::Invalid(format!("unknown kind '{}'", integration.kind)))?;
+    let kind = usable_kind(deps, &integration.kind)?;
 
     let before = integration.clone();
     if let Some(name) = patch.name {
