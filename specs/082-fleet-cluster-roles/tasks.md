@@ -87,17 +87,17 @@ description: "Task list for Fleet cluster roles"
 
 ### Tests for User Story 1
 
-- [ ] T034 [P] [US1] Role test: control alone with scripted workers sending heartbeats assigns each new agent to the least-loaded worker by writing `placement.agent.{id}` in `crates/vizier-fleet/tests/control.rs`
-- [ ] T035 [P] [US1] Role test: worker alone, given `placement.agent.alpha = self`, acquires `lease.agent.alpha`, takes the agent, answers a scripted request on `agent.alpha.req` with dummyplug frames on `session.{id}.events` in `crates/vizier-fleet/tests/worker.rs`
+- [x] T034 [P] [US1] Role test: control alone with scripted workers sending heartbeats assigns each new agent to the least-loaded worker by writing `placement.agent.{id}` in `crates/vizier-fleet/tests/control.rs`
+- [x] T035 [P] [US1] Role test: worker alone, given `placement.agent.alpha = self`, acquires `lease.agent.alpha`, takes the agent, answers a scripted request on `agent.alpha.req` with dummyplug frames on `session.{id}.events` in `crates/vizier-fleet/tests/worker.rs`
 - [ ] T036 [P] [US1] Role test: gateway alone with a scripted worker: a turn sent through the router reaches `agent.{id}.req` and the socket receives the scripted frames in `crates/vizier-fleet/tests/gateway_http.rs`
 - [ ] T037 [P] [US1] Two-gateway test: two gateway runtimes and one worker runtime on one in-process bus; a WebSocket on gateway B receives every frame of a turn sent on gateway A, and history has the turn once, in `crates/vizier-fleet/tests/two_nodes.rs`
 - [ ] T038 [P] [US1] Client tool test: a client tool declared by a socket on gateway A is called from a worker and answered through `gateway.{A}.client` in `crates/vizier-fleet/tests/two_nodes.rs`
 
 ### Implementation for User Story 1
 
-- [ ] T039 [US1] Implement placement in new `crates/vizier-fleet/src/placement.rs`: while leader, watch the node registry and the agent list; assign unassigned and orphaned agents to the least-loaded live worker; write `PlacementRecord {node, epoch, unplaceable}` (data-model.md); write `unplaceable: "no worker"` when none is live
-- [ ] T040 [US1] Make `Control` real in `crates/vizier-fleet/src/control.rs`: start a `VizierRuntime` with the `Control` role, the network bus, `LeaderGate` and `node_id`; run placement while leader; while leader, serve `agents.cmd` creates (store, place, forward to `agent.{id}.cmd` of the owner)
-- [ ] T041 [US1] Make `Worker` real in `crates/vizier-fleet/src/worker.rs`: start a `VizierRuntime` with the `Worker` role, an empty placement and `node_id`; write heartbeats with load (running turns, held agents); watch `placement.agent.` and for each agent assigned here: acquire its lease (retry until the old one expires), claim `Scope::Agent` with the lease token, `recovery::recover_agent`, `AgentHost::take`; ignore records with an older epoch
+- [x] T039 [US1] Implement placement in new `crates/vizier-fleet/src/placement.rs`: while leader, watch the node registry and the agent list; assign unassigned and orphaned agents to the least-loaded live worker; write `PlacementRecord {node, epoch, unplaceable}` (data-model.md); write `unplaceable: "no worker"` when none is live
+- [x] T040 [US1] Make `Control` real in `crates/vizier-fleet/src/control.rs`: start a `VizierRuntime` with the `Control` role, the network bus, `LeaderGate` and `node_id`; run placement while leader; while leader, serve `agents.cmd` creates (store, place, forward to `agent.{id}.cmd` of the owner)
+- [x] T041 [US1] Make `Worker` real in `crates/vizier-fleet/src/worker.rs`: start a `VizierRuntime` with the `Worker` role, an empty placement and `node_id`; write heartbeats with load (running turns, held agents); watch `placement.agent.` and for each agent assigned here: acquire its lease (retry until the old one expires), claim `Scope::Agent` with the lease token, `recovery::recover_agent`, `AgentHost::take`; ignore records with an older epoch
 - [ ] T042 [US1] Make `GatewayHttp` real in `crates/vizier-fleet/src/gateway_http.rs`: start a `VizierRuntime` with only `GatewayHttp`, the network bus and `node_id`, and return what `vizier_http::serve_with_shutdown` needs
 - [ ] T043 [US1] Address client tool calls to `gateway.{node}.client`: add the gateway node id to `ClientBinding` in `crates/vizier-core/src/agents/client/mod.rs`; a worker sends the call as a request there; in `crates/vizier-http/src/topic.rs` the gateway subscribes to `gateway.{self}.client` and hands each call to the declaring socket, replying with the answer; in a single node the subject is `gateway.local.client`
 - [ ] T044 [US1] Batch token deltas for remote subscribers at ~75 ms in the event pump `crates/vizier-core/src/transport/events.rs` (local broadcast subscribers keep per-delta delivery); non-delta frames flush the batch first so order is kept
@@ -119,15 +119,15 @@ description: "Task list for Fleet cluster roles"
 
 ### Tests for User Story 2
 
-- [ ] T050 [P] [US2] Role test: worker whose lease renewal starts failing stops the agent (`AgentHost::release`) and does not resume its turn, in `crates/vizier-fleet/tests/worker.rs`
+- [x] T050 [P] [US2] Role test: worker whose lease renewal starts failing stops the agent (`AgentHost::release`) and does not resume its turn, in `crates/vizier-fleet/tests/worker.rs`
 - [ ] T051 [P] [US2] Takeover test with two worker runtimes on one bus and a dummyplug agent mid-turn: worker A's lease is made to expire; B resumes the turn from its last saved step, the reply is marked resumed, no step appears twice; A's late step write is refused by fencing, in `crates/vizier-fleet/tests/two_nodes.rs`
-- [ ] T052 [P] [US2] Placement test: a worker leaving (heartbeat expires) gets its agents reassigned; a worker joining receives agents one at a time until loads differ by at most one; no move happens on load change alone, in `crates/vizier-fleet/tests/control.rs`
+- [x] T052 [P] [US2] Placement test: a worker leaving (heartbeat expires) gets its agents reassigned; a worker joining receives agents one at a time until loads differ by at most one; no move happens on load change alone, in `crates/vizier-fleet/tests/control.rs`
 
 ### Implementation for User Story 2
 
-- [ ] T053 [US2] In `crates/vizier-fleet/src/worker.rs`, on `LeaseKeeper` `Lost` or a placement record moving the agent away: call `AgentHost::release` without resuming locally; distinct from the update/restart path which resumes on the next instance
-- [ ] T054 [US2] Rebalancing in `crates/vizier-fleet/src/placement.rs`: on a worker leave reassign its agents; on a join move one agent at a time from the most-loaded worker (raising the epoch) until balanced; never on load alone
-- [ ] T055 [US2] Route agent update, restart and delete to the current owner in `crates/vizier-fleet/src/control.rs` (forward on `agent.{id}.cmd`; deletion also removes `placement.agent.{id}`); aborted turns resume on the next instance as today
+- [x] T053 [US2] In `crates/vizier-fleet/src/worker.rs`, on `LeaseKeeper` `Lost` or a placement record moving the agent away: call `AgentHost::release` without resuming locally; distinct from the update/restart path which resumes on the next instance
+- [x] T054 [US2] Rebalancing in `crates/vizier-fleet/src/placement.rs`: on a worker leave reassign its agents; on a join move one agent at a time from the most-loaded worker (raising the epoch) until balanced; never on load alone
+- [x] T055 [US2] Route agent update, restart and delete to the current owner in `crates/vizier-fleet/src/control.rs` (forward on `agent.{id}.cmd`; deletion also removes `placement.agent.{id}`); aborted turns resume on the next instance as today
 - [x] T056 [US2] Skills to the blob store: add `SkillSource` with `DiskSkills` (today's behaviour) and `BlobSkills` (mirrors `skills/global/` and `skills/agent/{id}/` into `{workspace}/.cache/skills/` before `discover`, and again on `skill.changed`) in new `crates/vizier-core/src/skill/source.rs`; use it from `crates/vizier-core/src/skill/scopes.rs`; `VizierDependencies` picks `BlobSkills` when the blob store is S3
 - [x] T057 [US2] Make install and remove write the blob store first and publish `skill.changed` in `crates/vizier-core/src/skill/install.rs` (cluster path only; single node unchanged)
 - [x] T058 [US2] One-time skill upload: on the first cluster start with an empty `skills/` blob prefix, upload the workspace's skill folders, idempotently, logging and retrying on the next start on failure (never blocking startup), in `crates/vizier-core/src/skill/source.rs`; add a checklist entry for it to issue #82
