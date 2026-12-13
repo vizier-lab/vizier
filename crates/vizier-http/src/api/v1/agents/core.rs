@@ -86,7 +86,7 @@ pub async fn update_core(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
     Json(body): Json<UpdateCoreRequest>,
-) -> Reply<serde_json::Value> {
+) -> Reply<CoreUpdateResponse> {
     let updated = service::core::update(&services(&state), &user, &agent_id, body).await?;
     Ok(api_response(StatusCode::OK, updated))
 }

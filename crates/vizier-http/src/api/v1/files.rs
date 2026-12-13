@@ -62,7 +62,7 @@ pub async fn upload_file(
         ("file_id" = String, Path, description = "File ID to download")
     ),
     responses(
-        (status = 200, description = "File downloaded"),
+        (status = 200, description = "File downloaded", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 404, description = "File not found", body = APIResponse<String>)
     )
 )]

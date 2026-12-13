@@ -41,7 +41,7 @@ pub use service::Accepted;
     path = "/hooks/{trigger_id}",
     params(("trigger_id" = String, Path, description = "The trigger's address")),
     responses(
-        (status = 202, description = "Recorded; the run happens later", body = Accepted),
+        (status = 202, description = "Recorded; the run happens later", body = crate::models::response::APIResponse<Accepted>),
         (status = 404, description = "Unknown, inactive, or not authenticated (one body)"),
         (status = 413, description = "The body is over 256 KiB"),
         (status = 415, description = "Not JSON, form-encoded or text"),

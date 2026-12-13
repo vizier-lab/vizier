@@ -63,6 +63,8 @@ pub struct CoreConflict {
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct CoreUpdateResponse {
     pub message: String,
+    /// The revision just saved; null only when it could not be read back.
+    pub seq: Option<i64>,
 }
 
 /// One `GET /history` dispatches on which query params are present:
@@ -183,13 +185,13 @@ pub async fn get(
     })
 }
 
-/// Saves the identity document. Returns `{ "message", "seq" }`.
+/// Saves the identity document.
 pub async fn update(
     s: &Services,
     who: &Principal,
     agent_id: &str,
     body: UpdateCoreRequest,
-) -> Result<serde_json::Value, ServiceError> {
+) -> Result<CoreUpdateResponse, ServiceError> {
     require_viewable_agent(s, who, agent_id, AgentAction::WriteMemory).await?;
 
     if let Some(base) = body.base_seq
@@ -223,10 +225,10 @@ pub async fn update(
     )
     .await
     {
-        Ok(MemoryOpResponse::Written { .. }) => Ok(serde_json::json!({
-            "message": "CORE updated successfully",
-            "seq": latest_seq(s, agent_id).await
-        })),
+        Ok(MemoryOpResponse::Written { .. }) => Ok(CoreUpdateResponse {
+            message: "CORE updated successfully".into(),
+            seq: latest_seq(s, agent_id).await,
+        }),
         Ok(_) => Err(ServiceError::Internal("unexpected response".into())),
         // The write path is the same one the memory surface uses, so its refusals (over the
         // identity ceiling, for instance) arrive here with their own status rather than as a

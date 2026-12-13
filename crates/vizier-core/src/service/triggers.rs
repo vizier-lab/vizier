@@ -662,7 +662,7 @@ pub async fn run_detail(
 }
 
 /// A webhook event the trigger took.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct Accepted {
     pub event_id: i64,

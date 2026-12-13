@@ -53,7 +53,7 @@ pub struct ApproveRequest {
     pub triage_model: Option<(String, String)>,
 }
 
-#[utoipa::path(get, tag = "triggers", operation_id = "list_trigger_kinds", path = "/trigger-kinds", responses((status = 200, body = Vec<KindResponse>)))]
+#[utoipa::path(get, tag = "triggers", operation_id = "list_trigger_kinds", path = "/trigger-kinds", responses((status = 200, body = crate::models::response::APIResponse<Vec<KindResponse>>)))]
 pub async fn kinds(State(state): State<HTTPState>) -> Response {
     ok(StatusCode::OK, service::kinds(&state.deps))
 }
@@ -64,7 +64,7 @@ pub async fn kinds(State(state): State<HTTPState>) -> Response {
     operation_id = "get_trigger_summary",
     path = "/agents/{agent_id}/trigger-summary",
     params(("agent_id" = String, Path)),
-    responses((status = 200, body = TriggerSummary), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<TriggerSummary>), (status = 403), (status = 404))
 )]
 pub async fn summary(
     State(state): State<HTTPState>,
@@ -83,7 +83,7 @@ pub async fn summary(
     operation_id = "list_triggers",
     path = "/agents/{agent_id}/triggers",
     params(("agent_id" = String, Path)),
-    responses((status = 200, body = Vec<TriggerResponse>), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<Vec<TriggerResponse>>), (status = 403), (status = 404))
 )]
 pub async fn list(
     State(state): State<HTTPState>,
@@ -104,7 +104,7 @@ pub async fn list(
     params(("agent_id" = String, Path)),
     request_body = TriggerInput,
     responses(
-        (status = 201, description = "Created. A webhook's secret is in this response only", body = CreatedTrigger),
+        (status = 201, description = "Created. A webhook's secret is in this response only", body = crate::models::response::APIResponse<CreatedTrigger>),
         (status = 400), (status = 403), (status = 409)
     )
 )]
@@ -126,7 +126,7 @@ pub async fn create(
     operation_id = "get_trigger",
     path = "/agents/{agent_id}/triggers/{slug}",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
-    responses((status = 200, body = TriggerResponse), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<TriggerResponse>), (status = 403), (status = 404))
 )]
 pub async fn read(
     State(state): State<HTTPState>,
@@ -146,7 +146,7 @@ pub async fn read(
     path = "/agents/{agent_id}/triggers/{slug}",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     request_body = TriggerInput,
-    responses((status = 200, body = TriggerResponse), (status = 400), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<TriggerResponse>), (status = 400), (status = 403), (status = 404))
 )]
 pub async fn update(
     State(state): State<HTTPState>,
@@ -186,7 +186,7 @@ pub async fn remove(
     path = "/agents/{agent_id}/triggers/{slug}/approve",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     request_body = ApproveRequest,
-    responses((status = 200, description = "Approved. A webhook's new secret is in this response only", body = CreatedTrigger), (status = 400), (status = 403), (status = 404))
+    responses((status = 200, description = "Approved. A webhook's new secret is in this response only", body = crate::models::response::APIResponse<CreatedTrigger>), (status = 400), (status = 403), (status = 404))
 )]
 pub async fn approve(
     State(state): State<HTTPState>,
@@ -206,7 +206,7 @@ pub async fn approve(
     operation_id = "replace_trigger_secret",
     path = "/agents/{agent_id}/triggers/{slug}/secret",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
-    responses((status = 200, description = "The new secret, in this response only", body = CreatedTrigger), (status = 403), (status = 404))
+    responses((status = 200, description = "The new secret, in this response only", body = crate::models::response::APIResponse<CreatedTrigger>), (status = 403), (status = 404))
 )]
 pub async fn replace_secret(
     State(state): State<HTTPState>,
@@ -225,7 +225,7 @@ pub async fn replace_secret(
     operation_id = "list_trigger_events",
     path = "/agents/{agent_id}/triggers/{slug}/events",
     params(("agent_id" = String, Path), ("slug" = String, Path), PageQuery),
-    responses((status = 200, body = Vec<TriggerEvent>), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<Vec<TriggerEvent>>), (status = 403), (status = 404))
 )]
 pub async fn events(
     State(state): State<HTTPState>,
@@ -245,7 +245,7 @@ pub async fn events(
     operation_id = "list_trigger_runs",
     path = "/agents/{agent_id}/triggers/{slug}/runs",
     params(("agent_id" = String, Path), ("slug" = String, Path), PageQuery),
-    responses((status = 200, body = Vec<TriggerRun>), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<Vec<TriggerRun>>), (status = 403), (status = 404))
 )]
 pub async fn runs(
     State(state): State<HTTPState>,
@@ -265,7 +265,7 @@ pub async fn runs(
     operation_id = "get_trigger_run",
     path = "/agents/{agent_id}/triggers/{slug}/runs/{run_id}",
     params(("agent_id" = String, Path), ("slug" = String, Path), ("run_id" = i64, Path)),
-    responses((status = 200, body = RunDetail), (status = 403), (status = 404))
+    responses((status = 200, body = crate::models::response::APIResponse<RunDetail>), (status = 403), (status = 404))
 )]
 pub async fn run_detail(
     State(state): State<HTTPState>,
@@ -285,7 +285,7 @@ pub async fn run_detail(
     path = "/agents/{agent_id}/triggers/{slug}/test",
     params(("agent_id" = String, Path), ("slug" = String, Path)),
     responses(
-        (status = 200, description = "What the monitor's script returned. Nothing fires and no state is saved, but the script's tool calls really happen"),
+        (status = 200, description = "What the monitor's script returned. Nothing fires and no state is saved, but the script's tool calls really happen", body = crate::models::response::APIResponse<vizier_core::schema::trigger::CheckOutcome>),
         (status = 400), (status = 403), (status = 404)
     )
 )]

@@ -180,8 +180,8 @@ fn percent_encode(name: &str) -> String {
         ("artifact_id" = String, Path, description = "Artifact ID")
     ),
     responses(
-        (status = 200, description = "Current artifact bytes"),
-        (status = 206, description = "A byte range of the current content"),
+        (status = 200, description = "Current artifact bytes", body = Vec<u8>, content_type = "application/octet-stream"),
+        (status = 206, description = "A byte range of the current content", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 403, description = "No artifact view permission", body = APIResponse<String>),
         (status = 404, description = "Artifact not found or content unavailable", body = APIResponse<String>)
     )
