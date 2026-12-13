@@ -191,11 +191,8 @@ fn compiled_roles() -> ServerRoleSet {
 /// sub-issue has not landed yet (#166–#170). `all` is today's single node and is accepted as
 /// long as the build carries every role.
 fn check_roles(requested: ServerRoleSet, compiled: ServerRoleSet) -> Result<ServerRoleSet> {
-    if let Some(missing) = requested.iter().find(|role| !compiled.contains(*role)) {
-        bail!(
-            "this build has no {missing} role: rebuild with --no-default-features --features {}",
-            missing.feature()
-        );
+    if let Some(problem) = role_not_built(requested, compiled) {
+        bail!("{}", problem.message);
     }
     if requested.is_all() {
         return Ok(requested);
@@ -206,6 +203,20 @@ fn check_roles(requested: ServerRoleSet, compiled: ServerRoleSet) -> Result<Serv
         }
     }
     Ok(requested)
+}
+
+/// A requested role this binary was built without, as the refusal that names the flag to
+/// rebuild with.
+fn role_not_built(requested: ServerRoleSet, compiled: ServerRoleSet) -> Option<vizier_fleet::ConfigProblem> {
+    requested.iter().find(|role| !compiled.contains(*role)).map(|missing| {
+        vizier_fleet::ConfigProblem::new(
+            vizier_fleet::codes::ROLE_NOT_BUILT,
+            format!(
+                "this build has no {missing} role: rebuild with --no-default-features --features {}",
+                missing.feature()
+            ),
+        )
+    })
 }
 
 /// `--role`, else `VIZIER_ROLE`, else every role. A present but invalid `VIZIER_ROLE` is an
@@ -221,6 +232,10 @@ fn resolve_roles(flag: Option<ServerRoleSet>) -> Result<ServerRoleSet> {
             _ => ServerRoleSet::all(),
         },
     };
+    // A configuration refusal like the others: exit 2, so a supervisor does not restart it.
+    if let Some(problem) = role_not_built(requested, compiled_roles()) {
+        super::server::refuse(&[problem]);
+    }
     check_roles(requested, compiled_roles())
 }
 

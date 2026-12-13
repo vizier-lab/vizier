@@ -57,11 +57,12 @@ All problems are collected and reported together, before any write. Each line na
 | `apps_unsupported` | `apps: agent apps are desktop-only` |
 | `grpc_act_as_missing` | `fleet.grpc.act_as: required when fleet.grpc.auth is none` |
 | `grpc_open_bind` | `fleet.grpc.listen: refusing a non-loopback address without authentication (set allow_unauthenticated_network to override)` |
+| `role_not_built` | `this build has no {role} role: rebuild with --no-default-features --features role-{role}` |
 | `protocol_mismatch` | `cluster: this node speaks protocol {mine}, the cluster {theirs}` |
 | `schema_mismatch` | `cluster: this node's schema is {mine}, the database's {theirs}` |
 | `capabilities_mismatch` | `cluster: this build differs from the cluster's (missing: {a}; extra: {b})` |
 
-The first eleven run before the runtime starts; the last three run after the bus connects and before the node registers. Exit code 2 for a configuration refusal (distinct from 1, a stopped subsystem), so a supervisor does not restart-loop on it.
+`role_not_built` runs first, as the roles are read. The first eleven run before the runtime starts; the last three run after the bus connects and before the node registers. Exit code 2 for a configuration refusal (distinct from 1, a stopped subsystem), so a supervisor does not restart-loop on it.
 
 ## CLI
 
