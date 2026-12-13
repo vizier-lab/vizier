@@ -9,12 +9,12 @@ use crate::schema::AgentId;
 use super::scopes;
 
 pub struct ListSkills {
-    workspace: String,
+    skills: std::sync::Arc<dyn crate::skill::source::SkillSource>,
 }
 
 impl ListSkills {
     pub fn new(_agent_id: AgentId, deps: VizierDependencies) -> Self {
-        Self { workspace: deps.config.workspace.clone() }
+        Self { skills: deps.skills.clone() }
     }
 }
 
@@ -61,7 +61,7 @@ impl VizierTool for ListSkills {
     }
 
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
-        let found = scopes(ctx, &self.workspace).discover();
+        let found = scopes(ctx, self.skills.as_ref()).await.discover();
         let keyword = args.keyword.map(|keyword| keyword.to_lowercase());
 
         let skills = found

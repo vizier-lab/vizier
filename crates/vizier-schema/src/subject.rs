@@ -21,6 +21,8 @@ pub const PROCESS_CMD: &str = "process.cmd";
 pub const INTEGRATION_CHANGED: &str = "integration.changed";
 /// Subject for inbox fan-out: notifications created or read, and live setup status.
 pub const INBOX_EVENTS: &str = "inbox.events";
+/// Subject for installed-skill change fan-out: a node mirrors the named skill again.
+pub const SKILL_CHANGED: &str = "skill.changed";
 
 fn is_token_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '%' | '~')
@@ -163,6 +165,11 @@ impl Subject {
 
     pub fn integration_changed() -> Self {
         Self(INTEGRATION_CHANGED.into())
+    }
+
+    /// `skill.changed`
+    pub fn skill_changed() -> Self {
+        Self(SKILL_CHANGED.into())
     }
 
     /// `inbox.events`

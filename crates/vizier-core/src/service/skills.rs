@@ -10,7 +10,7 @@ use crate::{
     access::AgentAction,
     auth::Principal,
     schema::{AgentConfig, Skill},
-    skill::{SkillManager, invocation},
+    skill::{SkillManager, invocation, scopes::SkillScope},
     storage::agent::AgentStorage,
 };
 
@@ -112,11 +112,33 @@ fn failed(message: &str) -> ServiceError {
 }
 
 fn global(s: &Services) -> SkillManager {
-    SkillManager::new(&s.deps().config.workspace)
+    crate::skill::source::manager(s.deps().skills.as_ref(), &SkillScope::Global)
 }
 
 fn for_agent(s: &Services, agent_id: &str) -> SkillManager {
-    SkillManager::for_agent(&s.deps().config.workspace, agent_id)
+    crate::skill::source::manager(s.deps().skills.as_ref(), &SkillScope::Agent(agent_id.to_string()))
+}
+
+/// Hand a write made in the skill folder to the skill source (the blob store in a cluster).
+async fn saved(s: &Services, scope: &SkillScope, slug: &str) -> Result<(), ServiceError> {
+    s.deps().skills.save(scope, slug).await.map_err(|_| failed("Failed to save skill"))
+}
+
+/// [`saved`] for the synchronous global endpoints: the hand-off runs on its own task.
+fn saved_later(s: &Services, slug: &str, removed: bool) {
+    let skills = s.deps().skills.clone();
+    let slug = slug.to_string();
+    let Ok(runtime) = tokio::runtime::Handle::try_current() else { return };
+    runtime.spawn(async move {
+        let done = if removed {
+            skills.remove(&SkillScope::Global, &slug).await.map(|_| ())
+        } else {
+            skills.save(&SkillScope::Global, &slug).await
+        };
+        if let Err(e) = done {
+            tracing::warn!(skill = %slug, "a global skill change did not reach the skill store: {e}");
+        }
+    });
 }
 
 /// The agent, when the person may view it.
@@ -202,7 +224,9 @@ pub fn list_global(s: &Services) -> Result<Vec<SkillResponse>, ServiceError> {
 }
 
 pub fn create_global(s: &Services, request: CreateSkill) -> Result<SkillResponse, ServiceError> {
-    create_in(&global(s), None, request)
+    let created = create_in(&global(s), None, request)?;
+    saved_later(s, &created.name, false);
+    Ok(created)
 }
 
 pub fn get_global(s: &Services, slug: &str) -> Result<SkillResponse, ServiceError> {
@@ -210,11 +234,15 @@ pub fn get_global(s: &Services, slug: &str) -> Result<SkillResponse, ServiceErro
 }
 
 pub fn update_global(s: &Services, slug: &str, request: UpdateSkill) -> Result<SkillResponse, SkillError> {
-    update_in(&global(s), slug, request)
+    let updated = update_in(&global(s), slug, request)?;
+    saved_later(s, slug, false);
+    Ok(updated)
 }
 
 pub fn delete_global(s: &Services, slug: &str) -> Result<String, ServiceError> {
-    delete_in(&global(s), slug)
+    let deleted = delete_in(&global(s), slug)?;
+    saved_later(s, slug, true);
+    Ok(deleted)
 }
 
 pub fn list_resources(s: &Services, slug: &str) -> Result<Vec<String>, ServiceError> {
@@ -271,7 +299,9 @@ pub async fn create_agent(
     request: CreateSkill,
 ) -> Result<SkillResponse, ServiceError> {
     viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
-    create_in(&for_agent(s, agent_id), Some(agent_id.to_string()), request)
+    let created = create_in(&for_agent(s, agent_id), Some(agent_id.to_string()), request)?;
+    saved(s, &SkillScope::Agent(agent_id.to_string()), &created.name).await?;
+    Ok(created)
 }
 
 pub async fn get_agent(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<SkillResponse, ServiceError> {
@@ -287,12 +317,24 @@ pub async fn update_agent(
     request: UpdateSkill,
 ) -> Result<SkillResponse, SkillError> {
     viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
-    update_in(&for_agent(s, agent_id), slug, request)
+    let updated = update_in(&for_agent(s, agent_id), slug, request)?;
+    saved(s, &SkillScope::Agent(agent_id.to_string()), slug).await?;
+    Ok(updated)
 }
 
 pub async fn delete_agent(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<String, ServiceError> {
     viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
-    delete_in(&for_agent(s, agent_id), slug)
+    let removed = s
+        .deps()
+        .skills
+        .remove(&SkillScope::Agent(agent_id.to_string()), slug)
+        .await
+        .map_err(|_| failed("Failed to delete skill"))?;
+    if removed {
+        Ok(format!("Skill '{}' deleted", slug))
+    } else {
+        Err(ServiceError::NotFound("Skill not found".into()))
+    }
 }
 
 #[cfg(test)]

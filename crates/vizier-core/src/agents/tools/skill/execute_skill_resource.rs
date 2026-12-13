@@ -16,12 +16,12 @@ const SCRIPT_TIMEOUT: Duration = Duration::from_secs(60);
 const OUTPUT_CAP_BYTES: usize = 32 * 1024;
 
 pub struct ExecuteSkillResource {
-    workspace: String,
+    skills: std::sync::Arc<dyn crate::skill::source::SkillSource>,
 }
 
 impl ExecuteSkillResource {
     pub fn new(_agent_id: Option<String>, deps: VizierDependencies) -> Self {
-        Self { workspace: deps.config.workspace.clone() }
+        Self { skills: deps.skills.clone() }
     }
 }
 
@@ -65,7 +65,7 @@ impl VizierTool for ExecuteSkillResource {
     }
 
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
-        let Some(scoped) = scopes(ctx, &self.workspace).find(&args.slug) else {
+        let Some(scoped) = scopes(ctx, self.skills.as_ref()).await.find(&args.slug) else {
             return Err(VizierError(format!("Skill '{}' not found", args.slug)));
         };
         crate::skill::validate_resource_path(&args.path)?;

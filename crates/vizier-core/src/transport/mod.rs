@@ -33,6 +33,8 @@ const INTEGRATION_EVENTS_CAPACITY: usize = 64;
 /// connection that still falls behind is told to resynchronise.
 const INBOX_EVENTS_CAPACITY: usize = 256;
 const APP_EVENTS_CAPACITY: usize = 256;
+/// Skill changes are rare; a subscriber that still falls behind mirrors everything again.
+const SKILL_EVENTS_CAPACITY: usize = 64;
 /// How long a file upload or read may take.
 const FILE_COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// How long the command socket waits for the process to answer.
@@ -234,6 +236,8 @@ pub struct VizierTransport {
 
     app_events: tokio::sync::broadcast::Sender<crate::apps::events::AppEvent>,
 
+    skill_events: tokio::sync::broadcast::Sender<crate::skill::source::SkillChanged>,
+
     /// Where durable requests are journaled. `None` for
     /// a transport nothing restarts around, such as the tests'.
     journal: Option<JournalHandle>,
@@ -252,6 +256,12 @@ impl VizierTransport {
         Self { bus, ..Self::durable(storage) }
     }
 
+    /// A journal-less transport on `bus`, so tests can stand up several nodes of one cluster.
+    #[cfg(test)]
+    pub(crate) fn on_bus(bus: Bus) -> Self {
+        Self { bus, ..Self::new() }
+    }
+
     #[doc(hidden)]
     pub fn new() -> Self {
         let exit_channel = Arc::new(flume::unbounded());
@@ -265,6 +275,7 @@ impl VizierTransport {
             integration_events: tokio::sync::broadcast::channel(INTEGRATION_EVENTS_CAPACITY).0,
             inbox_events: tokio::sync::broadcast::channel(INBOX_EVENTS_CAPACITY).0,
             app_events: tokio::sync::broadcast::channel(APP_EVENTS_CAPACITY).0,
+            skill_events: tokio::sync::broadcast::channel(SKILL_EVENTS_CAPACITY).0,
             pump: Arc::new(std::sync::OnceLock::new()),
             journal: None,
         }
@@ -283,6 +294,7 @@ impl VizierTransport {
                 self.integration_events.clone(),
                 self.inbox_events.clone(),
                 self.app_events.clone(),
+                self.skill_events.clone(),
             )
         }))
     }
@@ -374,6 +386,30 @@ impl VizierTransport {
     ) -> tokio::sync::broadcast::Receiver<IntegrationChanged> {
         let _ = self.pump();
         self.integration_events.subscribe()
+    }
+
+    #[doc(hidden)]
+    /// Announce that an installed skill was written or removed in the blob store, so every node
+    /// mirrors it again. Fire-and-forget like [`Self::publish_integration_change`]: a node that
+    /// misses one still catches up on its next full mirror.
+    pub fn publish_skill_change(&self, ev: crate::skill::source::SkillChanged) {
+        match self.pump() {
+            Some(outbox) => {
+                let _ = outbox.send(events::Outgoing::Skill(ev));
+            }
+            None => {
+                let _ = self.skill_events.send(ev);
+            }
+        }
+    }
+
+    #[doc(hidden)]
+    /// Receive every skill change, from this node or another.
+    pub fn subscribe_skill_changes(
+        &self,
+    ) -> tokio::sync::broadcast::Receiver<crate::skill::source::SkillChanged> {
+        let _ = self.pump();
+        self.skill_events.subscribe()
     }
 
     #[doc(hidden)]

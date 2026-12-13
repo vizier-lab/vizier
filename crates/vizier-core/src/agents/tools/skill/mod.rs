@@ -13,11 +13,12 @@ use crate::indexer::VizierIndexer;
 use crate::schema::{AgentId, Skill};
 use crate::skill::SkillManager;
 
-use crate::skill::scopes::SkillScopes;
+use crate::skill::scopes::{SkillScope, SkillScopes};
+use crate::skill::source::SkillSource;
 
 /// The skill scopes of this turn: the agent's own skills, then the global ones.
-pub(crate) fn scopes(ctx: &ToolContext, workspace: &str) -> SkillScopes {
-    SkillScopes::workspace(workspace, &ctx.session.0)
+pub(crate) async fn scopes(ctx: &ToolContext, skills: &dyn SkillSource) -> SkillScopes {
+    crate::skill::source::scopes(skills, &ctx.session.0).await
 }
 
 pub mod delete_skill;
@@ -51,15 +52,16 @@ fn write_resource_files(skill_dir: &Path, resources: &[SkillResource]) -> Result
     Ok(())
 }
 
-pub struct CreateSkill(AgentId, SkillManager, Option<VizierIndexer>);
+pub struct CreateSkill(AgentId, SkillManager, Option<VizierIndexer>, Arc<dyn SkillSource>);
 
 impl CreateSkill {
     pub fn new(agent_id: AgentId, deps: VizierDependencies, indexer: Option<VizierIndexer>) -> Self {
-        let workspace = deps.config.workspace.clone();
+        let scope = SkillScope::Agent(agent_id.clone());
         Self(
             agent_id.clone(),
-            SkillManager::for_agent(&workspace, &agent_id),
+            crate::skill::source::manager(deps.skills.as_ref(), &scope),
             indexer,
+            deps.skills.clone(),
         )
     }
 }
@@ -137,6 +139,7 @@ impl VizierTool for CreateSkill {
 
         let skill_dir = self.1.skill_dir(&slug);
         write_resource_files(&skill_dir, &args.resources)?;
+        self.3.save(&SkillScope::Agent(self.0.clone()), &slug).await?;
 
         if let Some(indexer) = &self.2 {
             let scope = scope_for_agent(&self.0);

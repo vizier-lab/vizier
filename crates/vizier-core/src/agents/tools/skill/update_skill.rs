@@ -11,20 +11,23 @@ use crate::error::VizierError;
 use crate::indexer::VizierIndexer;
 use crate::schema::AgentId;
 use crate::skill::SkillManager;
+use crate::skill::scopes::SkillScope;
+use crate::skill::source::SkillSource;
 
 pub struct UpdateSkill {
     agent_id: AgentId,
     agent_manager: SkillManager,
     global_manager: SkillManager,
+    skills: Arc<dyn SkillSource>,
     indexer: Option<VizierIndexer>,
 }
 
 impl UpdateSkill {
     pub fn new(agent_id: AgentId, deps: VizierDependencies, indexer: Option<VizierIndexer>) -> Self {
-        let workspace = deps.config.workspace.clone();
         Self {
-            agent_manager: SkillManager::for_agent(&workspace, &agent_id),
-            global_manager: SkillManager::new(&workspace),
+            agent_manager: crate::skill::source::manager(deps.skills.as_ref(), &SkillScope::Agent(agent_id.clone())),
+            global_manager: crate::skill::source::manager(deps.skills.as_ref(), &SkillScope::Global),
+            skills: deps.skills.clone(),
             agent_id,
             indexer,
         }
@@ -68,19 +71,24 @@ impl VizierTool for UpdateSkill {
 
     async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // The agent's own skill first, as `create_skill` writes there; then a global one.
-        let (manager, scope, mut skill) = match self
+        let (manager, scope, store_scope, mut skill) = match self
             .agent_manager
             .get_skill(&args.slug)
             .map_err(|e| VizierError(e.to_string()))?
         {
-            Some(skill) => (&self.agent_manager, scope_for_agent(&self.agent_id), skill),
+            Some(skill) => (
+                &self.agent_manager,
+                scope_for_agent(&self.agent_id),
+                SkillScope::Agent(self.agent_id.clone()),
+                skill,
+            ),
             None => {
                 let skill = self
                     .global_manager
                     .get_skill(&args.slug)
                     .map_err(|e| VizierError(e.to_string()))?
                     .ok_or_else(|| VizierError(format!("Skill '{}' not found", args.slug)))?;
-                (&self.global_manager, global_scope().to_string(), skill)
+                (&self.global_manager, global_scope().to_string(), SkillScope::Global, skill)
             }
         };
 
@@ -104,6 +112,7 @@ impl VizierTool for UpdateSkill {
 
         manager.save_skill(&skill)
             .map_err(|e| VizierError(e.to_string()))?;
+        self.skills.save(&store_scope, &args.slug).await?;
 
         if let Some(indexer) = &self.indexer {
             let _ = index_skill(indexer, &scope, &skill).await;
