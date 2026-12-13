@@ -458,6 +458,12 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # The 3.0.0-alpha.6 AppImage bundler runs FabianLars' quick-sharun.sh, which compiles
+          # helper C sources it downloads from pkgforge-dev/Anylinux-AppImages main, where they no
+          # longer exist (404). Take them from the fork's own commit, which matches that script;
+          # tauri's v3 branch pins a newer script, so drop these once a newer CLI ships.
+          ANYLINUX_LIB_SOURCE: https://raw.githubusercontent.com/FabianLars/Anylinux-AppImages/3e280d1b2270fecfcb2c2c823b490c782ecf1277/useful-tools/lib/anylinux.c
+          GTK_CLASS_FIX_SOURCE: https://raw.githubusercontent.com/FabianLars/Anylinux-AppImages/3e280d1b2270fecfcb2c2c823b490c782ecf1277/useful-tools/lib/gtk-class-fix.c
         shell: bash
         run: |
           for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
