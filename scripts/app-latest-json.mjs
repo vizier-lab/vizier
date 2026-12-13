@@ -10,9 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 export function buildManifest({ version, notes, pubDate, repo, readSig }) {
   const base = `https://github.com/${repo}/releases/download/v${version}`;
-  // One bundle per Mac architecture: Chromium ships no universal build.
+  // Apple silicon only: Chromium ships no universal build, and Intel Macs are not supported.
   const macArm = 'Vizier_aarch64.app.tar.gz';
-  const macIntel = 'Vizier_x64.app.tar.gz';
   const amd = `Vizier_${version}_amd64.AppImage`;
   const arm = `Vizier_${version}_aarch64.AppImage`;
   const win = `Vizier_${version}_x64-setup.exe`;
@@ -23,7 +22,6 @@ export function buildManifest({ version, notes, pubDate, repo, readSig }) {
     pub_date: pubDate,
     platforms: {
       'darwin-aarch64': entry(macArm),
-      'darwin-x86_64': entry(macIntel),
       'linux-x86_64': entry(amd),
       'linux-aarch64': entry(arm),
       'windows-x86_64': entry(win),

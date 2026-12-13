@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       only:
-        description: 'Dry runs only: build one desktop target (macos-arm64, macos-x64, linux-amd64, linux-aarch64, windows-x64); empty builds all'
+        description: 'Dry runs only: build one desktop target (macos-arm64, linux-amd64, linux-aarch64, windows-x64); empty builds all'
         required: false
         type: string
   workflow_call:
@@ -91,7 +91,7 @@ jobs:
         # (GitHub evaluates jobs.<id>.if before applying the matrix), so it is narrowed here.
         run: |
           # One line on purpose: a multi-line value needs the `key<<EOF` form in $GITHUB_OUTPUT.
-          targets='[{"name":"macos-arm64","os":"macos-latest","args":"--target aarch64-apple-darwin","rust_targets":"aarch64-apple-darwin"},{"name":"macos-x64","os":"macos-15-intel","args":"--target x86_64-apple-darwin","rust_targets":"x86_64-apple-darwin"},{"name":"linux-amd64","os":"ubuntu-24.04","args":"","rust_targets":""},{"name":"linux-aarch64","os":"ubuntu-24.04-arm","args":"","rust_targets":""},{"name":"windows-x64","os":"windows-latest","args":"","rust_targets":""}]'
+          targets='[{"name":"macos-arm64","os":"macos-latest","args":"--target aarch64-apple-darwin","rust_targets":"aarch64-apple-darwin"},{"name":"linux-amd64","os":"ubuntu-24.04","args":"","rust_targets":""},{"name":"linux-aarch64","os":"ubuntu-24.04-arm","args":"","rust_targets":""},{"name":"windows-x64","os":"windows-latest","args":"","rust_targets":""}]'
           only="${{ inputs.only }}"
           if [ -n "$only" ] && [ "${{ inputs.dry_run }}" = "false" ]; then
             echo "::error::only is for dry runs; a release builds every desktop target"
@@ -102,7 +102,7 @@ jobs:
             count="$(printf '%s' "$targets" | jq 'length')"
             # Compared as a string: an empty jq result must fail, not trip `[ -eq ]`.
             if [ "$count" != "1" ]; then
-              echo "::error::unknown desktop target '$only' (macos-arm64, macos-x64, linux-amd64, linux-aarch64, windows-x64)"
+              echo "::error::unknown desktop target '$only' (macos-arm64, linux-amd64, linux-aarch64, windows-x64)"
               exit 1
             fi
           fi
@@ -319,7 +319,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      # Defined in prepare-release (the same five targets) so the `only` input can narrow it.
+      # Defined in prepare-release (the same four targets) so the `only` input can narrow it.
       matrix: ${{ fromJSON(needs.prepare-release.outputs.app-matrix) }}
     steps:
       - name: Allow long paths
@@ -498,10 +498,9 @@ jobs:
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "macOS" ]; then
-            if [ "${{ matrix.name }}" = "macos-arm64" ]; then T=aarch64-apple-darwin; WANT=arm64; else T=x86_64-apple-darwin; WANT=x86_64; fi
-            archs="$(lipo -archs app/target/$T/release/vizier-app)"
+            archs="$(lipo -archs app/target/aarch64-apple-darwin/release/vizier-app)"
             echo "lipo: $archs"
-            [ "$archs" = "$WANT" ] || { echo "::error::expected a $WANT binary, got: $archs"; exit 1; }
+            [ "$archs" = "arm64" ] || { echo "::error::expected an arm64 binary, got: $archs"; exit 1; }
           elif [ "${{ runner.os }}" = "Windows" ]; then
             # `file` only sees the NSIS bootstrap, and that is always 32-bit: Tauri's installer.nsi
             # stages its plugins from `x86-unicode` and never asks NSIS for a 64-bit stub, so
@@ -535,8 +534,8 @@ jobs:
           VERSION="${{ needs.prepare-release.outputs.version }}"
           mkdir -p app-dist
           if [ "${{ runner.os }}" = "macOS" ]; then
-            if [ "${{ matrix.name }}" = "macos-arm64" ]; then T=aarch64-apple-darwin; ARCH=aarch64; else T=x86_64-apple-darwin; ARCH=x64; fi
-            B=app/target/$T/release/bundle
+            ARCH=aarch64
+            B=app/target/aarch64-apple-darwin/release/bundle
             cp "$(ls $B/dmg/*.dmg | head -n1)" "app-dist/Vizier_${VERSION}_${ARCH}.dmg"
             SRC="$(ls $B/macos/*.app.tar.gz | head -n1)"
             cp "$SRC" "app-dist/Vizier_${ARCH}.app.tar.gz"
@@ -599,7 +598,7 @@ jobs:
         # Without the updater key the app cannot update itself; refuse a real release then.
         if: ${{ !inputs.dry_run }}
         run: |
-          for f in Vizier_aarch64.app.tar.gz.sig Vizier_x64.app.tar.gz.sig Vizier_${{ needs.prepare-release.outputs.version }}_amd64.AppImage.sig Vizier_${{ needs.prepare-release.outputs.version }}_aarch64.AppImage.sig Vizier_${{ needs.prepare-release.outputs.version }}_x64-setup.exe.sig; do
+          for f in Vizier_aarch64.app.tar.gz.sig Vizier_${{ needs.prepare-release.outputs.version }}_amd64.AppImage.sig Vizier_${{ needs.prepare-release.outputs.version }}_aarch64.AppImage.sig Vizier_${{ needs.prepare-release.outputs.version }}_x64-setup.exe.sig; do
             [ -f "release-assets/$f" ] || { echo "::error::missing $f (is TAURI_SIGNING_PRIVATE_KEY set?)"; exit 1; }
           done
 
@@ -630,14 +629,13 @@ jobs:
             ## Desktop app
 
             - macOS Apple silicon (12.0+): `Vizier_${{ needs.prepare-release.outputs.version }}_aarch64.dmg`
-            - macOS Intel (12.0+): `Vizier_${{ needs.prepare-release.outputs.version }}_x64.dmg`
             - Linux x86_64: `Vizier_${{ needs.prepare-release.outputs.version }}_amd64.AppImage`
             - Linux arm64: `Vizier_${{ needs.prepare-release.outputs.version }}_aarch64.AppImage`
             - Windows 10/11 x64: `Vizier_${{ needs.prepare-release.outputs.version }}_x64-setup.exe`
 
             Updating from a release before the Chromium engine? Agents sign in to sites again once; see [Updating to the Chromium engine](https://github.com/vizier-lab/vizier/blob/master/docs/src/app/installation.md#updating-to-the-chromium-engine).
 
-            The Windows installer is not code-signed yet: if SmartScreen warns, choose **More info** then **Run anyway**. The macOS build is not signed or notarized yet (#132). On first launch, open System Settings > Privacy & Security and choose **Open Anyway** next to the Vizier message. On Linux, `chmod +x` the AppImage and run it. Installed apps update themselves.
+            The Windows installer is not code-signed yet: if SmartScreen warns, choose **More info** then **Run anyway**. The macOS build is not signed or notarized yet (#132). On first launch, open System Settings > Privacy & Security and choose **Open Anyway** next to the Vizier message. On Linux, `chmod +x` the AppImage and run it. Installed apps update themselves. Intel Macs are no longer supported by the desktop app; use the server build (`x86_64-apple-darwin`) there.
 
             ### macOS / Linux
             Download the appropriate archive for your platform and extract it to a directory, or use one of the methods below.
