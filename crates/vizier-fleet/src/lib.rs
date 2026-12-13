@@ -18,6 +18,7 @@ mod control;
 mod gateway_grpc;
 mod gateway_http;
 mod node;
+pub mod view;
 mod options;
 mod validate;
 mod worker;
@@ -41,6 +42,7 @@ pub use validate::{
     ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
 };
 pub use node::Node;
+pub use view::{ClusterView, ClusterWatch};
 pub use options::NodeOptions;
 pub use worker::Worker;
 

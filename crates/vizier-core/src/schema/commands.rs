@@ -124,6 +124,10 @@ pub enum CommandRequest {
     /// The roles the running process takes (Fleet, #161). An older daemon answers
     /// "unsupported command", so a newer CLI prints the roles only when it gets them.
     Roles,
+    /// The cluster this node is part of, as JSON: nodes, leader, readers and where each agent
+    /// runs. A single node, or an older daemon, answers with an error, and the CLI prints as
+    /// before.
+    Cluster,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

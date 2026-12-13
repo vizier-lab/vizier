@@ -212,3 +212,25 @@ async fn the_old_leaders_late_write_to_a_running_task_is_refused() {
     a.shutdown().await.expect("shutdown");
     b.shutdown().await.expect("shutdown");
 }
+
+#[tokio::test]
+async fn the_cluster_view_names_the_nodes_the_leader_and_an_unplaceable_agent() {
+    let harness = Harness::new().await.expect("harness");
+    store_agent(&harness, "alpha").await;
+    let control = harness.start_control("c1").await.expect("control");
+    let watch = vizier_fleet::ClusterWatch::start(harness.bus.state.clone(), std::sync::Arc::new(harness.storage.clone()))
+        .await
+        .expect("watch");
+    let view = eventually("the view to show the leader and the agent", || async {
+        let view = watch.view().await;
+        let ready = view.leader.as_deref() == Some("c1")
+            && view.nodes.iter().any(|n| n.node_id == "c1")
+            && view.agents.iter().any(|a| a.unplaceable.is_some());
+        ready.then_some(view)
+    })
+    .await;
+    let alpha = view.agents.iter().find(|a| a.agent_id == "alpha").expect("alpha listed");
+    assert_eq!(alpha.node, None);
+    assert_eq!(alpha.unplaceable.as_deref(), Some(NO_WORKER));
+    control.shutdown().await.expect("shutdown");
+}

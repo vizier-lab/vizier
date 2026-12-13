@@ -300,6 +300,19 @@ pub fn run(args: RunArgs) -> Result<()> {
     // server that comes up doing less than it was asked to.
     let roles = resolve_roles(args.role)?;
     tracing::info!(roles = %roles, "starting vizier");
+    let kinds = super::bus::BusKinds::builtin().names();
+    let input = vizier_fleet::ValidateInput {
+        // Presence only: the values stay here.
+        env: vizier_fleet::EnvView {
+            encryption_key: std::env::var("VIZIER_ENCRYPTION_KEY").is_ok_and(|v| !v.trim().is_empty()),
+            encryption_key_file: std::env::var("VIZIER_ENCRYPTION_KEY_FILE").is_ok_and(|v| !v.trim().is_empty()),
+        },
+        known_bus_kinds: &kinds,
+        apps_requested: false,
+    };
+    if let Err(problems) = vizier_fleet::validate(&config, roles, &input) {
+        super::server::refuse(&problems);
+    }
 
     let workspace = PathBuf::from(&config.workspace);
     let config = config.clone();

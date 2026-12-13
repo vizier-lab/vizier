@@ -15,10 +15,15 @@ pub struct HealthHandle {
     state: Arc<HealthState>,
 }
 
+/// Where `/health/cluster` reads a cluster node's view of the cluster from.
+pub type ClusterSource =
+    Arc<dyn Fn() -> futures::future::BoxFuture<'static, serde_json::Value> + Send + Sync>;
+
 #[derive(Default)]
 struct HealthState {
     started: AtomicBool,
     ready: AtomicBool,
+    cluster: std::sync::OnceLock<ClusterSource>,
 }
 
 impl HealthHandle {
@@ -35,6 +40,12 @@ impl HealthHandle {
     /// Removes the process from service before HTTP admission closes.
     pub fn begin_shutdown(&self) {
         self.state.ready.store(false, Ordering::Release);
+    }
+
+    /// Serve `source` on `/health/cluster`: the nodes, the leader, the readers and where each
+    /// agent runs. Only a cluster node sets one; a single node answers 404 there.
+    pub fn set_cluster(&self, source: ClusterSource) {
+        let _ = self.state.cluster.set(source);
     }
 
     fn started(&self) -> bool {
@@ -78,6 +89,14 @@ async fn liveness() -> HealthResult {
     result(true)
 }
 
+async fn cluster(Extension(health): Extension<HealthHandle>) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    match health.state.cluster.get() {
+        Some(source) => Json(source().await).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 pub(crate) fn routes<S>(health: HealthHandle) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -86,6 +105,7 @@ where
         .route("/health/startup", get(startup))
         .route("/health/ready", get(readiness))
         .route("/health/live", get(liveness))
+        .route("/health/cluster", get(cluster))
         .layer(Extension(health))
 }
 

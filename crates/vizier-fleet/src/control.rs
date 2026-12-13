@@ -140,8 +140,9 @@ impl ControlPieces {
     }
 
     /// Lead whenever the lease is won, until `stop`.
-    pub(crate) fn spawn(self, deps: VizierDependencies, stop: watch::Receiver<bool>) -> JoinHandle<()> {
+    pub(crate) fn spawn(self, deps: VizierDependencies, node: String, stop: watch::Receiver<bool>) -> JoinHandle<()> {
         let leader = Leader {
+            node,
             bus: self.bus,
             deps,
             keeper: self.gate.keeper.clone(),
@@ -182,6 +183,7 @@ impl ControlClaim for HostClaim {
 
 /// The background half of a control node: waits for the lease and leads while it holds it.
 struct Leader {
+    node: String,
     bus: Bus,
     deps: VizierDependencies,
     keeper: Arc<LeaseKeeper>,
@@ -221,6 +223,10 @@ impl Leader {
                 None => tracing::warn!("the runtime attached no control claimer"),
             }
             tracing::info!(token = token.0, "leading");
+            let record = serde_json::json!({ "node": self.node, "token": token.0 });
+            if let Err(error) = self.bus.state.put(crate::view::LEADER_KEY, record.to_string().into_bytes()).await {
+                tracing::warn!("cannot record this node as the leader: {error}");
+            }
             let stopped = self.lead(token, &mut state, &mut stop).await;
             self.claimed.store(0, Ordering::Release);
             if stopped {

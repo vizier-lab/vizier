@@ -32,12 +32,36 @@ impl Engine {
         }
         let bus = bus.unwrap_or_else(|| vizier_schema::InProcess::new().bus());
         let node_id = node_id(&config);
+        let capabilities: Vec<String> = vizier_core::build::rows()
+            .into_iter()
+            .filter(|feature| feature.enabled)
+            .map(|feature| feature.name.to_string())
+            .collect();
+
+        // The database is opened once, here, so it can be checked before the engine writes.
+        let database = vizier_core::storage::open_store(&config)?;
+        if let Some(problem) = vizier_fleet::check_projects(&database)? {
+            refuse(&[problem]);
+        }
+        let schema = vizier_core::storage::sql::facts::applied_schema(&database)?.unwrap_or_default();
+        let mine = vizier_fleet::ClusterVersion::new(vizier_schema::FLEET_PROTOCOL, schema.clone(), capabilities.clone());
+        match vizier_fleet::check_or_create(bus.state.as_ref(), &mine).await {
+            Ok(vizier_fleet::Joined::Ready) => {}
+            // Opening the database brought it to this build's schema: the cluster record says so.
+            Ok(vizier_fleet::Joined::SchemaBehind { cluster }) => {
+                tracing::info!(from = %cluster, to = %schema, "the cluster's schema moved forward");
+                vizier_fleet::rewrite_schema(bus.state.as_ref(), &schema)
+                    .await
+                    .map_err(|e| anyhow::anyhow!("cannot record the new schema in the cluster: {e}"))?;
+            }
+            Err(vizier_fleet::ClusterError::Refused(problems)) => refuse(&problems),
+            Err(error) => return Err(anyhow::anyhow!("cannot read the cluster record: {error}")),
+        }
+
         let options = vizier_fleet::NodeOptions {
-            capabilities: vizier_core::build::rows()
-                .into_iter()
-                .filter(|feature| feature.enabled)
-                .map(|feature| feature.name.to_string())
-                .collect(),
+            database: Some(database),
+            schema,
+            capabilities,
             ..Default::default()
         };
         tracing::info!(node = %node_id, roles = %roles, "starting a cluster node");
@@ -65,6 +89,16 @@ impl Engine {
             Self::Node(node) => node.shutdown().await,
         }
     }
+}
+
+/// Stop before anything is written, naming every problem, with the exit code that tells a
+/// workload manager not to restart a node whose configuration cannot work.
+pub fn refuse(problems: &[vizier_fleet::ConfigProblem]) -> ! {
+    for problem in problems {
+        tracing::error!(code = problem.code, "{}", problem.message);
+    }
+    tracing::error!("vizier cannot start with this configuration");
+    std::process::exit(2);
 }
 
 /// `fleet.node_id`, else the host's name and a random suffix: a restarted node is a new node.
@@ -95,7 +129,13 @@ pub fn run_server(
     let runtime = builder.enable_all().build()?;
 
     runtime.block_on(async move {
-        let bus = super::bus::from_config(&config, roles).await?;
+        let bus = match super::bus::from_config(&config, roles).await {
+            Ok(bus) => bus,
+            Err(error) => refuse(&[vizier_fleet::ConfigProblem::new(
+                vizier_fleet::codes::BUS_UNREACHABLE,
+                format!("fleet.bus: cannot connect: {error:#}"),
+            )]),
+        };
         let mut engine = Engine::start(config.clone(), roles, bus).await?;
 
         // A backend that lacks something a selected role needs is refused here, by name, rather
@@ -132,7 +172,24 @@ pub fn run_server(
             tracing::info!("the gateway-http role is not in this process: nothing is served");
         }
 
-        let commands = VizierCommandServer::new(engine.runtime().deps().clone(), roles)?;
+        // A cluster node can say what the cluster looks like, over the command socket and on
+        // `/health/cluster`.
+        let cluster = match &engine {
+            Engine::Single(_) => None,
+            Engine::Node(node) => {
+                let watch = vizier_fleet::ClusterWatch::start(node.bus().state.clone(), node.runtime().deps().storage.clone())
+                    .await
+                    .map_err(|e| anyhow::anyhow!("cannot watch the cluster: {e}"))?;
+                let watch = std::sync::Arc::new(watch);
+                let source = watch.clone();
+                health.set_cluster(std::sync::Arc::new(move || {
+                    let source = source.clone();
+                    Box::pin(async move { serde_json::to_value(source.view().await).unwrap_or_default() })
+                }));
+                Some(watch)
+            }
+        };
+        let commands = VizierCommandServer::new(engine.runtime().deps().clone(), roles, cluster)?;
         servers.spawn("command server", async move { commands.run().await });
 
         tracing::info!(roles = %roles, "vizier is running!");

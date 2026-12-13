@@ -99,7 +99,7 @@ impl Node {
         let (stop, stop_rx) = watch::channel(false);
 
         let leader_gate = control.as_ref().map(|pieces| pieces.gate.clone());
-        let leader = control.map(|pieces| pieces.spawn(runtime.deps().clone(), stop_rx.clone()));
+        let leader = control.map(|pieces| pieces.spawn(runtime.deps().clone(), node_id.clone(), stop_rx.clone()));
         let (host, follower, heartbeat) = if is_worker {
             let host = runtime
                 .agent_host()
