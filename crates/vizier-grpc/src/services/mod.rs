@@ -179,7 +179,7 @@ impl Api {
 
 /// A service result as the reply: `{ "data": value }` converted into the message, or the error's
 /// status with its REST envelope.
-pub(crate) fn answer<C: Serialize, P: DeserializeOwned>(
+pub(crate) fn answer<C: Serialize, P: DeserializeOwned + prost::Message + prost::Name + Default>(
     result: Result<C, ServiceError>,
 ) -> Result<Response<P>, Status> {
     match result {
@@ -230,7 +230,7 @@ pub(crate) fn refusal(
 }
 
 /// [`answer`] for a handler written as one block whose `?` gives service errors.
-pub(crate) async fn serve<C: Serialize, P: DeserializeOwned>(
+pub(crate) async fn serve<C: Serialize, P: DeserializeOwned + prost::Message + prost::Name + Default>(
     work: impl Future<Output = Result<C, ServiceError>>,
 ) -> Result<Response<P>, Status> {
     answer(work.await)

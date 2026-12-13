@@ -10,9 +10,12 @@
 //!
 //! A message this round trip cannot convert gets a hand conversion beside its handler.
 
-use std::sync::LazyLock;
+use std::collections::{HashMap, HashSet};
+use std::sync::{LazyLock, Mutex};
 
-use prost_reflect::{DescriptorPool, Kind, MessageDescriptor};
+use prost_reflect::{
+    DescriptorPool, DynamicMessage, Kind, MessageDescriptor, ReflectMessage, Value as ReflectValue,
+};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use tonic::{Code, Status};
@@ -150,7 +153,9 @@ pub fn from_core<C: Serialize, P: DeserializeOwned>(value: &C) -> Result<P, Conv
 }
 
 /// A core result into the `data` of a reply message (`{ "data": value }`).
-pub fn reply<C: Serialize, P: DeserializeOwned>(data: &C) -> Result<P, ConvertError> {
+pub fn reply<C: Serialize, P: DeserializeOwned + prost::Message + prost::Name + Default>(
+    data: &C,
+) -> Result<P, ConvertError> {
     let data = serde_json::to_value(data).map_err(|e| ConvertError::Reply(e.to_string()))?;
     // No data (REST's `204`, or `data: null`) is a reply with nothing set: some replies have no
     // `data` field at all.
@@ -158,7 +163,66 @@ pub fn reply<C: Serialize, P: DeserializeOwned>(data: &C) -> Result<P, ConvertEr
         Value::Null => serde_json::json!({}),
         data => serde_json::json!({ "data": data }),
     };
-    serde_json::from_value(reply).map_err(|e| ConvertError::Reply(e.to_string()))
+    let reply = serde_json::from_value(reply).map_err(|e| ConvertError::Reply(e.to_string()))?;
+    fill_nulls(reply).map_err(ConvertError::Reply)
+}
+
+/// pbjson reads a JSON `null` inside a `google.protobuf.Value` as a value with nothing set,
+/// which the wire cannot tell from no value: clients read it back empty and refuse to print it.
+/// In a message that can hold a `Value`, each empty one becomes `null_value`.
+pub fn fill_nulls<P: prost::Message + prost::Name + Default>(message: P) -> Result<P, String> {
+    let Some(desc) = POOL.get_message_by_name(&P::full_name()) else {
+        return Ok(message);
+    };
+    if !holds_value(&desc) {
+        return Ok(message);
+    }
+    let mut dynamic = DynamicMessage::new(desc);
+    dynamic.transcode_from(&message).map_err(|e| e.to_string())?;
+    if !fill_message(&mut dynamic) {
+        return Ok(message);
+    }
+    dynamic.transcode_to::<P>().map_err(|e| e.to_string())
+}
+
+/// Whether a message of this type can contain a `google.protobuf.Value`, at any depth.
+fn holds_value(desc: &MessageDescriptor) -> bool {
+    static KNOWN: LazyLock<Mutex<HashMap<String, bool>>> = LazyLock::new(Default::default);
+    fn walk(desc: &MessageDescriptor, seen: &mut HashSet<String>) -> bool {
+        if desc.full_name() == "google.protobuf.Value" {
+            return true;
+        }
+        if !seen.insert(desc.full_name().to_string()) {
+            return false;
+        }
+        desc.fields().any(|f| matches!(f.kind(), Kind::Message(m) if walk(&m, seen)))
+    }
+    let mut known = KNOWN.lock().unwrap_or_else(|p| p.into_inner());
+    *known
+        .entry(desc.full_name().to_string())
+        .or_insert_with(|| walk(desc, &mut HashSet::new()))
+}
+
+/// Sets every empty `Value` in `message` to `null_value`; true if it changed any.
+fn fill_message(message: &mut DynamicMessage) -> bool {
+    let desc = message.descriptor();
+    if desc.full_name() == "google.protobuf.Value" {
+        if desc.fields().any(|f| message.has_field(&f)) {
+            return message.fields_mut().fold(false, |changed, (_, v)| fill_field(v) | changed);
+        }
+        message.set_field_by_name("null_value", ReflectValue::EnumNumber(0));
+        return true;
+    }
+    message.fields_mut().fold(false, |changed, (_, v)| fill_field(v) | changed)
+}
+
+fn fill_field(value: &mut ReflectValue) -> bool {
+    match value {
+        ReflectValue::Message(m) => fill_message(m),
+        ReflectValue::List(items) => items.iter_mut().fold(false, |changed, v| fill_field(v) | changed),
+        ReflectValue::Map(map) => map.values_mut().fold(false, |changed, v| fill_field(v) | changed),
+        _ => false,
+    }
 }
 
 /// REST JSON → message → REST JSON: what the round-trip test checks for every message.
@@ -256,6 +320,32 @@ mod tests {
         let mut v = json!({ "a": 3.0, "b": [1.5, 2.0, "x"], "c": { "d": -4.0 } });
         whole_numbers(&mut v);
         assert_eq!(v, json!({ "a": 3, "b": [1.5, 2, "x"], "c": { "d": -4 } }));
+    }
+
+    #[test]
+    fn a_null_in_a_value_reaches_the_wire_as_null() {
+        use crate::proto::ListAgentCoreHistoryResponse;
+        use pbjson_types::value::Kind as ValueKind;
+        use prost::Message;
+
+        let reply: ListAgentCoreHistoryResponse =
+            reply(&json!({ "items": [{ "a": null }, null], "next": null })).expect("reply");
+        // As a client would see it: decoded from the bytes sent.
+        let sent = ListAgentCoreHistoryResponse::decode(reply.encode_to_vec().as_slice()).expect("decode");
+        fn nulls(v: &pbjson_types::Value) -> (usize, usize) {
+            match &v.kind {
+                None => (0, 1),
+                Some(ValueKind::NullValue(_)) => (1, 0),
+                Some(ValueKind::ListValue(l)) => l.values.iter().map(nulls).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
+                Some(ValueKind::StructValue(s)) => s.fields.values().map(nulls).fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1)),
+                Some(_) => (0, 0),
+            }
+        }
+        assert_eq!(nulls(sent.data.as_ref().expect("data")), (3, 0), "three nulls, no empty values");
+        assert_eq!(
+            proto_to_json(&sent).expect("json"),
+            json!({ "data": { "items": [{ "a": null }, null], "next": null } })
+        );
     }
 
     #[test]

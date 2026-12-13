@@ -4,14 +4,26 @@ use futures::StreamExt;
 use tonic::Status;
 use tonic::codegen::BoxStream;
 
-/// A WebSocket frame as the `google.protobuf.Value` the stream message holds.
+/// A WebSocket frame as the `google.protobuf.Value` the stream message holds. Built by hand:
+/// pbjson's serde reads a `null` as a value with nothing set, which a client cannot decode.
 pub(crate) fn value(json: serde_json::Value) -> Option<pbjson_types::Value> {
-    match serde_json::from_value(json) {
-        Ok(value) => Some(value),
-        Err(e) => {
-            tracing::error!("could not encode a stream frame: {e}");
-            None
-        }
+    Some(to_value(json))
+}
+
+fn to_value(json: serde_json::Value) -> pbjson_types::Value {
+    use serde_json::Value as J;
+    match json {
+        J::Null => ().into(),
+        J::Bool(b) => b.into(),
+        // Every JSON number is a double in a `Value`, as on the WebSocket's JavaScript side.
+        J::Number(n) => n.as_f64().unwrap_or_default().into(),
+        J::String(s) => s.into(),
+        J::Array(items) => items.into_iter().map(to_value).collect::<Vec<_>>().into(),
+        J::Object(map) => map
+            .into_iter()
+            .map(|(k, v)| (k, to_value(v)))
+            .collect::<std::collections::HashMap<_, _>>()
+            .into(),
     }
 }
 
