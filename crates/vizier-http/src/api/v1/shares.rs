@@ -286,14 +286,7 @@ pub async fn read(
     response
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct ListSharesQuery {
-    pub before_created_at: Option<i64>,
-    pub before_share_id: Option<String>,
-    pub limit: Option<usize>,
-    pub all: Option<bool>,
-    pub active: Option<bool>,
-}
+pub use service::ListSharesQuery;
 
 #[utoipa::path(
     get,
@@ -318,20 +311,7 @@ pub async fn list(
     Extension(user): Extension<Principal>,
     axum::extract::Query(query): axum::extract::Query<ListSharesQuery>,
 ) -> Response {
-    let limit = query.limit.unwrap_or(50);
-    let all = query.all.unwrap_or(false);
-    let active_only = query.active.unwrap_or(false);
-    let cursor = query.before_created_at.map(|created_at| {
-        vizier_core::storage::share::ShareCursor::new(
-            created_at,
-            query.before_share_id.unwrap_or_default(),
-        )
-    });
-    let result = if all {
-        service::list_all(&svc(&state), &user, cursor, limit, active_only).await
-    } else {
-        service::list_mine(&svc(&state), &user, cursor, limit, active_only).await
-    };
+    let result = service::list(&svc(&state), &user, query).await;
     match result {
         Ok(items) => ok(StatusCode::OK, items),
         Err(e) => refusal(e),

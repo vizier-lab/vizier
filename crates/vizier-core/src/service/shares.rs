@@ -636,6 +636,34 @@ fn is_admin(who: &Principal) -> bool {
     caller.is_system || (caller.has(access::perm::MANAGE_ALL) && caller.has(access::perm::SHARE_CONVERSATIONS))
 }
 
+/// A request for one page of shares, newest first.
+#[derive(Debug, Default, Deserialize)]
+pub struct ListSharesQuery {
+    /// Keyset cursor: the `created_at` of the last share already seen.
+    pub before_created_at: Option<i64>,
+    pub before_share_id: Option<String>,
+    /// 50 when absent; clamped to 1..=100.
+    pub limit: Option<usize>,
+    /// Everyone's shares rather than the caller's own (admins only).
+    pub all: Option<bool>,
+    /// Only shares that are still active.
+    pub active: Option<bool>,
+}
+
+/// One page of shares: the caller's own, or with `all` everyone's.
+pub async fn list(s: &Services, who: &Principal, query: ListSharesQuery) -> Result<Vec<ShareListItem>, ServiceError> {
+    let limit = query.limit.unwrap_or(50);
+    let active_only = query.active.unwrap_or(false);
+    let cursor = query
+        .before_created_at
+        .map(|created_at| ShareCursor::new(created_at, query.before_share_id.unwrap_or_default()));
+    if query.all.unwrap_or(false) {
+        list_all(s, who, cursor, limit, active_only).await
+    } else {
+        list_mine(s, who, cursor, limit, active_only).await
+    }
+}
+
 /// List the caller's shares, newest first (`GET /shares`).
 pub async fn list_mine(
     s: &Services,
