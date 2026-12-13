@@ -90,3 +90,66 @@ async fn a_turn_sent_on_one_gateway_runs_on_the_worker_and_every_gateway_hears_i
     gateway_b.into_runtime().shutdown().await.expect("shutdown");
     worker.shutdown().await.expect("shutdown");
 }
+
+#[tokio::test]
+async fn a_worker_that_loses_its_lease_mid_turn_hands_the_turn_on_and_its_late_writes_are_refused() {
+    use cluster::{FailingRenews, bus_with_leases};
+    use vizier_core::storage::turn::TurnStorage;
+    use vizier_schema::InProcess;
+
+    let backend = InProcess::new();
+    let harness = Harness::with_bus(backend.bus()).await.expect("harness");
+    let leases = FailingRenews::new(backend.clone());
+    store_agent(&harness, "alpha").await;
+    place(&harness, "alpha", "w1", 1).await;
+    let a = Worker::start_with(
+        bus_with_leases(&backend, leases.clone()),
+        harness.node_config("w1").expect("config"),
+        "w1",
+        harness.node_options(),
+    )
+    .await
+    .expect("worker a");
+    eventually("a to hold alpha", || holds(&a, "alpha")).await;
+
+    // Mid-turn on A: the turn was accepted and began, so its row is running under A's fence.
+    let on_a = a.runtime().deps().storage.clone();
+    let turn = on_a.accept_turn(&session(), &chat("hello")).await.expect("accepted");
+    on_a.start_turn(turn).await.expect("started on a");
+
+    // A is cut off from the bus and its lease runs out; placement moves the agent to B.
+    leases.fail(true);
+    eventually("a to let alpha go", || async { a.held().await.is_empty().then_some(()) }).await;
+    let b = harness.start_worker("w2").await.expect("worker b");
+    place(&harness, "alpha", "w2", 2).await;
+    eventually("b to hold alpha", || holds(&b, "alpha")).await;
+
+    // B recovers the turn: it resumes it (and, with no model server behind the dummyplug
+    // provider, ends it), so the row is B's to close, and it closes it once.
+    let on_b = b.runtime().deps().storage.clone();
+    eventually("b to resume and end the turn", || async {
+        on_b.pending_turns("alpha").await.ok()?.is_empty().then_some(())
+    })
+    .await;
+
+    // A's late writes for the closed turn find no row and change nothing: the turn is not
+    // brought back, so no step of it can run twice.
+    let _ = on_a.start_turn(turn).await;
+    let _ = on_a.finish_turn(turn).await;
+    assert!(on_b.pending_turns("alpha").await.expect("rows").is_empty(), "the closed turn stays closed");
+
+    // A turn row that still exists is refused to A outright: the fence B took is newer.
+    let queued = on_a.accept_turn(&session(), &chat("later")).await.expect("accepted");
+    for (what, result) in [
+        ("start", on_a.start_turn(queued).await),
+        ("resume", on_a.note_resume(queued, 1).await.map(|_| ())),
+        ("finish", on_a.finish_turn(queued).await),
+    ] {
+        let error = result.expect_err(what);
+        assert!(vizier_core::storage::fence::is_ownership_lost(&error), "{what}: {error}");
+    }
+    on_b.finish_turn(queued).await.expect("b, the owner, may close it");
+
+    a.shutdown().await.expect("shutdown a");
+    b.shutdown().await.expect("shutdown b");
+}
