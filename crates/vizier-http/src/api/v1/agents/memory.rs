@@ -281,45 +281,6 @@ pub async fn delete_memory_scoped(
     Ok(api_response(StatusCode::OK, message))
 }
 
-/// Search by name; sorts `documents` (most first), `updated` (newest first), `links` (most
-/// first) and `name`. No filters.
-struct BundleListing;
-
-impl Listing<BundleSummary> for BundleListing {
-    fn matches(&self, item: &BundleSummary, q: &str) -> bool {
-        item.name.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[BundleSummary]) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn in_filter(&self, _: &str, _: &BundleSummary) -> bool {
-        false
-    }
-
-    fn sort_key(&self, item: &BundleSummary, sort: &str) -> SortKey {
-        match sort {
-            "updated" => SortKey::Num(item.updated_at.map_or(0, |t| t.timestamp_millis())),
-            "links" => SortKey::Num(item.link_count as i64),
-            "name" => SortKey::text(&item.name),
-            _ => SortKey::Num(item.concept_count as i64),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["documents", "updated", "links", "name"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "name" {
-            SortOrder::Asc
-        } else {
-            SortOrder::Desc
-        }
-    }
-}
-
 #[utoipa::path(
     get,
     tag = "agent_memory",
@@ -337,7 +298,7 @@ pub async fn list_bundles(
     Extension(user): Extension<crate::auth::Principal>,
 ) -> Result<crate::models::response::Response<serde_json::Value>, ApiError> {
     let bundles = service::memory::list_bundles(&services(&state), &user, &agent_id).await?;
-    Ok(page::respond(bundles, &BundleListing, &query))
+    Ok(page::respond(bundles, &service::memory::BundleListing, &query))
 }
 
 pub async fn delete_bundle_handler(

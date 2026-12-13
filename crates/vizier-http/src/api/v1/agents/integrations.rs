@@ -146,7 +146,7 @@ pub async fn list(
                     counts: Some(page.counts),
                 },
             ),
-            Err(e) => plain(StatusCode::BAD_REQUEST, e.code),
+            Err(e) => plain(StatusCode::BAD_REQUEST, e.message().to_string()),
         };
     }
     ok(

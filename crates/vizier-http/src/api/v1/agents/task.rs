@@ -50,48 +50,6 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
     )
 }
 
-/// Filters `active` and `last_run_failed`; sorts `next_run` (soonest first, none last),
-/// `name` and `last_run` (newest first).
-struct TaskListing;
-
-impl Listing<TaskResponse> for TaskListing {
-    fn matches(&self, item: &TaskResponse, q: &str) -> bool {
-        item.title.to_lowercase().contains(q) || item.slug.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[TaskResponse]) -> Vec<String> {
-        vec!["active".into(), "last_run_failed".into()]
-    }
-
-    fn in_filter(&self, filter: &str, item: &TaskResponse) -> bool {
-        match filter {
-            "active" => item.is_active,
-            "last_run_failed" => item
-                .last_run
-                .as_ref()
-                .is_some_and(|r| matches!(r.state, TaskRunState::NoResponse | TaskRunState::Interrupted)),
-            _ => false,
-        }
-    }
-
-    fn sort_key(&self, item: &TaskResponse, sort: &str) -> SortKey {
-        match sort {
-            "name" => SortKey::text(&item.title),
-            "last_run" => SortKey::Num(item.last_run.as_ref().map_or(0, |r| r.ran_at.timestamp_millis())),
-            // No next run sorts after every real one.
-            _ => SortKey::Num(item.next_run.map_or(i64::MAX, |t| t.timestamp_millis())),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["next_run", "name", "last_run"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "last_run" { SortOrder::Desc } else { SortOrder::Asc }
-    }
-}
-
 #[utoipa::path(
     get,
     tag = "agent_tasks",
@@ -119,7 +77,7 @@ pub async fn get_tasks(
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<serde_json::Value> {
     match tasks::list(&services(&state), &user, &agent_id, params.is_active).await {
-        Ok(response) => page::respond(response, &TaskListing, &list),
+        Ok(response) => page::respond(response, &tasks::TaskListing, &list),
         Err(e) => fail(e),
     }
 }
@@ -368,12 +326,12 @@ mod listing_tests {
         .map(TaskResponse::from)
         .collect();
         let q = ListQuery { limit: Some(10), ..Default::default() };
-        let page = paginate(items.clone(), &TaskListing, &q).ok().unwrap();
+        let page = paginate(items.clone(), &tasks::TaskListing, &q).ok().unwrap();
         assert_eq!(page.items.iter().map(|t| t.slug.as_str()).collect::<Vec<_>>(), ["soon", "later", "off"]);
         assert_eq!(page.counts["active"], 2);
 
         let q = ListQuery { filter: Some("active".into()), q: Some("LAT".into()), limit: Some(10), ..Default::default() };
-        let page = paginate(items, &TaskListing, &q).ok().unwrap();
+        let page = paginate(items, &tasks::TaskListing, &q).ok().unwrap();
         assert_eq!(page.total, 1);
     }
 }

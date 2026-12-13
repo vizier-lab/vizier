@@ -2,10 +2,17 @@
 
 use std::collections::HashMap;
 
+use chrono::{DateTime, Local};
+use serde::Serialize;
+
 use crate::{
     access,
     auth::Principal,
-    service::{ServiceError, Services, users::fail},
+    service::{
+        ServiceError, Services,
+        page::{Listing, SortKey, SortOrder},
+        users::fail,
+    },
     storage::user::{AVAILABLE_PERMISSIONS, Retired, Role, UserStorage, retired},
 };
 
@@ -144,6 +151,80 @@ pub async fn delete(services: &Services, principal: &Principal, role_id: &str) -
         .delete_role(role_id)
         .await
         .map_err(|e| fail("Failed to delete role", e))
+}
+
+
+#[derive(Debug, Serialize, Clone)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RoleResponse {
+    pub role_id: String,
+    pub name: String,
+    pub permissions: Vec<String>,
+    pub is_system: bool,
+    pub created_at: DateTime<Local>,
+}
+
+impl From<Role> for RoleResponse {
+    fn from(r: Role) -> Self {
+        Self {
+            role_id: r.role_id,
+            name: r.name,
+            permissions: r.permissions,
+            is_system: r.is_system,
+            created_at: r.created_at,
+        }
+    }
+}
+
+/// A role with how many people have it.
+#[derive(Debug, Serialize, Clone)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct RoleItem {
+    #[serde(flatten)]
+    pub role: RoleResponse,
+    pub people: usize,
+}
+
+impl From<(Role, usize)> for RoleItem {
+    fn from((role, people): (Role, usize)) -> Self {
+        Self { role: role.into(), people }
+    }
+}
+
+/// Filters `builtin` and `custom`; sorts `people` (most first) and `name`.
+pub struct RoleListing;
+
+impl Listing<RoleItem> for RoleListing {
+    fn matches(&self, item: &RoleItem, q: &str) -> bool {
+        item.role.name.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, _: &[RoleItem]) -> Vec<String> {
+        vec!["builtin".into(), "custom".into()]
+    }
+
+    fn in_filter(&self, filter: &str, item: &RoleItem) -> bool {
+        match filter {
+            "builtin" => item.role.is_system,
+            "custom" => !item.role.is_system,
+            _ => false,
+        }
+    }
+
+    fn sort_key(&self, item: &RoleItem, sort: &str) -> SortKey {
+        match sort {
+            "name" => SortKey::text(&item.role.name),
+            _ => SortKey::Num(item.people as i64),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["people", "name"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "name" { SortOrder::Asc } else { SortOrder::Desc }
+    }
 }
 
 #[cfg(test)]
