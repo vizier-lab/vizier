@@ -55,57 +55,6 @@ pub struct IntegrationList {
     pub counts: Option<BTreeMap<String, usize>>,
 }
 
-/// MCP servers on the agent's page. Filters `down` (a connection that is not up) and `disabled`;
-/// sorts `name` and `tools` (most first).
-pub struct McpListing;
-
-impl McpListing {
-    fn tool_count(item: &IntegrationItem) -> i64 {
-        match item.status {
-            IntegrationStatus::Running { tools } => tools.unwrap_or(0) as i64,
-            _ => 0,
-        }
-    }
-}
-
-impl Listing<IntegrationItem> for McpListing {
-    fn matches(&self, item: &IntegrationItem, q: &str) -> bool {
-        item.integration.name.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[IntegrationItem]) -> Vec<String> {
-        vec!["down".into(), "disabled".into()]
-    }
-
-    fn in_filter(&self, filter: &str, item: &IntegrationItem) -> bool {
-        match filter {
-            "down" => matches!(
-                item.status,
-                IntegrationStatus::Reconnecting { .. }
-                    | IntegrationStatus::Failed { .. }
-                    | IntegrationStatus::Unreachable { .. }
-            ),
-            "disabled" => !item.integration.enabled,
-            _ => false,
-        }
-    }
-
-    fn sort_key(&self, item: &IntegrationItem, sort: &str) -> SortKey {
-        match sort {
-            "tools" => SortKey::Num(Self::tool_count(item)),
-            _ => SortKey::text(&item.integration.name),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["name", "tools"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "tools" { SortOrder::Desc } else { SortOrder::Asc }
-    }
-}
-
 fn fail(e: vizier_core::service::ServiceError) -> Response {
     failure(e, Some(integrations_required()))
 }
@@ -135,7 +84,7 @@ pub async fn list(
     let (can_manage, items) = (listing.can_manage, listing.items);
     // Paging is the MCP page's: the other families hold a handful of rows.
     if paging.is_paged() && query.family == Some(IntegrationFamily::Mcp) {
-        return match paginate(items, &McpListing, &paging) {
+        return match paginate(items, &service::McpListing, &paging) {
             Ok(page) => ok(
                 StatusCode::OK,
                 IntegrationList {
@@ -291,12 +240,7 @@ pub async fn get_grants(
     }
 }
 
-#[derive(Debug, Deserialize, utoipa::ToSchema)]
-pub struct SetGrants {
-    pub mcp: Option<bool>,
-    pub addon: Option<bool>,
-    pub channel: Option<bool>,
-}
+pub use service::SetGrants;
 
 #[utoipa::path(
     put,
@@ -317,15 +261,7 @@ pub async fn set_grants(
     Path(agent_id): Path<String>,
     Json(body): Json<SetGrants>,
 ) -> Response {
-    let changes: Vec<(IntegrationFamily, bool)> = [
-        (IntegrationFamily::Mcp, body.mcp),
-        (IntegrationFamily::Addon, body.addon),
-        (IntegrationFamily::Channel, body.channel),
-    ]
-    .into_iter()
-    .filter_map(|(family, on)| Some((family, on?)))
-    .collect();
-    match service::set_grants(&svc(&state), &user, &agent_id, &changes).await {
+    match service::set_grants(&svc(&state), &user, &agent_id, &body.changes()).await {
         Ok(grants) => ok(StatusCode::OK, grants),
         Err(e) => fail(e),
     }
