@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
+import { joinNames } from '../lib/connect'
 import { cardState } from '../lib/integrations'
 import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
 import { useIntegrationList } from '../lib/useIntegrationList'
@@ -24,6 +25,18 @@ type Platform = (typeof PLATFORMS)[number]['value']
 
 /** The platforms this build can connect to: each is its own `channel/<platform>` capability. */
 export const builtPlatforms = (features: string[] | null) => PLATFORMS.filter((p) => hasCapability(features, `channel/${p.value}`))
+
+/** The empty page's invitation, naming only the platforms this build can connect to. */
+export function noChannelsMessage(platforms: readonly { value: string; label: string }[]): string {
+    const bots = platforms.filter((p) => p.value !== 'whatsapp').map((p) => p.label)
+    const number = platforms.some((p) => p.value === 'whatsapp')
+    const bot = bots.length > 0 ? `a ${joinNames(bots, 'or')} bot` : undefined
+    if (bot && number) return `Connect ${bot}, or a WhatsApp number, to chat with this agent there.`
+    return `Connect ${bot ?? 'a WhatsApp number'} to chat with this agent there.`
+}
+
+/** What the page says when this build has no chat platform at all. */
+export const NO_PLATFORMS_MESSAGE = `This server was built without ${joinNames(PLATFORMS.map((p) => p.label))}. The agent still talks in the WebUI.`
 
 const platformLabel = (kind: string) => PLATFORMS.find((p) => p.value === kind)?.label ?? kind
 
@@ -76,12 +89,14 @@ export default function IntegrationsChannels() {
                     <EmptyState kind="error" title="Couldn’t load channels" message={error.message} />
                 ) : !data ? (
                     <Skeleton className="h-120" />
+                ) : data.items.length === 0 && platforms.length === 0 ? (
+                    <EmptyState kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
                 ) : data.items.length === 0 ? (
                     <EmptyState
                         kind="empty"
                         icon="channels"
                         title="No channels yet"
-                        message="Connect a Discord or Telegram bot, or a WhatsApp number, to chat with this agent there."
+                        message={noChannelsMessage(platforms)}
                         action={canAdd ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
                     />
                 ) : (
