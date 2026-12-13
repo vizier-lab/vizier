@@ -8,7 +8,7 @@
 //! - numbers inside `google.protobuf.Value`/`Struct` (always doubles in proto) become integers
 //!   again when they are whole, as a REST client wrote them.
 //!
-//! Hand conversions (where this cannot work) are listed in `contracts/grpc-api.md`.
+//! A message this round trip cannot convert gets a hand conversion beside its handler.
 
 use std::sync::LazyLock;
 
