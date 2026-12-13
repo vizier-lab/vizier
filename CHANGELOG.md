@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 
 - Bump version to 0.18.0-rc.1
 - Bump version to 0.18.0-rc.1
+- Bump version to 0.18.0-rc.1
 ## [0.17.3] - 2026-12-09
 
 ### 🚀 Features
