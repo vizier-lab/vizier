@@ -48,7 +48,8 @@ pub trait Gate: Send + Sync {
     fn may_run(&self) -> bool;
 
     /// [`Self::may_run`] for one piece of work that can be held apart from the rest, such as one
-    /// bot's reader. A gate that holds everything or nothing keeps the default.
+    /// bot's reader. Asked only while [`Self::may_run`] is `true`, so a gate that holds
+    /// everything or nothing keeps the default.
     fn may_run_for(&self, key: &GateKey) -> bool {
         let _ = key;
         self.may_run()

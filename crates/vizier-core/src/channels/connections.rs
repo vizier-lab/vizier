@@ -149,8 +149,15 @@ impl ChannelConnections {
     /// node read. A reader whose key is closed is stopped: a node that lost a bot's lease must
     /// not keep its reader alive next to the one that took over.
     pub async fn reconcile(&self) {
-        let reads = |id: &str| self.gate.may_run_for(&GateKey::Reader(id.to_string()));
-        let integrations = match self.deps.storage.list_integrations().await {
+        // A closed gate holds no reader at all, whatever it would say per key.
+        let open = self.gate.may_run();
+        let reads = |id: &str| open && self.gate.may_run_for(&GateKey::Reader(id.to_string()));
+        let listed = if open {
+            self.deps.storage.list_integrations().await
+        } else {
+            Ok(Vec::new())
+        };
+        let integrations = match listed {
             Ok(integrations) => integrations,
             Err(e) => {
                 tracing::warn!("cannot read channel connections, leaving open readers as they are: {e}");
