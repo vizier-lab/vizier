@@ -77,18 +77,14 @@ pub async fn download_file(
         (status, json).into_response()
     };
 
-    let Ok(blob) = service::locate(&svc(&state), &file_id).await else {
+    let Ok(download) = service::download(&svc(&state), &file_id).await else {
         return not_found();
     };
-
-    let mime_type = mime_guess::from_path(blob.meta.key.file_name())
-        .first_or_octet_stream()
-        .to_string();
     let range = headers
         .get(axum::http::header::RANGE)
         .and_then(|v| v.to_str().ok());
 
-    blob_response(&blob, range, &[(CONTENT_TYPE, mime_type)])
+    blob_response(&download.blob, range, &[(CONTENT_TYPE, download.mime_type)])
         .await
         .unwrap_or_else(not_found)
 }
