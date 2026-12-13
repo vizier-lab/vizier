@@ -6,17 +6,17 @@
 
 ## Summary
 
-Turn the Fleet role skeletons into working roles over a real network bus. The engine already runs only the subsystems of the selected roles, gates the scheduler and readers, and sends every agent request, command and session event over a `vizier_schema::Bus`; the bus is just always in-process today. So the plan is mostly wiring: inject a bus into the runtime, add a NATS backend (`vizier-bus-nats`), put lease-backed gates and placement in `vizier-fleet`, replace the remaining one-process assumptions (reader state, client-tool routing, skills on disk, the unconditional control claim), add a gRPC front door (`vizier-grpc`) that reuses the desktop dispatcher, validate cluster configuration at startup, and report the build's capabilities so the WebUI hides what the build lacks. Single node and the desktop app keep the in-process bus and behave exactly as today.
+Turn the Fleet role skeletons into working roles over a real network bus. The engine already runs only the subsystems of the selected roles, gates the scheduler and readers, and sends every agent request, command and session event over a `vizier_schema::Bus`; the bus is just always in-process today. So the plan is mostly wiring: inject a bus into the runtime, add a NATS backend (`vizier-bus-nats`), put lease-backed gates and placement in `vizier-fleet`, replace the remaining one-process assumptions (reader state, client-tool routing, skills on disk, the unconditional control claim), add a typed gRPC API (`vizier-grpc`) with one rpc per REST operation, its proto generated from the OpenAPI document and its handlers calling `core::service` like the REST handlers, validate cluster configuration at startup, and report the build's capabilities so the WebUI hides what the build lacks. Single node and the desktop app keep the in-process bus and behave exactly as today.
 
 ## Technical Context
 
 **Language/Version**: Rust 2024 edition (workspace toolchain); TypeScript/React for the WebUI part.
 
-**Primary Dependencies**: existing (`tokio`, `axum`, `serde`, `tracing`, OpenTelemetry); new: `async-nats` (in `vizier-bus-nats` only), `tonic` + `prost` + `protox` + `tonic-health` + `tonic-reflection` (in `vizier-grpc` only). Core gains none (the `policy` job enforces it).
+**Primary Dependencies**: existing (`tokio`, `axum`, `serde`, `tracing`, OpenTelemetry); new: `async-nats` (in `vizier-bus-nats` only), `tonic` + `prost` + `pbjson` + `protox` + `tonic-health` + `tonic-reflection` (in `vizier-grpc` only). Core gains none (the `policy` job enforces it).
 
 **Storage**: PostgreSQL + S3 required for every role other than `all` (#157); SQLite + local files stay the single-node default. NATS KV buckets `vizier_leases` and `vizier_state` hold leases and small shared state, never durable data.
 
-**Testing**: `cargo test` per crate; `vizier-schema` conformance suite against the in-process and NATS backends; role tests alone in `vizier-fleet/tests/` with `Harness` and `ScriptedPeer`; two-runtime tests over one in-process bus for cross-node paths; the HTTP conformance harness extended to the bus-backed and gRPC paths; WebUI vitest for `useCapability` and each gated area. End-to-end: dummyplug agent steps in [quickstart.md](quickstart.md), on a single node and on the docker-compose cluster.
+**Testing**: `cargo test` per crate; `vizier-schema` conformance suite against the in-process and NATS backends; role tests alone in `vizier-fleet/tests/` with `Harness` and `ScriptedPeer`; two-runtime tests over one in-process bus for cross-node paths; the HTTP conformance harness extended to the bus-backed path and to every rpc (matched by operation id); a proto-in-sync test against the OpenAPI document; a round-trip test per generated message; WebUI vitest for `useCapability` and each gated area. End-to-end: dummyplug agent steps in [quickstart.md](quickstart.md), on a single node and on the docker-compose cluster.
 
 **Target Platform**: Linux servers (containers) for cluster roles; every existing target keeps building (musl included: `async-nats` uses rustls, `protox` needs no `protoc`).
 
@@ -34,7 +34,7 @@ Turn the Fleet role skeletons into working roles over a real network bus. The en
 
 | Principle / gate | Status | How |
 |---|---|---|
-| I. Lean by default | Pass | Two new crates exist only to keep `async-nats` and `tonic` out of core (an epic rule the `policy` job enforces). No new trait without two implementations: `SkillSource` (disk, blob), bus backends (in-process, NATS), gates (always-yes, lease-backed). gRPC v1 reuses the desktop dispatcher instead of hand-typing every route (R12). |
+| I. Lean by default | Pass | Two new crates exist only to keep `async-nats` and `tonic` out of core (an epic rule the `policy` job enforces). No new trait without two implementations: `SkillSource` (disk, blob), bus backends (in-process, NATS), gates (always-yes, lease-backed). The gRPC proto is generated from the OpenAPI document (one source for both APIs) rather than hand-written (R12). |
 | II. Trait-based extensibility | Pass | Bus backends registered in a factory table (`BusKinds`), not matched on a kind string in callers; gates and placement behind `Gate`/`Placement`; capability refusal reads each integration kind's declared requirement, never branches on kind ids. |
 | III. Self-contained default | Pass | NATS, PostgreSQL and S3 are needed only when a role other than `all` is chosen; `vizier run` with no config is unchanged. The bus defaults to in-process. |
 | IV. Portability | Pass | rustls everywhere; `protox` instead of `protoc`; no OS-specific code. `cross build` checked for the new crates in CI. |
@@ -77,7 +77,7 @@ crates/
 │   ├── src/conformance.rs           # + expiry, lease-watch-expired, no-responders cases
 │   ├── src/version.rs               # FLEET_PROTOCOL
 │   ├── src/contracts/*.rs           # control, channels, gateway-grpc filled in; worker/gateway updated
-│   └── proto/vizier/v1/{api,chat}.proto
+│   └── proto/vizier/v1/            # generated from OpenAPI, checked in: one .proto per tag + field-numbers.lock
 ├── vizier-bus-nats/                 # NEW: async-nats Messaging, Leases (KV), SharedState (KV)
 │   ├── src/{lib,messaging,leases,state,connect}.rs
 │   └── tests/conformance_nats.rs    # runs vizier-schema's suite when NATS_URL is set
@@ -91,6 +91,7 @@ crates/
 │   ├── src/build.rs                 # NEW: FEATURES registry (BuildCapabilities)
 │   ├── src/service/                 # capability refusal on agent/integration/provider writes
 │   ├── src/service/error.rs         # ServiceError::capability_unavailable
+│   ├── src/service/**               # receives handler logic shared by REST and gRPC
 │   └── src/encryption/key.rs        # KeyPolicy::External
 ├── vizier-fleet/
 │   ├── src/lease.rs                 # NEW: LeaseKeeper (renew loop, safety window, AtomicBool)
@@ -101,10 +102,15 @@ crates/
 │   ├── src/validate.rs              # NEW: startup validation (ConfigProblem list)
 │   ├── src/{control,worker,channels,gateway_http,gateway_grpc}.rs   # real roles
 │   └── tests/{control,worker,channels,gateway_http,two_nodes}.rs
-├── vizier-grpc/                     # NEW: tonic server; Api.Call via Dispatcher, Chat stream, auth
-│   ├── build.rs                     # protox + tonic-build from vizier-schema/proto
-│   └── src/{lib,api,chat,auth,status}.rs
+├── vizier-grpc/                     # NEW: typed tonic server over core::service
+│   ├── build.rs                     # protox + tonic-build + pbjson-build from vizier-schema/proto
+│   ├── src/{lib,auth,status,convert,server}.rs
+│   ├── src/services/<tag>.rs        # one handler per rpc, calling core::service
+│   ├── src/streams/{chat,inbox,blobs,memory_import}.rs
+│   └── tests/{proto_in_sync,round_trip,every_operation_served}.rs
 ├── vizier-http/
+│   ├── src/lib.rs                   # pub fn openapi(); tag + unique operation_id on every path
+│   ├── src/api/v1/**                # handler logic beyond parse/call/wrap moved into core::service
 │   ├── src/api/v1/utils.rs          # capabilities extended and public
 │   ├── src/topic.rs                 # client-tool routing via gateway.{node}.client
 │   └── tests/conformance/           # + bus-backed mode, + gRPC mode
@@ -138,7 +144,11 @@ Stacked PRs, each green on its own (R20):
 4. **HTTP gateway (#169)** — gateway role, remaining local reads moved, conformance in bus-backed mode.
 5. **Channels (#167)** — reader gate, reader state in shared state, command sync by holder.
 6. **Configuration and operations (#171)** — validation, version/capability checks, `agent ps`, telemetry, guide, compose example.
-7. **gRPC gateway (#170)** — `vizier-grpc`, auth, conformance in gRPC mode, docs.
+7. **gRPC gateway (#170)**, in four PRs:
+   - 7a. OpenAPI hygiene: a tag and a unique operation id on all 203 paths; `vizier_http::openapi()`; the audit of REST handlers doing more than parse/call/wrap, and that logic moved into `core::service`. No behaviour change (REST conformance unchanged).
+   - 7b. The generator and the crate: proto rendering, `field-numbers.lock`, in-sync and round-trip tests, `vizier-grpc` skeleton, auth, error mapping, health, reflection, the role wiring and `Chat.Stream` / `Inbox.Stream`.
+   - 7c. Unary rpcs for every tag, each with its conformance vectors passing over gRPC.
+   - 7d. Byte streams and memory import; the every-operation-served test turns on; docs and a client example.
 8. **Capabilities (#173)** — independent after PR 1: endpoint, refusal, WebUI gating, docs.
 
 Each PR removes its role's arm from `vizier_fleet::pending` and fills its bus contract file.
@@ -147,7 +157,8 @@ Each PR removes its role's arm from `vizier_fleet::pending` and fills its bus co
 
 - **NATS ≥ 2.11 per-key TTL** is a hard requirement; the backend checks the server version at connect and refuses with the version named.
 - **Fencing across clocks**: ownership never depends on comparing node clocks (KV TTL is server-side, tokens are revisions).
-- **gRPC `Api.Call` is untyped JSON**: acceptable for v1 parity; typed services can follow without breaking it.
+- **The OpenAPI document is incomplete in places** (untyped bodies, missing schemas): the generator refuses to map an operation without a typed request and response, so 7a also fills those gaps; this is the largest unknown in the gRPC work.
+- **Proto stability**: field numbers are pinned by the lock file, but renaming a REST field is now a breaking gRPC change; the proto-in-sync diff makes it visible in review.
 - **Skills migration**: the one-time upload must be idempotent and never block startup.
 
 ## Complexity Tracking

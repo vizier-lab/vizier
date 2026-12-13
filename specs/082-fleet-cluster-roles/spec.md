@@ -125,7 +125,7 @@ A self-hoster runs a lean build without, say, Docker shells, voice or Discord. T
 
 ### User Story 7 - Other software drives vizier over gRPC (Priority: P3)
 
-A developer integrates vizier into their own system through gRPC: the same operations as the HTTP API, with chat as a two-way stream. Authentication is either required (same accounts, API keys and permissions as HTTP) or off for a trusted network, chosen in config.
+A developer integrates vizier into their own system through gRPC: the same operations as the HTTP API, each a typed call with typed messages, and chat as a typed two-way stream. Authentication is either required (same accounts, API keys and permissions as HTTP) or off for a trusted network, chosen in config.
 
 **Why this priority**: Valuable for integrators, but people and bots are served without it.
 
@@ -211,8 +211,8 @@ A developer integrates vizier into their own system through gRPC: the same opera
 
 **gRPC gateway (#170)**
 
-- **FR-050**: A gRPC gateway MUST offer the same operations as the HTTP gateway over the core service layer, with chat as a two-way stream and unary calls for the rest; it MUST be in the default build and removable by a build flag.
-- **FR-051**: The service definition MUST be versioned and kept in step with the HTTP API by running every conformance vector through gRPC against the same baseline.
+- **FR-050**: A gRPC gateway MUST offer the same operations as the HTTP gateway as a typed API: one typed call per operation, with typed request and response messages, served over the core service layer; chat and other streams MUST be typed streams. A generic call that carries an untyped request is not acceptable. It MUST be in the default build and removable by a build flag.
+- **FR-051**: The service definition MUST be versioned, derived from the same API description as the HTTP API so the two cannot drift silently, keep field numbering stable across releases, and be checked by running every conformance vector through gRPC against the same baseline.
 - **FR-052**: Service error kinds MUST map one to one onto gRPC status codes, mirroring the HTTP error envelope.
 - **FR-053**: Authentication MUST be configurable as required or none; when required, the caller MUST be resolved as the HTTP gateway does, with permissions re-read per call; when none, binding a non-loopback address MUST be refused unless explicitly allowed.
 - **FR-054**: The gateway MUST offer health and reflection, and TLS options.

@@ -84,15 +84,20 @@ cargo run -p vizier --no-default-features --features role-all,bus-nats -- run --
 ## 9. gRPC (US7)
 
 ```sh
-grpcurl -H "authorization: Bearer $TOKEN" -d '{"method":"GET","path":"/agents"}' localhost:50051 vizier.v1.Api/Call
+grpcurl -H "authorization: Bearer $TOKEN" localhost:50051 list            # every service, from reflection
+grpcurl -H "authorization: Bearer $TOKEN" localhost:50051 vizier.v1.Agents/ListAgents
 ```
 
-**Expect** the same status and JSON body as `GET /api/v1/agents`. Without the header: `UNAUTHENTICATED`. Open `vizier.v1.Chat/Stream`, send `open` for `alpha` then `send` `context`. **Expect** the same frames a WebSocket receives.
+1. **Expect** `ListAgents` to return the same agents as `GET /api/v1/agents`, as typed fields.
+2. Without the header: `UNAUTHENTICATED`. Revoke the key, call again: `UNAUTHENTICATED` on the next call.
+3. On a lean build without `channel-discord`, `vizier.v1.Integrations/CreateIntegration` with kind `discord`. **Expect** `FAILED_PRECONDITION` with `vizier-error-bin` carrying `code: "capability_unavailable"`.
+4. Open `vizier.v1.Chat/Stream`, send `OpenTopic` for `alpha`, then a send frame with `context`. **Expect** the same frames a WebSocket receives for the same message, as typed `VizierResponse` messages.
 
 ## Automated equivalents
 
 - `cargo test -p vizier-schema` (conformance, in-process) and `NATS_URL=… cargo test -p vizier-bus-nats`.
 - `cargo test -p vizier-fleet` (each role alone; two-node tests on one in-process bus).
-- `cargo test -p vizier-http --test conformance` (single node, bus-backed, gRPC modes).
+- `cargo test -p vizier-http --test conformance` (single node, bus-backed, every rpc over gRPC).
+- `cargo test -p vizier-grpc` (proto in sync with OpenAPI, message round trips, every operation served).
 - `cargo test -p vizier --no-default-features --features role-<each>` (each role alone, as CI does).
 - `just web-check` (capability store and gated areas).
