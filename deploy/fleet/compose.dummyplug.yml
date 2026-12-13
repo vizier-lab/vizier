@@ -1,0 +1,12 @@
+# Adds the offline dummyplug model server, for the walk-through in
+# specs/082-fleet-cluster-roles/quickstart.md. Agents on the `dummyplug` provider need no keys.
+#   docker compose -f docker-compose.yml -f compose.dummyplug.yml up -d
+x-dummyplug-env: &dummyplug-env
+  DUMMYPLUG_URL: http://dummyplug:9998/v1
+
+services:
+  dummyplug:
+    build: ../../dummyplug
+    restart: unless-stopped
+  worker-1: { environment: *dummyplug-env }
+  worker-2: { environment: *dummyplug-env }

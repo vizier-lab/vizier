@@ -37,8 +37,8 @@ roles. It then has one engine that does each role's work.
   the lease, the leader places the agent on another worker. The new worker resumes in-flight
   turns from their last saved step.
 - **Bots.** A channels node reads a bot only while it holds the bot's lease
-  (`lease.reader.{integration}`). If it stops, another channels node takes the bot within the
-  lease's TTL.
+  (`lease.reader.{integration}`). If it stops, another channels node takes the bot about one
+  lease TTL later (see below).
 - **Scheduled work.** Only the control node holding `lease.leader` runs the scheduler. A leader
   that cannot renew its lease stops before the lease expires. A standby takes over after expiry,
   so a task never fires twice.
@@ -52,7 +52,7 @@ on any gateway returns the same view as JSON.
 |---|---|
 | **PostgreSQL** (with pgvector) | Every node shares one database. SQLite is one file on one machine, so a cluster refuses it. |
 | **S3-compatible blob store** | Files, artifacts and installed skills must be readable from any node. |
-| **NATS 2.11 or later**, three nodes, JetStream on | The bus: requests, events, leases and shared state. Version 2.11 adds the per-key expiry that leases need. |
+| **NATS 2.11 or later**, three nodes, JetStream on, `max_payload: 2MB` or more | The bus: requests, events, leases and shared state. Version 2.11 adds the per-key expiry that leases need; a node refuses a server whose `max_payload` is below 2 MiB (the NATS default is 1 MiB). |
 | **One encryption key** | Every node encrypts and decrypts the same database. |
 
 ## Configuration
@@ -60,28 +60,33 @@ on any gateway returns the same view as JSON.
 Every node takes the same `vizier.yaml`, plus a `fleet` section:
 
 ```yaml
-storage:
-  type: postgres             # the URL is read from VIZIER_DATABASE_URL
-objects:
-  type: s3
-  bucket: vizier
-  endpoint: http://minio:9000
-fleet:
-  node_id: worker-1          # unset: the host name and a random suffix
-  bus:
-    kind: nats
-    url: nats://nats-1:4222, nats://nats-2:4222, nats://nats-3:4222
-    replicas: 3              # copies of the shared state; 1 is for development only
-    tls:
-      ca_file: /etc/vizier/nats-ca.pem
-      require: true
-  leases:
-    leader_ttl: 15s
-    agent_ttl: 15s
-    reader_ttl: 30s
+vizier:
+  storage:
+    type: postgres             # the URL is read from VIZIER_DATABASE_URL
+  objects:
+    type: s3
+    bucket: vizier
+    region: us-east-1
+    endpoint: http://minio:9000
+  fleet:
+    node_id: worker-1          # unset: the host name and a random suffix
+    bus:
+      kind: nats
+      url: nats://nats-1:4222, nats://nats-2:4222, nats://nats-3:4222
+      replicas: 3              # copies of the shared state; 1 is for development only
+      tls:
+        ca_file: /etc/vizier/nats-ca.pem
+        require: true
+    leases:
+      leader_ttl: 15s
+      agent_ttl: 15s
+      reader_ttl: 30s
 ```
 
-A lease's TTL is how long work waits after a node dies before another node takes it over.
+A lease's TTL sets how long work waits after a node dies before another node takes it over. A
+holder renews every third of a TTL and the lease expires one TTL after the last renewal; a
+waiting node tries again every third of a TTL. A takeover therefore comes between two thirds of
+a TTL and a third more than one: 10 to 20 seconds at `15s`.
 Shorter TTLs mean faster failover. They also mean more renewals, and a short network pause
 becomes more likely to move work.
 
@@ -110,7 +115,7 @@ is read from `$<ROLE>_NATS_PASSWORD`.
 
 [`deploy/fleet/docker-compose.yml`](https://github.com/vizier-lab/vizier/tree/master/deploy/fleet)
 runs a whole cluster on one machine, for trying it out: two gateways, two workers, a channels node,
-two control nodes, three NATS servers, PostgreSQL and MinIO.
+two control nodes, a gRPC gateway, three NATS servers, PostgreSQL and an S3 store.
 
 ### What a node refuses
 

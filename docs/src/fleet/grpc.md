@@ -20,13 +20,14 @@ vizier run --role gateway-grpc
 ```
 
 ```yaml
-fleet:
-  grpc:
-    listen: 0.0.0.0:50051     # the default
-    auth: required            # the default: every call carries a bearer token
-    tls:
-      cert_file: /etc/vizier/grpc.pem
-      key_file: /etc/vizier/grpc-key.pem
+vizier:
+  fleet:
+    grpc:
+      listen: 0.0.0.0:50051     # the default
+      auth: required            # the default: every call carries a bearer token
+      tls:
+        cert_file: /etc/vizier/grpc.pem
+        key_file: /etc/vizier/grpc-key.pem
 ```
 
 Without `tls` the server speaks plain HTTP/2. Put it behind a TLS proxy, or keep it on a private
@@ -51,11 +52,12 @@ unless `allow_unauthenticated_network: true` is also set. Use it only on loopbac
 tool or a sidecar.
 
 ```yaml
-fleet:
-  grpc:
-    listen: 127.0.0.1:50051
-    auth: none
-    act_as: automation
+vizier:
+  fleet:
+    grpc:
+      listen: 127.0.0.1:50051
+      auth: none
+      act_as: automation
 ```
 
 A call without a valid token, or with the token of a user who has since been removed, gets

@@ -1,38 +1,41 @@
 # A whole vizier cluster on one machine, for trying it out: two HTTP gateways behind one port,
-# two workers, a channels node, two control nodes, a three-server NATS cluster, PostgreSQL and
-# MinIO. See docs/src/fleet/guide.md.
+# a gRPC gateway, two workers, a channels node, two control nodes, a three-server NATS cluster,
+# PostgreSQL and an S3 store (RustFS). See docs/src/fleet/guide.md.
 #
 # Usage:
 #   cp .env.example .env    # and fill it in
 #   docker compose up -d
 #   docker compose exec gateway-1 vizier agent ps
 #
-# The WebUI is on http://localhost:9999 (gateway-1) and http://localhost:9998 (gateway-2).
+# The WebUI is on http://localhost:9999 (gateway-1) and http://localhost:9998 (gateway-2); the
+# gRPC API on localhost:50051.
 
 x-vizier: &vizier
   # A release with cluster roles, or one built from this checkout: docker build -t vizier:dev ../..
   image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
   restart: unless-stopped
   volumes:
-    - ./vizier.yaml:/etc/vizier/vizier.yaml:ro
+    # In the home folder: a node's workspace is `.vizier` beside its config, so that folder must
+    # be writable by the container user. `vizier agent ps` in a container finds the node there.
+    - ./vizier.yaml:/home/vizier/vizier.yaml:ro
   environment: &vizier-env
-    VIZIER_CONFIG: /etc/vizier/vizier.yaml
-    VIZIER_DATA_DIR: /data
+    VIZIER_CONFIG: /home/vizier/vizier.yaml
     VIZIER_DATABASE_URL: postgres://vizier:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/vizier
-    VIZIER_S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
-    VIZIER_S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    VIZIER_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+    VIZIER_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
     VIZIER_JWT_SECRET: ${VIZIER_JWT_SECRET:?set VIZIER_JWT_SECRET}
     VIZIER_ENCRYPTION_KEY: ${VIZIER_ENCRYPTION_KEY:?set VIZIER_ENCRYPTION_KEY}
     RUST_LOG: vizier=info
   depends_on:
     postgres: { condition: service_healthy }
-    minio-bucket: { condition: service_completed_successfully }
+    s3-bucket: { condition: service_completed_successfully }
     nats-1: { condition: service_healthy }
     nats-2: { condition: service_healthy }
     nats-3: { condition: service_healthy }
 
 x-nats: &nats
-  image: nats:2.11
+  # The alpine variant: the healthcheck needs wget, which the plain image lacks.
+  image: nats:2.11-alpine
   restart: unless-stopped
   command: ["-c", "/etc/nats/nats.conf"]
   volumes:
@@ -86,6 +89,12 @@ services:
       interval: 5s
       retries: 24
 
+  grpc-1:
+    <<: *vizier
+    hostname: grpc-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: gateway-grpc }
+    ports: ["50051:50051"]
+
   nats-1:
     <<: *nats
     hostname: nats-1
@@ -108,37 +117,39 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/vector.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "vizier"]
       interval: 5s
       retries: 12
 
-  minio:
-    image: minio/minio:latest
+  # Any S3-compatible store works; RustFS is used here because MinIO no longer publishes images.
+  s3:
+    image: rustfs/rustfs:latest
     restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
     volumes:
-      - minio-data:/data
+      - s3-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "nc", "-z", "localhost", "9000"]
       interval: 5s
       retries: 12
 
   # Creates the bucket once, then exits.
-  minio-bucket:
-    image: minio/mc:latest
+  s3-bucket:
+    image: amazon/aws-cli:latest
     depends_on:
-      minio: { condition: service_healthy }
+      s3: { condition: service_healthy }
     entrypoint: >
-      sh -c "mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
-             mc mb --ignore-existing local/vizier"
+      sh -c "aws --endpoint-url http://s3:9000 s3api head-bucket --bucket vizier 2>/dev/null ||
+             aws --endpoint-url http://s3:9000 s3 mb s3://vizier"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
 
 volumes:
   postgres-data:
-  minio-data:
+  s3-data:
