@@ -207,3 +207,17 @@ payload limit, a reused fencing token, an ignored TTL) to prove it fails when it
 | 14 | `state_watch` |
 | 15 | `state_ttl_expiry`, `state_ttl_rewrite_extends`, `state_put_clears_ttl` |
 | 16 | `Bus::require` unit test (`require_names_the_missing_capability`) and the harness test in `vizier-fleet/tests/roles.rs` |
+
+## Gateway reads of agent state
+
+What the HTTP gateway reads about agents, and where each comes from on a node that runs none.
+
+| Read | Source on a gateway node |
+|---|---|
+| Agent list, config, shares | storage |
+| Agent health, setup progress, build errors | `agents::views` shared-state reads (`agent.{id}` keys) |
+| An agent still being created | this node's setup board, then shared state once stored |
+| Turns, commands, cancels | the agent seam over the bus (`agent.{id}.req`, `agents.cmd`) |
+| Session frames | `session.{id}.events`, batched deltas from other nodes |
+| Client tool calls | `gateway.{node}.client`, answered by the socket's own gateway |
+| Chat platform reader health | the channels role's board; on a gateway it moves to shared state with the channels role |

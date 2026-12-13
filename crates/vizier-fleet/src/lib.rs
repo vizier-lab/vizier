@@ -35,7 +35,7 @@ pub use cluster::{
 };
 pub use control::Control;
 pub use gateway_grpc::GatewayGrpc;
-pub use gateway_http::GatewayHttp;
+pub use gateway_http::{GatewayHttp, GatewayNode};
 pub use validate::{
     ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
 };

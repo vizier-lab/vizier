@@ -168,6 +168,9 @@ pub struct DependencyOptions {
     /// The bus to carry requests, commands and events. `None` is a fresh in-process bus.
     pub bus: Option<vizier_schema::Bus>,
     pub key_policy: crate::encryption::KeyPolicy,
+    /// The node this process is, stamped on client tool bindings so a turn on another node can
+    /// reach the socket. `None` is a single-process server.
+    pub node: Option<String>,
     /// A database already open, shared with other engines in this process. `None` opens the
     /// configured one. Cluster nodes share PostgreSQL; a test cluster in one process shares one
     /// SQLite file this way, since each engine still needs a workspace of its own.
@@ -190,7 +193,7 @@ impl VizierDependencies {
     /// [`Self::new`] with what the host decides: its own integration kinds, the bus, and where
     /// the encryption key may come from.
     pub async fn with_options(config: VizierConfig, options: DependencyOptions) -> Result<Self> {
-        let DependencyOptions { kinds, bus, key_policy, database } = options;
+        let DependencyOptions { kinds, bus, key_policy, node, database } = options;
         let sql = match database {
             Some(sql) => sql,
             None => crate::storage::open_store(&config)?,
@@ -434,7 +437,10 @@ impl VizierDependencies {
                 .with_max_keys(10_000),
             ),
             questions: Arc::new(crate::questions::Questions::new()),
-            client_connections: crate::agents::client::ClientConnections::new(),
+            client_connections: match &node {
+                Some(node) => crate::agents::client::ClientConnections::for_node(node),
+                None => crate::agents::client::ClientConnections::new(),
+            },
             live_voice: Arc::new(crate::live_voice::LiveVoiceSessions::default()),
             triggers: Arc::new(crate::triggers::TriggerHub::new(
                 crate::triggers::TriggerKinds::with_addons(&integration_kinds, &config.triggers),

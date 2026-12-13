@@ -58,3 +58,4 @@ tokio-tungstenite.workspace = true
 # The trait the faked speech engines implement in the live voice tests, used exactly as the
 # engine crate uses it.
 async-trait.workspace = true
+vizier-schema.workspace = true

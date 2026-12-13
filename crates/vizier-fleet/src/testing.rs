@@ -35,7 +35,7 @@ use vizier_core::storage::VizierStorage;
 use vizier_schema::testing::ScriptedPeer;
 use vizier_schema::{Bus, BusError, Capabilities, InProcess};
 
-use crate::{Channels, Control, GatewayGrpc, GatewayHttp, NodeOptions, Worker};
+use crate::{Channels, Control, GatewayGrpc, GatewayHttp, GatewayNode, NodeOptions, Worker};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
@@ -122,6 +122,16 @@ impl Harness {
     /// A worker node on this harness's bus and database.
     pub async fn start_worker(&self, node_id: &str) -> Result<Worker, Error> {
         Ok(Worker::start_with(self.bus.clone(), self.node_config(node_id)?, node_id, self.node_options()).await?)
+    }
+
+    /// An HTTP gateway node on this harness's bus and database; serve it with
+    /// `vizier_http::serve_with_shutdown` when a test needs the routes.
+    pub async fn start_gateway_http(&self, node_id: &str) -> Result<GatewayNode, Error> {
+        let mut config = self.node_config(node_id)?;
+        config.channels.http = Some(serde_json::from_value(serde_json::json!({
+            "port": 0, "jwt_secret": "harness-only-secret"
+        }))?);
+        Ok(GatewayHttp::start_node(self.bus.clone(), config, node_id, &self.node_options()).await?)
     }
 
     /// A control node on this harness's bus and database.

@@ -13,6 +13,7 @@ use tower::ServiceExt;
 use vizier_core::{
     config::VizierConfig,
     runtime::{RuntimeOptions, VizierRuntime},
+    server_role::{ServerRole, ServerRoleSet},
     schema::{AgentConfig, Preset, Share},
     storage::{agent::AgentStorage, user::UserStorage},
 };
@@ -79,15 +80,61 @@ async fn send(router: Router, vector: &Vector, jwt: Option<&str>) -> (u16, Value
 
 #[tokio::test]
 async fn desktop_dispatch_matches_the_network_router() {
-    let dir = tempfile::tempdir().unwrap();
-    let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
+    run_vectors(false).await;
+}
+
+/// The same vectors through a gateway-only runtime that reaches agents over the bus: the HTTP
+/// API of a cluster must answer exactly as a single node does.
+#[tokio::test]
+async fn a_gateway_on_the_bus_answers_like_a_single_node() {
+    run_vectors(true).await;
+}
+
+fn conformance_config(dir: &std::path::Path) -> VizierConfig {
+    let mut config = VizierConfig::with_workspace(dir.to_path_buf());
     config.channels.http.as_mut().unwrap().jwt_secret = "conformance-secret".into();
     // No network from a test: a catalogue read would otherwise refresh from models.dev.
     config.catalogue.refresh = false;
+    config
+}
+
+/// With `bus_backed`, `runtime` runs everything but HTTP and the router is served by a second,
+/// gateway-only runtime sharing its bus and database; otherwise one runtime does both.
+async fn run_vectors(bus_backed: bool) {
+    let dir = tempfile::tempdir().unwrap();
+    let bus = vizier_schema::InProcess::new().bus();
     let runtime = VizierRuntime::start(RuntimeOptions {
-        config,
+        config: conformance_config(&dir.path().join("node")),
+        roles: if bus_backed {
+            ServerRoleSet::none().with(ServerRole::Worker).with(ServerRole::Control).with(ServerRole::Channels)
+        } else {
+            ServerRoleSet::all()
+        },
+        bus: bus_backed.then(|| bus.clone()),
         ..Default::default()
     }).await.unwrap();
+    let gateway = if bus_backed {
+        // Nodes share one database, so one key: the gateway reads the worker's key file.
+        let workspace = dir.path().join("gateway");
+        let key = std::path::Path::new(".runtime").join("encryption.key");
+        std::fs::create_dir_all(workspace.join(".runtime")).unwrap();
+        std::fs::copy(dir.path().join("node").join(&key), workspace.join(&key)).unwrap();
+        Some(
+            VizierRuntime::start(RuntimeOptions {
+                config: conformance_config(&workspace),
+                roles: ServerRoleSet::only(ServerRole::GatewayHttp),
+                bus: Some(bus.clone()),
+                node_id: Some("gateway".into()),
+                database: Some(runtime.deps().sql.clone()),
+                ..Default::default()
+            })
+            .await
+            .unwrap(),
+        )
+    } else {
+        None
+    };
+    let served = gateway.as_ref().unwrap_or(&runtime);
     let storage = runtime.deps().storage.clone();
     let http_cfg = runtime.deps().config.channels.http.clone().unwrap();
     let auth = AuthService::new(&http_cfg);
@@ -136,7 +183,7 @@ async fn desktop_dispatch_matches_the_network_router() {
         let dispatcher = Dispatcher::new(&runtime, person.id.clone());
         for (i, vector) in groups::all().iter().enumerate() {
             covered.insert(vector.path.to_string());
-            let net = send(vizier_http::router(&runtime, &http_cfg), vector, Some(&person.jwt)).await;
+            let net = send(vizier_http::router(served, &http_cfg), vector, Some(&person.jwt)).await;
             let res = dispatcher
                 .dispatch(
                     Request::builder()

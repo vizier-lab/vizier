@@ -46,6 +46,17 @@ const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 *
 /// How long a health check waits for the agent manager.
 const HEALTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
+impl SessionFrame {
+    /// Whether this frame is a token delta: one small piece of a turn's streamed text, which
+    /// other nodes receive in batches.
+    pub fn is_delta(&self) -> bool {
+        matches!(
+            self,
+            SessionFrame::Response(VizierResponse { content: crate::schema::VizierResponseContent::Thinking(_), .. })
+        )
+    }
+}
+
 /// Something pushed to whoever is watching a session, outside of a turn they started
 /// themselves: a background job changing state, or the frames of a turn a background report
 /// woke. WebUI sockets subscribe, each filtering on its own session, and Discord/Telegram
@@ -241,6 +252,11 @@ pub struct VizierTransport {
     /// Where durable requests are journaled. `None` for
     /// a transport nothing restarts around, such as the tests'.
     journal: Option<JournalHandle>,
+
+    /// Whether other nodes may be on the bus. On a bus of its own this node holds every agent
+    /// there is, so a request to one it has not registered fails at once; on a shared bus the
+    /// agent may be held elsewhere.
+    shared_bus: bool,
 }
 
 impl VizierTransport {
@@ -253,7 +269,7 @@ impl VizierTransport {
     /// [`Self::durable`] on a bus the host built (a network bus in a cluster) instead of a fresh
     /// in-process one.
     pub fn with_bus(bus: Bus, storage: crate::storage::VizierStorage) -> Self {
-        Self { bus, ..Self::durable(storage) }
+        Self { bus, shared_bus: true, ..Self::durable(storage) }
     }
 
     /// A journal-less transport on `bus`, so tests can stand up several nodes of one cluster.
@@ -278,6 +294,7 @@ impl VizierTransport {
             skill_events: tokio::sync::broadcast::channel(SKILL_EVENTS_CAPACITY).0,
             pump: Arc::new(std::sync::OnceLock::new()),
             journal: None,
+            shared_bus: false,
         }
     }
 
@@ -531,7 +548,7 @@ impl VizierTransport {
     /// Sends an envelope as it is, without journaling it again: a request recovered at
     /// startup, or handed on to the next instance of an agent.
     pub async fn resend(&self, envelope: VizierRequestEnvelope) -> Result<()> {
-        if !self.inboxes.read().await.contains_key(&envelope.session.0) {
+        if !self.shared_bus && !self.inboxes.read().await.contains_key(&envelope.session.0) {
             return Err(anyhow::anyhow!("agent '{}' not registered", envelope.session.0));
         }
         let subject = Subject::agent_req(&envelope.session.0);

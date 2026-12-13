@@ -981,11 +981,11 @@ impl VizierAgent {
         // open now that the turn has started. They are named
         // against this snapshot's catalogue, and the client is told the names before the
         // model runs. Taken off the request so nothing downstream holds the connection.
-        // The binding only names the connection; one that is not on this node, or has closed,
-        // reads as closed.
+        // The binding only names the connection and its node: a socket of this node that has
+        // closed reads as closed, and one on another gateway node is reached over the bus.
         let live_binding = req.client.take().and_then(|binding| {
-            let connection = self.deps.client_connections.get(&binding.connection_id)?;
-            connection.is_open().then_some((binding, connection))
+            let link = self.deps.client_connections.link(&binding, self.transport.bus())?;
+            Some((binding, link))
         });
         ctx.client = match live_binding {
             Some((binding, connection)) => {
@@ -999,7 +999,7 @@ impl VizierAgent {
                     self.storage.clone(),
                     self.transport.clone(),
                 );
-                client.announce();
+                client.announce().await;
                 Some(client)
             }
             None => None,

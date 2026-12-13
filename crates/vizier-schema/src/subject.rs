@@ -137,6 +137,11 @@ impl Subject {
         Self::with_id("ui", session, Some("verify"))
     }
 
+    /// `gateway.{node}.client`: client tool traffic for the sockets one gateway node holds.
+    pub fn gateway_client(node: &str) -> Self {
+        Self::with_id("gateway", node, Some("client"))
+    }
+
     /// `reply.{uuid}` — the uuid in simple (no-dash) form.
     pub fn reply(id: uuid::Uuid) -> Self {
         Self(format!("reply.{}", id.simple()))
@@ -312,6 +317,14 @@ mod tests {
         assert_eq!(subject.as_str(), "inbox.events");
         assert_eq!(Subject::parse("inbox.events").unwrap(), subject);
         assert!(p("inbox.events").matches(&subject));
+        assert!(!p("session.>").matches(&subject));
+    }
+
+    #[test]
+    fn a_gateway_client_subject_names_one_node() {
+        let subject = Subject::gateway_client("gw.1");
+        assert_eq!(subject.as_str(), "gateway.gw%2E1.client");
+        assert!(p("gateway.*.client").matches(&subject));
         assert!(!p("session.>").matches(&subject));
     }
 

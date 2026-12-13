@@ -169,6 +169,11 @@ pub struct RuntimeOptions {
     /// starts with what placement gave it (often nothing) and takes the rest through
     /// [`VizierRuntime::agent_host`].
     pub placement: Option<Arc<dyn Placement>>,
+    /// Let other runtimes of this process open the same workspace, as the nodes of a cluster
+    /// share one database and one blob store. For tests that run several nodes in one process;
+    /// a deployment never sets it, since two processes on one workspace would race.
+    #[doc(hidden)]
+    pub share_workspace: bool,
     /// A database already open, shared with other engines in this process. `None` opens the
     /// configured one.
     pub database: Option<crate::storage::sql::SqlStore>,
@@ -200,6 +205,7 @@ impl std::fmt::Debug for RuntimeOptions {
                 "placement",
                 &self.placement.as_ref().map_or("every stored agent", |_| "from the host"),
             )
+            .field("share_workspace", &self.share_workspace)
             .field("database", &self.database.as_ref().map_or("configured", |_| "from the host"))
             .finish()
     }
@@ -265,7 +271,7 @@ pub struct VizierRuntime {
     readers: Option<Arc<ChannelReaders>>,
     agent_host: Option<AgentHostHandle>,
     events: broadcast::Sender<RuntimeEvent>,
-    _lock: WorkspaceLock,
+    _lock: Option<WorkspaceLock>,
 }
 
 impl VizierRuntime {
@@ -288,9 +294,12 @@ impl VizierRuntime {
             control_claim,
             node_id,
             placement,
+            share_workspace,
             database,
         } = options;
         let node = node_id.unwrap_or_else(|| LOCAL_NODE.to_string());
+        // Only a bus the host supplied can carry other nodes.
+        let shared_bus = bus.is_some();
         if config.workspace.trim().is_empty() {
             return Err(VizierError(
                 "the runtime needs an explicit workspace (config.workspace is empty)".into(),
@@ -302,11 +311,15 @@ impl VizierRuntime {
         }
         #[cfg(not(feature = "subapp"))]
         let _ = apps;
-        let lock = WorkspaceLock::acquire(Path::new(&config.workspace))?;
+        let lock = if share_workspace {
+            None
+        } else {
+            Some(WorkspaceLock::acquire(Path::new(&config.workspace))?)
+        };
         #[allow(unused_mut)]
         let mut deps = VizierDependencies::with_options(
             config,
-            DependencyOptions { kinds: addons, bus, key_policy, database },
+            DependencyOptions { kinds: addons, bus, key_policy, node: Some(node.clone()), database },
         )
         .await
         .map_err(err)?;
@@ -374,6 +387,18 @@ impl VizierRuntime {
             let task = running.clone();
             subsystems.spawn("channel readers", async move { task.run().await });
             readers = Some(running);
+        }
+
+        // Client tool calls for the sockets this process holds, from turns on other nodes. One
+        // subscription however many gateways the process runs: they share the sockets. On a bus
+        // of its own the process is the only node, and its turns find its sockets directly.
+        if shared_bus && (roles.contains(ServerRole::GatewayHttp) || roles.contains(ServerRole::GatewayGrpc)) {
+            let relay = crate::agents::client::relay::serve(
+                deps.transport.bus().clone(),
+                deps.client_connections.clone(),
+            )
+            .await?;
+            subsystems.spawn("client relay", relay.run());
         }
 
         // The command handler is what `vizier shutdown`, `vizier agent ps` and the rest of the
