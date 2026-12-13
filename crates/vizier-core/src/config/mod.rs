@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod base_url;
 pub mod embedding;
+pub mod fleet;
 pub mod provider;
 pub mod shell;
 pub mod storage;
@@ -184,6 +185,9 @@ pub struct VizierConfig {
     /// redirects and push notifications. Checked by [`base_url::normalize`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,
+    /// How this node joins a cluster. `None` is a node that is the whole deployment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fleet: Option<fleet::FleetConfig>,
 }
 
 /// Subagents.
@@ -429,6 +433,7 @@ impl Default for VizierConfig {
             triggers: TriggersConfig::default(),
             trusted_proxies: Vec::new(),
             base_url: None,
+            fleet: None,
         }
     }
 }

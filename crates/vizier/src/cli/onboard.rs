@@ -111,6 +111,7 @@ pub fn onboard(args: OnboardArgs) -> Result<()> {
         worker_threads,
         trusted_proxies: Vec::new(),
         base_url: None,
+        fleet: None,
         catalogue: Default::default(),
         subagents: Default::default(),
         triggers: Default::default(),
