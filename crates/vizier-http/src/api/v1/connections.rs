@@ -65,25 +65,6 @@ fn over_limit(
     None
 }
 
-/// `discord`, `telegram` or `whatsapp`.
-fn platform(name: &str) -> Option<ChannelPlatform> {
-    match name {
-        "discord" => Some(ChannelPlatform::Discord),
-        "telegram" => Some(ChannelPlatform::Telegram),
-        "whatsapp" => Some(ChannelPlatform::WhatsApp),
-        _ => None,
-    }
-}
-
-/// Any other platform has nothing connected.
-fn no_such_platform() -> Response {
-    refused(ServiceError::Invalid {
-        status: StatusCode::NOT_FOUND.as_u16(),
-        message: "No such platform.".into(),
-        code: Some("not_linked".into()),
-    })
-}
-
 #[utoipa::path(
     get,
     tag = "auth",
@@ -172,8 +153,9 @@ pub async fn unlink(
     Extension(user): Extension<Principal>,
     Path(name): Path<String>,
 ) -> Response {
-    let Some(platform) = platform(&name) else {
-        return no_such_platform();
+    let platform = match service::platform(&name) {
+        Ok(platform) => platform,
+        Err(e) => return refused(e),
     };
     match service::unlink(&services(&state), &user, platform).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -194,8 +176,9 @@ pub async fn clear_unverified(
     Extension(user): Extension<Principal>,
     Path(name): Path<String>,
 ) -> Response {
-    let Some(platform) = platform(&name) else {
-        return no_such_platform();
+    let platform = match service::platform(&name) {
+        Ok(platform) => platform,
+        Err(e) => return refused(e),
     };
     match service::clear_unverified(&services(&state), &user, platform).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
