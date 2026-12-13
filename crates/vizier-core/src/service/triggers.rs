@@ -660,3 +660,78 @@ pub async fn run_detail(
         .map_err(internal)?;
     Ok(RunDetail { run, events, history })
 }
+
+/// A webhook event the trigger took.
+#[derive(Debug, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct Accepted {
+    pub event_id: i64,
+    /// `accepted`, `ignored`, `dropped`, `refused` or `duplicate`.
+    pub outcome: crate::schema::AdmitOutcome,
+}
+
+/// Why a webhook request was not taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HookRefusal {
+    /// No such trigger, an inactive one, a pull kind, a wrong secret or a bad signature: all
+    /// answered alike, so the sender learns nothing about which.
+    Miss,
+    /// The body is over the kind's limit; said only once the sender is authenticated.
+    TooLarge,
+    /// The body is of a type the kind does not read.
+    UnsupportedType,
+    /// The trigger could not be read or the event not recorded.
+    Unavailable,
+}
+
+/// Takes one request to a webhook address. `body_unread` is a body the transport refused to
+/// read in full: it is too large, but only an authenticated sender is told so. Public: the
+/// trigger's own secret is the authentication.
+pub async fn receive_hook(
+    deps: &VizierDependencies,
+    trigger_id: &str,
+    request: crate::triggers::PushRequest,
+    body_unread: bool,
+) -> Result<Accepted, HookRefusal> {
+    use crate::triggers::{Intake, PushRefusal};
+
+    let trigger = match deps.storage.get_trigger_by_id(trigger_id).await {
+        Ok(Some(trigger)) if trigger.accepts_events() => trigger,
+        Ok(_) => return Err(HookRefusal::Miss),
+        Err(e) => {
+            tracing::error!("could not read a trigger for a webhook: {e}");
+            return Err(HookRefusal::Unavailable);
+        }
+    };
+    let Some(kind) = deps.triggers.kinds.get(&trigger.kind).filter(|k| k.is_public()) else {
+        return Err(HookRefusal::Miss);
+    };
+    if body_unread {
+        // Authenticate first: a stranger learns nothing about the size limit.
+        if !kind.authenticates_without_body(&trigger, &request) {
+            return Err(HookRefusal::Miss);
+        }
+        return Err(HookRefusal::TooLarge);
+    }
+    let intake = match kind.receive(&trigger, &request) {
+        Ok(Intake::Reject) => return Err(HookRefusal::Miss),
+        Ok(intake) => intake,
+        Err(PushRefusal::TooLarge) => return Err(HookRefusal::TooLarge),
+        Err(PushRefusal::UnsupportedType) => return Err(HookRefusal::UnsupportedType),
+    };
+    match crate::triggers::accept(deps, &trigger, intake, None).await {
+        Ok(Some(admission)) => Ok(Accepted { event_id: admission.event_id, outcome: admission.outcome }),
+        Ok(None) => Err(HookRefusal::Miss),
+        Err(e) => {
+            tracing::error!(trigger = %trigger.slug, "could not record a webhook event: {e:#}");
+            Err(HookRefusal::Unavailable)
+        }
+    }
+}
+
+/// Where a page of events or runs starts: before `before` (RFC 3339) and, at that same instant,
+/// before row `before_id`. A missing or unreadable time starts from the newest.
+pub fn page_cursor(before: Option<&str>, before_id: Option<i64>) -> Option<(crate::time::Timestamp, i64)> {
+    let at = chrono::DateTime::parse_from_rfc3339(before?).ok()?;
+    Some((at.with_timezone(&chrono::Local), before_id.unwrap_or(i64::MAX)))
+}

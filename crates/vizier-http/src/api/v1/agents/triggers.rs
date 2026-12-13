@@ -43,8 +43,7 @@ pub struct PageQuery {
 
 impl PageQuery {
     fn cursor(&self) -> Option<(vizier_core::time::Timestamp, i64)> {
-        let at = chrono::DateTime::parse_from_rfc3339(self.before.as_deref()?).ok()?;
-        Some((at.with_timezone(&chrono::Local), self.before_id.unwrap_or(i64::MAX)))
+        service::page_cursor(self.before.as_deref(), self.before_id)
     }
 }
 
