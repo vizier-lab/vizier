@@ -69,13 +69,15 @@ pub async fn index_or_search(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<LinkTargets> {
-    let result = match params.kind {
-        Some(kind) => {
-            service::search(&svc(&state), &user, &agent_id, &kind, params.q.as_deref().unwrap_or(""), params.limit.unwrap_or(20))
-                .await
-        }
-        None => service::index(&svc(&state), &user, &agent_id).await,
-    };
+    let result = service::index_or_search(
+        &svc(&state),
+        &user,
+        &agent_id,
+        params.kind.as_deref(),
+        params.q.as_deref(),
+        params.limit,
+    )
+    .await;
     match result {
         Ok(targets) => api_response(StatusCode::OK, targets),
         Err(e) => refuse(e),
