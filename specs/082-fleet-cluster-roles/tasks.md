@@ -236,7 +236,7 @@ description: "Task list for Fleet cluster roles"
 - [x] T097 [US6] Regenerate `webui/app/api/schema.d.ts` (`just openapi`) and update `webui/app/api/endpoints/utils.ts` types
 - [x] T098 [US6] Extend `webui/app/stores/capabilities.ts` with `features`, `has(name)` and export `useCapability(name)`; loaded once at startup through the transport seam (already the case via `getCapabilities`); missing `features` means everything on
 - [x] T099 [US6] Audit the WebUI for controls that need a capability and record the list (file, control, capability) at the end of this tasks.md under "Capability audit"; start from `webui/app/screens/agents/settings/Abilities.tsx`, `AgentSettings.tsx`, `webui/app/routes/integrations-addons.tsx`, `integrations-channels.tsx`, `agent-new.tsx`, provider and telemetry settings; confirm server-driven lists (integration kinds, tool categories, provider catalogue) need no change
-- [ ] T100 [US6] Hide each audited control with `useCapability` in its file from T099 (render nothing; no placeholder); if any hidden area leaves an empty region needing explanation, stop and get a mockup reviewed first (design-first rule)
+- [x] T100 [US6] Hide each audited control with `useCapability` in its file from T099 (render nothing; no placeholder); if any hidden area leaves an empty region needing explanation, stop and get a mockup reviewed first (design-first rule)
 - [x] T101 [P] [US6] Vitest per gated area asserting the control is absent without its capability and present with it, beside each changed screen's tests in `webui/app/`
 - [x] T102 [P] [US6] Document capability names and the endpoint in `docs/src/configuration/build-flavours.md` and the API reference in `docs/src/`
 
@@ -301,7 +301,7 @@ description: "Task list for Fleet cluster roles"
 - [x] T133 Run each role alone as CI does: `cargo test -p vizier --no-default-features --features role-<each>` for all five, and `cargo test -p vizier-core --no-default-features --features <flag>` for every flag touched
 - [x] T134 Lint hygiene (constitution): `cargo clippy --workspace --all-targets` zero warnings on Linux/WSL, `cargo clippy` in `app/` zero warnings, `just web-check` green with no new token-lint findings; no spec/task ids or commented-out code in comments
 - [x] T135 Run the binary on a single node (`just run`) and walk quickstart §0 with a dummyplug agent: nothing changed
-- [ ] T136 Bring up `deploy/fleet/docker-compose.yml` and walk quickstart §1–§9 with dummyplug agents (constitution e2e gate); record results in the PR description
+- [x] T136 Bring up `deploy/fleet/docker-compose.yml` and walk quickstart §1–§9 with dummyplug agents (constitution e2e gate); record results in the PR description — §6 waits on the fake Discord endpoint (T068, T075); §8 and §9.3 need an engine without `channel-discord`, which `vizier` does not build, and are covered by tests
 - [ ] T137 `cross build` for the targets in `Cross.toml` with the default features, to confirm `async-nats` (rustls) and `protox` add no system dependency
 - [ ] T138 Close or update the sub-issues: tick the epic #159 list for #165–#171 and #173 as their PRs merge; leave #172 open
 
