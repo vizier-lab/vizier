@@ -105,7 +105,7 @@ description: "Task list for Fleet cluster roles"
 - [x] T046 [US1] Wire roles into the binary in `crates/vizier/src/cli/server.rs`: when the role set is not `all`, build `vizier_fleet` role objects (`Control`, `Worker`, `GatewayHttp`) from the bus, config and node id instead of the single `VizierRuntime`, and run them under the existing restart rule; `all` keeps today's path with the in-process bus unless a `fleet.bus` is configured
 - [x] T047 [US1] Remove the `GatewayHttp`, `Worker` and `Control` arms from `vizier_fleet::pending` in `crates/vizier-fleet/src/lib.rs` (the function returns `Option` per role; update its test to allow `None`) and update `crates/vizier-fleet/README.md`
 - [x] T048 [US1] Add the bus-backed mode to the conformance harness in `crates/vizier-http/tests/conformance/main.rs`: build the router on a gateway-only runtime whose in-process bus is shared with a worker runtime; every vector must match the recorded baseline (FR-044)
-- [ ] T049 [US1] Create `deploy/fleet/docker-compose.yml`: `gateway-1`, `gateway-2`, `worker-1`, `worker-2`, `channels-1`, `control-1`, `control-2`, `nats-1..3` (2.11, clustered, JetStream), `postgres` (pgvector), `minio`; env-only secrets with a `.env.example`; health checks
+- [x] T049 [US1] Create `deploy/fleet/docker-compose.yml`: `gateway-1`, `gateway-2`, `worker-1`, `worker-2`, `channels-1`, `control-1`, `control-2`, `nats-1..3` (2.11, clustered, JetStream), `postgres` (pgvector), `minio`; env-only secrets with a `.env.example`; health checks
 
 **Checkpoint**: quickstart §1–§2 pass with dummyplug.
 
@@ -132,7 +132,7 @@ description: "Task list for Fleet cluster roles"
 - [x] T057 [US2] Make install and remove write the blob store first and publish `skill.changed` in `crates/vizier-core/src/skill/install.rs` (cluster path only; single node unchanged)
 - [x] T058 [US2] One-time skill upload: on the first cluster start with an empty `skills/` blob prefix, upload the workspace's skill folders, idempotently, logging and retrying on the next start on failure (never blocking startup), in `crates/vizier-core/src/skill/source.rs`; add a checklist entry for it to issue #82
 - [x] T059 [P] [US2] Tests for `BlobSkills` (an install on one node is discovered by another after `skill.changed`; removal disappears; a binary resource still refused) in `crates/vizier-core/src/skill/source.rs`
-- [ ] T060 [US2] Document local models per worker (download on first use, cost per model) in `docs/src/fleet/guide.md` (created in T087)
+- [x] T060 [US2] Document local models per worker (download on first use, cost per model) in `docs/src/fleet/guide.md` (created in T087)
 
 **Checkpoint**: quickstart §3–§4 pass.
 
@@ -207,8 +207,8 @@ description: "Task list for Fleet cluster roles"
 - [x] T084 [US5] Extend the health endpoint in `crates/vizier-http/src/health.rs` with the same cluster view, read from shared state, no secrets
 - [x] T085 [US5] Add `vizier fleet nats-permissions [--role R]` in new `crates/vizier/src/cli/fleet.rs` generating NATS authorization blocks from `RoleContract` (plus `$KV.vizier_leases.>`, `$KV.vizier_state.>`, `_INBOX.>` as needed); register it in `crates/vizier/src/cli/mod.rs`
 - [x] T086 [P] [US5] Test that every subject the role code publishes or subscribes to is in its contract (a recording bus wrapper around the in-process bus while running each role test) in `crates/vizier-fleet/tests/contracts.rs`
-- [ ] T087 [US5] Write `docs/src/fleet/guide.md`: roles, prerequisites (PostgreSQL, S3, NATS ≥ 2.11 three nodes), config reference, credentials, sizing, backups and the encryption key, rolling upgrades (exact-version rule), limits (projects, host-bound shells, local models per worker, per-node rate limits); link it from `docs/src/SUMMARY.md`
-- [ ] T088 [P] [US5] Add role flags and a lean build per role to `docs/src/configuration/build-flavours.md`
+- [x] T087 [US5] Write `docs/src/fleet/guide.md`: roles, prerequisites (PostgreSQL, S3, NATS ≥ 2.11 three nodes), config reference, credentials, sizing, backups and the encryption key, rolling upgrades (exact-version rule), limits (projects, host-bound shells, local models per worker, per-node rate limits); link it from `docs/src/SUMMARY.md`
+- [x] T088 [P] [US5] Add role flags and a lean build per role to `docs/src/configuration/build-flavours.md`
 
 **Checkpoint**: quickstart §7 passes; compose example comes up end to end.
 
