@@ -5,10 +5,10 @@
 //! imports another role's code and never assumes another role is running, so each one is
 //! testable alone with an in-process bus and a scripted peer.
 //!
-//! **This crate is a skeleton today** (#161). [`pending`] names the sub-issue that wires each
-//! role in, and it is what `vizier run --role <role>` refuses with: only `all`, one process
-//! doing everything, works until those land. The bus traits live in `vizier-schema` (#162),
-//! and are the first parameter of every constructor below. [`testing`] builds a role alone.
+//! A [`Node`] runs one engine with any set of roles. [`pending`] names the sub-issue of a role
+//! not wired in yet, which `vizier run --role <role>` refuses with; today there is none. The
+//! bus traits live in `vizier-schema` (#162), and are the first parameter of every constructor
+//! below. [`testing`] builds a role alone.
 
 use vizier_core::server_role::ServerRole;
 
@@ -36,7 +36,7 @@ pub use cluster::{
     wait_for_schema,
 };
 pub use control::Control;
-pub use gateway_grpc::GatewayGrpc;
+pub use gateway_grpc::{GatewayGrpc, GatewayGrpcNode};
 pub use gateway_http::{GatewayHttp, GatewayNode};
 pub use validate::{
     ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
@@ -56,8 +56,11 @@ pub use nodes::{Heartbeat, NodeEvent, NodeLoad, NodeRecord, NodeRegistry};
 /// the CLI's refusal message and the README cannot drift apart.
 pub fn pending(role: ServerRole) -> Option<&'static str> {
     match role {
-        ServerRole::GatewayHttp | ServerRole::Worker | ServerRole::Control | ServerRole::Channels => None,
-        ServerRole::GatewayGrpc => Some("https://github.com/vizier-lab/vizier/issues/170"),
+        ServerRole::GatewayHttp
+        | ServerRole::GatewayGrpc
+        | ServerRole::Worker
+        | ServerRole::Control
+        | ServerRole::Channels => None,
     }
 }
 

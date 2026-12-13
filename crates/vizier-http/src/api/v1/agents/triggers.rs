@@ -42,7 +42,7 @@ pub struct PageQuery {
 }
 
 impl PageQuery {
-    fn cursor(&self) -> Option<(vizier_core::time::Timestamp, i64)> {
+    pub fn cursor(&self) -> Option<(vizier_core::time::Timestamp, i64)> {
         service::page_cursor(self.before.as_deref(), self.before_id)
     }
 }

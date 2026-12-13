@@ -103,6 +103,11 @@ AgentRunState.Enum.starting 1
 AgentRunState.Enum.running 2
 AgentRunState.Enum.failed 3
 AgentRunState.Enum.stopped 4
+AgentSharee.grants 1
+AgentSharee.preset 2
+AgentSharee.unavailable 3
+AgentSharee.user_id 4
+AgentSharee.username 5
 AgentWarning.code 1
 AgentWarning.message 2
 AppConversationsRef.channel_id 1
@@ -2122,6 +2127,7 @@ ReadChatNotificationsResponseData.unread 3
 ReadImageToolSettings.model 1
 ReadImageToolSettings.provider 2
 ReceiveTriggerHookRequest.trigger_id 1
+ReceiveTriggerHookRequest.body 2
 ReceiveTriggerHookResponse.data 1
 ReceiveTriggerHookResponseData.event_id 1
 ReceiveTriggerHookResponseData.outcome 2
@@ -2373,12 +2379,6 @@ ShareAppFileResponseData.media_type 2
 ShareAppFileResponseData.name 3
 ShareAppFileResponseData.scope 4
 ShareAppFileResponseData.size 5
-ShareView.created_at 1
-ShareView.format_version 2
-ShareView.include_trail 3
-ShareView.share_id 4
-ShareView.snapshot 5
-ShareView.title 6
 ShellConfig.environment 1
 ShellConfig.container_name 2
 ShellConfig.env 3

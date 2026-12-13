@@ -267,28 +267,28 @@ description: "Task list for Fleet cluster roles"
 - [x] T112 [US7] Implement the generic `convert::<A, B>()` (serde through `serde_json::Value`) in `crates/vizier-grpc/src/convert.rs`, with hand conversions only where it cannot work, each listed in contracts/grpc-api.md
 - [x] T113 [US7] Implement auth in `crates/vizier-grpc/src/auth.rs`: `required` resolves `authorization: Bearer` (JWT or API key) per call exactly as `require_auth` does (shared helper extracted from `crates/vizier-http/src/auth/middleware.rs` if needed), never accepts a `Desktop` principal; `none` uses `act_as`; public operations stay public
 - [x] T114 [US7] Implement the `ServiceError` → gRPC status mapping with the JSON envelope in `vizier-error-bin` metadata in `crates/vizier-grpc/src/status.rs`, per the contract table
-- [ ] T115 [US7] Implement the server in `crates/vizier-grpc/src/server.rs`: tonic with TLS options, `grpc.health.v1` (serving when bus and storage are reachable), reflection, bind guard for `auth: none` on non-loopback; make `GatewayGrpc` real in `crates/vizier-fleet/src/gateway_grpc.rs`, remove its `pending` arm, start it from `crates/vizier/src/cli/server.rs` when the role is selected
-- [ ] T116 [US7] Implement `Chat.Stream` in `crates/vizier-grpc/src/streams/chat.rs` with the same behaviour as `TopicConnection` in `crates/vizier-http/src/topic.rs` (open, send, abort, client tool declare/call/answer through `gateway.{node}.client`, session events, live voice frames); share logic with `topic.rs` rather than copy it
-- [ ] T117 [US7] Implement `Inbox.Stream` in `crates/vizier-grpc/src/streams/inbox.rs` equivalent to `crates/vizier-http/src/inbox.rs`
-- [ ] T118 [P] [US7] Role test: gRPC gateway alone with a scripted worker: `Chat.Stream` frames equal the WebSocket's for the same turn; unauthenticated and revoked callers get `UNAUTHENTICATED`; `auth: none` refuses a non-loopback bind, in `crates/vizier-fleet/tests/gateway_grpc.rs`
-- [ ] T119 [US7] Fill `crates/vizier-schema/src/contracts/gateway_grpc.rs` (same subjects as the HTTP gateway)
+- [x] T115 [US7] Implement the server in `crates/vizier-grpc/src/server.rs`: tonic with TLS options, `grpc.health.v1` (serving when bus and storage are reachable), reflection, bind guard for `auth: none` on non-loopback; make `GatewayGrpc` real in `crates/vizier-fleet/src/gateway_grpc.rs`, remove its `pending` arm, start it from `crates/vizier/src/cli/server.rs` when the role is selected
+- [x] T116 [US7] Implement `Chat.Stream` in `crates/vizier-grpc/src/streams/chat.rs` with the same behaviour as `TopicConnection` in `crates/vizier-http/src/topic.rs` (open, send, abort, client tool declare/call/answer through `gateway.{node}.client`, session events, live voice frames); share logic with `topic.rs` rather than copy it
+- [x] T117 [US7] Implement `Inbox.Stream` in `crates/vizier-grpc/src/streams/inbox.rs` equivalent to `crates/vizier-http/src/inbox.rs`
+- [x] T118 [P] [US7] Role test: gRPC gateway alone with a scripted worker: `Chat.Stream` frames equal the WebSocket's for the same turn; unauthenticated and revoked callers get `UNAUTHENTICATED`; `auth: none` refuses a non-loopback bind, in `crates/vizier-fleet/tests/gateway_grpc.rs`
+- [x] T119 [US7] Fill `crates/vizier-schema/src/contracts/gateway_grpc.rs` (same subjects as the HTTP gateway)
 
 ### PR 7c — unary rpcs for every tag
 
-- [ ] T120 [US7] Add the gRPC mode to the conformance harness in `crates/vizier-http/tests/conformance/` (dev-dependency on `vizier-grpc`): each vector also goes to the rpc with the same operation id, its reply is converted back to JSON and compared with the baseline; operations without a handler yet are listed in `pending.txt` with the reason "grpc"
-- [ ] T121 [P] [US7] Agents, agent settings, agent changes, agent patch and sharing rpcs in `crates/vizier-grpc/src/services/agents.rs` (one handler per rpc calling the same `core::service` function as its REST handler); remove their `pending.txt` lines
-- [ ] T122 [P] [US7] Conversations, topics, history, memory, artifacts, ui pages, subagents, detached scripts rpcs in `crates/vizier-grpc/src/services/conversations.rs` and siblings per tag
-- [ ] T123 [P] [US7] Integrations, connections, platform links, hooks, skills, custom tools rpcs in `crates/vizier-grpc/src/services/integrations.rs` and siblings per tag
-- [ ] T124 [P] [US7] Providers (incl. custom, SSO), catalogue, embedding, usage rpcs in `crates/vizier-grpc/src/services/providers.rs` and siblings per tag
-- [ ] T125 [P] [US7] Auth, users, roles, API keys, profile, shares, rail, notifications, inbox, overview, triggers, tasks, dreams, secrets, files, apps, utils rpcs in `crates/vizier-grpc/src/services/` one file per tag
+- [x] T120 [US7] Add the gRPC mode to the conformance harness in `crates/vizier-http/tests/conformance/` (dev-dependency on `vizier-grpc`): each vector also goes to the rpc with the same operation id, its reply is converted back to JSON and compared with the baseline; operations without a handler yet are listed in `pending.txt` with the reason "grpc"
+- [x] T121 [P] [US7] Agents, agent settings, agent changes, agent patch and sharing rpcs in `crates/vizier-grpc/src/services/agents.rs` (one handler per rpc calling the same `core::service` function as its REST handler); remove their `pending.txt` lines
+- [x] T122 [P] [US7] Conversations, topics, history, memory, artifacts, ui pages, subagents, detached scripts rpcs in `crates/vizier-grpc/src/services/conversations.rs` and siblings per tag
+- [x] T123 [P] [US7] Integrations, connections, platform links, hooks, skills, custom tools rpcs in `crates/vizier-grpc/src/services/integrations.rs` and siblings per tag
+- [x] T124 [P] [US7] Providers (incl. custom, SSO), catalogue, embedding, usage rpcs in `crates/vizier-grpc/src/services/providers.rs` and siblings per tag
+- [x] T125 [P] [US7] Auth, users, roles, API keys, profile, shares, rail, notifications, inbox, overview, triggers, tasks, dreams, secrets, files, apps, utils rpcs in `crates/vizier-grpc/src/services/` one file per tag
 
 ### PR 7d — byte streams, import, completeness, docs
 
-- [ ] T126 [US7] Server-streaming byte rpcs (`BlobHeader` then chunks; ranges as request fields) for artifacts, files, catalogue logos, integration kind icons, ui pages and app assets in `crates/vizier-grpc/src/streams/blobs.rs`
+- [x] T126 [US7] Server-streaming byte rpcs (`BlobHeader` then chunks; ranges as request fields) for artifacts, files, catalogue logos, integration kind icons, ui pages and app assets in `crates/vizier-grpc/src/streams/blobs.rs`
 - [ ] T127 [US7] Client-streaming `Memory.Import` in `crates/vizier-grpc/src/streams/memory_import.rs` sharing the import logic moved into `core::service` in T106
-- [ ] T128 [US7] Add `crates/vizier-grpc/tests/every_operation_served.rs` failing when an OpenAPI operation has no registered rpc handler; `pending.txt` has no "grpc" lines left
-- [ ] T129 [P] [US7] Write `docs/src/fleet/grpc.md` (services, auth modes and their risk, status mapping, streams, stability rules for field numbers) with a minimal client example (grpcurl and a short Rust client) and link it from `docs/src/SUMMARY.md`
-- [ ] T130 [P] [US7] Confirm a build without `gateway-grpc` compiles and passes tests: `cargo test -p vizier --no-default-features --features role-all,bus-nats`
+- [x] T128 [US7] Add `crates/vizier-grpc/tests/every_operation_served.rs` failing when an OpenAPI operation has no registered rpc handler; `pending.txt` has no "grpc" lines left
+- [x] T129 [P] [US7] Write `docs/src/fleet/grpc.md` (services, auth modes and their risk, status mapping, streams, stability rules for field numbers) with a minimal client example (grpcurl and a short Rust client) and link it from `docs/src/SUMMARY.md`
+- [x] T130 [P] [US7] Confirm a build without `gateway-grpc` compiles and passes tests: `cargo test -p vizier --no-default-features --features role-all,bus-nats`
 
 **Checkpoint**: quickstart §9 passes; conformance identical across REST, bus-backed REST and gRPC.
 

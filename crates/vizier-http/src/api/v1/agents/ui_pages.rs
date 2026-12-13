@@ -168,10 +168,6 @@ pub async fn ui_frame(
         Ok(frame) => frame,
         Err(e) => return fail::<String>(e).into_response(),
     };
-    let read = |path: &str| crate::webui::kit_text(path);
-    let kit = crate::webui::kit_text("manifest.json")
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .map(|manifest| crate::ui_frame::Kit { manifest, read: &read });
     let policy = if frame.assets {
         crate::ui_frame::app_frame_csp(&frame_prefix(&headers, &ticket))
     } else {
@@ -184,9 +180,18 @@ pub async fn ui_frame(
             (header::CONTENT_SECURITY_POLICY, policy),
             (header::REFERRER_POLICY, "no-referrer".to_string()),
         ],
-        crate::ui_frame::document(&frame.html, kit.as_ref(), &frame.boot),
+        frame_document(&frame),
     )
         .into_response()
+}
+
+/// The page a frame ticket opens: the agent's HTML with the kit and the boot data.
+pub fn frame_document(frame: &vizier_core::ui_pages::frame_source::Frame) -> String {
+    let read = |path: &str| crate::webui::kit_text(path);
+    let kit = crate::webui::kit_text("manifest.json")
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .map(|manifest| crate::ui_frame::Kit { manifest, read: &read });
+    crate::ui_frame::document(&frame.html, kit.as_ref(), &frame.boot)
 }
 
 /// The folder a frame's document is served from, as the frame sees it: what the desktop scheme

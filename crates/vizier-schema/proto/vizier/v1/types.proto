@@ -140,6 +140,21 @@ message AgentRunState {
   }
 }
 
+// One sharee, as the owner sees them.
+message AgentSharee {
+  // What this person may do on the agent: `chat`, `memory:read`, `memory:write`,
+  // `artifacts:read`, `artifacts:manage`, `tasks:read`, `tasks:manage`, `platform_chats`,
+  // `share_conversations`, `model_override`.
+  repeated string grants = 1;
+  // `chat`, `collaborator`, `full`, or `custom` for grants no preset matches.
+  string preset = 2;
+  // Grants that have no effect because this person's role lacks the matching permission.
+  repeated string unavailable = 3;
+  string user_id = 4;
+  // `None` when the account no longer exists.
+  optional string username = 5;
+}
+
 // A setting that saves but probably isn't what was meant. Never blocks a
 // save.
 message AgentWarning {
@@ -949,7 +964,7 @@ message IntegrationStatus {
 message KindField {
   // Rarely needed, so a form may keep it folded away.
   optional bool advanced = 1;
-  google.protobuf.Struct default = 2;
+  google.protobuf.Value default = 2;
   // The server fills it in, so a form never asks for it.
   optional bool generated = 3;
   string key = 4;
@@ -1499,18 +1514,6 @@ message SetupState {
   // store yet, so the panel cannot always resolve it.
   optional string name = 5;
   SetupPhase.Enum phase = 6;
-}
-
-// A share as `GET /shares/{id}` returns it. No field depends on who asks, and the audience
-// kind is not among them: a reader is not told who else can read.
-message ShareView {
-  int64 created_at = 1;
-  int64 format_version = 2;
-  bool include_trail = 3;
-  string share_id = 4;
-  // The stored document, as stored.
-  google.protobuf.Struct snapshot = 5;
-  string title = 6;
 }
 
 message ShellConfig {

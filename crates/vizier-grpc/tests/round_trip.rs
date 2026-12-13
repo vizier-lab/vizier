@@ -42,7 +42,10 @@ fn same(a: &Value, b: &Value) -> bool {
             let keys = x.keys().chain(y.keys());
             keys.into_iter().all(|k| match (x.get(k), y.get(k)) {
                 (Some(l), Some(r)) => same(l, r),
-                (Some(v), None) | (None, Some(v)) => absent(v),
+                (Some(v), None) => absent(v),
+                // Every field is written back, so one the sample left out (a raw body has no
+                // schema to sample) returns as its default: `""` for a string or bytes.
+                (None, Some(v)) => absent(v) || v.as_str() == Some(""),
                 (None, None) => true,
             })
         }

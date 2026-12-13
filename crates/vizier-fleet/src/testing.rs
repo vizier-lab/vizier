@@ -35,7 +35,7 @@ use vizier_core::storage::VizierStorage;
 use vizier_schema::testing::ScriptedPeer;
 use vizier_schema::{Bus, BusError, Capabilities, InProcess};
 
-use crate::{Channels, Control, GatewayGrpc, GatewayHttp, GatewayNode, NodeOptions, Worker};
+use crate::{Channels, Control, GatewayGrpc, GatewayGrpcNode, GatewayHttp, GatewayNode, NodeOptions, Worker};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
@@ -148,8 +148,17 @@ impl Harness {
         GatewayHttp::new(self.bus.clone(), self.config.clone(), self.storage.clone(), self.blobs.clone())
     }
 
-    pub fn build_gateway_grpc(&self) -> GatewayGrpc {
-        GatewayGrpc::new(self.bus.clone(), self.config.clone(), self.storage.clone(), self.blobs.clone())
+    /// A gRPC gateway node on this harness's bus and database, with sign-in required; serve it
+    /// with `vizier_grpc::serve_with_shutdown` when a test needs the rpcs.
+    pub async fn start_gateway_grpc(&self, node_id: &str) -> Result<GatewayGrpcNode, Error> {
+        let mut config = self.node_config(node_id)?;
+        config.channels.http = Some(serde_json::from_value(serde_json::json!({
+            "port": 0, "jwt_secret": "harness-only-secret"
+        }))?);
+        if let Some(fleet) = config.fleet.as_mut() {
+            fleet.grpc.listen = "127.0.0.1:0".into();
+        }
+        Ok(GatewayGrpc::start_node(self.bus.clone(), config, node_id, &self.node_options()).await?)
     }
 
     /// A fake seam, so a role test can stand in for the agent side:

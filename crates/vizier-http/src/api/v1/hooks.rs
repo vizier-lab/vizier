@@ -40,6 +40,7 @@ pub use service::Accepted;
     operation_id = "receive_trigger_hook",
     path = "/hooks/{trigger_id}",
     params(("trigger_id" = String, Path, description = "The trigger's address")),
+    request_body(content = Vec<u8>, content_type = "application/octet-stream", description = "The event as the sender posts it: JSON, form-encoded or text, up to 256 KiB"),
     responses(
         (status = 202, description = "Recorded; the run happens later", body = crate::models::response::APIResponse<Accepted>),
         (status = 404, description = "Unknown, inactive, or not authenticated (one body)"),

@@ -8,7 +8,11 @@
 
 pub mod auth;
 pub mod convert;
+pub mod server;
+pub mod services;
 pub mod status;
+
+pub use server::serve_with_shutdown;
 
 /// The proto generator (`gen` is a reserved word in this edition, hence the name).
 #[doc(hidden)]

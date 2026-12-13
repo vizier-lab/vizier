@@ -301,6 +301,7 @@ message ListTriggersResponseData {
 message ReceiveTriggerHookRequest {
   // The trigger's address
   string trigger_id = 1;
+  bytes body = 2;
 }
 
 message ReceiveTriggerHookResponse {

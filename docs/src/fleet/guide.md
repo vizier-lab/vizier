@@ -18,7 +18,7 @@ losing that machine must not stop your agents.
 | `worker` | Runs agents. Each agent is held by exactly one worker at a time. | Any number |
 | `channels` | Reads Discord, Telegram and WhatsApp. Each bot is read by exactly one channels node at a time. | Two or more, for failover |
 | `control` | Scheduler, dreams, retention and agent placement. One leader at a time; the others stand by. | Two or more, for failover |
-| `gateway-grpc` | The same API over gRPC. **Not available yet:** `vizier run` refuses it. | |
+| `gateway-grpc` | The same API over gRPC, with the same checks. See [the gRPC API](./grpc.md). | Any number, behind a load balancer |
 
 Choose the roles with `--role` or `VIZIER_ROLE`, separated by commas:
 
@@ -131,6 +131,7 @@ The first node to start records the cluster's version. Every later node must mat
 | Role | Start with | Grows with |
 |---|---|---|
 | `gateway-http` | 2 × (1 CPU, 512 MB) | Open WebSockets and request rate |
+| `gateway-grpc` | 2 × (1 CPU, 512 MB) | Open streams and call rate |
 | `worker` | 2 × (2 CPU, 2 GB) | Agents and concurrent turns; local models and Docker shells need more |
 | `channels` | 2 × (0.5 CPU, 256 MB) | Bots |
 | `control` | 2 × (0.5 CPU, 512 MB) | Agents and scheduled tasks |

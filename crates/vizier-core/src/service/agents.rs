@@ -332,6 +332,8 @@ pub struct SharingResponse {
 /// One sharee, as the owner sees them.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+// Its own schema name: `ShareView` is also the share link's view.
+#[cfg_attr(feature = "utoipa", schema(as = AgentSharee))]
 pub struct ShareView {
     pub user_id: String,
     /// `None` when the account no longer exists.

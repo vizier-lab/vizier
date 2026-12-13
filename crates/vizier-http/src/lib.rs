@@ -24,6 +24,10 @@ pub mod error;
 pub mod health;
 pub mod inbox;
 mod state;
+
+/// The rate limits REST keeps per process, for another gateway (gRPC) to keep its own of the same size.
+pub use state::{connect_attempts_limiter, share_creates_limiter, share_misses_limiter, share_searches_limiter};
+
 #[cfg(test)]
 mod test_support;
 pub mod topic;
@@ -68,6 +72,7 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 
 pub(crate) fn new_state(runtime: &VizierRuntime, auth: state::AuthMode) -> HTTPState {
     let deps = runtime.deps().clone();
+    let client = crate::api::v1::agents::channel::ClientLimits::standard();
     HTTPState {
         config: deps.config.clone(),
         storage: deps.storage.clone(),
@@ -75,14 +80,8 @@ pub(crate) fn new_state(runtime: &VizierRuntime, auth: state::AuthMode) -> HTTPS
         auth,
         catalogue: deps.catalogue.clone(),
         deps,
-        client_events: std::sync::Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
-            10,
-            std::time::Duration::from_secs(60),
-        )),
-        client_state_saves: std::sync::Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
-            2,
-            std::time::Duration::from_secs(1),
-        )),
+        client_events: client.events,
+        client_state_saves: client.state_saves,
         visit_throttle: std::sync::Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
             1,
             std::time::Duration::from_secs(60),

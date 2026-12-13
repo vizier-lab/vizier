@@ -18,7 +18,8 @@ use serde_json::Value;
 use tonic::{Code, Status};
 
 /// The compiled `vizier.v1` descriptors (for reflection and the JSON fix-ups).
-pub const FILE_DESCRIPTOR_SET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/vizier_descriptor.bin"));
+pub const FILE_DESCRIPTOR_SET: &[u8] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/vizier_descriptor.bin"));
 
 static POOL: LazyLock<DescriptorPool> = LazyLock::new(|| {
     DescriptorPool::decode(FILE_DESCRIPTOR_SET).unwrap_or_else(|e| {
@@ -78,9 +79,53 @@ pub fn proto_to_json<P: prost::Name + Serialize>(message: &P) -> Result<Value, S
     Ok(value)
 }
 
+/// A request message as the JSON body REST would have read. Every field is written
+/// (`emit_fields`, so replies carry the fields REST always sends), so an unset enum would
+/// arrive as its `*_UNSPECIFIED` name, which no core type knows; it is left out instead, as the
+/// REST body leaves it out. Lists stay: proto cannot tell an empty one from an absent one, and
+/// a required list may be empty.
+pub fn request_json<P: prost::Name + Serialize>(message: &P) -> Result<Value, String> {
+    let mut value = proto_to_json(message)?;
+    if let Some(desc) = POOL.get_message_by_name(&P::full_name()) {
+        drop_unset(&desc, &mut value);
+    }
+    Ok(value)
+}
+
+fn drop_unset(desc: &MessageDescriptor, value: &mut Value) {
+    let Value::Object(map) = value else {
+        return;
+    };
+    for field in desc.fields() {
+        let Some(v) = map.get_mut(field.name()) else {
+            continue;
+        };
+        let unset = match v {
+            Value::String(name) => {
+                matches!(field.kind(), Kind::Enum(_)) && name.ends_with("_UNSPECIFIED")
+            }
+            _ => false,
+        };
+        if unset {
+            map.remove(field.name());
+            continue;
+        }
+        if let Kind::Message(m) = field.kind()
+            && !field.is_map()
+        {
+            match v {
+                Value::Array(items) => items.iter_mut().for_each(|item| drop_unset(&m, item)),
+                item => drop_unset(&m, item),
+            }
+        }
+    }
+}
+
 /// A request message into the core input type.
-pub fn to_core<P: prost::Name + Serialize, C: DeserializeOwned>(message: &P) -> Result<C, ConvertError> {
-    let value = proto_to_json(message).map_err(ConvertError::Request)?;
+pub fn to_core<P: prost::Name + Serialize, C: DeserializeOwned>(
+    message: &P,
+) -> Result<C, ConvertError> {
+    let value = request_json(message).map_err(ConvertError::Request)?;
     serde_json::from_value(value).map_err(|e| ConvertError::Request(e.to_string()))
 }
 
@@ -90,7 +135,7 @@ pub fn body_to_core<P: prost::Name + Serialize, C: DeserializeOwned>(
     message: &P,
     params: &[&str],
 ) -> Result<C, ConvertError> {
-    let mut value = proto_to_json(message).map_err(ConvertError::Request)?;
+    let mut value = request_json(message).map_err(ConvertError::Request)?;
     if let Value::Object(map) = &mut value {
         for p in params {
             map.remove(*p);
@@ -107,12 +152,21 @@ pub fn from_core<C: Serialize, P: DeserializeOwned>(value: &C) -> Result<P, Conv
 /// A core result into the `data` of a reply message (`{ "data": value }`).
 pub fn reply<C: Serialize, P: DeserializeOwned>(data: &C) -> Result<P, ConvertError> {
     let data = serde_json::to_value(data).map_err(|e| ConvertError::Reply(e.to_string()))?;
-    serde_json::from_value(serde_json::json!({ "data": data })).map_err(|e| ConvertError::Reply(e.to_string()))
+    // No data (REST's `204`, or `data: null`) is a reply with nothing set: some replies have no
+    // `data` field at all.
+    let reply = match data {
+        Value::Null => serde_json::json!({}),
+        data => serde_json::json!({ "data": data }),
+    };
+    serde_json::from_value(reply).map_err(|e| ConvertError::Reply(e.to_string()))
 }
 
 /// REST JSON → message → REST JSON: what the round-trip test checks for every message.
-pub fn json_round_trip<P: prost::Name + Serialize + DeserializeOwned>(json: Value) -> Result<Value, String> {
-    let message: P = serde_json::from_value(json).map_err(|e| format!("into {}: {e}", P::full_name()))?;
+pub fn json_round_trip<P: prost::Name + Serialize + DeserializeOwned>(
+    json: Value,
+) -> Result<Value, String> {
+    let message: P =
+        serde_json::from_value(json).map_err(|e| format!("into {}: {e}", P::full_name()))?;
     proto_to_json(&message)
 }
 
@@ -216,8 +270,18 @@ mod tests {
             n: i64,
             id: String,
         }
-        let b: B = convert(&A { id: "x".into(), n: 7 }).unwrap();
-        assert_eq!(b, B { n: 7, id: "x".into() });
+        let b: B = convert(&A {
+            id: "x".into(),
+            n: 7,
+        })
+        .unwrap();
+        assert_eq!(
+            b,
+            B {
+                n: 7,
+                id: "x".into()
+            }
+        );
     }
 
     #[test]
@@ -231,6 +295,10 @@ mod tests {
 
     #[test]
     fn the_descriptors_decode() {
-        assert!(descriptor_pool().get_message_by_name("vizier.v1.BlobChunk").is_some());
+        assert!(
+            descriptor_pool()
+                .get_message_by_name("vizier.v1.BlobChunk")
+                .is_some()
+        );
     }
 }

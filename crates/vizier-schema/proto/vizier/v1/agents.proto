@@ -216,7 +216,7 @@ message GetAgentSharingResponseData {
   // The ids of everyone the agent is shared with.
   repeated string shared_to = 1;
   // Each sharee with what they may do.
-  repeated ShareView shares = 2;
+  repeated AgentSharee shares = 2;
 }
 
 message GetAgentUsageRequest {
@@ -461,5 +461,5 @@ message UpdateAgentSharingResponseData {
   // The ids of everyone the agent is shared with.
   repeated string shared_to = 1;
   // Each sharee with what they may do.
-  repeated ShareView shares = 2;
+  repeated AgentSharee shares = 2;
 }

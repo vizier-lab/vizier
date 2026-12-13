@@ -178,6 +178,27 @@ pub fn run_server(
             tracing::info!("the gateway-http role is not in this process: nothing is served");
         }
 
+        let grpc_shutdown: Option<tokio::sync::oneshot::Sender<()>> = match roles.contains(ServerRole::GatewayGrpc) {
+            false => None,
+            #[cfg(feature = "gateway-grpc")]
+            true => {
+                let grpc_config = config.fleet.as_ref().map(|fleet| fleet.grpc.clone()).unwrap_or_default();
+                let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+                let serve = vizier_grpc::serve_with_shutdown(engine.runtime(), grpc_config, async move {
+                    let _ = shutdown_rx.await;
+                });
+                servers.spawn("grpc gateway", serve);
+                Some(shutdown_tx)
+            }
+            #[cfg(not(feature = "gateway-grpc"))]
+            true => {
+                refuse(&[vizier_fleet::ConfigProblem::new(
+                    vizier_fleet::codes::ROLE_NOT_BUILT,
+                    "the gateway-grpc role needs a build with the `gateway-grpc` feature (its server)".to_string(),
+                )]);
+            }
+        };
+
         // A cluster node can say what the cluster looks like, over the command socket and on
         // `/health/cluster`.
         let cluster = match &engine {
@@ -232,6 +253,9 @@ pub fn run_server(
                 );
                 let http_started = http_shutdown.is_some();
                 if let Some(shutdown) = http_shutdown {
+                    let _ = shutdown.send(());
+                }
+                if let Some(shutdown) = grpc_shutdown {
                     let _ = shutdown.send(());
                 }
 

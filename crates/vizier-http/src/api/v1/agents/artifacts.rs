@@ -157,7 +157,8 @@ pub async fn artifact_detail(
     }
 }
 
-fn percent_encode(name: &str) -> String {
+/// `name` for a `filename*=UTF-8''` disposition.
+pub fn percent_encode(name: &str) -> String {
     let mut out = String::new();
     for byte in name.as_bytes() {
         match byte {

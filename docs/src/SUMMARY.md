@@ -69,6 +69,7 @@
 
 - [Fleet: Running a Cluster](./fleet/guide.md)
 - [Fleet: Bus Contract](./fleet/bus-contract.md)
+- [Fleet: The gRPC API](./fleet/grpc.md)
 - [Fleet: Ownership and Recovery](./fleet/ownership-and-recovery.md)
 
 # Contributing

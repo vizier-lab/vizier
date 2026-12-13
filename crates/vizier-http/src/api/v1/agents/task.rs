@@ -36,7 +36,7 @@ pub fn task() -> Router<HTTPState> {
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct GetTasksQuery {
-    is_active: Option<bool>,
+    pub is_active: Option<bool>,
 }
 
 fn services(state: &HTTPState) -> Services {
@@ -195,11 +195,11 @@ pub async fn delete_task(
 pub struct RunsQuery {
     /// `ran_at` of the oldest run on the previous page.
     #[serde(default, deserialize_with = "vizier_core::time::deserialize_query_time")]
-    before: Option<chrono::DateTime<chrono::Local>>,
+    pub before: Option<chrono::DateTime<chrono::Local>>,
     /// That run's `id`, completing the cursor so runs sharing a millisecond cannot
     /// straddle a page boundary. Ignored without `before`.
-    before_id: Option<i64>,
-    limit: Option<usize>,
+    pub before_id: Option<i64>,
+    pub limit: Option<usize>,
 }
 
 #[utoipa::path(

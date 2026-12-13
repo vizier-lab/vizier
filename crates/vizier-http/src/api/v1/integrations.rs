@@ -38,6 +38,11 @@ pub(crate) fn svc(state: &HTTPState) -> Services {
 #[folder = "assets/integrations/"]
 struct Icons;
 
+/// An integration kind's icon (an SVG), by the icon name its listing gives.
+pub fn icon_svg(icon: &str) -> Option<Vec<u8>> {
+    Icons::get(&format!("{icon}.svg")).map(|file| file.data.into_owned())
+}
+
 pub fn integrations(state: HTTPState) -> Router<HTTPState> {
     let authed = Router::new()
         .route("/kinds", get(list_kinds))
@@ -113,7 +118,7 @@ pub(crate) fn failure(e: ServiceError, required: Option<serde_json::Value>) -> R
 }
 
 /// The permissions that manage an agent's integrations, for a `403`'s `required`.
-pub(crate) fn integrations_required() -> serde_json::Value {
+pub fn integrations_required() -> serde_json::Value {
     serde_json::json!([vizier_core::access::perm::INTEGRATIONS])
 }
 

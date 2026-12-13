@@ -33,6 +33,8 @@ pub mod codes {
     pub const APPS_UNSUPPORTED: &str = "apps_unsupported";
     pub const GRPC_ACT_AS_MISSING: &str = "grpc_act_as_missing";
     pub const GRPC_OPEN_BIND: &str = "grpc_open_bind";
+    /// A role is selected whose server this binary was built without.
+    pub const ROLE_NOT_BUILT: &str = "role_not_built";
     pub const PROTOCOL_MISMATCH: &str = "protocol_mismatch";
     pub const SCHEMA_MISMATCH: &str = "schema_mismatch";
     pub const CAPABILITIES_MISMATCH: &str = "capabilities_mismatch";

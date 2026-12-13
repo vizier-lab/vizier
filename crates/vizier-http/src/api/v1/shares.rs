@@ -85,7 +85,7 @@ pub(crate) fn is_trusted_peer(peer: &IpAddr, trusted: &[String]) -> bool {
 /// into their bucket. Behind the proxy the entry the proxy appended (the last one) is taken, not
 /// the first, which the caller wrote. IPv6 addresses count per /64. Without a peer address
 /// (in-process calls) every caller shares one bucket named `unknown`.
-pub(crate) fn client_address(peer: Option<IpAddr>, headers: &HeaderMap, trusted_proxies: &[String]) -> String {
+pub fn client_address(peer: Option<IpAddr>, headers: &HeaderMap, trusted_proxies: &[String]) -> String {
     let Some(peer) = peer else {
         return "unknown".to_string();
     };

@@ -6982,10 +6982,13 @@ version = "0.16.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "01b80ea363c31af2de2b92e3c07ed1156628f7838c4afb4df75ee78a37fedbd1"
 dependencies = [
+ "base64 0.22.1",
  "logos",
  "miette",
  "prost",
  "prost-types",
+ "serde",
+ "serde-value",
 ]
 
 [[package]]
@@ -11521,6 +11524,13 @@ dependencies = [
 name = "vizier-grpc"
 version = "0.18.0-rc.1"
 dependencies = [
+ "anyhow",
+ "axum",
+ "base64 0.23.1",
+ "bytes",
+ "chrono",
+ "flume",
+ "futures",
  "heck",
  "pbjson",
  "pbjson-build",
@@ -11538,8 +11548,10 @@ dependencies = [
  "tonic-prost",
  "tonic-prost-build",
  "tonic-reflection",
+ "tower",
  "tracing",
  "vizier-core",
+ "vizier-fleet",
  "vizier-http",
  "vizier-schema",
 ]

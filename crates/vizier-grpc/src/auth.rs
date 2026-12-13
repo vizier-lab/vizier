@@ -42,6 +42,36 @@ pub const OPTIONAL_OPERATIONS: &[&str] = &["get_share"];
 /// socket).
 const LIVE_VOICE_OPERATIONS: &[&str] = &["stream_topic_chat"];
 
+/// Operations REST serves behind a permission layer, with the permission. The service checks it
+/// too; checking here first refuses the call before its request is read, as REST does.
+const GUARDED_OPERATIONS: &[(&str, &str)] = &[
+    ("add_provider_profile", "settings:providers"),
+    ("change_password", "settings:password"),
+    ("create_api_key", "settings:api_keys"),
+    ("create_custom_provider", "settings:providers"),
+    ("delete_api_key", "settings:api_keys"),
+    ("delete_custom_provider", "settings:providers"),
+    ("delete_provider", "settings:providers"),
+    ("delete_provider_profile", "settings:providers"),
+    ("fetch_custom_provider_models", "settings:providers"),
+    ("get_provider", "settings:providers"),
+    ("list_api_keys", "settings:api_keys"),
+    ("list_custom_providers", "settings:providers"),
+    ("list_provider_profiles", "settings:providers"),
+    ("list_provider_sso_accounts", "settings:providers"),
+    ("list_provider_sso_roles", "settings:providers"),
+    ("list_providers", "settings:providers"),
+    ("refresh_catalogue", "settings:providers"),
+    ("refresh_media_models", "settings:providers"),
+    ("sign_in_provider_sso", "settings:providers"),
+    ("sign_out_provider_sso", "settings:providers"),
+    ("test_custom_provider", "settings:providers"),
+    ("test_provider", "settings:providers"),
+    ("update_custom_provider", "settings:providers"),
+    ("update_provider_profile", "settings:providers"),
+    ("upsert_provider", "settings:providers"),
+];
+
 /// How much identity an operation needs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Access {
@@ -95,15 +125,18 @@ pub struct Authenticator {
 impl Authenticator {
     /// From the node's configuration: `fleet.grpc.auth`, `act_as`, and the JWT settings REST uses.
     pub fn new(deps: &VizierDependencies) -> Result<Self, String> {
-        let grpc = deps.config.fleet.as_ref().map(|f| f.grpc.clone()).unwrap_or_default();
+        let grpc = deps
+            .config
+            .fleet
+            .as_ref()
+            .map(|f| f.grpc.clone())
+            .unwrap_or_default();
         match grpc.auth {
             GrpcAuth::Required => {
-                let http = deps
-                    .config
-                    .channels
-                    .http
-                    .clone()
-                    .ok_or("fleet.grpc.auth: required needs the JWT settings of channels.http")?;
+                let http =
+                    deps.config.channels.http.clone().ok_or(
+                        "fleet.grpc.auth: required needs the JWT settings of channels.http",
+                    )?;
                 Ok(Self::required(deps.storage.clone(), http))
             }
             GrpcAuth::None => {
@@ -116,16 +149,28 @@ impl Authenticator {
     }
 
     pub fn required(storage: Arc<VizierStorage>, http: HTTPChannelConfig) -> Self {
-        Self { storage, mode: Mode::Required { http }, visits: visit_throttle() }
+        Self {
+            storage,
+            mode: Mode::Required { http },
+            visits: visit_throttle(),
+        }
     }
 
     pub fn act_as(storage: Arc<VizierStorage>, username: String) -> Self {
-        Self { storage, mode: Mode::ActAs { username }, visits: visit_throttle() }
+        Self {
+            storage,
+            mode: Mode::ActAs { username },
+            visits: visit_throttle(),
+        }
     }
 
     /// The caller of `operation_id`: `None` for a public operation, or an optional one called
     /// without (valid) credentials; `UNAUTHENTICATED` when a required one has none that hold.
-    pub async fn caller(&self, metadata: &MetadataMap, operation_id: &str) -> Result<Option<Caller>, Status> {
+    pub async fn caller(
+        &self,
+        metadata: &MetadataMap,
+        operation_id: &str,
+    ) -> Result<Option<Caller>, Status> {
         let access = access(operation_id);
         if access == Access::Public {
             return Ok(None);
@@ -149,10 +194,23 @@ impl Authenticator {
     }
 
     /// Like [`Self::caller`] for an operation that needs one.
-    pub async fn require(&self, metadata: &MetadataMap, operation_id: &str) -> Result<Caller, Status> {
-        self.caller(metadata, operation_id)
+    pub async fn require(
+        &self,
+        metadata: &MetadataMap,
+        operation_id: &str,
+    ) -> Result<Caller, Status> {
+        let caller = self
+            .caller(metadata, operation_id)
             .await?
-            .ok_or_else(|| auth_status(&AuthError::MissingCredentials))
+            .ok_or_else(|| auth_status(&AuthError::MissingCredentials))?;
+        if let Some((_, permission)) = GUARDED_OPERATIONS
+            .iter()
+            .find(|(op, _)| *op == operation_id)
+            && vizier_core::access::require(&caller.principal, permission).is_err()
+        {
+            return Err(auth_status(&AuthError::Forbidden));
+        }
+        Ok(caller)
     }
 
     async fn credential_caller(
@@ -165,10 +223,14 @@ impl Authenticator {
             .get("authorization")
             .and_then(|v| v.to_str().ok())
             .ok_or(AuthError::MissingCredentials)?;
-        let (scheme, credential) = header.trim().split_once(' ').ok_or(AuthError::MissingCredentials)?;
+        let (scheme, credential) = header
+            .trim()
+            .split_once(' ')
+            .ok_or(AuthError::MissingCredentials)?;
         let credential = credential.trim();
         // `Bearer` carries either kind here: a JWT has three dot-separated parts, an API key none.
-        let scheme = if scheme.eq_ignore_ascii_case("bearer") && credential.split('.').count() != 3 {
+        let scheme = if scheme.eq_ignore_ascii_case("bearer") && credential.split('.').count() != 3
+        {
             "apikey"
         } else {
             scheme
@@ -205,7 +267,11 @@ impl Authenticator {
                 permissions: role.permissions.clone(),
                 role,
                 // A programmatic caller with its owner's full access, as an unscoped key has.
-                method: AuthMethod::ApiKey { scoped: false, key_id: None, expires_at: None },
+                method: AuthMethod::ApiKey {
+                    scoped: false,
+                    key_id: None,
+                    expires_at: None,
+                },
             },
             expiry: TokenExpiry::NEVER,
         })
@@ -254,21 +320,46 @@ mod tests {
         let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
         config.channels.http.as_mut().unwrap().jwt_secret = "grpc-secret".into();
         config.catalogue.refresh = false;
-        let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() }).await.unwrap();
+        let runtime = VizierRuntime::start(RuntimeOptions {
+            config,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
         let storage = runtime.deps().storage.clone();
-        let role = storage.create_role("r", vec!["agents:read".into()], false).await.unwrap();
+        let role = storage
+            .create_role("r", vec!["agents:read".into()], false)
+            .await
+            .unwrap();
         let user = storage.create_user("ann", "", &role.role_id).await.unwrap();
         let http = runtime.deps().config.channels.http.clone().unwrap();
         let auth = AuthService::new(&http);
         let token = auth.generate_token(&user.user_id, "ann", vec![]).unwrap();
         let (key, hash) = auth.generate_api_key();
-        storage.create_api_key(&user.user_id, "k", &hash, "vk_", None, None).await.unwrap();
-        let (voice_key, voice_hash) = auth.generate_api_key();
         storage
-            .create_api_key(&user.user_id, "v", &voice_hash, "vk_", None, Some(vec!["live_voice".into()]))
+            .create_api_key(&user.user_id, "k", &hash, "vk_", None, None)
             .await
             .unwrap();
-        Fixture { runtime, token, key, voice_key, role_id: role.role_id, _dir: dir }
+        let (voice_key, voice_hash) = auth.generate_api_key();
+        storage
+            .create_api_key(
+                &user.user_id,
+                "v",
+                &voice_hash,
+                "vk_",
+                None,
+                Some(vec!["live_voice".into()]),
+            )
+            .await
+            .unwrap();
+        Fixture {
+            runtime,
+            token,
+            key,
+            voice_key,
+            role_id: role.role_id,
+            _dir: dir,
+        }
     }
 
     fn with_auth(value: &str) -> MetadataMap {
@@ -285,15 +376,34 @@ mod tests {
     async fn a_jwt_or_an_api_key_is_the_person() {
         let f = fixture().await;
         let auth = required(&f);
-        let by_jwt = auth.require(&with_auth(&format!("Bearer {}", f.token)), "list_agents").await.unwrap();
-        assert_eq!((by_jwt.principal.username.as_str(), by_jwt.principal.method), ("ann", AuthMethod::Jwt));
+        let by_jwt = auth
+            .require(&with_auth(&format!("Bearer {}", f.token)), "list_agents")
+            .await
+            .unwrap();
+        assert_eq!(
+            (by_jwt.principal.username.as_str(), by_jwt.principal.method),
+            ("ann", AuthMethod::Jwt)
+        );
         assert_ne!(by_jwt.expiry, TokenExpiry::NEVER);
 
         for header in [format!("Bearer {}", f.key), format!("ApiKey {}", f.key)] {
-            let by_key = auth.require(&with_auth(&header), "list_agents").await.unwrap();
+            let by_key = auth
+                .require(&with_auth(&header), "list_agents")
+                .await
+                .unwrap();
             assert_eq!(by_key.principal.username, "ann");
-            assert!(matches!(by_key.principal.method, AuthMethod::ApiKey { scoped: false, key_id: Some(_), .. }));
-            assert_eq!(by_key.principal.permissions, vec!["agents:read".to_string()]);
+            assert!(matches!(
+                by_key.principal.method,
+                AuthMethod::ApiKey {
+                    scoped: false,
+                    key_id: Some(_),
+                    ..
+                }
+            ));
+            assert_eq!(
+                by_key.principal.permissions,
+                vec!["agents:read".to_string()]
+            );
         }
     }
 
@@ -301,11 +411,25 @@ mod tests {
     async fn no_or_bad_credentials_are_unauthenticated() {
         let f = fixture().await;
         let auth = required(&f);
-        let none = auth.caller(&MetadataMap::new(), "list_agents").await.unwrap_err();
+        let none = auth
+            .caller(&MetadataMap::new(), "list_agents")
+            .await
+            .unwrap_err();
         assert_eq!(none.code(), Code::Unauthenticated);
-        assert_eq!(crate::status::envelope(&none).unwrap()["status"], serde_json::json!(401));
-        for bad in ["Bearer not.a.token", "Bearer vk_unknown", "Basic abc", "Bearer"] {
-            let err = auth.caller(&with_auth(bad), "list_agents").await.unwrap_err();
+        assert_eq!(
+            crate::status::envelope(&none).unwrap()["status"],
+            serde_json::json!(401)
+        );
+        for bad in [
+            "Bearer not.a.token",
+            "Bearer vk_unknown",
+            "Basic abc",
+            "Bearer",
+        ] {
+            let err = auth
+                .caller(&with_auth(bad), "list_agents")
+                .await
+                .unwrap_err();
             assert_eq!(err.code(), Code::Unauthenticated, "{bad}");
         }
     }
@@ -316,9 +440,15 @@ mod tests {
         let auth = required(&f);
         let header = with_auth(&format!("Bearer {}", f.key));
         let storage = f.runtime.deps().storage.clone();
-        storage.update_role(&f.role_id, "r", vec!["agents:write".into()]).await.unwrap();
+        storage
+            .update_role(&f.role_id, "r", vec!["agents:write".into()])
+            .await
+            .unwrap();
         let caller = auth.require(&header, "list_agents").await.unwrap();
-        assert_eq!(caller.principal.permissions, vec!["agents:write".to_string()]);
+        assert_eq!(
+            caller.principal.permissions,
+            vec!["agents:write".to_string()]
+        );
     }
 
     #[tokio::test]
@@ -327,7 +457,10 @@ mod tests {
         let auth = required(&f);
         let header = with_auth(&format!("Bearer {}", f.voice_key));
         let caller = auth.require(&header, "stream_topic_chat").await.unwrap();
-        assert!(matches!(caller.principal.method, AuthMethod::ApiKey { scoped: true, .. }));
+        assert!(matches!(
+            caller.principal.method,
+            AuthMethod::ApiKey { scoped: true, .. }
+        ));
         let refused = auth.caller(&header, "list_agents").await.unwrap_err();
         assert_eq!(refused.code(), Code::PermissionDenied);
     }
@@ -336,10 +469,28 @@ mod tests {
     async fn public_operations_need_nothing_and_optional_ones_never_refuse() {
         let f = fixture().await;
         let auth = required(&f);
-        assert!(auth.caller(&MetadataMap::new(), "login").await.unwrap().is_none());
-        assert!(auth.caller(&with_auth("Bearer junk"), "ping").await.unwrap().is_none());
-        assert!(auth.caller(&with_auth("Bearer junk"), "get_share").await.unwrap().is_none());
-        let known = auth.caller(&with_auth(&format!("Bearer {}", f.token)), "get_share").await.unwrap();
+        assert!(
+            auth.caller(&MetadataMap::new(), "login")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            auth.caller(&with_auth("Bearer junk"), "ping")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            auth.caller(&with_auth("Bearer junk"), "get_share")
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let known = auth
+            .caller(&with_auth(&format!("Bearer {}", f.token)), "get_share")
+            .await
+            .unwrap();
         assert_eq!(known.unwrap().principal.username, "ann");
     }
 
@@ -347,10 +498,20 @@ mod tests {
     async fn auth_none_acts_as_the_configured_person() {
         let f = fixture().await;
         let auth = Authenticator::act_as(f.runtime.deps().storage.clone(), "ann".into());
-        let caller = auth.require(&MetadataMap::new(), "list_agents").await.unwrap();
+        let caller = auth
+            .require(&MetadataMap::new(), "list_agents")
+            .await
+            .unwrap();
         assert_eq!(caller.principal.username, "ann");
         assert_ne!(caller.principal.method, AuthMethod::Desktop);
         let nobody = Authenticator::act_as(f.runtime.deps().storage.clone(), "nobody".into());
-        assert_eq!(nobody.caller(&MetadataMap::new(), "list_agents").await.unwrap_err().code(), Code::Unauthenticated);
+        assert_eq!(
+            nobody
+                .caller(&MetadataMap::new(), "list_agents")
+                .await
+                .unwrap_err()
+                .code(),
+            Code::Unauthenticated
+        );
     }
 }

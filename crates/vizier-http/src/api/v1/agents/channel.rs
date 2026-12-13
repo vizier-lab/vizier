@@ -461,6 +461,16 @@ pub struct ClientLimits {
     pub state_saves: std::sync::Arc<RateLimiter>,
 }
 
+impl ClientLimits {
+    /// 10 client events a minute per session and 2 state saves a second per call.
+    pub fn standard() -> Self {
+        Self {
+            events: std::sync::Arc::new(RateLimiter::new(10, std::time::Duration::from_secs(60))),
+            state_saves: std::sync::Arc::new(RateLimiter::new(2, std::time::Duration::from_secs(1))),
+        }
+    }
+}
+
 /// Deliver deferred calls to this socket in the background, so a slow answer
 /// never holds up the socket's own loop.
 pub(crate) fn spawn_delivery(

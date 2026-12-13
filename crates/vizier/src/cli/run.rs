@@ -396,22 +396,11 @@ mod tests {
     }
 
     #[test]
-    fn a_role_still_pending_is_refused_with_its_sub_issue() {
-        let error = check_roles(
-            ServerRoleSet::only(ServerRole::GatewayGrpc),
-            ServerRoleSet::all(),
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(error.contains("gateway-grpc"), "{error}");
-        assert!(error.contains("issues/170"), "{error}");
-        assert!(error.contains("--role all"), "{error}");
-    }
-
-    #[test]
-    fn a_real_role_is_accepted_alone() {
-        let roles = check_roles(ServerRoleSet::only(ServerRole::Worker), ServerRoleSet::all()).unwrap();
-        assert!(roles.contains(ServerRole::Worker));
+    fn every_role_is_accepted_alone() {
+        for role in ServerRole::ALL {
+            let roles = check_roles(ServerRoleSet::only(role), ServerRoleSet::all()).unwrap();
+            assert!(roles.contains(role), "{}", role.as_str());
+        }
     }
 
     #[test]
