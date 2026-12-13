@@ -2,6 +2,7 @@
 //! side chat. Moved from `vizier-http`'s `agents/mod.rs`; messages and statuses
 //! are the handlers' own.
 
+use super::page::{Listing, SortKey, SortOrder};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 
@@ -392,6 +393,104 @@ pub struct ChatRequest {
     pub attachments: Option<Vec<VizierAttachment>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_override: Option<ModelOverrideRequest>,
+}
+
+
+/// Filters `mine`/`live`/`failed`; sorts `last_active` (newest first) and `name`.
+pub struct AgentListing;
+
+impl Listing<AgentListItem> for AgentListing {
+    fn matches(&self, item: &AgentListItem, q: &str) -> bool {
+        item.summary.name.to_lowercase().contains(q)
+            || item.summary.agent_id.to_lowercase().contains(q)
+            || item
+                .summary
+                .description
+                .as_deref()
+                .is_some_and(|d| d.to_lowercase().contains(q))
+    }
+
+    fn filter_keys(&self, _: &[AgentListItem]) -> Vec<String> {
+        vec!["mine".into(), "live".into(), "failed".into()]
+    }
+
+    fn in_filter(&self, filter: &str, item: &AgentListItem) -> bool {
+        match filter {
+            "mine" => item.mine,
+            "live" => item.live,
+            "failed" => item.failed,
+            _ => false,
+        }
+    }
+
+    fn sort_key(&self, item: &AgentListItem, sort: &str) -> SortKey {
+        match sort {
+            "name" => SortKey::text(&item.summary.name),
+            _ => SortKey::Num(item.last_active.map_or(0, |t| t.timestamp_millis())),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["last_active", "name"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "last_active" {
+            SortOrder::Desc
+        } else {
+            SortOrder::Asc
+        }
+    }
+}
+
+
+/// Settings that moved to Integrations: a body that still carries any is
+/// refused rather than silently ignored.
+const MOVED_TO_INTEGRATIONS: &[&str] = &["discord_token", "telegram_token"];
+const TOOLS_MOVED_TO_INTEGRATIONS: &[&str] =
+    &["discord", "telegram", "brave_search", "mcp_servers"];
+
+/// The moved fields `body` carries, as `tools.x` for those under `tools`.
+fn moved_fields(body: &serde_json::Value) -> Vec<String> {
+    let mut fields: Vec<String> = MOVED_TO_INTEGRATIONS
+        .iter()
+        .filter(|key| body.get(**key).is_some())
+        .map(|key| key.to_string())
+        .collect();
+    if let Some(tools) = body.get("tools") {
+        fields.extend(
+            TOOLS_MOVED_TO_INTEGRATIONS
+                .iter()
+                .filter(|key| tools.get(**key).is_some())
+                .map(|key| format!("tools.{key}")),
+        );
+    }
+    fields
+}
+
+/// Reads an agent body as a client sent it. Settings that moved elsewhere are refused with
+/// `422` (`use_grants_endpoint`, or `moved_to_integrations` naming the fields, in `data`); a body
+/// that doesn't parse is `400`.
+pub fn parse_body(body: serde_json::Value) -> Result<CreateAgentRequest, ServiceError> {
+    if body.get("self_management").is_some() {
+        return Err(ServiceError::Unprocessable {
+            code: "use_grants_endpoint".into(),
+            message: "self-management is set through /agents/{id}/integrations/grants, by someone who manages the agent's integrations".into(),
+            data: serde_json::json!({"error": "use_grants_endpoint"}),
+        });
+    }
+    let moved = moved_fields(&body);
+    if !moved.is_empty() {
+        return Err(ServiceError::Unprocessable {
+            code: "moved_to_integrations".into(),
+            message: format!(
+                "{} moved to Integrations; manage them under /agents/{{id}}/integrations",
+                moved.join(", ")
+            ),
+            data: serde_json::json!({"error": "moved_to_integrations", "fields": moved}),
+        });
+    }
+    serde_json::from_value(body).map_err(|e| ServiceError::invalid(e.to_string()))
 }
 
 #[cfg(test)]

@@ -137,53 +137,6 @@ pub fn agents() -> Router<HTTPState> {
 
 pub use vizier_core::service::agents::AgentListItem;
 
-/// Filters `mine`/`live`/`failed`; sorts `last_active` (newest first) and `name`.
-struct AgentListing;
-
-impl Listing<AgentListItem> for AgentListing {
-    fn matches(&self, item: &AgentListItem, q: &str) -> bool {
-        item.summary.name.to_lowercase().contains(q)
-            || item.summary.agent_id.to_lowercase().contains(q)
-            || item
-                .summary
-                .description
-                .as_deref()
-                .is_some_and(|d| d.to_lowercase().contains(q))
-    }
-
-    fn filter_keys(&self, _: &[AgentListItem]) -> Vec<String> {
-        vec!["mine".into(), "live".into(), "failed".into()]
-    }
-
-    fn in_filter(&self, filter: &str, item: &AgentListItem) -> bool {
-        match filter {
-            "mine" => item.mine,
-            "live" => item.live,
-            "failed" => item.failed,
-            _ => false,
-        }
-    }
-
-    fn sort_key(&self, item: &AgentListItem, sort: &str) -> SortKey {
-        match sort {
-            "name" => SortKey::text(&item.summary.name),
-            _ => SortKey::Num(item.last_active.map_or(0, |t| t.timestamp_millis())),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["last_active", "name"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "last_active" {
-            SortOrder::Desc
-        } else {
-            SortOrder::Asc
-        }
-    }
-}
-
 #[utoipa::path(
     get,
     tag = "agents",
@@ -201,7 +154,7 @@ async fn list_agents(
     Extension(user): Extension<crate::auth::Principal>,
 ) -> axum::response::Response {
     match service::agents::list(&svc(&state), &user, query.is_paged()).await {
-        Ok(res) => page::respond(res, &AgentListing, &query).into_response(),
+        Ok(res) => page::respond(res, &service::agents::AgentListing, &query).into_response(),
         Err(e) => respond::<()>(Err(e), StatusCode::OK),
     }
 }
@@ -231,57 +184,23 @@ async fn agent_detail(
 
 pub use vizier_core::service::agents::{CreateAgentRequest, CreateAgentTools};
 
-/// Settings that moved to Integrations: a body that still carries any is
-/// refused rather than silently ignored.
-const MOVED_TO_INTEGRATIONS: &[&str] = &["discord_token", "telegram_token"];
-const TOOLS_MOVED_TO_INTEGRATIONS: &[&str] =
-    &["discord", "telegram", "brave_search", "mcp_servers"];
-
-/// The moved fields `body` carries, as `tools.x` for those under `tools`.
-fn moved_fields(body: &serde_json::Value) -> Vec<String> {
-    let mut fields: Vec<String> = MOVED_TO_INTEGRATIONS
-        .iter()
-        .filter(|key| body.get(**key).is_some())
-        .map(|key| key.to_string())
-        .collect();
-    if let Some(tools) = body.get("tools") {
-        fields.extend(
-            TOOLS_MOVED_TO_INTEGRATIONS
-                .iter()
-                .filter(|key| tools.get(**key).is_some())
-                .map(|key| format!("tools.{key}")),
-        );
-    }
-    fields
-}
-
-/// The agent body, or the response refusing it: `422 moved_to_integrations` naming the moved
-/// fields, or `400` when it doesn't parse.
+/// The agent body, or the response refusing it (decided by `service::agents::parse_body`):
+/// `422` with its code and details in `data`, or `400` when it doesn't parse.
 #[allow(clippy::result_large_err)]
 fn parse_agent_body(
     body: serde_json::Value,
 ) -> Result<CreateAgentRequest, axum::response::Response> {
     use axum::response::IntoResponse;
-    if body.get("self_management").is_some() {
-        return Err(crate::api::v1::integrations::fail(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            "self-management is set through /agents/{id}/integrations/grants, by someone who manages the agent's integrations",
-            serde_json::json!({"error": "use_grants_endpoint"}),
-        ));
-    }
-    let moved = moved_fields(&body);
-    if !moved.is_empty() {
-        return Err(crate::api::v1::integrations::fail(
-            StatusCode::UNPROCESSABLE_ENTITY,
-            format!(
-                "{} moved to Integrations; manage them under /agents/{{id}}/integrations",
-                moved.join(", ")
-            ),
-            serde_json::json!({"error": "moved_to_integrations", "fields": moved}),
-        ));
-    }
-    serde_json::from_value(body)
-        .map_err(|e| err_response::<String>(StatusCode::BAD_REQUEST, e.to_string()).into_response())
+    service::agents::parse_body(body).map_err(|e| match e {
+        vizier_core::service::ServiceError::Unprocessable { message, data, .. } => {
+            crate::api::v1::integrations::fail(StatusCode::UNPROCESSABLE_ENTITY, message, data)
+        }
+        other => err_response::<String>(
+            StatusCode::from_u16(other.status()).unwrap_or(StatusCode::BAD_REQUEST),
+            other.message().to_string(),
+        )
+        .into_response(),
+    })
 }
 
 pub use vizier_core::service::agents::AgentSaved;
@@ -312,7 +231,6 @@ async fn create_agent(
     }
 }
 
-
 #[utoipa::path(
     put,
     tag = "agents",
@@ -342,7 +260,6 @@ async fn update_agent(
         Err(refused) => refused,
     }
 }
-
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct DeleteAgentQuery {
