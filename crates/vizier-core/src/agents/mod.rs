@@ -4,7 +4,9 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{JoinHandle, JoinSet};
 
-use crate::agents::supervisor::{AgentStatus, BuiltAgent, CurrentAgent, SharedStatus, Supervisor};
+use crate::agents::supervisor::{
+    AgentStatus, BuiltAgent, CurrentAgent, SharedStatus, StopMode, Supervisor,
+};
 use crate::constant::CORE_MD;
 use crate::dependencies::VizierDependencies;
 use crate::runtime::LOCAL_NODE;
@@ -18,10 +20,7 @@ use crate::storage::integration::IntegrationStorage;
 use crate::storage::user::UserStorage;
 use crate::transport::VizierRequestEnvelope;
 use crate::utils::agent_workspace;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::Arc;
 
 pub mod agent;
 pub mod asker;
@@ -133,14 +132,22 @@ impl AgentHostHandle {
     }
 }
 
+/// The next `agents.cmd` command; never resolves on a host that does not serve them.
+async fn fleet_command(commands: &mut Option<crate::transport::AgentCommands>) -> Option<AgentCommand> {
+    match commands {
+        Some(commands) => commands.recv().await,
+        None => std::future::pending().await,
+    }
+}
+
 /// One agent's supervisor. Every agent in storage has one, whether it is running, starting
 /// or failed, so update and delete always find it (#42).
 struct AgentProcess {
     handle: JoinHandle<()>,
     shutdown: watch::Sender<bool>,
-    /// Set before a stop that is a delete: a replacement instance (update, restart) resumes
-    /// the turns this one was running, a delete does not.
-    deleting: Arc<AtomicBool>,
+    /// Set before a stop that is not a replacement: a replacement instance (update, restart)
+    /// resumes the turns this one was running, a delete or a hand-over does not.
+    stop_mode: StopMode,
     status: SharedStatus,
     current: CurrentAgent,
     /// The agent's request channel, registered once and handed from one supervisor to the
@@ -186,7 +193,9 @@ enum BuildKind {
 pub struct AgentHost {
     deps: VizierDependencies,
     /// Commands from `agents.cmd`, subscribed before this struct exists so none is missed.
-    commands: crate::transport::AgentCommands,
+    /// `None` on a cluster worker: the fleet-wide creates belong to the control leader there,
+    /// and a second subscriber would answer them too.
+    commands: Option<crate::transport::AgentCommands>,
     processes: HashMap<AgentId, AgentProcess>,
     /// Builds run as their own tasks, so one slow build (an Ollama pull, an embedder) does
     /// not hold up every other agent's commands and health checks (#52).
@@ -233,6 +242,25 @@ impl AgentHost {
         node: impl Into<String>,
     ) -> Result<Self> {
         let commands = deps.transport.serve_agent_commands().await?;
+        Self::build(deps, held, node.into(), Some(commands)).await
+    }
+
+    /// A cluster worker's host: it answers only for the agents it holds, on their own subjects,
+    /// and leaves `agents.cmd` to the control leader.
+    pub async fn placed(
+        deps: VizierDependencies,
+        held: Vec<AgentId>,
+        node: impl Into<String>,
+    ) -> Result<Self> {
+        Self::build(deps, held, node.into(), None).await
+    }
+
+    async fn build(
+        deps: VizierDependencies,
+        held: Vec<AgentId>,
+        node: String,
+        commands: Option<crate::transport::AgentCommands>,
+    ) -> Result<Self> {
         let (scoped_tx, scoped_rx) = mpsc::unbounded_channel();
         let (lost_tx, lost_rx) = mpsc::unbounded_channel();
         let (requests_tx, requests_rx) = mpsc::unbounded_channel();
@@ -245,7 +273,7 @@ impl AgentHost {
             scoped: HashMap::new(),
             scoped_tx,
             scoped_rx,
-            node: node.into(),
+            node,
             lost_tx,
             lost_rx,
             owned_tasks: HashMap::new(),
@@ -369,7 +397,8 @@ impl AgentHost {
         crate::agents::views::publish_health(&self.deps, id, &status);
     }
 
-    /// Let an agent go. The running turns end the way a delete ends them.
+    /// Let an agent go to another node. Its running turns stop without being resumed or closed
+    /// here, and its scripts and consultations are kept: the next owner's recovery picks them up.
     pub async fn release(&mut self, agent_id: &AgentId) -> Result<()> {
         for task in self.owned_tasks.remove(agent_id).unwrap_or_default() {
             task.abort();
@@ -377,7 +406,7 @@ impl AgentHost {
         self.release_scoped(agent_id);
         self.deps.transport.unregister_agent(agent_id).await;
         if let Some(process) = self.processes.remove(agent_id) {
-            process.deleting.store(true, Ordering::SeqCst);
+            process.stop_mode.hand_over();
             process.stop(agent_id).await;
         }
         Ok(())
@@ -454,9 +483,9 @@ impl AgentHost {
         let (shutdown, shutdown_rx) = watch::channel(false);
         let status = SharedStatus::default();
         let current = CurrentAgent::default();
-        let deleting = Arc::new(AtomicBool::new(false));
+        let stop_mode = StopMode::default();
         let supervisor = Supervisor {
-            deleting: deleting.clone(),
+            stop_mode: stop_mode.clone(),
             current: current.clone(),
             agent_id: agent_id.clone(),
             deps: self.deps.clone(),
@@ -471,7 +500,7 @@ impl AgentHost {
             AgentProcess {
                 handle,
                 shutdown,
-                deleting,
+                stop_mode,
                 status,
                 current,
                 recv,
@@ -511,7 +540,7 @@ impl AgentHost {
                     }
                 }
                 Some(request) = self.requests_rx.recv() => self.handle_request(request).await,
-                cmd = self.commands.recv() => match cmd {
+                cmd = fleet_command(&mut self.commands) => match cmd {
                     Some(cmd) => self.handle_command(cmd, Scoped::Fleet).await,
                     None => return Err(anyhow::anyhow!("the agent command channel closed")),
                 },
@@ -925,7 +954,7 @@ impl AgentHost {
         // loop that ended before the mark took the update/restart teardown (consultations of
         // this agent never stopped, its detached scripts interrupted instead of forgotten).
         if let Some(process) = self.processes.get(agent_id) {
-            process.deleting.store(true, Ordering::SeqCst);
+            process.stop_mode.delete();
         }
         self.deps
             .transport

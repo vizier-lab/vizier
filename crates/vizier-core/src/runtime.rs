@@ -29,7 +29,6 @@ use crate::{
     channels::ChannelReaders,
     config::VizierConfig,
     dependencies::{DependencyOptions, VizierDependencies},
-    encryption::KeyPolicy,
     error::VizierError,
     integrations::kind::IntegrationKind,
     scheduler::VizierScheduler,
@@ -37,6 +36,9 @@ use crate::{
     server_role::{ServerRole, ServerRoleSet},
     transport::{SessionEvent, VizierTransport},
 };
+
+/// Where the engine's encryption key comes from; chosen by the host.
+pub use crate::encryption::KeyPolicy;
 
 /// Whether a subsystem may work right now (Fleet, #161/#159).
 ///
@@ -167,6 +169,9 @@ pub struct RuntimeOptions {
     /// starts with what placement gave it (often nothing) and takes the rest through
     /// [`VizierRuntime::agent_host`].
     pub placement: Option<Arc<dyn Placement>>,
+    /// A database already open, shared with other engines in this process. `None` opens the
+    /// configured one.
+    pub database: Option<crate::storage::sql::SqlStore>,
 }
 
 /// The node id of a node that is the whole deployment.
@@ -195,6 +200,7 @@ impl std::fmt::Debug for RuntimeOptions {
                 "placement",
                 &self.placement.as_ref().map_or("every stored agent", |_| "from the host"),
             )
+            .field("database", &self.database.as_ref().map_or("configured", |_| "from the host"))
             .finish()
     }
 }
@@ -282,6 +288,7 @@ impl VizierRuntime {
             control_claim,
             node_id,
             placement,
+            database,
         } = options;
         let node = node_id.unwrap_or_else(|| LOCAL_NODE.to_string());
         if config.workspace.trim().is_empty() {
@@ -299,7 +306,7 @@ impl VizierRuntime {
         #[allow(unused_mut)]
         let mut deps = VizierDependencies::with_options(
             config,
-            DependencyOptions { kinds: addons, bus, key_policy },
+            DependencyOptions { kinds: addons, bus, key_policy, database },
         )
         .await
         .map_err(err)?;
@@ -331,7 +338,9 @@ impl VizierRuntime {
         let mut agent_host = None;
         if roles.contains(ServerRole::Worker) {
             // Placement decides which agents the local host holds; the host runs only those.
-            // In a single node that is every stored agent, so nothing changes.
+            // In a single node that is every stored agent, so nothing changes. A host that
+            // places agents itself is a cluster worker, whose creates come from control.
+            let placed = placement.is_some();
             let placement = placement.unwrap_or_else(|| {
                 Arc::new(crate::agents::placement::SingleNodePlacement::for_node(
                     deps.storage.clone(),
@@ -341,12 +350,12 @@ impl VizierRuntime {
             let held = placement.assign().await.map_err(|e| VizierError(e.0))?;
             // Agents first: the host registers every agent's request channel, so the
             // scheduler's immediate first tick queues a due task instead of losing it (#26).
-            let mut agents = AgentHost::with_node(
-                deps.clone(),
-                held.into_iter().map(|placed| placed.agent_id).collect(),
-                node.clone(),
-            )
-            .await
+            let held: Vec<_> = held.into_iter().map(|agent| agent.agent_id).collect();
+            let mut agents = if placed {
+                AgentHost::placed(deps.clone(), held, node.clone()).await
+            } else {
+                AgentHost::with_node(deps.clone(), held, node.clone()).await
+            }
             .map_err(err)?;
             agent_host = Some(agents.handle());
             // Each agent's jobs were recovered when it was taken (`recovery::recover_agent`).

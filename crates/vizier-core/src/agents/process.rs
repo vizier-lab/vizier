@@ -134,7 +134,7 @@ pub async fn agent_process(
     indexer: Option<crate::indexer::VizierIndexer>,
     recv: crate::transport::Inbox,
     mut shutdown_rx: watch::Receiver<bool>,
-    deleting: Arc<std::sync::atomic::AtomicBool>,
+    stop_mode: crate::agents::supervisor::StopMode,
 ) -> Result<()> {
     let mut turns = SessionTurns::default();
     let mut thinking_handles = HashMap::<VizierSession, Arc<JoinHandle<()>>>::new();
@@ -424,7 +424,19 @@ pub async fn agent_process(
     //
     // An update or restart resumes what it stopped on the next instance, and
     // says nothing to the sender; a delete tells the sender, as before.
-    let replacing = !deleting.load(std::sync::atomic::Ordering::SeqCst);
+    if stop_mode.is_hand_over() {
+        // Another node takes the agent over. Its scripts ran on this instance's tools, so they
+        // stop here; the turns are left exactly as stored, open calls and queued rows included,
+        // because the next owner's recovery seals and re-sends them. Nothing tells the senders:
+        // the turn is not over, it carries on there.
+        deps.detached.interrupt_agent(&agent_id).await;
+        turns.stop_all(TURN_STOP_TIMEOUT).await;
+        for (_, handle) in thinking_handles.drain() {
+            handle.abort();
+        }
+        return Ok(());
+    }
+    let replacing = stop_mode.is_replace();
     // Detached scripts are not part of the instance but run on its tools, so they stop with it:
     // an update or restart interrupts them and the next instance is told; a delete
     // forgets them.

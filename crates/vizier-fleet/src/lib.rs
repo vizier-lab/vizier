@@ -17,12 +17,14 @@ mod cluster;
 mod control;
 mod gateway_grpc;
 mod gateway_http;
+mod options;
 mod validate;
 mod worker;
 
 pub mod gates;
 pub mod lease;
 pub mod nodes;
+pub mod placement;
 
 pub mod testing;
 
@@ -37,6 +39,7 @@ pub use gateway_http::GatewayHttp;
 pub use validate::{
     ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
 };
+pub use options::NodeOptions;
 pub use worker::Worker;
 
 pub use gates::{LEADER_LEASE, LeaderGate};

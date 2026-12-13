@@ -168,6 +168,10 @@ pub struct DependencyOptions {
     /// The bus to carry requests, commands and events. `None` is a fresh in-process bus.
     pub bus: Option<vizier_schema::Bus>,
     pub key_policy: crate::encryption::KeyPolicy,
+    /// A database already open, shared with other engines in this process. `None` opens the
+    /// configured one. Cluster nodes share PostgreSQL; a test cluster in one process shares one
+    /// SQLite file this way, since each engine still needs a workspace of its own.
+    pub database: Option<crate::storage::sql::SqlStore>,
 }
 
 impl VizierDependencies {
@@ -186,8 +190,11 @@ impl VizierDependencies {
     /// [`Self::new`] with what the host decides: its own integration kinds, the bus, and where
     /// the encryption key may come from.
     pub async fn with_options(config: VizierConfig, options: DependencyOptions) -> Result<Self> {
-        let DependencyOptions { kinds, bus, key_policy } = options;
-        let sql = crate::storage::open_store(&config)?;
+        let DependencyOptions { kinds, bus, key_policy, database } = options;
+        let sql = match database {
+            Some(sql) => sql,
+            None => crate::storage::open_store(&config)?,
+        };
 
         let blobs = crate::storage::blob::open(&config).await?;
         // Where memory used to live. Only the one-time move into the database reads it (#82).

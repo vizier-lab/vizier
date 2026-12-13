@@ -124,6 +124,19 @@ impl LeaseKeeper {
         self.state.clone()
     }
 
+    /// [`Self::stop`] for a keeper that is shared, so cannot be consumed: something else may still
+    /// hold it (a gate the engine keeps), and dropping this copy would not stop it. Returns once
+    /// the lease is released.
+    pub async fn halt(&self) {
+        let _ = self.stop.send(true);
+        let mut state = self.state.clone();
+        // The task drops its sender when it ends, which also ends the wait.
+        let _ = state.wait_for(|s| !matches!(s, LeaseState::Held(_))).await;
+        while self.held().is_some() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
     /// Stop competing, release the lease if held, and wait for both.
     pub async fn stop(mut self) {
         let _ = self.stop.send(true);

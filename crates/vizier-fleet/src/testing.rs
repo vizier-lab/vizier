@@ -8,8 +8,8 @@
 //!
 //! 1. Build the harness: `let h = Harness::new().await?;` It holds an in-process bus, an
 //!    embedded SQLite database, a local blob store and a throwaway workspace.
-//! 2. Build the role under test from it: `let worker = h.build_worker();`. The role learns only
-//!    the bus and the storage handles, never which backend is behind them.
+//! 2. Start the role under test from it: `let worker = h.start_worker("w1").await?;`. Every
+//!    node shares the harness's bus and database and has a workspace of its own.
 //! 3. Play the neighbours: `let mut peer = h.peer();`.
 //!    - `peer.on("agent.*.req", |subject, request| ...)` answers requests the role sends.
 //!    - `peer.listen("session.>")` subscribes **before** you act; after the action,
@@ -24,18 +24,23 @@
 //! refused by [`Harness::require_for`], with the missing capability named.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use tempfile::TempDir;
 use vizier_core::config::VizierConfig;
 use vizier_core::storage::blob::BlobStore;
+use vizier_core::storage::sql::SqlStore;
 use vizier_core::storage::sqlite::SqlStorage;
 use vizier_core::storage::VizierStorage;
 use vizier_schema::testing::ScriptedPeer;
 use vizier_schema::{Bus, BusError, Capabilities, InProcess};
 
-use crate::{Channels, Control, GatewayGrpc, GatewayHttp, Worker};
+use crate::{Channels, Control, GatewayGrpc, GatewayHttp, NodeOptions, Worker};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
+
+/// The encryption key file every node of a harness shares: 32 bytes of 7, base64.
+const SHARED_KEY_FILE: &str = "vizier-key-v1\nBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=\n";
 
 /// Everything a role needs, in memory or on a temporary directory.
 pub struct Harness {
@@ -43,6 +48,8 @@ pub struct Harness {
     pub config: Arc<VizierConfig>,
     pub storage: VizierStorage,
     pub blobs: Arc<dyn BlobStore>,
+    /// The database every node started from this harness shares, as a cluster shares one.
+    pub sql: SqlStore,
     /// Removed when the harness drops.
     _workspace: TempDir,
 }
@@ -59,8 +66,8 @@ impl Harness {
         let config = Arc::new(VizierConfig::with_workspace(workspace.path().to_path_buf()));
         let sql = vizier_core::storage::open_store(&config)?;
         let blobs = vizier_core::storage::blob::open(&config).await?;
-        let storage = VizierStorage::new(SqlStorage::new(sql));
-        Ok(Self { bus, config, storage, blobs, _workspace: workspace })
+        let storage = VizierStorage::new(SqlStorage::new(sql.clone()));
+        Ok(Self { bus, config, storage, blobs, sql, _workspace: workspace })
     }
 
     /// A scripted peer on this harness's bus.
@@ -73,12 +80,53 @@ impl Harness {
         self.bus.require(needs)
     }
 
-    pub fn build_worker(&self) -> Worker {
-        Worker::new(self.bus.clone(), self.config.clone(), self.storage.clone(), self.blobs.clone())
+    /// A config for one node of this harness: its own workspace (an engine keeps files there),
+    /// one-second leases, and the harness's database through [`Self::node_options`].
+    pub fn node_config(&self, node_id: &str) -> Result<VizierConfig, Error> {
+        let workspace = self._workspace.path().join("nodes").join(node_id);
+        std::fs::create_dir_all(&workspace)?;
+        // Every node reads the same key, as cluster nodes all get the operator's: a key of its
+        // own would leave a node unable to read what the others encrypted.
+        let key = workspace.join(".runtime").join("encryption.key");
+        if !key.exists() {
+            std::fs::create_dir_all(key.parent().unwrap_or(&workspace))?;
+            std::fs::write(&key, SHARED_KEY_FILE)?;
+        }
+        let mut config = VizierConfig::with_workspace(workspace);
+        config.storage = self.config.storage.clone();
+        // A second lease: a node that stops renewing loses its work within a second.
+        config.fleet = Some(vizier_core::config::fleet::FleetConfig {
+            node_id: Some(node_id.to_string()),
+            leases: serde_json::from_value(serde_json::json!({
+                "leader_ttl": "1s", "agent_ttl": "1s", "reader_ttl": "1s"
+            }))?,
+            ..Default::default()
+        });
+        Ok(config)
     }
 
-    pub fn build_control(&self) -> Control {
-        Control::new(self.bus.clone(), self.config.clone(), self.storage.clone(), self.blobs.clone())
+    /// Node options sharing the harness's database, with timings short enough for a test: a
+    /// node that stops beating is gone within a second.
+    pub fn node_options(&self) -> NodeOptions {
+        NodeOptions {
+            database: Some(self.sql.clone()),
+            key_policy: vizier_core::runtime::KeyPolicy::Generate,
+            heartbeat_every: Duration::from_millis(100),
+            node_ttl: Duration::from_millis(500),
+            settle: Duration::from_millis(250),
+            placement_every: Duration::from_millis(100),
+            ..NodeOptions::default()
+        }
+    }
+
+    /// A worker node on this harness's bus and database.
+    pub async fn start_worker(&self, node_id: &str) -> Result<Worker, Error> {
+        Ok(Worker::start_with(self.bus.clone(), self.node_config(node_id)?, node_id, self.node_options()).await?)
+    }
+
+    /// A control node on this harness's bus and database.
+    pub async fn start_control(&self, node_id: &str) -> Result<Control, Error> {
+        Ok(Control::start_with(self.bus.clone(), self.node_config(node_id)?, node_id, self.node_options()).await?)
     }
 
     pub fn build_channels(&self) -> Channels {

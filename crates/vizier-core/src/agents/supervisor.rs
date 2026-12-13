@@ -52,10 +52,43 @@ fn records_ready(setup_downloaded: bool, failures: u32) -> bool {
     setup_downloaded || failures > 0
 }
 
+/// What a requested stop of an agent's instance is for, set before the stop: its running turns
+/// end differently. A replacement (an update, a restart) resumes them on the next instance here,
+/// a delete ends them for good, and a hand-over leaves them as stored for the agent's next owner,
+/// on another node, to resume.
+#[derive(Debug, Clone, Default)]
+pub struct StopMode(Arc<std::sync::atomic::AtomicU8>);
+
+impl StopMode {
+    const REPLACE: u8 = 0;
+    const DELETE: u8 = 1;
+    const HAND_OVER: u8 = 2;
+
+    pub fn delete(&self) {
+        self.0.store(Self::DELETE, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn hand_over(&self) {
+        self.0.store(Self::HAND_OVER, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn get(&self) -> u8 {
+        self.0.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn is_replace(&self) -> bool {
+        self.get() == Self::REPLACE
+    }
+
+    pub fn is_hand_over(&self) -> bool {
+        self.get() == Self::HAND_OVER
+    }
+}
+
 /// A failure opens a notification episode only when none is open and the stop was not asked
-/// for by delete or shutdown. Retries reuse the episode; a requested stop is not news.
-fn opens_failure_episode(episode_open: bool, deleting: bool, shut_down: bool) -> bool {
-    !episode_open && !deleting && !shut_down
+/// for by delete, hand-over or shutdown. Retries reuse the episode; a requested stop is not news.
+fn opens_failure_episode(episode_open: bool, leaving: bool, shut_down: bool) -> bool {
+    !episode_open && !leaving && !shut_down
 }
 
 /// What it takes to run an agent, built before anything already running is stopped.
@@ -274,8 +307,8 @@ pub struct Supervisor {
     pub config: AgentConfig,
     pub recv: crate::transport::Inbox,
     pub shutdown_rx: watch::Receiver<bool>,
-    /// True when the stop in progress is a delete (see `AgentProcess::deleting`).
-    pub deleting: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// What the stop in progress is for (see `AgentProcess::stop_mode`).
+    pub stop_mode: StopMode,
     pub status: SharedStatus,
     pub current: CurrentAgent,
 }
@@ -382,7 +415,7 @@ impl Supervisor {
             // episode; a successful start cleared it, so a later failure is a new one.
             if opens_failure_episode(
                 failure_episode.is_some(),
-                self.deleting.load(std::sync::atomic::Ordering::SeqCst),
+                !self.stop_mode.is_replace(),
                 self.is_shut_down(),
             ) {
                 let episode = uuid::Uuid::new_v4().to_string();
@@ -433,7 +466,7 @@ impl Supervisor {
             indexer,
             self.recv.clone(),
             self.shutdown_rx.clone(),
-            self.deleting.clone(),
+            self.stop_mode.clone(),
         )));
         let result = (&mut process.0).await;
         *self.current.write().unwrap_or_else(|p| p.into_inner()) = None;
