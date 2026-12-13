@@ -17,7 +17,7 @@ use vizier_schema::{BusError, FencingToken, Lease, LeaseEvent, LeaseWatch, Lease
 
 use crate::keys;
 use crate::kv::{Bucket, Write, WriteError, closed};
-use crate::state::closed_watcher;
+use crate::state::{closed_watcher, interrupted};
 
 /// The leases half of the NATS bus.
 #[derive(Clone)]
@@ -114,8 +114,8 @@ impl Leases for NatsLeases {
                 let entry = match entry {
                     Some(Ok(entry)) => entry,
                     Some(Err(e)) => {
-                        tracing::warn!(error = %e, "nats: lease watch stopped");
-                        return;
+                        interrupted("lease", &e).await;
+                        continue;
                     }
                     None => return,
                 };

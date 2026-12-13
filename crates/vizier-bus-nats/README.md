@@ -18,4 +18,5 @@ This crate is the only one in the workspace that depends on `async-nats`. The en
 (`vizier-core`) and the roles (`vizier-fleet`) depend only on the bus traits.
 
 Its conformance test runs `vizier_schema::conformance` against a live server when `NATS_URL`
-is set (`nats-server -js --max_payload 2MB`), and skips otherwise.
+is set, and skips otherwise. The server needs JetStream and `max_payload: 2MB` in its config file
+(`nats-server -c test.conf`): `max_payload` has no command-line flag.

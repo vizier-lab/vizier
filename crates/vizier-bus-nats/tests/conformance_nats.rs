@@ -1,8 +1,8 @@
 //! The shared conformance suite against a live NATS server at `NATS_URL`.
 //!
-//! The server needs JetStream and `max_payload` of at least 2 MiB, for example
-//! `nats-server -js --max_payload 2MB`. TTL checks wait on the real clock (a paused tokio clock
-//! cannot pause the server's), so the run takes a few minutes.
+//! The server needs JetStream and `max_payload` of at least 2 MiB, set in its config file
+//! (`max_payload: 2MB`; it has no command-line flag). TTL checks wait on the real clock (a
+//! paused tokio clock cannot pause the server's), so the run takes a few minutes.
 
 use std::time::Duration;
 

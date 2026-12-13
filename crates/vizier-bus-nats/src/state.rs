@@ -96,8 +96,8 @@ impl SharedState for NatsState {
                 let entry = match entry {
                     Ok(entry) => entry,
                     Err(e) => {
-                        tracing::warn!(error = %e, "nats: shared-state watch stopped");
-                        return;
+                        interrupted("shared-state", &e).await;
+                        continue;
                     }
                 };
                 let Some(key) = keys::decode(&entry.key) else { continue };
@@ -118,6 +118,15 @@ impl SharedState for NatsState {
         });
         Ok(rx)
     }
+}
+
+/// A watch error is not its end: after a missed heartbeat (the process or its connection
+/// stalled) or a reconnect, the ordered consumer underneath recreates itself from the last
+/// revision it delivered, so reading on misses nothing. The pause keeps a run of errors from
+/// spinning.
+pub(crate) async fn interrupted(what: &str, error: &impl std::fmt::Display) {
+    tracing::warn!(%error, "nats: {what} watch interrupted; resuming");
+    tokio::time::sleep(Duration::from_millis(250)).await;
 }
 
 /// Resolves once nobody holds the watch any more, so its task stops on a quiet key too.
