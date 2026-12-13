@@ -640,16 +640,19 @@ jobs:
           exit $fail
       - name: Roles stay independent
         # One role's code may not reach into another's (#161, #159): each is built from the bus
-        # traits, the storage traits and its own config, so a role stays testable alone. Only a
-        # module *path* counts; a doc comment may name a peer freely.
+        # traits, the storage traits, the shared building blocks (leases, node records,
+        # placement) and its own config, so a role stays testable alone. `node.rs` is the one
+        # place that composes roles into a node. Only a module *path* counts; a doc comment may
+        # name a peer freely.
         run: |
           set -euo pipefail
           cd crates/vizier-fleet/src
+          roles="gateway_http gateway_grpc worker channels control"
           fail=0
           for file in *.rs; do
             module="${file%.rs}"
-            [ "$module" = lib ] && continue
-            others=$(ls *.rs | sed 's/\.rs$//' | grep -vx -e "$module" -e lib | paste -sd'|')
+            case "$module" in lib|node|testing) continue ;; esac
+            others=$(printf '%s\n' $roles | grep -vx "$module" | paste -sd'|')
             if grep -nE "(crate|super)::(${others})\b" "$file"; then
               echo "::error::crates/vizier-fleet/src/$file reaches into another role"
               fail=1
