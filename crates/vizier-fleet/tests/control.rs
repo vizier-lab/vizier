@@ -135,3 +135,80 @@ async fn a_standby_takes_over_when_the_leader_stops() {
     eventually("c2 to lead", || async { second.is_leader().then_some(()) }).await;
     second.shutdown().await.expect("shutdown");
 }
+
+async fn leads(control: &vizier_fleet::Control) -> Option<()> {
+    control.is_leader().then_some(())
+}
+
+async fn stops_leading(control: &vizier_fleet::Control) -> Option<()> {
+    (!control.is_leader()).then_some(())
+}
+
+/// Start a control node whose lease calls go through `leases`.
+async fn control_with_leases(
+    harness: &Harness,
+    backend: &vizier_schema::InProcess,
+    leases: std::sync::Arc<cluster::FailingRenews>,
+    node: &str,
+) -> vizier_fleet::Control {
+    vizier_fleet::Control::start_with(
+        cluster::bus_with_leases(backend, leases),
+        harness.node_config(node).expect("config"),
+        node,
+        harness.node_options(),
+    )
+    .await
+    .expect("control")
+}
+
+#[tokio::test]
+async fn a_leader_that_cannot_renew_stops_before_its_lease_runs_out_and_the_standby_leads_after() {
+    let backend = vizier_schema::InProcess::new();
+    let harness = Harness::with_bus(backend.bus()).await.expect("harness");
+    let leases_a = cluster::FailingRenews::new(backend.clone());
+    let a = control_with_leases(&harness, &backend, leases_a.clone(), "c1").await;
+    cluster::eventually("c1 to lead", || leads(&a)).await;
+    let b = harness.start_control("c2").await.expect("c2");
+
+    leases_a.fail(true);
+    cluster::eventually("c1 to stop leading", || stops_leading(&a)).await;
+    // The lease is still c1's when it stops: nobody leads in between, never two at once.
+    assert!(!b.is_leader(), "the standby must wait for the lease to expire");
+    let taken = vizier_schema::Leases::acquire(&backend, vizier_fleet::LEADER_LEASE, Duration::from_secs(1)).await;
+    assert!(
+        matches!(taken, Err(vizier_schema::BusError::LeaseHeld)),
+        "c1 stopped before its lease expired: {taken:?}"
+    );
+
+    cluster::eventually("c2 to lead", || leads(&b)).await;
+    assert!(!a.is_leader());
+    a.shutdown().await.expect("shutdown");
+    b.shutdown().await.expect("shutdown");
+}
+
+#[tokio::test]
+async fn the_old_leaders_late_write_to_a_running_task_is_refused() {
+    use vizier_core::schema::TaskRunState;
+    use vizier_core::storage::task_run::TaskRunStorage;
+
+    let backend = vizier_schema::InProcess::new();
+    let harness = Harness::with_bus(backend.bus()).await.expect("harness");
+    let leases_a = cluster::FailingRenews::new(backend.clone());
+    let a = control_with_leases(&harness, &backend, leases_a.clone(), "c1").await;
+    cluster::eventually("c1 to lead", || leads(&a)).await;
+    let storage = a.runtime().deps().storage.clone();
+    let run = storage
+        .open_task_run("alpha".into(), "daily".into(), vizier_core::time::now(), "session".into())
+        .await
+        .expect("the leader opens a run");
+
+    // c1 is cut off; c2 takes over and claims control under a newer token.
+    leases_a.fail(true);
+    let b = harness.start_control("c2").await.expect("c2");
+    cluster::eventually("c2 to lead", || leads(&b)).await;
+
+    let late = storage.close_task_run(run, TaskRunState::Answered, vizier_core::time::now()).await;
+    assert!(late.is_err(), "a write under the old claim must be refused: {late:?}");
+    a.shutdown().await.expect("shutdown");
+    b.shutdown().await.expect("shutdown");
+}

@@ -332,6 +332,8 @@ impl VizierDependencies {
         let notifications = crate::notifications::Notifications::new(storage.clone());
         // New rows reach the inbox stream; recovery runs later, with it already installed.
         notifications.install_transport(transport.clone());
+        // Every node of a cluster purges at start, not only the leader: both are deletes of
+        // rows already past their end, so two nodes doing it at once remove the same rows once.
         if let Err(e) = notifications.purge_orphans().await {
             tracing::warn!("failed to clear orphaned notifications: {e}");
         }
