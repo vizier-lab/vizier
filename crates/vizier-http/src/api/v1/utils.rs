@@ -27,6 +27,8 @@ pub struct Capabilities {
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_capabilities",
     path = "/utils/capabilities",
     responses(
         (status = 200, description = "What this host offers; the WebUI shows app surfaces only when `apps` is true", body = APIResponse<Capabilities>)
@@ -46,6 +48,8 @@ pub async fn capabilities(
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_timezone",
     path = "/utils/timezone",
     responses(
         (status = 200, description = "The timezone this instance runs in. Every time it returns is in this zone", body = APIResponse<vizier_core::time::Zone>)
@@ -59,6 +63,8 @@ pub async fn timezone(
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_setup_state",
     path = "/utils/setup-state",
     responses(
         (status = 200, description = "Every setup in progress, plus recently finished ones, of the agents the caller can view", body = APIResponse<SetupStates>)

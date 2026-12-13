@@ -369,4 +369,58 @@ Every PR: its own tests green, clippy clean, quickstart steps it enables walked 
 
 ## Handler audit
 
-*(filled by T105)*
+REST handlers under `crates/vizier-http/src/api/v1/` that did more than parse → call `core::service` → wrap. Paths are relative to that folder; "core" is `crates/vizier-core/src/service/`.
+
+**Moved to core** (each REST handler is now parse/call/wrap):
+
+| Handler | File | Extra logic | Moved to |
+|---|---|---|---|
+| `list_agents` | `agents/mod.rs` | paging, search, filter and sort rules (`AgentListing`) | `page.rs` (engine), `agents.rs` `AgentListing` |
+| `list_tasks` | `agents/task.rs` | listing rules (`TaskListing`) | `tasks.rs` `TaskListing` |
+| `list_memory_bundles` | `agents/memory.rs` | listing rules (`BundleListing`) | `memory.rs` `BundleListing` |
+| `list_agent_secrets` | `agents/secrets.rs` | listing rules (`SecretListing`) | `secrets.rs` `SecretListing` |
+| `list_agent_integrations` | `agents/integrations.rs` | MCP paging rules (`McpListing`) | `integrations.rs` `McpListing` |
+| `list_api_keys` | `auth.rs` | key → response mapping, listing rules | `api_keys.rs` `ApiKeyResponse`, `ApiKeyListing` |
+| `list_roles`, `get_role`, `create_role` | `auth.rs` | role → response mapping, listing rules | `roles.rs` `RoleResponse`, `RoleItem`, `RoleListing` |
+| `list_users`, `create_user` | `auth.rs` | user → response mapping, listing rules | `users.rs` `UserResponse`, `UserListing` |
+| skill lists (global and per agent) | `skills.rs`, `agents/skills.rs`, `skill_support.rs` | listing rules (`SkillListing`) | `skills.rs` `SkillListing` |
+| `create_agent`, `update_agent` | `agents/mod.rs` | refusal of settings that moved (`self_management`, `discord_token`, `tools.mcp_servers`…) read from the raw JSON body; parse error | `agents.rs` `parse_body` |
+| `set_agent_integration_grants` | `agents/integrations.rs` | assembling the family changes from the body | `integrations.rs` `SetGrants::changes` |
+| `download_file` | `files.rs` | media type guessed from the name | `files.rs` `download` |
+| `download_file`, `get_agent_artifact_content`, `get_ui_frame_asset` | `files.rs`, `agents/artifacts.rs`, `agents/ui_pages.rs` (through `range.rs`) | which byte range a `Range` asks for and whether it is satisfiable | `files.rs` `parse_range` (streaming the bytes stays in `range.rs`) |
+| `get_catalogue_logo` | `catalogue.rs` | file name validation, direct `catalogue::refresh` access | `catalogue.rs` `logo` |
+| `unlink_connection`, `clear_unverified_connection` | `connections.rs` | platform name → platform, `404 not_linked` | `platform_links.rs` `platform` |
+| `list_local_embedding_models` | `embedding.rs` | response assembly | `embedding.rs` `list_local_models`, `LocalEmbeddingModel` |
+| `receive_trigger_hook` (and the secret-in-path variant) | `hooks.rs` | inline trigger read, kind lookup, sender authentication, size and type refusals, accepting the event | `triggers.rs` `receive_hook`, `HookRefusal`, `Accepted` |
+| `list_trigger_events`, `list_trigger_runs` | `agents/triggers.rs` | cursor parsing | `triggers.rs` `page_cursor` |
+| `get_status` | `mod.rs` | inline storage access | `setup.rs` `status`, `ServerStatus` |
+| `list_overview_recent` | `overview/mod.rs` | waiting items left out of recent, default limit | `overview.rs` `recent` |
+| `set_notification_read`, `read_chat_notifications` | `notifications.rs` | required `read` / non-empty `href` | `notifications.rs` `set_read`, `mark_chat_read` |
+| `list_shares` | `shares.rs` | defaults, keyset cursor, own vs everyone's | `shares.rs` `list`, `ListSharesQuery` |
+| `list_link_targets` | `agents/link_targets.rs` | index or search, defaults | `link_targets.rs` `index_or_search` |
+
+**Left in HTTP: transport only** (the decision is already in core):
+
+| Handler | File | What stays |
+|---|---|---|
+| memory bundle import | `agents/memory.rs` | multipart parsing; the import is `memory::import_bundle` |
+| `download_file`, `get_agent_artifact_content`, `get_ui_frame_asset` | `range.rs` | streaming the blob with `206`/`416` and headers |
+| memory bundle export, `download_app_database`, `get_ui_page_version` | `agents/memory.rs`, `apps.rs`, `agents/ui_pages.rs` | content type, disposition and cache headers |
+| `get_share` | `shares.rs` | `ETag`, `Cache-Control`, `Vary`, `304`; the cache policy comes from `shares::read` |
+| `set_agent_secret` | `agents/secrets.rs` | `201` or `200` from the write's status |
+| `upsert_provider`, `sign_in_provider_sso`, `sign_out_provider_sso` | `providers/mod.rs` | wrapping "no credentials remain"; an empty body read as the default request |
+| `send_agent_btw` | `agents/mod.rs` | `Retry-After` from `BtwReply::RetryAfter` |
+| `get_integration_kind_icon` | `integrations.rs` | the SVG bytes are embedded in `vizier-http` (`assets/integrations/`); which icon is `integrations::kind_icon`. Move the embed to core when another transport serves icons |
+| `get_ui_frame`, `get_ui_frame_asset` | `agents/ui_pages.rs` | composing the frame document (kit, CSP, prefix from `Host`): the browser frame host only |
+
+**Not moved yet** (with the reason):
+
+| Handler | File | Extra logic | Why not now |
+|---|---|---|---|
+| `preview_connection`, `redeem_connection`; `create_share`, `search_share_people`, `get_share` misses; `receive_trigger_hook` misses | `connections.rs`, `shares.rs`, `hooks.rs` | rate limits per person and per client address | the limiters live in `HTTPState` and key on the HTTP client address; sharing them needs a limiter slot in `VizierDependencies` |
+| `login`, `setup_first_user` | `auth.rs` | minting the JWT | `AuthService` (JWT) lives in `vizier-http::auth`; moves with the gRPC auth work |
+| `change_password`, `create_api_key`, `create_user`, `update_user` | `auth.rs` | refused when no HTTP channel is configured | a transport configuration check, not a rule |
+| `stream_topic_chat` | `agents/channel.rs`, `topic.rs` | WebSocket frames: client tool results, page and app state saves, reactions, client events, with inline storage access | moves with `Chat.Stream` |
+| `stream_inbox` | `notifications.rs`, `inbox.rs` | `InboxConnection` | moves with `Inbox.Stream` |
+| `get_capabilities` | `utils.rs` | reads `deps.apps` | reworked by the capabilities work (US6) |
+| agent documents (SOUL, IDENTITY, HEARTBEAT) | `agents/documents.rs` | direct file reads and writes | the file is not compiled (no `mod documents`): dead code, untouched |

@@ -1,13 +1,19 @@
 //! A person's API keys. All of it needs `settings:api_keys`.
 
 use base64::Engine;
+use chrono::{DateTime, Local};
+use serde::Serialize;
 use chrono::Duration;
 use sha2::{Digest, Sha256};
 
 use crate::{
     access,
     auth::Principal,
-    service::{ServiceError, Services, users::fail},
+    service::{
+        ServiceError, Services,
+        page::{Listing, SortKey, SortOrder},
+        users::fail,
+    },
     storage::user::{ApiKey, UserStorage},
 };
 
@@ -138,6 +144,69 @@ pub async fn delete(services: &Services, principal: &Principal, key_id: &str) ->
         }
     }
     Ok(())
+}
+
+
+/// One API key as its owner sees it: never the key itself.
+#[derive(Debug, Serialize, Clone)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ApiKeyResponse {
+    pub id: String,
+    pub name: String,
+    /// What the key may do; absent for a key that carries its owner's permissions.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<Vec<String>>,
+    /// The first characters of the key; empty for a key made before they were kept.
+    pub prefix: Option<String>,
+    pub expires_at: Option<DateTime<Local>>,
+    pub created_at: DateTime<Local>,
+    pub last_used_at: Option<DateTime<Local>>,
+}
+
+impl From<ApiKey> for ApiKeyResponse {
+    fn from(k: ApiKey) -> Self {
+        Self {
+            id: k.id,
+            name: k.name,
+            capabilities: k.capabilities,
+            prefix: k.prefix,
+            expires_at: k.expires_at,
+            created_at: k.created_at,
+            last_used_at: k.last_used_at,
+        }
+    }
+}
+
+/// Sorts `created` and `last_used`, newest first; no filters.
+pub struct ApiKeyListing;
+
+impl Listing<ApiKeyResponse> for ApiKeyListing {
+    fn matches(&self, item: &ApiKeyResponse, q: &str) -> bool {
+        item.name.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, _: &[ApiKeyResponse]) -> Vec<String> {
+        vec![]
+    }
+
+    fn in_filter(&self, _: &str, _: &ApiKeyResponse) -> bool {
+        false
+    }
+
+    fn sort_key(&self, item: &ApiKeyResponse, sort: &str) -> SortKey {
+        match sort {
+            "last_used" => SortKey::Num(item.last_used_at.map_or(0, |t| t.timestamp_millis())),
+            _ => SortKey::Num(item.created_at.timestamp_millis()),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["created", "last_used"]
+    }
+
+    fn default_order(&self, _: &str) -> SortOrder {
+        SortOrder::Desc
+    }
 }
 
 #[cfg(test)]

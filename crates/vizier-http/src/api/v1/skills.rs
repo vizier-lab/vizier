@@ -10,7 +10,7 @@ use crate::{
     models::response::{Response, api_response},
     state::HTTPState,
 };
-use super::skill_support::{SkillListing, refuse, saved};
+use super::skill_support::{refuse, saved};
 use crate::models::page::{self, ListQuery};
 use vizier_core::service::skills as service;
 
@@ -30,7 +30,7 @@ async fn list_skills(
     Query(query): Query<ListQuery>,
 ) -> Response<serde_json::Value> {
     match service::list_global(&svc(&state)) {
-        Ok(responses) => page::respond(responses, &SkillListing, &query),
+        Ok(responses) => page::respond(responses, &vizier_core::service::skills::SkillListing, &query),
         Err(e) => refuse(e),
     }
 }

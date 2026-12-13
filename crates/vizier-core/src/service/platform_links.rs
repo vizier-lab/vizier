@@ -299,3 +299,18 @@ pub async fn clear_unverified(
     }
     Ok(())
 }
+
+/// The platform a path names: `discord`, `telegram` or `whatsapp`. Any other has nothing
+/// connected, so it is `404 not_linked`.
+pub fn platform(name: &str) -> Result<ChannelPlatform, ServiceError> {
+    match name {
+        "discord" => Ok(ChannelPlatform::Discord),
+        "telegram" => Ok(ChannelPlatform::Telegram),
+        "whatsapp" => Ok(ChannelPlatform::WhatsApp),
+        _ => Err(ServiceError::Invalid {
+            status: 404,
+            message: "No such platform.".into(),
+            code: Some("not_linked".into()),
+        }),
+    }
+}

@@ -52,6 +52,8 @@ const PING_EVERY: std::time::Duration = std::time::Duration::from_secs(30);
 
 #[utoipa::path(
     get,
+    tag = "inbox",
+    operation_id = "stream_inbox",
     path = "/inbox/stream",
     responses(
         (status = 101, description = "WebSocket established. The server pushes JSON frames (`hello`, `notification`, `read`, `setup`, `setup_cleared`, `resync`) and ignores anything the client sends"),
@@ -156,6 +158,8 @@ pub struct NotificationQuery {
 
 #[utoipa::path(
     get,
+    tag = "notifications",
+    operation_id = "list_notifications",
     path = "/notifications",
     params(NotificationQuery),
     responses(
@@ -184,6 +188,8 @@ pub async fn list(
 
 #[utoipa::path(
     get,
+    tag = "notifications",
+    operation_id = "count_notifications",
     path = "/notifications/count",
     responses((status = 200, description = "Unread and total counts across the caller's visible agents", body = APIResponse<NotificationCounts>))
 )]
@@ -206,6 +212,8 @@ pub struct NotificationReadRequest {
 
 #[utoipa::path(
     put,
+    tag = "notifications",
+    operation_id = "set_notification_read",
     path = "/notifications/{id}/read",
     request_body = NotificationReadRequest,
     params(("id" = i64, Path, description = "The notification's public id")),
@@ -221,10 +229,8 @@ pub async fn set_read(
     Path(id): Path<i64>,
     body: Result<Json<NotificationReadRequest>, JsonRejection>,
 ) -> models::response::Response<NotificationCounts> {
-    let read = match body {
-        Ok(Json(NotificationReadRequest { read: Some(read) })) => read,
-        _ => return err_response(StatusCode::BAD_REQUEST, "a `read` boolean is required".into()),
-    };
+    // A body that doesn't parse is a missing `read`, which the service refuses.
+    let read = body.ok().and_then(|Json(body)| body.read);
     match notifications::set_read(&auth::services(&state), &user, id, read).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
@@ -233,6 +239,8 @@ pub async fn set_read(
 
 #[utoipa::path(
     post,
+    tag = "notifications",
+    operation_id = "read_all_notifications",
     path = "/notifications/read-all",
     responses((status = 200, description = "Marks every visible unread notification read, with the new counts", body = APIResponse<NotificationCounts>))
 )]
@@ -248,6 +256,8 @@ pub async fn read_all(
 
 #[utoipa::path(
     get,
+    tag = "notifications",
+    operation_id = "list_unread_chats",
     path = "/notifications/chats",
     responses((status = 200, description = "The caller's unread replies, per conversation of theirs", body = APIResponse<Vec<ChatUnread>>))
 )]
@@ -270,6 +280,8 @@ pub struct ChatReadRequest {
 
 #[utoipa::path(
     post,
+    tag = "notifications",
+    operation_id = "read_chat_notifications",
     path = "/notifications/chats/read",
     request_body = ChatReadRequest,
     responses(
@@ -282,11 +294,8 @@ pub async fn read_chat(
     Extension(user): Extension<Principal>,
     body: Result<Json<ChatReadRequest>, JsonRejection>,
 ) -> models::response::Response<NotificationCounts> {
-    let href = match body {
-        Ok(Json(ChatReadRequest { href: Some(href) })) if !href.is_empty() => href,
-        _ => return err_response(StatusCode::BAD_REQUEST, "an `href` is required".into()),
-    };
-    match notifications::mark_chat_read(&auth::services(&state), &user, &href).await {
+    let href = body.ok().and_then(|Json(body)| body.href);
+    match notifications::mark_chat_read(&auth::services(&state), &user, href.as_deref()).await {
         Ok(counts) => api_response(StatusCode::OK, counts),
         Err(e) => auth::err(e),
     }

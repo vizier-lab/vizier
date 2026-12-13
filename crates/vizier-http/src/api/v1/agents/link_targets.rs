@@ -49,6 +49,8 @@ pub struct LinkTargetsQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_link_targets",
+    operation_id = "list_link_targets",
     path = "/agents/{agent_id}/link-targets",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -67,13 +69,15 @@ pub async fn index_or_search(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<LinkTargets> {
-    let result = match params.kind {
-        Some(kind) => {
-            service::search(&svc(&state), &user, &agent_id, &kind, params.q.as_deref().unwrap_or(""), params.limit.unwrap_or(20))
-                .await
-        }
-        None => service::index(&svc(&state), &user, &agent_id).await,
-    };
+    let result = service::index_or_search(
+        &svc(&state),
+        &user,
+        &agent_id,
+        params.kind.as_deref(),
+        params.q.as_deref(),
+        params.limit,
+    )
+    .await;
     match result {
         Ok(targets) => api_response(StatusCode::OK, targets),
         Err(e) => refuse(e),
@@ -82,6 +86,8 @@ pub async fn index_or_search(
 
 #[utoipa::path(
     post,
+    tag = "agent_link_targets",
+    operation_id = "resolve_link_targets",
     path = "/agents/{agent_id}/link-targets/resolve",
     params(("agent_id" = String, Path, description = "Agent ID")),
     request_body = ResolveRequest,

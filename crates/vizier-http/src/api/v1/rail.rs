@@ -21,6 +21,8 @@ use crate::{
 
 #[utoipa::path(
     get,
+    tag = "auth",
+    operation_id = "get_rail",
     path = "/auth/users/me/rail",
     responses((status = 200, description = "The saved arrangement of the rail, or null if never saved", body = APIResponse<RailResponse>))
 )]
@@ -33,6 +35,8 @@ pub async fn get(State(state): State<HTTPState>, Extension(user): Extension<Prin
 
 #[utoipa::path(
     put,
+    tag = "auth",
+    operation_id = "update_rail",
     path = "/auth/users/me/rail",
     request_body = RailUpdate,
     responses(

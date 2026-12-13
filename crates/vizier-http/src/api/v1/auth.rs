@@ -11,14 +11,19 @@ use crate::{
     auth::{AuthService, Principal},
     models::{
         self,
-        page::{self, ListQuery, Listing, SortKey, SortOrder},
+        page::{self, ListQuery},
         response::{APIResponse, api_response},
     },
     state::HTTPState,
 };
+pub use vizier_core::service::{
+    api_keys::ApiKeyResponse,
+    roles::{RoleItem, RoleResponse},
+    users::UserResponse,
+};
 use vizier_core::{
     service::{ServiceError, Services, api_keys, profile, roles, setup, users},
-    storage::user::{Role, User, UserProfile},
+    storage::user::UserProfile,
 };
 
 pub(crate) fn services(state: &HTTPState) -> Services {
@@ -31,26 +36,6 @@ pub(crate) fn err<T: Serialize + Clone>(e: ServiceError) -> models::response::Re
         StatusCode::from_u16(e.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
         e.message().to_string(),
     )
-}
-
-fn role_response(r: Role) -> RoleResponse {
-    RoleResponse {
-        role_id: r.role_id,
-        name: r.name,
-        permissions: r.permissions,
-        is_system: r.is_system,
-        created_at: r.created_at,
-    }
-}
-
-fn user_response(user: User, role_name: Option<String>) -> UserResponse {
-    UserResponse {
-        user_id: user.user_id,
-        username: user.username,
-        role_id: user.role_id,
-        role_name,
-        created_at: user.created_at,
-    }
 }
 
 fn profile_response(p: UserProfile) -> UserProfileResponse {
@@ -86,15 +71,6 @@ pub struct SetupStatusResponse {
     pub needs_setup: bool,
 }
 
-#[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
-pub struct RoleResponse {
-    pub role_id: String,
-    pub name: String,
-    pub permissions: Vec<String>,
-    pub is_system: bool,
-    pub created_at: DateTime<Local>,
-}
-
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct CreateRoleRequest {
     pub name: String,
@@ -105,15 +81,6 @@ pub struct CreateRoleRequest {
 pub struct UpdateRoleRequest {
     pub name: String,
     pub permissions: Vec<String>,
-}
-
-#[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
-pub struct UserResponse {
-    pub user_id: String,
-    pub username: String,
-    pub role_id: String,
-    pub role_name: Option<String>,
-    pub created_at: DateTime<Local>,
 }
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
@@ -162,20 +129,6 @@ pub struct CreateApiKeyResponse {
 }
 
 #[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
-pub struct ApiKeyResponse {
-    pub id: String,
-    pub name: String,
-    /// What the key may do; absent for a key that carries its owner's permissions.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub capabilities: Option<Vec<String>>,
-    /// The first characters of the key; empty for a key made before they were kept.
-    pub prefix: Option<String>,
-    pub expires_at: Option<DateTime<Local>>,
-    pub created_at: DateTime<Local>,
-    pub last_used_at: Option<DateTime<Local>>,
-}
-
-#[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
 pub struct CurrentUserResponse {
     pub user_id: String,
     pub username: String,
@@ -206,6 +159,8 @@ pub struct UpdateUserProfileRequest {
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "login",
     path = "/auth/login",
     request_body = LoginRequest,
     responses(
@@ -261,6 +216,8 @@ pub async fn get_current_user(
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "change_password",
     path = "/auth/change-password",
     request_body = ChangePasswordRequest,
     responses(
@@ -285,6 +242,8 @@ pub async fn change_password(
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "create_api_key",
     path = "/auth/api-keys",
     request_body = CreateApiKeyRequest,
     responses(
@@ -325,6 +284,8 @@ pub async fn create_api_key(
 
 #[utoipa::path(
     get,
+    tag = "auth",
+    operation_id = "list_api_keys",
     path = "/auth/api-keys",
     params(ListQuery),
     responses(
@@ -342,56 +303,14 @@ pub async fn list_api_keys(
         Err(e) => return err(e),
     };
 
-    let response: Vec<ApiKeyResponse> = keys
-        .into_iter()
-        .map(|k| ApiKeyResponse {
-            id: k.id,
-            name: k.name,
-            capabilities: k.capabilities,
-            prefix: k.prefix,
-            expires_at: k.expires_at,
-            created_at: k.created_at,
-            last_used_at: k.last_used_at,
-        })
-        .collect();
-
-    page::respond(response, &ApiKeyListing, &query)
-}
-
-/// No filters; sorts `created` (newest first) and `last_used` (most recent first, never-used last).
-pub struct ApiKeyListing;
-
-impl Listing<ApiKeyResponse> for ApiKeyListing {
-    fn matches(&self, item: &ApiKeyResponse, q: &str) -> bool {
-        item.name.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[ApiKeyResponse]) -> Vec<String> {
-        vec![]
-    }
-
-    fn in_filter(&self, _: &str, _: &ApiKeyResponse) -> bool {
-        false
-    }
-
-    fn sort_key(&self, item: &ApiKeyResponse, sort: &str) -> SortKey {
-        match sort {
-            "last_used" => SortKey::Num(item.last_used_at.map_or(0, |t| t.timestamp_millis())),
-            _ => SortKey::Num(item.created_at.timestamp_millis()),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["created", "last_used"]
-    }
-
-    fn default_order(&self, _: &str) -> SortOrder {
-        SortOrder::Desc
-    }
+    let response: Vec<ApiKeyResponse> = keys.into_iter().map(ApiKeyResponse::from).collect();
+    page::respond(response, &api_keys::ApiKeyListing, &query)
 }
 
 #[utoipa::path(
     delete,
+    tag = "auth",
+    operation_id = "delete_api_key",
     path = "/auth/api-keys/{key_id}",
     params(
         ("key_id" = String, Path, description = "API key ID to delete")
@@ -458,50 +377,6 @@ pub async fn setup_first_user(
 // ROLE MANAGEMENT ENDPOINTS
 // ============================================================================
 
-/// A role with how many people have it.
-#[derive(Debug, Serialize, Clone, utoipa::ToSchema)]
-pub struct RoleItem {
-    #[serde(flatten)]
-    pub role: RoleResponse,
-    pub people: usize,
-}
-
-/// Filters `builtin` and `custom`; sorts `people` (most first) and `name`.
-pub struct RoleListing;
-
-impl Listing<RoleItem> for RoleListing {
-    fn matches(&self, item: &RoleItem, q: &str) -> bool {
-        item.role.name.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[RoleItem]) -> Vec<String> {
-        vec!["builtin".into(), "custom".into()]
-    }
-
-    fn in_filter(&self, filter: &str, item: &RoleItem) -> bool {
-        match filter {
-            "builtin" => item.role.is_system,
-            "custom" => !item.role.is_system,
-            _ => false,
-        }
-    }
-
-    fn sort_key(&self, item: &RoleItem, sort: &str) -> SortKey {
-        match sort {
-            "name" => SortKey::text(&item.role.name),
-            _ => SortKey::Num(item.people as i64),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["people", "name"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "name" { SortOrder::Asc } else { SortOrder::Desc }
-    }
-}
-
 pub async fn list_roles(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
@@ -511,12 +386,8 @@ pub async fn list_roles(
         Ok(roles) => roles,
         Err(e) => return err(e),
     };
-    let response: Vec<RoleItem> = roles
-        .into_iter()
-        .map(|(r, people)| RoleItem { people, role: role_response(r) })
-        .collect();
-
-    page::respond(response, &RoleListing, &query)
+    let response: Vec<RoleItem> = roles.into_iter().map(RoleItem::from).collect();
+    page::respond(response, &roles::RoleListing, &query)
 }
 
 /// One role with how many people hold it: what the Roles page opens when the role is not on the
@@ -527,7 +398,7 @@ pub async fn get_role(
     Path(role_id): Path<String>,
 ) -> models::response::Response<RoleItem> {
     match roles::get(&services(&state), &user, &role_id).await {
-        Ok((role, people)) => api_response(StatusCode::OK, RoleItem { people, role: role_response(role) }),
+        Ok((role, people)) => api_response(StatusCode::OK, RoleItem::from((role, people))),
         Err(e) => err(e),
     }
 }
@@ -538,7 +409,7 @@ pub async fn create_role(
     Json(req): Json<CreateRoleRequest>,
 ) -> models::response::Response<RoleResponse> {
     match roles::create(&services(&state), &user, &req.name, req.permissions).await {
-        Ok(role) => api_response(StatusCode::CREATED, role_response(role)),
+        Ok(role) => api_response(StatusCode::CREATED, RoleResponse::from(role)),
         Err(e) => err(e),
     }
 }
@@ -579,45 +450,6 @@ pub async fn available_permissions(
 // USER MANAGEMENT ENDPOINTS
 // ============================================================================
 
-/// Filters `role:<name>`, one per role someone has; sorts `created` (newest first) and `username`.
-pub struct UserListing;
-
-fn role_of(user: &UserResponse) -> &str {
-    user.role_name.as_deref().unwrap_or(&user.role_id)
-}
-
-impl Listing<UserResponse> for UserListing {
-    fn matches(&self, item: &UserResponse, q: &str) -> bool {
-        item.username.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, items: &[UserResponse]) -> Vec<String> {
-        let mut roles: Vec<String> = items.iter().map(|u| format!("role:{}", role_of(u))).collect();
-        roles.sort();
-        roles.dedup();
-        roles
-    }
-
-    fn in_filter(&self, filter: &str, item: &UserResponse) -> bool {
-        filter.strip_prefix("role:").is_some_and(|role| role == role_of(item))
-    }
-
-    fn sort_key(&self, item: &UserResponse, sort: &str) -> SortKey {
-        match sort {
-            "username" => SortKey::text(&item.username),
-            _ => SortKey::Num(item.created_at.timestamp_millis()),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["created", "username"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "username" { SortOrder::Asc } else { SortOrder::Desc }
-    }
-}
-
 pub async fn list_users(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
@@ -627,12 +459,8 @@ pub async fn list_users(
         Ok(found) => found,
         Err(e) => return err(e),
     };
-    let response: Vec<UserResponse> = found
-        .into_iter()
-        .map(|(user, role_name)| user_response(user, role_name))
-        .collect();
-
-    page::respond(response, &UserListing, &query)
+    let response: Vec<UserResponse> = found.into_iter().map(UserResponse::from).collect();
+    page::respond(response, &users::UserListing, &query)
 }
 
 pub async fn create_user(
@@ -644,7 +472,7 @@ pub async fn create_user(
         return err(ServiceError::Internal("HTTP channel not configured".into()));
     }
     match users::create(&services(&state), &user, &req.username, &req.password, req.role_id).await {
-        Ok((created, role_name)) => api_response(StatusCode::CREATED, user_response(created, role_name)),
+        Ok((created, role_name)) => api_response(StatusCode::CREATED, UserResponse::from((created, role_name))),
         Err(e) => err(e),
     }
 }

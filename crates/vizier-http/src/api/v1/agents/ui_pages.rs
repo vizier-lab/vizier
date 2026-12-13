@@ -52,6 +52,8 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_page",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -77,6 +79,8 @@ pub async fn get_ui_page(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_page_version",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}/versions/{version}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -86,7 +90,7 @@ pub async fn get_ui_page(
         ("version" = u32, Path, description = "Version number, from 1")
     ),
     responses(
-        (status = 200, description = "The version's HTML source as text/plain (it runs only in its frame); a version never changes, so it may be cached for good"),
+        (status = 200, description = "The version's HTML source as text/plain (it runs only in its frame); a version never changes, so it may be cached for good", body = String, content_type = "text/plain"),
         (status = 404, description = "Page or version not found", body = APIResponse<String>)
     )
 )]
@@ -116,6 +120,8 @@ pub async fn get_ui_page_version(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_page_frame_ticket",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/pages/{page_id}/versions/{version}/frame",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -144,10 +150,12 @@ pub async fn get_ui_frame_ticket(
 /// proof. The document is built here with the kit inlined and served with its own policy.
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_frame",
     path = "/ui-frames/{ticket}",
     params(("ticket" = String, Path, description = "A ticket from the frame route")),
     responses(
-        (status = 200, description = "The page's frame document (text/html), sandboxed by its Content-Security-Policy header"),
+        (status = 200, description = "The page's frame document (text/html), sandboxed by its Content-Security-Policy header", body = String, content_type = "text/html"),
         (status = 404, description = "Ticket forged, expired, or the version is gone", body = APIResponse<String>)
     )
 )]
@@ -209,14 +217,16 @@ fn frame_prefix(headers: &HeaderMap, ticket: &str) -> String {
 /// version, reached only through its ticket.
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_ui_frame_asset",
     path = "/ui-frames/{ticket}/{path}",
     params(
         ("ticket" = String, Path, description = "A ticket from the app's frame-ticket route"),
         ("path" = String, Path, description = "The file's path in the app, e.g. src/main.js")
     ),
     responses(
-        (status = 200, description = "The file, with its media type"),
-        (status = 206, description = "The requested byte range of the file"),
+        (status = 200, description = "The file, with its media type", body = Vec<u8>, content_type = "application/octet-stream"),
+        (status = 206, description = "The requested byte range of the file", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 404, description = "Ticket forged or of another kind, the version is gone, or no such file", body = APIResponse<String>),
         (status = 416, description = "The range cannot be satisfied")
     )

@@ -2,6 +2,7 @@
 //! history. Operations go through the agent's memory-op channel on the
 //! transport, as the HTTP handlers did.
 
+use super::page::{Listing, SortKey, SortOrder};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 
@@ -679,5 +680,44 @@ pub async fn rollback(
         Ok(MemoryOpResponse::Rollback(res)) => Ok(res),
         Ok(_) => Err(unexpected()),
         Err(e) => Err(op_error(e.to_string())),
+    }
+}
+
+/// Search by name; sorts `documents` (most first), `updated` (newest first), `links` (most
+/// first) and `name`. No filters.
+pub struct BundleListing;
+
+impl Listing<BundleSummary> for BundleListing {
+    fn matches(&self, item: &BundleSummary, q: &str) -> bool {
+        item.name.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, _: &[BundleSummary]) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn in_filter(&self, _: &str, _: &BundleSummary) -> bool {
+        false
+    }
+
+    fn sort_key(&self, item: &BundleSummary, sort: &str) -> SortKey {
+        match sort {
+            "updated" => SortKey::Num(item.updated_at.map_or(0, |t| t.timestamp_millis())),
+            "links" => SortKey::Num(item.link_count as i64),
+            "name" => SortKey::text(&item.name),
+            _ => SortKey::Num(item.concept_count as i64),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["documents", "updated", "links", "name"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "name" {
+            SortOrder::Asc
+        } else {
+            SortOrder::Desc
+        }
     }
 }

@@ -44,43 +44,6 @@ pub struct SecretList {
     pub counts: Option<BTreeMap<String, usize>>,
 }
 
-/// The secrets table's search and sort. Names and the person or agent who last changed them are
-/// searchable; there is no filter beyond `all`.
-pub struct SecretListing;
-
-impl Listing<SecretItem> for SecretListing {
-    fn matches(&self, item: &SecretItem, q: &str) -> bool {
-        item.name.to_lowercase().contains(q) || item.updated_by_name.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[SecretItem]) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn in_filter(&self, _: &str, _: &SecretItem) -> bool {
-        false
-    }
-
-    fn sort_key(&self, item: &SecretItem, sort: &str) -> SortKey {
-        match sort {
-            "updated" => SortKey::Num(item.updated_at.timestamp_millis()),
-            _ => SortKey::text(&item.name),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["name", "updated"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "updated" {
-            SortOrder::Desc
-        } else {
-            SortOrder::Asc
-        }
-    }
-}
-
 #[derive(Debug, Clone, Serialize, utoipa::ToSchema)]
 pub struct SecretEventList {
     /// Newest first.
@@ -104,6 +67,8 @@ fn fail(e: ServiceError) -> Response {
 
 #[utoipa::path(
     get,
+    tag = "agent_secrets",
+    operation_id = "list_agent_secrets",
     path = "/agents/{agent_id}/secrets",
     params(("agent_id" = String, Path, description = "Agent ID"), ListQuery),
     responses(
@@ -129,7 +94,7 @@ pub async fn list(
             SecretList { items, total: None, counts: None },
         );
     }
-    match page::paginate(items, &SecretListing, &paging) {
+    match page::paginate(items, &service::SecretListing, &paging) {
         Ok(page) => ok(
             StatusCode::OK,
             SecretList {
@@ -138,12 +103,14 @@ pub async fn list(
                 counts: Some(page.counts),
             },
         ),
-        Err(e) => plain(StatusCode::BAD_REQUEST, e.code),
+        Err(e) => plain(StatusCode::BAD_REQUEST, e.message().to_string()),
     }
 }
 
 #[utoipa::path(
     get,
+    tag = "agent_secrets",
+    operation_id = "list_agent_secret_events",
     path = "/agents/{agent_id}/secrets/events",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -169,6 +136,8 @@ pub async fn events(
 
 #[utoipa::path(
     put,
+    tag = "agent_secrets",
+    operation_id = "set_agent_secret",
     path = "/agents/{agent_id}/secrets/{name}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -201,6 +170,8 @@ pub async fn set(
 
 #[utoipa::path(
     delete,
+    tag = "agent_secrets",
+    operation_id = "delete_agent_secret",
     path = "/agents/{agent_id}/secrets/{name}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -264,7 +235,7 @@ mod tests {
 
         let page = page::paginate(
             items.clone(),
-            &SecretListing,
+            &service::SecretListing,
             &ListQuery { q: Some("ali".into()), limit: Some(25), ..Default::default() },
         )
         .ok()
@@ -275,7 +246,7 @@ mod tests {
 
         let page = page::paginate(
             items,
-            &SecretListing,
+            &service::SecretListing,
             &ListQuery { sort: Some("updated".into()), limit: Some(25), ..Default::default() },
         )
         .ok()

@@ -351,17 +351,12 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         )
 }
 
-/// What the sign-in page needs before anyone has signed in.
-#[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
-pub struct ServerStatus {
-    pub online: bool,
-    pub version: &'static str,
-    /// No one has been set up yet: show Onboarding.
-    pub setup_required: bool,
-}
+pub use vizier_core::service::setup::ServerStatus;
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_status",
     path = "/status",
     responses(
         (status = 200, description = "Public. Whether vizier is up, its version, and whether first-run setup is still needed", body = APIResponse<ServerStatus>)
@@ -370,23 +365,16 @@ pub struct ServerStatus {
 async fn status(
     axum::extract::State(state): axum::extract::State<HTTPState>,
 ) -> models::response::Response<ServerStatus> {
-    use vizier_core::storage::user::UserStorage;
-    // A storage that can't answer is not "set up": say so rather than sending someone to Onboarding.
-    match state.storage.user_exists().await {
-        Ok(exists) => api_response(
-            StatusCode::OK,
-            ServerStatus {
-                online: true,
-                version: env!("CARGO_PKG_VERSION"),
-                setup_required: !exists,
-            },
-        ),
-        Err(e) => models::response::err_response(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    match vizier_core::service::setup::status(&crate::api::v1::auth::services(&state)).await {
+        Ok(status) => api_response(StatusCode::OK, status),
+        Err(e) => models::response::err_response(StatusCode::INTERNAL_SERVER_ERROR, e.message().to_string()),
     }
 }
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "ping",
     path = "/ping",
     responses(
         (status = 200, description = "pong", body = APIResponse<String>)

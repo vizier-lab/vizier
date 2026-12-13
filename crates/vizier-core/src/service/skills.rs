@@ -1,6 +1,7 @@
 //! Skills, global and per agent. The skill files live under the workspace; an
 //! agent's own skills need the person to be able to view the agent.
 
+use super::page::{Listing, SortKey, SortOrder};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -293,6 +294,41 @@ pub async fn update_agent(
 pub async fn delete_agent(s: &Services, who: &Principal, agent_id: &str, slug: &str) -> Result<String, ServiceError> {
     viewable(s, who, agent_id, AgentAction::WriteMemory).await?;
     delete_in(&for_agent(s, agent_id), slug)
+}
+
+
+/// Filters `agent` and `global`; sorts `name` and `updated` (newest first).
+pub struct SkillListing;
+
+impl Listing<SkillResponse> for SkillListing {
+    fn matches(&self, item: &SkillResponse, q: &str) -> bool {
+        item.name.to_lowercase().contains(q)
+            || item.description.to_lowercase().contains(q)
+            || item.keywords.iter().any(|k| k.to_lowercase().contains(q))
+    }
+
+    fn filter_keys(&self, _: &[SkillResponse]) -> Vec<String> {
+        vec!["agent".into(), "global".into()]
+    }
+
+    fn in_filter(&self, filter: &str, item: &SkillResponse) -> bool {
+        item.scope == filter
+    }
+
+    fn sort_key(&self, item: &SkillResponse, sort: &str) -> SortKey {
+        match sort {
+            "updated" => SortKey::Num(item.updated.map_or(0, |t| t.timestamp_millis())),
+            _ => SortKey::text(&item.name),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["name", "updated"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "updated" { SortOrder::Desc } else { SortOrder::Asc }
+    }
 }
 
 #[cfg(test)]

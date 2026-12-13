@@ -69,6 +69,8 @@ fn refuse<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Res
 
 #[utoipa::path(
     get,
+    tag = "agent_artifacts",
+    operation_id = "list_agent_artifacts",
     path = "/agents/{agent_id}/artifacts",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -103,6 +105,8 @@ pub async fn list_artifacts(
 
 #[utoipa::path(
     get,
+    tag = "agent_artifacts",
+    operation_id = "list_agent_artifact_activity",
     path = "/agents/{agent_id}/artifacts/activity",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -129,6 +133,8 @@ pub async fn activity(
 
 #[utoipa::path(
     get,
+    tag = "agent_artifacts",
+    operation_id = "get_agent_artifact",
     path = "/agents/{agent_id}/artifacts/{artifact_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -166,14 +172,16 @@ fn percent_encode(name: &str) -> String {
 
 #[utoipa::path(
     get,
+    tag = "agent_artifacts",
+    operation_id = "get_agent_artifact_content",
     path = "/agents/{agent_id}/artifacts/{artifact_id}/content",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
         ("artifact_id" = String, Path, description = "Artifact ID")
     ),
     responses(
-        (status = 200, description = "Current artifact bytes"),
-        (status = 206, description = "A byte range of the current content"),
+        (status = 200, description = "Current artifact bytes", body = Vec<u8>, content_type = "application/octet-stream"),
+        (status = 206, description = "A byte range of the current content", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 403, description = "No artifact view permission", body = APIResponse<String>),
         (status = 404, description = "Artifact not found or content unavailable", body = APIResponse<String>)
     )
@@ -212,6 +220,8 @@ pub async fn artifact_content(
 
 #[utoipa::path(
     delete,
+    tag = "agent_artifacts",
+    operation_id = "delete_agent_artifact",
     path = "/agents/{agent_id}/artifacts/{artifact_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

@@ -1032,6 +1032,14 @@ pub async fn get_model(
     }
 }
 
+
+/// The SVG logo served as `file` (`<provider id>.svg`). Public: logos are shown before sign-in.
+/// `None` for a name that is not a provider's logo, or a provider with none (yet).
+pub async fn logo(deps: &VizierDependencies, file: &str) -> Option<Vec<u8>> {
+    let id = file.strip_suffix(".svg").filter(|id| ProviderId::is_valid(id))?;
+    crate::catalogue::refresh::logo(deps, id).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

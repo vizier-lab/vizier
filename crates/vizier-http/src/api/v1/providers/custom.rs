@@ -29,6 +29,8 @@ pub fn custom() -> Router<HTTPState> {
 
 #[utoipa::path(
     get,
+    tag = "custom_providers",
+    operation_id = "list_custom_providers",
     path = "/providers/custom",
     responses((status = 200, description = "Custom providers, without secrets", body = APIResponse<Vec<CustomProviderResponse>>))
 )]
@@ -44,6 +46,8 @@ pub(crate) async fn list(
 
 #[utoipa::path(
     post,
+    tag = "custom_providers",
+    operation_id = "create_custom_provider",
     path = "/providers/custom",
     request_body = CustomProviderBody,
     responses(
@@ -65,6 +69,8 @@ pub(crate) async fn create(
 
 #[utoipa::path(
     put,
+    tag = "custom_providers",
+    operation_id = "update_custom_provider",
     path = "/providers/custom/{id}",
     params(("id" = String, Path, description = "Custom provider id")),
     request_body = CustomProviderBody,
@@ -87,6 +93,8 @@ pub(crate) async fn update(
 
 #[utoipa::path(
     delete,
+    tag = "custom_providers",
+    operation_id = "delete_custom_provider",
     path = "/providers/custom/{id}",
     params(("id" = String, Path, description = "Custom provider id"), DeleteQuery),
     responses(
@@ -108,6 +116,8 @@ pub(crate) async fn remove(
 
 #[utoipa::path(
     post,
+    tag = "custom_providers",
+    operation_id = "fetch_custom_provider_models",
     path = "/providers/custom/{id}/fetch-models",
     params(("id" = String, Path, description = "Custom provider id")),
     responses(
@@ -128,6 +138,8 @@ pub(crate) async fn fetch_models(
 
 #[utoipa::path(
     post,
+    tag = "custom_providers",
+    operation_id = "test_custom_provider",
     path = "/providers/custom/test",
     request_body = CustomProviderBody,
     responses((status = 200, description = "`ok` says whether the server answered", body = APIResponse<usage::TestResult>))

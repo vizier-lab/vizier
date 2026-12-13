@@ -42,36 +42,3 @@ pub fn saved(result: Result<SkillResponse, SkillError>) -> Response<SkillRespons
     }
 }
 
-/// Filters `agent` and `global`; sorts `name` and `updated` (newest first).
-pub struct SkillListing;
-
-impl Listing<SkillResponse> for SkillListing {
-    fn matches(&self, item: &SkillResponse, q: &str) -> bool {
-        item.name.to_lowercase().contains(q)
-            || item.description.to_lowercase().contains(q)
-            || item.keywords.iter().any(|k| k.to_lowercase().contains(q))
-    }
-
-    fn filter_keys(&self, _: &[SkillResponse]) -> Vec<String> {
-        vec!["agent".into(), "global".into()]
-    }
-
-    fn in_filter(&self, filter: &str, item: &SkillResponse) -> bool {
-        item.scope == filter
-    }
-
-    fn sort_key(&self, item: &SkillResponse, sort: &str) -> SortKey {
-        match sort {
-            "updated" => SortKey::Num(item.updated.map_or(0, |t| t.timestamp_millis())),
-            _ => SortKey::text(&item.name),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["name", "updated"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "updated" { SortOrder::Desc } else { SortOrder::Asc }
-    }
-}

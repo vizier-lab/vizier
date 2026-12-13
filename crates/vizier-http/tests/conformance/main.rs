@@ -131,6 +131,7 @@ async fn desktop_dispatch_matches_the_network_router() {
     }
 
     let mut covered = BTreeSet::new();
+    let mut occurrences = std::collections::HashMap::new();
     for person in &people {
         let dispatcher = Dispatcher::new(&runtime, person.id.clone());
         for (i, vector) in groups::all().iter().enumerate() {
@@ -168,6 +169,18 @@ async fn desktop_dispatch_matches_the_network_router() {
                     format!("{}_{:08x}.json", legacy.trim_end_matches(".json"), h.finish() as u32)
                 }
                 None => legacy.clone(),
+            };
+            let (named, legacy) = (portable_name(named), portable_name(legacy));
+            // The same request sent again later (a read after writes) gets its own file; the first
+            // keeps the name it always had.
+            let seen = occurrences.entry(named.clone()).or_insert(0usize);
+            *seen += 1;
+            let (named, legacy) = match *seen {
+                1 => (named, legacy),
+                n => {
+                    let again = format!("{}_{n}.json", named.trim_end_matches(".json"));
+                    (again.clone(), again)
+                }
             };
             let file = if !record && !out_dir.join(&named).exists() { out_dir.join(&legacy) } else { out_dir.join(&named) };
             let mut snapshot = json!({ "status": desk.0, "body": desk.1 });
@@ -217,6 +230,16 @@ async fn desktop_dispatch_matches_the_network_router() {
     }
     let new: Vec<_> = pending.difference(&allowed).collect();
     assert!(new.is_empty(), "routes without a conformance vector (add one in tests/conformance/groups/): {new:?}");
+}
+
+/// Windows refuses some characters a vector's path carries (`?` of a query string); elsewhere the
+/// name is kept as recorded so existing baselines still match.
+fn portable_name(name: String) -> String {
+    if cfg!(windows) {
+        name.chars().map(|c| if matches!(c, '<' | '>' | ':' | '"' | '|' | '?' | '*') { '_' } else { c }).collect()
+    } else {
+        name
+    }
 }
 
 /// User ids are generated per run; replace them so two runs compare.

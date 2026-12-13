@@ -40,6 +40,8 @@ pub struct ConversationQuery {
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "list_agent_conversations",
     path = "/agents/{agent_id}/conversations",
     params(("agent_id" = String, Path, description = "Agent ID"), ConversationQuery),
     description = "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.",

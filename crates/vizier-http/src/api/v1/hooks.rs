@@ -2,7 +2,8 @@
 //! `require_auth`, authenticated by the trigger's own secret.
 //!
 //! An unknown trigger, an inactive one, a pull kind, a wrong secret and a bad signature all get the
-//! same `404`, and misses are rate limited per address. The sender is answered at once; the
+//! same `404` (decided in `vizier_core::service::triggers::receive_hook`), and misses are rate
+//! limited per address. The sender is answered at once; the
 //! run happens later. Neither the address nor its secret is logged.
 
 use std::net::SocketAddr;
@@ -15,8 +16,8 @@ use axum::{
     response::Response,
 };
 use vizier_core::{
-    storage::trigger::TriggerStorage,
-    triggers::{self, Intake, PushRefusal, PushRequest},
+    service::triggers::{self as service, HookRefusal},
+    triggers::PushRequest,
 };
 
 use crate::{
@@ -31,19 +32,16 @@ use crate::{
 /// refused only after the sender is authenticated, but bounded so nothing reads without end.
 pub const READ_LIMIT: usize = 512 * 1024;
 
-#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
-pub struct Accepted {
-    pub event_id: i64,
-    /// `accepted`, `ignored`, `dropped`, `refused` or `duplicate`.
-    pub outcome: vizier_core::schema::AdmitOutcome,
-}
+pub use service::Accepted;
 
 #[utoipa::path(
     post,
+    tag = "triggers",
+    operation_id = "receive_trigger_hook",
     path = "/hooks/{trigger_id}",
     params(("trigger_id" = String, Path, description = "The trigger's address")),
     responses(
-        (status = 202, description = "Recorded; the run happens later", body = Accepted),
+        (status = 202, description = "Recorded; the run happens later", body = crate::models::response::APIResponse<Accepted>),
         (status = 404, description = "Unknown, inactive, or not authenticated (one body)"),
         (status = 413, description = "The body is over 256 KiB"),
         (status = 415, description = "Not JSON, form-encoded or text"),
@@ -103,18 +101,6 @@ async fn handle(
         fail(StatusCode::NOT_FOUND, "Not found", serde_json::json!({ "error": "not_found" }))
     };
 
-    let deps = &state.deps;
-    let trigger = match deps.storage.get_trigger_by_id(&trigger_id).await {
-        Ok(Some(trigger)) if trigger.accepts_events() => trigger,
-        Ok(_) => return miss(),
-        Err(e) => {
-            tracing::error!("could not read a trigger for a webhook: {e}");
-            return fail(StatusCode::SERVICE_UNAVAILABLE, "Unavailable", serde_json::json!({ "error": "unavailable" }));
-        }
-    };
-    let Some(kind) = deps.triggers.kinds.get(&trigger.kind).filter(|k| k.is_public()) else {
-        return miss();
-    };
     let (body, unread) = match body {
         Ok(body) => (body.to_vec(), false),
         Err(_) => (vec![], true),
@@ -128,35 +114,18 @@ async fn handle(
         path_secret,
         received_at: vizier_core::time::now(),
     };
-    // Over what axum reads at all: only a sender known without the body is told so.
-    if unread {
-        if !kind.authenticates_without_body(&trigger, &request) {
-            return miss();
+    match service::receive_hook(&state.deps, &trigger_id, request, unread).await {
+        Ok(accepted) => ok(StatusCode::ACCEPTED, accepted),
+        Err(HookRefusal::Miss) => miss(),
+        Err(HookRefusal::TooLarge) => {
+            fail(StatusCode::PAYLOAD_TOO_LARGE, "Too large", serde_json::json!({ "error": "too_large" }))
         }
-        return fail(StatusCode::PAYLOAD_TOO_LARGE, "Too large", serde_json::json!({ "error": "too_large" }));
-    }
-    let intake = match kind.receive(&trigger, &request) {
-        Ok(Intake::Reject) => return miss(),
-        Ok(intake) => intake,
-        Err(PushRefusal::TooLarge) => {
-            return fail(StatusCode::PAYLOAD_TOO_LARGE, "Too large", serde_json::json!({ "error": "too_large" }));
-        }
-        Err(PushRefusal::UnsupportedType) => {
-            return fail(
-                StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                "Send JSON, form-encoded or text",
-                serde_json::json!({ "error": "unsupported_type" }),
-            );
-        }
-    };
-    match triggers::accept(deps, &trigger, intake, None).await {
-        Ok(Some(admission)) => ok(
-            StatusCode::ACCEPTED,
-            Accepted { event_id: admission.event_id, outcome: admission.outcome },
+        Err(HookRefusal::UnsupportedType) => fail(
+            StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            "Send JSON, form-encoded or text",
+            serde_json::json!({ "error": "unsupported_type" }),
         ),
-        Ok(None) => miss(),
-        Err(e) => {
-            tracing::error!(trigger = %trigger.slug, "could not record a webhook event: {e:#}");
+        Err(HookRefusal::Unavailable) => {
             fail(StatusCode::SERVICE_UNAVAILABLE, "Unavailable", serde_json::json!({ "error": "unavailable" }))
         }
     }

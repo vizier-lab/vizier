@@ -3,6 +3,7 @@
 //! Every operation first checks that the agent exists and the caller may view it. The list is
 //! returned whole; paging and filtering it is the adapter's business.
 
+use super::page::{Listing, SortKey, SortOrder};
 use std::str::FromStr;
 
 use chrono::{DateTime, Local};
@@ -454,4 +455,46 @@ pub async fn run_history(
         .list_session_history(session, before, before_seq, limit)
         .await
         .map_err(internal)
+}
+
+/// Filters `active` and `last_run_failed`; sorts `next_run` (soonest first, none last),
+/// `name` and `last_run` (newest first).
+pub struct TaskListing;
+
+impl Listing<TaskResponse> for TaskListing {
+    fn matches(&self, item: &TaskResponse, q: &str) -> bool {
+        item.title.to_lowercase().contains(q) || item.slug.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, _: &[TaskResponse]) -> Vec<String> {
+        vec!["active".into(), "last_run_failed".into()]
+    }
+
+    fn in_filter(&self, filter: &str, item: &TaskResponse) -> bool {
+        match filter {
+            "active" => item.is_active,
+            "last_run_failed" => item
+                .last_run
+                .as_ref()
+                .is_some_and(|r| matches!(r.state, TaskRunState::NoResponse | TaskRunState::Interrupted)),
+            _ => false,
+        }
+    }
+
+    fn sort_key(&self, item: &TaskResponse, sort: &str) -> SortKey {
+        match sort {
+            "name" => SortKey::text(&item.title),
+            "last_run" => SortKey::Num(item.last_run.as_ref().map_or(0, |r| r.ran_at.timestamp_millis())),
+            // No next run sorts after every real one.
+            _ => SortKey::Num(item.next_run.map_or(i64::MAX, |t| t.timestamp_millis())),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["next_run", "name", "last_run"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "last_run" { SortOrder::Desc } else { SortOrder::Asc }
+    }
 }
