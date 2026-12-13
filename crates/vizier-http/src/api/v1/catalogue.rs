@@ -248,10 +248,7 @@ fn svg_response(svg: Vec<u8>) -> Response {
     )
 )]
 pub async fn logo(State(state): State<HTTPState>, Path(file): Path<String>) -> Response {
-    let Some(id) = file.strip_suffix(".svg").filter(|id| ProviderId::is_valid(id)) else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    match vizier_core::catalogue::refresh::logo(&state.deps, id).await {
+    match service::logo(&state.deps, &file).await {
         Some(svg) => svg_response(svg),
         None => StatusCode::NOT_FOUND.into_response(),
     }
