@@ -6,7 +6,7 @@ It implements the three traits of [`vizier-schema`](../vizier-schema) on NATS:
 
 | Contract | NATS |
 |---|---|
-| `Messaging` | NATS core subjects; the payload is the JSON envelope |
+| `Messaging` | NATS core subjects; the body is the payload, the other envelope fields one JSON header |
 | `Leases` | KV bucket `vizier_leases`, one key per lease, per-key TTL |
 | `SharedState` | KV bucket `vizier_state` |
 
@@ -17,6 +17,5 @@ binary reads them from the environment and passes them in.
 This crate is the only one in the workspace that depends on `async-nats`. The engine
 (`vizier-core`) and the roles (`vizier-fleet`) depend only on the bus traits.
 
-**Status:** a skeleton. The modules exist and the crate builds; the backend arrives next, and
-must then pass `vizier_schema::conformance` against a live server (`NATS_URL`), as the CI
-`bus-nats` job runs it.
+Its conformance test runs `vizier_schema::conformance` against a live server when `NATS_URL`
+is set (`nats-server -js --max_payload 2MB`), and skips otherwise.

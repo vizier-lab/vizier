@@ -140,7 +140,7 @@ opentelemetry-otlp = { version = "0.33", default-features = false, features = ["
 libc = "0.2"
 url = "2"
 # The NATS bus backend (`vizier-bus-nats` only). rustls, so no system TLS library on any target.
-async-nats = { version = "0.53", default-features = false, features = ["ring", "server_2_11"] }
+async-nats = { version = "0.53", default-features = false, features = ["ring", "server_2_11", "jetstream", "kv", "nkeys"] }
 # The gRPC gateway (`vizier-grpc` only). `protox` compiles the proto in Rust, so no `protoc`.
 tonic = { version = "0.14", features = ["tls-ring"] }
 tonic-prost = "0.14"

@@ -24,7 +24,7 @@ Logs show the URL with userinfo removed. Reconnect is automatic; while disconnec
 
 | Contract | NATS |
 |---|---|
-| `publish(subject, env)` | `PUB subject` with payload = JSON `Envelope`; headers `Vizier-V`, `Vizier-Kind`, `traceparent`, `tracestate` |
+| `publish(subject, env)` | `PUB subject` (with `env.reply_to` as the NATS reply subject); body = the raw payload bytes; header `Vizier-Envelope` = JSON of the other fields (`v`, `kind`, `headers`, `queued_at_ms`); copies in `Vizier-V`, `Vizier-Kind`, `traceparent`, `tracestate` for tooling. JSON of the payload itself would be a number array up to 4x its size, so a 1 MiB payload would not fit a 2 MiB `max_payload` |
 | `request(subject, env, timeout)` | NATS request with a fresh inbox; `No Responders` status → `NoResponders`; elapsed → `Timeout` |
 | `subscribe(pattern)` | `SUB pattern` (same grammar); a task feeds `Subscription::channel(SUBSCRIPTION_DEPTH)` with `try_send`, counting lag |
 | `MAX_PAYLOAD` | checked before send, as in-process |
@@ -34,11 +34,11 @@ Logs show the URL with userinfo removed. Reconnect is automatic; while disconnec
 | Contract | NATS KV |
 |---|---|
 | `acquire(name, ttl)` | `create(key, value, ttl)`; key exists → `LeaseHeld`; token = returned revision |
-| `renew(lease)` | `update(key, value, expected = lease.revision, ttl)`; mismatch or missing → `LeaseLost` |
+| `renew(lease)` | `update(key, value, expected = lease.revision, ttl)`; mismatch or missing → `LeaseLost`. `Lease.revision` moves on every renew; the token does not |
 | `release(lease)` | `delete(key, expected = lease.revision)`; mismatch ignored |
 | `watch(name)` | KV watch: put after none → `Acquired`, TTL purge marker → `Expired`, delete → `Released` |
 
-## Shared state (bucket `vizier_state`, history 1)
+## Shared state (bucket `vizier_state`, history 1, per-key TTL allowed)
 
 | Contract | NATS KV |
 |---|---|
@@ -46,7 +46,9 @@ Logs show the URL with userinfo removed. Reconnect is automatic; while disconnec
 | `put_ttl(key, value, ttl)` | `put` with per-key TTL |
 | `cas(key, None, v)` | `create` |
 | `cas(key, Some(r), v)` | `update(expected = r)`; mismatch → `Conflict` |
-| `watch(prefix)` | KV watch on `prefix>` with key-encoding preserved |
+| `watch(prefix)` | KV watch on the whole tokens of `prefix` + `.>` (or `>`), filtered by the decoded key |
+
+Keys and lease names are encoded so any string round-trips: `.` stays the token separator, bytes outside `[-/_a-zA-Z0-9]` become `=XX`, and an empty token is a lone `=`.
 
 ## Registration
 
