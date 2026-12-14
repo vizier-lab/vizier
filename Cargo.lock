@@ -11413,6 +11413,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "vizier-bus-vizier"
+version = "0.18.0-rc.1"
+dependencies = [
+ "async-trait",
+ "futures",
+ "postcard",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "subtle",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "vizier-schema",
+]
+
+[[package]]
 name = "vizier-core"
 version = "0.18.0-rc.1"
 dependencies = [

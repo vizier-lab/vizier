@@ -57,6 +57,12 @@ pub(crate) struct Inner {
     pub(crate) state: Mutex<StateStore>,
     pub(crate) leases: Mutex<crate::inprocess_leases::LeaseTable>,
     pub(crate) depth: usize,
+    /// The least fencing token the next acquisition may get; see [`InProcess::with_token_floor`].
+    pub(crate) token_floor: fn() -> u64,
+}
+
+fn no_floor() -> u64 {
+    0
 }
 
 /// The in-process messaging, lease and shared-state backend. Cloning shares the same bus.
@@ -84,8 +90,32 @@ impl InProcess {
                 state: Mutex::new(StateStore::default()),
                 leases: Mutex::new(Default::default()),
                 depth,
+                token_floor: no_floor,
             }),
         }
+    }
+
+    /// A bus whose fencing tokens are never below `floor()` at the moment of acquisition.
+    ///
+    /// Storage refuses a claim whose lease token is not above the last one it saw, so a bus
+    /// that loses its lease table on restart must not count from 1 again: a floor that rises
+    /// with the clock keeps tokens above those of any earlier run.
+    pub fn with_token_floor(floor: fn() -> u64) -> Self {
+        let mut bus = Self::new();
+        if let Some(inner) = Arc::get_mut(&mut bus.inner) {
+            inner.token_floor = floor;
+        }
+        bus
+    }
+
+    /// Every key under `prefix` with its current value, for a remote watcher catching up.
+    pub fn snapshot(&self, prefix: &str) -> Vec<(String, Versioned)> {
+        lock(&self.inner.state)
+            .entries
+            .range(prefix.to_string()..)
+            .take_while(|(key, _)| key.starts_with(prefix))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect()
     }
 
     /// Hand `envelope` to every live matching subscription, in order, without waiting.

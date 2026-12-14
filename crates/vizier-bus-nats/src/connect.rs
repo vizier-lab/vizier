@@ -7,7 +7,8 @@ use std::time::Duration;
 
 use async_nats::ConnectOptions;
 use async_nats::jetstream::{self, kv};
-use vizier_schema::{Bus, Capabilities, MAX_PAYLOAD};
+use tokio::sync::watch;
+use vizier_schema::{Bus, BusConnection, Capabilities, ConnectionState, MAX_PAYLOAD};
 
 use crate::kv::Bucket;
 use crate::leases::NatsLeases;
@@ -158,11 +159,25 @@ pub async fn connect(config: NatsConfig, credentials: NatsCredentials) -> Result
     let shown: Vec<String> = config.urls.iter().map(|u| redact_url(u)).collect();
     tracing::info!(urls = %shown.join(","), "connecting to the NATS bus");
 
+    let (link, connection) = watch::channel(BusConnection::now(ConnectionState::Connecting));
+    let link = Arc::new(link);
+    let events = link.clone();
     let mut options = ConnectOptions::new()
         .name(&config.client_name)
         .connection_timeout(CONNECT_TIMEOUT)
-        .event_callback(|event| async move {
-            tracing::info!(%event, "nats connection event");
+        .event_callback(move |event| {
+            let link = events.clone();
+            async move {
+                tracing::info!(%event, "nats connection event");
+                let state = match event {
+                    async_nats::Event::Connected => Some(ConnectionState::Connected),
+                    async_nats::Event::Disconnected => Some(ConnectionState::Disconnected),
+                    _ => None,
+                };
+                if let Some(state) = state {
+                    link.send_replace(BusConnection::now(state));
+                }
+            }
         });
     options = match credentials {
         NatsCredentials::None => options,
@@ -190,6 +205,7 @@ pub async fn connect(config: NatsConfig, credentials: NatsCredentials) -> Result
         .await
         .map_err(|e| ConnectError::Unreachable(format!("{:?}", e.kind())))?;
 
+    link.send_replace(BusConnection::now(ConnectionState::Connected));
     let info = client.server_info();
     check_server(&info.version, info.max_payload)?;
     if !info.jetstream {
@@ -206,7 +222,8 @@ pub async fn connect(config: NatsConfig, credentials: NatsCredentials) -> Result
         Arc::new(NatsLeases::new(leases)),
         Arc::new(NatsState::new(state)),
         Capabilities::all(),
-    ))
+    )
+    .with_connection(connection))
 }
 
 /// Create the bucket, or bring an existing one to this configuration.

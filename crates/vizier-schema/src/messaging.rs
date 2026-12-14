@@ -125,4 +125,10 @@ impl SubscriptionSender {
     pub fn is_closed(&self) -> bool {
         self.tx.is_closed()
     }
+
+    /// Count `count` messages lost before they reached this queue, such as on a network link
+    /// or while a remote backend was disconnected, as lag the subscriber is told about.
+    pub fn add_lagged(&self, count: u64) {
+        self.lagged.fetch_add(count, Ordering::Relaxed);
+    }
 }
