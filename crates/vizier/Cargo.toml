@@ -18,16 +18,20 @@ path = "src/main.rs"
 # Which roles this binary carries (`vizier run --role`, Fleet #161). `role-all` is the shipped
 # build: one process doing everything. A leaner build names the roles it wants, and `--role`
 # then refuses a role it does not have with the flag to rebuild with.
-default = ["role-all", "bus-nats", "gateway-grpc"]
-role-all = ["role-gateway-http", "role-gateway-grpc", "role-worker", "role-channels", "role-control"]
+default = ["role-all", "bus-nats", "bus-vizier", "gateway-grpc"]
+role-all = ["role-gateway-http", "role-gateway-grpc", "role-worker", "role-channels", "role-control", "role-bus"]
 role-gateway-http = []
 role-gateway-grpc = []
 role-worker = []
 role-channels = []
 role-control = []
+# Serving the vizier bus to the other nodes (`--role bus`, and the bus half of `--role master`).
+role-bus = ["dep:vizier-bus-vizier", "vizier-bus-vizier/server"]
 # The NATS bus backend, for `fleet.bus.kind: nats`. Without it a build has only the in-process
 # bus, which is enough for `--role all`.
 bus-nats = ["dep:vizier-bus-nats"]
+# The client of the vizier bus, for `fleet.bus.kind: vizier`.
+bus-vizier = ["dep:vizier-bus-vizier", "vizier-bus-vizier/client"]
 # The gRPC gateway's server. `role-gateway-grpc` alone only names the role; this brings the
 # server that serves it.
 gateway-grpc = ["dep:vizier-grpc", "role-gateway-grpc"]
@@ -39,6 +43,7 @@ vizier-schema.workspace = true
 uuid.workspace = true
 vizier-http.workspace = true
 vizier-bus-nats = { workspace = true, optional = true }
+vizier-bus-vizier = { workspace = true, optional = true }
 vizier-grpc = { workspace = true, optional = true }
 anyhow.workspace = true
 chrono.workspace = true

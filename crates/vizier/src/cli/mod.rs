@@ -8,6 +8,7 @@ mod fleet;
 pub mod config_resolve;
 mod logo;
 mod onboard;
+mod roles;
 mod run;
 mod server;
 mod shutdown;

@@ -2,13 +2,13 @@
 //! credential in any message.
 
 use vizier_core::config::VizierConfig;
-use vizier_core::config::fleet::{FleetBusConfig, FleetConfig, GrpcAuth};
+use vizier_core::config::fleet::{FleetBusConfig, FleetBusServerConfig, FleetBusServerTlsConfig, FleetConfig, GrpcAuth};
 use vizier_core::config::storage::{ObjectsConfig, PostgresConfig, S3Config, StorageConfig};
 use vizier_core::server_role::{ServerRole, ServerRoleSet};
 use vizier_core::storage::sql::SqlStore;
 use vizier_fleet::{ConfigProblem, EnvView, ValidateInput, check_projects, codes, validate};
 
-const KINDS: &[&str] = &["nats", "in-process"];
+const KINDS: &[&str] = &["nats", "in-process", "vizier"];
 const SENTINEL: &str = "S3CR3T-SENTINEL";
 
 /// A config every role accepts: PostgreSQL, S3, a NATS bus, and a gRPC gateway that asks for
@@ -31,9 +31,9 @@ fn good() -> VizierConfig {
 
 fn input() -> ValidateInput<'static> {
     ValidateInput {
-        env: EnvView { encryption_key: true, encryption_key_file: false },
+        env: EnvView { encryption_key: true, ..Default::default() },
         known_bus_kinds: KINDS,
-        apps_requested: false,
+        ..Default::default()
     }
 }
 
@@ -70,7 +70,7 @@ fn a_good_cluster_config_passes_for_every_role() {
 #[test]
 fn all_is_never_refused() {
     let bad = VizierConfig::with_workspace(std::env::temp_dir());
-    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: &[], apps_requested: true };
+    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: &[], apps_requested: true, ..Default::default() };
     assert_eq!(validate(&bad, ServerRoleSet::all(), &input), Ok(()));
 }
 
@@ -107,7 +107,7 @@ fn an_unknown_bus_kind_is_refused_naming_the_known_ones() {
     let mut config = good();
     bus(&mut config).kind = "kafka".into();
     let p = only(validate(&config, worker(), &input()), codes::BUS_KIND_UNKNOWN);
-    assert_eq!(p.message, "fleet.bus.kind: \"kafka\" is not in this build (have: nats, in-process)");
+    assert_eq!(p.message, "fleet.bus.kind: \"kafka\" is not in this build (have: nats, in-process, vizier)");
 }
 
 #[test]
@@ -162,7 +162,7 @@ fn every_problem_is_reported_together() {
     config.fleet = Some(FleetConfig::default());
     let grpc_config = &mut config.fleet.as_mut().unwrap().grpc;
     grpc_config.auth = GrpcAuth::None;
-    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, apps_requested: true };
+    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, apps_requested: true, ..Default::default() };
     let roles = grpc().with(ServerRole::Worker);
     assert_eq!(
         codes_of(validate(&config, roles, &input)),
@@ -231,7 +231,7 @@ fn no_message_carries_a_credential() {
         ..Default::default()
     });
     config.fleet.as_mut().unwrap().grpc.auth = GrpcAuth::None;
-    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, apps_requested: true };
+    let input = ValidateInput { env: EnvView::default(), known_bus_kinds: KINDS, apps_requested: true, ..Default::default() };
 
     let mut messages: Vec<String> = Vec::new();
     for role in ServerRole::ALL {
@@ -242,4 +242,106 @@ fn no_message_carries_a_credential() {
     for message in &messages {
         assert!(!message.contains(SENTINEL), "a credential leaked: {message}");
     }
+}
+
+// --- the vizier bus ------------------------------------------------------------------------
+
+fn with_token() -> ValidateInput<'static> {
+    let mut input = input();
+    input.env.bus_token = true;
+    input
+}
+
+fn serving() -> ValidateInput<'static> {
+    ValidateInput { serves_bus: true, ..with_token() }
+}
+
+/// The master's roles: every role but the worker.
+fn master() -> ServerRoleSet {
+    ServerRoleSet::only(ServerRole::GatewayHttp)
+        .with(ServerRole::GatewayGrpc)
+        .with(ServerRole::Channels)
+        .with(ServerRole::Control)
+}
+
+/// The bus served on loopback, which needs no TLS.
+fn served_locally(config: &mut VizierConfig) {
+    config.fleet.as_mut().unwrap().bus_server =
+        Some(FleetBusServerConfig { listen: "127.0.0.1:7420".into(), ..Default::default() });
+}
+
+fn vizier_bus(config: &mut VizierConfig) {
+    *bus(config) = FleetBusConfig { kind: "vizier".into(), url: Some("vizier://master:7420".into()), replicas: 3, tls: None };
+}
+
+#[test]
+fn all_with_the_bus_is_refused() {
+    let input = ValidateInput { all_with_bus: true, ..serving() };
+    only(validate(&good(), ServerRoleSet::all(), &input), codes::BUS_ROLE_WITH_ALL);
+}
+
+#[test]
+fn a_master_needs_no_bus_section_but_a_secret() {
+    let mut config = good();
+    config.fleet.as_mut().unwrap().bus = None;
+    served_locally(&mut config);
+    assert_eq!(validate(&config, master(), &serving()), Ok(()));
+    let no_token = ValidateInput { serves_bus: true, ..input() };
+    only(validate(&config, master(), &no_token), codes::BUS_TOKEN_MISSING);
+    let both = ValidateInput { env: EnvView { bus_token_file: true, ..serving().env }, ..serving() };
+    only(validate(&config, master(), &both), codes::BUS_TOKEN_AMBIGUOUS);
+}
+
+#[test]
+fn every_role_and_the_bus_in_one_node_is_a_cluster_node() {
+    let mut config = good();
+    config.storage = StorageConfig::Sqlite;
+    let codes = codes_of(validate(&config, ServerRoleSet::all(), &serving()));
+    assert!(codes.contains(&codes::STORAGE_NOT_SHARED), "{codes:?}");
+}
+
+#[test]
+fn a_node_serving_the_bus_may_only_name_the_vizier_kind() {
+    let mut config = good();
+    served_locally(&mut config);
+    only(validate(&config, master(), &serving()), codes::BUS_KIND_WITH_LOCAL_BUS);
+    vizier_bus(&mut config);
+    assert_eq!(validate(&config, master(), &serving()), Ok(()));
+}
+
+#[test]
+fn the_bus_is_not_served_in_the_clear_to_the_network() {
+    let mut config = good();
+    config.fleet.as_mut().unwrap().bus = None;
+    let server = config.fleet.as_mut().unwrap().bus_server.get_or_insert_with(Default::default);
+    assert_eq!(server.listen, "0.0.0.0:7420");
+    only(validate(&config, master(), &serving()), codes::BUS_SERVER_OPEN_BIND);
+
+    config.fleet.as_mut().unwrap().bus_server.as_mut().unwrap().allow_insecure_network = true;
+    assert_eq!(validate(&config, master(), &serving()), Ok(()));
+
+    let server = config.fleet.as_mut().unwrap().bus_server.as_mut().unwrap();
+    server.allow_insecure_network = false;
+    server.tls = Some(FleetBusServerTlsConfig { cert_file: Some("/etc/bus.pem".into()), key_file: None });
+    only(validate(&config, master(), &serving()), codes::BUS_SERVER_TLS_INCOMPLETE);
+    config.fleet.as_mut().unwrap().bus_server.as_mut().unwrap().tls.as_mut().unwrap().key_file = Some("/etc/key.pem".into());
+    assert_eq!(validate(&config, master(), &serving()), Ok(()));
+}
+
+#[test]
+fn a_bus_only_node_needs_no_storage_and_no_key() {
+    let mut config = VizierConfig::with_workspace(std::env::temp_dir());
+    config.fleet = Some(FleetConfig { bus_server: Some(FleetBusServerConfig { listen: "127.0.0.1:7420".into(), ..Default::default() }), ..Default::default() });
+    let input = ValidateInput { env: EnvView { bus_token: true, ..Default::default() }, serves_bus: true, ..Default::default() };
+    assert_eq!(validate(&config, ServerRoleSet::none(), &input), Ok(()));
+}
+
+#[test]
+fn a_worker_on_the_vizier_bus_needs_the_secret_and_one_address() {
+    let mut config = good();
+    vizier_bus(&mut config);
+    assert_eq!(validate(&config, worker(), &with_token()), Ok(()));
+    only(validate(&config, worker(), &input()), codes::BUS_TOKEN_MISSING);
+    bus(&mut config).url = Some("vizier://a:7420,vizier://b:7420".into());
+    only(validate(&config, worker(), &with_token()), codes::BUS_URL_LIST);
 }

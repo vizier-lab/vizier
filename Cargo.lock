@@ -11388,6 +11388,7 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "vizier-bus-nats",
+ "vizier-bus-vizier",
  "vizier-core",
  "vizier-fleet",
  "vizier-grpc",

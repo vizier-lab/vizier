@@ -22,7 +22,7 @@ const MAX_MESSAGE: usize = 1024 * 1024;
 pub struct VizierCommandServer {
     deps: VizierDependencies,
     /// The roles this process runs, answered without a round trip: the server itself knows.
-    roles: ServerRoleSet,
+    roles: String,
     /// A cluster node's view of the cluster; `None` on a single node.
     cluster: Option<std::sync::Arc<vizier_fleet::ClusterWatch>>,
 }
@@ -85,7 +85,7 @@ async fn read_message<T: serde::de::DeserializeOwned>(stream: &mut Stream) -> Re
 impl VizierCommandServer {
     pub fn new(
         deps: VizierDependencies,
-        roles: ServerRoleSet,
+        roles: String,
         cluster: Option<std::sync::Arc<vizier_fleet::ClusterWatch>>,
     ) -> Result<Self> {
         Ok(Self { deps, roles, cluster })
@@ -137,7 +137,7 @@ impl VizierCommandServer {
         let response = match read_message::<CommandRequest>(&mut stream).await {
             Ok(None) => return Ok(()),
             // The process's own roles, which nothing in the engine has to be asked about.
-            Ok(Some(CommandRequest::Roles)) => CommandResponse::Ok(self.roles.to_string()),
+            Ok(Some(CommandRequest::Roles)) => CommandResponse::Ok(self.roles.clone()),
             Ok(Some(CommandRequest::Cluster)) => match &self.cluster {
                 Some(cluster) => CommandResponse::Ok(serde_json::to_string(&cluster.view().await)?),
                 None => CommandResponse::Error("not a cluster node".into()),

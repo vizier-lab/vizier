@@ -29,13 +29,15 @@ pub struct BusKinds {
 }
 
 impl BusKinds {
-    /// `in-process` always; `nats` when built with `bus-nats`.
+    /// `in-process` always; `nats` when built with `bus-nats`; `vizier` with `bus-vizier`.
     pub fn builtin() -> Self {
-        // Without `bus-nats` nothing is pushed.
+        // Without the bus features nothing is pushed.
         #[allow(unused_mut)]
         let mut kinds: Vec<(&'static str, ConnectFn)> = vec![("in-process", in_process)];
         #[cfg(feature = "bus-nats")]
         kinds.push(("nats", nats::connect));
+        #[cfg(feature = "bus-vizier")]
+        kinds.push(("vizier", vizier::connect));
         Self { kinds }
     }
 
@@ -58,6 +60,87 @@ impl BusKinds {
 
 fn in_process(_: BusTarget) -> Connecting {
     Box::pin(async { Ok(InProcess::new().bus()) })
+}
+
+/// The refusal for a bus that could not be joined at startup: the bus said no, or did not answer.
+pub fn connect_problem(error: &anyhow::Error) -> vizier_fleet::ConfigProblem {
+    #[cfg(feature = "bus-vizier")]
+    if let Some(vizier_bus_vizier::client::ConnectError::Refused(_)) =
+        error.downcast_ref::<vizier_bus_vizier::client::ConnectError>()
+    {
+        return vizier_fleet::ConfigProblem::new(vizier_fleet::codes::BUS_REFUSED, error.to_string());
+    }
+    vizier_fleet::ConfigProblem::new(vizier_fleet::codes::BUS_UNREACHABLE, format!("fleet.bus: cannot connect: {error:#}"))
+}
+
+/// The bus this node serves to the others, and how to stop serving it.
+pub struct HostedBus {
+    pub bus: Bus,
+    stop: Box<dyn FnOnce() + Send>,
+}
+
+impl HostedBus {
+    pub fn stop(self) {
+        (self.stop)()
+    }
+}
+
+/// Why this node could not start serving the bus.
+pub enum HostError {
+    /// The configuration cannot work: refused before anything starts.
+    Config(vizier_fleet::ConfigProblem),
+    /// The address could not be taken, which a restart may fix.
+    Failed(anyhow::Error),
+}
+
+/// Start serving the vizier bus from `fleet.bus_server`, with the secret from the environment.
+#[cfg(feature = "role-bus")]
+pub async fn host(config: &VizierConfig) -> std::result::Result<HostedBus, HostError> {
+    use std::path::PathBuf;
+
+    use vizier_bus_vizier::server::{BusServer, ListenOptions, ServerError};
+    use vizier_bus_vizier::{BusToken, TokenError};
+    use vizier_fleet::{ConfigProblem, codes};
+
+    let token = BusToken::from_env(|name| std::env::var(name).ok()).map_err(|error| {
+        let code = match error {
+            TokenError::Ambiguous => codes::BUS_TOKEN_AMBIGUOUS,
+            _ => codes::BUS_TOKEN_MISSING,
+        };
+        HostError::Config(ConfigProblem::new(code, error.to_string()))
+    })?;
+    let settings = config.fleet.as_ref().and_then(|fleet| fleet.bus_server.clone()).unwrap_or_default();
+    let tls = match settings.tls {
+        None => None,
+        Some(tls) => match (tls.cert_file, tls.key_file) {
+            (Some(cert), Some(key)) => Some((PathBuf::from(cert), PathBuf::from(key))),
+            _ => {
+                return Err(HostError::Config(ConfigProblem::new(
+                    codes::BUS_SERVER_TLS_INCOMPLETE,
+                    "fleet.bus_server.tls: set both cert_file and key_file",
+                )));
+            }
+        },
+    };
+    let server = BusServer::new(token);
+    let options = ListenOptions { listen: settings.listen, tls, allow_insecure_network: settings.allow_insecure_network };
+    let listening = server.listen(options).await.map_err(|error| match error {
+        ServerError::OpenBind => HostError::Config(ConfigProblem::new(codes::BUS_SERVER_OPEN_BIND, error.to_string())),
+        ServerError::Tls(_) => HostError::Config(ConfigProblem::new(codes::BUS_SERVER_TLS_INCOMPLETE, error.to_string())),
+        ServerError::BadAddress(_) => HostError::Config(ConfigProblem::new(codes::BUS_SERVER_OPEN_BIND, error.to_string())),
+        ServerError::Bind(_) => HostError::Failed(anyhow!("{error}")),
+    })?;
+    tracing::info!(addr = %listening.addr, "serving the vizier bus");
+    Ok(HostedBus { bus: server.bus(), stop: Box::new(move || listening.stop()) })
+}
+
+/// A build without `role-bus` never gets here: `--role` refuses the bus first.
+#[cfg(not(feature = "role-bus"))]
+pub async fn host(_: &VizierConfig) -> std::result::Result<HostedBus, HostError> {
+    Err(HostError::Config(vizier_fleet::ConfigProblem::new(
+        vizier_fleet::codes::ROLE_NOT_BUILT,
+        "this build has no bus role: rebuild with --no-default-features --features role-bus",
+    )))
 }
 
 /// The bus `config.fleet.bus` names, connected; `None` without one, which leaves the engine on
@@ -115,6 +198,34 @@ mod nats {
     }
 }
 
+#[cfg(feature = "bus-vizier")]
+mod vizier {
+    use std::path::PathBuf;
+
+    use anyhow::anyhow;
+    use vizier_bus_vizier::BusToken;
+    use vizier_bus_vizier::client::{self, ClientOptions, ClientTls};
+
+    use super::{BusTarget, Connecting};
+
+    pub(super) fn connect(target: BusTarget) -> Connecting {
+        Box::pin(async move {
+            let token = BusToken::from_env(|name| std::env::var(name).ok()).map_err(|e| anyhow!("{e}"))?;
+            let options = ClientOptions {
+                url: target.config.url.clone().unwrap_or_default().trim().to_string(),
+                tls: target
+                    .config
+                    .tls
+                    .as_ref()
+                    .map(|tls| ClientTls { ca_file: tls.ca_file.as_ref().map(PathBuf::from) }),
+                client_name: target.client_name,
+            };
+            // Kept as its type, so a refusal can be told apart from a bus that did not answer.
+            client::connect(options, token).await.map_err(anyhow::Error::new)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,6 +244,12 @@ mod tests {
         assert!(err.contains("in-process"), "{err}");
         #[cfg(feature = "bus-nats")]
         assert!(err.contains("nats"), "{err}");
+    }
+
+    #[cfg(feature = "bus-vizier")]
+    #[test]
+    fn this_build_knows_the_vizier_kind() {
+        assert!(BusKinds::builtin().names().contains(&"vizier"));
     }
 
     #[tokio::test]
