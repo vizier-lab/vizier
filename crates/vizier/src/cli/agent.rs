@@ -1,6 +1,4 @@
-use std::path::PathBuf;
-
-use anyhow::{Result, bail};
+use anyhow::Result;
 use clap::{Args, Subcommand};
 
 use crate::command::VizierCommandClient;
@@ -35,13 +33,6 @@ pub fn agent(args: AgentArgs) -> Result<()> {
 
 fn ps(config_path: Option<std::path::PathBuf>) -> Result<()> {
     let config = super::config_resolve::resolve(config_path)?;
-
-    let sock_path = PathBuf::from(&config.workspace)
-        .join(".runtime")
-        .join(".vizier.sock");
-    if !sock_path.exists() {
-        bail!("no vizier daemon running at {}", sock_path.display());
-    }
 
     tokio::runtime::Runtime::new()?.block_on(async move {
         let client = VizierCommandClient::new(config)?;

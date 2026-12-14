@@ -24,14 +24,14 @@ Start the whole system: storage + migrations, every persisted agent, the schedul
 ```sh
 vizier run                                  # ./.vizier.yaml, $VIZIER_CONFIG, or defaults
 vizier run -c /etc/vizier/.vizier.yaml
-vizier run -d                               # daemonize
+vizier run -d                               # in the background
 vizier run --port 8080 --data-dir /srv/vizier --workers 8
 ```
 
 | Flag | Description |
 |------|-------------|
 | `-c, --config <PATH>` | Path to `.vizier.yaml`. Optional; see resolution order below |
-| `-d, --detached` | Daemonize. PID file `/tmp/vizier.pid`; stdout/stderr go to `<workspace>/.runtime/logs/<timestamp>.out|.err` |
+| `-d, --detached` | Run in the background: starts a detached copy of the same command and returns, printing its pid. Its stdout/stderr go to `<workspace>/.runtime/logs/<timestamp>.out|.err`. Stop it with `vizier shutdown` |
 | `--port <PORT>` | HTTP port (overrides config) |
 | `--workspace <PATH>` | Workspace directory (overrides config and `VIZIER_DATA_DIR`) |
 | `--data-dir <PATH>` | Alias of `--workspace`; wins if both are given |
@@ -82,7 +82,7 @@ The process's roles show in `vizier agent ps` (`Roles  all`) and in `VizierRunti
 vizier shutdown [-c <PATH>]
 ```
 
-Loads the same config to find the workspace, then sends `Exit` over the Unix socket `<workspace>/.runtime/.vizier.sock`. Errors if no instance is running there. Works for both foreground and detached instances.
+Loads the same config to find the workspace, then sends `Exit` over the command socket: the Unix socket `<workspace>/.runtime/.vizier.sock`, or on Windows a named pipe `\\.\pipe\vizier-<hash of the workspace path>`. Errors if no instance is running there. Works for both foreground and detached instances.
 
 ## `vizier onboard`
 

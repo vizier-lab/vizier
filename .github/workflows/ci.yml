@@ -597,9 +597,9 @@ jobs:
           # shared by the server and the desktop app. JWT issuing stays in the HTTP adapter.
           # Fleet (#161): the engine gets the bus traits from vizier-schema and never a bus or
           # gRPC implementation; the roles are built from core's seams and nothing above them.
-          check vizier-core axum axum-extra tower-http utoipa-axum utoipa-swagger-ui clap inquire termimad daemonize dotenvy opentelemetry-otlp jsonwebtoken tracing-subscriber async-nats tonic
-          check vizier-http clap inquire termimad daemonize dotenvy opentelemetry-otlp
-          check vizier-fleet clap inquire termimad daemonize dotenvy async-nats tonic
+          check vizier-core axum axum-extra tower-http utoipa-axum utoipa-swagger-ui clap inquire termimad interprocess dotenvy opentelemetry-otlp jsonwebtoken tracing-subscriber async-nats tonic
+          check vizier-http clap inquire termimad interprocess dotenvy opentelemetry-otlp
+          check vizier-fleet clap inquire termimad interprocess dotenvy async-nats tonic
           exit $fail
       - name: The engine never pulls a bus client or gRPC
         # Transitive too: core with every flag must not resolve `async-nats` or `tonic` through
@@ -678,7 +678,7 @@ jobs:
           schema=$(echo "$meta" | jq -r '.packages[] | select(.name=="vizier-schema") | .dependencies[] | select(.kind==null) | .name')
           for dep in $schema; do
             case "$dep" in
-              vizier-*|async-nats|tonic|axum|axum-extra|tower-http|clap|inquire|termimad|daemonize)
+              vizier-*|async-nats|tonic|axum|axum-extra|tower-http|clap|inquire|termimad|interprocess)
                 echo "::error::vizier-schema depends on $dep"
                 fail=1
                 ;;

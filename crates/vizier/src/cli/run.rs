@@ -2,7 +2,6 @@ use std::{fs, path::PathBuf};
 
 use anyhow::{Result, bail};
 use clap::{Args, ValueEnum};
-use daemonize::Daemonize;
 
 use super::server::run_server;
 use vizier_core::{
@@ -81,9 +80,13 @@ pub struct RunArgs {
     #[arg(
         short = 'd',
         long = "detached",
-        help = "run the server detached (daemonize) in the background"
+        help = "run the server detached in the background"
     )]
     detached: bool,
+
+    /// Set on the background process `--detached` starts, which runs the server itself.
+    #[arg(long, hide = true)]
+    detached_child: bool,
 
     #[arg(
         long,
@@ -332,37 +335,8 @@ pub fn run(args: RunArgs) -> Result<()> {
     let workspace = PathBuf::from(&config.workspace);
     let config = config.clone();
 
-    if args.detached {
-        let mut runtime_dir = workspace.clone();
-        runtime_dir.push(".runtime");
-        runtime_dir.push("logs");
-        let _ = fs::create_dir_all(&runtime_dir);
-
-        let mut stdout_path = runtime_dir.clone();
-        let now = vizier_core::time::now().to_string();
-
-        stdout_path.push(format!("{}.out", now));
-        let stdout = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(stdout_path)?;
-
-        let mut stderr_path = runtime_dir.clone();
-        stderr_path.push(format!("{}.err", now));
-        let stderr = fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(stderr_path)?;
-
-        tracing::info!("vizier will run in the background...");
-
-        let daemonize = Daemonize::new()
-            .pid_file("/tmp/vizier.pid")
-            .working_directory(workspace.parent().unwrap())
-            .umask(0o022)
-            .stdout(stdout)
-            .stderr(stderr);
-        daemonize.start()?;
+    if args.detached && !args.detached_child {
+        return detach(&workspace);
     }
 
     if let Err(err) = run_server(config, roles, shutdown_grace) {
@@ -370,6 +344,77 @@ pub fn run(args: RunArgs) -> Result<()> {
         return Err(err);
     }
 
+    Ok(())
+}
+
+/// Start this same command again in the background, its output going to
+/// `<workspace>/.runtime/logs`, and return. No fork, so it is the same on Windows.
+fn detach(workspace: &std::path::Path) -> Result<()> {
+    use std::process::{Command, Stdio};
+
+    let logs = workspace.join(".runtime").join("logs");
+    fs::create_dir_all(&logs)?;
+    // A file name: `:` is not allowed in one on Windows.
+    let stamp = vizier_core::time::now().format("%Y-%m-%dT%H-%M-%S%.3f").to_string();
+    let open = |ext: &str| {
+        fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(logs.join(format!("{stamp}.{ext}")))
+    };
+    let stdout = open("out")?;
+    let stderr = open("err")?;
+
+    let mut command = Command::new(std::env::current_exe()?);
+    command
+        .args(std::env::args_os().skip(1))
+        .arg("--detached-child")
+        .stdin(Stdio::null())
+        .stdout(stdout)
+        .stderr(stderr);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        // A session of its own, so closing the terminal does not hang it up.
+        // SAFETY: setsid is async-signal-safe, which is all a pre_exec hook may call.
+        unsafe {
+            command.pre_exec(|| {
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::{io::AsRawHandle, process::CommandExt};
+        use windows_sys::Win32::Foundation::{HANDLE_FLAG_INHERIT, SetHandleInformation};
+        // Windows hands every inheritable handle to a child, the redirected ones aside. Ours
+        // may be the read end's pipe (`vizier run -d | tee`), which would then stay open
+        // until the server stops.
+        for handle in [
+            std::io::stdin().as_raw_handle(),
+            std::io::stdout().as_raw_handle(),
+            std::io::stderr().as_raw_handle(),
+        ] {
+            // SAFETY: a handle of this process, open for its lifetime; a null or invalid one
+            // only makes the call fail, which leaves the handle as it was.
+            unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
+        }
+        // No console, so closing the terminal does not end it, and no Ctrl+C from it.
+        const DETACHED_PROCESS: u32 = 0x0000_0008;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
+    }
+
+    let child = command.spawn()?;
+    tracing::info!(
+        pid = child.id(),
+        logs = %logs.display(),
+        "vizier is running in the background; stop it with `vizier shutdown`"
+    );
     Ok(())
 }
 

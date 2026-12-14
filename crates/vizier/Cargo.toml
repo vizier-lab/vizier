@@ -43,7 +43,7 @@ vizier-grpc = { workspace = true, optional = true }
 anyhow.workspace = true
 chrono.workspace = true
 clap.workspace = true
-daemonize.workspace = true
+interprocess.workspace = true
 dirs.workspace = true
 dotenvy.workspace = true
 duration-string.workspace = true
@@ -54,12 +54,21 @@ opentelemetry-otlp.workspace = true
 opentelemetry_sdk.workspace = true
 reqwest.workspace = true
 rustls.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 termimad.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-opentelemetry.workspace = true
 tracing-subscriber.workspace = true
+
+# `setsid` for the child `vizier run -d` starts.
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+# Keeping the console's handles out of the child `vizier run -d` starts.
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [package.metadata.binstall]
 pkg-url = "{ repo }/releases/download/v{ version }/vizier-v{ version }-{ target }.tar.gz"

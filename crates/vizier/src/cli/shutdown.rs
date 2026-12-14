@@ -1,9 +1,7 @@
-use std::path::PathBuf;
-
 use anyhow::{Result, bail};
 use clap::Args;
 
-use crate::command::VizierCommandClient;
+use crate::command::{NotRunning, VizierCommandClient};
 use vizier_core::config::VizierConfig;
 
 #[derive(Debug, Args, Clone)]
@@ -21,22 +19,17 @@ pub struct ShutdownArgs {
 pub fn shutdown(args: ShutdownArgs) -> Result<()> {
     let config = super::config_resolve::resolve(args.config.clone())?;
 
-    let sock_path = PathBuf::from(&config.workspace)
-        .join(".runtime")
-        .join(".vizier.sock");
-    if !sock_path.exists() {
-        bail!("no vizier daemon running at {}", sock_path.display());
-    }
-
     tokio::runtime::Runtime::new()?.block_on(async move {
-        let connection = VizierCommandClient::new(config).unwrap();
-        if let Ok(res) = connection
+        let connection = VizierCommandClient::new(config)?;
+        match connection
             .send_command(vizier_core::schema::CommandRequest::Exit)
             .await
         {
-            tracing::info!("{}", res);
+            Ok(res) => tracing::info!("{}", res),
+            Err(e) if e.is::<NotRunning>() => bail!(e),
+            // A process on its way out may close the socket before it answers.
+            Err(_) => {}
         }
-    });
-
-    Ok(())
+        Ok(())
+    })
 }

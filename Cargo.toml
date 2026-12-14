@@ -110,7 +110,7 @@ rmcp = { version = "3.5.1", features = [
   "transport-streamable-http-server",
 ] }
 html2md = "0.2.15"
-daemonize = "0.5.0"
+interprocess = { version = "2.4", features = ["tokio"] }
 tempfile = "3"
 pdf-extract = { version = "0.12" }
 pdf-agent = { version = "0.1.1" }

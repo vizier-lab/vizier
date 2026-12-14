@@ -54,7 +54,7 @@ With no file, the defaults are SQLite storage, HTTP on port `9999` with `jwt_sec
   uploads/<file_id>/        # transient session files
   .runtime/
     vizier.db               # SQLite database (agents, sessions, history, users, memory…)
-    .vizier.sock            # command socket used by `vizier shutdown` / `agent ps`
+    .vizier.sock            # command socket used by `vizier shutdown` / `agent ps` (a named pipe on Windows)
     logs/                   # stdout/stderr when running detached
 ```
 
