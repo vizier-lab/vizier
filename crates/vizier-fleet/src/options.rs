@@ -33,6 +33,8 @@ pub struct NodeOptions {
     /// How often the leader looks over placement when nothing has happened. A rebalance moves
     /// at most one agent per look.
     pub placement_every: Duration,
+    /// How long a planned move waits for running turns; `None` reads `fleet.drain_deadline`.
+    pub drain_deadline: Option<Duration>,
 }
 
 impl Default for NodeOptions {
@@ -47,6 +49,7 @@ impl Default for NodeOptions {
             node_ttl: NODE_TTL,
             settle: HEARTBEAT_EVERY + Duration::from_secs(1),
             placement_every: Duration::from_secs(2),
+            drain_deadline: None,
         }
     }
 }
@@ -63,6 +66,7 @@ impl std::fmt::Debug for NodeOptions {
             .field("node_ttl", &self.node_ttl)
             .field("settle", &self.settle)
             .field("placement_every", &self.placement_every)
+            .field("drain_deadline", &self.drain_deadline)
             .finish()
     }
 }

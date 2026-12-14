@@ -126,21 +126,44 @@ enum Stop {
 
 pub fn run_server(
     config: VizierConfig,
-    roles: ServerRoleSet,
+    node_roles: super::roles::NodeRoles,
     shutdown_grace: Duration,
 ) -> Result<()> {
+    let roles = node_roles.engine;
+    // A worker's graceful stop lets its agents' running turns end first: the grace covers that.
+    let shutdown_grace = match (roles.contains(ServerRole::Worker), &config.fleet) {
+        (true, Some(fleet)) if !roles.is_all() || fleet.bus.is_some() => {
+            shutdown_grace.max(fleet.drain_deadline() + Duration::from_secs(5))
+        }
+        _ => shutdown_grace,
+    };
     let mut builder = tokio::runtime::Builder::new_multi_thread();
     builder.worker_threads(config.worker_threads);
 
     let runtime = builder.enable_all().build()?;
 
     runtime.block_on(async move {
-        let bus = match super::bus::from_config(&config, roles).await {
-            Ok(bus) => bus,
-            Err(error) => refuse(&[vizier_fleet::ConfigProblem::new(
-                vizier_fleet::codes::BUS_UNREACHABLE,
-                format!("fleet.bus: cannot connect: {error:#}"),
-            )]),
+        // A node serving the bus starts it first and runs on it in-process; the others join it.
+        let hosted = match node_roles.bus {
+            false => None,
+            true => match super::bus::host(&config).await {
+                Ok(hosted) => Some(hosted),
+                Err(super::bus::HostError::Config(problem)) => refuse(&[problem]),
+                Err(super::bus::HostError::Failed(error)) => return Err(error),
+            },
+        };
+        if roles.is_empty() {
+            let Some(hosted) = hosted else {
+                anyhow::bail!("a node with no role has nothing to run");
+            };
+            return serve_bus_only(hosted).await;
+        }
+        let bus = match &hosted {
+            Some(hosted) => Some(hosted.bus.clone()),
+            None => match super::bus::from_config(&config, roles).await {
+                Ok(bus) => bus,
+                Err(error) => refuse(&[super::bus::connect_problem(&error)]),
+            },
         };
         let mut engine = Engine::start(config.clone(), roles, bus).await?;
 
@@ -206,7 +229,8 @@ pub fn run_server(
             Engine::Node(node) => {
                 let watch = vizier_fleet::ClusterWatch::start(node.bus().state.clone(), node.runtime().deps().storage.clone())
                     .await
-                    .map_err(|e| anyhow::anyhow!("cannot watch the cluster: {e}"))?;
+                    .map_err(|e| anyhow::anyhow!("cannot watch the cluster: {e}"))?
+                    .with_bus(bus_kind(&config, node_roles.bus), node.bus().clone());
                 let watch = std::sync::Arc::new(watch);
                 let source = watch.clone();
                 health.set_cluster(std::sync::Arc::new(move || {
@@ -216,10 +240,10 @@ pub fn run_server(
                 Some(watch)
             }
         };
-        let commands = VizierCommandServer::new(engine.runtime().deps().clone(), roles, cluster)?;
+        let commands = VizierCommandServer::new(engine.runtime().deps().clone(), node_roles.to_string(), cluster)?;
         servers.spawn("command server", async move { commands.run().await });
 
-        tracing::info!(roles = %roles, "vizier is running!");
+        tracing::info!(roles = %node_roles, "vizier is running!");
 
         // Every subsystem runs for the life of the process, so one that stops, for whatever
         // reason, leaves vizier half-working. Exit instead, and let the workload manager start
@@ -266,7 +290,12 @@ pub fn run_server(
                         let _ = servers.next_stopped().await;
                     }
                     servers.abort_all();
-                    engine.shutdown().await
+                    let stopped = engine.shutdown().await;
+                    // Last, so the engine could still say goodbye on the bus it serves.
+                    if let Some(hosted) = hosted {
+                        hosted.stop();
+                    }
+                    stopped
                 };
 
                 match tokio::time::timeout(shutdown_grace, shutdown).await {
@@ -281,6 +310,29 @@ pub fn run_server(
             }
         }
     })
+}
+
+/// How `agent ps` names the bus this node is on.
+fn bus_kind(config: &VizierConfig, serves_bus: bool) -> String {
+    if serves_bus {
+        return "vizier (local)".into();
+    }
+    config
+        .fleet
+        .as_ref()
+        .and_then(|fleet| fleet.bus.as_ref())
+        .map_or_else(|| "in-process".into(), |bus| bus.kind.trim().to_string())
+}
+
+/// A node that only serves the bus: no storage, engine or gateway, just the listener until the
+/// process is told to stop.
+async fn serve_bus_only(hosted: super::bus::HostedBus) -> Result<()> {
+    tracing::info!(roles = "bus", "vizier is running!");
+    let reason = shutdown_signal().await?;
+    tracing::info!(reason, "stopping the vizier bus");
+    hosted.stop();
+    tracing::info!("vizier stopped");
+    Ok(())
 }
 
 async fn shutdown_signal() -> std::io::Result<&'static str> {

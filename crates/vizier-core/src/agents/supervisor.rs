@@ -56,8 +56,29 @@ fn records_ready(setup_downloaded: bool, failures: u32) -> bool {
 /// end differently. A replacement (an update, a restart) resumes them on the next instance here,
 /// a delete ends them for good, and a hand-over leaves them as stored for the agent's next owner,
 /// on another node, to resume.
+///
+/// It also carries the drain a hand-over may start with: while draining, the agent finishes the
+/// turns it is running but starts no new one, so the next owner takes it with nothing cut short.
 #[derive(Debug, Clone, Default)]
-pub struct StopMode(Arc<std::sync::atomic::AtomicU8>);
+pub struct StopMode(Arc<StopState>);
+
+#[derive(Debug)]
+pub struct StopState {
+    mode: std::sync::atomic::AtomicU8,
+    draining: std::sync::atomic::AtomicBool,
+    /// How many turns the agent's process is running, kept by the process.
+    running: watch::Sender<usize>,
+}
+
+impl Default for StopState {
+    fn default() -> Self {
+        Self {
+            mode: std::sync::atomic::AtomicU8::new(StopMode::REPLACE),
+            draining: std::sync::atomic::AtomicBool::new(false),
+            running: watch::channel(0).0,
+        }
+    }
+}
 
 impl StopMode {
     const REPLACE: u8 = 0;
@@ -65,15 +86,34 @@ impl StopMode {
     const HAND_OVER: u8 = 2;
 
     pub fn delete(&self) {
-        self.0.store(Self::DELETE, std::sync::atomic::Ordering::SeqCst);
+        self.0.mode.store(Self::DELETE, std::sync::atomic::Ordering::SeqCst);
     }
 
     pub fn hand_over(&self) {
-        self.0.store(Self::HAND_OVER, std::sync::atomic::Ordering::SeqCst);
+        self.0.mode.store(Self::HAND_OVER, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn get(&self) -> u8 {
-        self.0.load(std::sync::atomic::Ordering::SeqCst)
+        self.0.mode.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Finish the running turns and start no new one.
+    pub fn start_draining(&self) {
+        self.0.draining.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn is_draining(&self) -> bool {
+        self.0.draining.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// Record how many turns the process runs now.
+    pub fn set_running(&self, turns: usize) {
+        self.0.running.send_if_modified(|running| std::mem::replace(running, turns) != turns);
+    }
+
+    /// Follows how many turns the process runs.
+    pub fn running(&self) -> watch::Receiver<usize> {
+        self.0.running.subscribe()
     }
 
     pub fn is_replace(&self) -> bool {

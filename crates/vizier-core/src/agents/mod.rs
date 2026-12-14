@@ -83,6 +83,20 @@ enum HostRequest {
     Held {
         resp: oneshot::Sender<Vec<AgentId>>,
     },
+    /// Start draining an agent; answers with what to wait on, `None` when it is not held.
+    Drain {
+        agent_id: AgentId,
+        resp: oneshot::Sender<Option<watch::Receiver<usize>>>,
+    },
+}
+
+/// How a drained agent was let go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DrainOutcome {
+    /// No turn was running any more: nothing was cut short.
+    Finished,
+    /// The deadline passed with turns running; they stopped and the next owner resumes them.
+    Deadline,
 }
 
 /// Drives a running [`AgentHost`] from outside: a Fleet worker takes and releases agents as
@@ -129,6 +143,23 @@ impl AgentHostHandle {
     /// The agents the host holds now, sorted.
     pub async fn held(&self) -> Result<Vec<AgentId>> {
         self.ask(|resp| HostRequest::Held { resp }).await
+    }
+
+    /// Let an agent go once the turns it is running end, or `deadline` passes: it starts no new
+    /// turn meanwhile, and what is queued waits for the next owner. Then it is released as by
+    /// [`Self::release`]. A release asked for meanwhile happens at once and ends the wait.
+    pub async fn drain(&self, agent_id: AgentId, deadline: Duration) -> Result<DrainOutcome> {
+        let running = self.ask(|resp| HostRequest::Drain { agent_id: agent_id.clone(), resp }).await?;
+        let outcome = match running {
+            None => DrainOutcome::Finished,
+            Some(mut running) => match tokio::time::timeout(deadline, running.wait_for(|turns| *turns == 0)).await {
+                // Ended, or the process is gone: either way nothing runs any more.
+                Ok(_) => DrainOutcome::Finished,
+                Err(_) => DrainOutcome::Deadline,
+            },
+        };
+        self.release(agent_id).await?;
+        Ok(outcome)
     }
 }
 
@@ -438,6 +469,13 @@ impl AgentHost {
                 let mut held: Vec<AgentId> = self.processes.keys().cloned().collect();
                 held.sort();
                 let _ = resp.send(held);
+            }
+            HostRequest::Drain { agent_id, resp } => {
+                let running = self.processes.get(&agent_id).map(|process| {
+                    process.stop_mode.start_draining();
+                    process.stop_mode.running()
+                });
+                let _ = resp.send(running);
             }
         }
     }

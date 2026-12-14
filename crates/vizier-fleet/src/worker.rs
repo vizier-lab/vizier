@@ -6,9 +6,14 @@
 //!
 //! The worker follows placement: for every agent the control leader placed here it competes for
 //! the agent's lease, and once it holds it, takes the agent under the lease's token (which claims
-//! the agent's fence and recovers what the previous owner left). When the lease is lost, or
-//! placement moves the agent away, the agent is released at once and its turns are left for the
-//! next owner: a worker that lost its lease never carries on with the agent's work.
+//! the agent's fence and recovers what the previous owner left). When the lease is lost, or the
+//! agent is deleted, it is released at once and its turns are left for the next owner: a worker
+//! that lost its lease never carries on with the agent's work.
+//!
+//! A planned move is gentler: when placement names another worker, or this one shuts down, the
+//! agent drains. This worker keeps the lease, starts no new turn and lets the running ones end,
+//! up to `fleet.drain_deadline`; then it releases, and the next owner resumes only what the
+//! deadline cut.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -30,7 +35,8 @@ use vizier_schema::{Bus, Capabilities, FencingToken, Leases, StateEvent, StateWa
 
 use tracing::Instrument;
 
-use crate::lease::LeaseKeeper;
+use crate::drain::{self, DrainRecord};
+use crate::lease::{LeaseKeeper, LeaseState};
 use crate::node::Node;
 use crate::nodes::{Heartbeat, NodeLoad};
 use crate::options::NodeOptions;
@@ -90,8 +96,9 @@ impl Worker {
         self.node.held().await
     }
 
-    /// Stop gracefully: release every agent and its lease so the next owner takes over at once,
-    /// delete the heartbeat so control sees this node leave, and stop the engine.
+    /// Stop gracefully: say the node is draining, let every agent's running turns end (up to the
+    /// drain deadline, all agents at once), release them and their leases so the next owners take
+    /// over, delete the heartbeat so control sees this node leave, and stop the engine.
     pub async fn shutdown(self) -> vizier_core::Result<()> {
         self.node.shutdown().await
     }
@@ -107,6 +114,14 @@ pub(crate) fn unplaced() -> Arc<dyn Placement> {
     Arc::new(Unplaced)
 }
 
+/// How long a planned move waits for the running turns on this node.
+pub(crate) fn drain_deadline(config: &VizierConfig) -> Duration {
+    config
+        .fleet
+        .as_ref()
+        .map_or(vizier_core::config::fleet::DEFAULT_DRAIN_DEADLINE, |fleet| fleet.drain_deadline())
+}
+
 /// Follow placement for `host` until `stop`; the task hands the heartbeat back when it ends.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn follow(
@@ -115,6 +130,7 @@ pub(crate) fn follow(
     bus: Bus,
     storage: Arc<VizierStorage>,
     ttl: Duration,
+    drain: Duration,
     heartbeat: Arc<Heartbeat>,
     stop: watch::Receiver<bool>,
     every: Duration,
@@ -125,6 +141,7 @@ pub(crate) fn follow(
         bus,
         storage,
         ttl,
+        drain,
         heartbeat,
         owners: HashMap::new(),
         stopping: HashMap::new(),
@@ -143,9 +160,20 @@ impl Placement for Unplaced {
     }
 }
 
+/// What an [`Owner`] is told to do with its agent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Hold {
+    Keep,
+    /// Let it go once its running turns end: placement moved it (to `to`, when it names a
+    /// worker), or this node is shutting down.
+    Drain { to: Option<String> },
+    /// Let it go now: it was deleted.
+    Drop,
+}
+
 /// One agent this worker should hold: the task competing for, holding and giving up its lease.
 struct Owner {
-    stop: watch::Sender<bool>,
+    hold: watch::Sender<Hold>,
     task: JoinHandle<()>,
 }
 
@@ -156,11 +184,13 @@ struct Follower {
     bus: Bus,
     storage: Arc<VizierStorage>,
     ttl: Duration,
+    /// How long a planned move waits for running turns; zero releases at once.
+    drain: Duration,
     heartbeat: Arc<Heartbeat>,
     owners: HashMap<String, Owner>,
-    /// Owners told to stop and still releasing; a new owner of the same agent waits for its
-    /// predecessor, so a late release can never undo a fresh take.
-    stopping: HashMap<String, JoinHandle<()>>,
+    /// Owners told to stop and still releasing (or draining); a new owner of the same agent
+    /// waits for its predecessor, so a late release can never undo a fresh take.
+    stopping: HashMap<String, Owner>,
     /// The newest epoch seen per agent; an older record is stale and ignored.
     epochs: HashMap<String, u64>,
 }
@@ -204,12 +234,18 @@ impl Follower {
                 }
             }
         }
-        for (_, owner) in self.owners.drain() {
-            let _ = owner.stop.send(true);
+        // A graceful stop: placement moves these agents away while they drain, all at once, so
+        // the node is gone within one deadline whatever it holds.
+        self.heartbeat.set_draining();
+        let owners: Vec<Owner> = self.owners.drain().map(|(_, owner)| owner).collect();
+        for owner in &owners {
+            let _ = owner.hold.send(Hold::Drain { to: None });
+        }
+        for owner in owners {
             let _ = owner.task.await;
         }
-        for (_, task) in self.stopping.drain() {
-            let _ = task.await;
+        for (_, owner) in self.stopping.drain() {
+            let _ = owner.task.await;
         }
         self.heartbeat
     }
@@ -226,7 +262,7 @@ impl Follower {
 
     /// Read the record of every stored agent and of every agent held, and act on each.
     async fn rescan(&mut self) {
-        self.stopping.retain(|_, task| !task.is_finished());
+        self.stopping.retain(|_, owner| !owner.task.is_finished());
         let mut agents: Vec<String> = match self.storage.list_agents().await {
             Ok(agents) => agents.into_iter().map(|(id, _)| id).collect(),
             Err(error) => {
@@ -263,21 +299,44 @@ impl Follower {
             }
         };
         if here && !self.owners.contains_key(&agent) {
-            let previous = self.stopping.remove(&agent);
-            let (stop, stop_rx) = watch::channel(false);
+            let previous = self.stopping.remove(&agent).map(|owner| owner.task);
+            let (hold, hold_rx) = watch::channel(Hold::Keep);
             let task = tokio::spawn(Instrument::in_current_span(own(
-                self.host.clone(),
-                self.bus.leases.clone(),
-                agent.clone(),
-                self.ttl,
+                Holding {
+                    host: self.host.clone(),
+                    bus: self.bus.clone(),
+                    node: self.node.clone(),
+                    agent: agent.clone(),
+                    ttl: self.ttl,
+                    drain: self.drain,
+                },
                 previous,
-                stop_rx,
+                hold_rx,
             )));
-            self.owners.insert(agent, Owner { stop, task });
-        } else if !here && let Some(owner) = self.owners.remove(&agent) {
-            tracing::info!(agent_id = %agent, "placement moved the agent away; releasing it");
-            let _ = owner.stop.send(true);
-            self.stopping.insert(agent, owner.task);
+            self.owners.insert(agent, Owner { hold, task });
+            return;
+        }
+        if here {
+            return;
+        }
+        // A record naming another worker (or none, while no worker is alive) is a planned move;
+        // no record at all means the agent was deleted, and nothing of it is worth finishing.
+        let next = match &record {
+            Some(record) => Hold::Drain { to: record.node.clone() },
+            None => Hold::Drop,
+        };
+        if let Some(owner) = self.owners.remove(&agent) {
+            match &next {
+                Hold::Drain { to } => tracing::info!(agent_id = %agent, to = ?to, "placement moved the agent away; draining it"),
+                _ => tracing::info!(agent_id = %agent, "the agent is gone; releasing it"),
+            }
+            let _ = owner.hold.send(next);
+            self.stopping.insert(agent, owner);
+        } else if next == Hold::Drop
+            && let Some(owner) = self.stopping.get(&agent)
+        {
+            // Deleted mid-drain: stop waiting.
+            let _ = owner.hold.send(Hold::Drop);
         }
     }
 
@@ -306,27 +365,32 @@ async fn next_event(watch: &mut Option<StateWatch>) -> Option<StateEvent> {
     }
 }
 
+/// Everything an owner needs to hold one agent.
+struct Holding {
+    host: AgentHostHandle,
+    bus: Bus,
+    node: String,
+    agent: String,
+    ttl: Duration,
+    drain: Duration,
+}
+
 /// Hold one agent for as long as this node holds its lease and is told to.
 ///
 /// Every token the keeper wins is a fresh take: the take claims the agent's fence with it, so a
 /// take under an older token than the fence's is refused by storage, not by this loop.
-async fn own(
-    host: AgentHostHandle,
-    leases: Arc<dyn Leases>,
-    agent: String,
-    ttl: Duration,
-    previous: Option<JoinHandle<()>>,
-    mut stop: watch::Receiver<bool>,
-) {
+async fn own(holding: Holding, previous: Option<JoinHandle<()>>, mut hold: watch::Receiver<Hold>) {
     if let Some(previous) = previous {
         let _ = previous.await;
     }
+    let Holding { host, bus, node, agent, ttl, drain } = holding;
+    let leases: Arc<dyn Leases> = bus.leases.clone();
     let keeper = LeaseKeeper::start(leases, agent_lease(&agent), ttl);
     let mut state = keeper.watch();
     let mut taken: Option<FencingToken> = None;
     let mut retry_at: Option<Instant> = None;
     loop {
-        if *stop.borrow() {
+        if *hold.borrow() != Hold::Keep {
             break;
         }
         let token = state.borrow_and_update().token();
@@ -364,7 +428,7 @@ async fn own(
                     break;
                 }
             }
-            changed = stop.changed() => {
+            changed = hold.changed() => {
                 if changed.is_err() {
                     break;
                 }
@@ -372,11 +436,94 @@ async fn own(
             _ = tokio::time::sleep(retry.unwrap_or_default()), if retry.is_some() => {}
         }
     }
-    if taken.is_some() {
-        release(&host, &agent).await;
+    if let Some(token) = taken {
+        let how = hold.borrow().clone();
+        let outcome = match how {
+            Hold::Drain { .. } if drain.is_zero() => {
+                release(&host, &agent).await;
+                "disabled"
+            }
+            Hold::Drain { to } => {
+                let drain = Drain { host: &host, bus: &bus, node: &node, agent: &agent, ttl, deadline: drain, token };
+                drain.run(to, &mut state, &mut hold).await
+            }
+            Hold::Drop | Hold::Keep => {
+                release(&host, &agent).await;
+                "gone"
+            }
+        };
+        vizier_core::telemetry::metrics::drain(outcome);
+        tracing::info!(agent_id = %agent, outcome, "let the agent go");
     }
     // Released after the agent, so the next owner never runs it while this one still does.
     keeper.stop().await;
+}
+
+/// One agent draining off this worker, under the lease it still holds.
+struct Drain<'a> {
+    host: &'a AgentHostHandle,
+    bus: &'a Bus,
+    node: &'a str,
+    agent: &'a str,
+    ttl: Duration,
+    deadline: Duration,
+    token: FencingToken,
+}
+
+impl Drain<'_> {
+    /// Wait for the running turns to end, then release; sooner if the lease is lost or the agent
+    /// is deleted meanwhile. Returns the outcome, for the log and the metric.
+    async fn run(
+        self,
+        to: Option<String>,
+        state: &mut watch::Receiver<LeaseState>,
+        hold: &mut watch::Receiver<Hold>,
+    ) -> &'static str {
+        let record = DrainRecord::starting(self.node, to, self.deadline);
+        self.publish(&record).await;
+        let drained = self.host.drain(self.agent.to_string(), self.deadline);
+        tokio::pin!(drained);
+        // Rewritten well inside its TTL, as long as the lease it describes lives.
+        let mut refresh = tokio::time::interval(self.ttl / 3);
+        refresh.tick().await;
+        let outcome = loop {
+            tokio::select! {
+                result = &mut drained => break match result {
+                    Ok(vizier_core::agents::DrainOutcome::Finished) => "finished",
+                    Ok(vizier_core::agents::DrainOutcome::Deadline) => "deadline",
+                    Err(error) => {
+                        tracing::warn!(agent_id = %self.agent, "could not drain the agent: {error:#}");
+                        release(self.host, self.agent).await;
+                        "deadline"
+                    }
+                },
+                changed = state.changed() => {
+                    if changed.is_err() || state.borrow_and_update().token() != Some(self.token) {
+                        tracing::warn!(agent_id = %self.agent, "agent lease lost while draining; releasing the agent");
+                        release(self.host, self.agent).await;
+                        break "lease_lost";
+                    }
+                }
+                changed = hold.changed() => {
+                    if changed.is_err() || *hold.borrow() == Hold::Drop {
+                        release(self.host, self.agent).await;
+                        break "gone";
+                    }
+                }
+                _ = refresh.tick() => self.publish(&record).await,
+            }
+        };
+        if let Err(error) = drain::clear(self.bus.state.as_ref(), self.agent).await {
+            tracing::debug!(agent_id = %self.agent, %error, "could not remove the drain record; it will expire");
+        }
+        outcome
+    }
+
+    async fn publish(&self, record: &DrainRecord) {
+        if let Err(error) = drain::write(self.bus.state.as_ref(), self.agent, record, self.ttl).await {
+            tracing::debug!(agent_id = %self.agent, %error, "could not write the drain record");
+        }
+    }
 }
 
 async fn release(host: &AgentHostHandle, agent: &str) {

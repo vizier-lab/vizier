@@ -164,13 +164,23 @@ fn print_cluster(cluster: &vizier_fleet::ClusterView) {
     println!("  {d}NODES{reset}");
     for node in &cluster.nodes {
         println!(
-            "  {:<24} {}  {d}v{} · {} turn(s) · {} agent(s){reset}",
+            "  {:<24} {}  {d}v{} · {} turn(s) · {} agent(s){reset}{}",
             node.node_id,
             node.roles.join(","),
             node.version,
             node.running_turns,
-            node.held_agents
+            node.held_agents,
+            if node.draining { format!("  {y}draining{reset}") } else { String::new() }
         );
+    }
+    if let Some(bus) = &cluster.bus {
+        println!();
+        println!("  {d}BUS{reset}");
+        let since = chrono::DateTime::parse_from_rfc3339(&bus.since)
+            .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
+            .unwrap_or_else(|_| bus.since.clone());
+        let colour = if bus.state == "connected" { "" } else { y };
+        println!("  {:<24} {colour}{} since {since}{reset}", bus.kind, bus.state);
     }
     println!();
     println!("  {d}LEASES{reset}");
@@ -181,6 +191,17 @@ fn print_cluster(cluster: &vizier_fleet::ClusterView) {
     println!();
     println!("  {d}PLACEMENT{reset}");
     for agent in &cluster.agents {
+        if let Some(drain) = &agent.draining {
+            let left = chrono::DateTime::parse_from_rfc3339(&drain.deadline_at)
+                .map(|at| (at.timestamp() - vizier_core::time::now().timestamp()).max(0))
+                .unwrap_or(0);
+            let to = drain.to.as_deref().unwrap_or("next worker");
+            println!(
+                "  {:<24} {}  {y}draining → {to} (deadline in {left}s){reset}",
+                agent.agent_id, drain.from
+            );
+            continue;
+        }
         match (&agent.node, &agent.unplaceable) {
             (Some(node), _) => println!("  {:<24} {}", agent.agent_id, node),
             (None, Some(reason)) => println!("  {:<24} {y}unplaceable ({reason}){reset}", agent.agent_id),

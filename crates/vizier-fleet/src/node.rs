@@ -61,6 +61,7 @@ impl Node {
             Arc::new(ReaderGate::new(bus.leases.clone(), ttl))
         });
         let agent_ttl = worker::agent_ttl(&config);
+        let drain_deadline = options.drain_deadline.unwrap_or_else(|| worker::drain_deadline(&config));
         let runtime = VizierRuntime::start(RuntimeOptions {
             config,
             roles,
@@ -115,6 +116,7 @@ impl Node {
                 bus.clone(),
                 runtime.deps().storage.clone(),
                 agent_ttl,
+                drain_deadline,
                 heartbeat,
                 stop_rx,
                 options.heartbeat_every,
