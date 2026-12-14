@@ -82,6 +82,8 @@ pub(crate) fn fail_data(e: ServiceError) -> models::response::Response<serde_jso
 
 #[utoipa::path(
     get,
+    tag = "providers",
+    operation_id = "list_providers",
     path = "/providers",
     responses(
         (status = 200, description = "Connected providers: saved or from the environment", body = APIResponse<Vec<ProviderResponse>>)
@@ -99,6 +101,8 @@ pub(crate) async fn list_providers(
 
 #[utoipa::path(
     get,
+    tag = "providers",
+    operation_id = "get_provider",
     path = "/providers/{id}",
     params(
         ("id" = String, Path, description = "Provider id (legacy names are accepted)")
@@ -121,6 +125,8 @@ pub(crate) async fn get_provider(
 
 #[utoipa::path(
     put,
+    tag = "providers",
+    operation_id = "upsert_provider",
     path = "/providers/{id}",
     params(
         ("id" = String, Path, description = "Provider id (legacy names are accepted)")
@@ -153,6 +159,8 @@ pub struct DeleteQuery {
 
 #[utoipa::path(
     delete,
+    tag = "providers",
+    operation_id = "delete_provider",
     path = "/providers/{id}",
     params(
         ("id" = String, Path, description = "Provider id (legacy names are accepted)"),
@@ -177,6 +185,8 @@ pub(crate) async fn delete_provider(
 
 #[utoipa::path(
     post,
+    tag = "providers",
+    operation_id = "test_provider",
     path = "/providers/{id}/test",
     params(("id" = String, Path, description = "Provider id")),
     request_body(content = UpsertProviderRequest, description = "Optional credentials to try before saving"),
@@ -202,6 +212,8 @@ pub(crate) async fn test_provider(
 /// response row holds and the ARN is always in clear (contracts §4, FR-022, FR-026).
 #[utoipa::path(
     get,
+    tag = "providers",
+    operation_id = "list_provider_profiles",
     path = "/providers/{id}/profiles",
     params(("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` has entries")),
     responses(
@@ -222,6 +234,8 @@ pub(crate) async fn list_entries(
 
 #[utoipa::path(
     post,
+    tag = "providers",
+    operation_id = "add_provider_profile",
     path = "/providers/{id}/profiles",
     params(("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` has entries")),
     request_body = ProfileEntry,
@@ -244,6 +258,8 @@ pub(crate) async fn add_entry(
 
 #[utoipa::path(
     put,
+    tag = "providers",
+    operation_id = "update_provider_profile",
     path = "/providers/{id}/profiles/{arn}",
     params(
         ("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` has entries"),
@@ -271,6 +287,8 @@ pub(crate) async fn update_entry(
 
 #[utoipa::path(
     delete,
+    tag = "providers",
+    operation_id = "delete_provider_profile",
     path = "/providers/{id}/profiles/{arn}",
     params(
         ("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` has entries"),
@@ -340,6 +358,8 @@ fn sign_in_status(answer: &providers_sso::SignInResponse) -> StatusCode {
 
 #[utoipa::path(
     post,
+    tag = "providers",
+    operation_id = "sign_in_provider_sso",
     path = "/providers/{id}/sso/sign-in",
     params(("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` signs in")),
     request_body(content = providers_sso::SignInRequest, description = "Optional start URL, SSO region and profile name, for a connection not saved yet"),
@@ -368,6 +388,8 @@ pub(crate) async fn sso_sign_in(
 
 #[utoipa::path(
     get,
+    tag = "providers",
+    operation_id = "list_provider_sso_accounts",
     path = "/providers/{id}/sso/accounts",
     params(
         ("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` has accounts"),
@@ -392,6 +414,8 @@ pub(crate) async fn sso_accounts(
 
 #[utoipa::path(
     get,
+    tag = "providers",
+    operation_id = "list_provider_sso_roles",
     path = "/providers/{id}/sso/accounts/{account_id}/roles",
     params(
         ("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` has roles"),
@@ -418,6 +442,8 @@ pub(crate) async fn sso_roles(
 
 #[utoipa::path(
     post,
+    tag = "providers",
+    operation_id = "sign_out_provider_sso",
     path = "/providers/{id}/sso/sign-out",
     params(("id" = String, Path, description = "Provider id; only `amazon-bedrock-sso` signs out")),
     request_body(content = providers_sso::SignInRequest, description = "Optional profile name, when the connection is not saved yet"),

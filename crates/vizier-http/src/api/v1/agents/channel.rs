@@ -112,6 +112,8 @@ pub(crate) struct WebSocketReactionPayload {
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_topic_history",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/history",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -149,6 +151,8 @@ pub async fn get_topic_history(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "list_topic_prompts",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/prompts",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -179,6 +183,8 @@ pub struct FilesQuery {
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "list_topic_files",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/files",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -218,6 +224,8 @@ pub async fn list_topic_files(
 
 #[utoipa::path(
     delete,
+    tag = "topics",
+    operation_id = "clear_topic_files",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/files",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -251,6 +259,8 @@ pub struct PromoteFileRequest {
 
 #[utoipa::path(
     post,
+    tag = "topics",
+    operation_id = "promote_topic_file",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/files/promote",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -289,6 +299,8 @@ pub async fn promote_topic_file(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "list_topics",
     path = "/agents/{agent_id}/channel/{channel_id}/topics",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -313,6 +325,8 @@ pub async fn list_topics(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_topic",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detail",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -338,6 +352,8 @@ pub async fn get_topic_detail(
 
 #[utoipa::path(
     patch,
+    tag = "topics",
+    operation_id = "rename_topic",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -365,6 +381,8 @@ pub async fn rename_topic(
 
 #[utoipa::path(
     delete,
+    tag = "topics",
+    operation_id = "delete_topic",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -389,6 +407,8 @@ pub async fn delete_topic(
 
 #[utoipa::path(
     get,
+    tag = "chat",
+    operation_id = "stream_topic_chat",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/chat",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -439,6 +459,16 @@ pub struct ClientLimits {
     pub events: std::sync::Arc<RateLimiter>,
     /// Saved state, keyed by call id.
     pub state_saves: std::sync::Arc<RateLimiter>,
+}
+
+impl ClientLimits {
+    /// 10 client events a minute per session and 2 state saves a second per call.
+    pub fn standard() -> Self {
+        Self {
+            events: std::sync::Arc::new(RateLimiter::new(10, std::time::Duration::from_secs(60))),
+            state_saves: std::sync::Arc::new(RateLimiter::new(2, std::time::Duration::from_secs(1))),
+        }
+    }
 }
 
 /// Deliver deferred calls to this socket in the background, so a slow answer

@@ -1,10 +1,16 @@
 //! People: sign-in checks, the current user, password changes, and user management.
 //! Messages are the HTTP API's, word for word.
 
+use chrono::{DateTime, Local};
+use serde::Serialize;
+
 use crate::{
     access,
     auth::{AuthMethod, Principal, password},
-    service::{ServiceError, Services},
+    service::{
+        ServiceError, Services,
+        page::{Listing, SortKey, SortOrder},
+    },
     storage::{
         share::ShareStorage,
         user::{Role, User, UserStorage},
@@ -257,6 +263,68 @@ async fn remove_agent_shares(services: &Services, user_id: &str) {
         {
             tracing::error!(agent_id, "Failed to remove a deleted user's share: {e}");
         }
+    }
+}
+
+
+#[derive(Debug, Serialize, Clone)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct UserResponse {
+    pub user_id: String,
+    pub username: String,
+    pub role_id: String,
+    pub role_name: Option<String>,
+    pub created_at: DateTime<Local>,
+}
+
+impl From<(User, Option<String>)> for UserResponse {
+    fn from((user, role_name): (User, Option<String>)) -> Self {
+        Self {
+            user_id: user.user_id,
+            username: user.username,
+            role_id: user.role_id,
+            role_name,
+            created_at: user.created_at,
+        }
+    }
+}
+
+/// Filters `role:<name>`, one per role someone has; sorts `created` (newest first) and `username`.
+pub struct UserListing;
+
+fn role_of(user: &UserResponse) -> &str {
+    user.role_name.as_deref().unwrap_or(&user.role_id)
+}
+
+impl Listing<UserResponse> for UserListing {
+    fn matches(&self, item: &UserResponse, q: &str) -> bool {
+        item.username.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, items: &[UserResponse]) -> Vec<String> {
+        let mut roles: Vec<String> = items.iter().map(|u| format!("role:{}", role_of(u))).collect();
+        roles.sort();
+        roles.dedup();
+        roles
+    }
+
+    fn in_filter(&self, filter: &str, item: &UserResponse) -> bool {
+        filter.strip_prefix("role:").is_some_and(|role| role == role_of(item))
+    }
+
+    fn sort_key(&self, item: &UserResponse, sort: &str) -> SortKey {
+        match sort {
+            "username" => SortKey::text(&item.username),
+            _ => SortKey::Num(item.created_at.timestamp_millis()),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["created", "username"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "username" { SortOrder::Asc } else { SortOrder::Desc }
     }
 }
 

@@ -92,9 +92,189 @@ impl RequestTrace {
     }
 }
 
+impl RequestTrace {
+    /// The trace of the span current here, for a bus message that is not a turn request.
+    pub fn current() -> Self {
+        let mut trace = Self::default();
+        trace.capture();
+        trace.enqueued_at_ms = None;
+        trace
+    }
+
+    /// Put the trace on an envelope's W3C headers.
+    pub fn stamp(&self, mut envelope: vizier_schema::Envelope) -> vizier_schema::Envelope {
+        if let Some(parent) = &self.traceparent {
+            envelope.headers.insert("traceparent".into(), parent.clone());
+        }
+        if let Some(state) = &self.tracestate {
+            envelope.headers.insert("tracestate".into(), state.clone());
+        }
+        envelope
+    }
+
+    /// The trace an envelope's W3C headers carry.
+    pub fn of(envelope: &vizier_schema::Envelope) -> Self {
+        Self {
+            traceparent: envelope.header("traceparent").map(str::to_string),
+            tracestate: envelope.header("tracestate").map(str::to_string),
+            enqueued_at_ms: None,
+        }
+    }
+}
+
+/// The cluster's metrics, recorded through the global meter the host installs. Without the
+/// `telemetry` feature every call is a no-op.
+pub mod metrics {
+    /// How a bus request ended.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Outcome {
+        Ok,
+        NoResponders,
+        Timeout,
+        Error,
+    }
+
+    impl Outcome {
+        pub fn as_str(self) -> &'static str {
+            match self {
+                Self::Ok => "ok",
+                Self::NoResponders => "no_responders",
+                Self::Timeout => "timeout",
+                Self::Error => "error",
+            }
+        }
+
+        pub fn of<T>(result: &Result<T, vizier_schema::BusError>) -> Self {
+            match result {
+                Ok(_) => Self::Ok,
+                Err(vizier_schema::BusError::NoResponders) => Self::NoResponders,
+                Err(vizier_schema::BusError::Timeout) => Self::Timeout,
+                Err(_) => Self::Error,
+            }
+        }
+    }
+
+    /// The lease family of a lease name (`agent`, `reader`, `leader`), never the id in it, so
+    /// the metric's cardinality stays bounded.
+    pub fn lease_family(name: &str) -> &str {
+        let name = name.strip_prefix("lease.").unwrap_or(name);
+        name.split('.').next().unwrap_or(name)
+    }
+
+    #[cfg(feature = "telemetry")]
+    mod otel {
+        use std::sync::LazyLock;
+
+        use opentelemetry::KeyValue;
+        use opentelemetry::metrics::{Counter, Gauge, Histogram};
+
+        fn meter() -> opentelemetry::metrics::Meter {
+            opentelemetry::global::meter("vizier")
+        }
+
+        pub static BUS_REQUEST: LazyLock<Histogram<f64>> = LazyLock::new(|| {
+            meter()
+                .f64_histogram("vizier.bus.request.duration")
+                .with_unit("s")
+                .with_description("Time a bus request took to be answered")
+                .with_boundaries(vec![0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0])
+                .build()
+        });
+        pub static RENEWALS: LazyLock<Counter<u64>> = LazyLock::new(|| {
+            meter().u64_counter("vizier.lease.renewals").with_description("Lease renewals that succeeded").build()
+        });
+        pub static LOSSES: LazyLock<Counter<u64>> = LazyLock::new(|| {
+            meter().u64_counter("vizier.lease.losses").with_description("Leases lost while held").build()
+        });
+        pub static QUEUE_DEPTH: LazyLock<Gauge<u64>> = LazyLock::new(|| {
+            meter()
+                .u64_gauge("vizier.agent.queue_depth")
+                .with_description("Turns waiting for an agent held by this worker")
+                .build()
+        });
+        pub static LOAD: LazyLock<Gauge<u64>> = LazyLock::new(|| {
+            meter().u64_gauge("vizier.worker.load").with_description("A worker's running turns and held agents").build()
+        });
+        pub static PLACEMENTS: LazyLock<Counter<u64>> = LazyLock::new(|| {
+            meter()
+                .u64_counter("vizier.placement.decisions")
+                .with_description("Placements the control leader wrote")
+                .build()
+        });
+
+        pub fn kv(key: &'static str, value: impl Into<opentelemetry::Value>) -> KeyValue {
+            KeyValue::new(key, value)
+        }
+    }
+
+    /// One bus request: its subject family (the first token) and how it ended.
+    pub fn bus_request(family: &str, elapsed: std::time::Duration, outcome: Outcome) {
+        #[cfg(feature = "telemetry")]
+        otel::BUS_REQUEST.record(
+            elapsed.as_secs_f64(),
+            &[otel::kv("vizier.bus.subject", family.to_string()), otel::kv("vizier.bus.outcome", outcome.as_str())],
+        );
+        #[cfg(not(feature = "telemetry"))]
+        let _ = (family, elapsed, outcome);
+    }
+
+    pub fn lease_renewed(name: &str) {
+        #[cfg(feature = "telemetry")]
+        otel::RENEWALS.add(1, &[otel::kv("vizier.lease", lease_family(name).to_string())]);
+        #[cfg(not(feature = "telemetry"))]
+        let _ = name;
+    }
+
+    pub fn lease_lost(name: &str) {
+        #[cfg(feature = "telemetry")]
+        otel::LOSSES.add(1, &[otel::kv("vizier.lease", lease_family(name).to_string())]);
+        #[cfg(not(feature = "telemetry"))]
+        let _ = name;
+    }
+
+    /// A worker's load as its heartbeat reports it, and the turns queued behind its agents.
+    pub fn worker_load(node: &str, running_turns: u64, held_agents: u64, queued_turns: u64) {
+        #[cfg(feature = "telemetry")]
+        {
+            let node = otel::kv("vizier.node", node.to_string());
+            otel::LOAD.record(running_turns, &[node.clone(), otel::kv("vizier.load", "running_turns")]);
+            otel::LOAD.record(held_agents, &[node.clone(), otel::kv("vizier.load", "held_agents")]);
+            otel::QUEUE_DEPTH.record(queued_turns, &[node]);
+        }
+        #[cfg(not(feature = "telemetry"))]
+        let _ = (node, running_turns, held_agents, queued_turns);
+    }
+
+    /// A placement the leader wrote: `placed` or `unplaceable`.
+    pub fn placement(decision: &'static str) {
+        #[cfg(feature = "telemetry")]
+        otel::PLACEMENTS.add(1, &[otel::kv("vizier.placement", decision)]);
+        #[cfg(not(feature = "telemetry"))]
+        let _ = decision;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_lease_is_counted_by_its_family() {
+        assert_eq!(metrics::lease_family("lease.agent.a1"), "agent");
+        assert_eq!(metrics::lease_family("reader.discord-1"), "reader");
+        assert_eq!(metrics::lease_family("leader"), "leader");
+    }
+
+    #[test]
+    fn a_trace_survives_the_envelope_headers() {
+        let trace = RequestTrace {
+            traceparent: Some("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01".into()),
+            tracestate: Some("k=v".into()),
+            enqueued_at_ms: None,
+        };
+        let envelope = trace.stamp(vizier_schema::Envelope::new("k", Vec::new()).unwrap());
+        assert_eq!(RequestTrace::of(&envelope), trace);
+    }
 
     #[test]
     fn capture_stamps_the_queue_time_once() {

@@ -1,0 +1,167 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service AgentIntegrations {
+  rpc CreateAgentIntegration(CreateAgentIntegrationRequest) returns (CreateAgentIntegrationResponse);
+  rpc GetAgentIntegrationGrants(GetAgentIntegrationGrantsRequest) returns (GetAgentIntegrationGrantsResponse);
+  rpc ListAgentIntegrationEvents(ListAgentIntegrationEventsRequest) returns (ListAgentIntegrationEventsResponse);
+  rpc ListAgentIntegrations(ListAgentIntegrationsRequest) returns (ListAgentIntegrationsResponse);
+  rpc RemoveAgentIntegration(RemoveAgentIntegrationRequest) returns (RemoveAgentIntegrationResponse);
+  rpc SetAgentIntegrationAttachment(SetAgentIntegrationAttachmentRequest) returns (SetAgentIntegrationAttachmentResponse);
+  rpc SetAgentIntegrationGrants(SetAgentIntegrationGrantsRequest) returns (SetAgentIntegrationGrantsResponse);
+}
+
+message CreateAgentIntegrationRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional bool enabled = 2;
+  string kind = 3;
+  string name = 4;
+  google.protobuf.Struct settings = 5;
+}
+
+message CreateAgentIntegrationResponse {
+  // One of the agent's integrations as its page shows it.
+  CreateAgentIntegrationResponseData data = 1;
+}
+
+// One of the agent's integrations as its page shows it.
+message CreateAgentIntegrationResponseData {
+  Requester creator = 1;
+  // The agent's name, or the username.
+  optional string creator_name = 2;
+  bool enabled = 3;
+  IntegrationFamily.Enum family = 4;
+  string id = 5;
+  string kind = 6;
+  // Required settings that are missing; the integration contributes nothing until set.
+  repeated string missing = 7;
+  string name = 8;
+  google.protobuf.Struct settings = 9;
+  bool can_edit = 10;
+  LegacyLinked legacy_linked = 11;
+  IntegrationStatus status = 12;
+}
+
+message GetAgentIntegrationGrantsRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message GetAgentIntegrationGrantsResponse {
+  GetAgentIntegrationGrantsResponseData data = 1;
+}
+
+message GetAgentIntegrationGrantsResponseData {
+  // May switch these on or off.
+  bool can_manage = 1;
+  GrantStates grants = 2;
+}
+
+message ListAgentIntegrationEventsRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional string integration_id = 2;
+  // `at|id` from the previous page's `next`.
+  optional string before = 3;
+  optional uint64 limit = 4;
+}
+
+message ListAgentIntegrationEventsResponse {
+  ListAgentIntegrationEventsResponseData data = 1;
+}
+
+message ListAgentIntegrationEventsResponseData {
+  repeated EventItem items = 1;
+  optional string next = 2;
+}
+
+message ListAgentIntegrationsRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional IntegrationFamily.Enum family = 2;
+  // Free-text search, matched by the entity's own rule.
+  optional string q = 3;
+  // One filter key (e.g. `active`); `all` or absent means no filter.
+  optional string filter = 4;
+  // The entity's sort key; an unknown one uses the default.
+  optional string sort = 5;
+  optional SortOrder.Enum order = 6;
+  optional uint64 offset = 7;
+  // Present switches the response to a `Page`; clamped to 1..=100.
+  optional uint64 limit = 8;
+}
+
+message ListAgentIntegrationsResponse {
+  ListAgentIntegrationsResponseData data = 1;
+}
+
+message ListAgentIntegrationsResponseData {
+  // May add integrations to this agent.
+  bool can_manage = 1;
+  // With `limit`: matches per filter key (`all`, `down`) after `q`, ignoring `filter`.
+  map<string, uint64> counts = 2;
+  optional IntegrationFamily.Enum family = 3;
+  repeated IntegrationItem items = 4;
+  // With `limit`: matches after `q` and `filter`, before `offset`/`limit`.
+  optional uint64 total = 5;
+}
+
+message RemoveAgentIntegrationRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Integration id
+  string integration_id = 2;
+}
+
+message RemoveAgentIntegrationResponse {
+  RemoveAgentIntegrationResponseData data = 1;
+}
+
+message RemoveAgentIntegrationResponseData {
+  repeated string affected_agents = 1;
+  // `deleted`, or `unlinked` for a legacy integration still linked to other agents.
+  string outcome = 2;
+}
+
+message SetAgentIntegrationAttachmentRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Integration id
+  string integration_id = 2;
+  bool attached = 3;
+}
+
+message SetAgentIntegrationAttachmentResponse {
+  SetAgentIntegrationAttachmentResponseData data = 1;
+}
+
+message SetAgentIntegrationAttachmentResponseData {
+  repeated string affected_agents = 1;
+  // `deleted`, or `unlinked` for a legacy integration still linked to other agents.
+  string outcome = 2;
+}
+
+message SetAgentIntegrationGrantsRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional bool addon = 2;
+  optional bool channel = 3;
+  optional bool mcp = 4;
+}
+
+message SetAgentIntegrationGrantsResponse {
+  SetAgentIntegrationGrantsResponseData data = 1;
+}
+
+message SetAgentIntegrationGrantsResponseData {
+  // May switch these on or off.
+  bool can_manage = 1;
+  GrantStates grants = 2;
+}

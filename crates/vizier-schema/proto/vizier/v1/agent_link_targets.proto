@@ -1,0 +1,46 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service AgentLinkTargets {
+  rpc ListLinkTargets(ListLinkTargetsRequest) returns (ListLinkTargetsResponse);
+  rpc ResolveLinkTargets(ResolveLinkTargetsRequest) returns (ResolveLinkTargetsResponse);
+}
+
+message ListLinkTargetsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // With `q`: the search mode over this kind; absent, the bounded index.
+  optional string kind = 2;
+  optional string q = 3;
+  // Search page size, capped by the service.
+  optional uint64 limit = 4;
+}
+
+message ListLinkTargetsResponse {
+  ListLinkTargetsResponseData data = 1;
+}
+
+message ListLinkTargetsResponseData {
+  repeated string artifacts = 1;
+  repeated string functions = 2;
+  MemoryTargets memory = 3;
+  repeated SkillTarget skills = 4;
+  repeated TaskTarget tasks = 5;
+  // Which kinds were cut by a cap — absence there is not evidence of absence.
+  map<string, bool> truncated = 6;
+}
+
+message ResolveLinkTargetsRequest {
+  // Agent ID
+  string agent_id = 1;
+  repeated ResolveLink links = 2;
+}
+
+message ResolveLinkTargetsResponse {
+  map<string, bool> data = 1;
+}

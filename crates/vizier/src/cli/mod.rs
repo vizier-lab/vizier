@@ -3,6 +3,8 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod agent;
+mod bus;
+mod fleet;
 pub mod config_resolve;
 mod logo;
 mod onboard;
@@ -35,6 +37,8 @@ enum Commands {
     Agent(agent::AgentArgs),
     /// Move a workspace between storage backends
     Storage(storage::StorageArgs),
+    /// Helpers for running vizier as a cluster
+    Fleet(fleet::FleetArgs),
 }
 
 pub fn start() -> Result<()> {
@@ -47,6 +51,7 @@ pub fn start() -> Result<()> {
         Commands::Skill(args) => skill::skill(args.clone())?,
         Commands::Agent(args) => agent::agent(args.clone())?,
         Commands::Storage(args) => storage::storage(args.clone())?,
+        Commands::Fleet(args) => fleet::fleet(args.clone())?,
     }
 
     Ok(())

@@ -3,9 +3,11 @@ import { ApiError, loginRedirectFor } from '../api/transport/common'
 import {
     accountName,
     bareHandle,
+    builtChatPlatforms,
     clearStashedCode,
     codeFromHash,
     connectedSince,
+    joinNames,
     isCodeShaped,
     normalizeCode,
     refusalOf,
@@ -98,5 +100,20 @@ describe('naming an account', () => {
         expect(bareHandle('')).toBeUndefined()
         expect(accountName({ platform_username: '@rin_dev', platform_user_id: '1' })).toBe('@rin_dev')
         expect(accountName({ platform_username: null, platform_user_id: '55120' })).toBe('account 55120')
+    })
+})
+
+describe('platforms by build', () => {
+    it('lists the platforms the build has; one that did not say has them all', () => {
+        expect(builtChatPlatforms(null)).toEqual(['discord', 'telegram', 'whatsapp'])
+        expect(builtChatPlatforms(['channel/whatsapp', 'addon/docker'])).toEqual(['whatsapp'])
+        expect(builtChatPlatforms([])).toEqual([])
+    })
+
+    it('joins names as prose', () => {
+        expect(joinNames([])).toBe('')
+        expect(joinNames(['Telegram'])).toBe('Telegram')
+        expect(joinNames(['Discord', 'Telegram'], 'or')).toBe('Discord or Telegram')
+        expect(joinNames(['Discord', 'Telegram', 'WhatsApp'])).toBe('Discord, Telegram and WhatsApp')
     })
 })

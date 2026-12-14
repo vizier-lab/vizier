@@ -30,6 +30,7 @@ use crate::{
 
 pub mod connection;
 pub mod files;
+pub mod relay;
 
 /// The person's client tools as a per-turn source: offered
 /// only while `ToolContext.client` is set, answered by the declaring connection.
@@ -98,6 +99,7 @@ impl crate::agents::tools::turn_source::TurnToolSource for ClientSource {
 pub mod declare;
 
 pub use connection::{ClientAnswer, ClientConnection, ClientFile};
+pub use relay::{ClientLink, RemoteConnection};
 pub use declare::{ClientCategoryDeclaration, ClientToolDeclaration};
 
 /// The protocol version `client_tools_resolved` announces.
@@ -131,15 +133,34 @@ impl std::fmt::Debug for ClientBinding {
 /// The node name of a single-process server.
 pub const LOCAL_NODE: &str = "local";
 
-/// The open client sockets of this process, by connection id.
-#[derive(Clone, Default)]
+/// The open client sockets of this process, by connection id, and the node they belong to.
+#[derive(Clone)]
 pub struct ClientConnections {
     inner: Arc<std::sync::Mutex<std::collections::HashMap<String, Arc<ClientConnection>>>>,
+    /// Stamped on every binding, so a turn on another node knows where to reach the socket.
+    node: Arc<str>,
+}
+
+impl Default for ClientConnections {
+    fn default() -> Self {
+        Self::for_node(LOCAL_NODE)
+    }
 }
 
 impl ClientConnections {
+    /// The sockets of a single-process server.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The sockets of the node named `node`.
+    pub fn for_node(node: &str) -> Self {
+        Self { inner: Default::default(), node: Arc::from(node) }
+    }
+
+    /// The node these sockets belong to.
+    pub fn node(&self) -> &str {
+        &self.node
     }
 
     fn map(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Arc<ClientConnection>>> {
@@ -173,7 +194,7 @@ impl ClientConnections {
         categories: Vec<ClientCategoryDeclaration>,
     ) -> ClientBinding {
         ClientBinding {
-            node: LOCAL_NODE.to_string(),
+            node: self.node.to_string(),
             connection_id: self.register(connection),
             tools,
             categories,
@@ -208,7 +229,7 @@ struct ClientEntry {
 
 /// One turn's resolved client tools.
 pub struct ClientTools {
-    connection: Arc<ClientConnection>,
+    connection: ClientLink,
     entries: Vec<ClientEntry>,
     catalogue: Vec<CatalogueEntry>,
     categories: Vec<CategorySummary>,
@@ -233,7 +254,7 @@ impl ClientTools {
     /// already in the catalogue is taken first, and collisions get `_2`, `_3`, ….
     pub fn resolve(
         binding: &ClientBinding,
-        connection: Arc<ClientConnection>,
+        connection: impl Into<ClientLink>,
         catalogue: &[CatalogueEntry],
         reserved: &[String],
         session: VizierSession,
@@ -313,7 +334,7 @@ impl ClientTools {
         }
 
         Arc::new(Self {
-            connection,
+            connection: connection.into(),
             entries,
             catalogue,
             categories,
@@ -398,8 +419,8 @@ impl ClientTools {
     }
 
     /// Tell the declaring connection the final names, before the model runs.
-    pub fn announce(&self) {
-        self.connection.send(self.resolved_frame());
+    pub async fn announce(&self) {
+        self.connection.send(self.resolved_frame()).await;
     }
 
     /// Call `name` on the client and wait for its answer. A disconnect, a
@@ -493,34 +514,27 @@ impl ClientTools {
         };
 
         let mut files = vec![];
-        let outcome = match self.connection.register(&call_id) {
-            None => ClientCallOutcome::Disconnected,
-            Some(answer) => {
-                self.connection.send(call.wire(true));
-                self.transport.publish_session_event(SessionEvent {
-                    session: self.session.clone(),
-                    frame: SessionFrame::ClientToolCall {
-                        connection_id: self.connection.id.clone(),
-                        call,
-                    },
-                });
-
-                let limit = entry.declaration.timeout();
-                match tokio::time::timeout(limit, answer).await {
-                    Ok(Ok(ClientAnswer::Ok { result, files: named })) => {
-                        files = named;
-                        ClientCallOutcome::Ok { result }
-                    }
-                    Ok(Ok(ClientAnswer::Err(message))) => ClientCallOutcome::Error { message },
-                    Ok(Ok(ClientAnswer::Disconnected)) | Ok(Err(_)) => {
-                        ClientCallOutcome::Disconnected
-                    }
-                    Err(_) => {
-                        self.connection.cancel(&call_id);
-                        ClientCallOutcome::Timeout
-                    }
-                }
+        let display = SessionEvent {
+            session: self.session.clone(),
+            frame: SessionFrame::ClientToolCall {
+                connection_id: self.connection.id().to_string(),
+                call: call.clone(),
+            },
+        };
+        let limit = entry.declaration.timeout();
+        let ended = self
+            .connection
+            .call(&call_id, call.wire(true), limit, || self.transport.publish_session_event(display))
+            .await;
+        let outcome = match ended {
+            relay::CallEnd::Unreachable => ClientCallOutcome::Disconnected,
+            relay::CallEnd::Answered(ClientAnswer::Ok { result, files: named }) => {
+                files = named;
+                ClientCallOutcome::Ok { result }
             }
+            relay::CallEnd::Answered(ClientAnswer::Err(message)) => ClientCallOutcome::Error { message },
+            relay::CallEnd::Answered(ClientAnswer::Disconnected) => ClientCallOutcome::Disconnected,
+            relay::CallEnd::TimedOut => ClientCallOutcome::Timeout,
         };
         pending.done = true;
 
@@ -739,7 +753,7 @@ async fn finish(
 /// Ends a call abandoned before its outcome: the turn was aborted, or the script running it
 /// was cut off, dropping the future that awaited the answer.
 struct PendingCall {
-    connection: Arc<ClientConnection>,
+    connection: ClientLink,
     storage: Arc<VizierStorage>,
     transport: VizierTransport,
     session: VizierSession,

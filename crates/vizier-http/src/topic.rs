@@ -216,7 +216,25 @@ impl TopicConnection {
         topic_id: &str,
         out: flume::Sender<serde_json::Value>,
     ) -> Result<Self, ServiceError> {
-        let services = vizier_core::service::Services::new(state.deps.clone());
+        let limits = ClientLimits {
+            events: state.client_events.clone(),
+            state_saves: state.client_state_saves.clone(),
+        };
+        Self::open_on(&state.deps, limits, principal, agent_id, channel_id, topic_id, out).await
+    }
+
+    /// [`TopicConnection::open`] on the engine's dependencies, for a gateway without the HTTP
+    /// state; `limits` are that gateway's.
+    pub async fn open_on(
+        deps: &vizier_core::dependencies::VizierDependencies,
+        limits: ClientLimits,
+        principal: &Principal,
+        agent_id: &str,
+        channel_id: &str,
+        topic_id: &str,
+        out: flume::Sender<serde_json::Value>,
+    ) -> Result<Self, ServiceError> {
+        let services = vizier_core::service::Services::new(deps.clone());
         vizier_core::service::topics::authorize_topic(&services, principal, agent_id, channel_id)
             .await?;
 
@@ -225,10 +243,6 @@ impl TopicConnection {
             conversation_channel(principal, channel_id),
             Some(topic_id.to_string()),
         );
-        let limits = ClientLimits {
-            events: state.client_events.clone(),
-            state_saves: state.client_state_saves.clone(),
-        };
         // The client tool calls' frames, as JSON values: the engine has no socket types.
         let (client_tx, client_rx) = mpsc::channel::<serde_json::Value>(64);
         // This connection's end of the client tool calls made to it. Closed with the
@@ -236,19 +250,19 @@ impl TopicConnection {
         let connection = ClientConnection::new(client_tx);
 
         // Calls deferred while no client was here are this connection's to deliver first.
-        spawn_delivery(&state.storage, &state.transport, &session, &connection, None);
+        spawn_delivery(&deps.storage, &deps.transport, &session, &connection, None);
 
         // A dialog still open survives a reload or a second tab: the asks are replayed from
         // storage, so nothing about a live ask is held only in the process that asked.
         if let Ok(asks) = vizier_core::storage::question::SensitiveAskStorage::sensitive_asks(
-            &*state.storage,
+            &*deps.storage,
             &session,
             vizier_core::questions::model::AskState::Open,
         )
         .await
         {
             for ask in asks {
-                state
+                deps
                     .transport
                     .publish_session_event(vizier_core::transport::SessionEvent {
                         session: session.clone(),
@@ -260,9 +274,9 @@ impl TopicConnection {
         // Background job changes, reactions, and the frames of every turn on this session: the
         // ones a background report woke and the ones a person started from any connection,
         // this one included. A turn's frames are published only there, so nothing arrives twice.
-        let events = state.transport.subscribe_session_events();
+        let events = deps.transport.subscribe_session_events();
 
-        let app = match (session.1.app_id(), &state.deps.apps) {
+        let app = match (session.1.app_id(), &deps.apps) {
             (Some(app_id), Some(apps)) => Some(AppSocket {
                 apps: apps.clone(),
                 app_id: app_id.to_string(),
@@ -274,7 +288,7 @@ impl TopicConnection {
         // A check is sent to this socket only (the bus request reached it), never published.
         let verifier = {
             let out = out.clone();
-            vizier_core::ui_pages::verify::VerifyResponder::start(&state.transport, &session, move |frame| {
+            vizier_core::ui_pages::verify::VerifyResponder::start(&deps.transport, &session, move |frame| {
                 out.try_send(frame).is_ok()
             })
             .await
@@ -284,12 +298,12 @@ impl TopicConnection {
             session,
             principal: principal.clone(),
             services,
-            transport: state.transport.clone(),
-            storage: state.storage.clone(),
+            transport: deps.transport.clone(),
+            storage: deps.storage.clone(),
             limits,
             connection,
-            connections: state.deps.client_connections.clone(),
-            questions: state.deps.questions.clone(),
+            connections: deps.client_connections.clone(),
+            questions: deps.questions.clone(),
             client_rx: Some(client_rx),
             events: Some(events),
             out,

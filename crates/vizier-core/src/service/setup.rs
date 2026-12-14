@@ -6,6 +6,29 @@ use crate::{
     storage::user::{AVAILABLE_PERMISSIONS, Role, User, UserStorage},
 };
 
+/// What the sign-in page needs before anyone has signed in.
+#[derive(Debug, Clone, serde::Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct ServerStatus {
+    pub online: bool,
+    pub version: &'static str,
+    /// No one has been set up yet: show Onboarding.
+    pub setup_required: bool,
+}
+
+/// Whether the server is up and still needs its first user. Public.
+pub async fn status(services: &Services) -> Result<ServerStatus, ServiceError> {
+    // A storage that can't answer is not "set up": say so rather than sending someone to Onboarding.
+    match services.deps().storage.user_exists().await {
+        Ok(exists) => Ok(ServerStatus {
+            online: true,
+            version: env!("CARGO_PKG_VERSION"),
+            setup_required: !exists,
+        }),
+        Err(e) => Err(ServiceError::Internal(e.to_string())),
+    }
+}
+
 pub async fn needs_setup(services: &Services) -> Result<bool, ServiceError> {
     services
         .deps()

@@ -43,6 +43,8 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "list_detached_scripts",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detached-scripts",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -67,6 +69,8 @@ pub async fn list_detached_scripts(
 
 #[utoipa::path(
     get,
+    tag = "topics",
+    operation_id = "get_detached_script",
     path = "/agents/{agent_id}/channel/{channel_id}/topic/{topic_id}/detached-scripts/{script_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

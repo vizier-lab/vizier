@@ -59,7 +59,6 @@ pub struct KindField {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub required: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
-    #[cfg_attr(feature = "utoipa", schema(value_type = Option<Object>))]
     pub default: Option<Value>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<&'static str>,
@@ -165,6 +164,12 @@ pub trait IntegrationKind: Send + Sync {
     /// `false` keeps it in people's hands.
     fn agents_may_install(&self) -> bool {
         true
+    }
+
+    /// The engine Cargo flag this kind needs (`channel-discord`). A build without it refuses to
+    /// create or change an integration of this kind. Default: none.
+    fn required_flag(&self) -> Option<&'static str> {
+        None
     }
 
     /// What a person should know before adding this kind.

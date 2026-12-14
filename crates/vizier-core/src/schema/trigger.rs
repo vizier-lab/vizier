@@ -300,6 +300,7 @@ pub struct MonitorCheck {
 
 /// What a check produced: the script's last expression, or why it failed.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct CheckOutcome {
     pub value: Option<serde_json::Value>,
     pub error: Option<String>,

@@ -1,0 +1,155 @@
+# A whole vizier cluster on one machine, for trying it out: two HTTP gateways behind one port,
+# a gRPC gateway, two workers, a channels node, two control nodes, a three-server NATS cluster,
+# PostgreSQL and an S3 store (RustFS). See docs/src/fleet/guide.md.
+#
+# Usage:
+#   cp .env.example .env    # and fill it in
+#   docker compose up -d
+#   docker compose exec gateway-1 vizier agent ps
+#
+# The WebUI is on http://localhost:9999 (gateway-1) and http://localhost:9998 (gateway-2); the
+# gRPC API on localhost:50051.
+
+x-vizier: &vizier
+  # A release with cluster roles, or one built from this checkout: docker build -t vizier:dev ../..
+  image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
+  restart: unless-stopped
+  volumes:
+    # In the home folder: a node's workspace is `.vizier` beside its config, so that folder must
+    # be writable by the container user. `vizier agent ps` in a container finds the node there.
+    - ./vizier.yaml:/home/vizier/vizier.yaml:ro
+  environment: &vizier-env
+    VIZIER_CONFIG: /home/vizier/vizier.yaml
+    VIZIER_DATABASE_URL: postgres://vizier:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/vizier
+    VIZIER_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+    VIZIER_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    VIZIER_JWT_SECRET: ${VIZIER_JWT_SECRET:?set VIZIER_JWT_SECRET}
+    VIZIER_ENCRYPTION_KEY: ${VIZIER_ENCRYPTION_KEY:?set VIZIER_ENCRYPTION_KEY}
+    RUST_LOG: vizier=info
+  depends_on:
+    postgres: { condition: service_healthy }
+    s3-bucket: { condition: service_completed_successfully }
+    nats-1: { condition: service_healthy }
+    nats-2: { condition: service_healthy }
+    nats-3: { condition: service_healthy }
+
+x-nats: &nats
+  # The alpine variant: the healthcheck needs wget, which the plain image lacks.
+  image: nats:2.11-alpine
+  restart: unless-stopped
+  command: ["-c", "/etc/nats/nats.conf"]
+  volumes:
+    - ./nats.conf:/etc/nats/nats.conf:ro
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:8222/healthz?js-enabled-only=true"]
+    interval: 5s
+    retries: 12
+
+services:
+  # Control first: the first node creates the cluster record and brings the schema up.
+  control-1:
+    <<: *vizier
+    hostname: control-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: control }
+  control-2:
+    <<: *vizier
+    hostname: control-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: control }
+
+  worker-1:
+    <<: *vizier
+    hostname: worker-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: worker }
+  worker-2:
+    <<: *vizier
+    hostname: worker-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: worker }
+
+  channels-1:
+    <<: *vizier
+    hostname: channels-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: channels }
+
+  gateway-1:
+    <<: *vizier
+    hostname: gateway-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: gateway-http }
+    ports: ["9999:9999"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/health/ready"]
+      interval: 5s
+      retries: 24
+  gateway-2:
+    <<: *vizier
+    hostname: gateway-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: gateway-http }
+    ports: ["9998:9999"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/health/ready"]
+      interval: 5s
+      retries: 24
+
+  grpc-1:
+    <<: *vizier
+    hostname: grpc-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: gateway-grpc }
+    ports: ["50051:50051"]
+
+  nats-1:
+    <<: *nats
+    hostname: nats-1
+    environment: { NATS_NAME: nats-1 }
+  nats-2:
+    <<: *nats
+    hostname: nats-2
+    environment: { NATS_NAME: nats-2 }
+  nats-3:
+    <<: *nats
+    hostname: nats-3
+    environment: { NATS_NAME: nats-3 }
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vizier
+      POSTGRES_DB: vizier
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/vector.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vizier"]
+      interval: 5s
+      retries: 12
+
+  # Any S3-compatible store works; RustFS is used here because MinIO no longer publishes images.
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9000"]
+      interval: 5s
+      retries: 12
+
+  # Creates the bucket once, then exits.
+  s3-bucket:
+    image: amazon/aws-cli:latest
+    depends_on:
+      s3: { condition: service_healthy }
+    entrypoint: >
+      sh -c "aws --endpoint-url http://s3:9000 s3api head-bucket --bucket vizier 2>/dev/null ||
+             aws --endpoint-url http://s3:9000 s3 mb s3://vizier"
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+
+volumes:
+  postgres-data:
+  s3-data:

@@ -23,6 +23,10 @@ impl IntegrationKind for MetavizierKind {
         ID
     }
 
+    fn required_flag(&self) -> Option<&'static str> {
+        Some("addon-metavizier")
+    }
+
     fn family(&self) -> IntegrationFamily {
         IntegrationFamily::Addon
     }

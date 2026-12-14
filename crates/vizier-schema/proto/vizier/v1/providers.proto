@@ -1,0 +1,526 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Providers {
+  rpc AddProviderProfile(AddProviderProfileRequest) returns (AddProviderProfileResponse);
+  rpc DeleteProvider(DeleteProviderRequest) returns (DeleteProviderResponse);
+  rpc DeleteProviderProfile(DeleteProviderProfileRequest) returns (DeleteProviderProfileResponse);
+  rpc GetProvider(GetProviderRequest) returns (GetProviderResponse);
+  // One entry. Used as the body of both the add and the replace, so a person sends exactly what a
+  // response row holds and the ARN is always in clear (contracts §4, FR-022, FR-026).
+  rpc ListProviderProfiles(ListProviderProfilesRequest) returns (ListProviderProfilesResponse);
+  rpc ListProviderSsoAccounts(ListProviderSsoAccountsRequest) returns (ListProviderSsoAccountsResponse);
+  rpc ListProviderSsoRoles(ListProviderSsoRolesRequest) returns (ListProviderSsoRolesResponse);
+  rpc ListProviders(ListProvidersRequest) returns (ListProvidersResponse);
+  rpc SignInProviderSso(SignInProviderSsoRequest) returns (SignInProviderSsoResponse);
+  rpc SignOutProviderSso(SignOutProviderSsoRequest) returns (SignOutProviderSsoResponse);
+  rpc TestProvider(TestProviderRequest) returns (TestProviderResponse);
+  rpc UpdateProviderProfile(UpdateProviderProfileRequest) returns (UpdateProviderProfileResponse);
+  rpc UpsertProvider(UpsertProviderRpcRequest) returns (UpsertProviderResponse);
+}
+
+message AddProviderProfileRequest {
+  // Provider id; only `amazon-bedrock-sso` has entries
+  string id = 1;
+  // The ARN exactly as saved; sent to the runtime unchanged.
+  string arn = 2;
+  // Context window; unset is unknown, never "unsupported".
+  optional uint64 context = 3;
+  // Set once a person changed the row, so a future fetch never overwrites it (the
+  // `CustomModel.edited` convention).
+  optional bool edited = 4;
+  // Whether the profile takes images; unset is unknown.
+  optional bool image_input = 5;
+  LimitsEdited limits_edited = 6;
+  // The pricing pairing: one catalogue Bedrock model id, re-resolved on every read so a
+  // catalogue refresh reprices the entry and an id that has left the catalogue stays saved.
+  optional string model = 7;
+  // Shown instead of the profile id when set.
+  optional string name = 8;
+  // Output limit; unset is unknown.
+  optional uint64 output = 9;
+  Cost price = 10;
+  // Whether the profile takes tools; unset is unknown.
+  optional bool tool_call = 11;
+}
+
+message AddProviderProfileResponse {
+  repeated AddProviderProfileResponseData data = 1;
+}
+
+// One saved inference-profile entry as the settings row shows it (contracts §4): the ARN the
+// person pasted, the limits they set, the optional pricing pairing, and a name to show for it.
+message AddProviderProfileResponseData {
+  // The ARN exactly as saved.
+  string arn = 1;
+  // Unknown when unset — never "unsupported", never copied from the paired model (FR-028,
+  // FR-034a.6).
+  optional uint64 context = 2;
+  // The entry's name, or the profile id from its ARN when it has none.
+  string display_name = 3;
+  bool edited = 4;
+  optional bool image_input = 5;
+  LimitsEdited limits_edited = 6;
+  // The catalogue model id the entry is priced from, when the person paired one.
+  optional string model = 7;
+  optional string name = 8;
+  optional uint64 output = 9;
+  Cost price = 10;
+  EntryPricingView pricing = 11;
+  optional bool tool_call = 12;
+}
+
+message DeleteProviderProfileRequest {
+  // Provider id; only `amazon-bedrock-sso` has entries
+  string id = 1;
+  // The saved ARN, URL-encoded
+  string arn = 2;
+  bool confirm = 3;
+}
+
+message DeleteProviderProfileResponse {
+  repeated DeleteProviderProfileResponseData data = 1;
+}
+
+// One saved inference-profile entry as the settings row shows it (contracts §4): the ARN the
+// person pasted, the limits they set, the optional pricing pairing, and a name to show for it.
+message DeleteProviderProfileResponseData {
+  // The ARN exactly as saved.
+  string arn = 1;
+  // Unknown when unset — never "unsupported", never copied from the paired model (FR-028,
+  // FR-034a.6).
+  optional uint64 context = 2;
+  // The entry's name, or the profile id from its ARN when it has none.
+  string display_name = 3;
+  bool edited = 4;
+  optional bool image_input = 5;
+  LimitsEdited limits_edited = 6;
+  // The catalogue model id the entry is priced from, when the person paired one.
+  optional string model = 7;
+  optional string name = 8;
+  optional uint64 output = 9;
+  Cost price = 10;
+  EntryPricingView pricing = 11;
+  optional bool tool_call = 12;
+}
+
+message DeleteProviderRequest {
+  // Provider id (legacy names are accepted)
+  string id = 1;
+  // Delete even though agents use the provider.
+  bool confirm = 2;
+}
+
+message DeleteProviderResponse {
+  string data = 1;
+}
+
+message GetProviderRequest {
+  // Provider id (legacy names are accepted)
+  string id = 1;
+}
+
+message GetProviderResponse {
+  // A connected provider: saved credentials or a key in the environment, never the secrets.
+  GetProviderResponseData data = 1;
+}
+
+// A connected provider: saved credentials or a key in the environment, never the secrets.
+message GetProviderResponseData {
+  // AWS Bedrock: the access key id is an identifier, not a secret.
+  optional string access_key_id = 1;
+  optional string account_id = 2;
+  optional string base_url = 3;
+  optional string endpoint = 4;
+  repeated CredentialField.Enum fields = 5;
+  bool has_access_token = 6;
+  bool has_api_key = 7;
+  // Never the value itself.
+  bool has_secret_access_key = 8;
+  bool has_session_token = 9;
+  // A session row exists and decrypts with this workspace key.
+  bool has_sso_session = 10;
+  string id = 11;
+  ProviderKind.Enum kind = 12;
+  optional string logo = 13;
+  // The pre-015 name this provider's saved row was migrated from.
+  optional string migrated_from = 14;
+  uint64 model_count = 15;
+  string name = 16;
+  ProviderOrigin.Enum origin = 17;
+  // The saved inference-profile entries, as saved: no price is invented here.
+  repeated ProfileEntryResponse profiles = 18;
+  // Local and custom providers only; checked in the background.
+  optional bool reachable = 19;
+  // AWS region, safe to show.
+  optional string region = 20;
+  // The role chosen from the portal.
+  optional string role_name = 21;
+  // When the stored session's access token expires.
+  optional string session_expires_at = 22;
+  // What the connection last failed with, when that failure was about the session itself —
+  // a session revoked in AWS while its token still looked valid, for instance (FR-016,
+  // FR-018). Cleared by the next successful sign-in, which needs no Vizier restart.
+  optional string session_failure = 23;
+  // `saved`, `env:NAME`, or `null` for a local provider on its default address.
+  optional string source = 24;
+  // The non-secret handle the session is stored under.
+  optional string sso_profile = 25;
+  // The Identity Center's region — not the Bedrock region.
+  optional string sso_region = 26;
+  optional string sso_state = 27;
+  // The Identity Center start URL, shown in clear.
+  optional string start_url = 28;
+  UsedBy used_by = 29;
+  string variant = 30;
+}
+
+message ListProviderProfilesRequest {
+  // Provider id; only `amazon-bedrock-sso` has entries
+  string id = 1;
+}
+
+message ListProviderProfilesResponse {
+  repeated ListProviderProfilesResponseData data = 1;
+}
+
+// One saved inference-profile entry as the settings row shows it (contracts §4): the ARN the
+// person pasted, the limits they set, the optional pricing pairing, and a name to show for it.
+message ListProviderProfilesResponseData {
+  // The ARN exactly as saved.
+  string arn = 1;
+  // Unknown when unset — never "unsupported", never copied from the paired model (FR-028,
+  // FR-034a.6).
+  optional uint64 context = 2;
+  // The entry's name, or the profile id from its ARN when it has none.
+  string display_name = 3;
+  bool edited = 4;
+  optional bool image_input = 5;
+  LimitsEdited limits_edited = 6;
+  // The catalogue model id the entry is priced from, when the person paired one.
+  optional string model = 7;
+  optional string name = 8;
+  optional uint64 output = 9;
+  Cost price = 10;
+  EntryPricingView pricing = 11;
+  optional bool tool_call = 12;
+}
+
+message ListProviderSsoAccountsRequest {
+  // Provider id; only `amazon-bedrock-sso` has accounts
+  string id = 1;
+  optional string start_url = 2;
+  optional string sso_region = 3;
+  // The profile name the session is stored under.
+  optional string profile = 4;
+}
+
+message ListProviderSsoAccountsResponse {
+  // The account list, with the free-text fallback only when the portal listed nothing.
+  ListProviderSsoAccountsResponseData data = 1;
+}
+
+// The account list, with the free-text fallback only when the portal listed nothing.
+message ListProviderSsoAccountsResponseData {
+  repeated AccountView accounts = 1;
+  bool fallback = 2;
+}
+
+message ListProviderSsoRolesRequest {
+  // Provider id; only `amazon-bedrock-sso` has roles
+  string id = 1;
+  // AWS account id, 12 digits
+  string account_id = 2;
+  optional string start_url = 3;
+  optional string sso_region = 4;
+  // The profile name the session is stored under.
+  optional string profile = 5;
+}
+
+message ListProviderSsoRolesResponse {
+  // The role list, with the same fallback rule as [`AccountList`].
+  ListProviderSsoRolesResponseData data = 1;
+}
+
+// The role list, with the same fallback rule as [`AccountList`].
+message ListProviderSsoRolesResponseData {
+  bool fallback = 1;
+  repeated RoleView roles = 2;
+}
+
+message ListProvidersRequest {
+}
+
+message ListProvidersResponse {
+  repeated ListProvidersResponseData data = 1;
+}
+
+// A connected provider: saved credentials or a key in the environment, never the secrets.
+message ListProvidersResponseData {
+  // AWS Bedrock: the access key id is an identifier, not a secret.
+  optional string access_key_id = 1;
+  optional string account_id = 2;
+  optional string base_url = 3;
+  optional string endpoint = 4;
+  repeated CredentialField.Enum fields = 5;
+  bool has_access_token = 6;
+  bool has_api_key = 7;
+  // Never the value itself.
+  bool has_secret_access_key = 8;
+  bool has_session_token = 9;
+  // A session row exists and decrypts with this workspace key.
+  bool has_sso_session = 10;
+  string id = 11;
+  ProviderKind.Enum kind = 12;
+  optional string logo = 13;
+  // The pre-015 name this provider's saved row was migrated from.
+  optional string migrated_from = 14;
+  uint64 model_count = 15;
+  string name = 16;
+  ProviderOrigin.Enum origin = 17;
+  // The saved inference-profile entries, as saved: no price is invented here.
+  repeated ProfileEntryResponse profiles = 18;
+  // Local and custom providers only; checked in the background.
+  optional bool reachable = 19;
+  // AWS region, safe to show.
+  optional string region = 20;
+  // The role chosen from the portal.
+  optional string role_name = 21;
+  // When the stored session's access token expires.
+  optional string session_expires_at = 22;
+  // What the connection last failed with, when that failure was about the session itself —
+  // a session revoked in AWS while its token still looked valid, for instance (FR-016,
+  // FR-018). Cleared by the next successful sign-in, which needs no Vizier restart.
+  optional string session_failure = 23;
+  // `saved`, `env:NAME`, or `null` for a local provider on its default address.
+  optional string source = 24;
+  // The non-secret handle the session is stored under.
+  optional string sso_profile = 25;
+  // The Identity Center's region — not the Bedrock region.
+  optional string sso_region = 26;
+  optional string sso_state = 27;
+  // The Identity Center start URL, shown in clear.
+  optional string start_url = 28;
+  UsedBy used_by = 29;
+  string variant = 30;
+}
+
+message SignInProviderSsoRequest {
+  // Provider id; only `amazon-bedrock-sso` signs in
+  string id = 1;
+  // The profile name the session is stored under.
+  optional string profile = 2;
+  optional string sso_region = 3;
+  optional string start_url = 4;
+}
+
+message SignInProviderSsoResponse {
+  // One answer to `POST /{id}/sso/sign-in` (contracts §3): a fresh code to type, the pending state
+  // after a poll, or the completed sign-in. Untagged on the wire, exactly the three bodies the
+  // contract shows — and none of them carries the device code, a token or a secret half.
+  google.protobuf.Value data = 1;
+}
+
+message SignOutProviderSsoRequest {
+  // Provider id; only `amazon-bedrock-sso` signs out
+  string id = 1;
+  // The profile name the session is stored under.
+  optional string profile = 2;
+  optional string sso_region = 3;
+  optional string start_url = 4;
+}
+
+message SignOutProviderSsoResponse {
+  // After a sign-out the connection is configured and has no session; nothing else changed.
+  SignOutProviderSsoResponseData data = 1;
+}
+
+// After a sign-out the connection is configured and has no session; nothing else changed.
+message SignOutProviderSsoResponseData {
+  string state = 1;
+}
+
+message TestProviderRequest {
+  // Provider id
+  string id = 1;
+  // AWS Bedrock access key id.
+  optional string access_key_id = 2;
+  optional string access_token = 3;
+  optional string account_id = 4;
+  optional string api_key = 5;
+  optional string base_url = 6;
+  optional string endpoint = 7;
+  // The target of a **Test** on the SSO provider: the model id or inference-profile ARN to
+  // invoke (contract `media-and-test.md` §1). Upsert ignores it — it is not a credential, so it
+  // is deliberately absent from [`Self::sent`] and [`Self::into_credentials`], and saving
+  // neither stores nor clears anything for it.
+  optional string model = 8;
+  // Amazon Bedrock (SSO): the whole inference-profile list, one operation — omitted keeps the
+  // stored list, `[]` clears it.
+  repeated ProfileEntry profiles = 9;
+  // AWS region; for the SSO provider this is the **Bedrock** region.
+  optional string region = 10;
+  // Amazon Bedrock (SSO): the role chosen from the portal.
+  optional string role_name = 11;
+  // AWS Bedrock secret access key (write-only after saving).
+  optional string secret_access_key = 12;
+  // AWS Bedrock temporary-credential session token (write-only after saving).
+  optional string session_token = 13;
+  // Amazon Bedrock (SSO): the non-secret handle the session is stored under.
+  optional string sso_profile = 14;
+  // Amazon Bedrock (SSO): the region the Identity Center instance lives in; defaults from
+  // `region` when only that one is given.
+  optional string sso_region = 15;
+  // Amazon Bedrock (SSO): the Identity Center start URL.
+  optional string start_url = 16;
+}
+
+message TestProviderResponse {
+  // The answer to "Test connection".
+  TestProviderResponseData data = 1;
+}
+
+// The answer to "Test connection".
+message TestProviderResponseData {
+  // The marker of one billable inference call. Set only when the test really invoked a model —
+  // the SSO test spends exactly one call — and never by a listing or a
+  // failure, which spend nothing.
+  optional string billing = 1;
+  optional string error = 2;
+  // The target the test invoked, when the test is a real call: the SSO provider's test proves
+  // one model or inference profile, so it names it (contract `media-and-test.md` §1).
+  optional string model = 3;
+  optional uint64 model_count = 4;
+  bool ok = 5;
+  optional uint32 status = 6;
+}
+
+message UpdateProviderProfileRequest {
+  // Provider id; only `amazon-bedrock-sso` has entries
+  string id = 1;
+  // The saved ARN, URL-encoded; it is in the path so a person can verify which entry is being replaced
+  string arn = 2;
+  ProfileEntry body = 3;
+}
+
+message UpdateProviderProfileResponse {
+  repeated UpdateProviderProfileResponseData data = 1;
+}
+
+// One saved inference-profile entry as the settings row shows it (contracts §4): the ARN the
+// person pasted, the limits they set, the optional pricing pairing, and a name to show for it.
+message UpdateProviderProfileResponseData {
+  // The ARN exactly as saved.
+  string arn = 1;
+  // Unknown when unset — never "unsupported", never copied from the paired model (FR-028,
+  // FR-034a.6).
+  optional uint64 context = 2;
+  // The entry's name, or the profile id from its ARN when it has none.
+  string display_name = 3;
+  bool edited = 4;
+  optional bool image_input = 5;
+  LimitsEdited limits_edited = 6;
+  // The catalogue model id the entry is priced from, when the person paired one.
+  optional string model = 7;
+  optional string name = 8;
+  optional uint64 output = 9;
+  Cost price = 10;
+  EntryPricingView pricing = 11;
+  optional bool tool_call = 12;
+}
+
+message UpsertProviderResponse {
+  // A connected provider: saved credentials or a key in the environment, never the secrets.
+  UpsertProviderResponseData data = 1;
+}
+
+// A connected provider: saved credentials or a key in the environment, never the secrets.
+message UpsertProviderResponseData {
+  // AWS Bedrock: the access key id is an identifier, not a secret.
+  optional string access_key_id = 1;
+  optional string account_id = 2;
+  optional string base_url = 3;
+  optional string endpoint = 4;
+  repeated CredentialField.Enum fields = 5;
+  bool has_access_token = 6;
+  bool has_api_key = 7;
+  // Never the value itself.
+  bool has_secret_access_key = 8;
+  bool has_session_token = 9;
+  // A session row exists and decrypts with this workspace key.
+  bool has_sso_session = 10;
+  string id = 11;
+  ProviderKind.Enum kind = 12;
+  optional string logo = 13;
+  // The pre-015 name this provider's saved row was migrated from.
+  optional string migrated_from = 14;
+  uint64 model_count = 15;
+  string name = 16;
+  ProviderOrigin.Enum origin = 17;
+  // The saved inference-profile entries, as saved: no price is invented here.
+  repeated ProfileEntryResponse profiles = 18;
+  // Local and custom providers only; checked in the background.
+  optional bool reachable = 19;
+  // AWS region, safe to show.
+  optional string region = 20;
+  // The role chosen from the portal.
+  optional string role_name = 21;
+  // When the stored session's access token expires.
+  optional string session_expires_at = 22;
+  // What the connection last failed with, when that failure was about the session itself —
+  // a session revoked in AWS while its token still looked valid, for instance (FR-016,
+  // FR-018). Cleared by the next successful sign-in, which needs no Vizier restart.
+  optional string session_failure = 23;
+  // `saved`, `env:NAME`, or `null` for a local provider on its default address.
+  optional string source = 24;
+  // The non-secret handle the session is stored under.
+  optional string sso_profile = 25;
+  // The Identity Center's region — not the Bedrock region.
+  optional string sso_region = 26;
+  optional string sso_state = 27;
+  // The Identity Center start URL, shown in clear.
+  optional string start_url = 28;
+  UsedBy used_by = 29;
+  string variant = 30;
+}
+
+message UpsertProviderRpcRequest {
+  // Provider id (legacy names are accepted)
+  string id = 1;
+  // AWS Bedrock access key id.
+  optional string access_key_id = 2;
+  optional string access_token = 3;
+  optional string account_id = 4;
+  optional string api_key = 5;
+  optional string base_url = 6;
+  optional string endpoint = 7;
+  // The target of a **Test** on the SSO provider: the model id or inference-profile ARN to
+  // invoke (contract `media-and-test.md` §1). Upsert ignores it — it is not a credential, so it
+  // is deliberately absent from [`Self::sent`] and [`Self::into_credentials`], and saving
+  // neither stores nor clears anything for it.
+  optional string model = 8;
+  // Amazon Bedrock (SSO): the whole inference-profile list, one operation — omitted keeps the
+  // stored list, `[]` clears it.
+  repeated ProfileEntry profiles = 9;
+  // AWS region; for the SSO provider this is the **Bedrock** region.
+  optional string region = 10;
+  // Amazon Bedrock (SSO): the role chosen from the portal.
+  optional string role_name = 11;
+  // AWS Bedrock secret access key (write-only after saving).
+  optional string secret_access_key = 12;
+  // AWS Bedrock temporary-credential session token (write-only after saving).
+  optional string session_token = 13;
+  // Amazon Bedrock (SSO): the non-secret handle the session is stored under.
+  optional string sso_profile = 14;
+  // Amazon Bedrock (SSO): the region the Identity Center instance lives in; defaults from
+  // `region` when only that one is given.
+  optional string sso_region = 15;
+  // Amazon Bedrock (SSO): the Identity Center start URL.
+  optional string start_url = 16;
+}

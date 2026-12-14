@@ -5,7 +5,7 @@
 //! (never across an `.await`), so a publisher never waits on a subscriber (rule 3).
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -154,6 +154,12 @@ impl SharedState for InProcess {
         Ok(lock(&self.inner.state).write(key, value))
     }
 
+    async fn put_ttl(&self, key: &str, value: Vec<u8>, ttl: Duration) -> Result<Revision, BusError> {
+        let revision = lock(&self.inner.state).write(key, value);
+        spawn_state_expiry(Arc::downgrade(&self.inner), key.to_string(), revision, ttl);
+        Ok(revision)
+    }
+
     async fn cas(
         &self,
         key: &str,
@@ -181,6 +187,21 @@ impl SharedState for InProcess {
         lock(&self.inner.state).watchers.push((prefix.to_string(), tx));
         Ok(rx)
     }
+}
+
+/// Removes `key` once `ttl` has passed, unless it was written since. Every write gets a fresh
+/// revision, so "still at `revision`" means nothing touched the key: a later `put` or `cas`
+/// cancels this expiry and a later `put_ttl` replaces it with its own.
+fn spawn_state_expiry(inner: Weak<Inner>, key: String, revision: Revision, ttl: Duration) {
+    tokio::spawn(async move {
+        tokio::time::sleep(ttl).await;
+        let Some(inner) = inner.upgrade() else { return };
+        let mut state = lock(&inner.state);
+        if state.entries.get(&key).is_some_and(|v| v.revision == revision) {
+            state.entries.remove(&key);
+            state.emit(&key, StateEvent::Delete { key: key.clone() });
+        }
+    });
 }
 
 impl InProcess {

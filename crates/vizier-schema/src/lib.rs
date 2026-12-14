@@ -20,6 +20,7 @@ mod leases;
 mod messaging;
 mod state;
 mod subject;
+mod version;
 mod watch;
 
 pub use bus::Bus;
@@ -32,6 +33,7 @@ pub use messaging::{Delivery, Messaging, SUBSCRIPTION_DEPTH, Subscription, Subsc
 pub use state::{Revision, SharedState, StateEvent, StateWatch, Versioned};
 pub use subject::{
     AGENTS_CMD, DREAM_CMD, FILES_CMD, INBOX_EVENTS, INTEGRATION_CHANGED, MAX_SUBJECT_LEN,
-    PROCESS_CMD, Subject, SubjectPattern,
+    PROCESS_CMD, SKILL_CHANGED, Subject, SubjectPattern,
 };
+pub use version::FLEET_PROTOCOL;
 pub use watch::{Watch, WatchSender};

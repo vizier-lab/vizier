@@ -2,6 +2,7 @@
 //! or replace, delete, and the change log. Every operation is a person managing the agent's
 //! store ([`crate::secrets::access`]); no result carries a value — only the server-computed mask.
 
+use super::page::{Listing, SortKey, SortOrder};
 use std::collections::HashMap;
 
 use chrono::{DateTime, Local};
@@ -223,6 +224,44 @@ pub async fn delete(
         name: name.to_string(),
         deleted: true,
     })
+}
+
+
+/// The secrets table's search and sort. Names and the person or agent who last changed them are
+/// searchable; there is no filter beyond `all`.
+pub struct SecretListing;
+
+impl Listing<SecretItem> for SecretListing {
+    fn matches(&self, item: &SecretItem, q: &str) -> bool {
+        item.name.to_lowercase().contains(q) || item.updated_by_name.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, _: &[SecretItem]) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn in_filter(&self, _: &str, _: &SecretItem) -> bool {
+        false
+    }
+
+    fn sort_key(&self, item: &SecretItem, sort: &str) -> SortKey {
+        match sort {
+            "updated" => SortKey::Num(item.updated_at.timestamp_millis()),
+            _ => SortKey::text(&item.name),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["name", "updated"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "updated" {
+            SortOrder::Desc
+        } else {
+            SortOrder::Asc
+        }
+    }
 }
 
 #[cfg(test)]

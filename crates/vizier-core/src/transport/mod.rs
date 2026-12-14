@@ -4,6 +4,7 @@ mod reply;
 pub mod wire;
 
 use crate::time::Timestamp;
+use tracing::Instrument;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -33,6 +34,8 @@ const INTEGRATION_EVENTS_CAPACITY: usize = 64;
 /// connection that still falls behind is told to resynchronise.
 const INBOX_EVENTS_CAPACITY: usize = 256;
 const APP_EVENTS_CAPACITY: usize = 256;
+/// Skill changes are rare; a subscriber that still falls behind mirrors everything again.
+const SKILL_EVENTS_CAPACITY: usize = 64;
 /// How long a file upload or read may take.
 const FILE_COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 * 60);
 /// How long the command socket waits for the process to answer.
@@ -43,6 +46,17 @@ const MEMORY_OP_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5 
 const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 /// How long a health check waits for the agent manager.
 const HEALTH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+impl SessionFrame {
+    /// Whether this frame is a token delta: one small piece of a turn's streamed text, which
+    /// other nodes receive in batches.
+    pub fn is_delta(&self) -> bool {
+        matches!(
+            self,
+            SessionFrame::Response(VizierResponse { content: crate::schema::VizierResponseContent::Thinking(_), .. })
+        )
+    }
+}
 
 /// Something pushed to whoever is watching a session, outside of a turn they started
 /// themselves: a background job changing state, or the frames of a turn a background report
@@ -234,9 +248,20 @@ pub struct VizierTransport {
 
     app_events: tokio::sync::broadcast::Sender<crate::apps::events::AppEvent>,
 
+    skill_events: tokio::sync::broadcast::Sender<crate::skill::source::SkillChanged>,
+
     /// Where durable requests are journaled. `None` for
     /// a transport nothing restarts around, such as the tests'.
     journal: Option<JournalHandle>,
+
+    /// Whether other nodes may be on the bus. On a bus of its own this node holds every agent
+    /// there is, so a request to one it has not registered fails at once; on a shared bus the
+    /// agent may be held elsewhere.
+    shared_bus: bool,
+
+    /// This node's command subject: `process.{node}.cmd` once the node is known, so the command
+    /// socket of one node never reaches another on a shared bus.
+    process_subject: Subject,
 }
 
 impl VizierTransport {
@@ -244,6 +269,18 @@ impl VizierTransport {
     /// A transport that journals durable requests in `storage`.
     pub fn durable(storage: crate::storage::VizierStorage) -> Self {
         Self { journal: Some(JournalHandle(storage)), ..Self::new() }
+    }
+
+    /// [`Self::durable`] on a bus the host built (a network bus in a cluster) instead of a fresh
+    /// in-process one.
+    pub fn with_bus(bus: Bus, storage: crate::storage::VizierStorage) -> Self {
+        Self { bus, shared_bus: true, ..Self::durable(storage) }
+    }
+
+    /// A journal-less transport on `bus`, so tests can stand up several nodes of one cluster.
+    #[cfg(test)]
+    pub(crate) fn on_bus(bus: Bus) -> Self {
+        Self { bus, ..Self::new() }
     }
 
     #[doc(hidden)]
@@ -259,9 +296,19 @@ impl VizierTransport {
             integration_events: tokio::sync::broadcast::channel(INTEGRATION_EVENTS_CAPACITY).0,
             inbox_events: tokio::sync::broadcast::channel(INBOX_EVENTS_CAPACITY).0,
             app_events: tokio::sync::broadcast::channel(APP_EVENTS_CAPACITY).0,
+            skill_events: tokio::sync::broadcast::channel(SKILL_EVENTS_CAPACITY).0,
             pump: Arc::new(std::sync::OnceLock::new()),
             journal: None,
+            shared_bus: false,
+            process_subject: Subject::process_cmd(),
         }
+    }
+
+    #[doc(hidden)]
+    /// Answer and send this process's commands on `node`'s own subject.
+    pub fn for_node(mut self, node: &str) -> Self {
+        self.process_subject = Subject::process_cmd_of(node);
+        self
     }
 
     /// The pump's outbox, starting the pump on first use. `None` outside a runtime.
@@ -277,6 +324,7 @@ impl VizierTransport {
                 self.integration_events.clone(),
                 self.inbox_events.clone(),
                 self.app_events.clone(),
+                self.skill_events.clone(),
             )
         }))
     }
@@ -371,6 +419,30 @@ impl VizierTransport {
     }
 
     #[doc(hidden)]
+    /// Announce that an installed skill was written or removed in the blob store, so every node
+    /// mirrors it again. Fire-and-forget like [`Self::publish_integration_change`]: a node that
+    /// misses one still catches up on its next full mirror.
+    pub fn publish_skill_change(&self, ev: crate::skill::source::SkillChanged) {
+        match self.pump() {
+            Some(outbox) => {
+                let _ = outbox.send(events::Outgoing::Skill(ev));
+            }
+            None => {
+                let _ = self.skill_events.send(ev);
+            }
+        }
+    }
+
+    #[doc(hidden)]
+    /// Receive every skill change, from this node or another.
+    pub fn subscribe_skill_changes(
+        &self,
+    ) -> tokio::sync::broadcast::Receiver<crate::skill::source::SkillChanged> {
+        let _ = self.pump();
+        self.skill_events.subscribe()
+    }
+
+    #[doc(hidden)]
     pub async fn is_agent_registered(&self, agent_id: &AgentId) -> bool {
         self.inboxes.read().await.contains_key(agent_id)
     }
@@ -437,9 +509,7 @@ impl VizierTransport {
     ) -> Result<crate::schema::MemoryOpResponse> {
         let envelope = Envelope::json(wire::KIND_MEMORY_OP, &op)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::agent_memop(agent_id), envelope, MEMORY_OP_TIMEOUT)
+            .ask(&Subject::agent_memop(agent_id), envelope, MEMORY_OP_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => {
@@ -489,7 +559,7 @@ impl VizierTransport {
     /// Sends an envelope as it is, without journaling it again: a request recovered at
     /// startup, or handed on to the next instance of an agent.
     pub async fn resend(&self, envelope: VizierRequestEnvelope) -> Result<()> {
-        if !self.inboxes.read().await.contains_key(&envelope.session.0) {
+        if !self.shared_bus && !self.inboxes.read().await.contains_key(&envelope.session.0) {
             return Err(anyhow::anyhow!("agent '{}' not registered", envelope.session.0));
         }
         let subject = Subject::agent_req(&envelope.session.0);
@@ -568,14 +638,27 @@ impl VizierTransport {
         Ok(tx)
     }
 
+    /// A bus request carrying the current trace, timed for `vizier.bus.request.duration`.
+    async fn ask(
+        &self,
+        subject: &Subject,
+        envelope: Envelope,
+        timeout: std::time::Duration,
+    ) -> std::result::Result<Envelope, vizier_schema::BusError> {
+        let envelope = crate::telemetry::RequestTrace::current().stamp(envelope);
+        let started = std::time::Instant::now();
+        let reply = self.bus.messaging.request(subject, envelope, timeout).await;
+        let family = subject.as_str().split('.').next().unwrap_or_default();
+        crate::telemetry::metrics::bus_request(family, started.elapsed(), crate::telemetry::metrics::Outcome::of(&reply));
+        reply
+    }
+
     #[doc(hidden)]
     /// Ask this process a command (the command socket's) and wait for its answer.
     pub async fn send_command(&self, req: CommandRequest) -> Result<CommandResponse> {
         let envelope = Envelope::json(wire::KIND_COMMAND_REQUEST, &req)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::process_cmd(), envelope, PROCESS_COMMAND_TIMEOUT)
+            .ask(&self.process_subject, envelope, PROCESS_COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the command handler is not running"),
@@ -590,9 +673,7 @@ impl VizierTransport {
         let (request, awaiting) = wire::split_agent_command(cmd);
         let envelope = Envelope::json(wire::KIND_AGENT_COMMAND, &request)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::agents_cmd(), envelope, COMMAND_TIMEOUT)
+            .ask(&Subject::agents_cmd(), envelope, COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the agent manager is not running"),
@@ -622,9 +703,7 @@ impl VizierTransport {
         let (request, awaiting) = wire::split_agent_command(cmd);
         let envelope = Envelope::json(wire::KIND_AGENT_SCOPED_COMMAND, &request)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::agent_cmd(agent_id), envelope, timeout)
+            .ask(&Subject::agent_cmd(agent_id), envelope, timeout)
             .await?;
         match reply.decode::<wire::AgentCommandReply>()? {
             wire::AgentCommandReply::Dropped => awaiting.abandon(),
@@ -731,9 +810,7 @@ impl VizierTransport {
     async fn file_request(&self, request: wire::FileRequest) -> Result<wire::FileReply> {
         let envelope = Envelope::json(wire::KIND_FILE_COMMAND, &request)?;
         let reply = self
-            .bus
-            .messaging
-            .request(&Subject::files_cmd(), envelope, FILE_COMMAND_TIMEOUT)
+            .ask(&Subject::files_cmd(), envelope, FILE_COMMAND_TIMEOUT)
             .await
             .map_err(|e| match e {
                 vizier_schema::BusError::NoResponders => anyhow::anyhow!("the file manager is not running"),
@@ -778,7 +855,7 @@ impl VizierTransport {
         let mut commands = self
             .bus
             .messaging
-            .subscribe(SubjectPattern::from(&Subject::process_cmd()))
+            .subscribe(SubjectPattern::from(&self.process_subject))
             .await?;
         while let Some((_, envelope)) = commands.recv().await {
             let req = match envelope.decode::<CommandRequest>() {
@@ -980,14 +1057,21 @@ impl AgentCommands {
             let (command, answer) = wire::open_agent_command(request);
             let messaging = self.messaging.clone();
             let kind = self.reply_kind;
-            tokio::spawn(async move {
-                let reply = answer.into_reply().await.unwrap_or(wire::AgentCommandReply::Dropped);
-                if let Ok(out) = Envelope::json(kind, &reply)
-                    && let Err(e) = vizier_schema::reply(messaging.as_ref(), &envelope, out).await
-                {
-                    tracing::warn!("could not answer an agent command: {e}");
+            // The handling joins the sender's trace, so a command sent on one node and handled
+            // on another reads as one trace.
+            let span = tracing::info_span!("vizier.agent.command", vizier.bus.kind = kind);
+            crate::telemetry::RequestTrace::of(&envelope).adopt(&span);
+            tokio::spawn(
+                async move {
+                    let reply = answer.into_reply().await.unwrap_or(wire::AgentCommandReply::Dropped);
+                    if let Ok(out) = Envelope::json(kind, &reply)
+                        && let Err(e) = vizier_schema::reply(messaging.as_ref(), &envelope, out).await
+                    {
+                        tracing::warn!("could not answer an agent command: {e}");
+                    }
                 }
-            });
+                .instrument(span),
+            );
             return Some(command);
         }
     }

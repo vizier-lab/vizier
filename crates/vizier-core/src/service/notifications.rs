@@ -136,12 +136,16 @@ pub async fn count(services: &Services, user: &Principal) -> Result<Notification
 }
 
 /// Marks one notification read or unread for this person; another agent's row is `NotFound`.
+/// `read` is required: without it the request is refused before anything is looked up.
 pub async fn set_read(
     services: &Services,
     user: &Principal,
     id: i64,
-    read: bool,
+    read: Option<bool>,
 ) -> Result<NotificationCounts, ServiceError> {
+    let Some(read) = read else {
+        return Err(ServiceError::invalid("a `read` boolean is required"));
+    };
     let agents = visible(services, user).await;
     let storage = &services.deps().storage;
     match storage
@@ -175,12 +179,16 @@ pub async fn chat_unread(services: &Services, user: &Principal) -> Result<Vec<Ch
         .map_err(internal)
 }
 
-/// Marks one conversation's replies read for this person. Opening a chat does this.
+/// Marks one conversation's replies read for this person. Opening a chat does this. A missing
+/// or empty `href` is refused before anything is looked up.
 pub async fn mark_chat_read(
     services: &Services,
     user: &Principal,
-    href: &str,
+    href: Option<&str>,
 ) -> Result<NotificationCounts, ServiceError> {
+    let Some(href) = href.filter(|h| !h.is_empty()) else {
+        return Err(ServiceError::invalid("an `href` is required"));
+    };
     let agents = visible(services, user).await;
     let storage = &services.deps().storage;
     let marked = storage

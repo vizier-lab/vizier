@@ -13,7 +13,7 @@ use crate::{
 };
 use vizier_core::service::skills as service;
 
-use super::super::skill_support::{SkillListing, refuse, saved};
+use super::super::skill_support::{refuse, saved};
 use crate::models::page::{self, ListQuery};
 
 #[derive(Debug, Deserialize, Default)]
@@ -41,7 +41,7 @@ async fn list_agent_skills(
 ) -> Response<serde_json::Value> {
     let include_global = scope.scope.as_deref() == Some("all");
     match service::list_agent(&svc(&state), &user, &agent_id, include_global).await {
-        Ok(responses) => page::respond(responses, &SkillListing, &query),
+        Ok(responses) => page::respond(responses, &vizier_core::service::skills::SkillListing, &query),
         Err(e) => refuse(e),
     }
 }

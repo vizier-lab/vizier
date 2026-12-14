@@ -58,7 +58,7 @@ impl HTTPState {
 }
 
 /// 10 creates per person per hour.
-pub(crate) fn share_creates_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
+pub fn share_creates_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
     Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
         vizier_core::service::shares::CREATES_PER_HOUR,
         std::time::Duration::from_secs(60 * 60),
@@ -67,7 +67,7 @@ pub(crate) fn share_creates_limiter() -> Arc<vizier_core::utils::rate_limit::Rat
 
 /// 60 refused reads per address per minute. The table is capped so that many addresses cannot
 /// grow it without bound.
-pub(crate) fn share_misses_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
+pub fn share_misses_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
     Arc::new(
         vizier_core::utils::rate_limit::RateLimiter::new(
             vizier_core::service::shares::MISSES_PER_MINUTE,
@@ -79,7 +79,7 @@ pub(crate) fn share_misses_limiter() -> Arc<vizier_core::utils::rate_limit::Rate
 
 /// 10 connect-code attempts per key per 10 minutes, which makes guessing a live code hopeless.
 /// The table is capped so that many addresses cannot grow it without bound.
-pub(crate) fn connect_attempts_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
+pub fn connect_attempts_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
     Arc::new(
         vizier_core::utils::rate_limit::RateLimiter::new(
             10,
@@ -90,7 +90,7 @@ pub(crate) fn connect_attempts_limiter() -> Arc<vizier_core::utils::rate_limit::
 }
 
 /// 30 people searches per person per minute.
-pub(crate) fn share_searches_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
+pub fn share_searches_limiter() -> Arc<vizier_core::utils::rate_limit::RateLimiter> {
     Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
         vizier_core::service::shares::SEARCHES_PER_MINUTE,
         std::time::Duration::from_secs(60),

@@ -97,6 +97,8 @@ fn ok<T: serde::Serialize + Clone>(value: T) -> Answer<T> {
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "list_apps",
     path = "/apps",
     responses((status = 200, description = "The caller's apps, oldest first", body = APIResponse<Vec<AppSummary>>))
 )]
@@ -109,6 +111,8 @@ pub async fn list_apps(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "create_app",
     path = "/apps",
     request_body = CreateAppRequest,
     responses((status = 201, description = "A new draft app", body = APIResponse<AppDetail>))
@@ -124,6 +128,8 @@ pub async fn create_app(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "create_app_from_page",
     path = "/apps/from-page",
     request_body = AppFromPageRequest,
     responses(
@@ -142,6 +148,8 @@ pub async fn create_app_from_page(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "get_app",
     path = "/apps/{app_id}",
     params(("app_id" = String, Path, description = "App ID, e.g. ap_3f9K…")),
     responses(
@@ -159,6 +167,8 @@ pub async fn get_app(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "get_removed_app",
     path = "/apps/{app_id}/removed",
     params(("app_id" = String, Path, description = "App ID")),
     responses(
@@ -176,6 +186,8 @@ pub async fn get_removed_app(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "list_app_drivers",
     path = "/apps/{app_id}/drivers",
     params(("app_id" = String, Path, description = "App ID")),
     responses((status = 200, description = "Every agent the caller may make the driver, each with what it lacks", body = APIResponse<Vec<DriverOption>>))
@@ -190,6 +202,8 @@ pub async fn list_app_drivers(
 
 #[utoipa::path(
     put,
+    tag = "apps",
+    operation_id = "set_app_driver",
     path = "/apps/{app_id}/driver",
     params(("app_id" = String, Path, description = "App ID")),
     request_body = SetAppDriverRequest,
@@ -209,6 +223,8 @@ pub async fn set_app_driver(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "call_app_function",
     path = "/apps/{app_id}/functions/{name}/call",
     params(
         ("app_id" = String, Path, description = "App ID"),
@@ -228,6 +244,8 @@ pub async fn call_app_function(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "list_app_schedules",
     path = "/apps/{app_id}/schedules",
     params(("app_id" = String, Path, description = "App ID")),
     responses((status = 200, description = "The app's schedules with their last runs", body = APIResponse<Vec<AppScheduleSummary>>))
@@ -242,6 +260,8 @@ pub async fn list_app_schedules(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "send_app_chat",
     path = "/apps/{app_id}/chat",
     params(("app_id" = String, Path, description = "App ID")),
     request_body = AppChatRequest,
@@ -271,6 +291,8 @@ pub struct TopicQuery {
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "list_app_files",
     path = "/apps/{app_id}/files",
     params(("app_id" = String, Path, description = "App ID"), ("topic" = Option<String>, Query, description = "Conversation")),
     responses((status = 200, description = "The app's files, then the conversation's uploads", body = APIResponse<Vec<AppFileEntry>>))
@@ -286,6 +308,8 @@ pub async fn list_app_files(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "add_app_file",
     path = "/apps/{app_id}/files",
     params(("app_id" = String, Path, description = "App ID")),
     request_body = AppFileUpload,
@@ -305,6 +329,8 @@ pub async fn add_app_file(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "get_app_file",
     path = "/apps/{app_id}/files/{file_id}",
     params(("app_id" = String, Path, description = "App ID"), ("file_id" = String, Path, description = "App file ID")),
     responses((status = 200, description = "The file with its bytes in base64", body = APIResponse<AppFileContent>))
@@ -319,6 +345,8 @@ pub async fn get_app_file(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "keep_app_file",
     path = "/apps/{app_id}/files/{file_id}/keep",
     params(("app_id" = String, Path, description = "App ID"), ("file_id" = String, Path, description = "Upload ID"), ("topic" = Option<String>, Query, description = "Conversation")),
     responses((status = 200, description = "The app's copy of the upload", body = APIResponse<AppFileEntry>))
@@ -334,6 +362,8 @@ pub async fn keep_app_file(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "share_app_file",
     path = "/apps/{app_id}/files/{file_id}/share",
     params(("app_id" = String, Path, description = "App ID"), ("file_id" = String, Path, description = "App file ID"), ("topic" = Option<String>, Query, description = "Conversation")),
     responses((status = 200, description = "The conversation's copy of the file", body = APIResponse<AppFileEntry>))
@@ -349,6 +379,8 @@ pub async fn share_app_file(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "list_app_tables",
     path = "/apps/{app_id}/db/tables",
     params(("app_id" = String, Path, description = "App ID")),
     responses((status = 200, description = "The app's tables with their row counts", body = APIResponse<Vec<AppTableInfo>>))
@@ -363,6 +395,8 @@ pub async fn list_app_tables(
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "download_app_database",
     path = "/apps/{app_id}/db/download",
     params(("app_id" = String, Path, description = "App ID")),
     responses((status = 200, description = "A consistent copy of the database", content_type = "application/vnd.sqlite3"))
@@ -387,6 +421,8 @@ pub async fn download_app_database(
 
 #[utoipa::path(
     patch,
+    tag = "apps",
+    operation_id = "update_app",
     path = "/apps/{app_id}",
     params(("app_id" = String, Path, description = "App ID")),
     request_body = UpdateAppRequest,
@@ -406,6 +442,8 @@ pub async fn update_app(
 
 #[utoipa::path(
     delete,
+    tag = "apps",
+    operation_id = "delete_app",
     path = "/apps/{app_id}",
     params(("app_id" = String, Path, description = "App ID")),
     responses((status = 200, description = "Removed", body = APIResponse<String>))
@@ -427,6 +465,8 @@ pub struct VersionsQuery {
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "list_app_versions",
     path = "/apps/{app_id}/versions",
     params(
         ("app_id" = String, Path, description = "App ID"),
@@ -451,6 +491,8 @@ pub struct SetAppVersionRequest {
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "set_app_version",
     path = "/apps/{app_id}/current",
     params(("app_id" = String, Path, description = "App ID")),
     request_body = SetAppVersionRequest,
@@ -472,6 +514,8 @@ pub struct TicketQuery {
 
 #[utoipa::path(
     get,
+    tag = "apps",
+    operation_id = "get_app_frame_ticket",
     path = "/apps/{app_id}/frame-ticket",
     params(
         ("app_id" = String, Path, description = "App ID"),
@@ -490,6 +534,8 @@ pub async fn app_frame_ticket(
 
 #[utoipa::path(
     post,
+    tag = "apps",
+    operation_id = "query_app_database",
     path = "/apps/{app_id}/db/query",
     params(("app_id" = String, Path, description = "App ID")),
     request_body = AppQueryRequest,

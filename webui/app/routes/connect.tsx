@@ -4,8 +4,9 @@ import { Button, ConnectConfirm, Wordmark, connectConfirmTitle } from '@vizier/d
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { transport } from '../api/transport'
-import { clearStashedCode, codeFromHash, platformName, stashCode, stashedCode } from '../lib/connect'
+import { builtChatPlatforms, clearStashedCode, codeFromHash, joinNames, platformName, stashCode, stashedCode } from '../lib/connect'
 import { useConnect } from '../screens/settings/useConnect'
+import { useCapabilities } from '../stores/capabilities'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
 
@@ -22,6 +23,7 @@ export default function Connect() {
     const location = useLocation()
     const navigate = useNavigate()
     const { token, user, load, signOut } = useSession()
+    const built = builtChatPlatforms(useCapabilities((s) => s.features)).map(platformName)
     // The desktop app signs its owner in itself: there is no token and no signing out.
     const desktop = transport.authMode === 'desktop'
     const signedIn = desktop || !!token
@@ -71,7 +73,8 @@ export default function Connect() {
                     <>
                         <h1 className="text-center type-heading">No code to confirm</h1>
                         <p className="type-ui-para text-muted">
-                            Send /connect to an agent on Discord, Telegram or WhatsApp, then open its link or type the code on your Profile.
+                            Send /connect to an agent on {built.length > 0 ? joinNames(built, 'or') : 'a chat platform'}, then open its link or type the code on
+                            your Profile.
                         </p>
                         <div>
                             <Button onClick={leave}>Go to Profile</Button>

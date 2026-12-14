@@ -5,40 +5,63 @@
 //! imports another role's code and never assumes another role is running, so each one is
 //! testable alone with an in-process bus and a scripted peer.
 //!
-//! **This crate is a skeleton today** (#161). [`pending`] names the sub-issue that wires each
-//! role in, and it is what `vizier run --role <role>` refuses with: only `all`, one process
-//! doing everything, works until those land. The bus traits live in `vizier-schema` (#162),
-//! and are the first parameter of every constructor below. [`testing`] builds a role alone.
+//! A [`Node`] runs one engine with any set of roles. [`pending`] names the sub-issue of a role
+//! not wired in yet, which `vizier run --role <role>` refuses with; today there is none. The
+//! bus traits live in `vizier-schema` (#162), and are the first parameter of every constructor
+//! below. [`testing`] builds a role alone.
 
 use vizier_core::server_role::ServerRole;
 
 mod channels;
+mod cluster;
 mod control;
 mod gateway_grpc;
 mod gateway_http;
+mod node;
+pub mod view;
+mod options;
+mod validate;
 mod worker;
+
+pub mod gates;
+pub mod lease;
+pub mod nodes;
+pub mod placement;
 
 pub mod testing;
 
 pub use channels::Channels;
+pub use cluster::{
+    CLUSTER_VERSION_KEY, ClusterError, ClusterVersion, Joined, check_or_create, rewrite_schema,
+    wait_for_schema,
+};
 pub use control::Control;
-pub use gateway_grpc::GatewayGrpc;
-pub use gateway_http::GatewayHttp;
+pub use gateway_grpc::{GatewayGrpc, GatewayGrpcNode};
+pub use gateway_http::{GatewayHttp, GatewayNode};
+pub use validate::{
+    ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
+};
+pub use node::Node;
+pub use view::{ClusterView, ClusterWatch};
+pub use options::NodeOptions;
 pub use worker::Worker;
+
+pub use gates::{LEADER_LEASE, LeaderGate, ReaderGate, reader_lease};
+pub use lease::{LeaseKeeper, LeaseState};
+pub use nodes::{Heartbeat, NodeEvent, NodeLoad, NodeRecord, NodeRegistry};
 
 /// The sub-issue that wires `role` into `vizier run`, while it is still a skeleton.
 ///
 /// `None` once the role is real. This is the one place that knows the order of the work, so
 /// the CLI's refusal message and the README cannot drift apart.
 pub fn pending(role: ServerRole) -> Option<&'static str> {
-    let issue = match role {
-        ServerRole::GatewayHttp => "https://github.com/vizier-lab/vizier/issues/169",
-        ServerRole::GatewayGrpc => "https://github.com/vizier-lab/vizier/issues/170",
-        ServerRole::Worker => "https://github.com/vizier-lab/vizier/issues/168",
-        ServerRole::Channels => "https://github.com/vizier-lab/vizier/issues/167",
-        ServerRole::Control => "https://github.com/vizier-lab/vizier/issues/166",
-    };
-    Some(issue)
+    match role {
+        ServerRole::GatewayHttp
+        | ServerRole::GatewayGrpc
+        | ServerRole::Worker
+        | ServerRole::Control
+        | ServerRole::Channels => None,
+    }
 }
 
 /// What `role` needs from the bus. `vizier run` checks it against the backend before serving, so
@@ -66,10 +89,10 @@ mod tests {
     }
 
     #[test]
-    fn every_role_names_the_issue_that_wires_it() {
-        for role in ServerRole::ALL {
-            let issue = pending(role).expect("a role without an owner");
+    fn a_role_still_pending_names_the_issue_that_wires_it() {
+        for issue in ServerRole::ALL.into_iter().filter_map(pending) {
             assert!(issue.starts_with("https://github.com/vizier-lab/vizier/issues/"), "{issue}");
         }
+        assert_eq!(pending(ServerRole::Worker), None);
     }
 }

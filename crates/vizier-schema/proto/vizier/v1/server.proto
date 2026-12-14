@@ -1,0 +1,88 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Server {
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (GetCapabilitiesResponse);
+  rpc GetSetupState(GetSetupStateRequest) returns (GetSetupStateResponse);
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+  rpc GetTimezone(GetTimezoneRequest) returns (GetTimezoneResponse);
+  rpc Ping(PingRequest) returns (PingRpcResponse);
+}
+
+message GetCapabilitiesRequest {
+}
+
+message GetCapabilitiesResponse {
+  // What this host offers beyond the usual, and what its build was compiled with.
+  GetCapabilitiesResponseData data = 1;
+}
+
+// What this host offers beyond the usual, and what its build was compiled with.
+message GetCapabilitiesResponseData {
+  // Agent apps: the desktop app and its web access only.
+  bool apps = 1;
+  // The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
+  // (`channel/discord`, `addon/docker`, `role/worker`).
+  repeated string features = 2;
+  Flavour.Enum flavour = 3;
+  // The server's version.
+  string version = 4;
+}
+
+message GetSetupStateRequest {
+}
+
+message GetSetupStateResponse {
+  // The answer of `GET /api/v1/utils/setup-state`.
+  GetSetupStateResponseData data = 1;
+}
+
+// The answer of `GET /api/v1/utils/setup-state`.
+message GetSetupStateResponseData {
+  repeated SetupState setups = 1;
+}
+
+message GetStatusRequest {
+}
+
+message GetStatusResponse {
+  // What the sign-in page needs before anyone has signed in.
+  GetStatusResponseData data = 1;
+}
+
+// What the sign-in page needs before anyone has signed in.
+message GetStatusResponseData {
+  bool online = 1;
+  // No one has been set up yet: show Onboarding.
+  bool setup_required = 2;
+  string version = 3;
+}
+
+message GetTimezoneRequest {
+}
+
+message GetTimezoneResponse {
+  // The instance's timezone, as reported to clients and the startup log.
+  GetTimezoneResponseData data = 1;
+}
+
+// The instance's timezone, as reported to clients and the startup log.
+message GetTimezoneResponseData {
+  // IANA name, such as `Asia/Jakarta`. `None` only when the host's zone cannot be named.
+  optional string name = 1;
+  // The current offset, such as `+07:00`. It changes with daylight saving, so it is computed
+  // on every read.
+  string offset = 2;
+}
+
+message PingRequest {
+}
+
+message PingRpcResponse {
+  string data = 1;
+}

@@ -1,0 +1,211 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service AgentTasks {
+  rpc CreateTask(CreateTaskRpcRequest) returns (CreateTaskResponse);
+  rpc DeleteTask(DeleteTaskRequest) returns (DeleteTaskResponse);
+  rpc GetTask(GetTaskRequest) returns (GetTaskResponse);
+  rpc GetTaskRunHistory(GetTaskRunHistoryRequest) returns (GetTaskRunHistoryResponse);
+  rpc ListTaskRuns(ListTaskRunsRequest) returns (ListTaskRunsResponse);
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse);
+  rpc UpdateTask(UpdateTaskRequest) returns (UpdateTaskResponse);
+}
+
+message CreateTaskResponse {
+  CreateTaskResponseData data = 1;
+}
+
+message CreateTaskResponseData {
+  string instruction = 1;
+  bool is_active = 2;
+  optional string last_executed_at = 3;
+  TaskRunResponse last_run = 4;
+  // When it runs next: a cron task's next occurrence, a one-time task's moment while it is
+  // still ahead; `null` when inactive or finished.
+  optional string next_run = 5;
+  Requester requester = 6;
+  TaskSchedule schedule = 7;
+  string slug = 8;
+  string timestamp = 9;
+  string title = 10;
+}
+
+message CreateTaskRpcRequest {
+  // Agent ID
+  string agent_id = 1;
+  string instruction = 2;
+  // Whether the task is switched on. Omitted means on, which is what both routes always did.
+  optional bool is_active = 3;
+  ScheduleRequest schedule = 4;
+  string slug = 5;
+  string title = 6;
+}
+
+message DeleteTaskRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Task slug
+  string slug = 2;
+}
+
+message DeleteTaskResponse {
+  string data = 1;
+}
+
+message GetTaskRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Task slug
+  string slug = 2;
+}
+
+message GetTaskResponse {
+  GetTaskResponseData data = 1;
+}
+
+message GetTaskResponseData {
+  string instruction = 1;
+  bool is_active = 2;
+  optional string last_executed_at = 3;
+  TaskRunResponse last_run = 4;
+  // When it runs next: a cron task's next occurrence, a one-time task's moment while it is
+  // still ahead; `null` when inactive or finished.
+  optional string next_run = 5;
+  Requester requester = 6;
+  TaskSchedule schedule = 7;
+  string slug = 8;
+  string timestamp = 9;
+  string title = 10;
+}
+
+message GetTaskRunHistoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Task slug
+  string slug = 2;
+  // The run's address, as the run list gives it (RFC3339)
+  string run_id = 3;
+  optional string before = 4;
+  // The ordering position of the oldest entry of the previous page, completing the
+  // `before` cursor so a group of entries sharing a millisecond cannot be split across a
+  // page boundary. Ignored without `before`; omitting it keeps the pre-`seq` behaviour.
+  optional int64 before_seq = 5;
+  optional uint64 limit = 6;
+  // Read back to this entry (inclusive) instead of a page of `limit`: everything from it up
+  // to the `before` cursor, so a reader jumping to an older entry leaves no gap.
+  optional string since = 7;
+  // The `seq` of the entry `since` names, making it exact. Ignored without `since`.
+  optional int64 since_seq = 8;
+}
+
+message GetTaskRunHistoryResponse {
+  repeated GetTaskRunHistoryResponseData data = 1;
+}
+
+message GetTaskRunHistoryResponseData {
+  google.protobuf.Value content = 1;
+  repeated ReactionEntry reactions = 2;
+  // Explicit ordering position within the agent's history, breaking the ties that
+  // `timestamp` alone leaves ambiguous — a turn's entries are all flushed in one tight
+  // loop, so sharing a millisecond is the normal case.
+  //
+  // Assigned by the storage layer on insert and never by a caller. `None` means the entry
+  // was recorded before the column existed; such entries are not retroactively ordered.
+  // It lives on the row rather than
+  // inside the serialized `data` blob, so reads read it from the column.
+  optional int64 seq = 3;
+  optional string timestamp = 4;
+  string uid = 5;
+  repeated google.protobuf.Struct vizier_session = 6;
+}
+
+message ListTaskRunsRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Task slug
+  string slug = 2;
+  // `ran_at` of the oldest run on the previous page.
+  optional string before = 3;
+  // That run's `id`, completing the cursor so runs sharing a millisecond cannot
+  // straddle a page boundary. Ignored without `before`.
+  optional int64 before_id = 4;
+  optional uint64 limit = 5;
+}
+
+message ListTaskRunsResponse {
+  ListTaskRunsResponseData data = 1;
+}
+
+message ListTaskRunsResponseData {
+  // FR-009: a caller must not be offered a page that does not exist.
+  bool has_more = 1;
+  repeated TaskRunResponse runs = 2;
+}
+
+message ListTasksRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Free-text search, matched by the entity's own rule.
+  optional string q = 2;
+  // One filter key (e.g. `active`); `all` or absent means no filter.
+  optional string filter = 3;
+  // The entity's sort key; an unknown one uses the default.
+  optional string sort = 4;
+  optional SortOrder.Enum order = 5;
+  optional uint64 offset = 6;
+  // Present switches the response to a `Page`; clamped to 1..=100.
+  optional uint64 limit = 7;
+  optional bool is_active = 8;
+}
+
+message ListTasksResponse {
+  repeated ListTasksResponseData data = 1;
+}
+
+message ListTasksResponseData {
+  string instruction = 1;
+  bool is_active = 2;
+  optional string last_executed_at = 3;
+  TaskRunResponse last_run = 4;
+  // When it runs next: a cron task's next occurrence, a one-time task's moment while it is
+  // still ahead; `null` when inactive or finished.
+  optional string next_run = 5;
+  Requester requester = 6;
+  TaskSchedule schedule = 7;
+  string slug = 8;
+  string timestamp = 9;
+  string title = 10;
+}
+
+message UpdateTaskRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Task slug
+  string slug = 2;
+  CreateTaskRequest body = 3;
+}
+
+message UpdateTaskResponse {
+  UpdateTaskResponseData data = 1;
+}
+
+message UpdateTaskResponseData {
+  string instruction = 1;
+  bool is_active = 2;
+  optional string last_executed_at = 3;
+  TaskRunResponse last_run = 4;
+  // When it runs next: a cron task's next occurrence, a one-time task's moment while it is
+  // still ahead; `null` when inactive or finished.
+  optional string next_run = 5;
+  Requester requester = 6;
+  TaskSchedule schedule = 7;
+  string slug = 8;
+  string timestamp = 9;
+  string title = 10;
+}

@@ -60,6 +60,8 @@ pub struct VizierDependencies {
     /// Where uploads and artifact versions live (`specs/045-pluggable-storage`
     /// contracts/blob-store.md).
     pub blobs: Arc<dyn crate::storage::blob::BlobStore>,
+    /// Where installed skills are read and written: the workspace, or the blob store in a cluster.
+    pub skills: Arc<dyn crate::skill::source::SkillSource>,
     /// Permanent artifacts: metadata in SQLite, content in `blobs`,
     /// and the one resolver for artifact attachment bytes.
     pub artifacts: Arc<crate::artifacts::Artifacts>,
@@ -158,6 +160,23 @@ struct LegacyMemoryRow {
     read_count: u64,
 }
 
+/// What the host decides when the dependencies are built. The default is a single node.
+#[derive(Clone, Default)]
+pub struct DependencyOptions {
+    /// Integration kinds only this host has, beside the built-in ones.
+    pub kinds: Vec<Arc<dyn crate::integrations::kind::IntegrationKind>>,
+    /// The bus to carry requests, commands and events. `None` is a fresh in-process bus.
+    pub bus: Option<vizier_schema::Bus>,
+    pub key_policy: crate::encryption::KeyPolicy,
+    /// The node this process is, stamped on client tool bindings so a turn on another node can
+    /// reach the socket. `None` is a single-process server.
+    pub node: Option<String>,
+    /// A database already open, shared with other engines in this process. `None` opens the
+    /// configured one. Cluster nodes share PostgreSQL; a test cluster in one process shares one
+    /// SQLite file this way, since each engine still needs a workspace of its own.
+    pub database: Option<crate::storage::sql::SqlStore>,
+}
+
 impl VizierDependencies {
     pub async fn new(config: VizierConfig) -> Result<Self> {
         Self::with_kinds(config, vec![]).await
@@ -168,7 +187,17 @@ impl VizierDependencies {
         config: VizierConfig,
         kinds: Vec<Arc<dyn crate::integrations::kind::IntegrationKind>>,
     ) -> Result<Self> {
-        let sql = crate::storage::open_store(&config)?;
+        Self::with_options(config, DependencyOptions { kinds, ..Default::default() }).await
+    }
+
+    /// [`Self::new`] with what the host decides: its own integration kinds, the bus, and where
+    /// the encryption key may come from.
+    pub async fn with_options(config: VizierConfig, options: DependencyOptions) -> Result<Self> {
+        let DependencyOptions { kinds, bus, key_policy, node, database } = options;
+        let sql = match database {
+            Some(sql) => sql,
+            None => crate::storage::open_store(&config)?,
+        };
 
         let blobs = crate::storage::blob::open(&config).await?;
         // Where memory used to live. Only the one-time move into the database reads it (#82).
@@ -183,7 +212,7 @@ impl VizierDependencies {
         let cipher = crate::encryption::load_or_generate(
             &config.workspace,
             &sql.lock()?,
-            &crate::encryption::KeyRequest::from_env(),
+            &crate::encryption::KeyRequest::from_env().with_policy(key_policy),
         )?;
         let integration_kinds = Arc::new(crate::integrations::IntegrationKinds::builtin().with(kinds));
         let secret_paths: Arc<dyn crate::encryption::IntegrationSecretPaths> =
@@ -256,8 +285,17 @@ impl VizierDependencies {
         }
         Self::mark_media_accounting_since(&storage).await;
 
-        let transport = VizierTransport::durable(storage.clone()).with_blobs(blobs.clone());
+        let transport = match bus {
+            Some(bus) => VizierTransport::with_bus(bus, storage.clone()),
+            None => VizierTransport::durable(storage.clone()),
+        }
+        .with_blobs(blobs.clone());
+        let transport = match &node {
+            Some(node) => transport.for_node(node),
+            None => transport,
+        };
         let file_manager = FileManager::new(config.workspace.clone(), blobs.clone());
+        let skills = crate::skill::source::open(&config, blobs.clone(), &transport).await;
 
         let fm = file_manager.clone();
         // Subscribed before the task starts, so a command sent right away is not lost.
@@ -298,6 +336,8 @@ impl VizierDependencies {
         let notifications = crate::notifications::Notifications::new(storage.clone());
         // New rows reach the inbox stream; recovery runs later, with it already installed.
         notifications.install_transport(transport.clone());
+        // Every node of a cluster purges at start, not only the leader: both are deletes of
+        // rows already past their end, so two nodes doing it at once remove the same rows once.
         if let Err(e) = notifications.purge_orphans().await {
             tracing::warn!("failed to clear orphaned notifications: {e}");
         }
@@ -370,6 +410,7 @@ impl VizierDependencies {
             transport,
             file_manager,
             blobs,
+            skills,
             artifacts,
             session_files,
             // Detached scripts first, then workers: sections ready together keep this order.
@@ -402,7 +443,10 @@ impl VizierDependencies {
                 .with_max_keys(10_000),
             ),
             questions: Arc::new(crate::questions::Questions::new()),
-            client_connections: crate::agents::client::ClientConnections::new(),
+            client_connections: match &node {
+                Some(node) => crate::agents::client::ClientConnections::for_node(node),
+                None => crate::agents::client::ClientConnections::new(),
+            },
             live_voice: Arc::new(crate::live_voice::LiveVoiceSessions::default()),
             triggers: Arc::new(crate::triggers::TriggerHub::new(
                 crate::triggers::TriggerKinds::with_addons(&integration_kinds, &config.triggers),

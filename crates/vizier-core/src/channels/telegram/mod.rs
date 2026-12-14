@@ -103,7 +103,7 @@ impl TelegramChannelReader {
         let bot = Bot::new(token.clone());
         let commands = std::sync::Arc::new(CommandSync::new(
             agent_id.clone(),
-            &deps.config.workspace,
+            deps.skills.as_ref(),
             telegram_rules(),
         ));
         let ledger = LedgerStore::new(deps.storage.clone(), &agent_id);

@@ -66,6 +66,8 @@ fn services(state: &HTTPState) -> Services {
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "list_memories",
     path = "/agents/{agent_id}/memory",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -88,6 +90,8 @@ pub async fn get_all_memories(
 
 #[utoipa::path(
     post,
+    tag = "agent_memory",
+    operation_id = "create_memory",
     path = "/agents/{agent_id}/memory",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -112,6 +116,8 @@ pub async fn create_memory(
 
 #[utoipa::path(
     put,
+    tag = "agent_memory",
+    operation_id = "update_memory",
     path = "/agents/{agent_id}/memory/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -147,6 +153,8 @@ pub async fn update_memory_scoped(
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "query_memories",
     path = "/agents/{agent_id}/memory/query",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -190,6 +198,8 @@ pub async fn get_bundle_graph(
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "get_memory",
     path = "/agents/{agent_id}/memory/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -240,6 +250,8 @@ pub async fn get_related_memories_scoped(
 
 #[utoipa::path(
     delete,
+    tag = "agent_memory",
+    operation_id = "delete_memory",
     path = "/agents/{agent_id}/memory/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -269,47 +281,10 @@ pub async fn delete_memory_scoped(
     Ok(api_response(StatusCode::OK, message))
 }
 
-/// Search by name; sorts `documents` (most first), `updated` (newest first), `links` (most
-/// first) and `name`. No filters.
-struct BundleListing;
-
-impl Listing<BundleSummary> for BundleListing {
-    fn matches(&self, item: &BundleSummary, q: &str) -> bool {
-        item.name.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[BundleSummary]) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn in_filter(&self, _: &str, _: &BundleSummary) -> bool {
-        false
-    }
-
-    fn sort_key(&self, item: &BundleSummary, sort: &str) -> SortKey {
-        match sort {
-            "updated" => SortKey::Num(item.updated_at.map_or(0, |t| t.timestamp_millis())),
-            "links" => SortKey::Num(item.link_count as i64),
-            "name" => SortKey::text(&item.name),
-            _ => SortKey::Num(item.concept_count as i64),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["documents", "updated", "links", "name"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "name" {
-            SortOrder::Asc
-        } else {
-            SortOrder::Desc
-        }
-    }
-}
-
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "list_memory_bundles",
     path = "/agents/{agent_id}/memory/bundles",
     params(("agent_id" = String, Path, description = "Agent ID"), ListQuery),
     responses(
@@ -323,7 +298,7 @@ pub async fn list_bundles(
     Extension(user): Extension<crate::auth::Principal>,
 ) -> Result<crate::models::response::Response<serde_json::Value>, ApiError> {
     let bundles = service::memory::list_bundles(&services(&state), &user, &agent_id).await?;
-    Ok(page::respond(bundles, &BundleListing, &query))
+    Ok(page::respond(bundles, &service::memory::BundleListing, &query))
 }
 
 pub async fn delete_bundle_handler(
@@ -407,6 +382,8 @@ pub async fn import_bundle_handler(
 
 #[utoipa::path(
     get,
+    tag = "agent_memory",
+    operation_id = "list_memory_history",
     path = "/agents/{agent_id}/memory/history/{bundle}/{path}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -432,6 +409,8 @@ pub async fn get_memory_history(
 
 #[utoipa::path(
     post,
+    tag = "agent_memory",
+    operation_id = "rollback_memory",
     path = "/agents/{agent_id}/memory/history/{bundle}/{path}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),

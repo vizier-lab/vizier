@@ -50,6 +50,7 @@ jobs:
       core: ${{ steps.plan.outputs.core }}
       flags: ${{ steps.plan.outputs.flags }}
       roles: ${{ steps.plan.outputs.roles }}
+      bus_nats: ${{ steps.plan.outputs.bus_nats }}
       app: ${{ steps.filter.outputs.app }}
       web: ${{ steps.plan.outputs.web }}
     steps:
@@ -74,6 +75,12 @@ jobs:
               - 'dummyplug'
             fleet:
               - 'crates/vizier-fleet/**'
+            # The binary's optional bus and gRPC crates (Fleet #165, #170).
+            bus-nats:
+              - 'crates/vizier-bus-nats/**'
+            gateway-grpc:
+              - 'crates/vizier-grpc/**'
+              - 'crates/vizier-schema/proto/**'
             # The files that decide every role's build: a change to the binary, the engine or
             # the role table (lib.rs) turns every role job on.
             role-shared:
@@ -170,12 +177,15 @@ jobs:
           HTTP: ${{ steps.filter.outputs.http }}
           BIN: ${{ steps.filter.outputs.bin }}
           FLEET: ${{ steps.filter.outputs.fleet }}
+          BUS_NATS: ${{ steps.filter.outputs.bus-nats }}
           ROLE_SHARED: ${{ steps.filter.outputs.role-shared }}
           ROLE_role_gateway_http: ${{ steps.filter.outputs.role-gateway-http }}
           ROLE_role_gateway_grpc: ${{ steps.filter.outputs.role-gateway-grpc }}
           ROLE_role_worker: ${{ steps.filter.outputs.role-worker }}
           ROLE_role_channels: ${{ steps.filter.outputs.role-channels }}
           ROLE_role_control: ${{ steps.filter.outputs.role-control }}
+          ROLE_bus_nats: ${{ steps.filter.outputs.bus-nats }}
+          ROLE_gateway_grpc: ${{ steps.filter.outputs.gateway-grpc }}
           FLAG_channel_discord: ${{ steps.filter.outputs.channel-discord }}
           FLAG_channel_telegram: ${{ steps.filter.outputs.channel-telegram }}
           FLAG_channel_whatsapp: ${{ steps.filter.outputs.channel-whatsapp }}
@@ -204,7 +214,11 @@ jobs:
             if grep -qx full-ci <<< "$labels"; then isolated=true; fi
           fi
           rust=false
-          if [ "$full" = true ] || [ "$CORE" = true ] || [ "$HTTP" = true ] || [ "$BIN" = true ] || [ "$FLEET" = true ]; then rust=true; fi
+          if [ "$full" = true ] || [ "$CORE" = true ] || [ "$HTTP" = true ] || [ "$BIN" = true ] || [ "$FLEET" = true ] || [ "$BUS_NATS" = true ] || [ "$ROLE_gateway_grpc" = true ]; then rust=true; fi
+          # The NATS conformance job: the backend crate, or the contract it implements (a shared
+          # path, so a full run).
+          bus_nats=false
+          if [ "$full" = true ] || [ "$BUS_NATS" = true ]; then bus_nats=true; fi
           core=false
           if [ "$full" = true ] || [ "$CORE" = true ]; then core=true; fi
           web=false
@@ -217,11 +231,12 @@ jobs:
             if [ "$isolated" = true ] && { [ "$full" = true ] || [ "${!var}" = true ]; }; then flags+=("\"$name\""); fi
           done
           list=$(IFS=,; echo "${flags[*]:-}")
-          # Every role the binary can carry (#161), built alone by the `roles` job. Keep in step
-          # with the [features] table of crates/vizier/Cargo.toml (the policy job checks that
-          # `role-all` lists exactly these).
+          # Every role the binary can carry (#161), and its optional bus and gRPC flags, each built
+          # alone by the `roles` job. Keep in step with the [features] table of
+          # crates/vizier/Cargo.toml (the policy job checks that `role-all` lists exactly the
+          # role-* flags, and that the default build has the bus and gRPC flags).
           roles=()
-          for name in role-gateway-http role-gateway-grpc role-worker role-channels role-control; do
+          for name in role-gateway-http role-gateway-grpc role-worker role-channels role-control bus-nats gateway-grpc; do
             var="ROLE_${name//-/_}"
             if [ "$isolated" = true ] && { [ "$full" = true ] || [ "$ROLE_SHARED" = true ] || [ "${!var}" = true ]; }; then roles+=("\"$name\""); fi
           done
@@ -232,6 +247,7 @@ jobs:
             echo "web=$web"
             echo "flags=[${list}]"
             echo "roles=[${rlist}]"
+            echo "bus_nats=$bus_nats"
           } >> "$GITHUB_OUTPUT"
 
   rust:
@@ -404,6 +420,43 @@ jobs:
             exit 1
           fi
 
+  # The NATS bus backend against a real server (#165): the shared conformance suite, which the
+  # crate's test skips when `NATS_URL` is unset. The server is started by hand rather than as a
+  # service container, which cannot be given a config file: JetStream (the KV buckets) and a
+  # 2 MiB `max_payload` (an envelope plus the 1 MiB payload limit) are both required.
+  bus-nats:
+    name: bus-nats
+    needs: changes
+    if: needs.changes.outputs.bus_nats == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop') }}
+          key: bus-nats
+      - name: Start NATS
+        run: |
+          mkdir -p /tmp/vizier-nats
+          printf 'max_payload: 2MB\njetstream {\n  store_dir: /data\n}\n' > /tmp/vizier-nats/nats.conf
+          docker run -d --name nats -p 4222:4222 -p 8222:8222 \
+            -v /tmp/vizier-nats/nats.conf:/etc/nats/vizier.conf:ro \
+            nats:2.11 -c /etc/nats/vizier.conf -js -m 8222
+          for attempt in {1..30}; do
+            if curl --fail --silent 'http://127.0.0.1:8222/healthz?js-enabled-only=true'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs nats
+          exit 1
+      - name: Test
+        env:
+          CI: 'true'
+          NATS_URL: nats://127.0.0.1:4222
+        run: cargo test -p vizier-bus-nats
+
   # The managed deployment backends: every parametrised storage test runs again against an
   # isolated PostgreSQL schema, and the blob conformance test runs against a real MinIO bucket.
   managed-storage:
@@ -548,6 +601,22 @@ jobs:
           check vizier-http clap inquire termimad daemonize dotenvy opentelemetry-otlp
           check vizier-fleet clap inquire termimad daemonize dotenvy async-nats tonic
           exit $fail
+      - name: The engine never pulls a bus client or gRPC
+        # Transitive too: core with every flag must not resolve `async-nats` or `tonic` through
+        # any dependency (Fleet #159); a bus or gRPC implementation is a crate of its own.
+        # `bollard` (addon-docker) reaches `tonic` only for BuildKit, which vizier does not use,
+        # so its subtree alone is pruned.
+        run: |
+          set -euo pipefail
+          tree=$(cargo tree -p vizier-core --features full -e normal --locked --prune bollard --prefix none | awk '{print $1}' | sort -u)
+          fail=0
+          for banned in async-nats tonic; do
+            if grep -qx "$banned" <<< "$tree"; then
+              echo "::error::vizier-core depends on $banned (cargo tree -p vizier-core -e normal -i $banned shows how)"
+              fail=1
+            fi
+          done
+          exit $fail
       - name: Optional dependencies stay behind their flag
         # Every optional dependency of vizier-core must be absent from the feature-less build,
         # and every flag must be listed in `full`, so none is orphaned.
@@ -571,16 +640,19 @@ jobs:
           exit $fail
       - name: Roles stay independent
         # One role's code may not reach into another's (#161, #159): each is built from the bus
-        # traits, the storage traits and its own config, so a role stays testable alone. Only a
-        # module *path* counts; a doc comment may name a peer freely.
+        # traits, the storage traits, the shared building blocks (leases, node records,
+        # placement) and its own config, so a role stays testable alone. `node.rs` is the one
+        # place that composes roles into a node. Only a module *path* counts; a doc comment may
+        # name a peer freely.
         run: |
           set -euo pipefail
           cd crates/vizier-fleet/src
+          roles="gateway_http gateway_grpc worker channels control"
           fail=0
           for file in *.rs; do
             module="${file%.rs}"
-            [ "$module" = lib ] && continue
-            others=$(ls *.rs | sed 's/\.rs$//' | grep -vx -e "$module" -e lib | paste -sd'|')
+            case "$module" in lib|node|testing) continue ;; esac
+            others=$(printf '%s\n' $roles | grep -vx "$module" | paste -sd'|')
             if grep -nE "(crate|super)::(${others})\b" "$file"; then
               echo "::error::crates/vizier-fleet/src/$file reaches into another role"
               fail=1
@@ -633,6 +705,14 @@ jobs:
             diff <(echo "$roles") <(echo "$all") || true
             exit 1
           fi
+          # The shipped build is every role plus the NATS bus and the gRPC server.
+          default=$(echo "$meta" | jq -r '.packages[] | select(.name=="vizier") | .features["default"][]')
+          for flag in role-all bus-nats gateway-grpc; do
+            if ! echo "$default" | grep -qx "$flag"; then
+              echo "::error::the binary's default features miss $flag"
+              exit 1
+            fi
+          done
       - name: Dependencies unchanged
         # Existing version/source pairs must not change. New crate names are review notices;
         # additive versions of existing names require an exact allow-list entry below.
@@ -641,7 +721,7 @@ jobs:
           triples() {
             cargo metadata --format-version 1 --locked --manifest-path "$1/Cargo.toml" \
               | jq -r '.packages[] | "\(.name) \(.version) \(.source)"' \
-              | grep -vE '^vizier(-core|-fleet|-http|-derive)? ' | sort -u
+              | grep -vE '^vizier(-core|-fleet|-http|-derive|-schema|-bus-nats|-grpc)? ' | sort -u
           }
           git worktree add ../master origin/master
           triples ../master > /tmp/master.txt
@@ -657,11 +737,14 @@ jobs:
                   out[name].add(rest)
               return out
 
-          # Reviewed transitive resolutions required by the rust-postgres stack. Baseline
+          # Reviewed transitive resolutions required by the rust-postgres stack and async-nats. Baseline
           # versions must remain present; only these exact additional pairs are accepted.
           allowed_additions = {
               "const-oid": {"0.9.6 registry+https://github.com/rust-lang/crates.io-index"},
+              # async-nats signs NATS logins with nkeys, which needs ed25519-dalek 2.
+              "curve25519-dalek": {"4.1.3 registry+https://github.com/rust-lang/crates.io-index"},
               "fallible-iterator": {"0.2.0 registry+https://github.com/rust-lang/crates.io-index"},
+              "fiat-crypto": {"0.2.9 registry+https://github.com/rust-lang/crates.io-index"},
               "md-5": {"0.11.0 registry+https://github.com/rust-lang/crates.io-index"},
               "wasi": {"0.14.7+wasi-0.2.4 registry+https://github.com/rust-lang/crates.io-index"},
           }
@@ -866,7 +949,7 @@ jobs:
   gate:
     name: gate
     if: always()
-    needs: [changes, rust, clippy, core-minimal, flags, roles, managed-storage, policy, app, web]
+    needs: [changes, rust, clippy, core-minimal, flags, roles, bus-nats, managed-storage, policy, app, web]
     runs-on: ubuntu-latest
     steps:
       - name: Check results

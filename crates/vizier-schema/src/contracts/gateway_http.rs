@@ -5,17 +5,25 @@
 //! `agent.{id}.cmd`, so the command reaches exactly the agent it names. Creating an agent has
 //! no owner yet, so it travels on the fleet-wide `agents.cmd`.
 //!
-//! The gateway takes no lease: it owns no agent and starts no work.
+//! It follows sessions and the inbox for its clients, announces integration and skill changes,
+//! and asks a worker for files. `gateway.*.client` stands for `gateway.{self}.client`: client
+//! tool calls for sockets this node holds; the permission template narrows it to the node's id.
 //!
-//! A cluster gateway also uses the session and integration subjects the transport already
-//! carries (`session.{id}.events`, `integration.changed`). Those are the engine's own channels
-//! rather than the gateway's traffic, so they are not listed here.
+//! The gateway takes no lease: it owns no agent and starts no work.
 
 use super::RoleContract;
 
 pub const CONTRACT: RoleContract = RoleContract {
     role: "gateway-http",
-    subscribes: &[],
-    publishes: &["agent.*.req", "agent.*.cmd", "agents.cmd"],
+    subscribes: &["session.>", "inbox.events", "gateway.*.client"],
+    publishes: &[
+        "agent.*.req",
+        "agent.*.cmd",
+        "agents.cmd",
+        "integration.changed",
+        "skill.changed",
+        "files.cmd",
+        "dream.cmd",
+    ],
     leases: &[],
 };

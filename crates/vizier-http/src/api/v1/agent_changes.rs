@@ -31,6 +31,8 @@ pub struct AgentChangesQuery {
 
 #[utoipa::path(
     get,
+    tag = "agents",
+    operation_id = "list_agent_changes",
     path = "/agent-changes",
     params(
         ("agent" = Option<String>, Query, description = "Only changes to this agent"),

@@ -47,8 +47,17 @@ impl InboxConnection {
         principal: &Principal,
         out: flume::Sender<serde_json::Value>,
     ) -> Result<Self, ServiceError> {
-        let services = Services::new(state.deps.clone());
-        let events = state.transport.subscribe_inbox_events();
+        Self::open_on(&state.deps, principal, out).await
+    }
+
+    /// [`InboxConnection::open`] on the engine's dependencies, for a gateway without the HTTP state.
+    pub async fn open_on(
+        deps: &vizier_core::dependencies::VizierDependencies,
+        principal: &Principal,
+        out: flume::Sender<serde_json::Value>,
+    ) -> Result<Self, ServiceError> {
+        let services = Services::new(deps.clone());
+        let events = deps.transport.subscribe_inbox_events();
         let hello = inbox::hello(&services, principal).await?;
         if let Some(value) = json(&hello) {
             // The receiver is already gone: there is nobody to serve.

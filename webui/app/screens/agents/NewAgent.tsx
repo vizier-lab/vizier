@@ -6,6 +6,7 @@ import { usePermissions } from '../../lib/access'
 import { hasAnswers, newDraft, type AgentDraft } from '../../lib/agentDraft'
 import { createFromDraft } from '../../lib/createAgent'
 import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
+import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
 import { Guided, pageForStep } from './guided/Guided'
@@ -69,7 +70,8 @@ export function NewAgent() {
     const open = newAgentOpen(params)
     const permissions = usePermissions()
     const kinds = useAddonKinds(open)
-    const offered = offeredAbilities(kinds, permissions)
+    const features = useCapabilities((s) => s.features)
+    const offered = offeredAbilities(kinds, permissions, (c) => hasCapability(features, c))
 
     const [phase, setPhase] = useState<Phase>('choose')
     const [draft, setDraft] = useState<AgentDraft>(() => newDraft('guided'))

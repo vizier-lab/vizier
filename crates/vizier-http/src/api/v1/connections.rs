@@ -65,27 +65,10 @@ fn over_limit(
     None
 }
 
-/// `discord`, `telegram` or `whatsapp`.
-fn platform(name: &str) -> Option<ChannelPlatform> {
-    match name {
-        "discord" => Some(ChannelPlatform::Discord),
-        "telegram" => Some(ChannelPlatform::Telegram),
-        "whatsapp" => Some(ChannelPlatform::WhatsApp),
-        _ => None,
-    }
-}
-
-/// Any other platform has nothing connected.
-fn no_such_platform() -> Response {
-    refused(ServiceError::Invalid {
-        status: StatusCode::NOT_FOUND.as_u16(),
-        message: "No such platform.".into(),
-        code: Some("not_linked".into()),
-    })
-}
-
 #[utoipa::path(
     get,
+    tag = "auth",
+    operation_id = "list_connections",
     path = "/auth/users/me/connections",
     responses((status = 200, description = "Connected accounts, unverified hand-typed ones and recent changes", body = APIResponse<Connections>))
 )]
@@ -98,6 +81,8 @@ pub async fn list(State(state): State<HTTPState>, Extension(user): Extension<Pri
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "preview_connection",
     path = "/auth/users/me/connections/preview",
     request_body = ConnectCodeRequest,
     responses(
@@ -125,6 +110,8 @@ pub async fn preview(
 
 #[utoipa::path(
     post,
+    tag = "auth",
+    operation_id = "redeem_connection",
     path = "/auth/users/me/connections",
     request_body = ConnectCodeRequest,
     responses(
@@ -152,6 +139,8 @@ pub async fn redeem(
 
 #[utoipa::path(
     delete,
+    tag = "auth",
+    operation_id = "unlink_connection",
     path = "/auth/users/me/connections/{platform}",
     params(("platform" = String, Path, description = "`discord`, `telegram` or `whatsapp`")),
     responses(
@@ -164,8 +153,9 @@ pub async fn unlink(
     Extension(user): Extension<Principal>,
     Path(name): Path<String>,
 ) -> Response {
-    let Some(platform) = platform(&name) else {
-        return no_such_platform();
+    let platform = match service::platform(&name) {
+        Ok(platform) => platform,
+        Err(e) => return refused(e),
     };
     match service::unlink(&services(&state), &user, platform).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
@@ -175,6 +165,8 @@ pub async fn unlink(
 
 #[utoipa::path(
     delete,
+    tag = "auth",
+    operation_id = "clear_unverified_connection",
     path = "/auth/users/me/connections/{platform}/unverified",
     params(("platform" = String, Path, description = "`discord`, `telegram` or `whatsapp`")),
     responses((status = 204, description = "The hand-typed values for that platform are gone"))
@@ -184,8 +176,9 @@ pub async fn clear_unverified(
     Extension(user): Extension<Principal>,
     Path(name): Path<String>,
 ) -> Response {
-    let Some(platform) = platform(&name) else {
-        return no_such_platform();
+    let platform = match service::platform(&name) {
+        Ok(platform) => platform,
+        Err(e) => return refused(e),
     };
     match service::clear_unverified(&services(&state), &user, platform).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),

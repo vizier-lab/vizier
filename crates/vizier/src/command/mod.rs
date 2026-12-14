@@ -19,11 +19,17 @@ pub struct VizierCommandServer {
     deps: VizierDependencies,
     /// The roles this process runs, answered without a round trip: the server itself knows.
     roles: ServerRoleSet,
+    /// A cluster node's view of the cluster; `None` on a single node.
+    cluster: Option<std::sync::Arc<vizier_fleet::ClusterWatch>>,
 }
 
 impl VizierCommandServer {
-    pub fn new(deps: VizierDependencies, roles: ServerRoleSet) -> Result<Self> {
-        Ok(Self { deps, roles })
+    pub fn new(
+        deps: VizierDependencies,
+        roles: ServerRoleSet,
+        cluster: Option<std::sync::Arc<vizier_fleet::ClusterWatch>>,
+    ) -> Result<Self> {
+        Ok(Self { deps, roles, cluster })
     }
 
     pub async fn run(&self) -> Result<()> {
@@ -79,6 +85,10 @@ impl VizierCommandServer {
         let response = match serde_json::from_slice::<CommandRequest>(&msg[..n]) {
             // The process's own roles, which nothing in the engine has to be asked about.
             Ok(CommandRequest::Roles) => CommandResponse::Ok(self.roles.to_string()),
+            Ok(CommandRequest::Cluster) => match &self.cluster {
+                Some(cluster) => CommandResponse::Ok(serde_json::to_string(&cluster.view().await)?),
+                None => CommandResponse::Error("not a cluster node".into()),
+            },
             Ok(request) => {
                 self.deps.transport.send_command(request).await?
             }

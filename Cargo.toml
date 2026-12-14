@@ -139,13 +139,33 @@ tracing-opentelemetry = { version = "0.34" }
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "metrics", "http-proto", "reqwest-blocking-client"] }
 libc = "0.2"
 url = "2"
+# The NATS bus backend (`vizier-bus-nats` only). rustls, so no system TLS library on any target.
+async-nats = { version = "0.53", default-features = false, features = ["ring", "server_2_11", "jetstream", "kv", "nkeys"] }
+# The gRPC gateway (`vizier-grpc` only). `protox` compiles the proto in Rust, so no `protoc`.
+tonic = { version = "0.14", features = ["tls-ring"] }
+tonic-prost = "0.14"
+tonic-build = "0.14"
+tonic-prost-build = "0.14"
+tonic-health = "0.14"
+tonic-reflection = "0.14"
+prost = "0.14"
+pbjson = "0.9"
+pbjson-types = "0.9"
+pbjson-build = "0.9"
+protox = "0.10"
+# Reads the compiled descriptors at run time (field kinds for the JSON conversion, reflection).
+prost-reflect = "0.16"
+# Rust names of the generated messages, as prost spells them (`vizier-grpc`'s build script).
+heck = "0.5"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading"] }
-# The workspace's own crates. One version for all five, bumped in this file only.
+# The workspace's own crates. One version for all seven, bumped in this file only.
 vizier-derive = { path = "crates/vizier-derive", version = "0.18.0-rc.1" }
 vizier-core = { path = "crates/vizier-core", version = "0.18.0-rc.1" }
 vizier-fleet = { path = "crates/vizier-fleet", version = "0.18.0-rc.1" }
 vizier-schema = { path = "crates/vizier-schema", version = "0.18.0-rc.1" }
 vizier-http = { path = "crates/vizier-http", version = "0.18.0-rc.1" }
+vizier-bus-nats = { path = "crates/vizier-bus-nats", version = "0.18.0-rc.1" }
+vizier-grpc = { path = "crates/vizier-grpc", version = "0.18.0-rc.1" }
 
 # Line tables only: backtraces keep file and line, but `target/` is far smaller (full debug
 # info across every feature/role variant of the workspace ran to tens of gigabytes).

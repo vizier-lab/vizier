@@ -2,6 +2,7 @@
 //! side chat. Moved from `vizier-http`'s `agents/mod.rs`; messages and statuses
 //! are the handlers' own.
 
+use super::page::{Listing, SortKey, SortOrder};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 
@@ -331,6 +332,8 @@ pub struct SharingResponse {
 /// One sharee, as the owner sees them.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+// Its own schema name: `ShareView` is also the share link's view.
+#[cfg_attr(feature = "utoipa", schema(as = AgentSharee))]
 pub struct ShareView {
     pub user_id: String,
     /// `None` when the account no longer exists.
@@ -392,6 +395,104 @@ pub struct ChatRequest {
     pub attachments: Option<Vec<VizierAttachment>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_override: Option<ModelOverrideRequest>,
+}
+
+
+/// Filters `mine`/`live`/`failed`; sorts `last_active` (newest first) and `name`.
+pub struct AgentListing;
+
+impl Listing<AgentListItem> for AgentListing {
+    fn matches(&self, item: &AgentListItem, q: &str) -> bool {
+        item.summary.name.to_lowercase().contains(q)
+            || item.summary.agent_id.to_lowercase().contains(q)
+            || item
+                .summary
+                .description
+                .as_deref()
+                .is_some_and(|d| d.to_lowercase().contains(q))
+    }
+
+    fn filter_keys(&self, _: &[AgentListItem]) -> Vec<String> {
+        vec!["mine".into(), "live".into(), "failed".into()]
+    }
+
+    fn in_filter(&self, filter: &str, item: &AgentListItem) -> bool {
+        match filter {
+            "mine" => item.mine,
+            "live" => item.live,
+            "failed" => item.failed,
+            _ => false,
+        }
+    }
+
+    fn sort_key(&self, item: &AgentListItem, sort: &str) -> SortKey {
+        match sort {
+            "name" => SortKey::text(&item.summary.name),
+            _ => SortKey::Num(item.last_active.map_or(0, |t| t.timestamp_millis())),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["last_active", "name"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "last_active" {
+            SortOrder::Desc
+        } else {
+            SortOrder::Asc
+        }
+    }
+}
+
+
+/// Settings that moved to Integrations: a body that still carries any is
+/// refused rather than silently ignored.
+const MOVED_TO_INTEGRATIONS: &[&str] = &["discord_token", "telegram_token"];
+const TOOLS_MOVED_TO_INTEGRATIONS: &[&str] =
+    &["discord", "telegram", "brave_search", "mcp_servers"];
+
+/// The moved fields `body` carries, as `tools.x` for those under `tools`.
+fn moved_fields(body: &serde_json::Value) -> Vec<String> {
+    let mut fields: Vec<String> = MOVED_TO_INTEGRATIONS
+        .iter()
+        .filter(|key| body.get(**key).is_some())
+        .map(|key| key.to_string())
+        .collect();
+    if let Some(tools) = body.get("tools") {
+        fields.extend(
+            TOOLS_MOVED_TO_INTEGRATIONS
+                .iter()
+                .filter(|key| tools.get(**key).is_some())
+                .map(|key| format!("tools.{key}")),
+        );
+    }
+    fields
+}
+
+/// Reads an agent body as a client sent it. Settings that moved elsewhere are refused with
+/// `422` (`use_grants_endpoint`, or `moved_to_integrations` naming the fields, in `data`); a body
+/// that doesn't parse is `400`.
+pub fn parse_body(body: serde_json::Value) -> Result<CreateAgentRequest, ServiceError> {
+    if body.get("self_management").is_some() {
+        return Err(ServiceError::Unprocessable {
+            code: "use_grants_endpoint".into(),
+            message: "self-management is set through /agents/{id}/integrations/grants, by someone who manages the agent's integrations".into(),
+            data: serde_json::json!({"error": "use_grants_endpoint"}),
+        });
+    }
+    let moved = moved_fields(&body);
+    if !moved.is_empty() {
+        return Err(ServiceError::Unprocessable {
+            code: "moved_to_integrations".into(),
+            message: format!(
+                "{} moved to Integrations; manage them under /agents/{{id}}/integrations",
+                moved.join(", ")
+            ),
+            data: serde_json::json!({"error": "moved_to_integrations", "fields": moved}),
+        });
+    }
+    serde_json::from_value(body).map_err(|e| ServiceError::invalid(e.to_string()))
 }
 
 #[cfg(test)]
@@ -718,6 +819,34 @@ fn unavailable(e: crate::error::VizierError) -> ServiceError {
     ServiceError::Unavailable(e.0)
 }
 
+/// Agent settings that need an engine flag, each with whether a config uses it. Document tools
+/// are the Office addon, so the integration kinds hold that requirement, not this table.
+/// A Cargo flag and whether a config uses what it gates.
+type Requirement = (&'static str, fn(&AgentConfig) -> bool);
+
+const CONFIG_REQUIREMENTS: &[Requirement] = &[
+    ("addon-docker", |c| matches!(c.tools.shell, Some(crate::config::shell::ShellConfig::Docker(_)))),
+    // Only the local engines are compiled behind the flag; the hosted ones work without it.
+    ("provider-media", |c| {
+        c.tools.tts.enabled && c.tools.tts.settings.provider == crate::schema::agent::TtsProvider::Kokoro
+    }),
+    ("provider-media", |c| {
+        c.tools.stt.enabled && c.tools.stt.settings.provider == crate::schema::agent::SttProvider::Whisper
+    }),
+];
+
+/// Refuse a setting this build cannot run. One the agent already had is left alone, so an
+/// agent moved to a leaner build can still be edited.
+fn check_capabilities(config: &AgentConfig, existing: Option<&AgentConfig>) -> Result<(), ServiceError> {
+    for (flag, uses) in CONFIG_REQUIREMENTS {
+        if crate::build::has_flag(flag) || !uses(config) || existing.is_some_and(uses) {
+            continue;
+        }
+        return Err(ServiceError::missing_flag(flag));
+    }
+    Ok(())
+}
+
 pub async fn create(
     s: &Services,
     who: &Principal,
@@ -734,6 +863,7 @@ pub async fn create(
     if config.tools.shell.is_some() {
         crate::access::require(who, crate::access::perm::SHELL)?;
     }
+    check_capabilities(&config, None)?;
     config.owner_id = Some(who.user_id.clone());
     let saved = config.clone();
 
@@ -794,6 +924,7 @@ pub(super) async fn save(
     existing: &AgentConfig,
     mut config: AgentConfig,
 ) -> Result<AgentSaved, ServiceError> {
+    check_capabilities(&config, Some(existing))?;
     config.owner_id = existing.owner_id.clone();
     config.shared_to = existing.shared_to.clone();
     let saved = config.clone();
@@ -1525,5 +1656,61 @@ mod live_voice_input_tests {
         let mut incoming = body(serde_json::json!({ "fetch": true })).into_config();
         merge_live_voice(&mut incoming, None, &stored);
         assert_eq!(incoming.tools.live_voice.settings.idle_stop_seconds, 30);
+    }
+}
+
+#[cfg(test)]
+mod capability_tests {
+    use super::*;
+    use crate::config::shell::{DockerShellConfig, ShellConfig};
+    use crate::schema::agent::{SttProvider, TtsProvider};
+
+    fn plain() -> AgentConfig {
+        serde_json::from_value::<CreateAgentRequest>(serde_json::json!({
+            "agent_id": "helper",
+            "name": "helper",
+            "provider": "openai",
+            "model": "gpt",
+        }))
+        .expect("a request")
+        .into_config()
+    }
+
+    fn refused_flag(result: Result<(), ServiceError>) -> Option<String> {
+        match result {
+            Ok(()) => None,
+            Err(ServiceError::Unprocessable { code, data, .. }) => {
+                assert_eq!(code, "capability_unavailable");
+                data["flag"].as_str().map(str::to_string)
+            }
+            Err(e) => panic!("unexpected refusal: {e}"),
+        }
+    }
+
+    #[test]
+    fn a_docker_shell_needs_addon_docker() {
+        let mut config = plain();
+        assert_eq!(refused_flag(check_capabilities(&config, None)), None);
+        config.tools.shell = Some(ShellConfig::Docker(DockerShellConfig::default()));
+        let expected = (!cfg!(feature = "addon-docker")).then(|| "addon-docker".to_string());
+        assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
+        // Already saved that way: editing the agent is not refused.
+        assert_eq!(refused_flag(check_capabilities(&config, Some(&config.clone()))), None);
+    }
+
+    #[test]
+    fn local_speech_needs_provider_media_and_only_when_switched_on() {
+        let expected = (!cfg!(feature = "provider-media")).then(|| "provider-media".to_string());
+        let mut config = plain();
+        config.tools.tts.settings.provider = TtsProvider::Kokoro;
+        config.tools.stt.settings.provider = SttProvider::Whisper;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), None, "off: the default provider is no use of it");
+        config.tools.tts.enabled = true;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
+        config.tools.tts.settings.provider = TtsProvider::Openai;
+        config.tools.stt.enabled = true;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
+        config.tools.stt.settings.provider = SttProvider::Openai;
+        assert_eq!(refused_flag(check_capabilities(&config, None)), None, "hosted speech needs no flag");
     }
 }

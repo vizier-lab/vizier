@@ -1,0 +1,110 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Integrations {
+  rpc DeleteIntegration(DeleteIntegrationRequest) returns (DeleteIntegrationResponse);
+  rpc GetIntegration(GetIntegrationRequest) returns (GetIntegrationResponse);
+  rpc GetIntegrationKindIcon(GetIntegrationKindIconRequest) returns (stream BlobChunk);
+  rpc ListIntegrationKinds(ListIntegrationKindsRequest) returns (ListIntegrationKindsResponse);
+  rpc UpdateIntegration(UpdateIntegrationRequest) returns (UpdateIntegrationResponse);
+}
+
+message DeleteIntegrationRequest {
+  // Integration id
+  string id = 1;
+  bool confirm = 2;
+}
+
+message DeleteIntegrationResponse {
+  DeleteIntegrationResponseData data = 1;
+}
+
+message DeleteIntegrationResponseData {
+  repeated string affected_agents = 1;
+}
+
+message GetIntegrationKindIconRequest {
+  // Kind id
+  string id = 1;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 2;
+}
+
+message GetIntegrationRequest {
+  // Integration id
+  string id = 1;
+}
+
+message GetIntegrationResponse {
+  GetIntegrationResponseData data = 1;
+}
+
+message GetIntegrationResponseData {
+  Requester creator = 1;
+  // The agent's name, or the username.
+  optional string creator_name = 2;
+  bool enabled = 3;
+  IntegrationFamily.Enum family = 4;
+  string id = 5;
+  string kind = 6;
+  // Required settings that are missing; the integration contributes nothing until set.
+  repeated string missing = 7;
+  string name = 8;
+  google.protobuf.Struct settings = 9;
+  // The agents it is attached to that the caller can view.
+  repeated string agents = 10;
+}
+
+message ListIntegrationKindsRequest {
+  optional IntegrationFamily.Enum family = 1;
+}
+
+message ListIntegrationKindsResponse {
+  repeated ListIntegrationKindsResponseData data = 1;
+}
+
+message ListIntegrationKindsResponseData {
+  string description = 1;
+  IntegrationFamily.Enum family = 2;
+  repeated KindField fields = 3;
+  string icon = 4;
+  string id = 5;
+  string name = 6;
+  // The role permission needed to add it, turn it on or change it.
+  optional string required_permission = 7;
+  // What to tell a person before they add it.
+  optional string warning = 8;
+}
+
+message UpdateIntegrationRequest {
+  // Integration id
+  string id = 1;
+  optional bool enabled = 2;
+  optional string name = 3;
+  google.protobuf.Struct settings = 4;
+}
+
+message UpdateIntegrationResponse {
+  UpdateIntegrationResponseData data = 1;
+}
+
+message UpdateIntegrationResponseData {
+  Requester creator = 1;
+  // The agent's name, or the username.
+  optional string creator_name = 2;
+  bool enabled = 3;
+  IntegrationFamily.Enum family = 4;
+  string id = 5;
+  string kind = 6;
+  // Required settings that are missing; the integration contributes nothing until set.
+  repeated string missing = 7;
+  string name = 8;
+  google.protobuf.Struct settings = 9;
+  repeated string affected_agents = 10;
+}

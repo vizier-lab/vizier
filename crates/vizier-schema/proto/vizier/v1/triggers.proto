@@ -1,0 +1,410 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service Triggers {
+  rpc ApproveTrigger(ApproveTriggerRequest) returns (ApproveTriggerResponse);
+  rpc CreateTrigger(CreateTriggerRequest) returns (CreateTriggerResponse);
+  rpc DeleteTrigger(DeleteTriggerRequest) returns (DeleteTriggerResponse);
+  rpc GetTrigger(GetTriggerRequest) returns (GetTriggerResponse);
+  rpc GetTriggerRun(GetTriggerRunRequest) returns (GetTriggerRunResponse);
+  rpc GetTriggerSummary(GetTriggerSummaryRequest) returns (GetTriggerSummaryResponse);
+  rpc ListTriggerEvents(ListTriggerEventsRequest) returns (ListTriggerEventsResponse);
+  rpc ListTriggerKinds(ListTriggerKindsRequest) returns (ListTriggerKindsResponse);
+  rpc ListTriggerRuns(ListTriggerRunsRequest) returns (ListTriggerRunsResponse);
+  rpc ListTriggers(ListTriggersRequest) returns (ListTriggersResponse);
+  rpc ReceiveTriggerHook(ReceiveTriggerHookRequest) returns (ReceiveTriggerHookResponse);
+  rpc ReplaceTriggerSecret(ReplaceTriggerSecretRequest) returns (ReplaceTriggerSecretResponse);
+  rpc TestTrigger(TestTriggerRequest) returns (TestTriggerResponse);
+  rpc UpdateTrigger(UpdateTriggerRequest) returns (UpdateTriggerResponse);
+}
+
+message ApproveTriggerRequest {
+  string agent_id = 1;
+  string slug = 2;
+  // The triage model, when the trigger has triage: `[provider, model]`.
+  repeated google.protobuf.Value triage_model = 3;
+}
+
+message ApproveTriggerResponse {
+  // What creating a trigger, or replacing its secret, returns: the secret, this once.
+  ApproveTriggerResponseData data = 1;
+}
+
+// What creating a trigger, or replacing its secret, returns: the secret, this once.
+message ApproveTriggerResponseData {
+  optional string secret = 1;
+  TriggerResponse trigger = 2;
+}
+
+message CreateTriggerRequest {
+  string agent_id = 1;
+  optional uint32 cooldown_secs = 2;
+  // `null` switches the limit off.
+  optional uint32 hourly_limit = 3;
+  optional string instruction = 4;
+  optional bool is_active = 5;
+  optional string kind = 6;
+  optional OverlapPolicy.Enum overlap = 7;
+  google.protobuf.Struct settings = 8;
+  optional string slug = 9;
+  optional uint32 summary_hours = 10;
+  optional string title = 11;
+  TriageConfig triage = 12;
+}
+
+message CreateTriggerResponse {
+  // What creating a trigger, or replacing its secret, returns: the secret, this once.
+  CreateTriggerResponseData data = 1;
+}
+
+// What creating a trigger, or replacing its secret, returns: the secret, this once.
+message CreateTriggerResponseData {
+  optional string secret = 1;
+  TriggerResponse trigger = 2;
+}
+
+message DeleteTriggerRequest {
+  string agent_id = 1;
+  string slug = 2;
+}
+
+message DeleteTriggerResponse {
+}
+
+message GetTriggerRequest {
+  string agent_id = 1;
+  string slug = 2;
+}
+
+message GetTriggerResponse {
+  // A trigger as people read it: secrets masked, with what the page needs to warn.
+  GetTriggerResponseData data = 1;
+}
+
+// A trigger as people read it: secrets masked, with what the page needs to warn.
+message GetTriggerResponseData {
+  string agent_id = 1;
+  // Set for every trigger an agent creates, until a person approves it.
+  optional bool awaiting_approval = 2;
+  optional uint32 cooldown_secs = 3;
+  string created_at = 4;
+  // The person results and notices go to: a user id, resolved when the trigger is
+  // created. `None` means the agent's owner.
+  optional string delivers_to = 5;
+  // Runs per hour; `None` is no limit.
+  optional uint32 hourly_limit = 6;
+  // Random and global: a webhook's address.
+  string id = 7;
+  string instruction = 8;
+  bool is_active = 9;
+  // A trigger kind id: `webhook`, `monitor`, or an addon's.
+  string kind = 10;
+  optional string last_fired_at = 11;
+  optional string last_summary_at = 12;
+  // Why the trigger needs a person's attention, such as a removed triage model.
+  optional string needs_attention = 13;
+  optional OverlapPolicy.Enum overlap = 14;
+  Requester requester = 15;
+  // A person has been shown the current secret: they created the trigger, approved it or
+  // replaced the secret. Approving it again then leaves the secret as it is.
+  optional bool secret_held = 16;
+  // The kind's settings. Secrets are encrypted at rest and masked in every response.
+  google.protobuf.Struct settings = 17;
+  // Unique on the agent.
+  string slug = 18;
+  // Hours per summary; `None` is off.
+  optional uint32 summary_hours = 19;
+  string title = 20;
+  TriageConfig triage = 21;
+  // The address a webhook receives requests at, relative to the server.
+  optional string address_path = 22;
+  TriggerRun latest_run = 23;
+  MonitorHealth monitor = 24;
+  // Whether it waits for a person: for approval, because something it needs is gone, or
+  // because its checks stopped.
+  bool needs_person = 25;
+  // Runs started in the last hour, which the hourly limit bounds.
+  uint32 runs_last_hour = 26;
+}
+
+message GetTriggerRunRequest {
+  string agent_id = 1;
+  string slug = 2;
+  int64 run_id = 3;
+}
+
+message GetTriggerRunResponse {
+  // A run, its events and its conversation.
+  GetTriggerRunResponseData data = 1;
+}
+
+// A run, its events and its conversation.
+message GetTriggerRunResponseData {
+  repeated TriggerEvent events = 1;
+  repeated SessionHistory history = 2;
+  TriggerRun run = 3;
+}
+
+message GetTriggerSummaryRequest {
+  string agent_id = 1;
+}
+
+message GetTriggerSummaryResponse {
+  // An agent's triggers in numbers, for the page's heading and its sidebar badge.
+  GetTriggerSummaryResponseData data = 1;
+}
+
+// An agent's triggers in numbers, for the page's heading and its sidebar badge.
+message GetTriggerSummaryResponseData {
+  // Those taking events now.
+  uint64 active = 1;
+  uint64 needs_person = 2;
+  uint64 total = 3;
+}
+
+message ListTriggerEventsRequest {
+  string agent_id = 1;
+  string slug = 2;
+  // Continue after the item with this time (RFC 3339) and id.
+  optional string before = 3;
+  optional int64 before_id = 4;
+  // At most 200; 50 when left out.
+  optional uint64 limit = 5;
+}
+
+message ListTriggerEventsResponse {
+  repeated ListTriggerEventsResponseData data = 1;
+}
+
+message ListTriggerEventsResponseData {
+  string agent_id = 1;
+  uint32 attempts = 2;
+  // Events folded into this record (a collapsed drop record counts more than one).
+  int64 count = 3;
+  int64 id = 4;
+  // Redacted and capped; `None` on a collapsed drop record and after
+  // [`PAYLOAD_RETENTION_DAYS`].
+  google.protobuf.Struct payload = 5;
+  // The filter, the triage verdict's reason, or why it was dropped.
+  optional string reason = 6;
+  string received_at = 7;
+  optional int64 run_id = 8;
+  EventStatus.Enum status = 9;
+  string trigger_id = 10;
+  // Triage failed and the event was counted as important.
+  bool untriaged = 11;
+}
+
+message ListTriggerKindsRequest {
+}
+
+message ListTriggerKindsResponse {
+  repeated ListTriggerKindsResponseData data = 1;
+}
+
+// A kind as the create form reads it.
+message ListTriggerKindsResponseData {
+  string id = 1;
+  KindListing listing = 2;
+  bool public = 3;
+}
+
+message ListTriggerRunsRequest {
+  string agent_id = 1;
+  string slug = 2;
+  // Continue after the item with this time (RFC 3339) and id.
+  optional string before = 3;
+  optional int64 before_id = 4;
+  // At most 200; 50 when left out.
+  optional uint64 limit = 5;
+}
+
+message ListTriggerRunsResponse {
+  repeated ListTriggerRunsResponseData data = 1;
+}
+
+message ListTriggerRunsResponseData {
+  string agent_id = 1;
+  optional string delivered_at = 2;
+  optional string finished_at = 3;
+  int64 id = 4;
+  // Set when the run ended with "nothing to report".
+  optional string quiet_note = 5;
+  string session_key = 6;
+  string started_at = 7;
+  TriggerRunState.Enum state = 8;
+  string trigger_id = 9;
+  // The trigger's slug when the run started; the conversation is addressed by it.
+  string trigger_slug = 10;
+}
+
+message ListTriggersRequest {
+  string agent_id = 1;
+}
+
+message ListTriggersResponse {
+  repeated ListTriggersResponseData data = 1;
+}
+
+// A trigger as people read it: secrets masked, with what the page needs to warn.
+message ListTriggersResponseData {
+  string agent_id = 1;
+  // Set for every trigger an agent creates, until a person approves it.
+  optional bool awaiting_approval = 2;
+  optional uint32 cooldown_secs = 3;
+  string created_at = 4;
+  // The person results and notices go to: a user id, resolved when the trigger is
+  // created. `None` means the agent's owner.
+  optional string delivers_to = 5;
+  // Runs per hour; `None` is no limit.
+  optional uint32 hourly_limit = 6;
+  // Random and global: a webhook's address.
+  string id = 7;
+  string instruction = 8;
+  bool is_active = 9;
+  // A trigger kind id: `webhook`, `monitor`, or an addon's.
+  string kind = 10;
+  optional string last_fired_at = 11;
+  optional string last_summary_at = 12;
+  // Why the trigger needs a person's attention, such as a removed triage model.
+  optional string needs_attention = 13;
+  optional OverlapPolicy.Enum overlap = 14;
+  Requester requester = 15;
+  // A person has been shown the current secret: they created the trigger, approved it or
+  // replaced the secret. Approving it again then leaves the secret as it is.
+  optional bool secret_held = 16;
+  // The kind's settings. Secrets are encrypted at rest and masked in every response.
+  google.protobuf.Struct settings = 17;
+  // Unique on the agent.
+  string slug = 18;
+  // Hours per summary; `None` is off.
+  optional uint32 summary_hours = 19;
+  string title = 20;
+  TriageConfig triage = 21;
+  // The address a webhook receives requests at, relative to the server.
+  optional string address_path = 22;
+  TriggerRun latest_run = 23;
+  MonitorHealth monitor = 24;
+  // Whether it waits for a person: for approval, because something it needs is gone, or
+  // because its checks stopped.
+  bool needs_person = 25;
+  // Runs started in the last hour, which the hourly limit bounds.
+  uint32 runs_last_hour = 26;
+}
+
+message ReceiveTriggerHookRequest {
+  // The trigger's address
+  string trigger_id = 1;
+  bytes body = 2;
+}
+
+message ReceiveTriggerHookResponse {
+  // A webhook event the trigger took.
+  ReceiveTriggerHookResponseData data = 1;
+}
+
+// A webhook event the trigger took.
+message ReceiveTriggerHookResponseData {
+  int64 event_id = 1;
+  AdmitOutcome.Enum outcome = 2;
+}
+
+message ReplaceTriggerSecretRequest {
+  string agent_id = 1;
+  string slug = 2;
+}
+
+message ReplaceTriggerSecretResponse {
+  // What creating a trigger, or replacing its secret, returns: the secret, this once.
+  ReplaceTriggerSecretResponseData data = 1;
+}
+
+// What creating a trigger, or replacing its secret, returns: the secret, this once.
+message ReplaceTriggerSecretResponseData {
+  optional string secret = 1;
+  TriggerResponse trigger = 2;
+}
+
+message TestTriggerRequest {
+  string agent_id = 1;
+  string slug = 2;
+}
+
+message TestTriggerResponse {
+  // What a check produced: the script's last expression, or why it failed.
+  TestTriggerResponseData data = 1;
+}
+
+// What a check produced: the script's last expression, or why it failed.
+message TestTriggerResponseData {
+  // The tools the script called, by name, for the test result.
+  repeated string calls = 1;
+  optional string error = 2;
+  // The check never ran because the agent could not be reached, which is no failure of the
+  // script's.
+  optional bool unavailable = 3;
+  google.protobuf.Value value = 4;
+}
+
+message UpdateTriggerRequest {
+  string agent_id = 1;
+  string slug = 2;
+  TriggerInput body = 3;
+}
+
+message UpdateTriggerResponse {
+  // A trigger as people read it: secrets masked, with what the page needs to warn.
+  UpdateTriggerResponseData data = 1;
+}
+
+// A trigger as people read it: secrets masked, with what the page needs to warn.
+message UpdateTriggerResponseData {
+  string agent_id = 1;
+  // Set for every trigger an agent creates, until a person approves it.
+  optional bool awaiting_approval = 2;
+  optional uint32 cooldown_secs = 3;
+  string created_at = 4;
+  // The person results and notices go to: a user id, resolved when the trigger is
+  // created. `None` means the agent's owner.
+  optional string delivers_to = 5;
+  // Runs per hour; `None` is no limit.
+  optional uint32 hourly_limit = 6;
+  // Random and global: a webhook's address.
+  string id = 7;
+  string instruction = 8;
+  bool is_active = 9;
+  // A trigger kind id: `webhook`, `monitor`, or an addon's.
+  string kind = 10;
+  optional string last_fired_at = 11;
+  optional string last_summary_at = 12;
+  // Why the trigger needs a person's attention, such as a removed triage model.
+  optional string needs_attention = 13;
+  optional OverlapPolicy.Enum overlap = 14;
+  Requester requester = 15;
+  // A person has been shown the current secret: they created the trigger, approved it or
+  // replaced the secret. Approving it again then leaves the secret as it is.
+  optional bool secret_held = 16;
+  // The kind's settings. Secrets are encrypted at rest and masked in every response.
+  google.protobuf.Struct settings = 17;
+  // Unique on the agent.
+  string slug = 18;
+  // Hours per summary; `None` is off.
+  optional uint32 summary_hours = 19;
+  string title = 20;
+  TriageConfig triage = 21;
+  // The address a webhook receives requests at, relative to the server.
+  optional string address_path = 22;
+  TriggerRun latest_run = 23;
+  MonitorHealth monitor = 24;
+  // Whether it waits for a person: for approval, because something it needs is gone, or
+  // because its checks stopped.
+  bool needs_person = 25;
+  // Runs started in the last hour, which the hourly limit bounds.
+  uint32 runs_last_hour = 26;
+}

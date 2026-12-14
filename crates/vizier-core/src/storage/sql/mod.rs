@@ -11,6 +11,7 @@ use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::sync::Arc;
 
+pub mod facts;
 pub mod postgres;
 pub mod sqlite;
 

@@ -9,21 +9,19 @@ use crate::dependencies::VizierDependencies;
 use crate::error::VizierError;
 use crate::indexer::VizierIndexer;
 use crate::schema::AgentId;
-use crate::skill::SkillManager;
+use crate::skill::scopes::SkillScope;
+use crate::skill::source::SkillSource;
 
 pub struct DeleteSkill {
     agent_id: AgentId,
-    agent_manager: SkillManager,
-    global_manager: SkillManager,
+    skills: Arc<dyn SkillSource>,
     indexer: Option<VizierIndexer>,
 }
 
 impl DeleteSkill {
     pub fn new(agent_id: AgentId, deps: VizierDependencies, indexer: Option<VizierIndexer>) -> Self {
-        let workspace = deps.config.workspace.clone();
         Self {
-            agent_manager: SkillManager::for_agent(&workspace, &agent_id),
-            global_manager: SkillManager::new(&workspace),
+            skills: deps.skills.clone(),
             agent_id,
             indexer,
         }
@@ -56,16 +54,12 @@ impl VizierTool for DeleteSkill {
     async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // The agent's own skill first, as `create_skill` writes there; then a global one.
         let scope = if self
-            .agent_manager
-            .delete_skill(&args.slug)
-            .map_err(|e| VizierError(e.to_string()))?
+            .skills
+            .remove(&SkillScope::Agent(self.agent_id.clone()), &args.slug)
+            .await?
         {
             scope_for_agent(&self.agent_id)
-        } else if self
-            .global_manager
-            .delete_skill(&args.slug)
-            .map_err(|e| VizierError(e.to_string()))?
-        {
+        } else if self.skills.remove(&SkillScope::Global, &args.slug).await? {
             global_scope().to_string()
         } else {
             return Err(VizierError(format!("Skill '{}' not found", args.slug)));

@@ -4,9 +4,12 @@ use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{JoinHandle, JoinSet};
 
-use crate::agents::supervisor::{AgentStatus, BuiltAgent, CurrentAgent, SharedStatus, Supervisor};
+use crate::agents::supervisor::{
+    AgentStatus, BuiltAgent, CurrentAgent, SharedStatus, StopMode, Supervisor,
+};
 use crate::constant::CORE_MD;
 use crate::dependencies::VizierDependencies;
+use crate::runtime::LOCAL_NODE;
 use crate::schema::{
     AgentCommand, AgentCommandResult, AgentConfig, AgentHealthStatus, AgentId, AgentSummary,
     IntegrationChanged, RevisionOrigin, RevisionTrigger,
@@ -17,10 +20,7 @@ use crate::storage::integration::IntegrationStorage;
 use crate::storage::user::UserStorage;
 use crate::transport::VizierRequestEnvelope;
 use crate::utils::agent_workspace;
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
+use std::sync::Arc;
 
 pub mod agent;
 pub mod asker;
@@ -44,9 +44,6 @@ pub mod tools;
 /// How long an update waits for the old agent to stop before aborting it.
 const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// The node id a single node claims its agents under. A Fleet worker passes its own with
-/// [`AgentHost::with_node`].
-const LOCAL_NODE: &str = "local";
 
 /// The supervisor's backoff (2 s doubling to 5 min), which an incomplete recovery pass follows too.
 const RECOVERY_RETRY_FIRST: Duration = Duration::from_secs(2);
@@ -71,14 +68,86 @@ enum Scoped {
     Agent,
 }
 
+/// What an [`AgentHostHandle`] asks of the running host. Handled on the host's command loop, so
+/// a take or release never races a command about the same agent.
+enum HostRequest {
+    Take {
+        agent_id: AgentId,
+        lease: Option<vizier_schema::FencingToken>,
+        resp: oneshot::Sender<Result<()>>,
+    },
+    Release {
+        agent_id: AgentId,
+        resp: oneshot::Sender<Result<()>>,
+    },
+    Held {
+        resp: oneshot::Sender<Vec<AgentId>>,
+    },
+}
+
+/// Drives a running [`AgentHost`] from outside: a Fleet worker takes and releases agents as
+/// placement and its leases decide. Cloneable; every clone talks to the same host.
+#[derive(Clone)]
+pub struct AgentHostHandle {
+    tx: mpsc::UnboundedSender<HostRequest>,
+}
+
+impl std::fmt::Debug for AgentHostHandle {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AgentHostHandle")
+    }
+}
+
+impl AgentHostHandle {
+    async fn ask<T>(&self, request: impl FnOnce(oneshot::Sender<T>) -> HostRequest) -> Result<T> {
+        let (resp, answer) = oneshot::channel();
+        self.tx
+            .send(request(resp))
+            .map_err(|_| anyhow::anyhow!("the agent host is not running"))?;
+        answer
+            .await
+            .map_err(|_| anyhow::anyhow!("the agent host stopped before answering"))
+    }
+
+    /// Start holding a stored agent: claim its scope (under `lease`, the bus fencing token of the
+    /// agent's lease, in a cluster), recover what its previous owner left, and run it. Holding it
+    /// already is not an error.
+    pub async fn take(
+        &self,
+        agent_id: AgentId,
+        lease: Option<vizier_schema::FencingToken>,
+    ) -> Result<()> {
+        self.ask(|resp| HostRequest::Take { agent_id, lease, resp }).await?
+    }
+
+    /// Stop holding an agent. Its running turns end without being resumed here; the next owner
+    /// resumes them.
+    pub async fn release(&self, agent_id: AgentId) -> Result<()> {
+        self.ask(|resp| HostRequest::Release { agent_id, resp }).await?
+    }
+
+    /// The agents the host holds now, sorted.
+    pub async fn held(&self) -> Result<Vec<AgentId>> {
+        self.ask(|resp| HostRequest::Held { resp }).await
+    }
+}
+
+/// The next `agents.cmd` command; never resolves on a host that does not serve them.
+async fn fleet_command(commands: &mut Option<crate::transport::AgentCommands>) -> Option<AgentCommand> {
+    match commands {
+        Some(commands) => commands.recv().await,
+        None => std::future::pending().await,
+    }
+}
+
 /// One agent's supervisor. Every agent in storage has one, whether it is running, starting
 /// or failed, so update and delete always find it (#42).
 struct AgentProcess {
     handle: JoinHandle<()>,
     shutdown: watch::Sender<bool>,
-    /// Set before a stop that is a delete: a replacement instance (update, restart) resumes
-    /// the turns this one was running, a delete does not.
-    deleting: Arc<AtomicBool>,
+    /// Set before a stop that is not a replacement: a replacement instance (update, restart)
+    /// resumes the turns this one was running, a delete or a hand-over does not.
+    stop_mode: StopMode,
     status: SharedStatus,
     current: CurrentAgent,
     /// The agent's request channel, registered once and handed from one supervisor to the
@@ -124,7 +193,9 @@ enum BuildKind {
 pub struct AgentHost {
     deps: VizierDependencies,
     /// Commands from `agents.cmd`, subscribed before this struct exists so none is missed.
-    commands: crate::transport::AgentCommands,
+    /// `None` on a cluster worker: the fleet-wide creates belong to the control leader there,
+    /// and a second subscriber would answer them too.
+    commands: Option<crate::transport::AgentCommands>,
     processes: HashMap<AgentId, AgentProcess>,
     /// Builds run as their own tasks, so one slow build (an Ollama pull, an embedder) does
     /// not hold up every other agent's commands and health checks (#52).
@@ -149,6 +220,9 @@ pub struct AgentHost {
     /// The tasks tied to a held agent: its ownership watcher and any recovery retry. Aborted when
     /// the agent is released.
     owned_tasks: HashMap<AgentId, Vec<JoinHandle<()>>>,
+    /// What [`AgentHostHandle`]s ask, read on the command loop.
+    requests_tx: mpsc::UnboundedSender<HostRequest>,
+    requests_rx: mpsc::UnboundedReceiver<HostRequest>,
 }
 
 impl AgentHost {
@@ -168,8 +242,28 @@ impl AgentHost {
         node: impl Into<String>,
     ) -> Result<Self> {
         let commands = deps.transport.serve_agent_commands().await?;
+        Self::build(deps, held, node.into(), Some(commands)).await
+    }
+
+    /// A cluster worker's host: it answers only for the agents it holds, on their own subjects,
+    /// and leaves `agents.cmd` to the control leader.
+    pub async fn placed(
+        deps: VizierDependencies,
+        held: Vec<AgentId>,
+        node: impl Into<String>,
+    ) -> Result<Self> {
+        Self::build(deps, held, node.into(), None).await
+    }
+
+    async fn build(
+        deps: VizierDependencies,
+        held: Vec<AgentId>,
+        node: String,
+        commands: Option<crate::transport::AgentCommands>,
+    ) -> Result<Self> {
         let (scoped_tx, scoped_rx) = mpsc::unbounded_channel();
         let (lost_tx, lost_rx) = mpsc::unbounded_channel();
+        let (requests_tx, requests_rx) = mpsc::unbounded_channel();
         let mut agents = Self {
             deps,
             commands,
@@ -179,10 +273,12 @@ impl AgentHost {
             scoped: HashMap::new(),
             scoped_tx,
             scoped_rx,
-            node: node.into(),
+            node,
             lost_tx,
             lost_rx,
             owned_tasks: HashMap::new(),
+            requests_tx,
+            requests_rx,
         };
 
         for agent_id in held {
@@ -201,10 +297,21 @@ impl AgentHost {
     /// ownership scope, recover what the previous owner left (re-sending its pending turns), and
     /// start it.
     pub async fn take(&mut self, agent_id: AgentId, config: AgentConfig) -> Result<()> {
+        self.take_leased(agent_id, config, None).await
+    }
+
+    /// [`Self::take`] under `lease`, the fencing token of the agent's bus lease: the claim is
+    /// refused if a newer lease already claimed the agent.
+    pub async fn take_leased(
+        &mut self,
+        agent_id: AgentId,
+        config: AgentConfig,
+        lease: Option<vizier_schema::FencingToken>,
+    ) -> Result<()> {
         tracing::info!("starting agent: {}", agent_id);
         let recv = self.deps.transport.register_agent(agent_id.clone()).await;
         self.subscribe_scoped(&agent_id).await?;
-        let fence = match self.claim(&agent_id).await {
+        let fence = match self.claim(&agent_id, lease).await {
             Ok(fence) => fence,
             Err(e) => {
                 // Not ours to run: leave its channel and commands to whoever owns it.
@@ -224,12 +331,16 @@ impl AgentHost {
 
     /// Claim `agent:{id}` for this host (single node: no lease, so it always succeeds) and watch
     /// for the claim being superseded, which releases the agent (contract rule 6).
-    async fn claim(&mut self, agent_id: &AgentId) -> Result<Fence> {
+    async fn claim(
+        &mut self,
+        agent_id: &AgentId,
+        lease: Option<vizier_schema::FencingToken>,
+    ) -> Result<Fence> {
         let scope = Scope::Agent(agent_id.clone());
         let fence = self
             .deps
             .storage
-            .claim(&scope, &self.node, None)
+            .claim(&scope, &self.node, lease)
             .await
             .map_err(|e| anyhow::anyhow!("could not claim agent '{agent_id}': {e:#}"))?;
         let mut lost = self.deps.storage.ownership_lost(&scope);
@@ -286,7 +397,8 @@ impl AgentHost {
         crate::agents::views::publish_health(&self.deps, id, &status);
     }
 
-    /// Let an agent go. The running turns end the way a delete ends them.
+    /// Let an agent go to another node. Its running turns stop without being resumed or closed
+    /// here, and its scripts and consultations are kept: the next owner's recovery picks them up.
     pub async fn release(&mut self, agent_id: &AgentId) -> Result<()> {
         for task in self.owned_tasks.remove(agent_id).unwrap_or_default() {
             task.abort();
@@ -294,10 +406,40 @@ impl AgentHost {
         self.release_scoped(agent_id);
         self.deps.transport.unregister_agent(agent_id).await;
         if let Some(process) = self.processes.remove(agent_id) {
-            process.deleting.store(true, Ordering::SeqCst);
+            process.stop_mode.hand_over();
             process.stop(agent_id).await;
         }
         Ok(())
+    }
+
+    /// A handle for taking and releasing agents while [`Self::run`] runs.
+    pub fn handle(&self) -> AgentHostHandle {
+        AgentHostHandle { tx: self.requests_tx.clone() }
+    }
+
+    async fn handle_request(&mut self, request: HostRequest) {
+        match request {
+            HostRequest::Take { agent_id, lease, resp } => {
+                let result = if self.processes.contains_key(&agent_id) {
+                    Ok(())
+                } else {
+                    match self.deps.storage.get_agent(&agent_id).await {
+                        Ok(Some(config)) => self.take_leased(agent_id, config, lease).await,
+                        Ok(None) => Err(anyhow::anyhow!("agent '{agent_id}' is not stored")),
+                        Err(e) => Err(e),
+                    }
+                };
+                let _ = resp.send(result);
+            }
+            HostRequest::Release { agent_id, resp } => {
+                let _ = resp.send(self.release(&agent_id).await);
+            }
+            HostRequest::Held { resp } => {
+                let mut held: Vec<AgentId> = self.processes.keys().cloned().collect();
+                held.sort();
+                let _ = resp.send(held);
+            }
+        }
     }
 
     /// Subscribe to one agent's commands, so the seam can reach it.
@@ -341,9 +483,9 @@ impl AgentHost {
         let (shutdown, shutdown_rx) = watch::channel(false);
         let status = SharedStatus::default();
         let current = CurrentAgent::default();
-        let deleting = Arc::new(AtomicBool::new(false));
+        let stop_mode = StopMode::default();
         let supervisor = Supervisor {
-            deleting: deleting.clone(),
+            stop_mode: stop_mode.clone(),
             current: current.clone(),
             agent_id: agent_id.clone(),
             deps: self.deps.clone(),
@@ -358,7 +500,7 @@ impl AgentHost {
             AgentProcess {
                 handle,
                 shutdown,
-                deleting,
+                stop_mode,
                 status,
                 current,
                 recv,
@@ -397,7 +539,8 @@ impl AgentHost {
                         let _ = self.release(&agent_id).await;
                     }
                 }
-                cmd = self.commands.recv() => match cmd {
+                Some(request) = self.requests_rx.recv() => self.handle_request(request).await,
+                cmd = fleet_command(&mut self.commands) => match cmd {
                     Some(cmd) => self.handle_command(cmd, Scoped::Fleet).await,
                     None => return Err(anyhow::anyhow!("the agent command channel closed")),
                 },
@@ -692,7 +835,7 @@ impl AgentHost {
             ));
         }
         // A new agent has nothing to recover, but it is owned like any other.
-        if let Err(e) = self.claim(&agent_id).await {
+        if let Err(e) = self.claim(&agent_id, None).await {
             return AgentCommandResult::Error(format!("{e:#}"));
         }
         let summary = self.summary(&agent_id, &config).await;
@@ -811,7 +954,7 @@ impl AgentHost {
         // loop that ended before the mark took the update/restart teardown (consultations of
         // this agent never stopped, its detached scripts interrupted instead of forgotten).
         if let Some(process) = self.processes.get(agent_id) {
-            process.deleting.store(true, Ordering::SeqCst);
+            process.stop_mode.delete();
         }
         self.deps
             .transport

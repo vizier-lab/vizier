@@ -36,7 +36,7 @@ pub fn task() -> Router<HTTPState> {
 
 #[derive(Debug, Deserialize, utoipa::ToSchema)]
 pub struct GetTasksQuery {
-    is_active: Option<bool>,
+    pub is_active: Option<bool>,
 }
 
 fn services(state: &HTTPState) -> Services {
@@ -50,50 +50,10 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
     )
 }
 
-/// Filters `active` and `last_run_failed`; sorts `next_run` (soonest first, none last),
-/// `name` and `last_run` (newest first).
-struct TaskListing;
-
-impl Listing<TaskResponse> for TaskListing {
-    fn matches(&self, item: &TaskResponse, q: &str) -> bool {
-        item.title.to_lowercase().contains(q) || item.slug.to_lowercase().contains(q)
-    }
-
-    fn filter_keys(&self, _: &[TaskResponse]) -> Vec<String> {
-        vec!["active".into(), "last_run_failed".into()]
-    }
-
-    fn in_filter(&self, filter: &str, item: &TaskResponse) -> bool {
-        match filter {
-            "active" => item.is_active,
-            "last_run_failed" => item
-                .last_run
-                .as_ref()
-                .is_some_and(|r| matches!(r.state, TaskRunState::NoResponse | TaskRunState::Interrupted)),
-            _ => false,
-        }
-    }
-
-    fn sort_key(&self, item: &TaskResponse, sort: &str) -> SortKey {
-        match sort {
-            "name" => SortKey::text(&item.title),
-            "last_run" => SortKey::Num(item.last_run.as_ref().map_or(0, |r| r.ran_at.timestamp_millis())),
-            // No next run sorts after every real one.
-            _ => SortKey::Num(item.next_run.map_or(i64::MAX, |t| t.timestamp_millis())),
-        }
-    }
-
-    fn sorts(&self) -> &'static [&'static str] {
-        &["next_run", "name", "last_run"]
-    }
-
-    fn default_order(&self, sort: &str) -> SortOrder {
-        if sort == "last_run" { SortOrder::Desc } else { SortOrder::Asc }
-    }
-}
-
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "list_tasks",
     path = "/agents/{agent_id}/tasks",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -117,13 +77,15 @@ pub async fn get_tasks(
     Extension(user): Extension<crate::auth::Principal>,
 ) -> models::response::Response<serde_json::Value> {
     match tasks::list(&services(&state), &user, &agent_id, params.is_active).await {
-        Ok(response) => page::respond(response, &TaskListing, &list),
+        Ok(response) => page::respond(response, &tasks::TaskListing, &list),
         Err(e) => fail(e),
     }
 }
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "get_task",
     path = "/agents/{agent_id}/tasks/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -148,6 +110,8 @@ pub async fn get_task(
 
 #[utoipa::path(
     post,
+    tag = "agent_tasks",
+    operation_id = "create_task",
     path = "/agents/{agent_id}/tasks",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -174,6 +138,8 @@ pub async fn create_task(
 
 #[utoipa::path(
     put,
+    tag = "agent_tasks",
+    operation_id = "update_task",
     path = "/agents/{agent_id}/tasks/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -201,6 +167,8 @@ pub async fn update_task(
 
 #[utoipa::path(
     delete,
+    tag = "agent_tasks",
+    operation_id = "delete_task",
     path = "/agents/{agent_id}/tasks/{slug}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -227,15 +195,17 @@ pub async fn delete_task(
 pub struct RunsQuery {
     /// `ran_at` of the oldest run on the previous page.
     #[serde(default, deserialize_with = "vizier_core::time::deserialize_query_time")]
-    before: Option<chrono::DateTime<chrono::Local>>,
+    pub before: Option<chrono::DateTime<chrono::Local>>,
     /// That run's `id`, completing the cursor so runs sharing a millisecond cannot
     /// straddle a page boundary. Ignored without `before`.
-    before_id: Option<i64>,
-    limit: Option<usize>,
+    pub before_id: Option<i64>,
+    pub limit: Option<usize>,
 }
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "list_task_runs",
     path = "/agents/{agent_id}/tasks/{slug}/runs",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -273,6 +243,8 @@ pub async fn list_runs(
 
 #[utoipa::path(
     get,
+    tag = "agent_tasks",
+    operation_id = "get_task_run_history",
     path = "/agents/{agent_id}/tasks/{slug}/runs/{run_id}/history",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -354,12 +326,12 @@ mod listing_tests {
         .map(TaskResponse::from)
         .collect();
         let q = ListQuery { limit: Some(10), ..Default::default() };
-        let page = paginate(items.clone(), &TaskListing, &q).ok().unwrap();
+        let page = paginate(items.clone(), &tasks::TaskListing, &q).ok().unwrap();
         assert_eq!(page.items.iter().map(|t| t.slug.as_str()).collect::<Vec<_>>(), ["soon", "later", "off"]);
         assert_eq!(page.counts["active"], 2);
 
         let q = ListQuery { filter: Some("active".into()), q: Some("LAT".into()), limit: Some(10), ..Default::default() };
-        let page = paginate(items, &TaskListing, &q).ok().unwrap();
+        let page = paginate(items, &tasks::TaskListing, &q).ok().unwrap();
         assert_eq!(page.total, 1);
     }
 }

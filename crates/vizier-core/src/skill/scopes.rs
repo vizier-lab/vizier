@@ -184,6 +184,19 @@ impl SkillScopes {
         }
     }
 
+    /// The scopes of a turn as `source` keeps them on this node: the agent's own skills, then the
+    /// global ones. [`crate::skill::source::scopes`] brings them up to date first.
+    pub fn of(source: &dyn crate::skill::source::SkillSource, agent_id: &AgentId) -> Self {
+        use crate::skill::source::manager;
+        let agent = SkillScope::Agent(agent_id.clone());
+        Self {
+            roots: vec![
+                (agent.clone(), manager(source, &agent)),
+                (SkillScope::Global, manager(source, &SkillScope::Global)),
+            ],
+        }
+    }
+
     /// Every skill of every scope, one entry per slug, highest precedence first, plus what could
     /// not be read.
     pub fn discover(&self) -> Discovered {

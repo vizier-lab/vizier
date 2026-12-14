@@ -24,6 +24,10 @@ impl IntegrationKind for DiscordKind {
         "discord"
     }
 
+    fn required_flag(&self) -> Option<&'static str> {
+        Some("channel-discord")
+    }
+
     fn family(&self) -> IntegrationFamily {
         IntegrationFamily::Channel
     }

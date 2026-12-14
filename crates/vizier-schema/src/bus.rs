@@ -35,7 +35,7 @@ impl Bus {
     }
 
     /// Refuse startup when the backend lacks something `needed` asks for, naming the first
-    /// missing capability (rule 15).
+    /// missing capability (rule 16).
     pub fn require(&self, needed: &Capabilities) -> Result<(), BusError> {
         match self.capabilities.missing(needed).first() {
             Some(missing) => Err(BusError::Unsupported(*missing)),
@@ -99,6 +99,9 @@ mod tests {
             Err(BusError::Closed)
         }
         async fn put(&self, _: &str, _: Vec<u8>) -> Result<Revision, BusError> {
+            Err(BusError::Closed)
+        }
+        async fn put_ttl(&self, _: &str, _: Vec<u8>, _: Duration) -> Result<Revision, BusError> {
             Err(BusError::Closed)
         }
         async fn cas(&self, _: &str, _: Option<Revision>, _: Vec<u8>) -> Result<Revision, BusError> {

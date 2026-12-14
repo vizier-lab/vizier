@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
+import { joinNames } from '../lib/connect'
 import { cardState } from '../lib/integrations'
 import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
 import { useIntegrationList } from '../lib/useIntegrationList'
@@ -11,6 +12,7 @@ import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsAp
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
+import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
 
 const PLATFORMS = [
@@ -20,6 +22,21 @@ const PLATFORMS = [
 ] as const
 
 type Platform = (typeof PLATFORMS)[number]['value']
+
+/** The platforms this build can connect to: each is its own `channel/<platform>` capability. */
+export const builtPlatforms = (features: string[] | null) => PLATFORMS.filter((p) => hasCapability(features, `channel/${p.value}`))
+
+/** The empty page's invitation, naming only the platforms this build can connect to. */
+export function noChannelsMessage(platforms: readonly { value: string; label: string }[]): string {
+    const bots = platforms.filter((p) => p.value !== 'whatsapp').map((p) => p.label)
+    const number = platforms.some((p) => p.value === 'whatsapp')
+    const bot = bots.length > 0 ? `a ${joinNames(bots, 'or')} bot` : undefined
+    if (bot && number) return `Connect ${bot}, or a WhatsApp number, to chat with this agent there.`
+    return `Connect ${bot ?? 'a WhatsApp number'} to chat with this agent there.`
+}
+
+/** What the page says when this build has no chat platform at all. */
+export const NO_PLATFORMS_MESSAGE = `This server was built without ${joinNames(PLATFORMS.map((p) => p.label))}. The agent still talks in the WebUI.`
 
 const platformLabel = (kind: string) => PLATFORMS.find((p) => p.value === kind)?.label ?? kind
 
@@ -42,6 +59,8 @@ export default function IntegrationsChannels() {
     const [replacing, setReplacing] = useState<IntegrationItem | null>(null)
     const [editing, setEditing] = useState<IntegrationItem | null>(null)
     const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
+    const platforms = builtPlatforms(useCapabilities((s) => s.features))
+    const canAdd = !!data?.can_manage && platforms.length > 0
 
     const change = async (what: Promise<unknown>, failure: string) => {
         try {
@@ -58,7 +77,7 @@ export default function IntegrationsChannels() {
             title="Channels"
             meta="Where this agent talks besides the WebUI · one connection per platform"
             actions={
-                data?.can_manage ? (
+                canAdd ? (
                     <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
                         Add connection
                     </Button>
@@ -70,13 +89,15 @@ export default function IntegrationsChannels() {
                     <EmptyState kind="error" title="Couldn’t load channels" message={error.message} />
                 ) : !data ? (
                     <Skeleton className="h-120" />
+                ) : data.items.length === 0 && platforms.length === 0 ? (
+                    <EmptyState kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
                 ) : data.items.length === 0 ? (
                     <EmptyState
                         kind="empty"
                         icon="channels"
                         title="No channels yet"
-                        message="Connect a Discord or Telegram bot, or a WhatsApp number, to chat with this agent there."
-                        action={data.can_manage ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
+                        message={noChannelsMessage(platforms)}
+                        action={canAdd ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
                     />
                 ) : (
                     data.items.map((item) => {
@@ -128,6 +149,7 @@ export default function IntegrationsChannels() {
             </Panes>
 
             <AddConnection
+                platforms={platforms}
                 open={adding}
                 onClose={() => setAdding(false)}
                 onAdd={async (kind, settings) => {
@@ -180,8 +202,22 @@ export default function IntegrationsChannels() {
     )
 }
 
-function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () => void; onAdd: (kind: Platform, settings: Record<string, unknown>) => Promise<void> }) {
-    const [kind, setKind] = useState<Platform>('discord')
+type PlatformOption = (typeof PLATFORMS)[number]
+
+function AddConnection({
+    platforms,
+    open,
+    onClose,
+    onAdd,
+}: {
+    platforms: PlatformOption[]
+    open: boolean
+    onClose: () => void
+    onAdd: (kind: Platform, settings: Record<string, unknown>) => Promise<void>
+}) {
+    const [chosen, setKind] = useState<Platform>(platforms[0]?.value ?? 'discord')
+    // The capabilities arrive after the first render; a platform the build lacks is never chosen.
+    const kind = platforms.some((p) => p.value === chosen) ? chosen : (platforms[0]?.value ?? chosen)
     const [token, setToken] = useState('')
     const [whatsapp, setWhatsApp] = useState<WhatsAppDraft>(() => draftOf())
     const [busy, setBusy] = useState(false)
@@ -209,7 +245,7 @@ function AddConnection({ open, onClose, onAdd }: { open: boolean; onClose: () =>
             >
                 <FilterTabs
                     aria-label="Platform"
-                    options={[...PLATFORMS]}
+                    options={platforms}
                     value={kind}
                     onChange={(next) => {
                         setKind(next)

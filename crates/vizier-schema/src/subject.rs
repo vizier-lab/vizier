@@ -21,6 +21,8 @@ pub const PROCESS_CMD: &str = "process.cmd";
 pub const INTEGRATION_CHANGED: &str = "integration.changed";
 /// Subject for inbox fan-out: notifications created or read, and live setup status.
 pub const INBOX_EVENTS: &str = "inbox.events";
+/// Subject for installed-skill change fan-out: a node mirrors the named skill again.
+pub const SKILL_CHANGED: &str = "skill.changed";
 
 fn is_token_char(c: char) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '%' | '~')
@@ -135,6 +137,11 @@ impl Subject {
         Self::with_id("ui", session, Some("verify"))
     }
 
+    /// `gateway.{node}.client`: client tool traffic for the sockets one gateway node holds.
+    pub fn gateway_client(node: &str) -> Self {
+        Self::with_id("gateway", node, Some("client"))
+    }
+
     /// `reply.{uuid}` — the uuid in simple (no-dash) form.
     pub fn reply(id: uuid::Uuid) -> Self {
         Self(format!("reply.{}", id.simple()))
@@ -161,8 +168,19 @@ impl Subject {
         Self(PROCESS_CMD.into())
     }
 
+    /// `process.{node}.cmd`: one node's command socket. On a shared bus every node has its own,
+    /// so a command typed on one machine (a shutdown) is answered by that node alone.
+    pub fn process_cmd_of(node: &str) -> Self {
+        Self::with_id("process", node, Some("cmd"))
+    }
+
     pub fn integration_changed() -> Self {
         Self(INTEGRATION_CHANGED.into())
+    }
+
+    /// `skill.changed`
+    pub fn skill_changed() -> Self {
+        Self(SKILL_CHANGED.into())
     }
 
     /// `inbox.events`
@@ -305,6 +323,14 @@ mod tests {
         assert_eq!(subject.as_str(), "inbox.events");
         assert_eq!(Subject::parse("inbox.events").unwrap(), subject);
         assert!(p("inbox.events").matches(&subject));
+        assert!(!p("session.>").matches(&subject));
+    }
+
+    #[test]
+    fn a_gateway_client_subject_names_one_node() {
+        let subject = Subject::gateway_client("gw.1");
+        assert_eq!(subject.as_str(), "gateway.gw%2E1.client");
+        assert!(p("gateway.*.client").matches(&subject));
         assert!(!p("session.>").matches(&subject));
     }
 

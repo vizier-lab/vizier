@@ -100,6 +100,9 @@ fn checks() -> Vec<(&'static str, Capability, Check)> {
         ("lease_watch", Leases, check!(lease_watch)),
         ("state_cas", SharedState, check!(state_cas)),
         ("state_watch", SharedState, check!(state_watch)),
+        ("state_ttl_expiry", SharedState, check!(state_ttl_expiry)),
+        ("state_ttl_rewrite_extends", SharedState, check!(state_ttl_rewrite_extends)),
+        ("state_put_clears_ttl", SharedState, check!(state_put_clears_ttl)),
     ]
 }
 
@@ -365,4 +368,56 @@ async fn state_watch(bus: Bus) -> Verdict {
         })
         .collect();
     ensure(shape == ["put k/a", "delete k/a"], format!("watcher saw {shape:?}"))
+}
+
+/// Let any expiry task that is due run.
+async fn settle() {
+    for _ in 0..4 {
+        tokio::task::yield_now().await;
+    }
+}
+
+async fn state_ttl_expiry(bus: Bus) -> Verdict {
+    let st = &bus.state;
+    let mut watch = st.watch("hb.").await.map_err(s)?;
+    st.put_ttl("hb.a", b"1".to_vec(), TTL).await.map_err(s)?;
+    ensure(st.get("hb.a").await.map_err(s)?.is_some(), "a key put with a TTL was not readable")?;
+    pass_ttl().await;
+    ensure(st.get("hb.a").await.map_err(s)?.is_none(), "a key outlived its TTL")?;
+    let mut events = Vec::new();
+    while let Ok(Some(event)) = tokio::time::timeout(Duration::from_millis(50), watch.recv()).await {
+        events.push(event);
+    }
+    let shape: Vec<_> = events
+        .iter()
+        .map(|e| match e {
+            StateEvent::Put { key, .. } => format!("put {key}"),
+            StateEvent::Delete { key } => format!("delete {key}"),
+        })
+        .collect();
+    ensure(shape == ["put hb.a", "delete hb.a"], format!("watcher saw {shape:?}"))
+}
+
+async fn state_ttl_rewrite_extends(bus: Bus) -> Verdict {
+    let st = &bus.state;
+    let step = TTL * 6 / 10;
+    st.put_ttl("hb.a", b"1".to_vec(), TTL).await.map_err(s)?;
+    tokio::time::sleep(step).await;
+    st.put_ttl("hb.a", b"2".to_vec(), TTL).await.map_err(s)?;
+    tokio::time::sleep(step).await;
+    settle().await;
+    // Past the first write's TTL, within the second's.
+    let current = st.get("hb.a").await.map_err(s)?;
+    ensure(current.map(|v| v.value) == Some(b"2".to_vec()), "a rewritten key expired on its first TTL")?;
+    pass_ttl().await;
+    ensure(st.get("hb.a").await.map_err(s)?.is_none(), "a rewritten key outlived its second TTL")
+}
+
+async fn state_put_clears_ttl(bus: Bus) -> Verdict {
+    let st = &bus.state;
+    st.put_ttl("hb.a", b"1".to_vec(), TTL).await.map_err(s)?;
+    st.put("hb.a", b"2".to_vec()).await.map_err(s)?;
+    pass_ttl().await;
+    let current = st.get("hb.a").await.map_err(s)?;
+    ensure(current.map(|v| v.value) == Some(b"2".to_vec()), "a plain put did not clear the earlier TTL")
 }

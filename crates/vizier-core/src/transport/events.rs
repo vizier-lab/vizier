@@ -2,23 +2,41 @@
 //!
 //! `publish_session_event` and `publish_integration_change` stay synchronous fire-and-forget calls,
 //! and the subscribers keep their `broadcast` receivers (and their lag behaviour). In between sits
-//! one pump task: it subscribes to `session.>` and `integration.changed` **before** it publishes
+//! one pump task: it subscribes to `session.>`, `integration.changed` and `skill.changed` **before** it publishes
 //! anything, publishes the outbox in order, and fans what comes back into the local broadcasts. So an
 //! event another node publishes reaches the same subscribers as one published here.
 //!
 //! An event that cannot be put on the bus (over the payload limit, or not encodable) is still
 //! delivered to the local subscribers directly rather than lost.
+//!
+//! Session events are the exception to the round trip: they reach this node's subscribers at
+//! once, one frame at a time as before, and go on the bus for the other nodes only (the pump
+//! drops its own when they come back). Token deltas, the bulk of a turn's frames, are held up to
+//! [`DELTA_BATCH`] and sent to the other nodes together; any other frame sends the held deltas
+//! first, so every node sees one session's frames in the order they were made.
+
+use std::time::Duration;
 
 use tokio::sync::{broadcast, mpsc};
 use vizier_schema::{Bus, Envelope, Subject, SubjectPattern};
 
 use super::{InboxEvent, SessionEvent};
-use crate::{apps::events::AppEvent, schema::IntegrationChanged};
+use crate::{apps::events::AppEvent, schema::IntegrationChanged, skill::source::SkillChanged};
 
 pub const KIND_SESSION_EVENT: &str = "session_event";
+/// Several events of one session, in order: the token deltas held for a batch.
+pub const KIND_SESSION_EVENTS: &str = "session_events";
 pub const KIND_INTEGRATION_CHANGED: &str = "integration_changed";
 pub const KIND_INBOX_EVENT: &str = "inbox_event";
 pub const KIND_APP_EVENT: &str = "app_event";
+pub const KIND_SKILL_CHANGED: &str = "skill_changed";
+
+/// How long token deltas wait for company before going to the other nodes.
+pub(super) const DELTA_BATCH: Duration = Duration::from_millis(75);
+/// The most deltas held at once; a fuller batch goes at once.
+const DELTA_BATCH_MAX: usize = 64;
+/// Which pump published a session event, so it can skip its own when they come back.
+const HEADER_ORIGIN: &str = "x-vizier-origin";
 
 #[allow(clippy::large_enum_variant)]
 pub(super) enum Outgoing {
@@ -26,6 +44,7 @@ pub(super) enum Outgoing {
     Integration(IntegrationChanged),
     Inbox(InboxEvent),
     App(AppEvent),
+    Skill(SkillChanged),
 }
 
 /// Start the pump. Needs a running tokio runtime.
@@ -35,30 +54,35 @@ pub(super) fn start(
     integration_tx: broadcast::Sender<IntegrationChanged>,
     inbox_tx: broadcast::Sender<InboxEvent>,
     app_tx: broadcast::Sender<AppEvent>,
+    skill_tx: broadcast::Sender<SkillChanged>,
 ) -> mpsc::UnboundedSender<Outgoing> {
     let (outbox, rx) = mpsc::unbounded_channel();
-    tokio::spawn(pump(bus, rx, session_tx, integration_tx, inbox_tx, app_tx));
+    tokio::spawn(pump(bus, rx, Locals { session_tx, integration_tx, inbox_tx, app_tx, skill_tx }));
     outbox
 }
 
-async fn pump(
-    bus: Bus,
-    mut outbox: mpsc::UnboundedReceiver<Outgoing>,
+/// The local broadcasts the pump fans into.
+struct Locals {
     session_tx: broadcast::Sender<SessionEvent>,
     integration_tx: broadcast::Sender<IntegrationChanged>,
     inbox_tx: broadcast::Sender<InboxEvent>,
     app_tx: broadcast::Sender<AppEvent>,
-) {
+    skill_tx: broadcast::Sender<SkillChanged>,
+}
+
+async fn pump(bus: Bus, mut outbox: mpsc::UnboundedReceiver<Outgoing>, locals: Locals) {
+    let Locals { session_tx, integration_tx, inbox_tx, app_tx, skill_tx } = locals;
     let sessions = bus.messaging.subscribe(SubjectPattern::parse("session.>").expect("a valid pattern")).await;
     let integrations = bus.messaging.subscribe(SubjectPattern::from(&Subject::integration_changed())).await;
     let inboxes = bus.messaging.subscribe(SubjectPattern::from(&Subject::inbox_events())).await;
     let apps = bus.messaging.subscribe(SubjectPattern::parse("app.>").expect("a valid pattern")).await;
-    let (mut sessions, mut integrations, mut inboxes, mut apps) = match (sessions, integrations, inboxes, apps) {
-        (Ok(s), Ok(i), Ok(b), Ok(a)) => (s, i, b, a),
-        (s, i, b, a) => {
+    let skills = bus.messaging.subscribe(SubjectPattern::from(&Subject::skill_changed())).await;
+    let (mut sessions, mut integrations, mut inboxes, mut apps, mut skills) = match (sessions, integrations, inboxes, apps, skills) {
+        (Ok(s), Ok(i), Ok(b), Ok(a), Ok(k)) => (s, i, b, a, k),
+        (s, i, b, a, k) => {
             tracing::error!(
                 "could not subscribe to events on the bus: {:?}",
-                s.err().or(i.err()).or(b.err()).or(a.err())
+                s.err().or(i.err()).or(b.err()).or(a.err()).or(k.err())
             );
             // Nothing can come back, so deliver what is published here straight to the subscribers.
             while let Some(out) = outbox.recv().await {
@@ -75,21 +99,41 @@ async fn pump(
                     Outgoing::App(ev) => {
                         let _ = app_tx.send(ev);
                     }
+                    Outgoing::Skill(ev) => {
+                        let _ = skill_tx.send(ev);
+                    }
                 }
             }
             return;
         }
     };
 
+    let origin = uuid::Uuid::new_v4().to_string();
+    let mut held = Deltas::default();
     loop {
+        let due = held.due.unwrap_or_else(tokio::time::Instant::now);
         tokio::select! {
             out = outbox.recv() => {
-                let Some(out) = out else { break };
+                let Some(out) = out else {
+                    held.flush(&bus, &origin).await;
+                    break;
+                };
                 match out {
-                    Outgoing::Session(ev) => publish_session(&bus, &session_tx, ev).await,
+                    Outgoing::Session(ev) => {
+                        let _ = session_tx.send(ev.clone());
+                        if ev.frame.is_delta() {
+                            if held.push(ev) {
+                                held.flush(&bus, &origin).await;
+                            }
+                        } else {
+                            held.flush(&bus, &origin).await;
+                            publish_session(&bus, &origin, vec![ev]).await;
+                        }
+                    }
                     Outgoing::Integration(ev) => publish_integration(&bus, &integration_tx, ev).await,
                     Outgoing::Inbox(ev) => publish_inbox(&bus, &inbox_tx, ev).await,
                     Outgoing::App(ev) => publish_app(&bus, &app_tx, ev).await,
+                    Outgoing::Skill(ev) => publish_skill(&bus, &skill_tx, ev).await,
                 }
             }
             Some((_, envelope)) = apps.recv() => {
@@ -112,10 +156,27 @@ async fn pump(
                     tracing::warn!(lost, "the inbox event pump fell behind and dropped events");
                 }
             }
+            _ = tokio::time::sleep_until(due), if held.due.is_some() => {
+                held.flush(&bus, &origin).await;
+            }
             Some((_, envelope)) = sessions.recv() => {
-                match envelope.decode::<SessionEvent>() {
-                    Ok(ev) => { let _ = session_tx.send(ev); }
-                    Err(e) => tracing::warn!("dropping an undecodable session event: {e}"),
+                // This node's own events reached its subscribers when they were published.
+                if envelope.header(HEADER_ORIGIN) != Some(origin.as_str()) {
+                    if envelope.kind == KIND_SESSION_EVENTS {
+                        match envelope.decode::<Vec<SessionEvent>>() {
+                            Ok(events) => {
+                                for ev in events {
+                                    let _ = session_tx.send(ev);
+                                }
+                            }
+                            Err(e) => tracing::warn!("dropping undecodable session events: {e}"),
+                        }
+                    } else {
+                        match envelope.decode::<SessionEvent>() {
+                            Ok(ev) => { let _ = session_tx.send(ev); }
+                            Err(e) => tracing::warn!("dropping an undecodable session event: {e}"),
+                        }
+                    }
                 }
                 // A lagging bus subscription loses events like a lagging broadcast does; say so.
                 let lost = sessions.lagged();
@@ -129,23 +190,70 @@ async fn pump(
                     Err(e) => tracing::warn!("dropping an undecodable integration event: {e}"),
                 }
             }
+            Some((_, envelope)) = skills.recv() => {
+                match envelope.decode::<SkillChanged>() {
+                    Ok(ev) => { let _ = skill_tx.send(ev); }
+                    Err(e) => tracing::warn!("dropping an undecodable skill change: {e}"),
+                }
+            }
         }
     }
 }
 
-async fn publish_session(bus: &Bus, local: &broadcast::Sender<SessionEvent>, ev: SessionEvent) {
-    let subject = Subject::session_events(&ev.session.to_slug());
-    match Envelope::json(KIND_SESSION_EVENT, &ev) {
-        Ok(envelope) => {
-            if let Err(e) = bus.messaging.publish(&subject, envelope).await {
-                tracing::warn!("could not publish a session event, delivering it locally: {e}");
-                let _ = local.send(ev);
+/// Token deltas held for the other nodes, in the order they were made.
+#[derive(Default)]
+struct Deltas {
+    events: Vec<SessionEvent>,
+    /// When the oldest held delta must go; `None` while nothing is held.
+    due: Option<tokio::time::Instant>,
+}
+
+impl Deltas {
+    /// Hold `ev`; `true` when the batch is full and should go now.
+    fn push(&mut self, ev: SessionEvent) -> bool {
+        self.due.get_or_insert_with(|| tokio::time::Instant::now() + DELTA_BATCH);
+        self.events.push(ev);
+        self.events.len() >= DELTA_BATCH_MAX
+    }
+
+    /// Send what is held, one batch per session (order only holds within a subject anyway).
+    async fn flush(&mut self, bus: &Bus, origin: &str) {
+        self.due = None;
+        let mut by_session: Vec<(String, Vec<SessionEvent>)> = vec![];
+        for ev in std::mem::take(&mut self.events) {
+            let slug = ev.session.to_slug();
+            match by_session.iter_mut().find(|(s, _)| *s == slug) {
+                Some((_, events)) => events.push(ev),
+                None => by_session.push((slug, vec![ev])),
             }
         }
-        Err(e) => {
-            tracing::warn!("a session event cannot go on the bus ({e}); delivering it locally");
-            let _ = local.send(ev);
+        for (_, events) in by_session {
+            publish_session(bus, origin, events).await;
         }
+    }
+}
+
+/// Put one session's events on the bus for the other nodes: alone, or as one batch. A batch
+/// the bus refuses (over the payload limit) goes one event at a time. The local subscribers
+/// already have them, so a failure here only costs the other nodes.
+async fn publish_session(bus: &Bus, origin: &str, events: Vec<SessionEvent>) {
+    let Some(first) = events.first() else { return };
+    let subject = Subject::session_events(&first.session.to_slug());
+    let encoded = match events.as_slice() {
+        [ev] => Envelope::json(KIND_SESSION_EVENT, ev),
+        _ => Envelope::json(KIND_SESSION_EVENTS, &events),
+    };
+    let refused = match encoded {
+        Ok(envelope) => bus.messaging.publish(&subject, envelope.with_header(HEADER_ORIGIN, origin)).await.err(),
+        Err(e) => Some(e),
+    };
+    let Some(e) = refused else { return };
+    if events.len() == 1 {
+        tracing::warn!("a session event cannot go on the bus ({e}); only this node's subscribers have it");
+        return;
+    }
+    for ev in events {
+        Box::pin(publish_session(bus, origin, vec![ev])).await;
     }
 }
 
@@ -190,6 +298,21 @@ async fn publish_integration(bus: &Bus, local: &broadcast::Sender<IntegrationCha
         }
         Err(e) => {
             tracing::warn!("an integration change cannot go on the bus ({e}); delivering it locally");
+            let _ = local.send(ev);
+        }
+    }
+}
+
+async fn publish_skill(bus: &Bus, local: &broadcast::Sender<SkillChanged>, ev: SkillChanged) {
+    match Envelope::json(KIND_SKILL_CHANGED, &ev) {
+        Ok(envelope) => {
+            if let Err(e) = bus.messaging.publish(&Subject::skill_changed(), envelope).await {
+                tracing::warn!("could not publish a skill change, delivering it locally: {e}");
+                let _ = local.send(ev);
+            }
+        }
+        Err(e) => {
+            tracing::warn!("a skill change cannot go on the bus ({e}); delivering it locally");
             let _ = local.send(ev);
         }
     }
@@ -413,6 +536,105 @@ mod tests {
             assert_eq!(got, event);
             assert!(rx.try_recv().is_err(), "an event was delivered twice");
         }
+    }
+
+    fn delta(id: &str, text: &str) -> SessionEvent {
+        SessionEvent {
+            session: session(id),
+            frame: SessionFrame::Response(VizierResponse {
+                content: VizierResponseContent::Thinking(text.into()),
+                ..Default::default()
+            }),
+        }
+    }
+
+    fn text_of(ev: &SessionEvent) -> String {
+        match &ev.frame {
+            SessionFrame::Response(VizierResponse { content: VizierResponseContent::Thinking(t), .. }) => t.clone(),
+            SessionFrame::Title { title } => title.clone(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Two nodes on one bus, each with its own pump, and a raw view of what crosses the bus.
+    async fn two_nodes() -> (VizierTransport, VizierTransport, vizier_schema::Subscription) {
+        let shared = vizier_schema::InProcess::new();
+        let node = || VizierTransport { bus: shared.bus(), shared_bus: true, ..VizierTransport::new() };
+        let (a, b) = (node(), node());
+        let wire = shared.bus().messaging.subscribe(SubjectPattern::parse("session.>").unwrap()).await.unwrap();
+        // Both pumps subscribe from a task of their own; let them.
+        let _ = (a.subscribe_session_events(), b.subscribe_session_events());
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        (a, b, wire)
+    }
+
+    #[tokio::test]
+    async fn deltas_reach_this_node_one_by_one_and_other_nodes_in_one_batch() {
+        let (a, b, mut wire) = two_nodes().await;
+        let mut here = a.subscribe_session_events();
+        let mut there = b.subscribe_session_events();
+        for i in 0..5 {
+            a.publish_session_event(delta("s", &i.to_string()));
+        }
+        // This node's subscribers have each delta before anything crossed the bus.
+        for i in 0..5 {
+            assert_eq!(text_of(&next(&mut here).await), i.to_string());
+        }
+        assert!(wire.try_recv().is_none(), "deltas are held for the batch");
+        // A frame that is not a delta sends the held ones first.
+        a.publish_session_event(title("s", "done"));
+        assert_eq!(text_of(&next(&mut here).await), "done");
+
+        let (_, batch) = tokio::time::timeout(Duration::from_secs(5), wire.recv()).await.unwrap().unwrap();
+        assert_eq!(batch.kind, KIND_SESSION_EVENTS);
+        assert_eq!(batch.decode::<Vec<SessionEvent>>().unwrap().len(), 5);
+        let (_, single) = tokio::time::timeout(Duration::from_secs(5), wire.recv()).await.unwrap().unwrap();
+        assert_eq!(single.kind, KIND_SESSION_EVENT);
+
+        // The other node gets every frame, once, in order.
+        let mut seen = vec![];
+        for _ in 0..6 {
+            seen.push(text_of(&next(&mut there).await));
+        }
+        assert_eq!(seen, ["0", "1", "2", "3", "4", "done"]);
+        assert!(there.try_recv().is_err(), "an event was delivered twice");
+        // And this node never hears its own events back.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(here.try_recv().is_err(), "a node got its own event back from the bus");
+    }
+
+    #[tokio::test]
+    async fn held_deltas_go_after_the_batch_window_on_their_own() {
+        let (a, b, mut wire) = two_nodes().await;
+        let mut there = b.subscribe_session_events();
+        let sent = tokio::time::Instant::now();
+        for i in 0..3 {
+            a.publish_session_event(delta("s", &i.to_string()));
+        }
+        let (_, batch) = tokio::time::timeout(Duration::from_secs(5), wire.recv()).await.unwrap().unwrap();
+        assert!(sent.elapsed() >= DELTA_BATCH, "sent before the window closed");
+        assert_eq!(batch.kind, KIND_SESSION_EVENTS);
+        for i in 0..3 {
+            assert_eq!(text_of(&next(&mut there).await), i.to_string());
+        }
+    }
+
+    #[tokio::test]
+    async fn deltas_of_two_sessions_keep_each_sessions_order() {
+        let (a, b, _wire) = two_nodes().await;
+        let mut there = b.subscribe_session_events();
+        a.publish_session_event(delta("s1", "a"));
+        a.publish_session_event(delta("s2", "x"));
+        a.publish_session_event(delta("s1", "b"));
+        a.publish_session_event(title("s2", "y"));
+        let mut s1 = vec![];
+        let mut s2 = vec![];
+        for _ in 0..4 {
+            let ev = next(&mut there).await;
+            if ev.session == session("s1") { s1.push(text_of(&ev)) } else { s2.push(text_of(&ev)) }
+        }
+        assert_eq!(s1, ["a", "b"]);
+        assert_eq!(s2, ["x", "y"]);
     }
 
     #[test]

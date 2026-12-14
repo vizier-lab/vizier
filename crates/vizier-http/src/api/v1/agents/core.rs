@@ -41,6 +41,8 @@ fn services(state: &HTTPState) -> Services {
 /// instead; this is a projection over that same document.
 #[utoipa::path(
     get,
+    tag = "agent_core",
+    operation_id = "get_agent_core",
     path = "/agents/{agent_id}/core",
     description = "DEPRECATED — identity is the memory document `core/soul`. Use `GET /agents/{agent_id}/memory/doc/core/soul` instead. Kept working with unchanged response shapes; it reads the same document, so the two can never disagree.",
     params(
@@ -64,6 +66,8 @@ pub async fn get_core(
 /// instead; this is a projection over that same document.
 #[utoipa::path(
     put,
+    tag = "agent_core",
+    operation_id = "update_agent_core",
     path = "/agents/{agent_id}/core",
     description = "DEPRECATED — identity is the memory document `core/soul`. Use `PUT /agents/{agent_id}/memory/doc/core/soul` instead. `base_seq` still refuses a stale save with 409.",
     params(
@@ -82,7 +86,7 @@ pub async fn update_core(
     State(state): State<HTTPState>,
     Extension(user): Extension<crate::auth::Principal>,
     Json(body): Json<UpdateCoreRequest>,
-) -> Reply<serde_json::Value> {
+) -> Reply<CoreUpdateResponse> {
     let updated = service::core::update(&services(&state), &user, &agent_id, body).await?;
     Ok(api_response(StatusCode::OK, updated))
 }
@@ -91,6 +95,8 @@ pub async fn update_core(
 /// same `memory_revision` rows.
 #[utoipa::path(
     get,
+    tag = "agent_core",
+    operation_id = "list_agent_core_history",
     path = "/agents/{agent_id}/core/history",
     description = "DEPRECATED — this projects the memory revision history of `core/soul`. Use the memory revision endpoints for `core/soul` instead.",
     params(
@@ -116,6 +122,8 @@ pub async fn get_core_history(
 /// through the same write path.
 #[utoipa::path(
     post,
+    tag = "agent_core",
+    operation_id = "rollback_agent_core",
     path = "/agents/{agent_id}/core/history",
     description = "DEPRECATED — this restores a memory revision of `core/soul`. Use the memory rollback endpoint for `core/soul` instead.",
     params(

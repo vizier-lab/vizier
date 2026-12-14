@@ -1,9 +1,8 @@
 //! What each Fleet role subscribes to, publishes and leases.
 //!
-//! The gateway's and the worker's rows are filled in; the
-//! channels', the control's and the gRPC gateway's are still empty. The sub-issues that build
-//! those roles (#166, #167, #170) fill them in, and [`RoleContract::validate`] already checks
-//! whatever they add, so a bad pattern or a duplicate fails a test rather than a deployment.
+//! Every role's row matches the subject table of the Fleet bus contract docs.
+//! [`RoleContract::validate`] checks each one, so a bad pattern or a duplicate fails a test
+//! rather than a deployment.
 
 use std::collections::HashSet;
 
@@ -14,6 +13,29 @@ pub mod control;
 pub mod gateway_grpc;
 pub mod gateway_http;
 pub mod worker;
+
+/// What every node subscribes to, whatever its roles: each engine's event pump hears every
+/// event family, answers its own command socket, and serves file commands.
+pub const EVERY_NODE_SUBSCRIBES: &[&str] = &[
+    "session.>",
+    "inbox.events",
+    "app.>",
+    "integration.changed",
+    "skill.changed",
+    "files.cmd",
+    "process.*.cmd",
+];
+
+/// What every node may publish, whatever its roles: the events of the work it does (a session's
+/// frames, an inbox notice, an app or integration change) and its own command socket's commands.
+pub const EVERY_NODE_PUBLISHES: &[&str] = &[
+    "session.*.events",
+    "inbox.events",
+    "app.>",
+    "integration.changed",
+    "skill.changed",
+    "process.*.cmd",
+];
 
 /// One role's bus contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +67,16 @@ impl RoleContract {
         no_duplicates(role, "leases", self.leases)
     }
 
+    /// What a node of this role subscribes to: its own subjects and [`EVERY_NODE_SUBSCRIBES`].
+    pub fn all_subscribes(&self) -> Vec<&'static str> {
+        merged(self.subscribes, EVERY_NODE_SUBSCRIBES)
+    }
+
+    /// What a node of this role publishes on: its own subjects and [`EVERY_NODE_PUBLISHES`].
+    pub fn all_publishes(&self) -> Vec<&'static str> {
+        merged(self.publishes, EVERY_NODE_PUBLISHES)
+    }
+
     /// Every role, in a fixed order.
     pub const ALL: [RoleContract; 5] = [
         gateway_http::CONTRACT,
@@ -61,6 +93,12 @@ fn no_duplicates(role: &str, what: &str, list: &[&str]) -> Result<(), String> {
         Some(dup) => Err(format!("{role} {what}: {dup:?} is listed twice")),
         None => Ok(()),
     }
+}
+
+fn merged(own: &[&'static str], every: &[&'static str]) -> Vec<&'static str> {
+    let mut all: Vec<&'static str> = own.to_vec();
+    all.extend(every.iter().filter(|s| !own.contains(s)));
+    all
 }
 
 #[cfg(test)]

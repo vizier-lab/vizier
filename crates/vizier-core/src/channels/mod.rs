@@ -12,6 +12,7 @@ pub mod connections;
 pub mod discord;
 pub mod reactions;
 pub mod readers;
+pub mod shared_board;
 pub mod side_chat;
 #[cfg(feature = "channel-telegram")]
 pub mod telegram;

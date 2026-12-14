@@ -23,7 +23,7 @@ use tokio_postgres_rustls::MakeRustlsConnect;
 use super::{Backend, Dialect, Error, Pool, RawConn, Result, Row, SqlValue};
 
 mod migrate;
-pub use migrate::migrate;
+pub use migrate::{migrate, newest_applied, newest_known};
 
 type Manager = PostgresConnectionManager<MakeRustlsConnect>;
 

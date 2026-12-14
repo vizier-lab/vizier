@@ -28,6 +28,8 @@ pub struct UploadRequest {
 
 #[utoipa::path(
     post,
+    tag = "files",
+    operation_id = "upload_file",
     path = "/files/upload",
     request_body = UploadRequest,
     responses(
@@ -53,12 +55,14 @@ pub async fn upload_file(
 
 #[utoipa::path(
     get,
+    tag = "files",
+    operation_id = "download_file",
     path = "/files/{file_id}",
     params(
         ("file_id" = String, Path, description = "File ID to download")
     ),
     responses(
-        (status = 200, description = "File downloaded"),
+        (status = 200, description = "File downloaded", body = Vec<u8>, content_type = "application/octet-stream"),
         (status = 404, description = "File not found", body = APIResponse<String>)
     )
 )]
@@ -73,18 +77,14 @@ pub async fn download_file(
         (status, json).into_response()
     };
 
-    let Ok(blob) = service::locate(&svc(&state), &file_id).await else {
+    let Ok(download) = service::download(&svc(&state), &file_id).await else {
         return not_found();
     };
-
-    let mime_type = mime_guess::from_path(blob.meta.key.file_name())
-        .first_or_octet_stream()
-        .to_string();
     let range = headers
         .get(axum::http::header::RANGE)
         .and_then(|v| v.to_str().ok());
 
-    blob_response(&blob, range, &[(CONTENT_TYPE, mime_type)])
+    blob_response(&download.blob, range, &[(CONTENT_TYPE, download.mime_type)])
         .await
         .unwrap_or_else(not_found)
 }

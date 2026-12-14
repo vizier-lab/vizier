@@ -223,6 +223,22 @@ pub async fn index(s: &Services, who: &Principal, agent_id: &str) -> Result<Link
     })
 }
 
+/// The editor's link picker: with a `kind`, a search of that kind (`q` empty and 20 results when
+/// absent); without one, the index of everything linkable.
+pub async fn index_or_search(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    kind: Option<&str>,
+    q: Option<&str>,
+    limit: Option<usize>,
+) -> Result<LinkTargets, ServiceError> {
+    match kind {
+        Some(kind) => search(s, who, agent_id, kind, q.unwrap_or(""), limit.unwrap_or(20)).await,
+        None => index(s, who, agent_id).await,
+    }
+}
+
 /// One kind, filtered by a case-insensitive substring — the composer's fallback when the
 /// index was truncated or came up empty. Returns the same shape with only that kind filled.
 pub async fn search(

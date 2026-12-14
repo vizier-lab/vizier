@@ -3,10 +3,11 @@
 //! [`crate::integrations::service`], which validates, saves with its event row and publishes
 //! `IntegrationChanged` after commit; this module adds who may see and do what, and the views.
 
+use super::page::{Listing, SortKey, SortOrder};
 use std::collections::HashMap;
 
 use chrono::{DateTime, Local};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::{ServiceError, Services};
 use crate::{
@@ -67,6 +68,7 @@ pub fn refusal(e: core_service::ServiceError) -> ServiceError {
         },
         core_service::ServiceError::Conflict(c) => conflict(&c),
         core_service::ServiceError::Storage(e) => storage(e),
+        core_service::ServiceError::CapabilityUnavailable(flag) => ServiceError::missing_flag(flag),
     }
 }
 
@@ -445,6 +447,29 @@ pub async fn grants(s: &Services, who: &Principal, agent_id: &str) -> Result<Int
     grants_of(s, who, agent_id, &agent).await
 }
 
+/// A grants request: each family given is turned on or off; one left out stays as it is.
+#[derive(Debug, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct SetGrants {
+    pub mcp: Option<bool>,
+    pub addon: Option<bool>,
+    pub channel: Option<bool>,
+}
+
+impl SetGrants {
+    /// The families this request changes, in a fixed order.
+    pub fn changes(&self) -> Vec<(IntegrationFamily, bool)> {
+        [
+            (IntegrationFamily::Mcp, self.mcp),
+            (IntegrationFamily::Addon, self.addon),
+            (IntegrationFamily::Channel, self.channel),
+        ]
+        .into_iter()
+        .filter_map(|(family, on)| Some((family, on?)))
+        .collect()
+    }
+}
+
 pub async fn set_grants(
     s: &Services,
     who: &Principal,
@@ -674,3 +699,53 @@ pub fn kind_icon(s: &Services, id: &str) -> Option<&'static str> {
     s.deps().integration_kinds.get(id).map(|kind| kind.listing().icon)
 }
 
+/// MCP servers on the agent's page. Filters `down` (a connection that is not up) and `disabled`;
+/// sorts `name` and `tools` (most first).
+pub struct McpListing;
+
+impl McpListing {
+    fn tool_count(item: &IntegrationItem) -> i64 {
+        match item.status {
+            IntegrationStatus::Running { tools } => tools.unwrap_or(0) as i64,
+            _ => 0,
+        }
+    }
+}
+
+impl Listing<IntegrationItem> for McpListing {
+    fn matches(&self, item: &IntegrationItem, q: &str) -> bool {
+        item.integration.name.to_lowercase().contains(q)
+    }
+
+    fn filter_keys(&self, _: &[IntegrationItem]) -> Vec<String> {
+        vec!["down".into(), "disabled".into()]
+    }
+
+    fn in_filter(&self, filter: &str, item: &IntegrationItem) -> bool {
+        match filter {
+            "down" => matches!(
+                item.status,
+                IntegrationStatus::Reconnecting { .. }
+                    | IntegrationStatus::Failed { .. }
+                    | IntegrationStatus::Unreachable { .. }
+            ),
+            "disabled" => !item.integration.enabled,
+            _ => false,
+        }
+    }
+
+    fn sort_key(&self, item: &IntegrationItem, sort: &str) -> SortKey {
+        match sort {
+            "tools" => SortKey::Num(Self::tool_count(item)),
+            _ => SortKey::text(&item.integration.name),
+        }
+    }
+
+    fn sorts(&self) -> &'static [&'static str] {
+        &["name", "tools"]
+    }
+
+    fn default_order(&self, sort: &str) -> SortOrder {
+        if sort == "tools" { SortOrder::Desc } else { SortOrder::Asc }
+    }
+}

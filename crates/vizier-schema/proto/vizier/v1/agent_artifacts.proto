@@ -1,0 +1,103 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service AgentArtifacts {
+  rpc DeleteAgentArtifact(DeleteAgentArtifactRequest) returns (DeleteAgentArtifactResponse);
+  rpc GetAgentArtifact(GetAgentArtifactRequest) returns (GetAgentArtifactResponse);
+  rpc GetAgentArtifactContent(GetAgentArtifactContentRequest) returns (stream BlobChunk);
+  rpc ListAgentArtifactActivity(ListAgentArtifactActivityRequest) returns (ListAgentArtifactActivityResponse);
+  rpc ListAgentArtifacts(ListAgentArtifactsRequest) returns (ListAgentArtifactsResponse);
+}
+
+message DeleteAgentArtifactRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Artifact ID
+  string artifact_id = 2;
+}
+
+message DeleteAgentArtifactResponse {
+  // What a delete did. Message references remain (the history row keeps the artifact id and
+  // reads as unavailable); memory links are removed.
+  DeleteAgentArtifactResponseData data = 1;
+}
+
+// What a delete did. Message references remain (the history row keeps the artifact id and
+// reads as unavailable); memory links are removed.
+message DeleteAgentArtifactResponseData {
+  uint64 references = 1;
+  bool removed = 2;
+}
+
+message GetAgentArtifactContentRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Artifact ID
+  string artifact_id = 2;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 3;
+}
+
+message GetAgentArtifactRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Artifact ID
+  string artifact_id = 2;
+}
+
+message GetAgentArtifactResponse {
+  GetAgentArtifactResponseData data = 1;
+}
+
+message GetAgentArtifactResponseData {
+  ArtifactItemView artifact = 1;
+  bool available = 2;
+  repeated ArtifactEventView events = 3;
+  ArtifactOrigin origin = 4;
+  repeated ArtifactReferenceView references = 5;
+}
+
+message ListAgentArtifactActivityRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional string cursor = 2;
+  optional uint64 limit = 3;
+}
+
+message ListAgentArtifactActivityResponse {
+  ListAgentArtifactActivityResponseData data = 1;
+}
+
+message ListAgentArtifactActivityResponseData {
+  repeated ArtifactEventView items = 1;
+  optional string next = 2;
+}
+
+message ListAgentArtifactsRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional string q = 2;
+  optional string kind = 3;
+  optional string from = 4;
+  optional string to = 5;
+  optional string cursor = 6;
+  optional uint64 limit = 7;
+}
+
+message ListAgentArtifactsResponse {
+  ListAgentArtifactsResponseData data = 1;
+}
+
+message ListAgentArtifactsResponseData {
+  uint64 agent_total = 1;
+  uint64 agent_total_bytes = 2;
+  repeated ArtifactItemView items = 3;
+  optional string next = 4;
+  uint64 total = 5;
+  uint64 total_bytes = 6;
+}

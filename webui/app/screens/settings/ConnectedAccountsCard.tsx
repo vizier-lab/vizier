@@ -8,11 +8,30 @@ import {
     type Connections,
     type Platform,
 } from '../../api/endpoints/connections'
-import { accountName, bareHandle, connectedSince, isCodeShaped, normalizeCode, platformName } from '../../lib/connect'
+import {
+    accountName,
+    bareHandle,
+    builtChatPlatforms,
+    connectedSince,
+    isCodeShaped,
+    joinNames,
+    normalizeCode,
+    platformName,
+} from '../../lib/connect'
+import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
 import { useConnect } from './useConnect'
 
 const PLATFORMS: Platform[] = ['discord', 'telegram', 'whatsapp']
+
+/**
+ * The platforms to list: those this build can connect to, and any other that still holds an
+ * account of this person's, so it can be unlinked.
+ */
+export const listedPlatforms = (found: Connections, features: string[] | null) =>
+    PLATFORMS.filter(
+        (p) => hasCapability(features, `channel/${p}`) || found.links.some((l) => l.platform === p) || found.unverified.some((u) => u.platform === p)
+    )
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : undefined)
 
@@ -27,6 +46,7 @@ export function ConnectedAccountsCard() {
     const [asking, setAsking] = useState(false)
     const [unlinking, setUnlinking] = useState(false)
     const [removing, setRemoving] = useState<Platform>()
+    const features = useCapabilities((s) => s.features)
 
     const load = useCallback(
         () =>
@@ -116,8 +136,21 @@ export function ConnectedAccountsCard() {
         return <ConnectedAccountRow key={platform} platform={platform} state="none" />
     }
 
+    const built = builtChatPlatforms(features)
+    const listed = connections ? listedPlatforms(connections, features) : []
+    // With no platform built, the card is only for unlinking accounts left from before; with none
+    // of those either, it has nothing to show.
+    if (built.length === 0 && listed.length === 0) return null
+
     return (
-        <Card title="Connected accounts" description="Connect Discord, Telegram and WhatsApp so agents know your messages are yours.">
+        <Card
+            title="Connected accounts"
+            description={
+                built.length > 0
+                    ? `Connect ${joinNames(built.map(platformName))} so agents know your messages are yours.`
+                    : 'Accounts on chat platforms this server no longer connects to. You can unlink them.'
+            }
+        >
             {problem ? (
                 <div className="flex items-center gap-12">
                     <p className="type-small text-failed-text">{problem}</p>
@@ -128,29 +161,31 @@ export function ConnectedAccountsCard() {
             ) : !connections ? (
                 <Skeleton className="h-120" />
             ) : (
-                <div className="flex flex-col gap-8">{PLATFORMS.map((platform) => row(platform, connections))}</div>
+                <div className="flex flex-col gap-8">{listed.map((platform) => row(platform, connections))}</div>
             )}
-            <form className="flex flex-col gap-6 border-t border-border pt-14" onSubmit={submit}>
-                <div className="flex flex-wrap items-end gap-8">
-                    <TextField
-                        className="w-220"
-                        label="Have a code?"
-                        mono
-                        placeholder="ABCD-EFGH"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={typed}
-                        onChange={(e) => setTyped(e.target.value)}
-                    />
-                    {/* Centred on the field's height, so the two sit on one line. */}
-                    <div className="flex h-40 items-center">
-                        <Button type="submit" variant="primary" disabled={!isCodeShaped(typed)}>
-                            Connect
-                        </Button>
+            {built.length > 0 && (
+                <form className="flex flex-col gap-6 border-t border-border pt-14" onSubmit={submit}>
+                    <div className="flex flex-wrap items-end gap-8">
+                        <TextField
+                            className="w-220"
+                            label="Have a code?"
+                            mono
+                            placeholder="ABCD-EFGH"
+                            autoComplete="off"
+                            spellCheck={false}
+                            value={typed}
+                            onChange={(e) => setTyped(e.target.value)}
+                        />
+                        {/* Centred on the field's height, so the two sit on one line. */}
+                        <div className="flex h-40 items-center">
+                            <Button type="submit" variant="primary" disabled={!isCodeShaped(typed)}>
+                                Connect
+                            </Button>
+                        </div>
                     </div>
-                </div>
-                <p className="type-small text-faint">Send /connect to a bot to get a code. A code works once, for 10 minutes.</p>
-            </form>
+                    <p className="type-small text-faint">Send /connect to a bot to get a code. A code works once, for 10 minutes.</p>
+                </form>
+            )}
 
             <Dialog
                 open={code !== null}

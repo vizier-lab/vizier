@@ -24,6 +24,10 @@ pub mod error;
 pub mod health;
 pub mod inbox;
 mod state;
+
+/// The rate limits REST keeps per process, for another gateway (gRPC) to keep its own of the same size.
+pub use state::{connect_attempts_limiter, share_creates_limiter, share_misses_limiter, share_searches_limiter};
+
 #[cfg(test)]
 mod test_support;
 pub mod topic;
@@ -57,11 +61,18 @@ fn router_with_health(
         .layer(DefaultBodyLimit::disable())
         .with_state(state);
 
-    app.merge(SwaggerUi::new("/swagger").url("/openapi.json", ApiDoc::openapi()))
+    app.merge(SwaggerUi::new("/swagger").url("/openapi.json", openapi()))
+}
+
+/// The OpenAPI document of the REST API, as served at `/openapi.json`. Other transports
+/// generate their typed surface from it (one service per tag, one call per operation id).
+pub fn openapi() -> utoipa::openapi::OpenApi {
+    ApiDoc::openapi()
 }
 
 pub(crate) fn new_state(runtime: &VizierRuntime, auth: state::AuthMode) -> HTTPState {
     let deps = runtime.deps().clone();
+    let client = crate::api::v1::agents::channel::ClientLimits::standard();
     HTTPState {
         config: deps.config.clone(),
         storage: deps.storage.clone(),
@@ -69,14 +80,8 @@ pub(crate) fn new_state(runtime: &VizierRuntime, auth: state::AuthMode) -> HTTPS
         auth,
         catalogue: deps.catalogue.clone(),
         deps,
-        client_events: std::sync::Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
-            10,
-            std::time::Duration::from_secs(60),
-        )),
-        client_state_saves: std::sync::Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
-            2,
-            std::time::Duration::from_secs(1),
-        )),
+        client_events: client.events,
+        client_state_saves: client.state_saves,
         visit_throttle: std::sync::Arc::new(vizier_core::utils::rate_limit::RateLimiter::new(
             1,
             std::time::Duration::from_secs(60),
@@ -204,6 +209,17 @@ where
         api::v1::agents::channel::promote_topic_file,
         api::v1::agents::channel::delete_topic,
         api::v1::agents::channel::rename_topic,
+        api::v1::agents::channel::clear_topic_files,
+        api::v1::agents::channel::get_topic_detail,
+        api::v1::agents::dream::trigger_dream,
+        api::v1::agents::dream::dream_status,
+        api::v1::agents::dream::get_dream_journal,
+        api::v1::agents::dream::get_dream_entry,
+        api::v1::agents::get_sharing,
+        api::v1::agents::update_sharing,
+        api::v1::agents::health_check,
+        api::v1::agents::ping_agent,
+        api::v1::embedding::list_local_embedding_models,
         api::v1::agents::artifacts::list_artifacts,
         api::v1::agents::artifacts::activity,
         api::v1::agents::artifacts::artifact_detail,
@@ -565,6 +581,7 @@ where
             vizier_core::apps::turn::FixKind,
             api::v1::apps::SetAppVersionRequest,
             api::v1::utils::Capabilities,
+            vizier_core::build::Flavour,
             vizier_core::setup::SetupStates,
             vizier_core::setup::SetupState,
             vizier_core::setup::SetupPhase,

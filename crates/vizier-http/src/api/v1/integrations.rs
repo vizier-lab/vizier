@@ -38,6 +38,11 @@ pub(crate) fn svc(state: &HTTPState) -> Services {
 #[folder = "assets/integrations/"]
 struct Icons;
 
+/// An integration kind's icon (an SVG), by the icon name its listing gives.
+pub fn icon_svg(icon: &str) -> Option<Vec<u8>> {
+    Icons::get(&format!("{icon}.svg")).map(|file| file.data.into_owned())
+}
+
 pub fn integrations(state: HTTPState) -> Router<HTTPState> {
     let authed = Router::new()
         .route("/kinds", get(list_kinds))
@@ -106,12 +111,14 @@ pub(crate) fn failure(e: ServiceError, required: Option<serde_json::Value>) -> R
             message,
             serde_json::json!({ "error": "forbidden", "required": required }),
         ),
+        // Its code and details are what the client reads (`capability_unavailable`).
+        e @ ServiceError::Unprocessable { .. } => crate::error::ApiError(e).into_response(),
         other => plain(status, other.message().to_string()),
     }
 }
 
 /// The permissions that manage an agent's integrations, for a `403`'s `required`.
-pub(crate) fn integrations_required() -> serde_json::Value {
+pub fn integrations_required() -> serde_json::Value {
     serde_json::json!([vizier_core::access::perm::INTEGRATIONS])
 }
 
@@ -125,6 +132,8 @@ fn fail_integrations(e: ServiceError) -> Response {
 
 #[utoipa::path(
     get,
+    tag = "integrations",
+    operation_id = "get_integration",
     path = "/integrations/{id}",
     params(("id" = String, Path, description = "Integration id")),
     responses(
@@ -153,6 +162,8 @@ pub struct UpdateIntegration {
 
 #[utoipa::path(
     put,
+    tag = "integrations",
+    operation_id = "update_integration",
     path = "/integrations/{id}",
     params(("id" = String, Path, description = "Integration id")),
     request_body = UpdateIntegration,
@@ -184,6 +195,8 @@ pub struct DeleteQuery {
 
 #[utoipa::path(
     delete,
+    tag = "integrations",
+    operation_id = "delete_integration",
     path = "/integrations/{id}",
     params(("id" = String, Path, description = "Integration id"), DeleteQuery),
     responses(
@@ -214,6 +227,8 @@ pub struct FamilyQuery {
 
 #[utoipa::path(
     get,
+    tag = "integrations",
+    operation_id = "list_integration_kinds",
     path = "/integrations/kinds",
     params(FamilyQuery),
     responses((status = 200, description = "The built-in kinds", body = APIResponse<Vec<KindView>>))
@@ -224,6 +239,8 @@ pub async fn list_kinds(State(state): State<HTTPState>, Query(query): Query<Fami
 
 #[utoipa::path(
     get,
+    tag = "integrations",
+    operation_id = "get_integration_kind_icon",
     path = "/integrations/kinds/{id}/icon",
     params(("id" = String, Path, description = "Kind id")),
     responses(

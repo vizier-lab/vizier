@@ -1,0 +1,51 @@
+[package]
+name = "vizier-grpc"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Vizier's typed gRPC API: one rpc per REST operation, served over core's application services"
+keywords = ["ai", "agent", "grpc"]
+categories = ["network-programming"]
+readme = "README.md"
+include = ["/src/**/*", "/build.rs", "/Cargo.toml", "/README.md"]
+
+# The only crate that depends on `tonic` and `prost`: core never does (the CI `policy` job
+# checks it).
+[dependencies]
+vizier-core.workspace = true
+vizier-http.workspace = true
+vizier-schema.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+prost.workspace = true
+pbjson.workspace = true
+pbjson-types.workspace = true
+tonic-health.workspace = true
+tonic-reflection.workspace = true
+prost-reflect = { workspace = true, features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+futures.workspace = true
+chrono.workspace = true
+flume.workspace = true
+tokio.workspace = true
+bytes.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+vizier-fleet.workspace = true
+axum.workspace = true
+tower = { version = "0.5", features = ["util"] }
+tempfile.workspace = true
+
+[build-dependencies]
+protox.workspace = true
+prost.workspace = true
+heck.workspace = true
+tonic-build.workspace = true
+tonic-prost-build.workspace = true
+pbjson-build.workspace = true

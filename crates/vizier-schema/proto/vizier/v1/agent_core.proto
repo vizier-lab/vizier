@@ -1,0 +1,98 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+
+service AgentCore {
+  // **Deprecated.** Read the identity document at `GET /agents/{agent_id}/memory/doc/core/soul`
+  // instead; this is a projection over that same document.
+  //
+  // DEPRECATED — identity is the memory document `core/soul`. Use `GET /agents/{agent_id}/memory/doc/core/soul` instead. Kept working with unchanged response shapes; it reads the same document, so the two can never disagree.
+  rpc GetAgentCore(GetAgentCoreRequest) returns (GetAgentCoreResponse);
+  // **Deprecated.** Use the memory revision endpoints for `core/soul` instead; this projects the
+  // same `memory_revision` rows.
+  //
+  // DEPRECATED — this projects the memory revision history of `core/soul`. Use the memory revision endpoints for `core/soul` instead.
+  rpc ListAgentCoreHistory(ListAgentCoreHistoryRequest) returns (ListAgentCoreHistoryResponse);
+  // **Deprecated.** Use the memory rollback endpoint for `core/soul` instead; this restores
+  // through the same write path.
+  //
+  // DEPRECATED — this restores a memory revision of `core/soul`. Use the memory rollback endpoint for `core/soul` instead.
+  rpc RollbackAgentCore(RollbackAgentCoreRequest) returns (RollbackAgentCoreResponse);
+  // **Deprecated.** Write the identity document at `PUT /agents/{agent_id}/memory/doc/core/soul`
+  // instead; this is a projection over that same document.
+  //
+  // DEPRECATED — identity is the memory document `core/soul`. Use `PUT /agents/{agent_id}/memory/doc/core/soul` instead. `base_seq` still refuses a stale save with 409.
+  rpc UpdateAgentCore(UpdateAgentCoreRequest) returns (UpdateAgentCoreResponse);
+}
+
+message GetAgentCoreRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message GetAgentCoreResponse {
+  GetAgentCoreResponseData data = 1;
+}
+
+message GetAgentCoreResponseData {
+  string content = 1;
+  // The current revision, to send back as `base_seq`. Absent when there is no history yet.
+  optional int64 seq = 2;
+}
+
+message ListAgentCoreHistoryRequest {
+  // Agent ID
+  string agent_id = 1;
+  optional uint64 offset = 2;
+  optional uint64 limit = 3;
+  optional int64 seq = 4;
+  optional int64 from = 5;
+  optional int64 to = 6;
+}
+
+message ListAgentCoreHistoryResponse {
+  // The three shapes `GET /history` can answer with, depending on the query.
+  google.protobuf.Value data = 1;
+}
+
+message RollbackAgentCoreRequest {
+  // Agent ID
+  string agent_id = 1;
+  int64 seq = 2;
+}
+
+message RollbackAgentCoreResponse {
+  RollbackAgentCoreResponseData data = 1;
+}
+
+message RollbackAgentCoreResponseData {
+  optional int64 new_seq = 1;
+  // `true` when the restored content was already identical to the current one, so no new
+  // revision was appended.
+  bool no_change = 2;
+  int64 restored_from = 3;
+}
+
+message UpdateAgentCoreRequest {
+  // Agent ID
+  string agent_id = 1;
+  // The revision this edit started from (`seq` of `GET /core`). When the identity document
+  // has moved on, the save is refused with `409 stale_revision` instead of overwriting the
+  // newer text.
+  optional int64 base_seq = 2;
+  string content = 3;
+}
+
+message UpdateAgentCoreResponse {
+  UpdateAgentCoreResponseData data = 1;
+}
+
+message UpdateAgentCoreResponseData {
+  string message = 1;
+  // The revision just saved; null only when it could not be read back.
+  optional int64 seq = 2;
+}

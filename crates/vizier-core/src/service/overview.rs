@@ -413,6 +413,22 @@ pub async fn waiting(services: &Services, user: &Principal) -> Result<Vec<Waitin
     Ok(items)
 }
 
+
+/// The Home page's recent conversations: `limit` of them (5 by default), leaving out the ones
+/// already listed as waiting on the person.
+pub async fn recent(
+    services: &Services,
+    user: &Principal,
+    limit: Option<usize>,
+) -> Result<Vec<super::conversations::RecentConversation>, ServiceError> {
+    let skip = waiting(services, user)
+        .await?
+        .into_iter()
+        .filter_map(|w| Some((w.agent_id, w.topic?)))
+        .collect();
+    super::conversations::recent(services, user, limit.unwrap_or(5), &skip).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

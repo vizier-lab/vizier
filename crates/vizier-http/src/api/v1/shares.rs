@@ -85,7 +85,7 @@ pub(crate) fn is_trusted_peer(peer: &IpAddr, trusted: &[String]) -> bool {
 /// into their bucket. Behind the proxy the entry the proxy appended (the last one) is taken, not
 /// the first, which the caller wrote. IPv6 addresses count per /64. Without a peer address
 /// (in-process calls) every caller shares one bucket named `unknown`.
-pub(crate) fn client_address(peer: Option<IpAddr>, headers: &HeaderMap, trusted_proxies: &[String]) -> String {
+pub fn client_address(peer: Option<IpAddr>, headers: &HeaderMap, trusted_proxies: &[String]) -> String {
     let Some(peer) = peer else {
         return "unknown".to_string();
     };
@@ -127,6 +127,8 @@ pub struct PeopleQuery {
 
 #[utoipa::path(
     get,
+    tag = "shares",
+    operation_id = "search_share_people",
     path = "/shares/people",
     params(("q" = String, Query, description = "Prefix match on username (≥ 2 characters)")),
     responses(
@@ -157,6 +159,8 @@ pub async fn search_people(
 
 #[utoipa::path(
     post,
+    tag = "shares",
+    operation_id = "create_share",
     path = "/shares",
     request_body = CreateShareRequest,
     responses(
@@ -214,6 +218,8 @@ fn matches_etag(headers: &HeaderMap, share_id: &str) -> bool {
 
 #[utoipa::path(
     get,
+    tag = "shares",
+    operation_id = "get_share",
     path = "/shares/{share_id}",
     params(("share_id" = String, Path, description = "21 URL-safe characters")),
     responses(
@@ -280,17 +286,12 @@ pub async fn read(
     response
 }
 
-#[derive(Debug, serde::Deserialize)]
-pub struct ListSharesQuery {
-    pub before_created_at: Option<i64>,
-    pub before_share_id: Option<String>,
-    pub limit: Option<usize>,
-    pub all: Option<bool>,
-    pub active: Option<bool>,
-}
+pub use service::ListSharesQuery;
 
 #[utoipa::path(
     get,
+    tag = "shares",
+    operation_id = "list_shares",
     path = "/shares",
     params(
         ("before_created_at" = Option<i64>, Query, description = "Keyset pagination: created_at timestamp"),
@@ -310,20 +311,7 @@ pub async fn list(
     Extension(user): Extension<Principal>,
     axum::extract::Query(query): axum::extract::Query<ListSharesQuery>,
 ) -> Response {
-    let limit = query.limit.unwrap_or(50);
-    let all = query.all.unwrap_or(false);
-    let active_only = query.active.unwrap_or(false);
-    let cursor = query.before_created_at.map(|created_at| {
-        vizier_core::storage::share::ShareCursor::new(
-            created_at,
-            query.before_share_id.unwrap_or_default(),
-        )
-    });
-    let result = if all {
-        service::list_all(&svc(&state), &user, cursor, limit, active_only).await
-    } else {
-        service::list_mine(&svc(&state), &user, cursor, limit, active_only).await
-    };
+    let result = service::list(&svc(&state), &user, query).await;
     match result {
         Ok(items) => ok(StatusCode::OK, items),
         Err(e) => refusal(e),
@@ -332,6 +320,8 @@ pub async fn list(
 
 #[utoipa::path(
     delete,
+    tag = "shares",
+    operation_id = "revoke_share",
     path = "/shares/{share_id}",
     params(("share_id" = String, Path, description = "21 URL-safe characters")),
     responses(

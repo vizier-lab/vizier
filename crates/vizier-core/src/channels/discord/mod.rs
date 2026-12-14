@@ -97,7 +97,7 @@ impl VizierChannel for DiscordChannelReader {
             application_id: OnceLock::new(),
             commands: Arc::new(CommandSync::new(
                 self.agent_id.clone(),
-                &self.deps.config.workspace,
+                self.deps.skills.as_ref(),
                 discord_rules(),
             )),
             clear_confirmations: commands::ClearConfirmations::new(),

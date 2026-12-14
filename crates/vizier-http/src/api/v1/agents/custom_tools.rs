@@ -73,6 +73,8 @@ pub struct DiffQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_custom_tools",
+    operation_id = "list_custom_tools",
     path = "/agents/{agent_id}/custom-tools",
     params(("agent_id" = String, Path, description = "Agent ID")),
     responses(
@@ -90,6 +92,8 @@ pub async fn list(
 
 #[utoipa::path(
     get,
+    tag = "agent_custom_tools",
+    operation_id = "list_custom_tool_events",
     path = "/agents/{agent_id}/custom-tools/events",
     params(("agent_id" = String, Path, description = "Agent ID"), PageQuery),
     responses(
@@ -108,6 +112,8 @@ pub async fn events(
 
 #[utoipa::path(
     get,
+    tag = "agent_custom_tools",
+    operation_id = "get_custom_tool",
     path = "/agents/{agent_id}/custom-tools/{tool}",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name"), VersionQuery),
     responses(
@@ -126,6 +132,8 @@ pub async fn detail(
 
 #[utoipa::path(
     put,
+    tag = "agent_custom_tools",
+    operation_id = "update_custom_tool",
     path = "/agents/{agent_id}/custom-tools/{tool}",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name")),
     request_body = EditCustomToolRequest,
@@ -148,6 +156,8 @@ pub async fn edit(
 
 #[utoipa::path(
     delete,
+    tag = "agent_custom_tools",
+    operation_id = "delete_custom_tool",
     path = "/agents/{agent_id}/custom-tools/{tool}",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name")),
     responses(
@@ -169,6 +179,8 @@ pub async fn remove(
 
 #[utoipa::path(
     put,
+    tag = "agent_custom_tools",
+    operation_id = "set_custom_tool_enabled",
     path = "/agents/{agent_id}/custom-tools/{tool}/enabled",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name")),
     request_body = SetCustomToolEnabledRequest,
@@ -189,6 +201,8 @@ pub async fn set_enabled(
 
 #[utoipa::path(
     get,
+    tag = "agent_custom_tools",
+    operation_id = "list_custom_tool_versions",
     path = "/agents/{agent_id}/custom-tools/{tool}/versions",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name"), PageQuery),
     responses(
@@ -207,6 +221,8 @@ pub async fn versions(
 
 #[utoipa::path(
     get,
+    tag = "agent_custom_tools",
+    operation_id = "get_custom_tool_diff",
     path = "/agents/{agent_id}/custom-tools/{tool}/diff",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name"), DiffQuery),
     responses(
@@ -225,6 +241,8 @@ pub async fn diff(
 
 #[utoipa::path(
     post,
+    tag = "agent_custom_tools",
+    operation_id = "rollback_custom_tool",
     path = "/agents/{agent_id}/custom-tools/{tool}/rollback",
     params(("agent_id" = String, Path, description = "Agent ID"), ("tool" = String, Path, description = "Tool id or name")),
     request_body = RollbackCustomToolRequest,
@@ -247,6 +265,8 @@ pub async fn rollback(
 
 #[utoipa::path(
     put,
+    tag = "agent_custom_tools",
+    operation_id = "update_custom_tool_category",
     path = "/agents/{agent_id}/custom-tool-categories/{name}",
     params(("agent_id" = String, Path, description = "Agent ID"), ("name" = String, Path, description = "Category name")),
     request_body = UpdateCustomToolCategoryRequest,

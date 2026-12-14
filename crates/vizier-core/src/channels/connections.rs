@@ -18,7 +18,7 @@ use tokio::task::JoinHandle;
 
 use crate::channels::readers::{HealthSlot, Reader, supervise};
 use crate::dependencies::VizierDependencies;
-use crate::runtime::Gate;
+use crate::runtime::{Gate, GateKey};
 use crate::schema::{
     AgentId, ChannelHealth, ChannelState, IntegrationFamily, IntegrationStatus,
 };
@@ -130,8 +130,8 @@ struct RunningReader {
 
 pub struct ChannelConnections {
     deps: VizierDependencies,
-    /// Whether this node owns any reader (Fleet, #161/#167). Closed means "owns none", so the
-    /// next reconcile stops whatever it still runs.
+    /// Which readers this node owns (Fleet, #161/#167), asked per integration. A closed key
+    /// means another node owns it, so the next reconcile stops this node's reader for it.
     gate: Arc<dyn Gate>,
     readers: Mutex<HashMap<String, RunningReader>>,
 }
@@ -145,28 +145,41 @@ impl ChannelConnections {
         }
     }
 
-    /// Bring the running readers in line with storage. With a closed gate the wanted set is
-    /// empty, so every reader this node runs is stopped: a node that lost its leases must not
-    /// keep a bot's reader alive next to the one that took over.
+    /// Bring the running readers in line with storage, for the integrations the gate lets this
+    /// node read. A reader whose key is closed is stopped: a node that lost a bot's lease must
+    /// not keep its reader alive next to the one that took over.
     pub async fn reconcile(&self) {
-        let integrations = if self.gate.may_run() {
-            match self.deps.storage.list_integrations().await {
-                Ok(integrations) => integrations,
-                Err(e) => {
-                    tracing::warn!(
-                        "cannot read channel connections, leaving readers as they are: {e}"
-                    );
-                    return;
-                }
-            }
+        // A closed gate holds no reader at all, whatever it would say per key.
+        let open = self.gate.may_run();
+        let reads = |id: &str| open && self.gate.may_run_for(&GateKey::Reader(id.to_string()));
+        let listed = if open {
+            self.deps.storage.list_integrations().await
         } else {
-            Vec::new()
+            Ok(Vec::new())
+        };
+        let integrations = match listed {
+            Ok(integrations) => integrations,
+            Err(e) => {
+                tracing::warn!("cannot read channel connections, leaving open readers as they are: {e}");
+                let mut readers = self.readers.lock().await;
+                let closed: Vec<String> = readers.keys().filter(|id| !reads(id)).cloned().collect();
+                for id in closed {
+                    if let Some(reader) = readers.remove(&id) {
+                        self.board().remove(&id);
+                        stop_reader(reader).await;
+                    }
+                }
+                return;
+            }
         };
         let kinds = &self.deps.integration_kinds;
+        // The gate is asked last, and only about integrations that would run, since a
+        // lease-backed gate starts competing for every key it is asked about.
         let desired: HashMap<String, (Running, crate::schema::Integration)> = integrations
             .into_iter()
             .filter(|i| i.family == IntegrationFamily::Channel && i.enabled && i.agents.len() == 1)
             .filter(|i| kinds.get(&i.kind).is_some_and(|k| k.missing(&i.settings).is_empty()))
+            .filter(|i| reads(&i.id))
             .map(|i| {
                 let running = (i.agents[0].clone(), i.settings.to_string());
                 (i.id.clone(), (running, i))
@@ -226,15 +239,30 @@ impl ChannelConnections {
         Some(RunningReader { running, reader, stopping, task })
     }
 
-    /// Reconcile on every channel change until the process stops.
+    /// Reconcile on every channel change, and whenever the gate's answers change (a reader
+    /// lease won or lost), until the process stops.
     pub async fn watch(self: Arc<Self>) {
         let mut events = self.deps.transport.subscribe_integration_changes();
+        let mut gate = self.gate.changes();
         loop {
-            match events.recv().await {
-                Ok(event) if event.family == IntegrationFamily::Channel => self.reconcile().await,
-                Ok(_) => {}
-                Err(RecvError::Lagged(_)) => self.reconcile().await,
-                Err(RecvError::Closed) => return,
+            let gate_changed = async {
+                match gate.as_mut() {
+                    Some(changes) => changes.changed().await.is_ok(),
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                event = events.recv() => match event {
+                    Ok(event) if event.family == IntegrationFamily::Channel => self.reconcile().await,
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(_)) => self.reconcile().await,
+                    Err(RecvError::Closed) => return,
+                },
+                open = gate_changed => match open {
+                    true => self.reconcile().await,
+                    // The gate stopped reporting: carry on with channel changes alone.
+                    false => gate = None,
+                },
             }
         }
     }
@@ -324,5 +352,144 @@ mod tests {
         let status = IntegrationStatus::Pairing { code: Some("ABCD1234".into()), expires_at };
         assert_eq!(status.without_pairing_code(), IntegrationStatus::Pairing { code: None, expires_at });
         assert_eq!(IntegrationStatus::Connecting.without_pairing_code(), IntegrationStatus::Connecting);
+    }
+
+    mod gated {
+        use std::collections::HashSet;
+        use std::sync::Mutex as StdMutex;
+
+        use super::*;
+        use crate::integrations::kind::{AgentToolContext, Contribution, IntegrationKind, KindListing};
+        use crate::schema::{ChannelPlatform, EventAction, EventDraft, Integration, Requester};
+
+        /// A channel kind whose reader idles until stopped, counting how often one starts.
+        struct IdleChannel {
+            started: Arc<std::sync::atomic::AtomicUsize>,
+        }
+
+        struct IdleReader;
+
+        #[async_trait::async_trait]
+        impl crate::channels::VizierChannel for IdleReader {
+            async fn run(&self) -> anyhow::Result<()> {
+                std::future::pending().await
+            }
+        }
+
+        impl IntegrationKind for IdleChannel {
+            fn id(&self) -> &'static str {
+                "idle-channel"
+            }
+            fn family(&self) -> IntegrationFamily {
+                IntegrationFamily::Channel
+            }
+            fn listing(&self) -> KindListing {
+                KindListing { name: "Idle", description: "test", icon: "idle", fields: vec![] }
+            }
+            fn validate(&self, _: &str, _: &serde_json::Value) -> std::result::Result<(), String> {
+                Ok(())
+            }
+            fn contribute(&self, _: &Integration, _: &AgentToolContext) -> Contribution {
+                Contribution::default()
+            }
+            fn reader(
+                &self,
+                _: &Integration,
+                _: &str,
+                _: &VizierDependencies,
+            ) -> Option<(ChannelPlatform, Reader)> {
+                self.started.fetch_add(1, Ordering::SeqCst);
+                Some((ChannelPlatform::Telegram, Arc::new(IdleReader)))
+            }
+        }
+
+        /// Open for everything except the readers it was told another node holds.
+        #[derive(Default)]
+        struct HeldElsewhere(StdMutex<HashSet<String>>);
+
+        impl Gate for HeldElsewhere {
+            fn may_run(&self) -> bool {
+                true
+            }
+            fn may_run_for(&self, key: &GateKey) -> bool {
+                let GateKey::Reader(id) = key;
+                !self.0.lock().unwrap().contains(id)
+            }
+        }
+
+        async fn save(deps: &VizierDependencies, id: &str, agent: &str) {
+            let integration = Integration {
+                id: id.into(),
+                kind: "idle-channel".into(),
+                family: IntegrationFamily::Channel,
+                name: id.into(),
+                settings: serde_json::json!({"token": id}),
+                enabled: true,
+                creator: None,
+                agents: vec![],
+                created_at: crate::time::now(),
+                updated_at: crate::time::now(),
+            };
+            let event = EventDraft {
+                actor: Requester::User("admin".into()),
+                action: EventAction::Created,
+                fields: vec![],
+                session: None,
+            };
+            deps.storage.save_integration(&integration, Some(agent), &[event]).await.unwrap();
+        }
+
+        async fn running(connections: &ChannelConnections) -> Vec<String> {
+            let mut ids: Vec<String> = connections.readers.lock().await.keys().cloned().collect();
+            ids.sort();
+            ids
+        }
+
+        #[tokio::test]
+        async fn a_closed_key_stops_only_that_integrations_reader() {
+            let dir = tempfile::tempdir().unwrap();
+            let config = crate::config::VizierConfig {
+                workspace: dir.path().to_string_lossy().to_string(),
+                ..Default::default()
+            };
+            let started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let kind = Arc::new(IdleChannel { started: started.clone() });
+            let deps = VizierDependencies::with_kinds(config, vec![kind]).await.unwrap();
+            save(&deps, "conn-a", "agent-a").await;
+            save(&deps, "conn-b", "agent-b").await;
+
+            let gate = Arc::new(HeldElsewhere::default());
+            let connections = ChannelConnections::new(deps.clone(), gate.clone());
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a", "conn-b"]);
+            assert_eq!(started.load(Ordering::SeqCst), 2);
+
+            gate.0.lock().unwrap().insert("conn-b".into());
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a"]);
+            assert_eq!(started.load(Ordering::SeqCst), 2, "the open reader was left alone");
+
+            gate.0.lock().unwrap().clear();
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a", "conn-b"]);
+            assert_eq!(started.load(Ordering::SeqCst), 3);
+        }
+
+        #[tokio::test]
+        async fn always_yes_runs_every_reader() {
+            let dir = tempfile::tempdir().unwrap();
+            let config = crate::config::VizierConfig {
+                workspace: dir.path().to_string_lossy().to_string(),
+                ..Default::default()
+            };
+            let started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let deps = VizierDependencies::with_kinds(config, vec![Arc::new(IdleChannel { started })])
+                .await
+                .unwrap();
+            save(&deps, "conn-a", "agent-a").await;
+            let connections = ChannelConnections::new(deps, Arc::new(crate::runtime::AlwaysYes));
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a"]);
+        }
     }
 }

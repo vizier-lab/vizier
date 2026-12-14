@@ -3,6 +3,7 @@
 import type { Platform } from '../api/endpoints/connections'
 import type { VizierRequestMessage } from '../api/frames'
 import { ApiError } from '../api/transport/common'
+import { hasCapability } from '../stores/capabilities'
 import { personName } from './tasks'
 import { zoned } from './timezone'
 
@@ -75,6 +76,16 @@ export function refusalOf(error: unknown): Refusal {
 const PLATFORM_NAMES: Record<Platform, string> = { discord: 'Discord', telegram: 'Telegram', whatsapp: 'WhatsApp' }
 
 export const platformName = (platform: Platform) => PLATFORM_NAMES[platform]
+
+/** The chat platforms this build can connect to: each is its own `channel/<platform>` capability. */
+export const builtChatPlatforms = (features: string[] | null): Platform[] =>
+    (Object.keys(PLATFORM_NAMES) as Platform[]).filter((p) => hasCapability(features, `channel/${p}`))
+
+/** Names as prose: "Discord, Telegram and WhatsApp", or with `or`. */
+export function joinNames(names: string[], word: 'and' | 'or' = 'and'): string {
+    if (names.length <= 1) return names.join('')
+    return `${names.slice(0, -1).join(', ')} ${word} ${names[names.length - 1]}`
+}
 
 /** A handle without the "@" a person may have typed before it. */
 export function bareHandle(handle: string | null | undefined): string | undefined {

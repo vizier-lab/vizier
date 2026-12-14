@@ -53,6 +53,16 @@ fn ps(config_path: Option<std::path::PathBuf>) -> Result<()> {
             _ => None,
         };
 
+        // A cluster node also says where everything runs; a single node answers with an error
+        // and prints as before.
+        let cluster: Option<vizier_fleet::ClusterView> = match client.send_command(CommandRequest::Cluster).await {
+            Ok(vizier_core::schema::CommandResponse::Ok(body)) => serde_json::from_str(&body).ok(),
+            _ => None,
+        };
+        if let Some(cluster) = &cluster {
+            print_cluster(cluster);
+        }
+
         match client.send_command(CommandRequest::HealthCheck).await {
             Ok(vizier_core::schema::CommandResponse::Ok(body)) => {
                 let statuses: Vec<vizier_core::schema::AgentHealthStatus> =
@@ -152,4 +162,38 @@ fn ps(config_path: Option<std::path::PathBuf>) -> Result<()> {
             }
         }
     })
+}
+
+/// The cluster part of `agent ps`: nodes, leases and where each agent is placed.
+fn print_cluster(cluster: &vizier_fleet::ClusterView) {
+    let d = "\x1b[2m";
+    let y = "\x1b[33m";
+    let reset = "\x1b[0m";
+    println!();
+    println!("  {d}NODES{reset}");
+    for node in &cluster.nodes {
+        println!(
+            "  {:<24} {}  {d}v{} · {} turn(s) · {} agent(s){reset}",
+            node.node_id,
+            node.roles.join(","),
+            node.version,
+            node.running_turns,
+            node.held_agents
+        );
+    }
+    println!();
+    println!("  {d}LEASES{reset}");
+    println!("  {:<24} {}", "leader", cluster.leader.as_deref().unwrap_or("none"));
+    for reader in &cluster.readers {
+        println!("  {:<24} {}", format!("reader {}", reader.integration), reader.node);
+    }
+    println!();
+    println!("  {d}PLACEMENT{reset}");
+    for agent in &cluster.agents {
+        match (&agent.node, &agent.unplaceable) {
+            (Some(node), _) => println!("  {:<24} {}", agent.agent_id, node),
+            (None, Some(reason)) => println!("  {:<24} {y}unplaceable ({reason}){reset}", agent.agent_id),
+            (None, None) => println!("  {:<24} {d}not placed yet{reset}", agent.agent_id),
+        }
+    }
 }

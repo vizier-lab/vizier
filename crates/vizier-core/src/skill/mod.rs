@@ -2,6 +2,7 @@ pub mod builtin;
 pub mod install;
 pub mod invocation;
 pub mod scopes;
+pub mod source;
 
 use crate::time::Timestamp;
 use std::path::{Path, PathBuf};
@@ -88,6 +89,11 @@ impl SkillManager {
     pub fn for_agent(workspace: &str, agent_id: &str) -> Self {
         let skills_dir = build_path(workspace, &["agents", agent_id, "skills"]);
         Self { skills_dir, agent_id: Some(agent_id.to_string()) }
+    }
+
+    /// A manager over any skills folder, such as a [`source::SkillSource`]'s copy of a scope.
+    pub fn at(skills_dir: PathBuf, agent_id: Option<String>) -> Self {
+        Self { skills_dir, agent_id }
     }
 
     pub fn skills_dir(&self) -> &Path {

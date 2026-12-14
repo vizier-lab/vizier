@@ -1,0 +1,23 @@
+# The configuration every node of the sample cluster shares. Credentials come from the
+# environment (see .env.example); each node's role comes from VIZIER_ROLE.
+vizier:
+  storage:
+    type: postgres
+  objects:
+    type: s3
+    bucket: vizier
+    region: us-east-1           # any value: the sample store ignores it
+    endpoint: http://s3:9000
+  channels:
+    http:
+      port: 9999
+      jwt_secret: ${VIZIER_JWT_SECRET}
+  fleet:
+    bus:
+      kind: nats
+      url: nats://nats-1:4222, nats://nats-2:4222, nats://nats-3:4222
+      replicas: 3
+    leases:
+      leader_ttl: 15s
+      agent_ttl: 15s
+      reader_ttl: 30s

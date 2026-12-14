@@ -1,7 +1,6 @@
-//! The sample role test CI runs: one role built alone on an in-process bus, with a scripted peer
-//! playing its neighbour. The roles are still skeletons (#166-#170), so what is asserted is the
-//! seam every later role test relies on: the role is handed the bus, and what crosses it reaches
-//! the peer and comes back.
+//! The sample role test CI runs: one role started alone on an in-process bus, with a scripted
+//! peer playing its neighbour. What is asserted is the seam every role test relies on: the role
+//! is handed the bus, and what crosses it reaches the peer and comes back.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,10 +11,10 @@ use vizier_schema::{Bus, BusError, Capabilities, Capability, Envelope, InProcess
 
 const WAIT: Duration = Duration::from_secs(5);
 
-#[tokio::test(start_paused = true)]
-async fn a_worker_built_alone_talks_to_a_scripted_peer() {
+#[tokio::test]
+async fn a_worker_started_alone_talks_to_a_scripted_peer() {
     let harness = Harness::new().await.expect("harness");
-    let worker = harness.build_worker();
+    let worker = harness.start_worker("w1").await.expect("worker");
     let mut peer = harness.peer();
 
     // The peer plays the gateway: it answers whatever is asked of an agent.
@@ -37,10 +36,10 @@ async fn a_worker_built_alone_talks_to_a_scripted_peer() {
     assert_eq!(String::from_utf8(answer.payload).unwrap(), "agent.alpha.req saw 3 bytes");
 }
 
-#[tokio::test(start_paused = true)]
+#[tokio::test]
 async fn what_a_role_publishes_reaches_a_listening_peer() {
     let harness = Harness::new().await.expect("harness");
-    let control = harness.build_control();
+    let control = harness.start_control("c1").await.expect("control");
     let peer = harness.peer();
     let mut listener = peer.listen("dream.cmd").await.expect("listen");
 

@@ -15,37 +15,48 @@ pub fn utils() -> Router<HTTPState> {
     Router::new()
         .route("/setup-state", get(setup_state))
         .route("/timezone", get(timezone))
-        .route("/capabilities", get(capabilities))
 }
 
-/// What this host offers beyond the usual.
+/// What this host offers beyond the usual, and what its build was compiled with.
 #[derive(Debug, Clone, serde::Serialize, utoipa::ToSchema)]
 pub struct Capabilities {
     /// Agent apps: the desktop app and its web access only.
     pub apps: bool,
+    /// The capability names this build has, sorted: a Cargo flag with its first `-` made `/`
+    /// (`channel/discord`, `addon/docker`, `role/worker`).
+    pub features: Vec<String>,
+    /// The server's version.
+    pub version: String,
+    /// `full` (every optional flag), `default` (the shipped default build) or `custom`.
+    pub flavour: vizier_core::build::Flavour,
 }
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_capabilities",
     path = "/utils/capabilities",
     responses(
-        (status = 200, description = "What this host offers; the WebUI shows app surfaces only when `apps` is true", body = APIResponse<Capabilities>)
+        (status = 200, description = "What this host offers and what its build was compiled with. Public: it holds nothing sensitive, and the sign-in page may read it. The WebUI shows app surfaces only when `apps` is true, and hides what needs a capability absent from `features`", body = APIResponse<Capabilities>)
     )
 )]
-pub async fn capabilities(
-    State(state): State<HTTPState>,
-    Extension(_user): Extension<Principal>,
-) -> (StatusCode, axum::Json<APIResponse<Capabilities>>) {
+pub async fn capabilities(State(state): State<HTTPState>) -> (StatusCode, axum::Json<APIResponse<Capabilities>>) {
+    let build = vizier_core::build::BuildCapabilities::current();
     api_response(
         StatusCode::OK,
         Capabilities {
             apps: state.deps.apps.is_some(),
+            features: build.features,
+            version: build.version,
+            flavour: build.flavour,
         },
     )
 }
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_timezone",
     path = "/utils/timezone",
     responses(
         (status = 200, description = "The timezone this instance runs in. Every time it returns is in this zone", body = APIResponse<vizier_core::time::Zone>)
@@ -59,6 +70,8 @@ pub async fn timezone(
 
 #[utoipa::path(
     get,
+    tag = "server",
+    operation_id = "get_setup_state",
     path = "/utils/setup-state",
     responses(
         (status = 200, description = "Every setup in progress, plus recently finished ones, of the agents the caller can view", body = APIResponse<SetupStates>)

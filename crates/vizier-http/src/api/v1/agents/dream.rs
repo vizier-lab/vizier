@@ -44,6 +44,8 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
 
 #[utoipa::path(
     post,
+    tag = "agent_dream",
+    operation_id = "start_dream",
     path = "/agents/{agent_id}/dream/trigger",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -67,6 +69,8 @@ pub async fn trigger_dream(
 
 #[utoipa::path(
     get,
+    tag = "agent_dream",
+    operation_id = "get_dream_status",
     path = "/agents/{agent_id}/dream/status",
     params(
         ("agent_id" = String, Path, description = "Agent ID")
@@ -90,6 +94,8 @@ pub async fn dream_status(
 
 #[utoipa::path(
     get,
+    tag = "agent_dream",
+    operation_id = "list_dream_journal",
     path = "/agents/{agent_id}/dream/journal",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -116,6 +122,8 @@ pub async fn get_dream_journal(
 
 #[utoipa::path(
     get,
+    tag = "agent_dream",
+    operation_id = "get_dream_entry",
     path = "/agents/{agent_id}/dream/journal/{entry_id}",
     params(
         ("agent_id" = String, Path, description = "Agent ID"),
@@ -149,6 +157,8 @@ pub struct NightsQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_dream",
+    operation_id = "list_dream_nights",
     path = "/agents/{agent_id}/dream/nights",
     params(("agent_id" = String, Path, description = "Agent ID"), NightsQuery),
     responses(
@@ -180,6 +190,8 @@ pub struct CyclesQuery {
 
 #[utoipa::path(
     get,
+    tag = "agent_dream",
+    operation_id = "get_dream_cycles",
     path = "/agents/{agent_id}/dream/cycles",
     params(("agent_id" = String, Path, description = "Agent ID"), CyclesQuery),
     responses(

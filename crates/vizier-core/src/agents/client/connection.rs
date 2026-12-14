@@ -16,7 +16,7 @@ use std::{
 use tokio::sync::{mpsc, oneshot};
 
 /// A file named on an answer: an upload the adapter has already checked.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ClientFile {
     pub file_id: String,
     pub filename: String,
@@ -25,8 +25,9 @@ pub struct ClientFile {
     pub see: bool,
 }
 
-/// How a call ended on the client's side.
-#[derive(Debug, Clone, PartialEq)]
+/// How a call ended on the client's side. Serialisable, because a worker may wait for it on
+/// another node.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ClientAnswer {
     Ok {
         result: serde_json::Value,

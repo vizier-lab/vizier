@@ -17,6 +17,7 @@ import {
 import { useCatalogueProviders } from '../../../lib/catalogue'
 import { dreamSummary, readDreamSchedule, writeDreamSchedule, type DreamWhen } from '../../../lib/dreamSchedule'
 import { LOCAL_NAMES } from '../../../lib/mediaProviders'
+import { useCapability } from '../../../stores/capabilities'
 import { MediaModelSelect } from '../MediaModelSelect'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 import { MediaVoiceSelect } from '../MediaVoiceSelect'
@@ -38,6 +39,9 @@ const withCurrent = (list: { value: string; label: string }[], current: string) 
 
 const pair = 'grid grid-cols-1 gap-14 sm:grid-cols-2'
 
+/** The speech engines that run on this machine, compiled in only with `provider/media`. */
+const LOCAL_SPEECH = ['kokoro', 'whisper']
+
 /** The provider's name as the catalogue gives it, for a row's summary. */
 function useProviderName() {
     const { providers } = useCatalogueProviders()
@@ -50,12 +54,18 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
     const ttsMedia = useMediaModels('speech')
     const sttMedia = useMediaModels('transcription')
     const imageMedia = useMediaModels('image')
+    const localSpeech = useCapability('provider/media')
+    const built = (values: string[]) => (localSpeech ? values : values.filter((v) => !LOCAL_SPEECH.includes(v)))
+    // A local engine the build lacks reads as none chosen, so the person picks one it has.
+    const shown = (value: string) => (localSpeech || !LOCAL_SPEECH.includes(value) ? value : '')
+    const stt = shown(form.sttProvider)
+    const tts = shown(form.ttsProvider)
     const [dreamOther, setDreamOther] = useState(() => ownDreamModel(form))
     const times = readDreamSchedule(form.dreamSchedule)
     const setTimes = (patch: Partial<typeof times>) => set({ dreamSchedule: writeDreamSchedule({ ...times, ...patch }) })
 
     const voice = form.stt || form.tts
-    const voiceSummary = [form.stt && name(form.sttProvider), form.tts && name(form.ttsProvider)].filter(Boolean).join(', ')
+    const voiceSummary = [form.stt && stt && name(stt), form.tts && tts && name(tts)].filter(Boolean).join(', ')
 
     return (
         <>
@@ -77,29 +87,29 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                         </p>
                     )}
                     {form.stt && (
-                        <MediaProviderSelect label="Listens with" grid={pair} values={STT_PROVIDERS} value={form.sttProvider} onChange={(sttProvider) => set({ sttProvider, sttModel: '' })}>
-                            {form.sttProvider === 'openrouter' ? (
+                        <MediaProviderSelect label="Listens with" grid={pair} values={built(STT_PROVIDERS)} value={stt} onChange={(sttProvider) => set({ sttProvider, sttModel: '' })}>
+                            {stt === 'openrouter' ? (
                                 <MediaModelSelect capability="transcription" model={form.sttModel} fallbackDefault={STT_DEFAULT_MODELS.openrouter} media={sttMedia} onChange={(sttModel) => set({ sttModel })} />
-                            ) : form.sttProvider === 'whisper' ? (
+                            ) : stt === 'whisper' ? (
                                 <Select label="Model" mono options={withCurrent(WHISPER_MODELS, form.sttModel)} value={form.sttModel || STT_DEFAULT_MODELS.whisper} onChange={(sttModel) => set({ sttModel })} />
                             ) : (
-                                <ModelName value={form.sttModel} usual={STT_DEFAULT_MODELS[form.sttProvider]} onChange={(sttModel) => set({ sttModel })} />
+                                <ModelName value={form.sttModel} usual={STT_DEFAULT_MODELS[stt]} onChange={(sttModel) => set({ sttModel })} />
                             )}
                             <TextField label="Language" mono value={form.sttLanguage} placeholder="Detected" onChange={(e) => set({ sttLanguage: e.target.value })} />
                         </MediaProviderSelect>
                     )}
                     {form.tts && (
-                        <MediaProviderSelect label="Speaks with" grid={pair} values={TTS_PROVIDERS} value={form.ttsProvider} onChange={(ttsProvider) => set({ ttsProvider, ttsModel: '', ttsVoice: '' })}>
-                            {form.ttsProvider === 'openrouter' ? (
+                        <MediaProviderSelect label="Speaks with" grid={pair} values={built(TTS_PROVIDERS)} value={tts} onChange={(ttsProvider) => set({ ttsProvider, ttsModel: '', ttsVoice: '' })}>
+                            {tts === 'openrouter' ? (
                                 <MediaModelSelect capability="speech" model={form.ttsModel} fallbackDefault={TTS_DEFAULT_MODELS.openrouter} media={ttsMedia} onChange={(ttsModel) => set({ ttsModel })} />
-                            ) : form.ttsProvider === 'kokoro' ? (
+                            ) : tts === 'kokoro' ? (
                                 <Select label="Model" mono options={withCurrent(KOKORO_MODELS, form.ttsModel)} value={form.ttsModel || TTS_DEFAULT_MODELS.kokoro} onChange={(ttsModel) => set({ ttsModel })} />
                             ) : (
-                                <ModelName value={form.ttsModel} usual={TTS_DEFAULT_MODELS[form.ttsProvider]} onChange={(ttsModel) => set({ ttsModel })} />
+                                <ModelName value={form.ttsModel} usual={TTS_DEFAULT_MODELS[tts]} onChange={(ttsModel) => set({ ttsModel })} />
                             )}
-                            {form.ttsProvider === 'openrouter' ? (
+                            {tts === 'openrouter' ? (
                                 <MediaVoiceSelect model={form.ttsModel} voice={form.ttsVoice} fallbackDefault={TTS_DEFAULT_VOICES.openrouter} media={ttsMedia} onChange={(ttsVoice) => set({ ttsVoice })} />
-                            ) : form.ttsProvider === 'kokoro' ? (
+                            ) : tts === 'kokoro' ? (
                                 <Select
                                     label="Voice"
                                     mono
@@ -108,7 +118,7 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
                                     onChange={(ttsVoice) => set({ ttsVoice })}
                                 />
                             ) : (
-                                <TextField label="Voice" mono value={form.ttsVoice} placeholder={TTS_DEFAULT_VOICES[form.ttsProvider] ?? 'Provider default'} onChange={(e) => set({ ttsVoice: e.target.value })} />
+                                <TextField label="Voice" mono value={form.ttsVoice} placeholder={TTS_DEFAULT_VOICES[tts] ?? 'Provider default'} onChange={(e) => set({ ttsVoice: e.target.value })} />
                             )}
                             <TextField label="Speed" inputMode="decimal" value={form.ttsSpeed} placeholder="1.0" invalid={!!errors.ttsSpeed} helper={errors.ttsSpeed} onChange={(e) => set({ ttsSpeed: e.target.value })} />
                         </MediaProviderSelect>

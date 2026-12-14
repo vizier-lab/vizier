@@ -42,6 +42,8 @@ pub struct TzQuery {
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "get_overview",
     path = "/overview",
     params(TzQuery),
     responses((status = 200, description = "Counts and today's spend across the agents the caller can see", body = APIResponse<Overview>))
@@ -68,6 +70,8 @@ pub struct ActivityQuery {
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "get_overview_activity",
     path = "/overview/activity",
     params(ActivityQuery, TzQuery),
     responses((status = 200, description = "Turns per hour for the last 24 hours, for the agents the caller can see", body = APIResponse<Activity>))
@@ -88,6 +92,8 @@ pub async fn activity(
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "list_overview_waiting",
     path = "/overview/waiting",
     responses((status = 200, description = "Questions and secrets waiting in the caller's own web conversations, and stopped agents they may edit, newest first (at most 10)", body = APIResponse<Vec<WaitingItem>>))
 )]
@@ -109,6 +115,8 @@ pub struct RecentQuery {
 
 #[utoipa::path(
     get,
+    tag = "overview",
+    operation_id = "list_overview_recent",
     path = "/overview/recent",
     params(RecentQuery),
     responses((status = 200, description = "The caller's most recent conversations across the agents they can see, newest first, leaving out those waiting for them", body = APIResponse<Vec<RecentConversation>>))
@@ -118,13 +126,7 @@ pub async fn recent(
     Extension(user): Extension<Principal>,
     Query(query): Query<RecentQuery>,
 ) -> models::response::Response<Vec<RecentConversation>> {
-    let services = super::auth::services(&state);
-    // What is waiting is listed above Recent, so it is not listed twice.
-    let skip = match overview::waiting(&services, &user).await {
-        Ok(items) => items.into_iter().filter_map(|w| Some((w.agent_id, w.topic?))).collect(),
-        Err(e) => return super::auth::err(e),
-    };
-    match vizier_core::service::conversations::recent(&services, &user, query.limit.unwrap_or(5), &skip).await {
+    match overview::recent(&super::auth::services(&state), &user, query.limit).await {
         Ok(items) => api_response(StatusCode::OK, items),
         Err(e) => super::auth::err(e),
     }

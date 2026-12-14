@@ -1,0 +1,53 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Chat {
+  rpc SendAgentBtw(SendAgentBtwRequest) returns (SendAgentBtwResponse);
+  rpc SendAgentChat(SendAgentChatRequest) returns (SendAgentChatResponse);
+  rpc StreamTopicChat(stream ChatClientFrame) returns (stream ChatServerFrame);
+}
+
+message SendAgentBtwRequest {
+  // Agent ID
+  string agent_id = 1;
+  string channel_id = 2;
+  // Trimmed; 1–4,000 characters
+  string question = 3;
+  string topic_id = 4;
+  // Earlier turns of this side chat, oldest first
+  repeated SideChatTurn turns = 5;
+}
+
+message SendAgentBtwResponse {
+  SendAgentBtwResponseData data = 1;
+}
+
+message SendAgentBtwResponseData {
+  string answer = 1;
+  VizierResponseStats stats = 2;
+}
+
+message SendAgentChatRequest {
+  // Agent ID
+  string agent_id = 1;
+  repeated VizierAttachment attachments = 2;
+  string channel_id = 3;
+  string content = 4;
+  ModelOverrideRequest model_override = 5;
+  string topic_id = 6;
+}
+
+message SendAgentChatResponse {
+  SendAgentChatResponseData data = 1;
+}
+
+message SendAgentChatResponseData {
+  repeated VizierAttachment attachments = 1;
+  string content = 2;
+  VizierResponseStats stats = 3;
+}
