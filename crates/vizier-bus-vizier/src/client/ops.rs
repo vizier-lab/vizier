@@ -7,8 +7,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio::time::Instant;
 use vizier_schema::{
-    BusError, Envelope, Lease, LeaseWatch, Leases, Messaging, Revision, SUBSCRIPTION_DEPTH,
-    SharedState, StateWatch, Subject, SubjectPattern, Subscription, Versioned, Watch,
+    BusError, Envelope, Lease, LeaseWatch, Leases, Messaging, Revision, SUBSCRIPTION_DEPTH, SharedState, StateWatch,
+    Subject, SubjectPattern, Subscription, Versioned, Watch,
 };
 
 use super::link::{LeaseWatchEntry, StateWatchEntry, SubEntry, Unanswered, lock_map};

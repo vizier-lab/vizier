@@ -26,7 +26,8 @@ async fn the_vizier_bus_passes_the_conformance_suite() {
 
 #[tokio::test(flavor = "current_thread", start_paused = true)]
 async fn the_served_bus_itself_passes_too() {
-    let servers = Mutex::new((0..32).map(|_| vizier_bus_vizier::server::BusServer::new(common::token())).collect::<Vec<_>>());
+    let servers =
+        Mutex::new((0..32).map(|_| vizier_bus_vizier::server::BusServer::new(common::token())).collect::<Vec<_>>());
     let report = conformance::run(|| servers.lock().unwrap().pop().expect("enough servers").bus()).await;
     assert!(report.is_ok(), "{report}");
 }

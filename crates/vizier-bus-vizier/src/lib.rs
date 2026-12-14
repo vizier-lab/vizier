@@ -7,8 +7,8 @@
 //! needs: frames, the shared secret, reconnecting and catching up after a reconnect.
 
 pub mod frame;
-pub mod token;
 mod tls;
+pub mod token;
 
 #[cfg(feature = "client")]
 pub mod client;

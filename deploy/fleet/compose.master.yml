@@ -1,0 +1,102 @@
+# The simpler cluster: one master node (every role but the worker, plus the bus it serves) and
+# two workers, with PostgreSQL and an S3 store (RustFS). No NATS: the workers join the master's
+# vizier bus. The master is a single point of failure: use docker-compose.yml (NATS) for high
+# availability. See docs/src/fleet/guide.md.
+#
+# Usage:
+#   cp .env.example .env    # and fill it in, VIZIER_BUS_TOKEN included
+#   docker compose -f compose.master.yml up -d
+#   (more workers, any time: copy worker-2 as worker-3 and run `up -d` again)
+#   docker compose -f compose.master.yml exec master-1 vizier agent ps
+#
+# The WebUI is on http://localhost:9999 and the gRPC API on localhost:50051.
+
+x-vizier: &vizier
+  # A release with the bus role, or one built from this checkout: docker build -t vizier:dev ../..
+  image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
+  restart: unless-stopped
+  # A worker's graceful stop lets running turns finish, up to fleet.drain_deadline (60s).
+  stop_grace_period: 70s
+  volumes:
+    - ./vizier.master.yaml:/home/vizier/vizier.yaml:ro
+  environment: &vizier-env
+    VIZIER_CONFIG: /home/vizier/vizier.yaml
+    VIZIER_DATABASE_URL: postgres://vizier:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/vizier
+    VIZIER_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+    VIZIER_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    VIZIER_JWT_SECRET: ${VIZIER_JWT_SECRET:?set VIZIER_JWT_SECRET}
+    VIZIER_ENCRYPTION_KEY: ${VIZIER_ENCRYPTION_KEY:?set VIZIER_ENCRYPTION_KEY}
+    VIZIER_BUS_TOKEN: ${VIZIER_BUS_TOKEN:?set VIZIER_BUS_TOKEN}
+    RUST_LOG: vizier=info
+  depends_on:
+    postgres: { condition: service_healthy }
+    s3-bucket: { condition: service_completed_successfully }
+
+services:
+  # The master first: it serves the bus, creates the cluster record and brings the schema up.
+  master-1:
+    <<: *vizier
+    hostname: master-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: master }
+    ports: ["9999:9999", "50051:50051"]
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9999/health/ready"]
+      interval: 5s
+      retries: 24
+
+  worker-1:
+    <<: *vizier
+    hostname: worker-1
+    environment: { <<: *vizier-env, VIZIER_ROLE: worker }
+    depends_on:
+      master-1: { condition: service_healthy }
+  worker-2:
+    <<: *vizier
+    hostname: worker-2
+    environment: { <<: *vizier-env, VIZIER_ROLE: worker }
+    depends_on:
+      master-1: { condition: service_healthy }
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vizier
+      POSTGRES_DB: vizier
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/vector.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vizier"]
+      interval: 5s
+      retries: 12
+
+  s3:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    volumes:
+      - s3-data:/data
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "9000"]
+      interval: 5s
+      retries: 12
+
+  s3-bucket:
+    image: amazon/aws-cli:latest
+    depends_on:
+      s3: { condition: service_healthy }
+    entrypoint: >
+      sh -c "aws --endpoint-url http://s3:9000 s3api head-bucket --bucket vizier 2>/dev/null ||
+             aws --endpoint-url http://s3:9000 s3 mb s3://vizier"
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+
+volumes:
+  postgres-data:
+  s3-data:

@@ -33,20 +33,21 @@ Every operation that expects an answer carries `call: u64`, unique per connectio
 ```text
 Publish     { subject, envelope }                            no answer
 Request     { call, subject, envelope, timeout_ms }          → Reply { call, Result<Envelope> }
-Subscribe   { sub: u64, pattern }                             → Ack { call = sub, Result<()> }
+Subscribe   { call, sub: u64, pattern }                       → Done { call, Result<()> }
 Unsubscribe { sub }                                           no answer
 
 Acquire     { call, name, ttl_ms }                            → LeaseReply { call, Result<LeaseWire> }
 Renew       { call, lease: LeaseWire }                        → LeaseReply
 Release     { call, lease: LeaseWire }                        → Done { call, Result<()> }
-WatchLease  { watch: u64, name }                              → Ack
+WatchLease  { call, watch: u64, name }                        → Done
+LeaseHolder { call, name }                                    → Holder { call, Option<(holder, token)> }
 
 Get         { call, key }                                     → Value { call, Result<Option<Versioned>> }
 Put         { call, key, value }                              → Rev { call, Result<Revision> }
 PutTtl      { call, key, value, ttl_ms }                      → Rev
 Cas         { call, key, expected: Option<Revision>, value }  → Rev
 Delete      { call, key }                                     → Done
-WatchState  { watch: u64, prefix }                            → Ack
+WatchState  { call, watch: u64, prefix }                      → Done
 Snapshot    { call, prefix }                                  → Entries { call, Result<Vec<(String, Versioned)>> }
 Unwatch     { watch }                                         no answer
 
@@ -55,7 +56,7 @@ Ping        { call }                                          → Pong { call }
 
 `LeaseWire { name, holder, token, ttl_ms, revision }` is `Lease` without `expires_at`, which is a local monotonic `Instant`. The client sets `expires_at` to the time it **sent** the call plus the TTL, never the time the answer arrived, so its view of a lease's expiry is never later than the server's.
 
-`Result<T>` carries `BusError` as-is (all variants are plain data).
+`Result<T>` carries `BusError` as-is (all variants are plain data). A subscription or watch is acknowledged with `Done`, so a publish made after `subscribe` returns is never missed; the client keeps the handle when no answer comes, since the next reconnection registers it again. `LeaseHolder` is the internal call a reconnecting client makes per lease watch.
 
 ## Pushes (server → client)
 
@@ -79,7 +80,7 @@ On loss, the client:
 1. fails every in-flight call: `Request` → `Timeout`, lease and state calls → `Closed`;
 2. drops publishes until connected, adding each to every subscription's lag (at-most-once);
 3. reconnects with backoff, sends `Hello`, then re-sends `Subscribe`, `WatchLease` and `WatchState` for every live handle, with the same local ids;
-4. for each state watch, sends `Snapshot(prefix)` and emits `Delete` for keys it had reported present that are absent and `Put` for keys that are new or whose revision differs; for each lease watch, emits `Expired` when a fresh `Get` of the lease (an internal call) shows no holder.
+4. for each state watch, sends `Snapshot(prefix)` and emits `Delete` for keys it had reported present that are absent and `Put` for keys that are new or whose revision differs; for each lease watch, emits `Expired` when a fresh `LeaseHolder` call shows no holder.
 
 Handles the application holds (`Subscription`, `StateWatch`, `LeaseWatch`) stay open across reconnects; they close only when the application drops them or the bus is shut down.
 

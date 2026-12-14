@@ -60,8 +60,7 @@ impl Listening {
 impl BusServer {
     /// Bind and accept nodes until stopped.
     pub async fn listen(&self, options: ListenOptions) -> Result<Listening, ServerError> {
-        let addr: SocketAddr =
-            options.listen.parse().map_err(|_| ServerError::BadAddress(options.listen.clone()))?;
+        let addr: SocketAddr = options.listen.parse().map_err(|_| ServerError::BadAddress(options.listen.clone()))?;
         if options.tls.is_none() && !addr.ip().is_loopback() && !options.allow_insecure_network {
             return Err(ServerError::OpenBind);
         }

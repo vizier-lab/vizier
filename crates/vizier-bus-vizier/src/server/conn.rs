@@ -10,9 +10,7 @@ use tokio::task::JoinHandle;
 use vizier_schema::{FLEET_PROTOCOL, Leases, Messaging, SharedState, WIRE_VERSION};
 
 use super::Shared;
-use crate::frame::{
-    self, BoxIo, Frame, HANDSHAKE_TIMEOUT, LeaseWire, PROTO, RefuseReason, Wire, WireError,
-};
+use crate::frame::{self, BoxIo, Frame, HANDSHAKE_TIMEOUT, LeaseWire, PROTO, RefuseReason, Wire, WireError};
 
 /// A node that sends nothing for this long is gone; nodes ping well inside it.
 const IDLE: Duration = Duration::from_secs(30);
@@ -136,9 +134,8 @@ impl Conn {
                     Err(e) => return self.send(Frame::Reply { call, result: Err(e.into()) }).await,
                 };
                 let bus = bus.clone();
-                let mut asking = Box::pin(async move {
-                    bus.request(&subject, envelope, Duration::from_millis(timeout_ms)).await
-                });
+                let mut asking =
+                    Box::pin(async move { bus.request(&subject, envelope, Duration::from_millis(timeout_ms)).await });
                 // The first poll routes the request, so it keeps its place among this node's
                 // publishes; only the wait for the answer runs apart.
                 match futures::poll!(&mut asking) {

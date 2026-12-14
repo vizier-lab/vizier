@@ -8,8 +8,7 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot, watch};
 use vizier_schema::{
-    BusConnection, BusError, ConnectionState, Delivery, LeaseEvent, StateEvent, SubscriptionSender,
-    WatchSender,
+    BusConnection, BusError, ConnectionState, Delivery, LeaseEvent, StateEvent, SubscriptionSender, WatchSender,
 };
 
 use crate::frame::{self, Frame};

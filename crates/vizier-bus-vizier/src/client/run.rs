@@ -185,8 +185,7 @@ async fn ping(link: Arc<Link>) {
 /// After a reconnect: register every live handle again, then report what changed while away.
 /// A bus that restarted comes back empty, which watchers hear as every key deleted.
 async fn catch_up(link: Arc<Link>) {
-    let subs: Vec<(u64, String)> =
-        lock_map(&link.subs).iter().map(|(id, e)| (*id, e.pattern.clone())).collect();
+    let subs: Vec<(u64, String)> = lock_map(&link.subs).iter().map(|(id, e)| (*id, e.pattern.clone())).collect();
     for (sub, pattern) in subs {
         let _ = link.call(|call| Frame::Subscribe { call, sub, pattern }, CATCH_UP_WAIT).await;
     }
@@ -216,8 +215,7 @@ async fn catch_up(link: Arc<Link>) {
     let states: Vec<(u64, String)> =
         lock_map(&link.state_watches).iter().map(|(id, e)| (*id, e.prefix.clone())).collect();
     for (watch, prefix) in states {
-        let registered =
-            link.call(|call| Frame::WatchState { call, watch, prefix: prefix.clone() }, CATCH_UP_WAIT);
+        let registered = link.call(|call| Frame::WatchState { call, watch, prefix: prefix.clone() }, CATCH_UP_WAIT);
         if registered.await.is_err() {
             return;
         }

@@ -3,7 +3,7 @@
 mod common;
 
 use std::io::Write;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use tokio::io::AsyncWriteExt;
 use vizier_bus_vizier::BusToken;
@@ -24,6 +24,23 @@ impl Write for Captured {
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
+}
+
+/// One subscriber for the whole binary. A per-test default is thread-local, and a test on
+/// another thread that reaches a log line first can leave it cached as disabled.
+fn captured() -> Captured {
+    static LOGS: OnceLock<Captured> = OnceLock::new();
+    LOGS.get_or_init(|| {
+        let logs = Captured::default();
+        let writer = logs.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_max_level(tracing::Level::TRACE)
+            .with_writer(move || writer.clone())
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).expect("the only subscriber");
+        logs
+    })
+    .clone()
 }
 
 async fn hello_answer(server: &BusServer, hello: Frame) -> Frame {
@@ -82,25 +99,26 @@ async fn garbage_is_hung_up_on() {
 
 #[tokio::test]
 async fn a_wrong_secret_is_refused_and_never_logged() {
-    let logs = Captured::default();
-    let writer = logs.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_max_level(tracing::Level::TRACE)
-        .with_writer(move || writer.clone())
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let logs = captured();
 
     let pipes = common::Pipes::new(BusServer::new(common::token()));
     let wrong = "not-the-secret-91b2";
     let refused = client::connect_with(pipes.clone(), BusToken::new(wrong).unwrap(), "test".into()).await;
-    let err = refused.err().expect("refused");
+    let Err(err) = refused else { panic!("refused") };
     assert_eq!(err, ConnectError::Refused(RefuseReason::BadToken));
     assert!(!err.to_string().contains(wrong));
 
     let _ok = common::client(&pipes).await.expect("the right secret connects");
-    tokio::task::yield_now().await;
+    // The server logs the refusal after it has sent it, so the client can be back first.
+    let read = || String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    for _ in 0..200 {
+        if read().contains("refused") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
 
-    let text = String::from_utf8(logs.0.lock().unwrap().clone()).unwrap();
+    let text = read();
     assert!(text.contains("refused"), "the refusal is logged: {text}");
     assert!(!text.contains(wrong) && !text.contains(common::SECRET), "a secret reached the log:\n{text}");
 }

@@ -11557,6 +11557,7 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "tracing",
  "uuid",
+ "vizier-bus-vizier",
  "vizier-core",
  "vizier-http",
  "vizier-schema",

@@ -19,16 +19,72 @@ losing that machine must not stop your agents.
 | `channels` | Reads Discord, Telegram and WhatsApp. Each bot is read by exactly one channels node at a time. | Two or more, for failover |
 | `control` | Scheduler, dreams, retention and agent placement. One leader at a time; the others stand by. | Two or more, for failover |
 | `gateway-grpc` | The same API over gRPC, with the same checks. See [the gRPC API](./grpc.md). | Any number, behind a load balancer |
+| `bus` | Serves the **vizier bus** to the other nodes, so the cluster needs no NATS. | Exactly one |
+
+Two names stand for several roles:
+
+| Name | Means |
+|---|---|
+| `all` | Every role on its own in-process bus: a single node, the default. |
+| `master` | `gateway-http`, `gateway-grpc`, `channels`, `control` and `bus`: every role but the worker. |
 
 Choose the roles with `--role` or `VIZIER_ROLE`, separated by commas:
 
 ```sh
 vizier run --role worker
 VIZIER_ROLE=control,channels vizier run
+vizier run --role master
 ```
 
 `--role all`, the default, is a single node and works exactly as before. A node can run several
-roles. It then has one engine that does each role's work.
+roles. It then has one engine that does each role's work. `all` takes no other role:
+`--role master,worker` is the way to run everything on one node that also serves the bus.
+
+## Two ways to deploy
+
+| | Master and workers | Roles on NATS |
+|---|---|---|
+| Nodes | One `master`, then any number of `worker` nodes | Each role on its own nodes, two or more of most |
+| Bus | The vizier bus, served by the master | A three-server NATS cluster |
+| If the bus node stops | Agents pause until it is back (see below) | Nothing stops: NATS keeps a quorum |
+| Use it for | Scaling out agents simply | High availability |
+
+PostgreSQL, an S3-compatible store and one encryption key are needed either way.
+
+### Master and workers
+
+The master runs every role but the worker, and serves the bus. Workers join it and take agents:
+
+```yaml
+vizier:
+  fleet:
+    bus:
+      kind: vizier
+      url: vizier://master-1:7420     # the master's address; one address, never a list
+      tls:
+        ca_file: /etc/vizier/bus-ca.pem   # leave tls out on a private network without TLS
+    bus_server:                       # read only by the node that runs the bus
+      listen: 0.0.0.0:7420
+      tls:
+        cert_file: /etc/vizier/bus.pem
+        key_file: /etc/vizier/bus-key.pem
+      allow_insecure_network: false   # true only on a private network without TLS
+```
+
+Every node, the master included, takes the same secret from `VIZIER_BUS_TOKEN` (or a file named by
+`VIZIER_BUS_TOKEN_FILE`). A node with a wrong secret, or of another vizier version, is refused
+when it connects. A worker can be added or removed at any time: placement gives it agents, or
+moves them off, by itself.
+
+[`deploy/fleet/compose.master.yml`](https://github.com/vizier-lab/vizier/tree/master/deploy/fleet)
+runs one master, two workers, PostgreSQL and an S3 store on one machine.
+
+**When the master stops.** The vizier bus keeps its state in the master's memory. While the master
+is away, workers keep their running turns but cannot save them under a lease, so agents pause; the
+WebUI and API are on the master, so they are away too. Workers reconnect by themselves when the
+master is back, with its state empty: leases and placement are taken again from scratch and every
+agent resumes its interrupted turns, as after any move. Nothing stored is lost, since everything
+that matters is in PostgreSQL and the blob store. If that pause is not acceptable, use NATS.
 
 ### How work moves
 
@@ -43,8 +99,28 @@ roles. It then has one engine that does each role's work.
   that cannot renew its lease stops before the lease expires. A standby takes over after expiry,
   so a task never fires twice.
 
-`vizier agent ps` shows the nodes, the leases and where each agent runs. `GET /health/cluster`
-on any gateway returns the same view as JSON.
+### Planned moves drain
+
+When placement moves an agent on purpose (a worker joined, or a worker is shutting down), the old
+worker **drains** it: it keeps the agent, starts no new turn, and lets the running turns end. Then
+it lets the agent go and the new worker takes it, with nothing cut short. Messages that arrive
+meanwhile wait and run on the new worker, in order. Idle agents are moved first.
+
+```yaml
+vizier:
+  fleet:
+    drain_deadline: 60s    # the default; 0s turns draining off
+```
+
+A turn still running at the deadline is stopped and resumed by the new worker, as after a crash.
+A deleted agent, or a worker that lost the agent's lease, does not drain: it lets go at once. A
+worker stopped with `SIGTERM` drains all its agents at once, so give it the deadline plus a few
+seconds to stop (`stop_grace_period` in Docker Compose, `terminationGracePeriodSeconds` in
+Kubernetes). `vizier agent ps` shows a draining agent as `draining → <worker> (deadline in Ns)`.
+
+`vizier agent ps` shows the nodes, the bus this node is on and whether it is connected, the
+leases and where each agent runs. `GET /health/cluster` on any gateway returns the same view as
+JSON.
 
 ## Prerequisites
 
@@ -52,7 +128,7 @@ on any gateway returns the same view as JSON.
 |---|---|
 | **PostgreSQL** (with pgvector) | Every node shares one database. SQLite is one file on one machine, so a cluster refuses it. |
 | **S3-compatible blob store** | Files, artifacts and installed skills must be readable from any node. |
-| **NATS 2.11 or later**, three nodes, JetStream on, `max_payload: 2MB` or more | The bus: requests, events, leases and shared state. Version 2.11 adds the per-key expiry that leases need; a node refuses a server whose `max_payload` is below 2 MiB (the NATS default is 1 MiB). |
+| **A bus**: the vizier bus (a `master` or `bus` node), or **NATS 2.11 or later**, three nodes, JetStream on, `max_payload: 2MB` or more | Requests, events, leases and shared state. With NATS, version 2.11 adds the per-key expiry that leases need; a node refuses a server whose `max_payload` is below 2 MiB (the NATS default is 1 MiB). |
 | **One encryption key** | Every node encrypts and decrypts the same database. |
 
 ## Configuration
@@ -99,6 +175,7 @@ Credentials never go in the config file. Every node reads them from the environm
 | `VIZIER_DATABASE_URL` | The PostgreSQL connection URL. |
 | `VIZIER_S3_ACCESS_KEY_ID` and `VIZIER_S3_SECRET_ACCESS_KEY` | The blob store. |
 | `VIZIER_ENCRYPTION_KEY` or `VIZIER_ENCRYPTION_KEY_FILE` | The shared encryption key. Required on every node of a cluster. |
+| `VIZIER_BUS_TOKEN` or `VIZIER_BUS_TOKEN_FILE` | The vizier bus's shared secret. Required on the node serving the bus and every node joining it. |
 | `VIZIER_NATS_CREDS` | A NATS credentials file. |
 | `VIZIER_NATS_TOKEN` | A NATS token. |
 | `VIZIER_NATS_USER` and `VIZIER_NATS_PASSWORD` | A NATS user. |
@@ -125,6 +202,10 @@ start when:
 
 - the storage is SQLite, or the blob store is local;
 - no bus is configured, the bus kind is unknown or in-process, or the bus cannot be reached;
+- the vizier bus refused it, or no bus secret is set (or both variables are);
+- it serves the bus on an address other machines can reach without TLS, unless
+  `allow_insecure_network` says that is meant;
+- `all` is combined with another role;
 - no encryption key is set;
 - the database still has projects (see the limits below);
 - its protocol, schema or capabilities differ from the cluster's.
@@ -138,6 +219,7 @@ The first node to start records the cluster's version. Every later node must mat
 | `gateway-http` | 2 × (1 CPU, 512 MB) | Open WebSockets and request rate |
 | `gateway-grpc` | 2 × (1 CPU, 512 MB) | Open streams and call rate |
 | `worker` | 2 × (2 CPU, 2 GB) | Agents and concurrent turns; local models and Docker shells need more |
+| `master` | 1 × (2 CPU, 2 GB) | All of the above but the agents; the bus itself is light |
 | `channels` | 2 × (0.5 CPU, 256 MB) | Bots |
 | `control` | 2 × (0.5 CPU, 512 MB) | Agents and scheduled tasks |
 
@@ -146,6 +228,19 @@ The first node to start records the cluster's version. Every later node must mat
 Back up PostgreSQL and the blob store as you would for one node. The encryption key is not in
 either of them. Keep it apart, in your secret manager. A backup restored without its key cannot
 be read.
+
+## Switching buses
+
+Nothing a cluster keeps lives on the bus: placement, leases and node records are rebuilt within
+a few lease TTLs on any bus. To move a cluster from the vizier bus to NATS, or back:
+
+1. Stop every node.
+2. Change `fleet.bus` on every node (and drop `fleet.bus_server` and the `bus` role, or add them).
+3. Start the nodes again. Agents are placed afresh and resume their in-flight turns.
+
+Never run nodes of one database on two buses at once. Nothing refuses it: each bus would place
+the same agents, and their workers would keep taking them from each other. Ownership fencing keeps
+the data correct, but the agents would keep restarting.
 
 ## Upgrades
 
@@ -193,6 +288,7 @@ as one node:
 | `vizier.worker.load` | gauge | `vizier.node`, `vizier.load` (`running_turns`, `held_agents`) |
 | `vizier.agent.queue_depth` | gauge | `vizier.node`: turns waiting behind the agents that worker holds |
 | `vizier.placement.decisions` | counter | `vizier.placement` (`placed`, `unplaceable`) |
+| `vizier.drain.outcomes` | counter | `vizier.drain.outcome` (`finished`, `deadline`, `lease_lost`, `gone`, `disabled`) |
 
 Attributes never name an agent, a person or a message, so the metrics stay small and carry no
 content.

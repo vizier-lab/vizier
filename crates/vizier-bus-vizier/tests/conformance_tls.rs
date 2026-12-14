@@ -58,7 +58,7 @@ async fn an_untrusted_certificate_is_refused() {
         tls: Some(ClientTls { ca_file: None }),
         client_name: "test".into(),
     };
-    let err = client::connect(options, common::token()).await.err().expect("refused");
+    let Err(err) = client::connect(options, common::token()).await else { panic!("refused") };
     assert!(matches!(err, ConnectError::Unreachable(_)), "{err:?}");
     listening.stop();
 }

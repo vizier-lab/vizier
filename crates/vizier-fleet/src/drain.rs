@@ -55,7 +55,12 @@ impl DrainRecord {
 }
 
 /// Write (or rewrite) the record, kept for `ttl`: a worker that dies mid-drain leaves nothing.
-pub async fn write(state: &dyn SharedState, agent_id: &str, record: &DrainRecord, ttl: Duration) -> Result<(), BusError> {
+pub async fn write(
+    state: &dyn SharedState,
+    agent_id: &str,
+    record: &DrainRecord,
+    ttl: Duration,
+) -> Result<(), BusError> {
     state.put_ttl(&drain_key(agent_id), record.encode(), ttl).await.map(|_| ())
 }
 

@@ -18,6 +18,7 @@ A virtual Cargo workspace (`default-members = ["crates/vizier"]`); every version
 | `crates/vizier-schema` | the Fleet bus contract (subjects, envelopes, `Bus` traits, `InProcess`). A leaf: depends on no workspace crate |
 | `crates/vizier-core` | the engine: agents, tools, storage, providers, scheduler, `VizierRuntime`, Discord/Telegram readers. No web framework or CLI. Feature flags: `channel-discord channel-telegram channel-whatsapp provider-media addon-docker addon-documents addon-searxng utoipa telemetry subapp` (`full` = all) |
 | `crates/vizier-fleet` | Fleet roles (skeletons); roles never import each other |
+| `crates/vizier-bus-nats`, `crates/vizier-bus-vizier` | the networked bus backends: NATS, and vizier's own (served by `--role bus`/`master`). Each depends only on `vizier-schema` |
 | `crates/vizier-http` | axum REST/WebSocket, auth, OpenAPI, the embedded WebUI |
 | `crates/vizier` | the binary: clap CLI, `--role`, onboarding, command socket, logging |
 | `app/src-tauri` | the desktop app, **its own Cargo workspace** (`app/Cargo.lock`) |

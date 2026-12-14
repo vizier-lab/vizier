@@ -30,10 +30,9 @@ pub enum TokenError {
 impl fmt::Display for TokenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Missing => write!(
-                f,
-                "bus: set {TOKEN_ENV} or {TOKEN_FILE_ENV}; the vizier bus never runs without a secret"
-            ),
+            Self::Missing => {
+                write!(f, "bus: set {TOKEN_ENV} or {TOKEN_FILE_ENV}; the vizier bus never runs without a secret")
+            }
             Self::Ambiguous => write!(f, "bus: set only one of {TOKEN_ENV} and {TOKEN_FILE_ENV}"),
             Self::Empty => write!(f, "bus: the secret in {TOKEN_ENV} or {TOKEN_FILE_ENV} is empty"),
             Self::Unreadable(kind) => write!(f, "bus: could not read the file {TOKEN_FILE_ENV} names ({kind})"),
@@ -69,6 +68,7 @@ impl BusToken {
         }
     }
 
+    #[cfg(feature = "client")]
     pub(crate) fn expose(&self) -> &str {
         &self.0
     }

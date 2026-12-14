@@ -38,3 +38,24 @@ uuid.workspace = true
 [dev-dependencies]
 tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "time", "sync", "test-util", "net", "io-util"] }
 tracing-subscriber.workspace = true
+
+# Each test runs a server and clients, so it needs both halves.
+[[test]]
+name = "auth"
+required-features = ["client", "server"]
+
+[[test]]
+name = "conformance"
+required-features = ["client", "server"]
+
+[[test]]
+name = "conformance_tls"
+required-features = ["client", "server"]
+
+[[test]]
+name = "reconnect"
+required-features = ["client", "server"]
+
+[[test]]
+name = "restart"
+required-features = ["client", "server"]

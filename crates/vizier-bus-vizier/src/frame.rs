@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_util::codec::{Framed, LengthDelimitedCodec};
 use vizier_schema::{
-    BusError, Capability, Envelope, FencingToken, Lease, LeaseEvent, Revision, StateEvent,
-    Subject, SubjectPattern, Versioned,
+    BusError, Capability, Envelope, FencingToken, Lease, LeaseEvent, Revision, StateEvent, Subject, SubjectPattern,
+    Versioned,
 };
 
 /// The version of these frames. A cluster runs one build, so a mismatch is refused, not
@@ -232,7 +232,9 @@ pub enum WireError {
 impl From<BusError> for WireError {
     fn from(e: BusError) -> Self {
         match e {
-            BusError::PayloadTooLarge { size, limit } => Self::PayloadTooLarge { size: size as u64, limit: limit as u64 },
+            BusError::PayloadTooLarge { size, limit } => {
+                Self::PayloadTooLarge { size: size as u64, limit: limit as u64 }
+            }
             BusError::NoResponders => Self::NoResponders,
             BusError::Timeout => Self::Timeout,
             BusError::InvalidSubject(s) => Self::InvalidSubject(s),

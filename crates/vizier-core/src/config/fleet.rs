@@ -260,7 +260,7 @@ drain_deadline: 90s
         assert_eq!(fleet.drain_deadline(), Duration::from_secs(90));
 
         let defaults: FleetConfig = serde_yaml::from_str("bus_server: {}").unwrap();
-        assert_eq!(defaults.bus_server.unwrap().listen, "0.0.0.0:7420");
+        assert_eq!(defaults.bus_server.as_ref().map(|s| s.listen.as_str()), Some("0.0.0.0:7420"));
         assert_eq!(defaults.drain_deadline(), DEFAULT_DRAIN_DEADLINE);
         let off: FleetConfig = serde_yaml::from_str("drain_deadline: 0s").unwrap();
         assert_eq!(off.drain_deadline(), Duration::ZERO);

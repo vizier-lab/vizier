@@ -124,10 +124,7 @@ mod tests {
 
     #[test]
     fn lists_are_unions() {
-        assert_eq!(
-            parse("worker,bus"),
-            NodeRoles { engine: ServerRoleSet::only(ServerRole::Worker), bus: true }
-        );
+        assert_eq!(parse("worker,bus"), NodeRoles { engine: ServerRoleSet::only(ServerRole::Worker), bus: true });
         let every = parse("master,worker");
         assert!(every.engine.is_all() && every.bus, "every role plus the bus");
         assert!(!every.is_single_node());
