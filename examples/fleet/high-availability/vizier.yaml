@@ -1,4 +1,4 @@
-# The configuration every node of the sample cluster shares. Credentials come from the
+# The configuration every node of the high-availability example shares. Credentials come from the
 # environment (see .env.example); each node's role comes from VIZIER_ROLE.
 vizier:
   storage:

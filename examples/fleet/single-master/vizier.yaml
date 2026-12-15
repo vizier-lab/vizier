@@ -1,4 +1,4 @@
-# The configuration every node of the master sample cluster shares (compose.master.yml). The
+# The configuration every node of the single-master example shares. The
 # master serves the vizier bus; the workers join it. Credentials, the bus secret included, come
 # from the environment (see .env.example); each node's role comes from VIZIER_ROLE.
 vizier:

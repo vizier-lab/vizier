@@ -15,7 +15,7 @@ just run                       # --role all, in-process bus, no fleet section
 ## 1. Bring up the cluster
 
 ```sh
-docker compose -f deploy/fleet/docker-compose.yml -f deploy/fleet/compose.dummyplug.yml up -d
+docker compose -f examples/fleet/high-availability/docker-compose.yml -f examples/fleet/high-availability/compose.dummyplug.yml up -d
 # gateway-1, gateway-2, worker-1, worker-2, channels-1, control-1, control-2,
 # grpc-1, nats-1..3, postgres, s3
 ```
@@ -50,7 +50,7 @@ docker compose -f deploy/fleet/docker-compose.yml -f deploy/fleet/compose.dummyp
 
 ## 6. One reader per bot (US4)
 
-Uses a fake Discord endpoint that this feature adds for the channels role tests, wired in by the compose override `deploy/fleet/compose.fake-discord.yml` (the override points the Discord reader at it; how it does so is settled in the channels PR).
+Uses a fake Discord endpoint that this feature adds for the channels role tests, wired in by the compose override `examples/fleet/high-availability/compose.fake-discord.yml` (the override points the Discord reader at it; how it does so is settled in the channels PR).
 
 1. Add a Discord integration for `alpha`, then scale channels to 2. **Expect** the fake endpoint sees exactly one gateway connection; `agent ps` shows its holder.
 2. Post `context` from the fake chat. **Expect** the reply in the same fake channel.

@@ -6,7 +6,7 @@ x-dummyplug-env: &dummyplug-env
 
 services:
   dummyplug:
-    build: ../../dummyplug
+    build: ../../../dummyplug
     restart: unless-stopped
   worker-1: { environment: *dummyplug-env }
   worker-2: { environment: *dummyplug-env }

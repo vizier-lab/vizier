@@ -18,7 +18,7 @@ just run                      # --role all, no fleet section
 ## 1. Bring up master and two workers, no NATS
 
 ```sh
-docker compose -f deploy/fleet/compose.master.yml -f deploy/fleet/compose.dummyplug.yml up -d
+docker compose -f examples/fleet/single-master/docker-compose.yml -f examples/fleet/single-master/compose.dummyplug.yml up -d
 # master-1, worker-1, worker-2, postgres, s3 — no nats containers
 ```
 
@@ -67,8 +67,9 @@ docker compose -f deploy/fleet/compose.master.yml -f deploy/fleet/compose.dummyp
 ## 9. Switch the cluster to NATS (US5)
 
 ```sh
-docker compose -f deploy/fleet/compose.master.yml down          # data volumes kept
-docker compose -f deploy/fleet/docker-compose.yml -f deploy/fleet/compose.dummyplug.yml up -d
+docker compose -f examples/fleet/single-master/docker-compose.yml down   # data volumes kept
+cp examples/fleet/single-master/.env examples/fleet/high-availability/.env   # same passwords and keys
+docker compose -f examples/fleet/high-availability/docker-compose.yml -f examples/fleet/high-availability/compose.dummyplug.yml up -d
 ```
 
 **Expect** the same agents, histories and tasks; `hello` to `alpha` answers.

@@ -1,24 +1,28 @@
 # The simpler cluster: one master node (every role but the worker, plus the bus it serves) and
 # two workers, with PostgreSQL and an S3 store (RustFS). No NATS: the workers join the master's
-# vizier bus. The master is a single point of failure: use docker-compose.yml (NATS) for high
-# availability. See docs/src/fleet/guide.md.
+# vizier bus. The master is a single point of failure: see ../high-availability (NATS) when that is
+# not acceptable. See docs/src/fleet/guide.md.
 #
 # Usage:
 #   cp .env.example .env    # and fill it in, VIZIER_BUS_TOKEN included
-#   docker compose -f compose.master.yml up -d
+#   docker compose up -d
 #   (more workers, any time: copy worker-2 as worker-3 and run `up -d` again)
-#   docker compose -f compose.master.yml exec master-1 vizier agent ps
+#   docker compose exec master-1 vizier agent ps
 #
 # The WebUI is on http://localhost:9999 and the gRPC API on localhost:50051.
 
+# Both fleet examples share this project name, so a cluster can be switched from one to the other
+# and keep its data (with the same .env). Run one at a time.
+name: fleet
+
 x-vizier: &vizier
-  # A release with the bus role, or one built from this checkout: docker build -t vizier:dev ../..
+  # A release with the bus role, or one built from this checkout: docker build -t vizier:dev ../../..
   image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
   restart: unless-stopped
   # A worker's graceful stop lets running turns finish, up to fleet.drain_deadline (60s).
   stop_grace_period: 70s
   volumes:
-    - ./vizier.master.yaml:/home/vizier/vizier.yaml:ro
+    - ./vizier.yaml:/home/vizier/vizier.yaml:ro
   environment: &vizier-env
     VIZIER_CONFIG: /home/vizier/vizier.yaml
     VIZIER_DATABASE_URL: postgres://vizier:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/vizier

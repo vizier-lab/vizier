@@ -76,7 +76,7 @@ Every node, the master included, takes the same secret from `VIZIER_BUS_TOKEN` (
 when it connects. A worker can be added or removed at any time: placement gives it agents, or
 moves them off, by itself.
 
-[`deploy/fleet/compose.master.yml`](https://github.com/vizier-lab/vizier/tree/master/deploy/fleet)
+[`examples/fleet/single-master`](https://github.com/vizier-lab/vizier/tree/master/examples/fleet/single-master)
 runs one master, two workers, PostgreSQL and an S3 store on one machine.
 
 **When the master stops.** The vizier bus keeps its state in the master's memory. While the master
@@ -190,7 +190,7 @@ vizier fleet nats-permissions --role worker
 The output is an `authorization` block for the NATS server configuration. Each role's password
 is read from `$<ROLE>_NATS_PASSWORD`.
 
-[`deploy/fleet/docker-compose.yml`](https://github.com/vizier-lab/vizier/tree/master/deploy/fleet)
+[`examples/fleet/high-availability`](https://github.com/vizier-lab/vizier/tree/master/examples/fleet/high-availability)
 runs a whole cluster on one machine, for trying it out: two gateways, two workers, a channels node,
 two control nodes, a gRPC gateway, three NATS servers, PostgreSQL and an S3 store.
 

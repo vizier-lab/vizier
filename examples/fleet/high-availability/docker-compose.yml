@@ -10,8 +10,12 @@
 # The WebUI is on http://localhost:9999 (gateway-1) and http://localhost:9998 (gateway-2); the
 # gRPC API on localhost:50051.
 
+# Both fleet examples share this project name, so a cluster can be switched from one to the other
+# and keep its data (with the same .env). Run one at a time.
+name: fleet
+
 x-vizier: &vizier
-  # A release with cluster roles, or one built from this checkout: docker build -t vizier:dev ../..
+  # A release with cluster roles, or one built from this checkout: docker build -t vizier:dev ../../..
   image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
   restart: unless-stopped
   volumes:

@@ -179,7 +179,7 @@ description: "Task list for Fleet cluster roles"
 - [x] T072 [US4] Make `Channels` real in `crates/vizier-fleet/src/channels.rs`: start a `VizierRuntime` with only `Channels`, the network bus, `ReaderGate` and node id; remove its `pending` arm in `crates/vizier-fleet/src/lib.rs`
 - [x] T073 [US4] Move reader state to shared state in a cluster: the holder writes `reader.{integration}` (data-model.md) with `put_ttl` 30 s every 10 s from `crates/vizier-core/src/channels/connections.rs`; health reads use it when a network bus is configured, `channel_board` otherwise (`crates/vizier-core/src/service/integrations.rs`, `crates/vizier-core/src/agents/supervisor.rs`)
 - [x] T074 [US4] Only the lease holder syncs platform commands in `crates/vizier-core/src/channels/commands.rs` (it already runs inside the reader; confirm and add a test); document side-chat memory as per node in `docs/src/fleet/guide.md`
-- [ ] T075 [US4] Add `deploy/fleet/compose.fake-discord.yml` running the fake endpoint and wiring the channels node to it, for quickstart §6
+- [ ] T075 [US4] Add `examples/fleet/high-availability/compose.fake-discord.yml` running the fake endpoint and wiring the channels node to it, for quickstart §6
 
 **Checkpoint**: quickstart §6 passes.
 
