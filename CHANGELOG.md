@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.0] - 2026-12-15
+
+### 🚀 Features
+
+- *(fleet)* Run vizier as a cluster of roles over NATS, with a gRPC gateway (#255)
+- *(fleet)* Vizier's own bus, master role and draining (#256)
+
+### 🐛 Bug Fixes
+
+- *(cli)* Run the server binary on Windows
 ## [0.18.0-rc.1] - 2026-12-13
 
 ### 🚀 Features
@@ -28,6 +38,7 @@ All notable changes to this project will be documented in this file.
 - Bump version to 0.18.0-rc.1
 - Bump version to 0.18.0-rc.1
 - *(release)* [**breaking**] Drop the Intel macOS desktop app build (#253)
+- Bump version to 0.18.0-rc.1
 ## [0.17.3] - 2026-12-09
 
 ### 🚀 Features

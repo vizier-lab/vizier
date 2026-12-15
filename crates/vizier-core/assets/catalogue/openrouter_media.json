@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": "2026-12-13T03:28:15Z",
+  "fetched_at": "2026-12-15T02:04:01Z",
   "speech": [
     {"id": "qwen/qwen-audio-3.1-tts-next", "name": "Qwen: Qwen-Audio-3.1-TTS Next", "voices": []},
     {"id": "assemblyai/assemblyai-tts-1-1", "name": "AssemblyAI: TTS 1.1", "voices": ["aai-antonioluis", "aai-audrey", "aai-carrie", "aai-constanza", "aai-corne", "aai-donatien", "aai-dua", "aai-egemen", "aai-ernest", "aai-espen", "aai-ewald", "aai-giada", "aai-gunther", "aai-hailey", "aai-heitung", "aai-hongbin", "aai-hyerim", "aai-ina", "aai-javierfernando", "aai-jorg", "aai-kanon", "aai-kliment", "aai-kyla", "aai-magdalena", "aai-malvina", "aai-marlize", "aai-mauritz", "aai-nancy", "aai-nelson", "aai-oriol", "aai-orla", "aai-oz", "aai-peter", "aai-sara", "aai-shubham", "aai-soile", "aai-steven", "aai-titus", "aai-troy", "aai-tuan", "aai-yasser"]},
