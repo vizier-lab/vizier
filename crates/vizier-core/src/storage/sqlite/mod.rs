@@ -23,6 +23,7 @@ pub(crate) mod fence;
 mod fence_tests;
 mod global_config;
 mod history;
+mod install_integration;
 mod integration;
 mod media_catalogue;
 mod catalogue_source;
@@ -1375,6 +1376,45 @@ pub fn init_integration_schema(conn: &Connection) -> Result<()> {
         );
         CREATE INDEX IF NOT EXISTS idx_integration_event_agent ON integration_event(agent_id, at DESC);
         CREATE INDEX IF NOT EXISTS idx_integration_event_integration ON integration_event(integration_id, at DESC);
+
+        -- A row means the kind is off for the whole install.
+        CREATE TABLE IF NOT EXISTS integration_kind_off (
+            kind          TEXT PRIMARY KEY,
+            turned_off_by TEXT NOT NULL,
+            turned_off_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS global_mcp_server (
+            id          TEXT PRIMARY KEY,
+            name        TEXT NOT NULL UNIQUE,
+            description TEXT NOT NULL,
+            settings    TEXT NOT NULL,
+            enabled     INTEGER NOT NULL,
+            created_by  TEXT NOT NULL,
+            created_at  TEXT NOT NULL,
+            updated_at  TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS global_mcp_connection (
+            server_id    TEXT NOT NULL REFERENCES global_mcp_server(id) ON DELETE CASCADE,
+            agent_id     TEXT NOT NULL,
+            connected_by TEXT NOT NULL,
+            created_at   TEXT NOT NULL,
+            PRIMARY KEY (server_id, agent_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_global_mcp_connection_agent ON global_mcp_connection(agent_id);
+
+        -- The newest seq is the revision agents compare their tools with.
+        CREATE TABLE IF NOT EXISTS install_integration_event (
+            seq          INTEGER PRIMARY KEY,
+            subject      TEXT NOT NULL,
+            subject_id   TEXT NOT NULL,
+            subject_name TEXT NOT NULL,
+            actor        TEXT NOT NULL,
+            action       TEXT NOT NULL,
+            fields       TEXT NOT NULL,
+            at           TEXT NOT NULL
+        );
         ",
     )?;
     // specs/017-agent-self-integrations data-model §1: who made it, as a `Requester`.

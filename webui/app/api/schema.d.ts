@@ -713,6 +713,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/global-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_agent_global_servers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/global-servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_agent_global_server"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/integrations": {
         parameters: {
             query?: never;
@@ -1933,6 +1965,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/install-integrations/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_install_integration_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_install_kinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/kinds/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_install_kind"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_global_servers"];
+        put?: never;
+        post: operations["create_global_server"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/install-integrations/servers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_global_server"];
+        post?: never;
+        delete: operations["delete_global_server"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/integrations/kinds": {
         parameters: {
             query?: never;
@@ -2658,6 +2770,36 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_AgentGlobalServer: {
+            /**
+             * @description A global server as an agent and its people see it. It has no field for an address, a command
+             *     or a setting, on purpose: only those who set up global servers may see them.
+             */
+            data?: {
+                connected: boolean;
+                description: string;
+                id: string;
+                name: string;
+                /** @description The agent has a server of its own by this name, so connecting is refused. */
+                name_taken: boolean;
+                status?: components["schemas"]["IntegrationStatus"] | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_AgentGlobalServers: {
+            data?: {
+                /** @description May connect and disconnect this agent. */
+                can_manage: boolean;
+                items: components["schemas"]["AgentGlobalServer"][];
+                /** @description Whether this install lets agents have MCP servers of their own. */
+                own_servers_on: boolean;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_AgentHealthStatus: {
             data?: {
                 agent_id: components["schemas"]["String"];
@@ -3259,10 +3401,67 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_GlobalServerDeleted: {
+            data?: {
+                /** @description How many agents were connected to it. */
+                affected_agents: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_GlobalServerView: {
+            /** @description A global server as the people who set them up see it, its secrets masked. */
+            data?: {
+                /** @description The agents connected to it, by name. */
+                agents: components["schemas"]["UsingAgent"][];
+                description: string;
+                enabled: boolean;
+                id: string;
+                name: string;
+                settings: Record<string, never>;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_InUse: {
             /** @description The agents a delete would affect, for the WebUI's warning. */
             data?: {
                 agents: components["schemas"]["AffectedAgent"][];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_InstallEventPage: {
+            data?: {
+                items: components["schemas"]["InstallEventItem"][];
+                /**
+                 * Format: int64
+                 * @description Pass as `before` for the next page; absent on the last one.
+                 */
+                next?: number | null;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_InstallKind: {
+            data?: {
+                /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+                agents: components["schemas"]["UsingAgent"][];
+                description: string;
+                family: components["schemas"]["IntegrationFamily"];
+                icon: string;
+                /** @description `mcp` is the switch for agents' own MCP servers. */
+                id: string;
+                name: string;
+                on: boolean;
+                /** Format: date-time */
+                turned_off_at?: string | null;
+                /** @description The username of whoever turned it off. */
+                turned_off_by?: string | null;
             };
             message?: string | null;
             /** Format: int32 */
@@ -3750,7 +3949,7 @@ export interface components {
                 /** @description The ids of everyone the agent is shared with. */
                 shared_to: string[];
                 /** @description Each sharee with what they may do. */
-                shares: components["schemas"]["ShareView"][];
+                shares: components["schemas"]["AgentSharee"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -4229,6 +4428,40 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_Vec_GlobalServerView: {
+            data?: {
+                /** @description The agents connected to it, by name. */
+                agents: components["schemas"]["UsingAgent"][];
+                description: string;
+                enabled: boolean;
+                id: string;
+                name: string;
+                settings: Record<string, never>;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_Vec_InstallKind: {
+            data?: {
+                /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+                agents: components["schemas"]["UsingAgent"][];
+                description: string;
+                family: components["schemas"]["IntegrationFamily"];
+                icon: string;
+                /** @description `mcp` is the switch for agents' own MCP servers. */
+                id: string;
+                name: string;
+                on: boolean;
+                /** Format: date-time */
+                turned_off_at?: string | null;
+                /** @description The username of whoever turned it off. */
+                turned_off_by?: string | null;
+            }[];
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_Vec_KindResponse: {
             data?: {
                 id: string;
@@ -4249,6 +4482,8 @@ export interface components {
                 name: string;
                 /** @description The role permission needed to add it, turn it on or change it. */
                 required_permission?: string | null;
+                /** @description An administrator turned it off, so it can't be added or turned on for any agent. */
+                turned_off: boolean;
                 /** @description What to tell a person before they add it. */
                 warning?: string | null;
             }[];
@@ -4903,6 +5138,26 @@ export interface components {
             tts: boolean;
             tts_settings?: components["schemas"]["TtsToolSettings"] | null;
         };
+        /**
+         * @description A global server as an agent and its people see it. It has no field for an address, a command
+         *     or a setting, on purpose: only those who set up global servers may see them.
+         */
+        AgentGlobalServer: {
+            connected: boolean;
+            description: string;
+            id: string;
+            name: string;
+            /** @description The agent has a server of its own by this name, so connecting is refused. */
+            name_taken: boolean;
+            status?: components["schemas"]["IntegrationStatus"] | null;
+        };
+        AgentGlobalServers: {
+            /** @description May connect and disconnect this agent. */
+            can_manage: boolean;
+            items: components["schemas"]["AgentGlobalServer"][];
+            /** @description Whether this install lets agents have MCP servers of their own. */
+            own_servers_on: boolean;
+        };
         AgentHealthStatus: {
             agent_id: components["schemas"]["String"];
             /** @description `state == Running`, kept for clients that only read this. */
@@ -4969,6 +5224,22 @@ export interface components {
         /** @description A saved agent, with anything about its model worth knowing. */
         AgentSaved: components["schemas"]["AgentSummary"] & {
             warnings: components["schemas"]["AgentWarning"][];
+        };
+        /** @description One sharee, as the owner sees them. */
+        AgentSharee: {
+            /**
+             * @description What this person may do on the agent: `chat`, `memory:read`, `memory:write`,
+             *     `artifacts:read`, `artifacts:manage`, `tasks:read`, `tasks:manage`, `platform_chats`,
+             *     `share_conversations`, `model_override`.
+             */
+            grants: string[];
+            /** @description `chat`, `collaborator`, `full`, or `custom` for grants no preset matches. */
+            preset: string;
+            /** @description Grants that have no effect because this person's role lacks the matching permission. */
+            unavailable: string[];
+            user_id: string;
+            /** @description `None` when the account no longer exists. */
+            username?: string | null;
         };
         AgentSummary: {
             agent_id: string;
@@ -5808,6 +6079,15 @@ export interface components {
             /** @description What the person calls it. */
             name?: string;
         };
+        CreateGlobalServer: {
+            /** @description What it is for, at most 200 characters. Shown to everyone who can connect an agent. */
+            description?: string;
+            enabled?: boolean;
+            /** @description Lowercase letters, digits, `-` and `_`. It names the server's tools. */
+            name: string;
+            /** @description The settings of kind `mcp`. */
+            settings: Record<string, never>;
+        };
         CreateIntegration: {
             enabled?: boolean;
             kind: string;
@@ -6213,7 +6493,7 @@ export interface components {
         /** @enum {string} */
         ErrorKind: "completion" | "tool_timeout" | "prompt_timeout" | "rate_limited" | "provider_unavailable" | "agent_unavailable";
         /** @enum {string} */
-        EventAction: "created" | "edited" | "enabled" | "disabled" | "deleted" | "unlinked" | "grant_on" | "grant_off";
+        EventAction: "created" | "edited" | "enabled" | "disabled" | "deleted" | "unlinked" | "grant_on" | "grant_off" | "connected" | "disconnected";
         EventItem: components["schemas"]["IntegrationEvent"] & {
             /** @description The agent's name, or the username. */
             actor_name: string;
@@ -6271,6 +6551,20 @@ export interface components {
         };
         GetTasksQuery: {
             is_active?: boolean | null;
+        };
+        GlobalServerDeleted: {
+            /** @description How many agents were connected to it. */
+            affected_agents: number;
+        };
+        /** @description A global server as the people who set them up see it, its secrets masked. */
+        GlobalServerView: {
+            /** @description The agents connected to it, by name. */
+            agents: components["schemas"]["UsingAgent"][];
+            description: string;
+            enabled: boolean;
+            id: string;
+            name: string;
+            settings: Record<string, never>;
         };
         GrantState: {
             /** Format: date-time */
@@ -6340,6 +6634,49 @@ export interface components {
         };
         /** @enum {string} */
         IndexerKind: "sqlite";
+        /** @enum {string} */
+        InstallAction: "turned_on" | "turned_off" | "created" | "edited" | "deleted";
+        InstallEventItem: {
+            action: components["schemas"]["InstallAction"];
+            actor_name: string;
+            /** Format: date-time */
+            at: string;
+            /** @description Names of the settings changed, never their values. */
+            fields: string[];
+            /** Format: int64 */
+            seq: number;
+            subject: components["schemas"]["InstallSubject"];
+            /** @description Its name at the time. */
+            subject_name: string;
+        };
+        InstallEventPage: {
+            items: components["schemas"]["InstallEventItem"][];
+            /**
+             * Format: int64
+             * @description Pass as `before` for the next page; absent on the last one.
+             */
+            next?: number | null;
+        };
+        InstallKind: {
+            /** @description The agents that have it and have it on themselves, by name: who turning it off affects. */
+            agents: components["schemas"]["UsingAgent"][];
+            description: string;
+            family: components["schemas"]["IntegrationFamily"];
+            icon: string;
+            /** @description `mcp` is the switch for agents' own MCP servers. */
+            id: string;
+            name: string;
+            on: boolean;
+            /** Format: date-time */
+            turned_off_at?: string | null;
+            /** @description The username of whoever turned it off. */
+            turned_off_by?: string | null;
+        };
+        /**
+         * @description What an install-wide change was made to.
+         * @enum {string}
+         */
+        InstallSubject: "kind" | "server";
         IntegrationDeleted: {
             affected_agents: components["schemas"]["String"][];
         };
@@ -6404,6 +6741,9 @@ export interface components {
             /** @enum {string} */
             state: "disabled";
         } | {
+            /** @enum {string} */
+            state: "turned_off";
+        } | {
             missing: string[];
             /** @enum {string} */
             state: "incomplete";
@@ -6455,7 +6795,7 @@ export interface components {
         KindField: {
             /** @description Rarely needed, so a form may keep it folded away. */
             advanced?: boolean;
-            default?: Record<string, never> | null;
+            default?: unknown;
             /** @description The server fills it in, so a form never asks for it. */
             generated?: boolean;
             key: string;
@@ -6493,6 +6833,8 @@ export interface components {
             name: string;
             /** @description The role permission needed to add it, turn it on or change it. */
             required_permission?: string | null;
+            /** @description An administrator turned it off, so it can't be added or turned on for any agent. */
+            turned_off: boolean;
             /** @description What to tell a person before they add it. */
             warning?: string | null;
         };
@@ -7637,6 +7979,9 @@ export interface components {
                 state: components["schemas"]["AskState"];
             };
         };
+        SetAgentGlobalServer: {
+            connected: boolean;
+        };
         SetAppDriverRequest: {
             /** @description The agent to drive the app, or `null` for none. */
             agent_id?: string | null;
@@ -7653,6 +7998,9 @@ export interface components {
             addon?: boolean | null;
             channel?: boolean | null;
             mcp?: boolean | null;
+        };
+        SetInstallKind: {
+            on: boolean;
         };
         SetSecretRequest: {
             /** @description The value to store. Never returned by any route. */
@@ -7727,7 +8075,7 @@ export interface components {
             /** @description The ids of everyone the agent is shared with. */
             shared_to: string[];
             /** @description Each sharee with what they may do. */
-            shares: components["schemas"]["ShareView"][];
+            shares: components["schemas"]["AgentSharee"][];
         };
         ShellConfig: (components["schemas"]["DockerShellConfig"] & {
             /** @enum {string} */
@@ -8280,6 +8628,13 @@ export interface components {
             description?: string | null;
             new_name?: string | null;
         };
+        UpdateGlobalServer: {
+            description?: string | null;
+            enabled?: boolean | null;
+            name?: string | null;
+            /** @description Whole settings. A secret left out or sent back masked is kept. */
+            settings?: Record<string, never> | null;
+        };
         UpdateIntegration: {
             enabled?: boolean | null;
             name?: string | null;
@@ -8467,6 +8822,16 @@ export interface components {
             image_gen: number;
             stt: number;
             tts: number;
+        };
+        /**
+         * @description An agent that uses something. Whoever sets up integrations for everyone sees all of them by
+         *     name, also those they cannot open.
+         */
+        UsingAgent: {
+            agent_id: components["schemas"]["String"];
+            /** @description Whether the person asking can open this agent. */
+            can_open: boolean;
+            name: string;
         };
         VizierAttachment: {
             content: components["schemas"]["VizierAttachmentContent"];
@@ -11033,6 +11398,86 @@ export interface operations {
             };
         };
     };
+    list_agent_global_servers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The global MCP servers the agent is connected to and, for someone who manages its integrations, those it could be */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_AgentGlobalServers"];
+                };
+            };
+            /** @description Agent not found or not visible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_agent_global_server: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Global server id */
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAgentGlobalServer"];
+            };
+        };
+        responses: {
+            /** @description Connected or disconnected, from the agent's next turn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_AgentGlobalServer"];
+                };
+            };
+            /** @description The caller may not manage this agent's integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Agent or server not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description turned_off, or name_in_use_on_agent when the agent has a server of its own by that name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_agent_integrations: {
         parameters: {
             query?: never;
@@ -11106,7 +11551,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description name_in_use_on_agent, platform_in_use_on_agent, addon_installed or token_in_use */
+            /** @description name_in_use_on_agent, platform_in_use_on_agent, addon_installed, token_in_use or turned_off */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14654,7 +15099,12 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description The event as the sender posts it: JSON, form-encoded or text, up to 256 KiB */
+        requestBody: {
+            content: {
+                "application/octet-stream": number[];
+            };
+        };
         responses: {
             /** @description Recorded; the run happens later */
             202: {
@@ -14726,6 +15176,278 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    list_install_integration_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The previous page's `next`. */
+                before: number | null;
+                /** @description 1 to 200, 50 by default. */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Who turned what on or off and changed which global server, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallEventPage"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_install_kinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every kind of integration this build offers, whether agents may use it, and which do */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_InstallKind"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_install_kind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kind id; `mcp` is the switch for agents' own MCP servers */
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetInstallKind"];
+            };
+        };
+        responses: {
+            /** @description Turned on or off for every agent, from its next turn. Each agent's setup is kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_InstallKind"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such kind */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_global_servers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The global MCP servers by name, secrets masked, with the agents connected to each */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_Vec_GlobalServerView"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_global_server: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGlobalServer"];
+            };
+        };
+        responses: {
+            /** @description Added; no agent is connected to it yet */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_GlobalServerView"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Settings an MCP server refuses */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_global_server: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Global server id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateGlobalServer"];
+            };
+        };
+        responses: {
+            /** @description Saved; applies to every connected agent from its next turn */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_GlobalServerView"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description name_in_use, or name_in_use_on_agents when a connected agent has a server of its own by that name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Settings an MCP server refuses */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_global_server: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Global server id */
+                id: string;
+                confirm: boolean;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted, and every agent disconnected from it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_GlobalServerDeleted"];
+                };
+            };
+            /** @description Needs settings:integrations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such server */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Agents are connected to it; resend with ?confirm=true */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -14843,7 +15565,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description token_in_use or name_in_use_on_agent */
+            /** @description token_in_use, name_in_use_on_agent, or turned_off while its kind is off for the install */
             409: {
                 headers: {
                     [name: string]: unknown;

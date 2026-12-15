@@ -139,6 +139,7 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "metavizier_add_integration" => "🤖 Adding integration:".to_string(),
         "metavizier_update_integration" => "🤖 Changing integration:".to_string(),
         "metavizier_remove_integration" => "🤖 Removing integration:".to_string(),
+        "metavizier_connect_global_server" => "🤖 Changing a global MCP connection:".to_string(),
         "metavizier_list_options" => "🤖 Listing agent options:".to_string(),
         "tts_generate" => "🔊 Generating speech:".to_string(),
         "stt_transcribe" => "🎤 Transcribing:".to_string(),
@@ -248,7 +249,8 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         }
         "metavizier_create_agent" => format!("'{}'", args["name"].as_str().unwrap_or("?")),
         "metavizier_get_agent" | "metavizier_update_agent" | "metavizier_list_integrations"
-        | "metavizier_update_integration" | "metavizier_remove_integration" => {
+        | "metavizier_update_integration" | "metavizier_remove_integration"
+        | "metavizier_connect_global_server" => {
             format!("'{}'", args["agent_id"].as_str().unwrap_or("?"))
         }
         "metavizier_add_integration" => format!("'{}'", args["kind"].as_str().unwrap_or("?")),

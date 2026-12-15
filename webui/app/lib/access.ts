@@ -5,6 +5,7 @@ import { useSession } from '../stores/session'
 /** Install-wide role permissions the WebUI asks about. Per-agent rights come from `agent.access`. */
 export const PERMISSIONS = {
     providers: 'settings:providers',
+    integrations: 'settings:integrations',
     users: 'users:manage',
     roles: 'roles:manage',
     createAgent: 'agents:create',
@@ -113,10 +114,11 @@ export function useAgentAllows(agentId: string | undefined, action: AgentAction)
 }
 
 /** An addon as far as its permission goes. */
-type Guarded = { id: string; required_permission?: string | null }
+type Guarded = { id: string; required_permission?: string | null; turned_off?: boolean }
 
-/** Whether a person holding these permissions may add this addon, or turn it back on. */
+/** Whether a person holding these permissions may add this addon, or turn it back on. Nobody may while it is off for the install. */
 export function mayAddAddon(kind: Guarded | undefined, permissions: string[]): boolean {
+    if (kind?.turned_off) return false
     return !kind?.required_permission || permissions.includes(kind.required_permission)
 }
 

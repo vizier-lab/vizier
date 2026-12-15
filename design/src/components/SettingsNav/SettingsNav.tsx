@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { NavItem } from "../NavItem/NavItem";
 import { NavSection } from "../NavSection/NavSection";
 
-export type SettingsPage = "profile" | "appearance" | "api-keys" | "agent-changes" | "providers" | "users" | "roles";
+export type SettingsPage = "profile" | "appearance" | "api-keys" | "agent-changes" | "providers" | "users" | "roles" | "channels" | "addons" | "mcp";
 
 const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon: IconName }[] }[] = [
   {
@@ -24,6 +24,14 @@ const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon:
       { page: "roles", label: "Roles", icon: "shield" },
     ],
   },
+  {
+    label: "Integrations",
+    pages: [
+      { page: "channels", label: "Channels", icon: "chat" },
+      { page: "addons", label: "Addons", icon: "addons" },
+      { page: "mcp", label: "MCP servers", icon: "mcp" },
+    ],
+  },
 ];
 
 export type SettingsNavProps = {
@@ -31,14 +39,17 @@ export type SettingsNavProps = {
   hrefFor: (page: SettingsPage) => string;
   /** Administration shows only to people who may administer. */
   showAdministration?: boolean;
+  /** What every agent on the install may use, for people who decide that. */
+  showIntegrations?: boolean;
 } & HTMLAttributes<HTMLElement>;
 
 /** The Settings rail. */
-export function SettingsNav({ active, hrefFor, showAdministration = true, className, ...rest }: SettingsNavProps) {
+export function SettingsNav({ active, hrefFor, showAdministration = true, showIntegrations = true, className, ...rest }: SettingsNavProps) {
+  const hidden = [!showAdministration && "Administration", !showIntegrations && "Integrations"];
   return (
     <nav aria-label="Settings" className={cx("flex h-full w-256 shrink-0 flex-col gap-4 bg-shell pr-12 pl-0 pt-12", className)} {...rest}>
       <h2 className="flex h-52 items-center px-14 type-title text-fg">Settings</h2>
-      {GROUPS.filter((g) => showAdministration || g.label !== "Administration").map((g) => (
+      {GROUPS.filter((g) => !hidden.includes(g.label)).map((g) => (
         <NavSection key={g.label} label={g.label}>
           {g.pages.map((p) => (
             <NavItem key={p.page} icon={p.icon} label={p.label} href={hrefFor(p.page)} active={active === p.page} />

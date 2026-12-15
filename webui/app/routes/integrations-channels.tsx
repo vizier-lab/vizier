@@ -1,13 +1,14 @@
 import { Button, EmptyState, FilterTabs, IntegrationCard, KeyValueList, SecretField, Skeleton, TextField, Dialog } from '@vizier/design'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
+import { createIntegration, integrationKinds, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
 import { joinNames } from '../lib/connect'
 import { cardState } from '../lib/integrations'
 import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { ActivityCard } from '../screens/integrations/ActivityCard'
+import { useTurnedOffLabel } from '../screens/integrations/TurnedOff'
 import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsApp'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
@@ -59,7 +60,14 @@ export default function IntegrationsChannels() {
     const [replacing, setReplacing] = useState<IntegrationItem | null>(null)
     const [editing, setEditing] = useState<IntegrationItem | null>(null)
     const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
-    const platforms = builtPlatforms(useCapabilities((s) => s.features))
+    const [off, setOff] = useState<string[]>([])
+    useEffect(() => {
+        // Not knowing only offers a platform the server would refuse, with its reason.
+        integrationKinds('channel').then((kinds) => setOff(kinds.filter((k) => k.turned_off).map((k) => k.id)), () => {})
+    }, [])
+    const turnedOff = useTurnedOffLabel('channels')
+    const built = builtPlatforms(useCapabilities((s) => s.features))
+    const platforms = built.filter((p) => !off.includes(p.value))
     const canAdd = !!data?.can_manage && platforms.length > 0
 
     const change = async (what: Promise<unknown>, failure: string) => {
@@ -89,8 +97,10 @@ export default function IntegrationsChannels() {
                     <EmptyState kind="error" title="Couldn’t load channels" message={error.message} />
                 ) : !data ? (
                     <Skeleton className="h-120" />
-                ) : data.items.length === 0 && platforms.length === 0 ? (
+                ) : data.items.length === 0 && built.length === 0 ? (
                     <EmptyState kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
+                ) : data.items.length === 0 && platforms.length === 0 ? (
+                    <EmptyState kind="empty" icon="channels" title="Chat platforms are turned off" message={turnedOff ? <>{turnedOff}. The agent still talks in the WebUI.</> : 'An admin turned them off for every agent. The agent still talks in the WebUI.'} />
                 ) : data.items.length === 0 ? (
                     <EmptyState
                         kind="empty"
@@ -110,13 +120,14 @@ export default function IntegrationsChannels() {
                                 name={item.name}
                                 handle={handleOf(item)}
                                 state={state}
+                                stateLabel={state === 'turned-off' ? turnedOff : undefined}
                                 enabled={item.enabled}
                                 onEnabledChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the connection')}
                                 failure={state === 'failed' && failure ? { title: 'This connection is not working', message: failure } : undefined}
                                 actions={
                                     item.can_edit && (
                                         <>
-                                            {item.kind === 'whatsapp' ? (
+                                            {state === 'turned-off' ? null : item.kind === 'whatsapp' ? (
                                                 <Button onClick={() => setEditing(item)}>Edit</Button>
                                             ) : (
                                                 <Button onClick={() => setReplacing(item)}>Replace token</Button>
@@ -132,7 +143,7 @@ export default function IntegrationsChannels() {
                                     <WhatsAppDetails item={item} />
                                 ) : (
                                     <>
-                                        <SecretField label="Token" masked={String(item.settings.token ?? '')} onReplace={() => setReplacing(item)} />
+                                        <SecretField label="Token" masked={String(item.settings.token ?? '')} onReplace={state === 'turned-off' ? undefined : () => setReplacing(item)} />
                                         <KeyValueList
                                             items={[
                                                 { label: 'Slash commands', value: 'Kept in step with the agent’s skills' },

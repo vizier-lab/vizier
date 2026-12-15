@@ -2129,6 +2129,8 @@ mod tests {
             entry::<metavizier::ChangeIntegration>(),
             #[cfg(feature = "addon-metavizier")]
             entry::<metavizier::RemoveIntegration>(),
+            #[cfg(feature = "addon-metavizier")]
+            entry::<metavizier::ConnectAgentGlobalServer>(),
             #[cfg(feature = "addon-searxng")]
             entry::<SearxngSearch<WebSearch>>(),
             #[cfg(feature = "addon-searxng")]
@@ -2185,6 +2187,7 @@ mod tests {
             entry::<self_integrations::CreateIntegration>(),
             entry::<self_integrations::UpdateIntegration>(),
             entry::<self_integrations::DeleteIntegration>(),
+            entry::<self_integrations::ConnectGlobalServer>(),
             entry::<SetSecret>(),
             entry::<GetSecret>(),
             entry::<crate::questions::tool_question::AskQuestion>(),
@@ -2321,6 +2324,7 @@ mod tests {
             ("create_integration", Integrations),
             ("update_integration", Integrations),
             ("delete_integration", Integrations),
+            ("connect_global_server", Integrations),
             ("set_secret", Secrets),
             ("get_secret", Secrets),
             // Beside `set_secret`/`get_secret`: the value goes to a script.
@@ -2356,6 +2360,8 @@ mod tests {
             ("metavizier_update_integration", "metavizier"),
             #[cfg(feature = "addon-metavizier")]
             ("metavizier_remove_integration", "metavizier"),
+            #[cfg(feature = "addon-metavizier")]
+            ("metavizier_connect_global_server", "metavizier"),
             #[cfg(feature = "addon-searxng")]
             ("searxng_search_web", "searxng"),
             #[cfg(feature = "addon-searxng")]
@@ -2404,6 +2410,8 @@ mod tests {
             "metavizier_update_integration",
             #[cfg(feature = "addon-metavizier")]
             "metavizier_remove_integration",
+            #[cfg(feature = "addon-metavizier")]
+            "metavizier_connect_global_server",
             #[cfg(feature = "addon-searxng")]
             "searxng_search_web",
             #[cfg(feature = "addon-searxng")]
@@ -2559,6 +2567,7 @@ mod tests {
             "create_integration",
             "update_integration",
             "delete_integration",
+            "connect_global_server",
         ] {
             assert!(
                 !VizierTools::DREAM_TOOL_NAMES.contains(&name),

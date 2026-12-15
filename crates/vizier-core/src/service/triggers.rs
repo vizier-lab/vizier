@@ -226,9 +226,13 @@ pub(crate) async fn addon_present(deps: &VizierDependencies, agent_id: &str, kin
         .map_err(internal)?
         .iter()
         .any(|integration| integration.kind == addon);
-    match installed {
-        true => Ok(()),
-        false => Err(ServiceError::invalid(format!("this kind needs the {addon} addon on the agent"))),
+    if !installed {
+        return Err(ServiceError::invalid(format!("this kind needs the {addon} addon on the agent")));
+    }
+    let off = crate::integrations::effective::kinds_off(&deps.storage).await.map_err(internal)?;
+    match off.contains(addon) {
+        true => Err(ServiceError::invalid(format!("the {addon} addon is turned off for this install"))),
+        false => Ok(()),
     }
 }
 

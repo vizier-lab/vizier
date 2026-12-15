@@ -279,3 +279,45 @@ fn an_app_with_no_functions_needs_only_what_it_declares() {
     assert!(report.ready, "{report:?}");
     assert!(report.met.is_empty());
 }
+
+/// An app sees what its agent can use, so neither an addon nor a server turned off for the install.
+#[tokio::test]
+async fn install_integrations_decide_what_an_app_finds() {
+    use crate::{
+        access::Caller,
+        config::VizierConfig,
+        integrations::{
+            install::{NewServer, ServerPatch, create_server, set_kind_on, update_server},
+            service::{Actor, NewIntegration, create, set_connection},
+        },
+        storage::agent::AgentStorage,
+    };
+    const ROOT: Actor<'static> = Actor::Person(Caller { user_id: "root", is_system: true, permissions: &[] });
+
+    let dir = tempfile::tempdir().unwrap();
+    let config = VizierConfig { workspace: dir.path().to_string_lossy().to_string(), ..Default::default() };
+    let deps = VizierDependencies::new(config).await.unwrap();
+    let agent = crate::tests_support::agent_config("a");
+    deps.storage.create_agent("a", &agent).await.unwrap();
+    let http = NewIntegration { kind: "http".into(), name: "HTTP".into(), settings: json!({}), enabled: true };
+    create(&deps, &ROOT, "a", &agent, http).await.unwrap();
+    let calendar = NewServer {
+        name: "calendar".into(),
+        description: String::new(),
+        settings: json!({"transport": "http", "uri": "http://127.0.0.1:9/mcp"}),
+        enabled: true,
+    };
+    let server = create_server(&deps, &ROOT, calendar).await.unwrap();
+    set_connection(&deps, &ROOT, "a", &agent, &server.id, true).await.unwrap();
+
+    let found = || async {
+        let facts = facts(&deps, "a").await;
+        (facts.addons.contains("http"), facts.servers.contains("calendar"))
+    };
+    assert_eq!(found().await, (true, true));
+    set_kind_on(&deps, &ROOT, "http", false).await.unwrap();
+    assert_eq!(found().await, (false, true));
+    let off = ServerPatch { enabled: Some(false), ..Default::default() };
+    update_server(&deps, &ROOT, &server.id, off).await.unwrap();
+    assert_eq!(found().await, (false, false));
+}

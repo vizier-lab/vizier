@@ -208,8 +208,8 @@ pub(crate) async fn call_in_host(agent: Arc<VizierAgent>, call: AppCall) -> AppC
         Err(errors) => return refused("invalid_input", errors),
     };
 
-    let tools = agent.tool_snapshot();
-    let ctx = agent.app_call_context(session.clone(), Arc::new(context)).await;
+    let tools = agent.current_tools().await;
+    let ctx = agent.app_call_context(session.clone(), Arc::new(context), &tools.router).await;
     let timeout = agent
         .tool_timeout()
         .min(Duration::from_millis(call.deadline_ms.max(1)));

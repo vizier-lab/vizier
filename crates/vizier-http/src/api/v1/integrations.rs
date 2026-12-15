@@ -170,7 +170,7 @@ pub struct UpdateIntegration {
     responses(
         (status = 200, description = "Saved; applies to the affected agents from their next turn", body = APIResponse<IntegrationSaved>),
         (status = 403, description = "The caller may not edit it"),
-        (status = 409, description = "token_in_use or name_in_use_on_agent"),
+        (status = 409, description = "token_in_use, name_in_use_on_agent, or turned_off while its kind is off for the install"),
         (status = 422, description = "Settings the kind refuses")
     )
 )]
@@ -234,7 +234,10 @@ pub struct FamilyQuery {
     responses((status = 200, description = "The built-in kinds", body = APIResponse<Vec<KindView>>))
 )]
 pub async fn list_kinds(State(state): State<HTTPState>, Query(query): Query<FamilyQuery>) -> Response {
-    ok(StatusCode::OK, service::kinds(&svc(&state), query.family))
+    match service::kinds(&svc(&state), query.family).await {
+        Ok(kinds) => ok(StatusCode::OK, kinds),
+        Err(e) => failure(e, None),
+    }
 }
 
 #[utoipa::path(

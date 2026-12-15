@@ -2,7 +2,7 @@
 
 ![Connections → MCP servers](../images/mcp.png)
 
-[MCP (Model Context Protocol)](https://modelcontextprotocol.io/) lets an agent use tools exposed by external servers (GitHub, a filesystem, a database, your own service). MCP servers belong to **one agent**: each agent runs its own connections, and there is no global registry.
+[MCP (Model Context Protocol)](https://modelcontextprotocol.io/) lets an agent use tools exposed by external servers (GitHub, a filesystem, a database, your own service). A server belongs either to **one agent**, described here, or to the whole install: an administrator sets up a [global server](./install-integrations.md#global-mcp-servers) once, and each agent is connected to it with a switch on the same page. Either way each agent runs its own connection.
 
 ## Adding a server
 
@@ -26,7 +26,7 @@ Content-Type: application/json
 }
 ```
 
-The **name** is 1 to 48 lowercase letters, digits, `_` or `-`, and it becomes part of every tool name. Names are unique per agent, not across the install.
+The **name** is 1 to 48 lowercase letters, digits, `_` or `-`, and it becomes part of every tool name. Names are unique per agent, not across the install; a global server the agent is connected to counts too.
 
 ### Local server (stdio)
 
@@ -39,7 +39,7 @@ The **name** is 1 to 48 lowercase letters, digits, `_` or `-`, and it becomes pa
 | `env` | no | Extra environment variables for the subprocess |
 
 > [!WARNING]
-> A local server runs commands on the Vizier host with Vizier's permissions. Add only servers you trust. By default an agent cannot add MCP servers to itself; that is the **MCP servers** switch under **Addons → Self-management**.
+> A local server runs commands on the Vizier host with Vizier's permissions. Add only servers you trust. By default an agent cannot add MCP servers to itself; that is the **MCP servers** switch under **Addons → Self-management**, which also lets it connect itself to global servers. An administrator can [allow only global servers](./install-integrations.md#only-global-servers).
 
 ### Remote server (Streamable HTTP)
 

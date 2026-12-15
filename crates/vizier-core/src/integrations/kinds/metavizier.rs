@@ -8,7 +8,7 @@ use crate::{
         VizierToolSet,
         metavizier::{
             AddIntegration, ChangeIntegration, ConfirmDeletion, CreateAgent, GetAgent, ListAgentIntegrations,
-            ListAgents, ListOptions, RemoveIntegration, RequestDeletion, UpdateAgent,
+            ListAgents, ListOptions, RemoveIntegration, ConnectAgentGlobalServer, RequestDeletion, UpdateAgent,
         },
     },
     integrations::kind::{AgentToolContext, Contribution, IntegrationKind, KindListing},
@@ -72,7 +72,8 @@ impl IntegrationKind for MetavizierKind {
                 .tool(ListAgentIntegrations::new(ctx.deps.clone()))
                 .tool(AddIntegration::new(ctx.deps.clone()))
                 .tool(ChangeIntegration::new(ctx.deps.clone()))
-                .tool(RemoveIntegration::new(ctx.deps.clone())),
+                .tool(RemoveIntegration::new(ctx.deps.clone()))
+                .tool(ConnectAgentGlobalServer::new(ctx.deps.clone())),
             mcp: None,
             addon: Some(self.id()),
         }

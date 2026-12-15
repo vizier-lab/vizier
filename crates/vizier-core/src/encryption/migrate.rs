@@ -24,7 +24,7 @@ use crate::{
             protect_global_config, protect_integration_settings, protect_provider_entry,
         },
     },
-    schema::{AgentConfig, CustomProvider, GlobalConfigEntry, ProviderEntry},
+    schema::{AgentConfig, CustomProvider, GlobalConfigEntry, MCP_KIND, ProviderEntry},
 };
 
 /// The durable marker that the one-time conversion completed. Removed with the migration after
@@ -197,8 +197,21 @@ fn convert_integrations(
     cipher: &SecretCipher,
     paths: &dyn IntegrationSecretPaths,
 ) -> Result<usize> {
+    let own = convert_settings(conn, cipher, paths, "integration", "kind")?;
+    let global = convert_settings(conn, cipher, paths, "global_mcp_server", &format!("'{MCP_KIND}'"))?;
+    Ok(own + global)
+}
+
+/// Every row of `table`, whose kind the SQL expression `kind` gives.
+fn convert_settings(
+    conn: &Connection,
+    cipher: &SecretCipher,
+    paths: &dyn IntegrationSecretPaths,
+    table: &str,
+    kind: &str,
+) -> Result<usize> {
     let rows: Vec<(String, String, String)> = {
-        let mut stmt = conn.prepare("SELECT id, kind, settings FROM integration ORDER BY id")?;
+        let mut stmt = conn.prepare(&format!("SELECT id, {kind}, settings FROM {table} ORDER BY id"))?;
         stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
             .collect::<rusqlite::Result<Vec<_>>>()?
     };
@@ -206,9 +219,10 @@ fn convert_integrations(
     let mut converted = 0;
     for (id, kind, settings) in rows {
         let settings: Value =
-            serde_json::from_str(&settings).map_err(|_| row_error("integration", &id))?;
+            serde_json::from_str(&settings).map_err(|_| row_error(table, &id))?;
         let (protected, changed) = protect_integration_settings(
             cipher,
+            table,
             paths,
             &id,
             &kind,
@@ -217,7 +231,7 @@ fn convert_integrations(
         )?;
         if changed {
             conn.execute(
-                "UPDATE integration SET settings = ?1 WHERE id = ?2",
+                &format!("UPDATE {table} SET settings = ?1 WHERE id = ?2"),
                 rusqlite::params![serde_json::to_string(&protected)?, id],
             )?;
             converted += 1;

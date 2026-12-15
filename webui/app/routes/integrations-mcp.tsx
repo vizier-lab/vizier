@@ -1,15 +1,25 @@
-import { Button, Card, FilterTabs, IconButton, KeyValueEditor, PanelHeader, ServerRow, SwitchRow, TextField, Textarea, type KeyValuePair } from '@vizier/design'
-import { useEffect, useState } from 'react'
+import { Button, Callout, IconButton, PanelHeader, ServerRow } from '@vizier/design'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
-import { ApiError } from '../api/client'
-import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
-import { mcpCategory, serverState, stateDetail } from '../lib/integrations'
+import {
+    createIntegration,
+    listAgentGlobalServers,
+    removeIntegration,
+    updateIntegration,
+    type AgentGlobalServers,
+    type IntegrationItem,
+} from '../api/endpoints/integrations'
+import { serverState, stateDetail } from '../lib/integrations'
 import { usePagedList } from '../lib/usePagedList'
 import { ActivityCard } from '../screens/integrations/ActivityCard'
+import { GlobalServers } from '../screens/integrations/GlobalServers'
+import { ServerForm } from '../screens/integrations/ServerForm'
+import { useTurnedOffLabel } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PagedTable } from '../screens/shared/PagedTable'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
+import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 
 const SORTS = [
@@ -28,14 +38,39 @@ export default function IntegrationsMcp() {
     const [editing, setEditing] = useState<IntegrationItem | 'new' | null>(null)
     const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
     const [version, setVersion] = useState(0)
+    const [global, setGlobal] = useState<AgentGlobalServers>()
+    const [globalError, setGlobalError] = useState<Error>()
+    const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
+    const turnedOff = useTurnedOffLabel('mcp')
+    // Until the server says otherwise, an agent may have servers of its own.
+    const ownOn = global?.own_servers_on ?? true
+    const canAdd = canManage && ownOn
+
+    const loadGlobal = useCallback(async () => {
+        try {
+            setGlobal(await listAgentGlobalServers(agentId))
+            setGlobalError(undefined)
+        } catch (e) {
+            setGlobalError(e instanceof Error ? e : new Error('Check that Vizier is running.'))
+        }
+    }, [agentId])
+    useEffect(() => {
+        setGlobal(undefined)
+        void loadGlobal()
+    }, [loadGlobal])
 
     // Connections come and go on their own: look again while the tab is visible.
     useEffect(() => {
-        const id = setInterval(() => document.visibilityState === 'visible' && list.reload(), 8000)
+        const id = setInterval(() => {
+            if (document.visibilityState !== 'visible') return
+            list.reload()
+            void loadGlobal()
+        }, 8000)
         return () => clearInterval(id)
-    }, [list.reload])
+    }, [list.reload, loadGlobal])
     const changed = () => {
         list.reload()
+        void loadGlobal()
         setVersion((v) => v + 1)
     }
 
@@ -54,7 +89,7 @@ export default function IntegrationsMcp() {
             title="MCP servers"
             meta="Each server’s tools appear to this agent as <server>_<tool> · a server that is down only drops its own tools"
             actions={
-                canManage ? (
+                canAdd ? (
                     <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>
                         Add server
                     </Button>
@@ -73,7 +108,7 @@ export default function IntegrationsMcp() {
                                 item={editing === 'new' ? undefined : editing}
                                 onCancel={() => setEditing(null)}
                                 onDelete={editing !== 'new' ? () => (setDeleting(editing), setEditing(null)) : undefined}
-                                onSave={async (name, settings, enabled) => {
+                                onSave={async ({ name, settings, enabled }) => {
                                     if (editing === 'new') await createIntegration(agentId, { kind: 'mcp', name, settings, enabled })
                                     else await updateIntegration(editing.id, { name, settings, enabled })
                                     setEditing(null)
@@ -86,45 +121,61 @@ export default function IntegrationsMcp() {
                     )
                 }
             >
-                <PagedTable<IntegrationItem>
-                    label="MCP servers"
-                    searchLabel="Search servers"
-                    list={list}
-                    rowKey={(i) => i.id}
-                    sorts={SORTS}
-                    filters={[
-                        { value: 'all', label: 'All' },
-                        { value: 'down', label: 'Down' },
-                        { value: 'disabled', label: 'Disabled' },
-                    ]}
-                    columns={[{ label: 'Server' }, { label: 'Status', width: 220 }, { label: 'Category', width: 160 }, { label: 'Tools', width: 70 }, { label: 'On', width: 70, align: 'end' }]}
-                    endAligned={[4]}
-                    renderRow={(item) => (
-                        <ServerRow
-                            key={item.id}
-                            name={item.name}
-                            transport={item.settings.transport === 'http' ? 'remote' : 'local'}
-                            target={targetOf(item.settings)}
-                            state={serverState(item.status, item.enabled)}
-                            detail={stateDetail(item.status)}
-                            category={mcpCategory(item.name)}
-                            tools={item.status.state === 'running' ? (item.status.tools ?? undefined) : undefined}
-                            enabled={item.enabled}
-                            onEnabledChange={(on) => void toggle(item, on)}
-                            onSelect={item.can_edit ? () => setEditing(item) : undefined}
-                        />
+                <GlobalServers agentId={agentId} data={global} error={globalError} onChanged={changed} />
+                <section aria-label={`${agentName}’s own servers`} className="flex flex-col gap-12">
+                    <PanelHeader title={`${agentName}’s own servers`} level={2} />
+                    {!ownOn && (
+                        <Callout title="Only global servers are allowed on this install.">
+                            {agentName}’s own servers are stopped and their setup is kept.
+                        </Callout>
                     )}
-                    empty={{
-                        icon: 'mcp',
-                        title: 'No MCP servers',
-                        message: 'An MCP server gives the agent more tools: files, databases, other services.',
-                        action: canManage ? (
-                            <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>
-                                Add server
-                            </Button>
-                        ) : undefined,
-                    }}
-                />
+                    <PagedTable<IntegrationItem>
+                        label={`${agentName}’s own servers`}
+                        searchLabel="Search servers"
+                        list={list}
+                        rowKey={(i) => i.id}
+                        sorts={SORTS}
+                        filters={[
+                            { value: 'all', label: 'All' },
+                            { value: 'down', label: 'Down' },
+                            { value: 'disabled', label: 'Disabled' },
+                        ]}
+                        columns={[{ label: 'Server' }, { label: 'Status', width: 180 }, { label: 'Tools', width: 70 }, { label: 'On', width: 70, align: 'end' }]}
+                        endAligned={[3]}
+                        renderRow={(item) => (
+                            <ServerRow
+                                key={item.id}
+                                name={item.name}
+                                transport={item.settings.transport === 'http' ? 'remote' : 'local'}
+                                target={targetOf(item.settings)}
+                                state={serverState(item.status, item.enabled)}
+                                stateLabel={item.status.state === 'turned_off' ? turnedOff : undefined}
+                                detail={stateDetail(item.status)}
+                                tools={item.status.state === 'running' ? (item.status.tools ?? undefined) : undefined}
+                                enabled={item.enabled}
+                                onEnabledChange={(on) => void toggle(item, on)}
+                                onSelect={item.can_edit && ownOn ? () => setEditing(item) : undefined}
+                                action={
+                                    ownOn ? undefined : item.can_edit ? (
+                                        <IconButton variant="ghost" size="sm" icon="trash" aria-label={`Remove ${item.name}`} onClick={() => setDeleting(item)} />
+                                    ) : (
+                                        <span />
+                                    )
+                                }
+                            />
+                        )}
+                        empty={{
+                            icon: 'mcp',
+                            title: 'This agent has no servers of its own',
+                            message: ownOn ? 'An MCP server gives the agent more tools: files, databases, other services.' : undefined,
+                            action: canAdd ? (
+                                <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>
+                                    Add server
+                                </Button>
+                            ) : undefined,
+                        }}
+                    />
+                </section>
             </Panes>
 
             <ConfirmDialog
@@ -146,106 +197,5 @@ export default function IntegrationsMcp() {
                 onCancel={() => setDeleting(null)}
             />
         </PageFrame>
-    )
-}
-
-const pairs = (map: unknown): KeyValuePair[] => Object.entries((map as Record<string, string> | undefined) ?? {}).map(([key, value]) => ({ key, value }))
-
-// Masked values the person left alone go back as they came: the server keeps the secret.
-const toMap = (list: KeyValuePair[]) => Object.fromEntries(list.filter((p) => p.key.trim()).map((p) => [p.key.trim(), p.value]))
-
-type FormProps = {
-    item?: IntegrationItem
-    onSave: (name: string, settings: Record<string, unknown>, enabled: boolean) => Promise<void>
-    onCancel: () => void
-    onDelete?: () => void
-}
-
-function ServerForm({ item, onSave, onCancel, onDelete }: FormProps) {
-    const s = item?.settings ?? {}
-    const [transport, setTransport] = useState<'http' | 'local'>(s.transport === 'http' ? 'http' : 'local')
-    const [name, setName] = useState(item?.name ?? '')
-    const [command, setCommand] = useState(String(s.command ?? ''))
-    const [args, setArgs] = useState(((s.args as string[] | undefined) ?? []).join('\n'))
-    const [uri, setUri] = useState(String(s.uri ?? ''))
-    const [env, setEnv] = useState<KeyValuePair[]>(pairs(s.env))
-    const [headers, setHeaders] = useState<KeyValuePair[]>(pairs(s.headers))
-    const [enabled, setEnabled] = useState(item?.enabled ?? true)
-    const [busy, setBusy] = useState(false)
-    const [problem, setProblem] = useState<string>()
-
-    const ready = name.trim() !== '' && (transport === 'http' ? uri.trim() !== '' : command.trim() !== '')
-
-    return (
-        <form
-            className="flex flex-col gap-16"
-            onSubmit={async (e) => {
-                e.preventDefault()
-                setBusy(true)
-                setProblem(undefined)
-                const settings: Record<string, unknown> =
-                    transport === 'http'
-                        ? { transport, uri: uri.trim() }
-                        : {
-                              transport,
-                              command: command.trim(),
-                              args: args.split('\n').map((a) => a.trim()).filter(Boolean),
-                              // Masked values the person left alone go back as they came: the server keeps the secret.
-                              env: Object.fromEntries(env.filter((p) => p.key.trim()).map((p) => [p.key.trim(), p.value])),
-                          }
-                try {
-                    await onSave(name.trim(), settings, enabled)
-                } catch (err) {
-                    setProblem(err instanceof ApiError || err instanceof Error ? err.message : 'It could not be saved.')
-                } finally {
-                    setBusy(false)
-                }
-            }}
-        >
-            <FilterTabs
-                aria-label="Server type"
-                options={[
-                    { value: 'http', label: 'Remote URL' },
-                    { value: 'local', label: 'Local command' },
-                ]}
-                value={transport}
-                onChange={setTransport}
-            />
-            <TextField label="Name" mono value={name} helper={`Its tools are listed under ${mcpCategory(name.trim() || 'name')}.`} onChange={(e) => setName(e.target.value)} autoFocus />
-            {transport === 'http' ? (
-                <>
-                    <TextField label="URL" mono value={uri} placeholder="https://example.com/mcp" onChange={(e) => setUri(e.target.value)} />
-                    <KeyValueEditor label="Headers" secret value={headers} onChange={setHeaders} addLabel="Add header" />
-                    <p className="-mt-8 type-small text-faint">
-                        Sent with every request, for a server that wants a key: <code className="type-mono-xs">Authorization</code> = <code className="type-mono-xs">Bearer &lt;token&gt;</code>, or its own header such as <code className="type-mono-xs">X-API-Key</code>.
-                    </p>
-                </>
-            ) : (
-                <>
-                    <TextField label="Command" mono value={command} placeholder="npx" onChange={(e) => setCommand(e.target.value)} />
-                    <Textarea label="Arguments" mono rows={3} value={args} helper="One argument per line." onChange={(e) => setArgs(e.target.value)} />
-                    <KeyValueEditor label="Environment" secret value={env} onChange={setEnv} addLabel="Add variable" />
-                </>
-            )}
-            <SwitchRow label="Enabled" checked={enabled} onCheckedChange={setEnabled} />
-            {problem && <p className="type-small text-failed-text">{problem}</p>}
-            <div className="flex items-center justify-between gap-8">
-                <div>
-                    {onDelete && (
-                        <Button type="button" variant="destructive" icon="trash" onClick={onDelete}>
-                            Delete
-                        </Button>
-                    )}
-                </div>
-                <div className="flex gap-8">
-                    <Button type="button" variant="ghost" onClick={onCancel}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" variant="primary" loading={busy} disabled={!ready}>
-                        {item ? 'Save server' : 'Add server'}
-                    </Button>
-                </div>
-            </div>
-        </form>
     )
 }

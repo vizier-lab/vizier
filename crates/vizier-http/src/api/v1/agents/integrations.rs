@@ -133,7 +133,7 @@ fn default_true() -> bool {
     responses(
         (status = 201, description = "Created on the agent", body = crate::models::response::APIResponse<IntegrationItem>),
         (status = 403, description = "The caller may not add integrations to this agent"),
-        (status = 409, description = "name_in_use_on_agent, platform_in_use_on_agent, addon_installed or token_in_use"),
+        (status = 409, description = "name_in_use_on_agent, platform_in_use_on_agent, addon_installed, token_in_use or turned_off"),
         (status = 422, description = "Settings the kind refuses")
     )
 )]

@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 export type StatusState =
   | "live" | "idle" | "failed" | "retrying" | "starting" | "stopped"
   | "answered" | "running" | "no-response" | "not-run" | "interrupted"
-  | "connected" | "reconnecting" | "disabled"
+  | "connected" | "reconnecting" | "disabled" | "turned-off"
   | "reading" | "installed" | "pairing";
 
 /** An agent's states: live is up and waiting, running has a turn in progress. */
@@ -46,6 +46,8 @@ const STATES: Record<StatusState, { dot: Dot; dotColour: string; text: string; w
   connected: { dot: "filled", dotColour: "bg-ink", text: "text-fg", words: "Connected" },
   reconnecting: { dot: "spin", dotColour: "border-retrying", text: "text-retrying", words: "Reconnecting" },
   disabled: { dot: "hollow", dotColour: "border-faint", text: "text-muted", words: "Disabled" },
+  // An administrator's decision, above whatever the agent's own switch says.
+  "turned-off": { dot: "hollow", dotColour: "border-faint", text: "text-muted", words: "Turned off by an admin" },
   reading: { dot: "halo", dotColour: "bg-live", text: "text-live-text", words: "Reading" },
   installed: { dot: "filled", dotColour: "bg-ink", text: "text-muted", words: "Installed" },
   pairing: { dot: "hollow", dotColour: "border-retrying", text: "text-retrying", words: "Pairing" },

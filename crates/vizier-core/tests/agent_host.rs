@@ -166,6 +166,7 @@ async fn a_created_agent_gets_no_addon_of_its_own() {
                 agents: vec![],
                 created_at: vizier_core::time::now(),
                 updated_at: vizier_core::time::now(),
+                global: false,
             },
             Some("alpha"),
             &[EventDraft::new(Requester::User("p".into()), EventAction::Created)],

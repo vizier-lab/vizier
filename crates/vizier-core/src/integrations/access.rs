@@ -92,6 +92,7 @@ mod tests {
             agents: agents.iter().map(|a| a.to_string()).collect(),
             created_at: crate::time::now(),
             updated_at: crate::time::now(),
+            global: false,
         }
     }
 

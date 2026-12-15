@@ -29,9 +29,21 @@ export const STARTING_ADDONS = ['http', 'office'] as const
 export const startingAddonList = (kinds: Pick<Kind, 'id' | 'name'>[] = []): DraftAddon[] =>
     STARTING_ADDONS.map((id) => ({ kind: id, name: kinds.find((k) => k.id === id)?.name ?? (id === 'http' ? 'HTTP' : 'Office'), settings: {} }))
 
+/** The draft without addons that are off for the whole install: the agent could not be given them. */
+export function withoutTurnedOff(draft: AgentDraft, kinds: TurnedOff[]): AgentDraft {
+    const addons = draft.addons.filter((a) => !isOff(a.kind, kinds))
+    return addons.length === draft.addons.length ? draft : { ...draft, addons }
+}
+
+type TurnedOff = Pick<Kind, 'id' | 'turned_off'>
+const isOff = (id: string, kinds: TurnedOff[]) => !!kinds.find((k) => k.id === id)?.turned_off
+
 /** True while the addons are still the ones a new draft starts with. */
-const startingAddons = (addons: DraftAddon[]) =>
-    addons.length === STARTING_ADDONS.length && STARTING_ADDONS.every((id) => addons.some((a) => a.kind === id))
+function startingAddons(addons: DraftAddon[], kinds: TurnedOff[]) {
+    const starting = STARTING_ADDONS.filter((id) => !isOff(id, kinds))
+    const added = addons.filter((a) => !isOff(a.kind, kinds))
+    return added.length === starting.length && starting.every((id) => added.some((a) => a.kind === id))
+}
 
 export function newDraft(origin: AgentDraft['origin'], form: AgentForm = newAgentForm()): AgentDraft {
     return { form, idEdited: false, addons: startingAddonList(), selfManage: { ...NO_SELF_MANAGE }, origin }
@@ -87,7 +99,7 @@ export function draftProblems(draft: AgentDraft, page: DraftPage, kinds: Pick<Ki
 }
 
 /** Whether anything was entered, so closing should ask before throwing it away. */
-export function hasAnswers(draft: AgentDraft): boolean {
+export function hasAnswers(draft: AgentDraft, kinds: TurnedOff[] = []): boolean {
     const blank = emptyForm()
     const f = draft.form
     return (
@@ -100,7 +112,7 @@ export function hasAnswers(draft: AgentDraft): boolean {
         f.stt !== blank.stt ||
         f.imageGen !== blank.imageGen ||
         f.dreamEnabled !== blank.dreamEnabled ||
-        !startingAddons(draft.addons) ||
+        !startingAddons(draft.addons, kinds) ||
         selfManageOn(draft.selfManage)
     )
 }

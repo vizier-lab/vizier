@@ -7,7 +7,9 @@ mod integrations;
 
 pub use agents::{CreateAgent, GetAgent, ListAgents, ListOptions, UpdateAgent};
 pub use deletion::{ConfirmDeletion, RequestDeletion};
-pub use integrations::{AddIntegration, ChangeIntegration, ListAgentIntegrations, RemoveIntegration};
+pub use integrations::{
+    AddIntegration, ChangeIntegration, ConnectAgentGlobalServer, ListAgentIntegrations, RemoveIntegration,
+};
 
 use crate::{error::VizierError, service::ServiceError};
 

@@ -64,8 +64,9 @@ pub use history::{
 };
 pub use prune::{PruneStats, prune_for_model};
 pub use integration::{
-    EventAction, EventDraft, Integration, IntegrationChanged, IntegrationEvent, IntegrationFamily,
-    IntegrationGrant, IntegrationStatus,
+    EventAction, EventDraft, GlobalServer, InstallAction, InstallEvent, InstallEventDraft,
+    InstallSubject, Integration, IntegrationChanged, IntegrationEvent, IntegrationFamily,
+    IntegrationGrant, IntegrationStatus, KindOff, MCP_KIND,
 };
 pub use notification::{
     ChatUnread, InsertedNotification, NotificationCategory, NotificationCounts, NotificationDraft,

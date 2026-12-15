@@ -10,7 +10,9 @@ export type IntegrationCardProps = {
   name: string;
   /** "Archivist#4821 · 3 servers", "Web and news search through the Brave API". */
   handle?: ReactNode;
-  state: Extract<StatusState, "reading" | "failed" | "installed" | "disabled" | "pairing">;
+  state: Extract<StatusState, "reading" | "failed" | "installed" | "disabled" | "pairing" | "turned-off">;
+  /** In place of the state's own words, such as a link to where it was turned off. */
+  stateLabel?: ReactNode;
   enabled: boolean;
   onEnabledChange: (enabled: boolean) => void;
   /** When failed: what happened and what it means. */
@@ -22,7 +24,7 @@ export type IntegrationCardProps = {
 } & HTMLAttributes<HTMLElement>;
 
 /** A channel or addon on its agent (X59): logo, name, state, settings, actions. */
-export function IntegrationCard({ kind, name, handle, state, enabled, onEnabledChange, failure, children, actions, className, ...rest }: IntegrationCardProps) {
+export function IntegrationCard({ kind, name, handle, state, stateLabel, enabled, onEnabledChange, failure, children, actions, className, ...rest }: IntegrationCardProps) {
   return (
     <section
       aria-label={name}
@@ -35,8 +37,8 @@ export function IntegrationCard({ kind, name, handle, state, enabled, onEnabledC
           <h3 className="type-heading text-fg">{name}</h3>
           {handle && <p className="truncate type-mono-xs text-muted">{handle}</p>}
         </div>
-        <Status state={state} font="sans" />
-        <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label={`${name} enabled`} />
+        <Status state={state} label={stateLabel} font="sans" />
+        {state !== "turned-off" && <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label={`${name} enabled`} />}
       </header>
       {failure && (
         <Notice tone="failed" marker="dot" title={failure.title}>

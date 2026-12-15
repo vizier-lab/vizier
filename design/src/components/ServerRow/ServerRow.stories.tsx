@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { IconButton } from "../IconButton/IconButton";
+import { TextLink } from "../TextLink/TextLink";
 import { Table } from "../Table/Table";
 import { ServerRow } from "./ServerRow";
 
@@ -23,6 +25,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Connected: Story = {};
+
+/** Stopped for every agent: only taking it away is left. Someone who may change that gets a link. */
+export const TurnedOff: Story = {
+  args: { state: "turned-off", stateLabel: <TextLink href="#settings">Turned off in Settings</TextLink>, action: <IconButton variant="ghost" size="sm" icon="trash" aria-label="Remove github" /> },
+};
 
 /** The MCP servers table. */
 export const Table4: Story = {

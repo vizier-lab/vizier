@@ -18,6 +18,7 @@ import { ActivityCard } from '../screens/integrations/ActivityCard'
 import { AddonDialog } from '../screens/integrations/AddonForm'
 import { AddonWarning } from '../screens/integrations/AddonWarning'
 import { SelfManagementCard } from '../screens/integrations/SelfManagementCard'
+import { useTurnedOffLabel } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { Panes } from '../screens/shared/Panes'
@@ -28,6 +29,7 @@ export default function IntegrationsAddons() {
     const { agentId = '' } = useParams()
     const { data, error, reload, version } = useIntegrationList(agentId, 'addon')
     const permissions = usePermissions()
+    const turnedOff = useTurnedOffLabel('addons')
     const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
     const [kinds, setKinds] = useState<Kind[]>()
     const [query, setQuery] = useState('')
@@ -115,8 +117,9 @@ export default function IntegrationsAddons() {
                                         const kind = kindOf(item.kind)
                                         const state = cardState(item.status, item.enabled)
                                         const detail = stateDetail(item.status)
+                                        const off = state === 'turned-off'
                                         // Someone who may not add it can still turn it off or take it away.
-                                        const blocked = !mayAddAddon(kind, permissions)
+                                        const blocked = off || !mayAddAddon(kind, permissions)
                                         return (
                                             <AddonTile
                                                 key={item.id}
@@ -124,24 +127,30 @@ export default function IntegrationsAddons() {
                                                 name={kind?.name ?? item.name}
                                                 description={kind?.description ?? 'An addon on this agent.'}
                                                 badge={
-                                                    <span className="ml-auto flex shrink-0 items-center gap-6">
-                                                        <Status state={state} label={state === 'reading' ? 'Active' : undefined} font="sans" />
-                                                    </span>
+                                                    !off && (
+                                                        <span className="ml-auto flex shrink-0 items-center gap-6">
+                                                            <Status state={state} label={state === 'reading' ? 'Active' : undefined} font="sans" />
+                                                        </span>
+                                                    )
                                                 }
                                             >
                                                 {state === 'failed' && detail && <p className="mr-auto type-small text-failed-text">{detail}</p>}
-                                                <span className="flex items-center gap-8 type-ui text-muted">
-                                                    <Switch
-                                                        checked={item.enabled}
-                                                        disabled={!item.can_edit || (blocked && !item.enabled)}
-                                                        aria-label={`${kind?.name ?? item.name} enabled`}
-                                                        onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the addon')}
-                                                    />
-                                                    {item.enabled ? 'On' : 'Off'}
-                                                </span>
+                                                {off ? (
+                                                    <Status state={state} label={turnedOff} font="sans" />
+                                                ) : (
+                                                    <span className="flex items-center gap-8 type-ui text-muted">
+                                                        <Switch
+                                                            checked={item.enabled}
+                                                            disabled={!item.can_edit || (blocked && !item.enabled)}
+                                                            aria-label={`${kind?.name ?? item.name} enabled`}
+                                                            onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the addon')}
+                                                        />
+                                                        {item.enabled ? 'On' : 'Off'}
+                                                    </span>
+                                                )}
                                                 {item.can_edit &&
                                                     (blocked ? (
-                                                        <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoving(item)}>
+                                                        <Button size="sm" variant="ghost" icon="trash" className="ml-auto" onClick={() => setRemoving(item)}>
                                                             Remove
                                                         </Button>
                                                     ) : (

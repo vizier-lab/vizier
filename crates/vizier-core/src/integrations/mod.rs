@@ -15,6 +15,8 @@ use crate::{
 };
 
 pub mod access;
+pub mod effective;
+pub mod install;
 pub mod kind;
 pub mod kinds;
 pub mod service;
@@ -185,9 +187,18 @@ pub struct IntegrationTools {
     /// The agent's self-management tools, present only while a family is granted.
     /// Rebuilt on every refresh; cheap.
     pub self_management: VizierToolSet,
+    /// The install revision this was composed at: once a newer one exists, something here may
+    /// have been turned off.
+    pub revision: i64,
 }
 
 impl IntegrationTools {
+    /// Nothing, because storage gave no answer. Older than every revision, so the next start of
+    /// work asks again.
+    pub fn unread() -> Self {
+        Self { revision: -1, ..Self::default() }
+    }
+
     /// Contributions of the enabled, complete integrations among `integrations`.
     pub fn build(
         kinds: &IntegrationKinds,
@@ -273,7 +284,8 @@ impl IntegrationTools {
 }
 
 /// One agent's view of an integration attached to it, from the agent's own snapshot and the
-/// addon health map. Channel connections are answered by `ChannelConnections` instead.
+/// addon health map. Channel connections are answered by `ChannelConnections` instead, and what
+/// the install turned off by `service::agent_statuses`, which needs no running agent for it.
 pub fn agent_status(
     kind: &dyn IntegrationKind,
     integration: &Integration,
@@ -369,6 +381,7 @@ mod tests {
             agents: vec!["dp-a".into()],
             created_at: crate::time::now(),
             updated_at: crate::time::now(),
+            global: false,
         }
     }
 
