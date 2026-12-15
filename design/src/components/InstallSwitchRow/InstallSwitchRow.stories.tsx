@@ -37,6 +37,15 @@ export const LongText: Story = {
   },
 };
 
+/** Something that can be edited: its name opens it. */
+export const Editable: Story = {
+  args: { kind: undefined, name: "github", description: "Issues, pull requests and code in our organization", usage: "3 agents", onOpen: fn(), selected: true, switchLabel: "github on" },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("button", { name: "Edit github" }));
+    await expect(args.onOpen).toHaveBeenCalled();
+  },
+};
+
 /** A rule rather than a thing: nothing in front. */
 export const NoLogo: Story = {
   args: {

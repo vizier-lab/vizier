@@ -90,3 +90,6 @@ export const Installed: Story = {
 };
 
 export const Disabled: Story = { args: { state: "disabled", enabled: false } };
+
+/** Stopped for every agent by an administrator: no switch, and only taking it away is left. */
+export const TurnedOff: Story = { args: { state: "turned-off" } };

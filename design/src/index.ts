@@ -228,6 +228,7 @@ export * from "./components/CallIcons";
 export * from "./components/TrailCall";
 export * from "./components/TrailHead";
 export * from "./components/UnsavedIndicator";
+export * from "./components/UsagePopover";
 export * from "./components/UserMenu";
 export * from "./components/UserMessage";
 export * from "./components/VideoPlayer";
