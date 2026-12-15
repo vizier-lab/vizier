@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.1] - 2026-12-15
+
+### 🐛 Bug Fixes
+
+- *(grpc)* Build the API from vizier-schema's packaged proto
+- *(channels)* Start a bot whose reader lease is won during startup
+- *(fleet)* Show no connection time for a bus the node serves itself
+
+### 📚 Documentation
+
+- *(fleet)* Move the sample clusters to examples/fleet
+- *(fleet)* Correct how to build an image of the checkout
+
+### 🧪 Testing
+
+- *(triggers)* Wait for the untriaged event's run instead of racing it
 ## [0.18.0] - 2026-12-15
 
 ### 🚀 Features
@@ -12,6 +28,10 @@ All notable changes to this project will be documented in this file.
 ### 🐛 Bug Fixes
 
 - *(cli)* Run the server binary on Windows
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.18.0
 ## [0.18.0-rc.1] - 2026-12-13
 
 ### 🚀 Features
