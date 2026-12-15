@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draftProblems, grantedFamilies, hasAnswers, missingAddonFields, newDraft, selfManageOn, setSelfManage, toggleSelfManage } from './agentDraft'
+import { draftProblems, grantedFamilies, hasAnswers, missingAddonFields, newDraft, selfManageOn, setSelfManage, toggleSelfManage, withoutTurnedOff } from './agentDraft'
 
 describe('a new draft', () => {
     it('starts with reading the web and documents, and no self-management', () => {
@@ -7,6 +7,15 @@ describe('a new draft', () => {
         expect(d.addons.map((a) => a.kind)).toEqual(['http', 'office'])
         expect(selfManageOn(d.selfManage)).toBe(false)
         expect(hasAnswers(d)).toBe(false)
+    })
+
+    it('leaves out an addon that is off for every agent, which is nothing to lose', () => {
+        const kinds = [{ id: 'http', turned_off: true }, { id: 'office' }]
+        const d = withoutTurnedOff(newDraft('custom'), kinds)
+        expect(d.addons.map((a) => a.kind)).toEqual(['office'])
+        expect(hasAnswers(d, kinds)).toBe(false)
+        expect(hasAnswers({ ...d, addons: [] }, kinds)).toBe(true)
+        expect(withoutTurnedOff(d, kinds)).toBe(d)
     })
 
     it('counts a name, a picture or another addon as something to lose', () => {

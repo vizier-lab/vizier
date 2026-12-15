@@ -85,7 +85,7 @@ export function chooseArtist(d: AgentDraft, provider: string): AgentDraft {
  * voice when the build has no local speech (`provider/media`), since Guided's voice is local.
  */
 export function offeredAbilities(
-    kinds: Pick<Kind, 'id' | 'required_permission'>[] | undefined,
+    kinds: Pick<Kind, 'id' | 'required_permission' | 'turned_off'>[] | undefined,
     permissions: string[],
     has: (capability: string) => boolean = () => true,
 ): Ability[] {

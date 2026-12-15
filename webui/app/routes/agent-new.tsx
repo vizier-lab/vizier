@@ -2,7 +2,7 @@ import { Button, Notice } from '@vizier/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate } from 'react-router'
 import { maySelfManage, usePermissions } from '../lib/access'
-import { draftProblems, hasAnswers, newDraft, type AgentDraft } from '../lib/agentDraft'
+import { draftProblems, hasAnswers, newDraft, withoutTurnedOff, type AgentDraft } from '../lib/agentDraft'
 import { AgentSettings, foldOf, sectionOf } from '../screens/agents/settings/AgentSettings'
 import { useAddonKinds, useCreate, withNewAgent } from '../screens/agents/NewAgent'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
@@ -29,17 +29,21 @@ export default function AgentNew() {
     const [reveal, setReveal] = useState<{ fold: string; at: number }>()
     const leaving = useRef(false)
 
+    useEffect(() => {
+        if (kinds) setDraft((d) => withoutTurnedOff(d, kinds))
+    }, [kinds])
+
     const problems = useMemo(() => customProblems(draft, kinds), [draft, kinds])
     const shown = tried ? problems : {}
 
-    const blocker = useBlocker(() => hasAnswers(draft) && !leaving.current)
+    const blocker = useBlocker(() => hasAnswers(draft, kinds) && !leaving.current)
     useEffect(() => {
         const warn = (e: BeforeUnloadEvent) => {
-            if (hasAnswers(draft) && !leaving.current) e.preventDefault()
+            if (hasAnswers(draft, kinds) && !leaving.current) e.preventDefault()
         }
         window.addEventListener('beforeunload', warn)
         return () => window.removeEventListener('beforeunload', warn)
-    }, [draft])
+    }, [draft, kinds])
 
     const create = useCreate((back, reason) => {
         setDraft(back)

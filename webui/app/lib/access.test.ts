@@ -79,6 +79,8 @@ test('a new agent is offered addons and self-management only with agents:integra
     assert.equal(mayOfferAddon(brave, ['agents:create', 'agents:integrations']), true)
     assert.equal(mayOfferAddon(shell, ['agents:integrations']), false)
     assert.equal(mayOfferAddon(shell, ['agents:integrations', 'agents:shell']), true)
+    assert.equal(mayOfferAddon({ ...shell, turned_off: true }, ['agents:integrations', 'agents:shell']), false)
+    assert.deepEqual(offeredAddons([{ ...brave, turned_off: true }], [], ['agents:integrations']), [])
     assert.equal(maySelfManage(['agents:create']), false)
     assert.equal(maySelfManage(['agents:integrations']), true)
 })

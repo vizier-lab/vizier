@@ -17,6 +17,11 @@ const ADMIN: { value: SettingsPage; label: string }[] = [
     { value: 'users', label: 'Users' },
     { value: 'roles', label: 'Roles' },
 ]
+const INTEGRATIONS: { value: SettingsPage; label: string }[] = [
+    { value: 'channels', label: 'Channels' },
+    { value: 'addons', label: 'Addons' },
+    { value: 'mcp', label: 'MCP servers' },
+]
 
 /**
  * The panel beside the settings menu. Only the panel changes when the person
@@ -57,6 +62,7 @@ export default function SettingsLayout() {
                             ...ACCOUNT,
                             ...(canShare ? [{ value: 'shares' as SettingsPage, label: 'My shares' }] : []),
                             ...(admin ? ADMIN : []),
+                            ...(can('settings:integrations') ? INTEGRATIONS : []),
                             ...(transport.authMode === 'desktop' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),
                         ]}
                         value={active}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { serverSettings } from './integrations-mcp'
+import { serverSettings } from './ServerForm'
 
 const form = { command: '', args: '', uri: '', env: [], headers: [] }
 

@@ -144,6 +144,7 @@ export const BUILTIN_TOOLS: Record<string, BuiltinCategory> = {
     create_integration: 'integrations',
     update_integration: 'integrations',
     delete_integration: 'integrations',
+    connect_global_server: 'integrations',
     set_secret: 'secrets',
     get_secret: 'secrets',
     ask_sensitive_input: 'secrets',
