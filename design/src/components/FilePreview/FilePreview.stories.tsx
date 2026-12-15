@@ -1,9 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { Segment } from "../Segment/Segment";
+import { expect, fn, userEvent, within } from "storybook/test";
+import { Button } from "../Button/Button";
+import { Modal } from "../Dialog/Dialog";
+import { FilterTabs } from "../FilterTabs/FilterTabs";
+import { KeyValueList } from "../KeyValueList/KeyValueList";
 import { Table } from "../Table/Table";
 import { TableRow } from "../TableRow/TableRow";
-import { FilePreview } from "./FilePreview";
+import { TextLink } from "../TextLink/TextLink";
+import { FilePreview, FilePreviewNote } from "./FilePreview";
+
+import CHART from "../../stories/flame-after.svg?url";
 
 const DATA = [
   ["qdrant", "4.1", "19", "6.8 GB", "best filtering"],
@@ -20,14 +27,31 @@ const body = (
   </Table>
 );
 
+const details = (
+  <>
+    <KeyValueList
+      items={[
+        { label: "From", value: <TextLink href="#chat">vector-db-review</TextLink> },
+        { label: "Type", value: "CSV" },
+        { label: "Size", value: "4 KB" },
+        { label: "Changed", value: "Today, 14:02" },
+        { label: "Version", value: "3" },
+      ]}
+    />
+    <TextLink tone="danger" size="ui" className="self-start">
+      Delete this file
+    </TextLink>
+  </>
+);
+
 const meta = {
   title: "Components/Chat/FilePreview",
   component: FilePreview,
-  tags: ["approved"],
+  tags: ["needs-review"],
   parameters: { vizier: { id: "X37", replaces: "webui/app/components/AttachmentPreviewModal.tsx" } },
   args: {
     name: "p99-results.csv",
-    meta: "4 KB · 12 rows · sent by Archivist at 14:02 in vector-db-review",
+    details,
     onDownload: () => {},
     onOpenInTab: () => {},
     onClose: () => {},
@@ -40,13 +64,13 @@ const meta = {
     ],
     children: body,
   },
-  decorators: [(Story) => <div className="w-860">{Story()}</div>],
+  decorators: [(Story) => <div className="h-640 w-1000 max-w-full overflow-hidden rounded-xl border border-border">{Story()}</div>],
 } satisfies Meta<typeof FilePreview>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Over the chat, with the Table/Raw switch. */
+/** A table, with the Table/Text switch in the header. */
 export const Dialog: Story = {
   render: function Render(args) {
     const [view, setView] = useState<"table" | "raw">("table");
@@ -54,13 +78,15 @@ export const Dialog: Story = {
       <FilePreview
         {...args}
         viewBar={
-          <>
-            <span role="group" aria-label="View" className="flex gap-4">
-              <Segment selected={view === "table"} onClick={() => setView("table")}>Table</Segment>
-              <Segment selected={view === "raw"} onClick={() => setView("raw")}>Raw</Segment>
-            </span>
-            <span className="type-small text-faint">Sorted by p99 · click a column to sort</span>
-          </>
+          <FilterTabs
+            aria-label="View"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "table", label: "Table" },
+              { value: "raw", label: "Text" },
+            ]}
+          />
         }
       >
         {view === "table" ? body : <pre className="type-code-block text-soft">{["db,p50_ms,p99_ms,ram,notes", ...DATA.map((r) => r.join(","))].join("\n")}</pre>}
@@ -69,8 +95,85 @@ export const Dialog: Story = {
   },
 };
 
+const picture = <img src={CHART} alt="Flame chart after the change" className="max-h-full max-w-full object-contain" />;
+
+/** A picture has the whole stage. */
+export const Picture: Story = { args: { name: "flame-after.png", stage: "fit", children: picture } };
+
+/** Details are closed until they are asked for. */
+export const Details: Story = {
+  args: { name: "flame-after.png", stage: "fit", children: picture },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await expect(page.queryByRole("complementary", { name: "Details" })).toBeNull();
+    await userEvent.click(page.getByRole("button", { name: "Details" }));
+    await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Details" })).toHaveAttribute("aria-expanded", "true");
+  },
+};
+
+/** Nothing here can draw it: it still opens, and says what to do. */
+export const NoPreview: Story = {
+  args: {
+    name: "q3-vendor-spend.xlsx",
+    stage: "fit",
+    children: (
+      <FilePreviewNote
+        title="No preview for this type"
+        message="Download it to open it in another app."
+        action={
+          <Button variant="primary" icon="download">
+            Download
+          </Button>
+        }
+      />
+    ),
+  },
+};
+
+/** The file is gone: there is nothing to download either. */
+export const Missing: Story = {
+  args: {
+    name: "report.pdf",
+    stage: "fit",
+    onDownload: undefined,
+    onOpenInTab: undefined,
+    children: <FilePreviewNote icon="alert" title="This file is missing" message="It was moved or deleted outside Vizier." />,
+  },
+};
+
+/** On a phone the step buttons are in the bottom corners and the details cover the file. */
+export const Phone: Story = {
+  args: { name: "a-long-name-for-a-chart-of-vendor-spend.png", stage: "fit", children: picture },
+  decorators: [(Story) => <div className="h-full w-375">{Story()}</div>],
+};
+
+/** As it opens: nearly the whole window, closed by Escape, by × and by a press outside. */
+export const InModal: Story = {
+  args: { name: "flame-after.png", stage: "fit", children: picture, onClose: fn() },
+  decorators: [(Story) => <div className="size-full">{Story()}</div>],
+  parameters: { layout: "fullscreen" },
+  render: function Render(args) {
+    const [open, setOpen] = useState(true);
+    const close = () => {
+      args.onClose();
+      setOpen(false);
+    };
+    return (
+      <>
+        <div className="p-24">
+          <Button onClick={() => setOpen(true)}>Open the preview</Button>
+        </div>
+        <Modal open={open} fill label={`Preview of ${args.name}`} onClose={close}>
+          <FilePreview {...args} onClose={close} />
+        </Modal>
+      </>
+    );
+  },
+};
+
 /** In the conversation: compact. */
 export const Inline: Story = {
-  args: { look: "inline", meta: "4 KB · from Archivist · 14:02" },
+  args: { look: "inline", meta: "4 KB · from Archivist · 14:02", details: undefined },
   decorators: [(Story) => <div className="w-400">{Story()}</div>],
 };

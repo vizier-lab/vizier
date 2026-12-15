@@ -43,3 +43,6 @@ export const Loading: Story = { args: { name: "vendors.csv", size: "6 KB", previ
 
 /** The file can't be reached. */
 export const Failed: Story = { args: { name: "report.pdf", preview: undefined, failed: true } };
+
+/** In a gallery: as wide as its column, with a taller preview. See FileGallery. */
+export const Gallery: Story = { args: { look: "gallery", meta: "2 hours ago" }, decorators: [(Story) => <div className="w-200">{Story()}</div>] };

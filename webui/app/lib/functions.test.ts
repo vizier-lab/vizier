@@ -1,14 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../api/client'
-import { authorLabel, currentVersionOf, isOutOfDate, missingCalls, nameTaken, offNote, parseSchema, problemText, problemsOf } from './functions'
+import { authorLabel, currentVersionOf, isOutOfDate, missingCalls, nameTaken, fieldCount, parseSchema, problemText, problemsOf, trouble } from './functions'
 
 describe('functions', () => {
     it('names who made a version', () => {
         expect(authorLabel({ kind: 'agent' }, 'Archivist')).toBe('Archivist')
         expect(authorLabel({ kind: 'dream', dream_cycle_id: 'c1' })).toBe('a dream')
         expect(authorLabel({ kind: 'person', name: 'alice' })).toBe('alice')
-        expect(offNote({ kind: 'person', name: 'alice' })).toBe('switched off by alice')
-        expect(offNote(null)).toBe('switched off')
+    })
+
+    it('says in a few words why a function can’t be called', () => {
+        const of = (needs_attention: Parameters<typeof trouble>[0]['needs_attention']) => trouble({ needs_attention })
+        expect(of(null)).toBeUndefined()
+        expect(of({ missing: ['inbox.archive'] })).toBe('inbox.archive is gone')
+        expect(of({ missing: ['a', 'b'] })).toBe('2 tools it calls are gone')
+        expect(of({ missing: ['a'], name_taken: true })).toBe('Its name is taken')
+    })
+
+    it('counts the arguments', () => {
+        expect(fieldCount({ type: 'object', properties: { path: {}, week: {} } })).toBe(2)
+        expect(fieldCount({ type: 'object' })).toBe(0)
+        expect(fieldCount(null)).toBe(0)
     })
 
     it('reads a stale edit and its current version', () => {

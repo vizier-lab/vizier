@@ -51,7 +51,12 @@ export function stateDetail(s: IntegrationState, now: number = Date.now()): stri
     return undefined
 }
 
-export const isDown = (item: IntegrationItem) => ['reconnecting', 'failed', 'unreachable'].includes(item.status.state)
+/** The servers that need a look first, then the ones that work, then the ones that are off; each by name. */
+export function serversByTrouble(items: IntegrationItem[]): IntegrationItem[] {
+    const rank: ServerState[] = ['failed', 'reconnecting', 'connected', 'disabled']
+    const of = (i: IntegrationItem) => rank.indexOf(serverState(i.status, i.enabled))
+    return [...items].sort((a, b) => of(a) - of(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
 
 const ACTION_WORDS: Record<IntegrationEvent['action'], string> = {
     created: 'added',

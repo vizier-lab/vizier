@@ -1,5 +1,5 @@
 import { AttachmentStrip, FileCard, type FileCardPreview } from '@vizier/design'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
 import { Focus } from '../../lib/motion'
@@ -49,11 +49,11 @@ function mimeOf(f: StripFile): string {
 }
 
 /** What a card draws of its file: fetched once, through the transport, only as much as it shows. */
-function usePreview(f: StripFile, kind: Kind): { preview?: FileCardPreview; loading: boolean } {
+function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?: FileCardPreview; loading: boolean } {
     const [preview, setPreview] = useState<FileCardPreview | undefined>(kind === 'image' && f.src ? { kind: 'image', src: f.src } : undefined)
     const [loading, setLoading] = useState(false)
     useEffect(() => {
-        if (f.failed || !f.path || (kind === 'image' && f.src)) return
+        if (!wanted || f.failed || !f.path || (kind === 'image' && f.src)) return
         if (kind !== 'image' && kind !== 'table' && kind !== 'lines') return
         if (kind === 'image' && f.size != null && f.size > THUMB_LIMIT) return
         let alive = true
@@ -80,8 +80,23 @@ function usePreview(f: StripFile, kind: Kind): { preview?: FileCardPreview; load
             alive = false
             if (revoke) URL.revokeObjectURL(revoke)
         }
-    }, [f.key, f.path, f.src, kind])
+    }, [f.key, f.path, f.src, kind, wanted])
     return { preview, loading }
+}
+
+/** A card in a long gallery: what it draws is read once it is near the screen, and kept from then on. */
+export function useFileCard(f: StripFile): { ref: RefObject<HTMLDivElement | null>; preview?: FileCardPreview; loading: boolean } {
+    const ref = useRef<HTMLDivElement>(null)
+    const [near, setNear] = useState(false)
+    useEffect(() => {
+        const el = ref.current
+        if (near || !el) return
+        if (typeof IntersectionObserver === 'undefined') return setNear(true)
+        const seen = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setNear(true), { rootMargin: '400px' })
+        seen.observe(el)
+        return () => seen.disconnect()
+    }, [near])
+    return { ref, ...usePreview(f, kindOf(f), near) }
 }
 
 function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: () => void; onDownload: () => void; opens: boolean }) {
@@ -102,7 +117,7 @@ function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: ()
 
 /**
  * Files as one row of cards: what a person sent, or what the agent attached.
- * A card the preview can show opens there; any other downloads.
+ * A press opens the preview, which offers the download for a file it can't draw.
  */
 export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?: boolean }) {
     const [open, setOpen] = useState<number | null>(null)
@@ -112,7 +127,7 @@ export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?
 
     if (files.length === 0) return null
     const previews: PreviewFile[] = files
-        .filter((f) => !f.failed && f.path && kindOf(f) !== 'none')
+        .filter((f) => !f.failed && f.path)
         .map((f) => ({ key: f.key, name: f.name, mimeType: mimeOf(f), size: f.size ?? 0, url: f.path! }))
 
     const download = (f: StripFile) => {

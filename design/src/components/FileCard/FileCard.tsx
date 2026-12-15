@@ -1,4 +1,4 @@
-import { createContext, useContext, type ButtonHTMLAttributes } from "react";
+import { createContext, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
 import { cx } from "../../lib/cx";
 import { DotLoader } from "../DotLoader/DotLoader";
@@ -26,13 +26,21 @@ export type FileCardProps = {
   failed?: boolean;
   /** The name is a title, not a file name (a web page): no type is read from it. */
   untyped?: boolean;
+  /** `strip` is the small card on a message; `gallery` fills its column in a `FileGallery`. */
+  look?: "strip" | "gallery";
+  /** After the type, in place of the size: "2 hours ago". */
+  meta?: string;
+  /** Gallery: a MoreMenu in the corner, shown on hover and focus, and always where nothing can hover. */
+  menu?: ReactNode;
+  /** What to say when it failed: "couldn't load" by default. */
+  failedLabel?: string;
   onOpen?: () => void;
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick">;
 
 /** Cards inside a person's bubble sit on the page colour, so they stand off the bubble. */
 export const FileCardOnSurface = createContext(false);
 
-function Preview({ name, preview, loading }: Pick<FileCardProps, "name" | "preview" | "loading">) {
+function Preview({ name, preview, loading, look }: Pick<FileCardProps, "name" | "preview" | "loading" | "look">) {
   if (loading)
     return (
       <span className="flex size-full items-center justify-center">
@@ -42,8 +50,8 @@ function Preview({ name, preview, loading }: Pick<FileCardProps, "name" | "previ
   if (!preview)
     return (
       <span className="flex size-full flex-col gap-4 overflow-hidden px-10 py-8 text-left">
-        <Icon name="file" size={13} tone="faint" />
-        <span className="line-clamp-3 type-small-medium text-soft [overflow-wrap:anywhere]">{name}</span>
+        <Icon name="file" size={look === "gallery" ? 18 : 13} tone="faint" />
+        <span className={cx("text-soft [overflow-wrap:anywhere]", look === "gallery" ? "line-clamp-4 pt-4 type-ui-medium" : "line-clamp-3 type-small-medium")}>{name}</span>
       </span>
     );
   if (preview.kind === "image")
@@ -52,7 +60,7 @@ function Preview({ name, preview, loading }: Pick<FileCardProps, "name" | "previ
   if (preview.kind === "table")
     return (
       <span className="block size-full overflow-hidden px-8 py-6 text-left fade-bottom">
-        {preview.rows.slice(0, 6).map((r, i) => (
+        {preview.rows.slice(0, look === "gallery" ? 12 : 6).map((r, i) => (
           <span key={i} className={cx("block truncate type-mono-xs", i === 0 ? "text-soft" : "text-muted")}>
             {r.join(", ")}
           </span>
@@ -61,48 +69,67 @@ function Preview({ name, preview, loading }: Pick<FileCardProps, "name" | "previ
     );
   return (
     <span className="block size-full overflow-hidden px-8 py-6 text-left whitespace-pre type-mono-xs text-muted fade-bottom">
-      {preview.text.split("\n").slice(0, 8).join("\n")}
+      {preview.text.split("\n").slice(0, look === "gallery" ? 12 : 8).join("\n")}
     </span>
   );
 }
 
-/** A file on a message or under the trail (D68): what it looks like, its name, type and size. */
-export function FileCard({ name, size, preview, loading, action, failed, untyped, onOpen, className, ...rest }: FileCardProps) {
+/** A file on a message, under the trail or in a gallery (D68): what it looks like, its name, type and size. */
+export function FileCard({ name, size, preview, loading, action, failed, untyped, look = "strip", meta, menu, failedLabel = "couldn't load", onOpen, className, ...rest }: FileCardProps) {
   const onSurface = useContext(FileCardOnSurface);
   const named = !preview && !loading && !failed;
-  return (
+  const gallery = look === "gallery";
+  const card = (
     <button
       type="button"
       onClick={onOpen}
       aria-label={`${action === "open" ? "Open" : "Download"} ${name}`}
       title={name}
       className={cx(
-        "flex w-132 shrink-0 snap-start flex-col overflow-hidden rounded-lg border text-left transition-colors",
-        failed
+        "flex flex-col overflow-hidden rounded-lg border text-left transition-colors",
+        gallery ? "w-full min-w-0 flex-1" : "w-132 shrink-0 snap-start",
+        failed && !gallery
           ? "border-failed-line bg-failed-bg"
           : onSurface
             ? "border-border-strong bg-panel hover:border-border-hover"
-            : "border-border bg-surface hover:border-border-strong",
-        className,
+            : gallery
+              ? "border-border bg-panel hover:border-border-hover"
+              : "border-border bg-surface hover:border-border-strong",
+        !gallery && className,
       )}
       {...rest}
     >
-      <span className={cx("block h-74 w-full", onSurface ? "border-b border-border bg-panel" : "bg-deck")}>
+      <span className={cx("block w-full", gallery ? "relative aspect-4/3 grow border-b border-border bg-surface" : "h-74", !gallery && (onSurface ? "border-b border-border bg-panel" : "bg-deck"))}>
         {failed ? (
           <span className="flex size-full items-center justify-center">
-            <Icon name="alert" size={16} tone="failed" />
+            <Icon name="alert" size={gallery ? 20 : 16} tone="failed" />
+          </span>
+        ) : gallery ? (
+          <span className="absolute inset-0">
+            <Preview name={name} preview={preview} loading={loading} look={look} />
           </span>
         ) : (
           <Preview name={name} preview={preview} loading={loading} />
         )}
       </span>
-      <span className="flex min-w-0 flex-col px-8 py-6">
-        {!named && <span className="truncate type-small text-fg">{name}</span>}
-        <span className={cx("flex items-center gap-4 type-mono-xs", failed ? "text-failed-text" : "text-faint")}>
-          <span className="min-w-0 truncate">{failed ? "couldn't load" : [!untyped && fileExtension(name), size].filter(Boolean).join(" · ")}</span>
+      <span className={cx("flex min-w-0 flex-col", gallery ? "w-full gap-2 px-12 py-10" : "px-8 py-6", menu != null && "pr-32")}>
+        {!named && <span className={cx("truncate text-fg", gallery ? "type-small-medium" : "type-small")}>{name}</span>}
+        <span className={cx("flex items-center gap-4", gallery ? "type-small" : "type-mono-xs", failed ? "text-failed-text" : "text-faint")}>
+          <span className="min-w-0 truncate">{failed ? failedLabel : [!untyped && fileExtension(name), meta ?? size].filter(Boolean).join(" · ")}</span>
           {action === "download" && !failed && <Icon name="download" size={11} className="ml-auto shrink-0" />}
         </span>
       </span>
     </button>
+  );
+  if (!gallery) return card;
+  return (
+    <div className={cx("group/file relative flex min-w-0", className)}>
+      {card}
+      {menu != null && (
+        <span className="absolute right-4 bottom-8 opacity-0 transition-opacity group-focus-within/file:opacity-100 group-hover/file:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100">
+          {menu}
+        </span>
+      )}
+    </div>
   );
 }

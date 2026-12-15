@@ -1,4 +1,4 @@
-import { FadeRule } from '../shared/SideCard'
+import { FadeRule } from '../shared/FadeRule'
 import {
     IconButton,
     MobileTopBar,

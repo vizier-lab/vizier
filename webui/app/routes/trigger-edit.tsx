@@ -1,4 +1,4 @@
-import { Button, EmptyState, Notice, Radio, Select, Skeleton, SwitchRow, Textarea, TextField } from '@vizier/design'
+import { EmptyState, Radio, Select, SettingsFold, Skeleton, SwitchRow, Textarea, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -7,8 +7,8 @@ import { canManageTriggers, canPublishWebhooks, useAgentAllows } from '../lib/ac
 import { useCarry, useReturnTo } from '../lib/returnTo'
 import { slugOf } from '../lib/tasks'
 import { fieldValues, holdSecret, kindOf, missingFields, settingsFrom, wholeNumber, type FieldValues } from '../lib/triggers'
-import { useMobile } from '../lib/useMobile'
 import { ModelSelect } from '../screens/agents/ModelSelect'
+import { FormBar, Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { KindFields } from '../screens/triggers/KindFields'
 import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
@@ -17,7 +17,8 @@ import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 import { useTriggers } from '../stores/triggers'
 
-const FORM = 'trigger-form'
+/** What a trigger may be called. */
+const NAME = /^[a-z0-9_-]{1,64}$/
 
 export default function TriggerEditRoute() {
     const { agentId = '', slug = '' } = useParams()
@@ -43,7 +44,7 @@ export default function TriggerEditRoute() {
     }
     if (!agent || !kinds || (!creating && !trigger)) {
         return (
-            <PageFrame title={title} back={{ href: back, label: 'Triggers' }}>
+            <PageFrame title={title} back={{ href: back, label: 'Triggers' }} width="column">
                 <Skeleton lines={10} />
             </PageFrame>
         )
@@ -109,7 +110,6 @@ function inputOf(d: Draft, kind: TriggerKind | undefined, saved: Record<string, 
 
 function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; kinds: TriggerKind[]; trigger: Trigger | null; publishes: boolean }) {
     const navigate = useNavigate()
-    const mobile = useMobile()
     const carry = useCarry()
     const fromList = useReturnTo(`/${agentId}/triggers`)
     const [params] = useSearchParams()
@@ -119,6 +119,7 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
     const [d, setDraft] = useState(start)
     const [busy, setBusy] = useState(false)
     const [error, setError] = useState<string>()
+    const [naming, setNaming] = useState(false)
     const set = (patch: Partial<Draft>) => setDraft((prev) => ({ ...prev, ...patch }))
 
     const kind = kindOf(kinds, d.kind)
@@ -130,7 +131,7 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
         ? 'Choose a kind.'
         : !d.title.trim() || !d.instruction.trim()
           ? 'It needs a title and what to do.'
-          : creating && !/^[a-z0-9_-]{1,64}$/.test(slug)
+          : creating && !NAME.test(slug)
             ? 'The name may use lowercase letters, digits, - and _.'
             : missingFields(fields, d.values).length
               ? `Fill in ${missingFields(fields, d.values)[0].label.toLowerCase()}.`
@@ -176,104 +177,98 @@ function TriggerForm({ agentId, kinds, trigger, publishes }: { agentId: string; 
         }
     }
 
-    const heading = (title: string) => <h2 className="border-t border-border pt-20 type-heading text-fg">{title}</h2>
     const summaries = ['0', '1', '5', '12', '24', ...(['0', '1', '5', '12', '24'].includes(start.summary) ? [] : [start.summary])]
+    const everyLabel = (h: string) => (h === '0' ? 'Off' : h === '1' ? 'Every hour' : `Every ${h} hours`)
+    const badName = creating && d.title.trim() !== '' && !NAME.test(slug)
+    const startsIt = (
+        <Section title="What starts it" description={creating || !kind ? undefined : `${kind.listing.description}.`}>
+            {creating && (
+                <fieldset className="flex flex-col gap-12">
+                    <legend className="sr-only">Kind</legend>
+                    {kinds.map((k) => (
+                        <div key={k.id} className="flex flex-col gap-2">
+                            <Radio name="kind" label={k.listing.name} checked={d.kind === k.id} disabled={k.public && !publishes} onChange={() => chooseKind(k.id)} />
+                            <p className="pl-24 type-small text-muted">
+                                {k.listing.description}.{k.public && !publishes && ' You may not open public webhooks on this agent.'}
+                            </p>
+                        </div>
+                    ))}
+                </fieldset>
+            )}
+            {kind && <KindFields key={kind.id} fields={fields} values={d.values} saved={trigger?.settings} onChange={(key, value) => setDraft((prev) => ({ ...prev, values: { ...prev.values, [key]: value } }))} />}
+        </Section>
+    )
 
     return (
-        <PageFrame
-            fill
-            back={{ href: back, label: creating ? 'Triggers' : trigger.title, state: creating ? undefined : carry }}
-            title={creating ? 'New trigger' : `Edit ${trigger.title}`}
-            meta={slug ? `${slug}${creating ? '' : ' · the name is fixed once created'}` : 'Starts a run when something happens'}
-            actions={
-                <>
-                    {!mobile && problem && <span className="type-small text-faint">{problem}</span>}
-                    <Button variant="ghost" onClick={leave}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" form={FORM} variant="primary" loading={busy} disabled={!!problem}>
-                        {creating ? 'Create trigger' : 'Save trigger'}
-                    </Button>
-                </>
-            }
-        >
+        <PageFrame width="column" back={{ href: back, label: creating ? 'Triggers' : trigger.title, state: creating ? undefined : carry }} title={creating ? 'New trigger' : `Edit ${trigger.title}`}>
             <form
-                id={FORM}
-                className="flex min-h-0 flex-1 flex-col overflow-y-auto px-16 py-20 sm:px-24 sm:py-24"
+                className="flex flex-1 flex-col"
                 onSubmit={(e) => {
                     e.preventDefault()
                     void submit()
                 }}
             >
-                <div className="flex w-full max-w-3xl flex-col gap-20 [&>*]:shrink-0">
-                    {error && <Notice tone="failed" title="Couldn't save the trigger">{error}</Notice>}
-                    {mobile && problem && <p className="type-small text-faint">{problem}</p>}
-                    {creating && (
-                        <fieldset className="flex flex-col gap-12">
-                            <legend className="mb-8 type-ui-medium text-soft">Kind</legend>
-                            {kinds.map((k) => (
-                                <div key={k.id} className="flex flex-col gap-2">
-                                    <Radio name="kind" label={k.listing.name} checked={d.kind === k.id} disabled={k.public && !publishes} onChange={() => chooseKind(k.id)} />
-                                    <p className="pl-24 type-small text-muted">
-                                        {k.listing.description}.{k.public && !publishes && ' You may not open public webhooks on this agent.'}
-                                    </p>
-                                </div>
-                            ))}
-                        </fieldset>
-                    )}
-                    <div className="grid grid-cols-1 gap-16 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <Sections>
+                    {creating && startsIt}
+                    <Section title="What it does">
                         <TextField label="Title" value={d.title} onChange={(e) => set({ title: e.target.value })} autoFocus={creating} />
-                        <TextField label="Name" mono locked={!creating} value={creating ? d.slug : slug} placeholder={slugOf(d.title)} onChange={(e) => set({ slug: e.target.value })} />
-                    </div>
-                    <Textarea label="What to do when it fires" rows={4} value={d.instruction} onChange={(e) => set({ instruction: e.target.value })} />
-
-                    {kind && (
-                        <>
-                            {heading(`${kind.listing.name} settings`)}
-                            <KindFields key={kind.id} fields={fields} values={d.values} saved={trigger?.settings} onChange={(key, value) => setDraft((prev) => ({ ...prev, values: { ...prev.values, [key]: value } }))} />
-                        </>
-                    )}
-
-                    {heading('Triage')}
-                    <SwitchRow label="Judge each event first" helper="A model decides which events are worth a run. Without it, every event counts." checked={d.triage} onCheckedChange={(triage) => set({ triage })} />
-                    {d.triage && (
-                        <>
-                            <Textarea label="What counts as important" rows={3} value={d.criteria} onChange={(e) => set({ criteria: e.target.value })} />
-                            {choosesModel ? (
-                                <ModelSelect compact provider={d.provider} model={d.model} onChange={(c) => set({ provider: c.provider, model: c.model })} />
-                            ) : (
-                                <p className="type-small text-muted">{d.model ? `Judged by ${d.provider} / ${d.model}. ` : ''}Choosing a model needs the model permission.</p>
+                        <Textarea label="What to do when it fires" rows={5} value={d.instruction} onChange={(e) => set({ instruction: e.target.value })} />
+                    </Section>
+                    {!creating && startsIt}
+                    <Section title="Optional">
+                        <div className="-my-8 flex flex-col">
+                            <SettingsFold label="Judge each event first" summary={d.triage ? 'On' : 'Off'} defaultOpen={start.triage && needsModel}>
+                                <SwitchRow label="Judge each event first" helper="A model decides which events are worth a run. Without it, every event counts." checked={d.triage} onCheckedChange={(triage) => set({ triage })} />
+                                {d.triage && (
+                                    <>
+                                        <Textarea label="What counts as important" rows={3} value={d.criteria} onChange={(e) => set({ criteria: e.target.value })} />
+                                        {choosesModel ? (
+                                            <ModelSelect compact provider={d.provider} model={d.model} onChange={(c) => set({ provider: c.provider, model: c.model })} />
+                                        ) : (
+                                            <p className="type-small text-muted">{d.model ? `Judged by ${d.provider} / ${d.model}. ` : ''}Choosing a model needs the model permission.</p>
+                                        )}
+                                        <TextField label="Calls per hour" mono inputMode="numeric" className="max-w-180" value={d.calls} onChange={(e) => set({ calls: e.target.value })} />
+                                    </>
+                                )}
+                            </SettingsFold>
+                            <SettingsFold label="Limits" summary={d.limited ? `${d.limit || 0} runs an hour` : 'No run limit'}>
+                                <SwitchRow label="Limit runs per hour" checked={d.limited} onCheckedChange={(limited) => set({ limited })} />
+                                <div className="grid grid-cols-1 gap-14 sm:grid-cols-2">
+                                    <TextField label="Runs per hour" mono inputMode="numeric" disabled={!d.limited} value={d.limited ? d.limit : ''} onChange={(e) => set({ limit: e.target.value })} />
+                                    <TextField label="Cooldown" mono inputMode="numeric" suffix="s" value={d.cooldown} onChange={(e) => set({ cooldown: e.target.value })} />
+                                </div>
+                                <Select
+                                    label="While a run is going"
+                                    value={d.overlap}
+                                    options={[
+                                        { value: 'wait', label: 'Events wait' },
+                                        { value: 'drop', label: 'Events are dropped' },
+                                    ]}
+                                    onChange={(overlap) => set({ overlap })}
+                                />
+                                <NoLimitWarning limit={d.limited ? 1 : null} />
+                            </SettingsFold>
+                            <SettingsFold label="Quiet summary" summary={everyLabel(d.summary)}>
+                                <Select label="How often" value={d.summary} options={summaries.map((h) => ({ value: h, label: everyLabel(h) }))} onChange={(summary) => set({ summary })} />
+                            </SettingsFold>
+                            {creating && (
+                                // A title with no letters a name can use leaves the name to be typed.
+                                <SettingsFold label="Name" summary={slug || 'From the title'} open={badName || naming} onOpenChange={setNaming}>
+                                    <TextField label="Name" mono value={d.slug} placeholder={slugOf(d.title)} helper="Fixed once the trigger exists." invalid={badName} onChange={(e) => (set({ slug: e.target.value }), setNaming(true))} />
+                                </SettingsFold>
                             )}
-                            <TextField label="Triage calls per hour" mono inputMode="numeric" className="max-w-180" value={d.calls} onChange={(e) => set({ calls: e.target.value })} />
-                        </>
-                    )}
-
-                    {heading('Results')}
-                    <Select
-                        label="Quiet summary"
-                        className="max-w-364"
-                        value={d.summary}
-                        options={summaries.map((h) => ({ value: h, label: h === '0' ? 'Off' : h === '1' ? 'Every hour' : `Every ${h} hours` }))}
-                        onChange={(summary) => set({ summary })}
-                    />
-
-                    {heading('Limits')}
-                    <SwitchRow label="Limit runs per hour" checked={d.limited} onCheckedChange={(limited) => set({ limited })} />
-                    <div className="grid grid-cols-1 gap-16 sm:grid-cols-3">
-                        <TextField label="Runs per hour" mono inputMode="numeric" disabled={!d.limited} value={d.limited ? d.limit : ''} onChange={(e) => set({ limit: e.target.value })} />
-                        <TextField label="Cooldown" mono inputMode="numeric" suffix="s" value={d.cooldown} onChange={(e) => set({ cooldown: e.target.value })} />
-                        <Select
-                            label="While a run is going"
-                            value={d.overlap}
-                            options={[
-                                { value: 'wait', label: 'Events wait' },
-                                { value: 'drop', label: 'Events are dropped' },
-                            ]}
-                            onChange={(overlap) => set({ overlap })}
-                        />
-                    </div>
-                    <NoLimitWarning limit={d.limited ? 1 : null} />
-                </div>
+                        </div>
+                    </Section>
+                </Sections>
+                <FormBar
+                    message={problem ?? (creating ? (kind?.public ? 'Its address and secret are shown once it exists.' : 'It starts as soon as it is created.') : 'Applies from the next event.')}
+                    saveLabel={creating ? 'Create trigger' : 'Save'}
+                    saving={busy}
+                    disabled={!!problem}
+                    error={error}
+                    onSave={() => void submit()}
+                    onDiscard={leave}
+                />
             </form>
         </PageFrame>
     )

@@ -1,83 +1,102 @@
-import { Badge, Button } from '@vizier/design'
-import { useNavigate, useParams } from 'react-router'
+import { Button, EntryList, EntryRow, Skeleton } from '@vizier/design'
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router'
+import { paged, type Page } from '../api/client'
 import type { Skill } from '../api/endpoints/skills'
-import { relativeTime } from '../lib/format'
-import { useMobile } from '../lib/useMobile'
-import { usePagedList } from '../lib/usePagedList'
-import { PagedTable } from '../screens/shared/PagedTable'
-import { PageFrame } from '../screens/shared/PageFrame'
 import { useAgentAllows } from '../lib/access'
+import { usePagedList } from '../lib/usePagedList'
+import { FindBar, NothingMatched, PageEmpty, Pager, Section, Sections, needsSearch, useGo } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 
-const SORTS = [
-    { value: 'name', label: 'Name' },
-    { value: 'updated', label: 'Recently updated' },
-]
+/** How many of a scope show before "Show all", and how many are read to tell whether to cut. */
+const FIRST = 10
+const READ = FIRST + 2
 
-const skillHref = (agentId: string, s: Pick<Skill, 'name' | 'scope'>) => `/${agentId}/skills/${encodeURIComponent(s.name)}?scope=${s.scope}`
+const SCOPES = [
+    { scope: 'agent', title: 'This agent' },
+    { scope: 'global', title: 'Every agent' },
+] as const
 
-/** Every skill the agent can use, its own and the global ones, across the page. A skill opens on its own page. */
+/** The skills the agent can use: its own, and those every agent has. A skill opens on its own page. */
 export default function Skills() {
     const { agentId = '' } = useParams()
-    const navigate = useNavigate()
-    const list = usePagedList<Skill>(`/agents/${agentId}/skills?scope=all`, { sort: 'name' })
-    const counts = list.data?.counts
-    const create = () => navigate(`/${agentId}/skills/new/edit?scope=agent`)
+    return <SkillList key={agentId} agentId={agentId} />
+}
+
+function SkillList({ agentId }: { agentId: string }) {
+    const go = useGo()
     const writes = useAgentAllows(agentId, 'write_memory')
-    // A phone keeps the name and scope; the rest is on the skill's page.
-    const mobile = useMobile()
-    const keep = <T,>(cells: T[]) => (mobile ? cells.slice(0, 2) : cells)
+    const path = `/agents/${agentId}/skills?scope=all`
+    const list = usePagedList<Skill>(path, { sort: 'name' })
+    const [first, setFirst] = useState<Page<Skill>[] | null>(null)
+    const [error, setError] = useState<Error | null>(null)
+    useEffect(() => {
+        const ctl = new AbortController()
+        Promise.all(SCOPES.map((s) => paged<Skill>(path, { filter: s.scope, sort: 'name', limit: READ }, ctl.signal))).then(setFirst, (e) => e?.name !== 'AbortError' && setError(e))
+        return () => ctl.abort()
+    }, [path])
+
+    const create = go(`/${agentId}/skills/new/edit?scope=agent`).onSelect
+    const add = writes && (
+        <Button variant="primary" icon="plus" onClick={create}>
+            New skill
+        </Button>
+    )
+    const row = (s: Skill) => <EntryRow key={`${s.scope}:${s.name}`} mono name={`/${s.name}`} detail={s.description} {...go(`/${agentId}/skills/${encodeURIComponent(s.name)}?scope=${s.scope}`)} />
+
+    const scope = SCOPES.find((s) => s.scope === list.state.filter)
+    const total = first?.reduce((n, p) => n + p.total, 0) ?? 0
+    const listing = !!scope || list.state.q !== '' || list.search !== ''
+    const failed = error ?? (listing ? list.error : null)
+    const find = <FindBar label="Search skills" value={list.search} onValueChange={list.setSearch} />
 
     return (
         <PageFrame
-            title="Skills"
-            meta={counts ? `${counts.all ?? 0} skill${counts.all === 1 ? '' : 's'} · ${counts.agent ?? 0} on this agent · ${counts.global ?? 0} global` : undefined}
-            actions={
-                writes && (
-                    <Button variant="primary" icon="plus" onClick={create}>
-                        New skill
-                    </Button>
-                )
-            }
+            title={scope ? `Skills of ${scope.title.toLowerCase()}` : 'Skills'}
+            back={scope ? { href: `/${agentId}/skills`, label: 'Skills' } : undefined}
+            width="column"
+            actions={!scope && total > 0 && add}
         >
-            <PagedTable<Skill>
-                label="Skills"
-                searchLabel="Search skills"
-                list={list}
-                rowKey={(s) => `${s.scope}:${s.name}`}
-                onSelect={(s) => navigate(skillHref(agentId, s))}
-                sorts={SORTS}
-                filters={[
-                    { value: 'all', label: 'All' },
-                    { value: 'agent', label: 'This agent' },
-                    { value: 'global', label: 'Global' },
-                ]}
-                columns={keep([{ label: 'Skill' }, { label: 'Scope', width: 120 }, { label: 'Keywords', width: 320 }, { label: 'Updated', width: 130 }])}
-                row={(s) =>
-                    keep([
-                        <span key="n" className="flex min-w-0 flex-col">
-                            <span className="truncate type-mono-sm text-fg">/{s.name}</span>
-                            <span className="truncate type-small text-muted">{s.description}</span>
-                        </span>,
-                        <Badge key="s" tone={s.scope === 'agent' ? 'live' : 'neutral'}>{s.scope === 'agent' ? 'This agent' : 'Global'}</Badge>,
-                        <span key="k" className="flex flex-wrap gap-4">
-                            {s.keywords.slice(0, 4).map((k) => (
-                                <Badge key={k}>{k}</Badge>
-                            ))}
-                        </span>,
-                        <span key="u" className="type-mono-xs text-faint">{s.updated ? relativeTime(s.updated) : '–'}</span>,
-                    ])
-                }
-                empty={{
-                    icon: 'skills',
-                    title: 'No skills yet',
-                    message: 'A skill is a reusable behaviour the agent, or you, can invoke by name.',
-                    action: writes ? (
-                        <Button variant="primary" icon="plus" onClick={create}>
-                            New skill
-                        </Button>
-                    ) : undefined,
-                }}
-            />
+            {failed ? (
+                <PageEmpty kind="error" title="Couldn’t load the skills" message={failed.message} />
+            ) : !first ? (
+                <Skeleton lines={5} />
+            ) : total === 0 ? (
+                <PageEmpty kind="empty" icon="skills" title="No skills yet" message="A skill is a reusable behaviour the agent, or you, can invoke by name." action={add} />
+            ) : listing ? (
+                <>
+                    {find}
+                    {!list.data ? (
+                        <Skeleton lines={5} />
+                    ) : list.data.items.length === 0 ? (
+                        <NothingMatched />
+                    ) : (
+                        <EntryList aria-label="Skills" className="mt-0">
+                            {list.data.items.map(row)}
+                        </EntryList>
+                    )}
+                    <Pager page={list.state.page} total={list.data?.total ?? 0} onPage={list.setPage} />
+                </>
+            ) : (
+                <>
+                    {needsSearch(total) && find}
+                    <Sections>
+                        {SCOPES.map(({ scope, title }, i) => {
+                            const { items, total } = first[i]
+                            const cut = total > READ
+                            return (
+                                total > 0 && (
+                                    <Section key={scope} title={title}>
+                                        <EntryList aria-label={title} showAll={cut ? { total, ...go(`/${agentId}/skills?filter=${scope}`) } : undefined}>
+                                            {(cut ? items.slice(0, FIRST) : items).map(row)}
+                                        </EntryList>
+                                    </Section>
+                                )
+                            )
+                        })}
+                    </Sections>
+                </>
+            )}
         </PageFrame>
     )
 }

@@ -1,4 +1,5 @@
 import type { ArtifactEvent, ArtifactItem, ArtifactKind } from '../api/endpoints/artifacts'
+import { zoned } from './timezone'
 
 export const ARTIFACT_KINDS: { value: ArtifactKind | 'all'; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -15,6 +16,38 @@ export const ARTIFACT_KINDS: { value: ArtifactKind | 'all'; label: string }[] = 
 /** Human label for a kind. */
 export function kindLabel(kind: ArtifactKind): string {
     return ARTIFACT_KINDS.find((k) => k.value === kind)?.label ?? 'Other'
+}
+
+const KIND_NAMES: Record<ArtifactKind, string> = { image: 'Picture', pdf: 'PDF', text: 'Text', markdown: 'Markdown', csv: 'Table (CSV)', audio: 'Audio', video: 'Video', other: 'Other' }
+
+/** What one file is: "Picture", "Table (CSV)". */
+export const kindName = (kind: ArtifactKind): string => KIND_NAMES[kind] ?? 'Other'
+
+/** Where the file's bytes are under the API. */
+export const artifactPath = (a: Pick<ArtifactItem, 'agent_id' | 'id'>): string => `/agents/${a.agent_id}/artifacts/${encodeURIComponent(a.id)}/content`
+
+/** The files in runs by when they changed, keeping their order: "Today", "This week", "Earlier in December", "November". */
+export function byDate<T extends { updated_at: string }>(items: T[], now: Date = new Date()): { title: string; items: T[] }[] {
+    const today = zoned(now)
+    const midnight = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+    const week = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)
+    const groups = new Map<string, T[]>()
+    for (const item of items) {
+        const at = zoned(item.updated_at)
+        const month = at.toLocaleDateString('en-US', { month: 'long' })
+        const title =
+            at >= midnight
+                ? 'Today'
+                : at >= week
+                  ? 'This week'
+                  : at.getFullYear() !== today.getFullYear()
+                    ? `${month} ${at.getFullYear()}`
+                    : at.getMonth() === today.getMonth()
+                      ? `Earlier in ${month}`
+                      : month
+        groups.set(title, [...(groups.get(title) ?? []), item])
+    }
+    return [...groups].map(([title, items]) => ({ title, items }))
 }
 
 /** A stable text/icon warning used instead of colour alone. */

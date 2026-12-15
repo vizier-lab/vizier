@@ -1,51 +1,22 @@
 import { expect, it } from 'vitest'
-import { bundleStars, neighbourhood, toView } from './memoryGraph'
+import { bundleMap, bySize, ON_MAP } from './memoryGraph'
 
-const graph = {
-    nodes: [
-        { slug: 'a', bundle: 'infra', title: 'A', tags: [], boundary: false },
-        { slug: 'b', bundle: 'infra', title: 'B', tags: [], boundary: false },
-        { slug: 'c', bundle: 'infra', title: 'C', tags: [], boundary: false },
-        { slug: 'ops', bundle: 'ops', title: 'ops', tags: [], boundary: true },
-    ],
-    edges: [
-        { source: 'a', target: 'b', broken: false },
-        { source: 'b', target: 'c', broken: false },
-        { source: 'a', target: 'ops', broken: false },
-        { source: 'a', target: 'ghost', broken: true },
-    ],
-}
+const bundle = (name: string, concept_count: number) => ({ name, concept_count, updated_at: null, link_count: 0 })
+const edge = (source: string, target: string, broken = false) => ({ source, target, broken })
 
-it('maps links to sizes, and other bundles to dashed edges', () => {
-    const v = toView(graph)
-    expect(v.nodes.find((n) => n.id === 'infra/a')?.weight).toBe(3)
-    expect(v.edges).toContainEqual({ from: 'infra/a', to: '~ops', dashed: true })
-    expect(v.edges.some((e) => e.to.includes('ghost'))).toBe(false)
+it('puts the largest bundles first, and equal ones by name', () => {
+    expect(bySize([bundle('b', 2), bundle('c', 9), bundle('a', 2)]).map((b) => b.name)).toEqual(['c', 'a', 'b'])
 })
 
-it('keeps one hop, then fades the second', () => {
-    const v = toView(graph)
-    const one = neighbourhood(v, 'infra/a', 1)
-    expect(one.nodes.map((n) => n.id).sort()).toEqual(['infra/a', 'infra/b', '~ops'])
-    const two = neighbourhood(v, 'infra/a', 2)
-    expect(two.nodes.find((n) => n.id === 'infra/c')?.faded).toBe(true)
-    expect(two.nodes.find((n) => n.id === 'infra/b')?.faded).toBeFalsy()
+it('draws the largest bundles, names the first few and keeps only links between what is drawn', () => {
+    const many = Array.from({ length: ON_MAP + 5 }, (_, i) => bundle(`b${i}`, 100 - i))
+    const last = `b${ON_MAP + 4}`
+    const map = bundleMap(many, { nodes: [], edges: [edge('b0', 'b1'), edge('b0', last), edge('b1', 'b2', true)] }, 3)
+    expect(map.nodes).toHaveLength(ON_MAP)
+    expect(map.nodes.filter((n) => !n.quiet).map((n) => n.id)).toEqual(['b0', 'b1', 'b2'])
+    expect(map.edges).toEqual([{ from: 'b0', to: 'b1' }])
 })
 
-it('caps what is drawn and says how many are hidden', () => {
-    const many = { nodes: Array.from({ length: 60 }, (_, i) => ({ id: `n${i}`, label: `${i}`, weight: i })), edges: [] }
-    const r = neighbourhood(many, 'n0', 'all', 40)
-    expect(r.nodes).toHaveLength(40)
-    expect(r.hidden).toBe(20)
-    expect(r.nodes[0].id).toBe('n59')
-})
-
-it('orders bundles three ways', () => {
-    const b = [
-        { name: 'x', concept_count: 5, updated_at: '2026-10-01T00:00:00Z', link_count: 1 },
-        { name: 'y', concept_count: 2, updated_at: '2026-10-20T00:00:00Z', link_count: 9 },
-    ]
-    expect(bundleStars(b, 'largest')[0].name).toBe('x')
-    expect(bundleStars(b, 'recent')[0].name).toBe('y')
-    expect(bundleStars(b, 'linked')[0].name).toBe('y')
+it('gives an empty bundle a size', () => {
+    expect(bundleMap([bundle('new', 0)], { nodes: [], edges: [] }, 1).nodes[0].weight).toBe(1)
 })

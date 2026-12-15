@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { KindField, Trigger } from '../api/endpoints/triggers'
-import { counts, fieldValues, holdSecret, latest, matches, outcome, settingsFrom, sorted, takeSecret } from './triggers'
+import { byLastFired, fieldValues, holdSecret, intervalText, latest, outcome, settingsFrom, takeSecret } from './triggers'
 
 const now = Date.parse('2026-01-02T12:00:00Z')
 const trigger = (patch: Partial<Trigger> = {}): Trigger => ({
@@ -25,16 +25,13 @@ describe('the list', () => {
         expect(latest(trigger({ is_active: false }), now).label).toBe('Paused')
     })
 
-    it('counts and filters what is active and what needs a person', () => {
-        const all = [
-            trigger(),
-            trigger({ slug: 'b', title: 'Disk', monitor: { failures: 10, failed_at: 'x' }, needs_person: true }),
-            trigger({ slug: 'c', title: 'Release', awaiting_approval: true, is_active: false, needs_person: true }),
-        ]
-        expect(counts(all)).toEqual({ all: 3, active: 1, needs_you: 2 })
-        expect(all.filter((t) => matches(t, 'needs_you', 'disk'))).toHaveLength(1)
-        expect(sorted(all, 'name').map((t) => t.title)).toEqual(['CI failures', 'Disk', 'Release'])
-        expect(sorted([all[0], trigger({ slug: 'z', title: 'Z', last_fired_at: run.started_at })], 'last_fired')[0].title).toBe('Z')
+    it('puts what fired last first, and the rest by name', () => {
+        const all = [trigger({ title: 'Disk' }), trigger({ title: 'CI' }), trigger({ title: 'Z', last_fired_at: run.started_at })]
+        expect(byLastFired(all).map((t) => t.title)).toEqual(['Z', 'CI', 'Disk'])
+    })
+
+    it('says how often a monitor checks', () => {
+        expect([600, 60, 3600, 7200, 90].map(intervalText)).toEqual(['every 10 minutes', 'every minute', 'every hour', 'every 2 hours', 'every 90 seconds'])
     })
 
     it('counts collapsed drops on their badge', () => {

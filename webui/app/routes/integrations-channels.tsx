@@ -1,17 +1,18 @@
-import { Button, EmptyState, FilterTabs, IntegrationCard, KeyValueList, SecretField, Skeleton, TextField, Dialog } from '@vizier/design'
-import { useState } from 'react'
+import { Button, EntryList, EntryRow, IntegrationLogo, KeyValueList, MenuItem, MoreMenu, Skeleton, Switch, TextField } from '@vizier/design'
+import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { ApiError } from '../api/client'
 import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
 import { joinNames } from '../lib/connect'
 import { cardState } from '../lib/integrations'
-import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
 import { useIntegrationList } from '../lib/useIntegrationList'
-import { ActivityCard } from '../screens/integrations/ActivityCard'
+import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
+import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
+import { InlineForm, RemoveLink } from '../screens/integrations/InlineForm'
 import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsApp'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { PageEmpty } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
-import { Panes } from '../screens/shared/Panes'
+import { useAgents } from '../stores/agents'
 import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
 
@@ -21,46 +22,58 @@ const PLATFORMS = [
     { value: 'whatsapp', label: 'WhatsApp' },
 ] as const
 
-type Platform = (typeof PLATFORMS)[number]['value']
-
 /** The platforms this build can connect to: each is its own `channel/<platform>` capability. */
 export const builtPlatforms = (features: string[] | null) => PLATFORMS.filter((p) => hasCapability(features, `channel/${p.value}`))
-
-/** The empty page's invitation, naming only the platforms this build can connect to. */
-export function noChannelsMessage(platforms: readonly { value: string; label: string }[]): string {
-    const bots = platforms.filter((p) => p.value !== 'whatsapp').map((p) => p.label)
-    const number = platforms.some((p) => p.value === 'whatsapp')
-    const bot = bots.length > 0 ? `a ${joinNames(bots, 'or')} bot` : undefined
-    if (bot && number) return `Connect ${bot}, or a WhatsApp number, to chat with this agent there.`
-    return `Connect ${bot ?? 'a WhatsApp number'} to chat with this agent there.`
-}
 
 /** What the page says when this build has no chat platform at all. */
 export const NO_PLATFORMS_MESSAGE = `This server was built without ${joinNames(PLATFORMS.map((p) => p.label))}. The agent still talks in the WebUI.`
 
 const platformLabel = (kind: string) => PLATFORMS.find((p) => p.value === kind)?.label ?? kind
 
-const handleOf = (item: IntegrationItem) =>
-    item.kind === 'whatsapp' ? `Linked device · +${String(item.settings.phone_number ?? '')}` : `${platformLabel(item.kind)} bot`
+type Row = { key: string; kind: string; item?: IntegrationItem }
 
-const failureOf = (item: IntegrationItem) =>
-    item.status.state === 'failed' || item.status.state === 'reconnecting' || item.status.state === 'unreachable'
-        ? item.status.last_error
-        : item.status.state === 'incomplete'
-          ? item.kind === 'whatsapp'
-              ? 'Its phone number or allowed numbers are not set.'
-              : 'No bot token is set.'
-          : undefined
+/** A row for every platform, connected or not. One this build lacks shows only if it is connected. */
+export function channelRows(platforms: readonly { value: string }[], items: IntegrationItem[]): Row[] {
+    const order: string[] = PLATFORMS.map((p) => p.value)
+    const rows: Row[] = items.map((item) => ({ key: item.id, kind: item.kind, item }))
+    for (const { value } of platforms) if (!items.some((i) => i.kind === value)) rows.push({ key: value, kind: value })
+    return rows.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
+}
 
+const failureOf = (item: IntegrationItem): string | undefined => {
+    const s = item.status
+    if (s.state === 'failed' || s.state === 'reconnecting' || s.state === 'unreachable') return s.last_error
+    if (s.state === 'incomplete') return item.kind === 'whatsapp' ? 'Its phone number or allowed numbers are not set.' : 'No bot token is set.'
+    return undefined
+}
+
+/** Where a connection stands, in a word or two. */
+function standing(item?: IntegrationItem): { fact: string; tone?: 'failed' | 'waiting' } {
+    if (!item) return { fact: 'Not connected' }
+    switch (cardState(item.status, item.enabled)) {
+        case 'disabled':
+            return { fact: 'Off' }
+        case 'failed':
+            return { fact: 'Not working', tone: 'failed' }
+        case 'reading':
+            return { fact: 'Connected' }
+        case 'pairing':
+            return { fact: 'Waiting to be paired', tone: 'waiting' }
+        case 'installed':
+            return { fact: 'Connecting', tone: 'waiting' }
+    }
+}
+
+/** Where the agent talks besides the WebUI: one row per platform, which opens to connect or change it. */
 export default function IntegrationsChannels() {
     const { agentId = '' } = useParams()
-    const { data, error, reload, version } = useIntegrationList(agentId, 'channel')
-    const [adding, setAdding] = useState(false)
-    const [replacing, setReplacing] = useState<IntegrationItem | null>(null)
-    const [editing, setEditing] = useState<IntegrationItem | null>(null)
-    const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
+    const { data, error, reload } = useIntegrationList(agentId, 'channel')
+    const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
     const platforms = builtPlatforms(useCapabilities((s) => s.features))
-    const canAdd = !!data?.can_manage && platforms.length > 0
+    // By platform, not by connection, so a row stays open while what is under it is connected.
+    const [open, setOpen] = useState<Record<string, boolean>>({})
+    const [changes, setChanges] = useState(false)
+    const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
 
     const change = async (what: Promise<unknown>, failure: string) => {
         try {
@@ -70,118 +83,78 @@ export default function IntegrationsChannels() {
             toast.error(failure, e instanceof Error ? e.message : undefined)
         }
     }
+    const connect = async (kind: string, settings: Record<string, unknown>) => {
+        await createIntegration(agentId, { kind, name: platformLabel(kind), settings })
+        await reload()
+    }
+    const save = async (item: IntegrationItem, settings: Record<string, unknown>) => {
+        await updateIntegration(item.id, { settings })
+        await reload()
+    }
 
+    const row = ({ key, kind, item }: Row) => {
+        const { fact, tone } = standing(item)
+        // Nothing to open for someone who may not connect it.
+        const body = item ? (
+            <Connection item={item} onSave={(settings) => save(item, settings)} onDelete={() => setDeleting(item)} />
+        ) : data?.can_manage ? (
+            <Connect kind={kind} onConnect={(settings) => connect(kind, settings)} />
+        ) : undefined
+        return (
+            <EntryRow
+                key={key}
+                lead={<IntegrationLogo kind={kind} size={24} />}
+                name={platformLabel(kind)}
+                fact={fact}
+                tone={tone}
+                off={!!item && !item.enabled}
+                open={!!open[kind]}
+                onOpenChange={(o) => setOpen((s) => ({ ...s, [kind]: o }))}
+                action={
+                    item && (
+                        <Switch
+                            checked={item.enabled}
+                            disabled={!item.can_edit}
+                            aria-label={`${platformLabel(kind)} on`}
+                            onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the connection')}
+                        />
+                    )
+                }
+            >
+                {body}
+            </EntryRow>
+        )
+    }
+
+    const rows = data ? channelRows(platforms, data.items) : []
     return (
         <PageFrame
-            fill
             title="Channels"
-            meta="Where this agent talks besides the WebUI · one connection per platform"
+            width="column"
             actions={
-                canAdd ? (
-                    <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
-                        Add connection
-                    </Button>
-                ) : undefined
+                rows.length > 0 && (
+                    <MoreMenu label="More for Channels">
+                        <MenuItem label="Recent changes" onClick={() => setChanges(true)} />
+                    </MoreMenu>
+                )
             }
         >
-            <Panes paneLabel="Activity" pane={<ActivityCard agentId={agentId} version={version} />}>
-                {error ? (
-                    <EmptyState kind="error" title="Couldn’t load channels" message={error.message} />
-                ) : !data ? (
-                    <Skeleton className="h-120" />
-                ) : data.items.length === 0 && platforms.length === 0 ? (
-                    <EmptyState kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
-                ) : data.items.length === 0 ? (
-                    <EmptyState
-                        kind="empty"
-                        icon="channels"
-                        title="No channels yet"
-                        message={noChannelsMessage(platforms)}
-                        action={canAdd ? <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>Add connection</Button> : undefined}
-                    />
-                ) : (
-                    data.items.map((item) => {
-                        const failure = failureOf(item)
-                        const state = cardState(item.status, item.enabled)
-                        return (
-                            <IntegrationCard
-                                key={item.id}
-                                kind={item.kind}
-                                name={item.name}
-                                handle={handleOf(item)}
-                                state={state}
-                                enabled={item.enabled}
-                                onEnabledChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the connection')}
-                                failure={state === 'failed' && failure ? { title: 'This connection is not working', message: failure } : undefined}
-                                actions={
-                                    item.can_edit && (
-                                        <>
-                                            {item.kind === 'whatsapp' ? (
-                                                <Button onClick={() => setEditing(item)}>Edit</Button>
-                                            ) : (
-                                                <Button onClick={() => setReplacing(item)}>Replace token</Button>
-                                            )}
-                                            <Button variant="destructive" icon="trash" onClick={() => setDeleting(item)}>
-                                                {item.legacy_linked ? 'Unlink' : 'Delete'}
-                                            </Button>
-                                        </>
-                                    )
-                                }
-                            >
-                                {item.kind === 'whatsapp' ? (
-                                    <WhatsAppDetails item={item} />
-                                ) : (
-                                    <>
-                                        <SecretField label="Token" masked={String(item.settings.token ?? '')} onReplace={() => setReplacing(item)} />
-                                        <KeyValueList
-                                            items={[
-                                                { label: 'Slash commands', value: 'Kept in step with the agent’s skills' },
-                                                { label: 'Added by', value: item.creator_name ?? 'unknown' },
-                                                ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
-                                            ]}
-                                        />
-                                    </>
-                                )}
-                            </IntegrationCard>
-                        )
-                    })
-                )}
-            </Panes>
-
-            <AddConnection
-                platforms={platforms}
-                open={adding}
-                onClose={() => setAdding(false)}
-                onAdd={async (kind, settings) => {
-                    await createIntegration(agentId, { kind, name: platformLabel(kind), settings })
-                    setAdding(false)
-                    await reload()
-                }}
-            />
-
-            <ReplaceToken
-                item={replacing}
-                onClose={() => setReplacing(null)}
-                onSave={async (token) => {
-                    if (!replacing) return
-                    await updateIntegration(replacing.id, { settings: { ...replacing.settings, token } })
-                    setReplacing(null)
-                    await reload()
-                }}
-            />
-
-            {editing && (
-                <EditWhatsApp
-                    item={editing}
-                    onClose={() => setEditing(null)}
-                    onSave={async (settings) => {
-                        await updateIntegration(editing.id, { settings })
-                        setEditing(null)
-                        await reload()
-                    }}
-                />
+            {error && !data ? (
+                <PageEmpty kind="error" title="Couldn’t load channels" message={error.message} />
+            ) : !data ? (
+                <Skeleton lines={3} />
+            ) : rows.length === 0 ? (
+                <PageEmpty kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
+            ) : (
+                <>
+                    <EntryList aria-label="Channels" className="mt-0">
+                        {rows.map(row)}
+                    </EntryList>
+                    {data.items.length === 0 && <p className="pt-16 type-small text-faint">Connect one, and {agentName} answers there as well as here.</p>}
+                </>
             )}
 
+            <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
             <ConfirmDialog
                 open={deleting !== null}
                 title={`${deleting?.legacy_linked ? 'Unlink' : 'Delete'} ${deleting?.name ?? 'connection'}?`}
@@ -194,7 +167,9 @@ export default function IntegrationsChannels() {
                 onConfirm={() => {
                     const target = deleting
                     setDeleting(null)
-                    if (target) void change(removeIntegration(agentId, target.id), 'Couldn’t remove the connection')
+                    if (!target) return
+                    setOpen((s) => ({ ...s, [target.kind]: false }))
+                    void change(removeIntegration(agentId, target.id), 'Couldn’t remove the connection')
                 }}
                 onCancel={() => setDeleting(null)}
             />
@@ -202,129 +177,85 @@ export default function IntegrationsChannels() {
     )
 }
 
-type PlatformOption = (typeof PLATFORMS)[number]
+function Connect({ kind, onConnect }: { kind: string; onConnect: (settings: Record<string, unknown>) => Promise<void> }) {
+    return kind === 'whatsapp' ? (
+        <WhatsAppForm submit="Connect" onSave={onConnect} />
+    ) : (
+        <TokenForm label="Bot token" submit="Connect" onSave={(token) => onConnect({ token })} />
+    )
+}
 
-function AddConnection({
-    platforms,
-    open,
-    onClose,
-    onAdd,
-}: {
-    platforms: PlatformOption[]
-    open: boolean
-    onClose: () => void
-    onAdd: (kind: Platform, settings: Record<string, unknown>) => Promise<void>
-}) {
-    const [chosen, setKind] = useState<Platform>(platforms[0]?.value ?? 'discord')
-    // The capabilities arrive after the first render; a platform the build lacks is never chosen.
-    const kind = platforms.some((p) => p.value === chosen) ? chosen : (platforms[0]?.value ?? chosen)
-    const [token, setToken] = useState('')
-    const [whatsapp, setWhatsApp] = useState<WhatsAppDraft>(() => draftOf())
-    const [busy, setBusy] = useState(false)
-    const [problem, setProblem] = useState<string>()
-    const ready = kind === 'whatsapp' ? isComplete(whatsapp) : token.trim() !== ''
-
+/** A connection that exists: how it is set up, or what is wrong with it. */
+function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave: (settings: Record<string, unknown>) => Promise<void>; onDelete: () => void }) {
+    const [changing, setChanging] = useState(false)
+    const failure = item.enabled ? failureOf(item) : undefined
+    const broken = item.enabled && cardState(item.status, item.enabled) === 'failed'
+    const remove = item.can_edit && <RemoveLink onClick={onDelete}>{item.legacy_linked ? 'Unlink connection' : 'Delete connection'}</RemoveLink>
+    const done = async (settings: Record<string, unknown>) => {
+        await onSave(settings)
+        setChanging(false)
+    }
+    const whatsapp = item.kind === 'whatsapp'
+    const editing = item.can_edit && (changing || broken)
+    const cancel = broken ? undefined : () => setChanging(false)
     return (
-        <Dialog open={open} title="Add connection" confirmLabel="" onConfirm={() => {}} onCancel={onClose}>
-            <form
-                className="flex flex-col gap-16"
-                onSubmit={async (e) => {
-                    e.preventDefault()
-                    setBusy(true)
-                    setProblem(undefined)
-                    try {
-                        await onAdd(kind, kind === 'whatsapp' ? settingsOf(whatsapp) : { token: token.trim() })
-                        setToken('')
-                        setWhatsApp(draftOf())
-                    } catch (err) {
-                        setProblem(err instanceof ApiError || err instanceof Error ? err.message : 'It could not be added.')
-                    } finally {
-                        setBusy(false)
-                    }
-                }}
-            >
-                <FilterTabs
-                    aria-label="Platform"
-                    options={platforms}
-                    value={kind}
-                    onChange={(next) => {
-                        setKind(next)
-                        setProblem(undefined)
-                    }}
-                />
-                {kind === 'whatsapp' ? (
-                    <WhatsAppFields draft={whatsapp} onChange={setWhatsApp} problem={problem} />
+        <>
+            {failure && <p className="type-ui text-failed-text">{failure}</p>}
+            {!editing &&
+                (whatsapp ? (
+                    <WhatsAppDetails item={item} />
                 ) : (
-                    <TextField label="Bot token" mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem} onChange={(e) => setToken(e.target.value)} autoFocus />
-                )}
-                <div className="flex justify-end gap-8">
-                    <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" variant="primary" loading={busy} disabled={!ready}>Add connection</Button>
-                </div>
-            </form>
-        </Dialog>
+                    <KeyValueList
+                        items={[
+                            { label: 'Token', value: <span className="type-mono-sm">{String(item.settings.token ?? '')}</span> },
+                            { label: 'Added by', value: item.creator_name ?? 'unknown' },
+                            ...(item.legacy_linked ? [{ label: 'Also used by', value: item.legacy_linked.agents.map((a) => a.name).join(', ') || `${item.legacy_linked.others} other agents` }] : []),
+                        ]}
+                    />
+                ))}
+            {editing ? (
+                whatsapp ? (
+                    <WhatsAppForm submit="Save" initial={item.settings} onCancel={cancel} onSave={done} end={remove} />
+                ) : (
+                    <TokenForm
+                        label="New bot token"
+                        helper="The old token stops working for this agent as soon as this is saved."
+                        submit="Replace token"
+                        onCancel={cancel}
+                        onSave={(token) => done({ ...item.settings, token })}
+                        end={remove}
+                    />
+                )
+            ) : (
+                item.can_edit && (
+                    <div className="flex flex-wrap items-center gap-12">
+                        <Button size="sm" onClick={() => setChanging(true)}>
+                            {whatsapp ? 'Edit' : 'Replace token'}
+                        </Button>
+                        {remove}
+                    </div>
+                )
+            )}
+        </>
     )
 }
 
-function EditWhatsApp({ item, onClose, onSave }: { item: IntegrationItem; onClose: () => void; onSave: (settings: Record<string, unknown>) => Promise<void> }) {
-    const [draft, setDraft] = useState<WhatsAppDraft>(() => draftOf(item.settings))
-    const [busy, setBusy] = useState(false)
-    const [problem, setProblem] = useState<string>()
-    return (
-        <Dialog open title="Edit WhatsApp connection" confirmLabel="" onConfirm={() => {}} onCancel={onClose}>
-            <form
-                className="flex flex-col gap-16"
-                onSubmit={async (e) => {
-                    e.preventDefault()
-                    setBusy(true)
-                    setProblem(undefined)
-                    try {
-                        await onSave(settingsOf(draft))
-                    } catch (err) {
-                        setProblem(err instanceof Error ? err.message : 'It could not be saved.')
-                    } finally {
-                        setBusy(false)
-                    }
-                }}
-            >
-                <WhatsAppFields draft={draft} onChange={setDraft} problem={problem} />
-                <div className="flex justify-end gap-8">
-                    <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" variant="primary" loading={busy} disabled={!isComplete(draft)}>Save</Button>
-                </div>
-            </form>
-        </Dialog>
-    )
-}
+type FormProps = { submit: string; onCancel?: () => void; end?: ReactNode }
 
-function ReplaceToken({ item, onClose, onSave }: { item: IntegrationItem | null; onClose: () => void; onSave: (token: string) => Promise<void> }) {
+function TokenForm({ label, helper, onSave, ...form }: FormProps & { label: string; helper?: string; onSave: (token: string) => Promise<void> }) {
     const [token, setToken] = useState('')
-    const [busy, setBusy] = useState(false)
-    const [problem, setProblem] = useState<string>()
     return (
-        <Dialog open={item !== null} title="Replace token" confirmLabel="" onConfirm={() => {}} onCancel={onClose}>
-            <form
-                className="flex flex-col gap-16"
-                onSubmit={async (e) => {
-                    e.preventDefault()
-                    setBusy(true)
-                    setProblem(undefined)
-                    try {
-                        await onSave(token.trim())
-                        setToken('')
-                    } catch (err) {
-                        setProblem(err instanceof Error ? err.message : 'It could not be saved.')
-                    } finally {
-                        setBusy(false)
-                    }
-                }}
-            >
-                <TextField label="New bot token" mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem ?? 'The old token stops working for this agent as soon as this is saved.'} onChange={(e) => setToken(e.target.value)} autoFocus />
-                <div className="flex justify-end gap-8">
-                    <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" variant="primary" loading={busy} disabled={!token.trim()}>Replace token</Button>
-                </div>
-            </form>
-        </Dialog>
+        <InlineForm {...form} ready={token.trim() !== ''} onSave={() => onSave(token.trim())}>
+            {(problem) => <TextField label={label} mono type="password" autoComplete="off" value={token} invalid={!!problem} helper={problem ?? helper} onChange={(e) => setToken(e.target.value)} autoFocus />}
+        </InlineForm>
+    )
+}
+
+function WhatsAppForm({ initial, onSave, ...form }: FormProps & { initial?: Record<string, unknown>; onSave: (settings: Record<string, unknown>) => Promise<void> }) {
+    const [draft, setDraft] = useState<WhatsAppDraft>(() => draftOf(initial))
+    return (
+        <InlineForm {...form} ready={isComplete(draft)} onSave={() => onSave(settingsOf(draft))}>
+            {(problem) => <WhatsAppFields draft={draft} onChange={setDraft} problem={problem} />}
+        </InlineForm>
     )
 }

@@ -1,62 +1,36 @@
-import { Button, Dialog, Select, SwitchRow, Textarea, TextField, ToolList } from '@vizier/design'
+import { Button, Dialog, Select, SettingsFold, SwitchRow, Textarea, TextField, ToolList } from '@vizier/design'
 import { useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { IntegrationItem, Kind, KindField } from '../../api/endpoints/integrations'
 import { transport } from '../../api/transport'
 import { WEB_BROWSER_ADDON } from '../../lib/clientTools/browser'
 import { ADDON_TOOLS } from '../../lib/integrations'
+import { RemoveLink } from './InlineForm'
 
 export type SaveAddon = (kind: Kind, settings: Record<string, unknown>) => Promise<void>
 
-/** Install a new addon, or edit the settings of one already on the agent. */
+/** Install a new addon: what it is, its settings and its tools, read before it is added. */
 export function AddonDialog({
     kind,
-    mode,
-    item,
     initial,
     onClose,
     onSave,
-    onRemove,
-    onForgetSignins,
 }: {
     kind: Kind | null
-    mode: 'install' | 'manage'
-    item?: IntegrationItem
-    /** Install: settings entered before, for an addon chosen for an agent that isn't created yet. */
+    /** Settings entered before, for an addon chosen for an agent that isn't created yet. */
     initial?: Record<string, unknown>
     onClose: () => void
     onSave: SaveAddon
-    onRemove?: () => void
-    /** For the Web browser addon, in the desktop app. */
-    onForgetSignins?: () => void
 }) {
     return (
-        <Dialog
-            open={kind !== null}
-            title={mode === 'install' ? `Add ${kind?.name ?? 'addon'}` : `${kind?.name ?? 'Addon'} settings`}
-            size="lg"
-            confirmLabel=""
-            onConfirm={() => {}}
-            onCancel={onClose}
-        >
-            {kind && (
-                <AddonForm
-                    key={`${mode}-${item?.id ?? kind.id}`}
-                    kind={kind}
-                    mode={mode}
-                    item={item}
-                    initial={initial}
-                    onClose={onClose}
-                    onSave={onSave}
-                    onRemove={onRemove}
-                    onForgetSignins={onForgetSignins}
-                />
-            )}
+        <Dialog open={kind !== null} title={`Add ${kind?.name ?? 'addon'}`} size="lg" confirmLabel="" onConfirm={() => {}} onCancel={onClose}>
+            {kind && <AddonForm key={kind.id} kind={kind} mode="install" initial={initial} onClose={onClose} onSave={onSave} />}
         </Dialog>
     )
 }
 
-function AddonForm({
+/** An addon's settings: in the dialog that adds it, or under its row once it is on the agent. */
+export function AddonForm({
     kind,
     mode,
     item,
@@ -70,9 +44,11 @@ function AddonForm({
     mode: 'install' | 'manage'
     item?: IntegrationItem
     initial?: Record<string, unknown>
-    onClose: () => void
+    /** Left out under a row, which has its own way to close. */
+    onClose?: () => void
     onSave: SaveAddon
     onRemove?: () => void
+    /** For the Web browser addon, in the desktop app. */
     onForgetSignins?: () => void
 }) {
     const [values, setValues] = useState<Record<string, unknown>>(() => {
@@ -116,9 +92,9 @@ function AddonForm({
                 }
             }}
         >
-            <p className="-mt-4 type-ui-para text-muted">{kind.description}</p>
+            <p className="max-w-[60ch] type-ui-para text-muted">{kind.description}</p>
             {kind.fields.length === 0 ? (
-                !signins && <p className="rounded-lg border border-border bg-ground px-16 py-12 type-small text-muted">This addon needs nothing else. Its tools are ready the moment it is added.</p>
+                !signins && <p className="type-small text-faint">{mode === 'install' ? 'It needs nothing else. Its tools are ready the moment it is added.' : 'Nothing to set up.'}</p>
             ) : (
                 <div className="flex flex-col gap-16">
                     {kind.fields.map((f) => (
@@ -142,32 +118,23 @@ function AddonForm({
                 </div>
             )}
             {tools && (
-                <div className="flex flex-col gap-8">
-                    <span className="type-ui-medium text-soft">Its tools</span>
+                <SettingsFold label="Its tools" summary={tools.length === 1 ? '1 tool' : `${tools.length} tools`}>
                     <ToolList tools={tools} />
-                </div>
+                </SettingsFold>
             )}
-            {problem && <p className="type-small text-failed-text">{problem}</p>}
-            <div className="flex flex-wrap items-center justify-end gap-8 pt-4">
-                {mode === 'manage' && onRemove && (
-                    <Button type="button" variant="destructive" icon="trash" className="mr-auto" onClick={onRemove}>
-                        Remove
+            {problem && <p role="alert" className="type-small text-failed-text">{problem}</p>}
+            <div className="flex flex-wrap items-center gap-12">
+                {(mode === 'install' || kind.fields.length > 0) && (
+                    <Button type="submit" size={mode === 'manage' ? 'sm' : undefined} variant="primary" loading={busy} disabled={!ready} className={onClose && 'order-last ml-auto'}>
+                        {mode === 'install' ? 'Add addon' : 'Save'}
                     </Button>
                 )}
-                {kind.fields.length > 0 && (
+                {onClose && (
                     <Button type="button" variant="ghost" onClick={onClose}>
                         Cancel
                     </Button>
                 )}
-                {mode === 'manage' && kind.fields.length === 0 ? (
-                    <Button type="button" variant="primary" onClick={onClose}>
-                        Done
-                    </Button>
-                ) : (
-                    <Button type="submit" variant="primary" loading={busy} disabled={!ready}>
-                        {mode === 'install' ? 'Add addon' : 'Save'}
-                    </Button>
-                )}
+                {onRemove && <RemoveLink onClick={onRemove}>Remove {kind.name}</RemoveLink>}
             </div>
         </form>
     )

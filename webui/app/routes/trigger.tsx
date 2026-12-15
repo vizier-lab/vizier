@@ -1,4 +1,4 @@
-import { Button, CodeBlock, Dialog, EmptyState, FilterTabs, KeyValueList, Notice, PanelHeader, ProgressBar, Skeleton, Switch } from '@vizier/design'
+import { Button, CodeBlock, Dialog, KeyValueList, Notice, SettingsFold, Skeleton, Switch, TextLink } from '@vizier/design'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -13,10 +13,9 @@ import { useCarry, useReturnTo } from '../lib/returnTo'
 import { intervalText, kindOf, stopped, takeSecret } from '../lib/triggers'
 import { ModelSelect } from '../screens/agents/ModelSelect'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { DeleteAction, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
-import { Panes } from '../screens/shared/Panes'
-import { FadeRule } from '../screens/shared/SideCard'
 import { Events, RunList, RunReport, useRuns } from '../screens/triggers/Activity'
 import { SecretDialog, webhookAddress } from '../screens/triggers/SecretDialog'
 import { NoLimitWarning } from '../screens/triggers/NoLimitWarning'
@@ -33,7 +32,7 @@ export default function TriggerRoute() {
 
 const reason = (e: unknown) => (e instanceof ApiError || e instanceof Error ? e.message : undefined)
 
-/** One trigger: what its runs reported, with those runs and what it is set to do beside. */
+/** One trigger: what its last run reported, what it does, what starts it, and the rest folded. */
 function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     const navigate = useNavigate()
     const carry = useCarry()
@@ -91,13 +90,13 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     if (missing) {
         return (
             <PageFrame title={slug} back={back}>
-                <EmptyState kind="error" title="This trigger isn’t there" message="It may have been deleted. Every trigger is listed on Triggers." />
+                <PageEmpty kind="error" title="This trigger isn’t there" message="It may have been deleted. Every trigger is listed on Triggers." />
             </PageFrame>
         )
     }
     if (!trigger || !kinds) {
         return (
-            <PageFrame title={slug} back={back}>
+            <PageFrame title={slug} back={back} width="column">
                 <Skeleton lines={8} />
             </PageFrame>
         )
@@ -109,14 +108,12 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
     const locked = !!kind?.public && !publishes
     const needsModel = waiting && !!t.triage && !(t.triage.provider && t.triage.model)
     const run = Number(params.get('run')) || null
-    const tab = params.get('tab') === 'events' ? 'events' : 'report'
     // The report being read: the run asked for, else the latest.
     const latestRun = runs.items?.[0]?.id ?? null
     const open = run ?? latestRun
     const show = (next: Record<string, string>) => setParams(next, { replace: true })
     const read = (id: number) => {
         show({ run: String(id) })
-        // On a phone the runs are below the report.
         reportRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
 
@@ -128,10 +125,9 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
 
     return (
         <PageFrame
-            fill
+            width="column"
             back={back}
             title={t.title}
-            meta={[(kind?.listing.name ?? t.kind).toLowerCase(), t.slug, interval ? intervalText(interval) : null, t.last_fired_at ? `last fired ${relativeTime(t.last_fired_at)}` : 'never run'].filter(Boolean).join(' · ')}
             actions={
                 manages && (
                     <>
@@ -141,15 +137,7 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                                 {t.is_active ? 'Active' : 'Paused'}
                             </label>
                         )}
-                        <Button variant="ghost" icon="trash" onClick={() => setConfirm('delete')}>
-                            Delete
-                        </Button>
-                        {t.monitor && !waiting && (
-                            <Button icon="play" loading={busy === 'test'} onClick={() => void test()}>
-                                Test
-                            </Button>
-                        )}
-                        <Button variant={waiting ? 'secondary' : 'primary'} icon="pencil" onClick={edit}>
+                        <Button icon="pencil" onClick={edit}>
                             Edit
                         </Button>
                         {waiting && <ApproveButton trigger={t} locked={locked} needsModel={needsModel} busy={busy === 'approve'} act={act} onSecret={setSecret} />}
@@ -157,31 +145,17 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                 )
             }
         >
-            <Panes
-                paneWidth={360}
-                paneLabel="Runs and settings"
-                pane={
-                    <>
-                        {!waiting && (
-                            <>
-                                <RunList runs={runs} selected={tab === 'report' ? open : null} onSelect={read} />
-                                <FadeRule />
-                            </>
-                        )}
-                        <Settings trigger={t} kind={kind} manages={manages} publishes={publishes} onReplaceSecret={() => setConfirm('secret')} />
-                    </>
-                }
-            >
+            <div className="flex flex-col gap-12 not-empty:pb-8">
                 {waiting && (
-                    <Notice tone="retrying" icon="alert" title="This trigger does nothing until a person approves it">
-                        {'agent' in t.requester ? 'The agent set it up on its own.' : 'The agent set it up.'} It was created {relativeTime(t.created_at)}. Read what it does before you approve: its runs use the agent’s tools.
+                    <Notice tone="retrying" icon="alert" title="It does nothing until you approve it.">
+                        {'agent' in t.requester ? 'The agent set it up on its own' : 'The agent set it up'} {relativeTime(t.created_at)}. Its runs use the agent’s tools.
                         {locked && manages && ' Approving a webhook needs the public webhooks permission.'}
                     </Notice>
                 )}
                 {stopped(t) && (
                     <Notice
                         tone="failed"
-                        title={`Stopped after ${t.monitor!.failures} failed checks`}
+                        title={`Stopped after ${t.monitor!.failures} failed checks.`}
                         actions={
                             manages && (
                                 // Saving a monitor, even unchanged, starts its checks again.
@@ -191,8 +165,8 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                             )
                         }
                     >
+                        Nothing fires until it is restarted.
                         {t.monitor!.last_error && <span className="block break-words type-mono-sm">{t.monitor!.last_error}</span>}
-                        Nothing fires while it is stopped. Restarting or editing it starts the checks again.
                     </Notice>
                 )}
                 {t.needs_attention && (
@@ -200,40 +174,45 @@ function TriggerPage({ agentId, slug }: { agentId: string; slug: string }) {
                         {t.needs_attention}
                     </Notice>
                 )}
-                {outcome && <TestResult outcome={outcome} onClose={() => setOutcome(null)} />}
-
-                {waiting && (
-                    <section className="flex max-w-[72ch] flex-col gap-8">
-                        <PanelHeader title="Instruction" level={2} />
-                        <Markdown size="document">{t.instruction}</Markdown>
-                    </section>
-                )}
-                <Script trigger={t} kind={kind} editable={waiting && manages} busy={busy} onTest={() => void test()} first={waiting} />
-
-                {!waiting && (
-                    <div ref={reportRef} className="flex scroll-mt-24 flex-col gap-16">
-                        <FilterTabs
-                            aria-label="What happened"
-                            className="self-start"
-                            value={tab}
-                            onChange={(v) => show(v === 'events' ? { tab: v } : {})}
-                            options={[
-                                { value: 'report', label: 'Report' },
-                                { value: 'events', label: 'Events' },
-                            ]}
-                        />
-                        {tab === 'events' ? (
-                            <Events agentId={agentId} slug={slug} version={version} onRun={read} />
-                        ) : open !== null ? (
-                            <RunReport agentId={agentId} slug={slug} id={open} latest={open === latestRun} version={version} />
-                        ) : !runs.items ? (
-                            <Skeleton lines={6} />
-                        ) : (
-                            <EmptyState kind="empty" icon="zap" title="Hasn’t run yet" message="What the agent reports will be here." />
-                        )}
+            </div>
+            <Sections>
+                {!waiting && open !== null && (
+                    <div ref={reportRef} className="scroll-mt-24">
+                        <RunReport agentId={agentId} slug={slug} id={open} latest={open === latestRun} version={version} />
                     </div>
                 )}
-            </Panes>
+                {!waiting && <RunList runs={runs} selected={open} onSelect={read} />}
+                <Section title="What it does">
+                    <Markdown size="document">{t.instruction}</Markdown>
+                    {!waiting && runs.items?.length === 0 && <p className="type-small text-faint">It hasn’t run yet.</p>}
+                </Section>
+                <Section title="What starts it" description={interval ? `A script that checks ${intervalText(interval)}.` : t.address_path ? 'A web address others can call.' : kind ? `${kind.listing.description}.` : undefined}>
+                    <Script trigger={t} kind={kind} />
+                    {t.monitor && manages && (
+                        <div className="flex flex-wrap items-center gap-12">
+                            <Button icon="play" loading={busy === 'test'} onClick={() => void test()}>
+                                Test script
+                            </Button>
+                            <span className="type-small text-faint">Runs it once without firing. Its tool calls really happen.</span>
+                        </div>
+                    )}
+                    {outcome && <TestResult outcome={outcome} onClose={() => setOutcome(null)} />}
+                    {t.address_path && (
+                        <>
+                            <CodeBlock code={webhookAddress(t.address_path)} />
+                            {manages && publishes && (
+                                <TextLink className="self-start" onClick={() => setConfirm('secret')}>
+                                    Replace the secret
+                                </TextLink>
+                            )}
+                        </>
+                    )}
+                </Section>
+                <Section title="More">
+                    <Settings trigger={t} kind={kind} events={!waiting && <Events agentId={agentId} slug={slug} version={version} onRun={read} />} showEvents={params.get('tab') === 'events'} />
+                </Section>
+            </Sections>
+            {manages && <DeleteAction onClick={() => setConfirm('delete')}>Delete {t.title}</DeleteAction>}
 
             <ConfirmDialog
                 open={confirm === 'delete'}
@@ -295,26 +274,13 @@ function ApproveButton({ trigger, locked, needsModel, busy, act, onSecret }: { t
     )
 }
 
-/** The code a trigger runs, which one awaiting approval can be tested with. */
-function Script({ trigger, kind, editable, busy, onTest, first }: { trigger: Trigger; kind?: TriggerKind; editable: boolean; busy: string | null; onTest: () => void; first: boolean }) {
+/** The code a trigger runs. */
+function Script({ trigger, kind }: { trigger: Trigger; kind?: TriggerKind }) {
     const code = (kind?.listing.fields ?? []).filter((f) => f.type === 'code' && typeof trigger.settings[f.key] === 'string')
-    if (code.length === 0) return null
-    return (
-        <section className={`flex flex-col gap-12 ${first ? '' : 'order-last'}`}>
-            {code.map((f) => {
-                const text = String(trigger.settings[f.key])
-                return <CodeBlock key={f.key} filename={f.label} lineNumbers code={text} tokens={highlightCode(text, 'python')} />
-            })}
-            {editable && (
-                <div className="flex flex-wrap items-center gap-12">
-                    <Button icon="play" loading={busy === 'test'} onClick={onTest}>
-                        Test script
-                    </Button>
-                    <span className="type-small text-faint">Runs it once without firing. Its tool calls really happen.</span>
-                </div>
-            )}
-        </section>
-    )
+    return code.map((f) => {
+        const text = String(trigger.settings[f.key])
+        return <CodeBlock key={f.key} filename={f.label} code={text} tokens={highlightCode(text, 'python')} />
+    })
 }
 
 function TestResult({ outcome, onClose }: { outcome: CheckOutcome; onClose: () => void }) {
@@ -330,93 +296,72 @@ function TestResult({ outcome, onClose }: { outcome: CheckOutcome; onClose: () =
     )
 }
 
-function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-    return (
-        <>
-            <section className="flex flex-col gap-8">
-                <div className="flex items-center gap-8">
-                    <PanelHeader title={title} level={3} className="flex-1" />
-                    {action}
-                </div>
-                {children}
-            </section>
-            <FadeRule className="last:hidden" />
-        </>
-    )
-}
-
-function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { trigger: Trigger; kind?: TriggerKind; manages: boolean; publishes: boolean; onReplaceSecret: () => void }) {
+/** Everything else there is to know, each behind a line that already says where it stands. */
+function Settings({ trigger: t, kind, events, showEvents }: { trigger: Trigger; kind?: TriggerKind; events: ReactNode; showEvents: boolean }) {
     const me = useSession((s) => s.user?.user_id)
     const fields = kind?.listing.fields ?? []
-    // The kind's own settings that say something: code is shown elsewhere.
+    // The kind's own settings that say something: code is shown above.
     const rows = fields.flatMap((f) => {
         const v = t.settings[f.key]
-        if (f.generated || f.type === 'code' || v === undefined || v === '') return []
+        if ((f.generated && f.type !== 'secret') || f.type === 'code' || v === undefined || v === '') return []
         const text = Array.isArray(v) ? v.join(', ') : String(v)
         return text ? [{ label: f.label.replace(/\s*\(.*\)$/, ''), value: <span className="type-mono-sm" title={text}>{text}</span> }] : []
     })
-    const generatedSecret = fields.find((f) => f.generated && f.type === 'secret')
     const m = t.monitor
+    const inbox = !t.delivers_to ? 'The agent’s owner' : t.delivers_to === me ? 'You' : 'Whoever set it up'
     return (
-        <>
-            {!t.awaiting_approval && (
-                <Section title="Instruction">
-                    <Markdown>{t.instruction}</Markdown>
-                </Section>
+        <div className="-my-8 flex flex-col">
+            {events && (
+                <SettingsFold label="Events" defaultOpen={showEvents}>
+                    {events}
+                </SettingsFold>
             )}
             {m && (
-                <Section title="Health">
+                <SettingsFold label="Checks" summary={stopped(t) ? 'Stopped' : m.last_check_at ? `${m.last_error ? 'Failed' : 'Last'} ${relativeTime(m.last_check_at)}` : 'None yet'}>
                     <KeyValueList
                         items={[
-                            { label: 'Last check', value: m.last_check_at ? `${m.last_error ? 'failed · ' : ''}${relativeTime(m.last_check_at)}` : 'not yet' },
-                            { label: 'Next check', value: m.failed_at ? 'none while stopped' : m.next_check_at && t.is_active && !t.awaiting_approval ? absoluteTime(m.next_check_at) : '–' },
+                            { label: 'Last check', value: m.last_check_at ? relativeTime(m.last_check_at) : 'Not yet' },
+                            { label: 'Next check', value: m.failed_at ? 'None while stopped' : m.next_check_at && t.is_active && !t.awaiting_approval ? absoluteTime(m.next_check_at) : '–' },
                             { label: 'Failures in a row', value: m.failures },
                         ]}
                     />
                     {m.last_error && !m.failed_at && <p className="break-words type-mono-sm text-failed-text">{m.last_error}</p>}
-                </Section>
-            )}
-            {t.address_path && (
-                <Section title="Address" action={manages && publishes && <Button size="sm" variant="ghost" onClick={onReplaceSecret}>Replace secret</Button>}>
-                    <CodeBlock code={webhookAddress(t.address_path)} />
-                    {generatedSecret && <KeyValueList items={[{ label: generatedSecret.label, value: <span className="type-mono-sm">{String(t.settings[generatedSecret.key] ?? '–')}</span> }]} />}
-                </Section>
+                </SettingsFold>
             )}
             {rows.length > 0 && (
-                <Section title={`${kind?.listing.name ?? 'Kind'} settings`}>
+                <SettingsFold label={`${kind?.listing.name ?? 'Kind'} settings`}>
                     <KeyValueList items={rows} />
-                </Section>
+                </SettingsFold>
             )}
-            <Section title="Limits">
-                <KeyValueList
-                    items={[
-                        { label: 'Runs this hour', value: t.hourly_limit === null ? `${t.runs_last_hour} · no limit` : `${t.runs_last_hour} of ${t.hourly_limit}` },
-                        { label: 'Cooldown', value: t.cooldown_secs ? `${t.cooldown_secs} s` : 'none' },
-                        { label: 'While a run is going', value: t.overlap === 'drop' ? 'events are dropped' : 'events wait' },
-                    ]}
-                />
-                {t.hourly_limit !== null && <ProgressBar compact label={`${t.runs_last_hour} of ${t.hourly_limit} runs this hour`} value={(t.runs_last_hour / t.hourly_limit) * 100} />}
-                <NoLimitWarning limit={t.hourly_limit} />
-            </Section>
             {t.triage && (
-                <Section title="Triage">
-                    <p className="type-small-para text-soft">“{t.triage.criteria}”</p>
+                <SettingsFold label="Judging events" summary="On">
+                    <p className="type-ui-para text-muted">Counts as important: {t.triage.criteria}</p>
                     <KeyValueList
                         items={[
-                            { label: 'Model', value: t.triage.model ? <span className="type-mono-sm">{t.triage.provider} / {t.triage.model}</span> : 'chosen on approval' },
-                            { label: 'Calls per hour', value: `up to ${t.triage.calls_per_hour}` },
+                            { label: 'Model', value: t.triage.model ? <span className="type-mono-sm">{t.triage.provider} / {t.triage.model}</span> : 'Chosen on approval' },
+                            { label: 'Calls per hour', value: `Up to ${t.triage.calls_per_hour}` },
                         ]}
                     />
-                </Section>
+                </SettingsFold>
             )}
-            <Section title="Results go to">
+            <SettingsFold label="Limits" summary={t.hourly_limit === null ? 'No run limit' : `${t.runs_last_hour} of ${t.hourly_limit} runs this hour`}>
                 <KeyValueList
                     items={[
-                        { label: 'Inbox', value: !t.delivers_to ? 'the agent’s owner' : t.delivers_to === me ? 'you' : 'whoever set it up' },
-                        { label: 'Quiet summary', value: t.summary_hours ? `every ${t.summary_hours} h` : 'off' },
+                        { label: 'Runs this hour', value: t.hourly_limit === null ? `${t.runs_last_hour}, no limit` : `${t.runs_last_hour} of ${t.hourly_limit}` },
+                        { label: 'Cooldown', value: t.cooldown_secs ? `${t.cooldown_secs} s` : 'None' },
+                        { label: 'While a run is going', value: t.overlap === 'drop' ? 'Events are dropped' : 'Events wait' },
                     ]}
                 />
-            </Section>
-        </>
+                <NoLimitWarning limit={t.hourly_limit} />
+            </SettingsFold>
+            <SettingsFold label="Results" summary={inbox === 'You' ? 'To your inbox' : 'To an inbox'}>
+                <KeyValueList
+                    items={[
+                        { label: 'Inbox of', value: inbox },
+                        { label: 'Quiet summary', value: t.summary_hours ? (t.summary_hours === 1 ? 'Every hour' : `Every ${t.summary_hours} hours`) : 'Off' },
+                    ]}
+                />
+            </SettingsFold>
+        </div>
     )
 }

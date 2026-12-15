@@ -1,8 +1,9 @@
-import { FilePreview, FilterTabs, Modal, Table, TableRow } from '@vizier/design'
-import { useEffect, useMemo, useState } from 'react'
+import { Button, FilePreview, FilePreviewNote, FilterTabs, Modal, Table, TableRow } from '@vizier/design'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
 import { Markdown } from './Markdown'
+import { Audio, Video } from './Players'
 
 /** How much of a text file the preview reads. */
 export const PREVIEW_BYTES = 256 * 1024
@@ -15,7 +16,9 @@ export type PreviewFile = {
     size: number
     /** Path of the bytes under the API, fetched through the transport. */
     url: string
-    /** "4 KB · sent by Archivist": shown under the name. */
+    /** Its bytes are known to be missing: the preview says so without asking for them. */
+    gone?: boolean
+    /** "4 KB · sent by Archivist": shown beside the name. */
     meta?: string
 }
 
@@ -54,18 +57,26 @@ async function readText(file: PreviewFile): Promise<Loaded> {
     return { text: await res.text(), partial: res.status === 206 && file.size > PREVIEW_BYTES, status: res.status }
 }
 
+const SOUND = /\.(mp3|wav|ogg|oga|m4a|opus|flac)$/i
+const FILM = /\.(mp4|mov|mkv|m4v|webm)$/i
+
 const kind = (f: PreviewFile) =>
-    f.mimeType.startsWith('image/') ? 'image' : f.mimeType === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf') ? 'pdf' : f.mimeType === 'text/csv' || f.name.endsWith('.csv') ? 'csv' : f.name.endsWith('.md') ? 'markdown' : f.mimeType.startsWith('text/') || f.mimeType === 'application/json' ? 'text' : 'none'
+    f.mimeType.startsWith('audio/') || SOUND.test(f.name) ? 'audio' : f.mimeType.startsWith('video/') || FILM.test(f.name) ? 'video' : f.mimeType.startsWith('image/') ? 'image' : f.mimeType === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf') ? 'pdf' : f.mimeType === 'text/csv' || f.name.endsWith('.csv') ? 'csv' : f.name.endsWith('.md') ? 'markdown' : f.mimeType.startsWith('text/') || f.mimeType === 'application/json' ? 'text' : 'none'
 
 type Props = {
     files: PreviewFile[]
     index: number
     onIndex: (i: number) => void
     onClose: () => void
+    /** How many there are when `files` holds only those loaded so far. */
+    total?: number
+    /** The panel behind "i": where a file is from and where it is used. */
+    details?: (index: number) => ReactNode
+    defaultDetailsOpen?: boolean
 }
 
-/** One preview for every file the WebUI keeps: CSV as a sortable table, text, markdown, images, PDFs. */
-export function FilePreviewModal({ files, index, onIndex, onClose }: Props) {
+/** One preview for every file the WebUI keeps: CSV as a sortable table, text, markdown, images, PDFs, sound and video. */
+export function FilePreviewModal({ files, index, onIndex, onClose, total, details, defaultDetailsOpen }: Props) {
     const file = files[index]
     const type = kind(file)
     const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -81,6 +92,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose }: Props) {
         setSort(null)
         let revoke: string | null = null
         let alive = true
+        if (file.gone) return setFailed(true)
         if (type === 'image' || type === 'pdf') {
             transport.fetchFile(url(file))
                 .then((r) => {
@@ -94,7 +106,7 @@ export function FilePreviewModal({ files, index, onIndex, onClose }: Props) {
                     setBlobUrl(revoke)
                 })
                 .catch(() => alive && setFailed(true))
-        } else if (type !== 'none') {
+        } else if (type !== 'none' && type !== 'audio' && type !== 'video') {
             readText(file).then((l) => alive && setLoaded(l)).catch(() => alive && setLoaded({ text: '', partial: false, status: 0 }))
         }
         return () => {
@@ -105,13 +117,14 @@ export function FilePreviewModal({ files, index, onIndex, onClose }: Props) {
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
+            // The arrows move inside a field, a player or an open menu before they change the file.
+            if ((e.target as Element).closest?.('input, textarea, audio, video, [role="menu"], [role="slider"]')) return
             if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1)
             if (e.key === 'ArrowRight' && index < files.length - 1) onIndex(index + 1)
-            if (e.key === 'Escape') onClose()
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-    }, [index, files.length, onIndex, onClose])
+    }, [index, files.length, onIndex])
 
     const rows = useMemo(() => (type === 'csv' && loaded ? parseCsv(loaded.text) : []), [type, loaded])
     const header = rows[0] ?? []
@@ -127,51 +140,56 @@ export function FilePreviewModal({ files, index, onIndex, onClose }: Props) {
 
     const download = () => downloadFile(url(file), file.name)
 
-    const note = loaded?.partial ? `showing the first ${Math.round(PREVIEW_BYTES / 1024)} KB` : null
+    const note = loaded?.partial ? `first ${Math.round(PREVIEW_BYTES / 1024)} KB` : null
+    const gone = failed || (loaded !== null && (loaded.status === 0 || loaded.status >= 400))
+    const reads = !gone && loaded !== null
 
     return (
-        <Modal open label={`Preview of ${file.name}`} onClose={onClose}>
+        <Modal open fill label={`Preview of ${file.name}`} onClose={onClose}>
         <FilePreview
-            className="h-[min(720px,88vh)] w-[min(960px,92vw)]"
-            look="dialog"
+            stage={reads ? 'document' : 'fit'}
             name={file.name}
-            meta={file.meta}
+            meta={[file.meta, note].filter(Boolean).join(' · ')}
             viewBar={
-                type === 'csv' ? (
-                    <div className="flex items-center gap-12">
-                        <FilterTabs
-                            aria-label="View"
-                            value={view}
-                            onChange={setView}
-                            options={[{ value: 'table', label: 'Table' }, { value: 'raw', label: 'Raw' }]}
-                        />
-                        {note && <span className="type-mono-xs text-faint">{note}</span>}
-                    </div>
-                ) : note ? (
-                    <span className="type-mono-xs text-faint">{note}</span>
+                type === 'csv' && reads ? (
+                    <FilterTabs
+                        aria-label="View"
+                        value={view}
+                        onChange={setView}
+                        options={[{ value: 'table', label: 'Table' }, { value: 'raw', label: 'Text' }]}
+                    />
                 ) : undefined
             }
+            details={details?.(index)}
+            defaultDetailsOpen={defaultDetailsOpen}
+            total={total}
             files={files.map((f, i) => ({ name: f.name, current: i === index, onSelect: () => onIndex(i) }))}
             onPrevious={index > 0 ? () => onIndex(index - 1) : undefined}
             onNext={index < files.length - 1 ? () => onIndex(index + 1) : undefined}
-            onDownload={() => void download()}
-            onOpenInTab={() => void transport.openFile(url(file), file.name)}
+            onDownload={gone ? undefined : () => void download()}
+            onOpenInTab={gone ? undefined : () => void transport.openFile(url(file), file.name)}
             onClose={onClose}
         >
-            {failed ? (
-                <p className="type-small text-failed-text" role="alert">This file couldn’t be loaded. It may have been removed.</p>
+            {gone ? (
+                <FilePreviewNote icon="alert" title="This file couldn’t be loaded" message="It may have been removed." />
+            ) : type === 'audio' ? (
+                <div className="w-full max-w-480"><Audio key={file.key} src={transport.assetUrl(url(file))} /></div>
+            ) : type === 'video' ? (
+                <div className="w-full max-w-3xl"><Video key={file.key} a={{ filename: file.name }} src={transport.assetUrl(url(file))} /></div>
             ) : type === 'image' ? (
-                blobUrl && <img src={blobUrl} alt={file.name} className="max-h-[calc(min(720px,88vh)-130px)] max-w-full object-contain" />
+                blobUrl && <img src={blobUrl} alt={file.name} className="max-h-full max-w-full object-contain" />
             ) : type === 'pdf' ? (
                 blobUrl ? (
-                    <iframe src={blobUrl} title={file.name} className="h-[calc(min(720px,88vh)-130px)] w-[min(880px,84vw)] rounded-sm border border-border bg-surface" />
+                    <iframe src={blobUrl} title={file.name} className="size-full rounded-sm border border-border bg-surface" />
                 ) : (
                     <p className="type-small text-muted">Loading…</p>
                 )
-            ) : loaded && loaded.status >= 400 ? (
-                <p className="type-small text-failed-text" role="alert">This file couldn’t be loaded. It may have been removed.</p>
             ) : type === 'none' ? (
-                <p className="type-small text-muted">No preview for this type. Download it to open it.</p>
+                <FilePreviewNote
+                    title="No preview for this type"
+                    message="Download it to open it in another app."
+                    action={<Button variant="primary" icon="download" onClick={() => void download()}>Download</Button>}
+                />
             ) : !loaded ? (
                 <p className="type-small text-muted">Loading…</p>
             ) : type === 'csv' && view === 'table' ? (

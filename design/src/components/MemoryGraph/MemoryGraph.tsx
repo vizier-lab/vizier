@@ -25,6 +25,8 @@ export type GraphNode = {
   weight: number;
   /** Two hops away: drawn faded. */
   faded?: boolean;
+  /** One of many: its name shows only when it is pointed at or selected. */
+  quiet?: boolean;
   /** A starting position, 0–1 across and down; the simulation takes it from there. */
   x?: number;
   y?: number;
@@ -436,7 +438,7 @@ export function MemoryGraph({ nodes, edges, selectedId, onSelect, onOpen, captio
                 <circle cx={n.x} cy={n.y} r={r + 6} strokeWidth={2 / view.k} className="fill-transparent stroke-transparent" />
                 {selected && <circle cx={n.x} cy={n.y} r={r + 5} strokeWidth={1.5 / view.k} className="fill-none stroke-ink" />}
                 <circle cx={n.x} cy={n.y} r={r} className={n.faded && !lit ? "fill-muted" : "fill-ink"} />
-                {(labelsReadable || selected || n.id === hover) && (
+                {((labelsReadable && (!n.quiet || settings.labels === "all")) || selected || n.id === hover) && (
                   // Zoomed out too far to read, only the hovered or selected star keeps its label, held at the smallest readable size.
                   <text
                     x={n.x + r + 8}

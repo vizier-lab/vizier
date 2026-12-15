@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NO_PLATFORMS_MESSAGE, builtPlatforms, noChannelsMessage } from './integrations-channels'
+import { NO_PLATFORMS_MESSAGE, builtPlatforms, channelRows } from './integrations-channels'
 
 describe('channel platforms by build', () => {
     it('offers every platform when the build has them all, or did not say', () => {
@@ -12,20 +12,24 @@ describe('channel platforms by build', () => {
     })
 })
 
-describe('the empty channels page', () => {
-    it('names every platform in a full build', () => {
-        expect(noChannelsMessage(builtPlatforms(null))).toBe('Connect a Discord or Telegram bot, or a WhatsApp number, to chat with this agent there.')
+const connection = (kind: string) => ({ id: `${kind}-1`, kind, family: 'channel' as const, name: kind, enabled: true, settings: {}, status: { state: 'running' as const }, can_edit: true })
+
+describe('the channel rows', () => {
+    it('shows every platform the build has, in one order, connected or not', () => {
+        const rows = channelRows(builtPlatforms(null), [connection('telegram')])
+        expect(rows.map((r) => [r.kind, !!r.item])).toEqual([
+            ['discord', false],
+            ['telegram', true],
+            ['whatsapp', false],
+        ])
     })
 
-    it('names only the platforms the build has', () => {
-        expect(noChannelsMessage(builtPlatforms(['channel/telegram']))).toBe('Connect a Telegram bot to chat with this agent there.')
-        expect(noChannelsMessage(builtPlatforms(['channel/whatsapp']))).toBe('Connect a WhatsApp number to chat with this agent there.')
-        expect(noChannelsMessage(builtPlatforms(['channel/discord', 'channel/whatsapp']))).toBe(
-            'Connect a Discord bot, or a WhatsApp number, to chat with this agent there.'
-        )
+    it('keeps a connection to a platform this build lacks', () => {
+        expect(channelRows(builtPlatforms(['channel/telegram']), [connection('discord')]).map((r) => r.kind)).toEqual(['discord', 'telegram'])
     })
 
     it('says why there is nothing to add in a build without any', () => {
+        expect(channelRows(builtPlatforms([]), [])).toEqual([])
         expect(NO_PLATFORMS_MESSAGE).toBe('This server was built without Discord, Telegram and WhatsApp. The agent still talks in the WebUI.')
     })
 })

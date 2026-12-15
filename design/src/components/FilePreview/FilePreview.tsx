@@ -1,31 +1,167 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import { useId, useState, type HTMLAttributes, type ReactNode } from "react";
 import { Icon } from "../../icons/Icon";
+import type { IconName } from "../../icons/map";
 import { cx } from "../../lib/cx";
-import { Button } from "../Button/Button";
-import { FileTypeTag } from "../FileTypeTag/FileTypeTag";
 import { IconButton } from "../IconButton/IconButton";
 
 export type FilePreviewProps = {
   name: string;
-  /** "4 KB · 12 rows · sent by Archivist at 14:02 in vector-db-review". */
+  /** Dialog: a short note beside the name ("First 256 KB"). Inline: "4 KB · from Archivist · 14:02". */
   meta?: ReactNode;
-  /** Table/Raw switch and its note, above the body. */
+  /** The Table/Text switch. In the header on the dialog, above the body inline. */
   viewBar?: ReactNode;
   /** The file itself: a Table, text, an image. */
   children: ReactNode;
-  /** The reply's other files; the inline look counts them and steps with Previous/Next, the dialog steps with the arrow keys. */
+  /**
+   * Dialog: `fit` gives the file the whole stage on a quiet ground and never scrolls it (a picture,
+   * a PDF, a player, a note that there is no preview); `document` sets it on the page at a readable
+   * width and scrolls.
+   */
+  stage?: "fit" | "document";
+  /** Dialog: where the file is from, where it is used, what can be done with it. Closed until asked for. */
+  details?: ReactNode;
+  /** Dialog: controlled, whether the details show. Left out, they open and close by themselves. */
+  detailsOpen?: boolean;
+  defaultDetailsOpen?: boolean;
+  onDetailsOpenChange?: (open: boolean) => void;
+  /** The files it is one of: "3 of 14". */
   files?: { name: string; current?: boolean; onSelect: () => void }[];
+  /** How many there are when `files` holds only those loaded so far. */
+  total?: number;
   onPrevious?: () => void;
   onNext?: () => void;
-  onDownload: () => void;
+  /** Left out for a file that can't be reached. */
+  onDownload?: () => void;
   onOpenInTab?: () => void;
   onClose: () => void;
-  /** Dialog: over the chat (wrap it in Dialog's modal). Inline: in the conversation, compact. */
+  /** Dialog: over the page (wrap it in `Modal` with `fill`). Inline: in the conversation, compact. */
   look?: "dialog" | "inline";
 } & HTMLAttributes<HTMLDivElement>;
 
-/** A file at full size, with download, open in a new tab, and the reply's other files (X37). */
-export function FilePreview({
+/** A file at full size (X37): the same one wherever a file is pressed. */
+export function FilePreview({ look = "dialog", ...props }: FilePreviewProps) {
+  return look === "inline" ? <InlinePreview {...props} /> : <FullPreview {...props} />;
+}
+
+/** What the stage says in place of a file it can't show: no preview for its type, or it is gone. */
+export function FilePreviewNote({ icon = "file", title, message, action }: { icon?: IconName; title: ReactNode; message?: ReactNode; action?: ReactNode }) {
+  return (
+    <div role={icon === "alert" ? "alert" : undefined} className="flex max-w-360 flex-col items-center gap-8 text-center">
+      <Icon name={icon} size={28} tone={icon === "alert" ? "failed" : "faint"} />
+      <p className="pt-4 type-body-strong text-fg">{title}</p>
+      {message && <p className="type-ui-para text-muted">{message}</p>}
+      {action && <div className="pt-8">{action}</div>}
+    </div>
+  );
+}
+
+type LookProps = Omit<FilePreviewProps, "look">;
+
+const at = (files: LookProps["files"]) => (files ? files.findIndex((f) => f.current) + 1 : 0);
+
+function FullPreview({
+  name,
+  meta,
+  viewBar,
+  children,
+  stage = "document",
+  details,
+  detailsOpen,
+  defaultDetailsOpen = false,
+  onDetailsOpenChange,
+  files,
+  total,
+  onPrevious,
+  onNext,
+  onDownload,
+  onOpenInTab,
+  onClose,
+  className,
+  ...rest
+}: LookProps) {
+  const panel = useId();
+  const [own, setOwn] = useState(defaultDetailsOpen);
+  const shown = details != null && (detailsOpen ?? own);
+  const toggle = () => {
+    if (detailsOpen === undefined) setOwn(!shown);
+    onDetailsOpenChange?.(!shown);
+  };
+  const many = files !== undefined && files.length > 1;
+  const note = [many && `${at(files).toLocaleString("en-US")} of ${Math.max(files.length, total ?? 0).toLocaleString("en-US")}`, meta].filter(Boolean);
+  // On a wrapper: an IconButton brings its own position and display, which these would fight.
+  const step = "absolute z-10 flex rounded-pill border border-border-strong bg-panel bottom-16 @min-[620px]:top-1/2 @min-[620px]:bottom-auto @min-[620px]:-translate-y-1/2";
+  return (
+    <div className={cx("@container flex size-full min-w-0 flex-col overflow-hidden bg-panel", className)} {...rest}>
+      <header className="flex min-h-60 shrink-0 items-center gap-4 border-b border-border pr-12 pl-20">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 pr-8 @min-[620px]:flex-row @min-[620px]:items-baseline @min-[620px]:gap-10">
+          <h2 className="min-w-0 truncate type-body-strong text-fg" title={name}>
+            {name}
+          </h2>
+          {note.length > 0 && (
+            <p className="flex min-w-0 gap-10 type-small whitespace-nowrap tabular-nums text-faint" aria-live="polite">
+              {note.map((n, i) => (
+                <span key={i} className={i === 0 ? "shrink-0" : "truncate"}>{n}</span>
+              ))}
+            </p>
+          )}
+        </div>
+        {viewBar && <div className="flex shrink-0 items-center pr-4">{viewBar}</div>}
+        {details != null && (
+          <IconButton variant="ghost" icon="info" aria-label="Details" title="Details" selected={shown} aria-expanded={shown} aria-controls={shown ? panel : undefined} onClick={toggle} />
+        )}
+        {onOpenInTab && (
+          <span className="hidden @min-[620px]:flex">
+            <IconButton variant="ghost" icon="arrow-up-right" aria-label="Open in new tab" title="Open in new tab" onClick={onOpenInTab} />
+          </span>
+        )}
+        {onDownload && <IconButton variant="ghost" icon="download" aria-label="Download" title="Download" onClick={onDownload} />}
+        <IconButton variant="ghost" icon="close" aria-label="Close preview" title="Close" onClick={onClose} />
+      </header>
+      <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-w-0 flex-1">
+          <div
+            role="region"
+            aria-label={name}
+            // Scrolls by keyboard, and takes the focus when a step button goes away at the last file.
+            tabIndex={0}
+            className={cx(
+              "flex min-w-0 flex-1 flex-col outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-live",
+              stage === "fit" ? "overflow-hidden bg-surface" : "overflow-auto",
+              many && "pb-48 @min-[620px]:px-48 @min-[620px]:pb-0",
+            )}
+          >
+            {stage === "fit" ? (
+              <div className="flex min-h-0 flex-1 items-center justify-center p-16 @min-[620px]:p-24">{children}</div>
+            ) : (
+              <div className="mx-auto w-full max-w-860 px-16 py-24 @min-[620px]:px-24 @min-[620px]:py-32">{children}</div>
+            )}
+          </div>
+          {onPrevious && (
+            <span className={cx(step, "left-16")}>
+              <IconButton variant="ghost" icon="chevron-left" aria-label="Previous file" title="Previous file" onClick={onPrevious} className="rounded-pill!" />
+            </span>
+          )}
+          {onNext && (
+            <span className={cx(step, "right-16")}>
+              <IconButton variant="ghost" icon="chevron-right" aria-label="Next file" title="Next file" onClick={onNext} className="rounded-pill!" />
+            </span>
+          )}
+        </div>
+        {shown && (
+          <aside
+            id={panel}
+            aria-label="Details"
+            className="absolute inset-0 z-10 flex flex-col gap-24 overflow-y-auto bg-panel p-20 @min-[620px]:static @min-[620px]:w-300 @min-[620px]:shrink-0 @min-[620px]:border-l @min-[620px]:border-border"
+          >
+            {details}
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InlinePreview({
   name,
   meta,
   viewBar,
@@ -36,42 +172,35 @@ export function FilePreview({
   onDownload,
   onOpenInTab,
   onClose,
-  look = "dialog",
+  total: _total,
+  stage: _stage,
+  details: _details,
+  detailsOpen: _detailsOpen,
+  defaultDetailsOpen: _defaultDetailsOpen,
+  onDetailsOpenChange: _onDetailsOpenChange,
   className,
   ...rest
-}: FilePreviewProps) {
-  const inline = look === "inline";
+}: LookProps) {
   return (
-    <div
-      className={cx("flex flex-col overflow-hidden rounded-xl border border-border-strong bg-surface", !inline && "shadow-dialog", className)}
-      {...rest}
-    >
+    <div className={cx("flex flex-col overflow-hidden rounded-xl border border-border-strong bg-surface", className)} {...rest}>
       <header className="flex items-center gap-12 border-b border-border px-16 py-12">
-        {!inline && <FileTypeTag file={name} />}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <h2 className="truncate type-code-medium text-fg">{name}</h2>
           {meta && <p className="truncate type-mono-xs text-faint">{meta}</p>}
         </div>
-        {inline ? (
-          <>
-            <button type="button" onClick={onDownload} className="rounded-xs type-ui-medium text-fg hover:underline">
-              Download
-            </button>
-            {onOpenInTab && <IconButton variant="ghost" size="sm" icon="arrow-up-right" aria-label="Open in new tab" onClick={onOpenInTab} />}
-          </>
-        ) : (
-          <>
-            <Button onClick={onDownload}>Download</Button>
-            {onOpenInTab && <Button onClick={onOpenInTab}>Open in new tab</Button>}
-          </>
+        {onDownload && (
+          <button type="button" onClick={onDownload} className="rounded-xs type-ui-medium text-fg hover:underline">
+            Download
+          </button>
         )}
-        <IconButton variant="ghost" size={inline ? "sm" : "md"} icon="close" aria-label="Close preview" onClick={onClose} />
+        {onOpenInTab && <IconButton variant="ghost" size="sm" icon="arrow-up-right" aria-label="Open in new tab" onClick={onOpenInTab} />}
+        <IconButton variant="ghost" size="sm" icon="close" aria-label="Close preview" onClick={onClose} />
       </header>
       {viewBar && <div className="flex items-center gap-12 border-b border-border px-16 py-8">{viewBar}</div>}
       <div className="flex min-h-0 flex-1 overflow-auto px-16 py-12">
         <div className="m-auto max-w-full">{children}</div>
       </div>
-      {inline && (onPrevious || onNext || files) && (
+      {(onPrevious || onNext || files) && (
         <footer className="border-t border-border px-16 py-10">
           <div className="flex items-center gap-12">
             <button type="button" onClick={onPrevious} disabled={!onPrevious} className="inline-flex items-center gap-4 rounded-xs type-ui text-fg disabled:opacity-40">
@@ -80,7 +209,7 @@ export function FilePreview({
             <div className="flex min-w-0 flex-1 items-center justify-center">
               {files && (
                 <span className="type-mono-xs text-faint">
-                  {files.findIndex((f) => f.current) + 1} of {files.length} files in this reply
+                  {at(files)} of {files.length} files in this reply
                 </span>
               )}
             </div>

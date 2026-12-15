@@ -11,6 +11,10 @@ export type SaveBarProps = {
   /** Why the last save was refused. */
   error?: string;
   saveLabel?: string;
+  /** "Cancel" on a form that creates something. */
+  discardLabel?: string;
+  /** Something the form needs is still missing. */
+  disabled?: boolean;
   className?: string;
 };
 
@@ -18,7 +22,7 @@ export type SaveBarProps = {
  * The foot of a settings page while something is unsaved: what saving will do, Discard and Save.
  * The page shows it only when there is a change, so its arrival is the "unsaved" signal.
  */
-export function SaveBar({ message, onSave, onDiscard, saving, error, saveLabel = "Save", className }: SaveBarProps) {
+export function SaveBar({ message, onSave, onDiscard, saving, error, saveLabel = "Save", discardLabel = "Discard", disabled, className }: SaveBarProps) {
   return (
     <ActionBar
       role="region"
@@ -37,9 +41,9 @@ export function SaveBar({ message, onSave, onDiscard, saving, error, saveLabel =
       end={
         <>
           <Button variant="ghost" onClick={onDiscard} disabled={saving}>
-            Discard
+            {discardLabel}
           </Button>
-          <Button variant="primary" onClick={onSave} loading={saving}>
+          <Button variant="primary" onClick={onSave} loading={saving} disabled={disabled}>
             {saveLabel}
           </Button>
         </>
