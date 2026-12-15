@@ -96,12 +96,15 @@ impl VizierTool for ListOptions {
                 Ok(json!({ "provider": provider, "models": models }))
             }
             What::Integrations => {
+                let off = crate::integrations::effective::kinds_off(&self.deps.storage)
+                    .await
+                    .map_err(|e| VizierError(format!("cannot read which kinds are on: {e}")))?;
                 let kinds: Vec<Value> = self
                     .deps
                     .integration_kinds
                     .all()
                     .iter()
-                    .filter(|kind| kind.agents_may_install())
+                    .filter(|kind| kind.agents_may_install() && !off.contains(kind.id()))
                     .map(|kind| {
                         let listing = kind.listing();
                         json!({

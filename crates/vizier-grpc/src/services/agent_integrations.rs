@@ -133,6 +133,34 @@ impl AgentIntegrations for AgentIntegrationsRpcs {
         .await
     }
 
+    async fn list_agent_global_servers(
+        &self,
+        request: Request<proto::ListAgentGlobalServersRequest>,
+    ) -> Result<Response<proto::ListAgentGlobalServersResponse>, Status> {
+        let (user, message) = self.0.caller(request, "list_agent_global_servers").await?;
+        serve(service::list_global_servers(
+            &self.0.svc,
+            &user,
+            &message.agent_id,
+        ))
+        .await
+    }
+
+    async fn set_agent_global_server(
+        &self,
+        request: Request<proto::SetAgentGlobalServerRequest>,
+    ) -> Result<Response<proto::SetAgentGlobalServerResponse>, Status> {
+        let (user, message) = self.0.caller(request, "set_agent_global_server").await?;
+        serve(service::set_global_server(
+            &self.0.svc,
+            &user,
+            &message.agent_id,
+            &message.server_id,
+            message.connected,
+        ))
+        .await
+    }
+
     async fn remove_agent_integration(
         &self,
         request: Request<proto::RemoveAgentIntegrationRequest>,

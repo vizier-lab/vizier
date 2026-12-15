@@ -106,6 +106,18 @@ message AgentCounts {
   uint64 total = 3;
 }
 
+// A global server as an agent and its people see it. It has no field for an address, a command
+// or a setting, on purpose: only those who set up global servers may see them.
+message AgentGlobalServer {
+  bool connected = 1;
+  string description = 2;
+  string id = 3;
+  string name = 4;
+  // The agent has a server of its own by this name, so connecting is refused.
+  bool name_taken = 5;
+  IntegrationStatus status = 6;
+}
+
 // The model an agent runs on, with its effective limits and where they came from.
 message AgentModelInfo {
   ContextSource.Enum context_source = 1;
@@ -757,6 +769,8 @@ message EventAction {
     unlinked = 6;
     grant_on = 7;
     grant_off = 8;
+    connected = 9;
+    disconnected = 10;
   }
 }
 
@@ -922,6 +936,38 @@ message IndexerKind {
   }
 }
 
+message InstallAction {
+  enum Enum {
+    INSTALL_ACTION_UNSPECIFIED = 0;
+    turned_on = 1;
+    turned_off = 2;
+    created = 3;
+    edited = 4;
+    deleted = 5;
+  }
+}
+
+message InstallEventItem {
+  InstallAction.Enum action = 1;
+  string actor_name = 2;
+  string at = 3;
+  // Names of the settings changed, never their values.
+  repeated string fields = 4;
+  int64 seq = 5;
+  InstallSubject.Enum subject = 6;
+  // Its name at the time.
+  string subject_name = 7;
+}
+
+// What an install-wide change was made to.
+message InstallSubject {
+  enum Enum {
+    INSTALL_SUBJECT_UNSPECIFIED = 0;
+    kind = 1;
+    server = 2;
+  }
+}
+
 message IntegrationFamily {
   enum Enum {
     INTEGRATION_FAMILY_UNSPECIFIED = 0;
@@ -951,7 +997,7 @@ message IntegrationItem {
 
 // One agent's view of one integration.
 message IntegrationStatus {
-  // Which variant this is: `disabled`, `incomplete`, `connecting`, `pairing`, `running`, `reconnecting`, `failed`, `unreachable`, `unknown`.
+  // Which variant this is: `disabled`, `turned_off`, `incomplete`, `connecting`, `pairing`, `running`, `reconnecting`, `failed`, `unreachable`, `unknown`.
   string state = 1;
   repeated string missing = 2;
   optional string code = 3;
@@ -1915,6 +1961,15 @@ message UsedBy {
   uint64 image_gen = 3;
   uint64 stt = 4;
   uint64 tts = 5;
+}
+
+// An agent that uses something. Whoever sets up integrations for everyone sees all of them by
+// name, also those they cannot open.
+message UsingAgent {
+  string agent_id = 1;
+  // Whether the person asking can open this agent.
+  bool can_open = 2;
+  string name = 3;
 }
 
 message VizierAttachment {

@@ -341,9 +341,9 @@ pub async fn facts(deps: &VizierDependencies, agent_id: &str) -> AgentFacts {
         }
         facts.tools = Some(tools);
     }
-    match deps.storage.list_agent_integrations(agent_id).await {
-        Ok(integrations) => {
-            for integration in integrations.into_iter().filter(|i| i.enabled) {
+    match crate::integrations::effective::in_use(&deps.storage, agent_id).await {
+        Ok(in_use) => {
+            for integration in in_use.integrations {
                 match integration.family {
                     IntegrationFamily::Mcp => facts.servers.insert(integration.name),
                     IntegrationFamily::Addon => facts.addons.insert(integration.kind),

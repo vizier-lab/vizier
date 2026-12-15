@@ -46,7 +46,7 @@ impl VizierAgent {
     ) -> Result<VizierResponse> {
         // The one snapshot this answer uses, system prompt and tool list alike (G2). A side chat
         // beside an app conversation inherits the app section, but it is tool-less.
-        let snapshot = self.tools.load_full();
+        let snapshot = self.current_tools().await;
         let app = crate::apps::turn_context(&self.deps, &session).await;
         let mut messages = self
             .prepare_system_prompts(&snapshot.categories, &session, app.as_deref())

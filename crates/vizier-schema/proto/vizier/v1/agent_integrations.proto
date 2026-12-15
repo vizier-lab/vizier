@@ -10,9 +10,11 @@ import "vizier/v1/types.proto";
 service AgentIntegrations {
   rpc CreateAgentIntegration(CreateAgentIntegrationRequest) returns (CreateAgentIntegrationResponse);
   rpc GetAgentIntegrationGrants(GetAgentIntegrationGrantsRequest) returns (GetAgentIntegrationGrantsResponse);
+  rpc ListAgentGlobalServers(ListAgentGlobalServersRequest) returns (ListAgentGlobalServersResponse);
   rpc ListAgentIntegrationEvents(ListAgentIntegrationEventsRequest) returns (ListAgentIntegrationEventsResponse);
   rpc ListAgentIntegrations(ListAgentIntegrationsRequest) returns (ListAgentIntegrationsResponse);
   rpc RemoveAgentIntegration(RemoveAgentIntegrationRequest) returns (RemoveAgentIntegrationResponse);
+  rpc SetAgentGlobalServer(SetAgentGlobalServerRequest) returns (SetAgentGlobalServerResponse);
   rpc SetAgentIntegrationAttachment(SetAgentIntegrationAttachmentRequest) returns (SetAgentIntegrationAttachmentResponse);
   rpc SetAgentIntegrationGrants(SetAgentIntegrationGrantsRequest) returns (SetAgentIntegrationGrantsResponse);
 }
@@ -62,6 +64,23 @@ message GetAgentIntegrationGrantsResponseData {
   // May switch these on or off.
   bool can_manage = 1;
   GrantStates grants = 2;
+}
+
+message ListAgentGlobalServersRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message ListAgentGlobalServersResponse {
+  ListAgentGlobalServersResponseData data = 1;
+}
+
+message ListAgentGlobalServersResponseData {
+  // May connect and disconnect this agent.
+  bool can_manage = 1;
+  repeated AgentGlobalServer items = 2;
+  // Whether this install lets agents have MCP servers of their own.
+  bool own_servers_on = 3;
 }
 
 message ListAgentIntegrationEventsRequest {
@@ -128,6 +147,32 @@ message RemoveAgentIntegrationResponseData {
   repeated string affected_agents = 1;
   // `deleted`, or `unlinked` for a legacy integration still linked to other agents.
   string outcome = 2;
+}
+
+message SetAgentGlobalServerRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Global server id
+  string server_id = 2;
+  bool connected = 3;
+}
+
+message SetAgentGlobalServerResponse {
+  // A global server as an agent and its people see it. It has no field for an address, a command
+  // or a setting, on purpose: only those who set up global servers may see them.
+  SetAgentGlobalServerResponseData data = 1;
+}
+
+// A global server as an agent and its people see it. It has no field for an address, a command
+// or a setting, on purpose: only those who set up global servers may see them.
+message SetAgentGlobalServerResponseData {
+  bool connected = 1;
+  string description = 2;
+  string id = 3;
+  string name = 4;
+  // The agent has a server of its own by this name, so connecting is refused.
+  bool name_taken = 5;
+  IntegrationStatus status = 6;
 }
 
 message SetAgentIntegrationAttachmentRequest {

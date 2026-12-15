@@ -212,6 +212,7 @@ pub(crate) fn integration(
         agents: vec![],
         created_at: crate::time::now(),
         updated_at: crate::time::now(),
+        global: false,
     }
 }
 
@@ -506,10 +507,11 @@ fn helpers_round_trip(cipher: &SecretCipher, paths: &dyn IntegrationSecretPaths)
     let i = json!({"token": "t"});
     let _ = decrypt_integration_settings(
         cipher,
+        "integration",
         paths,
         "i",
         "discord",
-        &protect_integration_settings(cipher, paths, "i", "discord", &i, ProtectMode::Write)
+        &protect_integration_settings(cipher, "integration", paths, "i", "discord", &i, ProtectMode::Write)
             .unwrap()
             .0,
     );

@@ -24,6 +24,7 @@ pub mod rail;
 pub mod embedding;
 pub mod files;
 pub mod hooks;
+pub mod install_integrations;
 pub mod integrations;
 pub mod notifications;
 pub mod overview;
@@ -313,6 +314,7 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             agents().layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         .nest("/integrations", integrations::integrations(state.clone()))
+        .nest("/install-integrations", install_integrations::install_integrations(state.clone()))
         .nest(
             "/notifications",
             notifications::notifications()

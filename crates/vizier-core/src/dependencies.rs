@@ -2543,3 +2543,35 @@ mod memory_migration_tests {
         assert!(marker.is_none());
     }
 }
+
+#[cfg(test)]
+mod role_upgrade_tests {
+    use crate::{
+        config::VizierConfig,
+        storage::user::{AVAILABLE_PERMISSIONS, UserStorage},
+    };
+
+    use super::VizierDependencies;
+
+    /// An upgrade brings a new permission to the administrators and to nobody else.
+    #[tokio::test]
+    async fn install_integrations_permission_reaches_only_the_system_role() {
+        const NEW: &str = crate::access::perm::SETTINGS_INTEGRATIONS;
+        let dir = tempfile::tempdir().unwrap();
+        let config = VizierConfig { workspace: dir.path().to_string_lossy().to_string(), ..Default::default() };
+        let deps = VizierDependencies::new(config).await.unwrap();
+        let storage = &deps.storage;
+        let before: Vec<String> =
+            AVAILABLE_PERMISSIONS.iter().filter(|p| **p != NEW).map(|p| p.to_string()).collect();
+        let system = storage.get_system_role().await.unwrap().unwrap();
+        storage.update_role(&system.role_id, &system.name, before.clone()).await.unwrap();
+        let operator = storage.create_role("operator", before.clone(), false).await.unwrap();
+
+        VizierDependencies::migrate_users(storage).await.unwrap();
+
+        let system = storage.get_system_role().await.unwrap().unwrap();
+        assert!(system.permissions.iter().any(|p| p == NEW));
+        let operator = storage.get_role(&operator.role_id).await.unwrap().unwrap();
+        assert_eq!(operator.permissions, before);
+    }
+}

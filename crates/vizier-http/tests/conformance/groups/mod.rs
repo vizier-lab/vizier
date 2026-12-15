@@ -13,6 +13,7 @@ mod connections;
 mod core;
 mod custom_tools;
 mod detached;
+mod install_integrations;
 mod ui_pages;
 mod link_targets;
 mod memory;
@@ -45,6 +46,7 @@ pub fn all() -> Vec<Vector> {
     all.extend(core::vectors());
     all.extend(custom_tools::vectors());
     all.extend(detached::vectors());
+    all.extend(install_integrations::vectors());
     all.extend(ui_pages::vectors());
     all.extend(link_targets::vectors());
     all.extend(memory::vectors());

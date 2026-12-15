@@ -435,8 +435,12 @@ pub fn decrypt_global_config(
 /// readable. A kind this binary no longer knows gets the whole settings JSON in one envelope:
 /// there is no field classification to trust. `state.agents` (dispatch) and the catalogue are
 /// the only callers, so an unknown kind is a genuine legacy/removed kind.
+///
+/// `table` is where the row lives; with the id it is bound into every value, so a secret copied
+/// to another row or table does not decrypt.
 pub fn protect_integration_settings(
     cipher: &SecretCipher,
+    table: &str,
     paths: &dyn IntegrationSecretPaths,
     id: &str,
     kind: &str,
@@ -444,7 +448,7 @@ pub fn protect_integration_settings(
     mode: ProtectMode,
 ) -> Result<(Value, bool)> {
     let Some(secret_paths) = paths.secret_paths(kind) else {
-        return protect_whole_settings(cipher, id, settings, mode);
+        return protect_whole_settings(cipher, table, id, settings, mode);
     };
 
     // A kind that used to be unknown may already be whole-blob protected. Leave it that way:
@@ -452,7 +456,7 @@ pub fn protect_integration_settings(
     if let Value::String(raw) = settings
         && SecretCipher::is_protected(raw)
     {
-        let (stored, _) = protect_value(cipher, "integration", id, "settings", raw, mode)?;
+        let (stored, _) = protect_value(cipher, table, id, "settings", raw, mode)?;
         return Ok((Value::String(stored), false));
     }
 
@@ -473,7 +477,7 @@ pub fn protect_integration_settings(
                         };
                         let field = format!("{base}.{name}");
                         let (stored, did) =
-                            protect_value(cipher, "integration", id, &field, text, mode)?;
+                            protect_value(cipher, table, id, &field, text, mode)?;
                         *text = stored;
                         changed |= did;
                     }
@@ -485,7 +489,7 @@ pub fn protect_integration_settings(
                 None => {}
                 Some(Value::String(text)) => {
                     let (stored, did) =
-                        protect_value(cipher, "integration", id, &path, text, mode)?;
+                        protect_value(cipher, table, id, &path, text, mode)?;
                     *text = stored;
                     changed |= did;
                 }
@@ -499,6 +503,7 @@ pub fn protect_integration_settings(
 
 fn protect_whole_settings(
     cipher: &SecretCipher,
+    table: &str,
     id: &str,
     settings: &Value,
     mode: ProtectMode,
@@ -507,19 +512,20 @@ fn protect_whole_settings(
         Value::String(text) => text.clone(),
         other => serde_json::to_string(other)?,
     };
-    let (stored, changed) = protect_value(cipher, "integration", id, "settings", &json, mode)?;
+    let (stored, changed) = protect_value(cipher, table, id, "settings", &json, mode)?;
     Ok((Value::String(stored), changed))
 }
 
 pub fn decrypt_integration_settings(
     cipher: &SecretCipher,
+    table: &str,
     paths: &dyn IntegrationSecretPaths,
     id: &str,
     kind: &str,
     settings: &Value,
 ) -> Result<Value> {
     let Some(secret_paths) = paths.secret_paths(kind) else {
-        return decrypt_whole_settings(cipher, id, settings);
+        return decrypt_whole_settings(cipher, table, id, settings);
     };
 
     // Whole-blob fallback from a release that did not know this kind: decrypt first, then apply
@@ -527,9 +533,9 @@ pub fn decrypt_integration_settings(
     if let Value::String(raw) = settings
         && SecretCipher::is_protected(raw)
     {
-        let json = decrypt_value(cipher, "integration", id, "settings", raw)?;
+        let json = decrypt_value(cipher, table, id, "settings", raw)?;
         let parsed: Value = serde_json::from_str(&json).unwrap_or(Value::String(json));
-        return decrypt_integration_settings(cipher, paths, id, kind, &parsed);
+        return decrypt_integration_settings(cipher, table, paths, id, kind, &parsed);
     }
 
     let Value::Object(map) = settings else {
@@ -546,7 +552,7 @@ pub fn decrypt_integration_settings(
                             bail!("integration '{id}' field '{base}.{name}' must be a string");
                         };
                         let field = format!("{base}.{name}");
-                        *text = decrypt_value(cipher, "integration", id, &field, text)?;
+                        *text = decrypt_value(cipher, table, id, &field, text)?;
                     }
                 }
                 Some(_) => bail!("integration '{id}' field '{base}' must be an object"),
@@ -555,7 +561,7 @@ pub fn decrypt_integration_settings(
             match out.get_mut(&path) {
                 None => {}
                 Some(Value::String(text)) => {
-                    *text = decrypt_value(cipher, "integration", id, &path, text)?;
+                    *text = decrypt_value(cipher, table, id, &path, text)?;
                 }
                 Some(_) => bail!("integration '{id}' field '{path}' must be a string"),
             }
@@ -564,11 +570,11 @@ pub fn decrypt_integration_settings(
     Ok(Value::Object(out))
 }
 
-fn decrypt_whole_settings(cipher: &SecretCipher, id: &str, settings: &Value) -> Result<Value> {
+fn decrypt_whole_settings(cipher: &SecretCipher, table: &str, id: &str, settings: &Value) -> Result<Value> {
     let Value::String(raw) = settings else {
         bail!("integration '{id}' settings were not protected");
     };
-    let json = decrypt_value(cipher, "integration", id, "settings", raw)?;
+    let json = decrypt_value(cipher, table, id, "settings", raw)?;
     Ok(serde_json::from_str(&json).unwrap_or(Value::String(json)))
 }
 
@@ -863,6 +869,7 @@ mod tests {
         let brave = json!({"api_key": "brave-secret", "safesearch": true});
         let (protected, changed) = protect_integration_settings(
             &c,
+            "integration",
             &paths,
             "b1",
             "brave_search",
@@ -879,14 +886,14 @@ mod tests {
         );
         assert_eq!(protected["safesearch"], json!(true));
         assert_eq!(
-            decrypt_integration_settings(&c, &paths, "b1", "brave_search", &protected).unwrap(),
+            decrypt_integration_settings(&c, "integration", &paths, "b1", "brave_search", &protected).unwrap(),
             brave
         );
 
         let mcp = json!({"transport": "local", "command": "cat", "args": ["--verbose"],
                          "env": {"GITHUB_TOKEN": "mcp-secret"}});
         let (protected, changed) =
-            protect_integration_settings(&c, &paths, "m1", "mcp", &mcp, ProtectMode::Write)
+            protect_integration_settings(&c, "integration", &paths, "m1", "mcp", &mcp, ProtectMode::Write)
                 .unwrap();
         assert!(changed);
         assert!(
@@ -899,7 +906,7 @@ mod tests {
         assert_eq!(protected["command"], json!("cat"));
         assert_eq!(protected["args"], json!(["--verbose"]));
         assert_eq!(
-            decrypt_integration_settings(&c, &paths, "m1", "mcp", &protected).unwrap(),
+            decrypt_integration_settings(&c, "integration", &paths, "m1", "mcp", &protected).unwrap(),
             mcp
         );
     }
@@ -911,6 +918,7 @@ mod tests {
         let settings = json!({"token": "legacy-secret", "other": "visible?"});
         let (protected, changed) = protect_integration_settings(
             &c,
+            "integration",
             &paths,
             "x1",
             "retired_kind",
@@ -926,7 +934,7 @@ mod tests {
                 .contains("legacy-secret")
         );
         assert_eq!(
-            decrypt_integration_settings(&c, &paths, "x1", "retired_kind", &protected).unwrap(),
+            decrypt_integration_settings(&c, "integration", &paths, "x1", "retired_kind", &protected).unwrap(),
             settings
         );
     }
@@ -938,6 +946,7 @@ mod tests {
         let first = json!({"api_key": "brave-secret", "safesearch": true});
         let (protected, changed) = protect_integration_settings(
             &c,
+            "integration",
             &paths,
             "b1",
             "brave_search",
@@ -949,6 +958,7 @@ mod tests {
         let before = protected.clone();
         let (again, changed) = protect_integration_settings(
             &c,
+            "integration",
             &paths,
             "b1",
             "brave_search",
@@ -971,18 +981,19 @@ mod tests {
         let paths = Paths;
         let bad = json!({"token": 5});
         assert!(
-            protect_integration_settings(&c, &paths, "t1", "telegram", &bad, ProtectMode::Write)
+            protect_integration_settings(&c, "integration", &paths, "t1", "telegram", &bad, ProtectMode::Write)
                 .is_err()
         );
         let bad_env = json!({"env": {"TOKEN": 5}});
         assert!(
-            protect_integration_settings(&c, &paths, "m1", "mcp", &bad_env, ProtectMode::Write)
+            protect_integration_settings(&c, "integration", &paths, "m1", "mcp", &bad_env, ProtectMode::Write)
                 .is_err()
         );
         let not_object = json!(["token"]);
         assert!(
             protect_integration_settings(
                 &c,
+                "integration",
                 &paths,
                 "t1",
                 "telegram",

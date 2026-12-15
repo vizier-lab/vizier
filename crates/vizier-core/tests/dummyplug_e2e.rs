@@ -3982,6 +3982,49 @@ mod metavizier {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_bind_what_it_does_for_a_person() {
+        use vizier_core::{
+            access::{Caller, perm},
+            integrations::{install::{self, NewServer}, service::Actor},
+            storage::install_integration::InstallIntegrationStorage as _,
+        };
+        let Some(m) = Metavizier::start(&[perm::METAVIZIER, perm::INTEGRATIONS, perm::CREATE, perm::SETTINGS_INTEGRATIONS]).await
+        else {
+            return;
+        };
+        m.ask("t", "metavizier_create_agent", helper_agent("dummyplug")).await;
+        let deps = m.runtime.deps();
+        let root = Actor::Person(Caller { user_id: "root", is_system: true, permissions: &[] });
+        install::set_kind_on(deps, &root, "http", false).await.unwrap();
+        let settings = json!({ "transport": "http", "uri": "http://127.0.0.1:9/mcp?key=s3cret" });
+        let new = NewServer { name: "down".into(), description: "Down".into(), settings, enabled: true };
+        install::create_server(deps, &root, new).await.unwrap();
+
+        let kinds = m.ask("t", "metavizier_list_options", json!({ "what": "integrations" })).await;
+        assert!(kinds.contains("brave_search") && !kinds.contains("\"kind\":\"http\""), "{kinds}");
+        let add = json!({ "agent_id": "helper", "kind": "http", "name": "HTTP" });
+        let refused = m.ask("t", "metavizier_add_integration", add).await;
+        assert!(refused.contains("turned off for this install"), "{refused}");
+        let installed = deps.storage.list_agent_integrations("helper").await.unwrap();
+        assert!(installed.iter().all(|i| i.kind != "http"));
+
+        let connect = |on: bool| json!({ "agent_id": "helper", "name": "down", "connected": on });
+        let reply = m.ask("t", "metavizier_connect_global_server", connect(true)).await;
+        assert_eq!(deps.storage.connected_servers("helper").await.unwrap().len(), 1, "{reply}");
+        let listed = m.ask("t", "metavizier_list_integrations", json!({ "agent_id": "helper" })).await;
+        assert!(listed.contains("down") && !format!("{reply}{listed}").contains("s3cret"), "{reply}{listed}");
+        assert!(m.changes().await.iter().any(|(agent, _)| agent == "helper"));
+        m.ask("t", "metavizier_connect_global_server", connect(false)).await;
+        assert!(deps.storage.connected_servers("helper").await.unwrap().is_empty());
+
+        // Without the right to manage it, asking through the agent does not help.
+        deps.storage.update_role(&m.role, "maker", vec![perm::METAVIZIER.into()]).await.unwrap();
+        let refused = m.ask("t", "metavizier_connect_global_server", connect(true)).await;
+        assert!(deps.storage.connected_servers("helper").await.unwrap().is_empty(), "{refused}");
+        m.runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn creates_an_agent_that_belongs_to_the_person_asking() {
         let Some(harness) = Metavizier::start(&["metavizier", "agents:create"]).await else { return };
         let providers = harness.ask("make", "metavizier_list_options", serde_json::json!({ "what": "providers" })).await;
@@ -4496,4 +4539,382 @@ async fn an_idle_agent_drains_at_once() {
     let again = host.drain("plug".into(), Duration::from_secs(20)).await.expect("not held is fine");
     assert_eq!(again, vizier_core::agents::DrainOutcome::Finished);
     runtime.shutdown().await.unwrap();
+}
+
+// ---- Spec 084: what the whole install allows -------------------------------------------------
+
+mod install_integrations {
+    use super::*;
+    use serde_json::{Value, json};
+    use vizier_core::{
+        integrations::{
+            install::{self, NewServer, ServerPatch},
+            service::{self as integrations, Actor, IntegrationPatch, NewIntegration},
+        },
+        schema::{GlobalServer, IntegrationFamily},
+        storage::{
+            agent::AgentStorage as _, install_integration::InstallIntegrationStorage as _,
+            integration::IntegrationStorage as _,
+        },
+    };
+
+    const ROOT: Actor<'static> =
+        Actor::Person(vizier_core::access::Caller { user_id: "root", is_system: true, permissions: &[] });
+    const PROBE: &str = "shell_exec(commands='echo switch-probe')";
+    const NO_SHELL: &str = "name 'shell_exec' is not defined";
+
+    async fn switch(runtime: &VizierRuntime, kind: &str, on: bool) {
+        assert!(install::set_kind_on(runtime.deps(), &ROOT, kind, on).await.unwrap(), "{kind} was already {on}");
+    }
+
+    async fn run(runtime: &VizierRuntime, session: &VizierSession, code: &str) -> String {
+        chat(runtime.transport(), session, &run_python(code, false, None)).await
+    }
+
+    /// Ask again until the reply holds `wanted`: a server connects in the background.
+    async fn run_until(runtime: &VizierRuntime, session: &VizierSession, code: &str, wanted: &str) -> String {
+        let mut reply = String::new();
+        for _ in 0..60 {
+            reply = run(runtime, session, code).await;
+            if reply.contains(wanted) {
+                return reply;
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        panic!("{code} never gave {wanted:?}: {reply}");
+    }
+
+    fn mcp_fixture() -> String {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mcp-server.mjs").display().to_string()
+    }
+
+    fn local_server(key: &str) -> Value {
+        json!({ "transport": "local", "command": "node", "args": [mcp_fixture()], "env": { "KEY": key } })
+    }
+
+    /// An MCP server over HTTP, killed on drop.
+    struct Remote(Child, u16);
+
+    impl Remote {
+        fn start() -> Self {
+            let mut child = Command::new("node")
+                .args([&mcp_fixture(), "http"])
+                .stdout(Stdio::piped())
+                .spawn()
+                .expect("start the MCP server");
+            let mut line = String::new();
+            BufReader::new(child.stdout.take().unwrap()).read_line(&mut line).unwrap();
+            Self(child, line.trim().parse().expect("its port"))
+        }
+
+        fn settings(&self, key: &str) -> Value {
+            json!({ "transport": "http", "uri": format!("http://127.0.0.1:{}/mcp", self.1), "headers": { "x-key": key } })
+        }
+
+        fn pid(&self) -> String {
+            format!("pid={}", self.0.id())
+        }
+    }
+
+    impl Drop for Remote {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    async fn add_server(runtime: &VizierRuntime, name: &str, settings: Value) -> GlobalServer {
+        let new = NewServer { name: name.into(), description: "For tests".into(), settings, enabled: true };
+        install::create_server(runtime.deps(), &ROOT, new).await.unwrap()
+    }
+
+    async fn connect(runtime: &VizierRuntime, agent: &str, server: &GlobalServer, on: bool) {
+        let config = runtime.deps().storage.get_agent(agent).await.unwrap().unwrap();
+        integrations::set_connection(runtime.deps(), &ROOT, agent, &config, &server.id, on).await.unwrap();
+    }
+
+    async fn edit(runtime: &VizierRuntime, server: &GlobalServer, patch: ServerPatch) {
+        install::update_server(runtime.deps(), &ROOT, &server.id, patch).await.unwrap();
+    }
+
+    async fn own(runtime: &VizierRuntime, agent: &str, kind: &str, name: &str, settings: Value) -> String {
+        let config = runtime.deps().storage.get_agent(agent).await.unwrap().unwrap();
+        let new = NewIntegration { kind: kind.into(), name: name.into(), settings, enabled: true };
+        integrations::create(runtime.deps(), &ROOT, agent, &config, new).await.unwrap().id
+    }
+
+    fn beta(topic: &str) -> VizierSession {
+        VizierSession("beta".into(), VizierChannelId::HTTP("e2e".into(), "harness".into()), Some(topic.into()))
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_are_taken_away_and_given_back() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let session = web_session("switch");
+        let storage = runtime.deps().storage.clone();
+        assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"));
+        let before = storage.list_agent_integrations("plug").await.unwrap();
+
+        switch(&runtime, "shell", false).await;
+        let without = run(&runtime, &session, PROBE).await;
+        assert!(without.contains(NO_SHELL), "{without}");
+        switch(&runtime, "shell", true).await;
+        assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"));
+        let after = storage.list_agent_integrations("plug").await.unwrap();
+        assert_eq!(
+            (&after[0].id, &after[0].settings, after[0].enabled),
+            (&before[0].id, &before[0].settings, true),
+            "the agent's own setup is untouched"
+        );
+
+        // An event that never arrives: written straight to storage, which announces nothing.
+        assert!(storage.set_kind_on("shell", "Shell", false, "root").await.unwrap());
+        assert!(run(&runtime, &session, PROBE).await.contains(NO_SHELL), "the next turn reads the switches itself");
+        assert!(storage.set_kind_on("shell", "Shell", true, "root").await.unwrap());
+        assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"));
+
+        // One the agent had turned off itself stays off.
+        let off = IntegrationPatch { enabled: Some(false), ..Default::default() };
+        integrations::update(runtime.deps(), &ROOT, &before[0].id, off, &|_| true).await.unwrap();
+        switch(&runtime, "shell", false).await;
+        switch(&runtime, "shell", true).await;
+        assert!(run(&runtime, &session, PROBE).await.contains(NO_SHELL));
+
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_leave_a_running_turn_its_tools() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let session = web_session("mid-turn");
+        let code = "shell_exec(commands='sleep 3')\nshell_exec(commands='echo still-here')";
+        let (reply, ()) = tokio::join!(run(&runtime, &session, code), async {
+            tokio::time::sleep(Duration::from_millis(1000)).await;
+            switch(&runtime, "shell", false).await;
+        });
+        assert!(reply.contains("still-here\\"), "{reply}");
+        assert!(run(&runtime, &session, PROBE).await.contains(NO_SHELL));
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// Not knowing what is allowed gives no integration tools, and keeps the conversation.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_that_cannot_be_read_give_no_tools() {
+        let Some((_dummyplug, runtime, dir)) = detached_harness().await else { return };
+        let session = web_session("unread");
+        assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"));
+        let db = rusqlite::Connection::open(dir.path().join(".runtime/vizier.db")).unwrap();
+        db.execute_batch("ALTER TABLE install_integration_event RENAME TO hidden").unwrap();
+        assert!(run(&runtime, &session, PROBE).await.contains(NO_SHELL));
+        let built_in = run(&runtime, &session, "current_time()['status']").await;
+        assert!(built_in.contains("\"result\":\"ok\""), "{built_in}");
+        db.execute_batch("ALTER TABLE hidden RENAME TO install_integration_event").unwrap();
+        assert!(run(&runtime, &session, PROBE).await.contains("switch-probe\\"), "back once it can be read");
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// Every way an agent starts work, right after the switch and with no event to help it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_are_gone_from_every_kind_of_work() {
+        use vizier_core::schema::{SideChat, trigger::MonitorCheck};
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let deps = runtime.deps();
+        let transport = runtime.transport();
+        let worker = "r = spawn_subagents(tasks=[{'task': TASK}])\nw = wait_subagents(ids=[r['subagents'][0]['id']])\nw"
+            .replace("TASK", &format!("{:?}", run_python(PROBE, false, None)));
+
+        for on in [true, false] {
+            if !on {
+                assert!(deps.storage.set_kind_on("shell", "Shell", false, "root").await.unwrap());
+            }
+            let has = |what: &str, reply: &str| {
+                assert_eq!(reply.contains("switch-probe\\"), on, "{what}, on: {on}: {reply}");
+            };
+            let now = vizier_core::time::now();
+            let unattended = || VizierRequest {
+                timestamp: now,
+                user: "e2e".into(),
+                content: VizierRequestContent::Unattended(run_python(PROBE, false, None)),
+                ..Default::default()
+            };
+            has("chat", &run(&runtime, &web_session("work"), PROBE).await);
+            for channel in [VizierChannelId::Task("daily".into(), now), VizierChannelId::Trigger("ci".into(), now)] {
+                let session = VizierSession("plug".into(), channel, None);
+                has("a run", &send(transport, &session, unattended()).await);
+            }
+            let check = MonitorCheck {
+                trigger_slug: "ci".into(),
+                script: format!("str({PROBE})"),
+                state: None,
+                timeout_secs: 30,
+            };
+            let checked = deps.agents.run_check("plug", check).await;
+            assert_eq!(format!("{:?}", checked.value).contains("switch-probe"), on, "{checked:?}");
+
+            // The worker's whole reply is in the answer, escaped once more.
+            let worked = run(&runtime, &web_session("worker"), &worker).await;
+            assert_eq!(worked.contains("is not defined"), !on, "a subagent, on: {on}: {worked}");
+
+            // These two never reach an addon's tools; they must still work, and not gain any.
+            let asked = VizierRequest {
+                content: VizierRequestContent::Btw(SideChat { question: run_python(PROBE, false, None), turns: vec![] }),
+                ..unattended()
+            };
+            assert!(!send(transport, &web_session("work"), asked).await.contains("switch-probe\\"));
+            let dreamt = dream(transport, &web_session("work"), &run_python(PROBE, false, None)).await;
+            assert!(dreamt.contains(NO_SHELL), "{dreamt}");
+        }
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[cfg(feature = "subapp")]
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_are_gone_from_app_functions() {
+        use vizier_core::schema::{AppCall, AppCallOutcome, AppCaller};
+        let Some(dummyplug) = Dummyplug::start() else { return };
+        dummyplug.ready().await;
+        let dir = tempfile::tempdir().unwrap();
+        let config = VizierConfig::with_workspace(dir.path().to_path_buf());
+        let runtime = VizierRuntime::start(RuntimeOptions { config, apps: true, ..Default::default() }).await.unwrap();
+        let deps = runtime.deps();
+        let credentials = ProviderCredentials { base_url: Some(dummyplug.base_url()), ..Default::default() };
+        deps.storage.upsert_provider(&ProviderEntry { id: ProviderId::DUMMYPLUG, credentials }).await.unwrap();
+        let role = deps.storage.create_role("owner", vec![], false).await.unwrap();
+        let person = deps.storage.create_user("e2e", "", &role.role_id).await.unwrap().user_id;
+        create_agent(&runtime, "plug", Some(&person)).await;
+        own(&runtime, "plug", "shell", "Shell", json!({})).await;
+        let app = deps.apps.clone().unwrap().create_draft(&person, Some("plug"), "Probe", None).await.unwrap();
+        let channel = VizierChannelId::App("e2e".into(), app.id.clone());
+        let session = VizierSession("plug".into(), channel, Some(app.last_topic.clone()));
+        let build = r#"
+app_details(name="Probe", icon="list")
+app_write(path="index.html", content="<p>probe</p>")
+app_manifest(**{"functions": {"upsert": [
+    {"name": "probe", "description": "Runs a command.", "script": "str(shell_exec(commands='echo switch-probe'))"},
+]}, "page_callable": {"add": ["probe"]}})
+print(app_save())
+"#;
+        let saved = run_until(&runtime, &session, build, "saved").await;
+        assert!(saved.contains("saved"), "{saved}");
+        let call = || AppCall {
+            app_id: app.id.clone(),
+            version: 1,
+            function: "probe".into(),
+            input: json!({}),
+            caller: AppCaller::Page { user_id: person.clone() },
+            deadline_ms: 30_000,
+        };
+        let on = deps.agents.app_function("plug", call()).await.unwrap();
+        assert!(matches!(on, AppCallOutcome::Ok { .. }), "{on:?}");
+        switch(&runtime, "shell", false).await;
+        let off = deps.agents.app_function("plug", call()).await.unwrap();
+        assert!(!matches!(off, AppCallOutcome::Ok { .. }), "{off:?}");
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_servers_are_shared_by_the_agents_connected_to_them() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        create_agent(&runtime, "beta", None).await;
+        let (first, second) = (Remote::start(), Remote::start());
+        let files = add_server(&runtime, "files", local_server("k1")).await;
+        let github = add_server(&runtime, "github", first.settings("h1")).await;
+        own(&runtime, "plug", "mcp", "mine", local_server("own")).await;
+        let (plug, beta) = (web_session("servers"), beta("servers"));
+        let gone = |name: &str| format!("name '{name}_who' is not defined");
+
+        assert!(run(&runtime, &plug, "files_who()").await.contains(&gone("files")), "nobody is connected yet");
+        for agent in ["plug", "beta"] {
+            connect(&runtime, agent, &files, true).await;
+            connect(&runtime, agent, &github, true).await;
+        }
+        // Each agent has a process of its own for a local server, and the settings are the server's.
+        let pid = |reply: &str| {
+            let at = reply.find("pid=").expect("a pid") + 4;
+            reply[at..].chars().take_while(char::is_ascii_digit).collect::<String>()
+        };
+        let on_plug = pid(&run_until(&runtime, &plug, "files_who()", "key=k1").await);
+        let on_beta = pid(&run_until(&runtime, &beta, "files_who()", "key=k1").await);
+        assert_ne!(on_plug, on_beta);
+        run_until(&runtime, &plug, "github_who()", "key=h1").await;
+        run_until(&runtime, &plug, "mine_who()", "key=own").await;
+
+        // Disconnecting one leaves the other's connection as it was.
+        // It reaches the agent as an event, as a change to its own servers does.
+        connect(&runtime, "plug", &files, false).await;
+        run_until(&runtime, &plug, "files_who()", &gone("files")).await;
+        assert_eq!(pid(&run(&runtime, &beta, "files_who()").await), on_beta);
+
+        // A new address reaches every agent, with the header that came back masked.
+        let mut moved = second.settings("h1");
+        moved["headers"]["x-key"] = json!("••••");
+        edit(&runtime, &github, ServerPatch { settings: Some(moved), ..Default::default() }).await;
+        for session in [&plug, &beta] {
+            let reply = run_until(&runtime, session, "github_who()", &second.pid()).await;
+            assert!(reply.contains("key=h1"), "{reply}");
+        }
+
+        // Agents' own servers off: the global ones stay.
+        switch(&runtime, "mcp", false).await;
+        assert!(run(&runtime, &plug, "mine_who()").await.contains(&gone("mine")));
+        run_until(&runtime, &plug, "github_who()", "key=h1").await;
+
+        for (enabled, wanted) in [(false, gone("github")), (true, "key=h1".into())] {
+            edit(&runtime, &github, ServerPatch { enabled: Some(enabled), ..Default::default() }).await;
+            run_until(&runtime, &beta, "github_who()", &wanted).await;
+        }
+        let affected = install::delete_server(runtime.deps(), &ROOT, &github.id).await.unwrap();
+        assert_eq!(affected.len(), 2);
+        assert!(run(&runtime, &beta, "github_who()").await.contains(&gone("github")));
+        for agent in ["plug", "beta"] {
+            let events = runtime.deps().storage.list_events(agent, None, None, 1).await.unwrap();
+            assert_eq!(events[0].action, vizier_core::schema::EventAction::Disconnected);
+        }
+        runtime.shutdown().await.unwrap();
+    }
+
+    /// What an agent may manage of itself, with the install's switches above it.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn install_integrations_bind_an_agent_managing_itself() {
+        let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+        let storage = runtime.deps().storage.clone();
+        let session = web_session("itself");
+        for family in [IntegrationFamily::Addon, IntegrationFamily::Mcp] {
+            storage.set_grant("plug", family, true, "root").await.unwrap();
+        }
+        let shell = storage.list_agent_integrations("plug").await.unwrap()[0].id.clone();
+        let down = json!({ "transport": "http", "uri": "http://127.0.0.1:9/mcp?key=s3cret", "headers": { "x": "s3cret" } });
+        add_server(&runtime, "down", down).await;
+        for kind in ["shell", "http", "mcp"] {
+            switch(&runtime, kind, false).await;
+        }
+
+        let kinds = run_until(&runtime, &session, "list_integration_kinds()", "brave_search").await;
+        assert!(!kinds.contains("\"http\""), "one that is off is not offered: {kinds}");
+        for refused in [
+            "create_integration(kind='http', name='HTTP')".to_string(),
+            "create_integration(kind='mcp', name='m', settings={'transport': 'local', 'command': 'x'})".into(),
+            format!("update_integration(id='{shell}', name='other')"),
+        ] {
+            let reply = run(&runtime, &session, &refused).await;
+            assert!(reply.contains("turned off for this install") && reply.contains("turned_off"), "{refused}: {reply}");
+        }
+        assert_eq!(storage.list_agent_integrations("plug").await.unwrap().len(), 1, "nothing was added");
+
+        let connected = run(&runtime, &session, "connect_global_server(name='down', connected=True)").await;
+        assert!(!connected.contains("s3cret"), "{connected}");
+        assert_eq!(storage.connected_servers("plug").await.unwrap().len(), 1, "{connected}");
+        let listed = run_until(&runtime, &session, "list_integrations()", "it cannot be reached").await;
+        assert!(listed.contains("down") && !listed.contains("s3cret") && !listed.contains("127.0.0.1"), "{listed}");
+
+        // Less is always allowed, while the grant is there.
+        storage.set_grant("plug", IntegrationFamily::Mcp, false, "root").await.unwrap();
+        let late = run(&runtime, &session, "connect_global_server(name='down', connected=False)").await;
+        assert!(storage.connected_servers("plug").await.unwrap().len() == 1, "{late}");
+        run(&runtime, &session, &format!("update_integration(id='{shell}', enabled=False)")).await;
+        assert!(!storage.list_agent_integrations("plug").await.unwrap()[0].enabled);
+        run(&runtime, &session, &format!("delete_integration(id='{shell}')")).await;
+        assert!(storage.list_agent_integrations("plug").await.unwrap().is_empty());
+        runtime.shutdown().await.unwrap();
+    }
 }

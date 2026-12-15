@@ -105,13 +105,20 @@ pub fn run_session(run: &TriggerRun) -> VizierSession {
 }
 
 /// Record one event for `trigger` and set its processing going. `monitor_state` is a
-/// monitor's new state, saved only if the event is accepted or ignored.
+/// monitor's new state, saved only if the event is accepted or ignored. `None` when the event is
+/// not taken: rejected, or its kind came from an addon the install turned off. Such a trigger
+/// stays active and takes events again once the addon is back on; the ones in between are gone.
 pub async fn accept(
     deps: &VizierDependencies,
     trigger: &Trigger,
     intake: Intake,
     monitor_state: Option<Value>,
 ) -> Result<Option<Admission>> {
+    if let Some(addon) = deps.triggers.kinds.addon_of(&trigger.kind)
+        && crate::integrations::effective::kinds_off(&deps.storage).await?.contains(addon)
+    {
+        return Ok(None);
+    }
     let (payload, delivery_id, status, reason) = match intake {
         Intake::Reject => return Ok(None),
         Intake::Ignore { reason, delivery_id } => (None, delivery_id, EventStatus::Ignored, Some(reason)),
@@ -588,5 +595,122 @@ mod tests {
         };
         let stored = Local.timestamp_millis_opt(started.timestamp_millis()).single().unwrap();
         assert_eq!(run_session(&run).1, VizierChannelId::Trigger("ci".into(), stored));
+    }
+
+    /// Adds the trigger kind `mail_new_message`.
+    struct MailAddon;
+
+    impl crate::integrations::kind::IntegrationKind for MailAddon {
+        fn id(&self) -> &'static str {
+            "mail"
+        }
+        fn family(&self) -> crate::schema::IntegrationFamily {
+            crate::schema::IntegrationFamily::Addon
+        }
+        fn listing(&self) -> crate::integrations::kind::KindListing {
+            crate::integrations::kind::KindListing { name: "Mail", description: "", icon: "", fields: vec![] }
+        }
+        fn trigger_kinds(&self) -> Vec<Arc<dyn TriggerKind>> {
+            vec![Arc::new(NewMail)]
+        }
+        fn validate(&self, _: &str, _: &Value) -> Result<(), String> {
+            Ok(())
+        }
+        fn contribute(
+            &self,
+            _: &crate::schema::Integration,
+            _: &crate::integrations::kind::AgentToolContext,
+        ) -> crate::integrations::kind::Contribution {
+            Default::default()
+        }
+    }
+
+    struct NewMail;
+
+    impl TriggerKind for NewMail {
+        fn id(&self) -> &'static str {
+            "mail_new_message"
+        }
+        fn listing(&self) -> crate::integrations::kind::KindListing {
+            crate::integrations::kind::KindListing { name: "New mail", description: "", icon: "", fields: vec![] }
+        }
+        fn validate(&self, _: &Value) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn install_integrations_pause_the_triggers_of_an_addon() {
+        use crate::{
+            access::Caller,
+            integrations::{
+                IntegrationKinds,
+                install::set_kind_on,
+                service::{Actor, NewIntegration, create},
+            },
+            service::triggers::addon_present,
+            storage::agent::AgentStorage,
+        };
+        let root = Actor::Person(Caller { user_id: "root", is_system: true, permissions: &[] });
+        let dir = tempfile::tempdir().unwrap();
+        let config = crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        let mut deps = VizierDependencies::new(config).await.unwrap();
+        let kinds = IntegrationKinds::builtin().with(vec![Arc::new(MailAddon)]);
+        deps.triggers = Arc::new(TriggerHub::new(
+            TriggerKinds::with_addons(&kinds, &deps.config.triggers),
+            deps.config.triggers.clone(),
+        ));
+        deps.integration_kinds = Arc::new(kinds);
+        let agent = crate::tests_support::agent_config("a");
+        deps.storage.create_agent("a", &agent).await.unwrap();
+
+        let mut trigger = Trigger {
+            id: "t".into(),
+            agent_id: "a".into(),
+            slug: "mail".into(),
+            kind: "mail_new_message".into(),
+            title: "Mail".into(),
+            instruction: "Read it".into(),
+            settings: serde_json::json!({}),
+            requester: Requester::User("alice".into()),
+            delivers_to: None,
+            is_active: true,
+            awaiting_approval: false,
+            needs_attention: None,
+            secret_held: false,
+            overlap: OverlapPolicy::Wait,
+            hourly_limit: None,
+            cooldown_secs: 0,
+            triage: None,
+            summary_hours: None,
+            last_summary_at: None,
+            created_at: crate::time::now(),
+            last_fired_at: None,
+        };
+        deps.storage.create_trigger(&trigger).await.unwrap();
+        let mail = NewIntegration {
+            kind: "mail".into(),
+            name: "Mail".into(),
+            settings: serde_json::json!({}),
+            enabled: true,
+        };
+        create(&deps, &root, "a", &agent, mail).await.unwrap();
+        let event = || Intake::Fire { payload: serde_json::json!({"subject": "hi"}), delivery_id: None };
+
+        set_kind_on(&deps, &root, "mail", false).await.unwrap();
+        assert!(accept(&deps, &trigger, event(), None).await.unwrap().is_none());
+        let refused = addon_present(&deps, "a", "mail_new_message").await.unwrap_err();
+        assert!(refused.message().contains("turned off for this install"), "{}", refused.message());
+        assert!(addon_present(&deps, "a", "webhook").await.is_ok());
+        // It was not paused for good.
+        trigger = deps.storage.get_trigger_by_id("t").await.unwrap().unwrap();
+        assert!(trigger.is_active);
+
+        set_kind_on(&deps, &root, "mail", true).await.unwrap();
+        addon_present(&deps, "a", "mail_new_message").await.unwrap();
+        assert!(accept(&deps, &trigger, event(), None).await.unwrap().is_some());
     }
 }

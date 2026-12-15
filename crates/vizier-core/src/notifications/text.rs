@@ -19,6 +19,8 @@ pub fn changed(action: EventAction) -> &'static str {
         EventAction::Unlinked => "unlinked",
         EventAction::GrantOn => "let the agent manage its own",
         EventAction::GrantOff => "stopped the agent managing its own",
+        EventAction::Connected => "connected",
+        EventAction::Disconnected => "disconnected",
     }
 }
 

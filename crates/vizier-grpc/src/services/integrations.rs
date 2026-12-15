@@ -60,7 +60,7 @@ impl Integrations for IntegrationsRpcs {
             Some(_) => input::<_, FamilyQuery>(&req, &[])?.family,
             None => None,
         };
-        answer(Ok(service::kinds(&self.0.svc, family)))
+        answer(service::kinds(&self.0.svc, family).await)
     }
 
     async fn update_integration(

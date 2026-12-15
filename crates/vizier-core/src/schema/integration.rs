@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::schema::{AgentId, Requester};
 
+/// The kind of every MCP server. Turned off for the install, it stops the servers agents have of
+/// their own; global ones have a switch each.
+pub const MCP_KIND: &str = "mcp";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
@@ -55,6 +59,10 @@ pub struct Integration {
     pub agents: Vec<AgentId>,
     pub created_at: DateTime<Local>,
     pub updated_at: DateTime<Local>,
+    /// A global server as a connected agent uses it, never a stored integration. Its settings
+    /// are the administrator's, so nothing about them may reach the agent or its people.
+    #[serde(skip)]
+    pub global: bool,
 }
 
 impl Integration {
@@ -79,6 +87,8 @@ impl Integration {
 #[serde(tag = "state", rename_all = "snake_case")]
 pub enum IntegrationStatus {
     Disabled,
+    /// Turned off for the whole install, whatever the agent's own switch says.
+    TurnedOff,
     /// A required setting is missing.
     Incomplete { missing: Vec<String> },
     Connecting,
@@ -151,6 +161,9 @@ pub enum EventAction {
     Unlinked,
     GrantOn,
     GrantOff,
+    /// The agent was connected to a global MCP server, or disconnected from it.
+    Connected,
+    Disconnected,
 }
 
 impl EventAction {
@@ -164,6 +177,8 @@ impl EventAction {
             Self::Unlinked => "unlinked",
             Self::GrantOn => "grant_on",
             Self::GrantOff => "grant_off",
+            Self::Connected => "connected",
+            Self::Disconnected => "disconnected",
         }
     }
 
@@ -177,6 +192,8 @@ impl EventAction {
             "unlinked" => Self::Unlinked,
             "grant_on" => Self::GrantOn,
             "grant_off" => Self::GrantOff,
+            "connected" => Self::Connected,
+            "disconnected" => Self::Disconnected,
             _ => return None,
         })
     }
@@ -213,5 +230,173 @@ pub struct EventDraft {
 impl EventDraft {
     pub fn new(actor: Requester, action: EventAction) -> Self {
         Self { actor, action, fields: vec![], session: None }
+    }
+}
+
+/// An MCP server set up once for the install. Agents are connected to it; none of them owns it.
+#[derive(Debug, Clone)]
+pub struct GlobalServer {
+    pub id: String,
+    /// Unique among global servers, and the server key in tool names.
+    pub name: String,
+    pub description: String,
+    /// The settings of kind [`MCP_KIND`]. Only people who set up global servers may see them.
+    pub settings: serde_json::Value,
+    pub enabled: bool,
+    /// The agents connected to it.
+    pub agents: Vec<AgentId>,
+    pub created_by: String,
+    pub created_at: DateTime<Local>,
+    pub updated_at: DateTime<Local>,
+}
+
+impl GlobalServer {
+    /// What a connected agent's tools are built from: it goes through the same kind as a server
+    /// of the agent's own, under the global server's id.
+    pub fn as_integration(&self, agent_id: &str) -> Integration {
+        Integration {
+            id: self.id.clone(),
+            kind: MCP_KIND.into(),
+            family: IntegrationFamily::Mcp,
+            name: self.name.clone(),
+            settings: self.settings.clone(),
+            enabled: self.enabled,
+            creator: None,
+            agents: vec![agent_id.to_string()],
+            created_at: self.created_at,
+            updated_at: self.updated_at,
+            global: true,
+        }
+    }
+}
+
+/// An integration kind no agent on this install may use.
+#[derive(Debug, Clone, PartialEq)]
+pub struct KindOff {
+    pub kind: String,
+    /// A user id.
+    pub turned_off_by: String,
+    pub turned_off_at: DateTime<Local>,
+}
+
+/// What an install-wide change was made to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum InstallSubject {
+    /// An integration kind.
+    Kind,
+    /// A global MCP server.
+    Server,
+}
+
+impl InstallSubject {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Kind => "kind",
+            Self::Server => "server",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "kind" => Self::Kind,
+            "server" => Self::Server,
+            _ => return None,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum InstallAction {
+    TurnedOn,
+    TurnedOff,
+    Created,
+    Edited,
+    Deleted,
+}
+
+impl InstallAction {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TurnedOn => "turned_on",
+            Self::TurnedOff => "turned_off",
+            Self::Created => "created",
+            Self::Edited => "edited",
+            Self::Deleted => "deleted",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "turned_on" => Self::TurnedOn,
+            "turned_off" => Self::TurnedOff,
+            "created" => Self::Created,
+            "edited" => Self::Edited,
+            "deleted" => Self::Deleted,
+            _ => return None,
+        })
+    }
+}
+
+/// One recorded change to what the install allows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct InstallEvent {
+    /// Grows with every change. The newest one is the install's revision.
+    pub seq: i64,
+    pub subject: InstallSubject,
+    /// The kind id or the server id.
+    pub subject_id: String,
+    /// Its name at the time.
+    pub subject_name: String,
+    /// A user id.
+    pub actor: String,
+    pub action: InstallAction,
+    /// Names of the settings that changed, never their values.
+    pub fields: Vec<String>,
+    pub at: DateTime<Local>,
+}
+
+/// What an install-wide write records about itself; storage fills in the rest of the
+/// [`InstallEvent`].
+#[derive(Debug, Clone)]
+pub struct InstallEventDraft {
+    pub actor: String,
+    pub action: InstallAction,
+    pub fields: Vec<String>,
+}
+
+impl InstallEventDraft {
+    pub fn new(actor: &str, action: InstallAction) -> Self {
+        Self { actor: actor.to_string(), action, fields: vec![] }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Stored words must read back, or a record silently disappears from its list.
+    #[test]
+    fn install_integrations_words_round_trip() {
+        for action in [EventAction::Connected, EventAction::Disconnected] {
+            assert_eq!(EventAction::parse(action.as_str()), Some(action));
+        }
+        for action in [
+            InstallAction::TurnedOn,
+            InstallAction::TurnedOff,
+            InstallAction::Created,
+            InstallAction::Edited,
+            InstallAction::Deleted,
+        ] {
+            assert_eq!(InstallAction::parse(action.as_str()), Some(action));
+        }
+        for subject in [InstallSubject::Kind, InstallSubject::Server] {
+            assert_eq!(InstallSubject::parse(subject.as_str()), Some(subject));
+        }
+        let status = serde_json::to_value(IntegrationStatus::TurnedOff).unwrap();
+        assert_eq!(status, serde_json::json!({ "state": "turned_off" }));
     }
 }

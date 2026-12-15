@@ -10,6 +10,7 @@ pub const AVAILABLE_PERMISSIONS: &[&str] = &[
     "users:manage",
     "roles:manage",
     "settings:providers",
+    "settings:integrations",
     "agents:view_all",
     "agents:manage_all",
     "agents:create",
@@ -254,7 +255,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_is_install_wide_only() {
-        assert_eq!(AVAILABLE_PERMISSIONS.len(), 16);
+        assert_eq!(AVAILABLE_PERMISSIONS.len(), 17);
         assert!(!AVAILABLE_PERMISSIONS.iter().any(|p| p.starts_with("all_agents:") || p.starts_with("owned_agents:")));
         assert!(!AVAILABLE_PERMISSIONS.contains(&"all_agents:projects"));
         for (old, r) in RETIRED_PERMISSIONS {
@@ -263,6 +264,17 @@ mod tests {
                 assert!(AVAILABLE_PERMISSIONS.contains(new), "{new}");
             }
         }
+    }
+
+    #[test]
+    fn no_stored_role_gains_install_integrations() {
+        let held: Vec<String> = RETIRED_PERMISSIONS
+            .iter()
+            .map(|(old, _)| *old)
+            .chain(AVAILABLE_PERMISSIONS.iter().copied().filter(|p| *p != "settings:integrations"))
+            .map(String::from)
+            .collect();
+        assert!(!current_permissions(&held).contains(&"settings:integrations".to_string()));
     }
 
     #[test]

@@ -1,0 +1,167 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "google/protobuf/struct.proto";
+import "vizier/v1/types.proto";
+
+service InstallIntegrations {
+  rpc CreateGlobalServer(CreateGlobalServerRequest) returns (CreateGlobalServerResponse);
+  rpc DeleteGlobalServer(DeleteGlobalServerRequest) returns (DeleteGlobalServerResponse);
+  rpc ListGlobalServers(ListGlobalServersRequest) returns (ListGlobalServersResponse);
+  rpc ListInstallIntegrationEvents(ListInstallIntegrationEventsRequest) returns (ListInstallIntegrationEventsResponse);
+  rpc ListInstallKinds(ListInstallKindsRequest) returns (ListInstallKindsResponse);
+  rpc SetInstallKind(SetInstallKindRequest) returns (SetInstallKindResponse);
+  rpc UpdateGlobalServer(UpdateGlobalServerRequest) returns (UpdateGlobalServerResponse);
+}
+
+message CreateGlobalServerRequest {
+  // What it is for, at most 200 characters. Shown to everyone who can connect an agent.
+  optional string description = 1;
+  optional bool enabled = 2;
+  // Lowercase letters, digits, `-` and `_`. It names the server's tools.
+  string name = 3;
+  // The settings of kind `mcp`.
+  google.protobuf.Struct settings = 4;
+}
+
+message CreateGlobalServerResponse {
+  // A global server as the people who set them up see it, its secrets masked.
+  CreateGlobalServerResponseData data = 1;
+}
+
+// A global server as the people who set them up see it, its secrets masked.
+message CreateGlobalServerResponseData {
+  // The agents connected to it, by name.
+  repeated UsingAgent agents = 1;
+  string description = 2;
+  bool enabled = 3;
+  string id = 4;
+  string name = 5;
+  google.protobuf.Struct settings = 6;
+}
+
+message DeleteGlobalServerRequest {
+  // Global server id
+  string id = 1;
+  bool confirm = 2;
+}
+
+message DeleteGlobalServerResponse {
+  DeleteGlobalServerResponseData data = 1;
+}
+
+message DeleteGlobalServerResponseData {
+  // How many agents were connected to it.
+  uint64 affected_agents = 1;
+}
+
+message ListGlobalServersRequest {
+}
+
+message ListGlobalServersResponse {
+  repeated ListGlobalServersResponseData data = 1;
+}
+
+// A global server as the people who set them up see it, its secrets masked.
+message ListGlobalServersResponseData {
+  // The agents connected to it, by name.
+  repeated UsingAgent agents = 1;
+  string description = 2;
+  bool enabled = 3;
+  string id = 4;
+  string name = 5;
+  google.protobuf.Struct settings = 6;
+}
+
+message ListInstallIntegrationEventsRequest {
+  // The previous page's `next`.
+  optional int64 before = 1;
+  // 1 to 200, 50 by default.
+  optional uint64 limit = 2;
+}
+
+message ListInstallIntegrationEventsResponse {
+  ListInstallIntegrationEventsResponseData data = 1;
+}
+
+message ListInstallIntegrationEventsResponseData {
+  repeated InstallEventItem items = 1;
+  // Pass as `before` for the next page; absent on the last one.
+  optional int64 next = 2;
+}
+
+message ListInstallKindsRequest {
+}
+
+message ListInstallKindsResponse {
+  repeated ListInstallKindsResponseData data = 1;
+}
+
+message ListInstallKindsResponseData {
+  // The agents that have it and have it on themselves, by name: who turning it off affects.
+  repeated UsingAgent agents = 1;
+  string description = 2;
+  IntegrationFamily.Enum family = 3;
+  string icon = 4;
+  // `mcp` is the switch for agents' own MCP servers.
+  string id = 5;
+  string name = 6;
+  bool on = 7;
+  optional string turned_off_at = 8;
+  // The username of whoever turned it off.
+  optional string turned_off_by = 9;
+}
+
+message SetInstallKindRequest {
+  // Kind id; `mcp` is the switch for agents' own MCP servers
+  string kind = 1;
+  bool on = 2;
+}
+
+message SetInstallKindResponse {
+  SetInstallKindResponseData data = 1;
+}
+
+message SetInstallKindResponseData {
+  // The agents that have it and have it on themselves, by name: who turning it off affects.
+  repeated UsingAgent agents = 1;
+  string description = 2;
+  IntegrationFamily.Enum family = 3;
+  string icon = 4;
+  // `mcp` is the switch for agents' own MCP servers.
+  string id = 5;
+  string name = 6;
+  bool on = 7;
+  optional string turned_off_at = 8;
+  // The username of whoever turned it off.
+  optional string turned_off_by = 9;
+}
+
+message UpdateGlobalServerRequest {
+  // Global server id
+  string id = 1;
+  optional string description = 2;
+  optional bool enabled = 3;
+  optional string name = 4;
+  // Whole settings. A secret left out or sent back masked is kept.
+  google.protobuf.Struct settings = 5;
+}
+
+message UpdateGlobalServerResponse {
+  // A global server as the people who set them up see it, its secrets masked.
+  UpdateGlobalServerResponseData data = 1;
+}
+
+// A global server as the people who set them up see it, its secrets masked.
+message UpdateGlobalServerResponseData {
+  // The agents connected to it, by name.
+  repeated UsingAgent agents = 1;
+  string description = 2;
+  bool enabled = 3;
+  string id = 4;
+  string name = 5;
+  google.protobuf.Struct settings = 6;
+}

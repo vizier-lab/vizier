@@ -80,6 +80,8 @@ message ListIntegrationKindsResponseData {
   optional string required_permission = 7;
   // What to tell a person before they add it.
   optional string warning = 8;
+  // An administrator turned it off, so it can't be added or turned on for any agent.
+  bool turned_off = 9;
 }
 
 message UpdateIntegrationRequest {
