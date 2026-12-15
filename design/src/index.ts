@@ -111,6 +111,7 @@ export * from "./components/InlineCode";
 export * from "./components/InlineSelect";
 export * from "./components/IntegrationCard";
 export * from "./components/IntegrationLogo";
+export * from "./components/InstallSwitchRow";
 export * from "./components/PairingCode";
 export * from "./components/InteractivePage";
 export * from "./components/JobsPill";

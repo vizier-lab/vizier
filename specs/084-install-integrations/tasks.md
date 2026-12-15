@@ -24,7 +24,7 @@ Two WebUI faults found while planning (R14) are fixed and have tests: a remote s
 ## Phase 1: Setup
 
 - [ ] T001 Build and test the untouched branch once (`just install`, `cargo test -p vizier-core integrations`, `just web-check`), so a later failure is known to be new. Check free space on C: first when building in WSL
-- [ ] T002 [P] Record in `docs/architecture/integrations.md` the two rules the rest is built on: `integrations/install.rs` is the only writer of switches and global servers, and whether an agent may *use* something is asked through `integrations/effective.rs`, never `list_agent_integrations`
+- [X] T002 [P] Record in `docs/architecture/integrations.md` the two rules the rest is built on: `integrations/install.rs` is the only writer of switches and global servers, and whether an agent may *use* something is asked through `integrations/effective.rs`, never `list_agent_integrations`
 
 ---
 
@@ -76,8 +76,8 @@ Two WebUI faults found while planning (R14) are fixed and have tests: a remote s
 
 ### Design and WebUI
 
-- [ ] T023 [P] [US1] In `design/src/components/SettingsNav/`: an Integrations group after Administration with Channels, Addons and MCP servers, behind `showIntegrations`; story and `Shell` story updated
-- [ ] T024 [P] [US1] Create `design/src/components/InstallSwitchRow/` (logo or letter, name, description, usage slot, switch, busy state) on `ListItem`, with stories for on, off, long text and phone width, matching the mockup in both themes
+- [X] T023 [P] [US1] In `design/src/components/SettingsNav/`: an Integrations group after Administration with Channels, Addons and MCP servers, behind `showIntegrations`; story and `Shell` story updated
+- [X] T024 [P] [US1] Create `design/src/components/InstallSwitchRow/` (logo or letter, name, description, usage slot, switch, busy state), its own grid because the usage moves under the name on a phone, with stories for on, off, long text and phone width, matching the mockup in both themes
 - [ ] T025 [US1] Show the group to people with the permission in `webui/app/layouts/AppShell.tsx`, `webui/app/layouts/SettingsLayout.tsx` (the phone list too) and `webui/app/screens/settings/SettingsSidebar.tsx`, with a test; describe the permission in `webui/app/lib/permissions.ts` as FR-005 says
 - [ ] T026 [US1] Add `webui/app/api/endpoints/installIntegrations.ts` and `webui/app/lib/installIntegrations.ts` (the "3 agents" wording, and the question before turning off with at most three names), with tests
 - [ ] T027 [US1] Build `webui/app/routes/settings-channels.tsx` and `settings-addons.tsx` with their routes: switch, question when in use, the switch going back when saving fails, loading, failed and empty states (FR-006, FR-013, FR-031)
