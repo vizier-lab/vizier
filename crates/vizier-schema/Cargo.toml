@@ -9,7 +9,9 @@ description = "The Fleet bus contract: subjects, envelopes, messaging, leases an
 keywords = ["ai", "agent", "message-bus"]
 categories = ["asynchronous"]
 readme = "README.md"
-include = ["/src/**/*", "/Cargo.toml", "/README.md"]
+# `links` hands the proto directory to dependents' build scripts (see build.rs).
+links = "vizier_schema"
+include = ["/src/**/*", "/proto/**/*.proto", "/build.rs", "/Cargo.toml", "/README.md"]
 
 [dependencies]
 async-trait.workspace = true

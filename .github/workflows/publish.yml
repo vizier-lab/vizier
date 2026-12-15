@@ -99,6 +99,8 @@ jobs:
         run: |
           cargo package -p vizier-core --allow-dirty --no-verify --list | tee core-list.txt
           grep -qx 'assets/catalogue/api.json' core-list.txt || (echo "::error::vizier-core lacks assets/catalogue/api.json (the catalogue seed)"; exit 1)
+          cargo package -p vizier-schema --allow-dirty --no-verify --list | tee schema-list.txt
+          grep -q '^proto/vizier/v1/.*\.proto$' schema-list.txt || (echo "::error::vizier-schema lacks proto/ (vizier-grpc builds its API from it)"; exit 1)
           cargo package -p vizier-http --allow-dirty --no-verify --list | tee http-list.txt
           grep -qx 'webui-dist/index.html' http-list.txt || (echo "::error::vizier-http lacks webui-dist/index.html (the WebUI)"; exit 1)
           grep -q '^assets/integrations/' http-list.txt || (echo "::error::vizier-http lacks assets/integrations/ (the integration icons)"; exit 1)

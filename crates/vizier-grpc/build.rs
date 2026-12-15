@@ -9,7 +9,9 @@ use heck::ToUpperCamelCase;
 use prost::Message as _;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let root = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?).join("../vizier-schema/proto");
+    // Set by vizier-schema's build script (`links`): a sibling path in the workspace, the
+    // unpacked vizier-schema crate when built from crates.io.
+    let root = PathBuf::from(std::env::var("DEP_VIZIER_SCHEMA_PROTO")?);
     let dir = root.join("vizier/v1");
     println!("cargo:rerun-if-changed={}", dir.display());
 
