@@ -862,10 +862,14 @@ async fn triage_lets_only_important_events_through_within_the_limit() {
     assert!(events.iter().any(|e| e.reason.as_deref() == Some("a side branch")));
 
     // An answer that cannot be read counts as important, marked as not triaged.
+    // Triage lets it through before a run picks it up, so `settled` can hold while it still waits.
     send_event(&runtime, &trigger.id, serde_json::json!({ "ref": "garble" })).await;
+    eventually(45, || async {
+        let events = deps.storage.list_trigger_events(&trigger.id, None, 10).await.unwrap();
+        events.iter().any(|e| e.untriaged && e.status == EventStatus::Handled)
+    })
+    .await;
     settled(&runtime, &trigger.id).await;
-    let events = deps.storage.list_trigger_events(&trigger.id, None, 10).await.unwrap();
-    assert!(events.iter().any(|e| e.untriaged && e.status == EventStatus::Handled), "{events:?}");
 
     // A storm: the limit bounds runs and deliveries, and the rest keep waiting.
     for n in 0..30 {
