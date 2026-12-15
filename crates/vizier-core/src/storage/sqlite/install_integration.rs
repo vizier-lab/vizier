@@ -448,7 +448,7 @@ mod tests {
         assert_eq!(code(s.save_global_server(&server("g2", "github"), &[]).await), "name_in_use");
 
         // Its own first, then connecting.
-        s.save_integration(&own("1", "github"), Some("a"), &[event.clone()]).await.unwrap();
+        s.save_integration(&own("1", "github"), Some("a"), std::slice::from_ref(&event)).await.unwrap();
         assert_eq!(code(s.set_connection("g", "a", true, &connected()).await), "name_in_use_on_agent");
 
         // Connected first, even to one that is off, then its own.
@@ -456,8 +456,8 @@ mod tests {
         let mut off = server("g", "github");
         off.enabled = false;
         s.save_global_server(&off, &[]).await.unwrap();
-        assert_eq!(code(s.save_integration(&own("2", "github"), Some("b"), &[event.clone()]).await), "name_in_use_on_agent");
-        s.save_integration(&own("3", "tracker"), Some("b"), &[event.clone()]).await.unwrap();
+        assert_eq!(code(s.save_integration(&own("2", "github"), Some("b"), std::slice::from_ref(&event)).await), "name_in_use_on_agent");
+        s.save_integration(&own("3", "tracker"), Some("b"), std::slice::from_ref(&event)).await.unwrap();
         assert_eq!(code(s.save_integration(&own("3", "github"), None, &[event]).await), "name_in_use_on_agent");
 
         // Renaming the global one into a name its agent has.

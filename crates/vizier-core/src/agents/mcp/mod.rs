@@ -532,7 +532,7 @@ mod tests {
     /// What a failed call of `config` as a global server says, and its status.
     async fn private_failure(config: McpClientConfig) -> (String, String) {
         let server = McpServer::private("github".into(), config);
-        let call = server.call("search".into(), Default::default()).await.err().expect("it is down").to_string();
+        let call = server.call("search".into(), Default::default()).await.expect_err("it is down").to_string();
         let crate::schema::IntegrationStatus::Unreachable { last_error } = server.status() else {
             panic!("{:?}", server.status());
         };
