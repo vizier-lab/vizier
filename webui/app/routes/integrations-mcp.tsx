@@ -154,6 +154,14 @@ const pairs = (map: unknown): KeyValuePair[] => Object.entries((map as Record<st
 // Masked values the person left alone go back as they came: the server keeps the secret.
 const toMap = (list: KeyValuePair[]) => Object.fromEntries(list.filter((p) => p.key.trim()).map((p) => [p.key.trim(), p.value]))
 
+type ServerFields = { command: string; args: string; uri: string; env: KeyValuePair[]; headers: KeyValuePair[] }
+
+/** What the form sends for a server: only the fields of its own transport. */
+export function serverSettings(transport: 'http' | 'local', f: ServerFields): Record<string, unknown> {
+    if (transport === 'http') return { transport, uri: f.uri.trim(), headers: toMap(f.headers) }
+    return { transport, command: f.command.trim(), args: f.args.split('\n').map((a) => a.trim()).filter(Boolean), env: toMap(f.env) }
+}
+
 type FormProps = {
     item?: IntegrationItem
     onSave: (name: string, settings: Record<string, unknown>, enabled: boolean) => Promise<void>
@@ -183,18 +191,8 @@ function ServerForm({ item, onSave, onCancel, onDelete }: FormProps) {
                 e.preventDefault()
                 setBusy(true)
                 setProblem(undefined)
-                const settings: Record<string, unknown> =
-                    transport === 'http'
-                        ? { transport, uri: uri.trim() }
-                        : {
-                              transport,
-                              command: command.trim(),
-                              args: args.split('\n').map((a) => a.trim()).filter(Boolean),
-                              // Masked values the person left alone go back as they came: the server keeps the secret.
-                              env: Object.fromEntries(env.filter((p) => p.key.trim()).map((p) => [p.key.trim(), p.value])),
-                          }
                 try {
-                    await onSave(name.trim(), settings, enabled)
+                    await onSave(name.trim(), serverSettings(transport, { command, args, uri, env, headers }), enabled)
                 } catch (err) {
                     setProblem(err instanceof ApiError || err instanceof Error ? err.message : 'It could not be saved.')
                 } finally {
