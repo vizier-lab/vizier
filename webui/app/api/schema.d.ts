@@ -697,6 +697,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/integrations/{integration_id}/oauth/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/link-targets": {
         parameters: {
             query?: never;
@@ -1813,6 +1829,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["kind_icon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/oauth/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["callback"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3067,6 +3099,16 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_OAuthStartResponse: {
+            data?: {
+                authorize_url: string;
+                /** Format: date-time */
+                expires_at: string;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_LinkTargets: {
             data?: {
                 artifacts: string[];
@@ -3846,6 +3888,8 @@ export interface components {
                 icon: string;
                 id: string;
                 name: string;
+                /** @description Whether the kind declares an OAuth flow a client can start. */
+                oauth?: boolean;
                 /** @description The role permission needed to add it, turn it on or change it. */
                 required_permission?: string | null;
                 /** @description What to tell a person before they add it. */
@@ -5850,6 +5894,10 @@ export interface components {
             /** @enum {string} */
             state: "failed";
         } | {
+            reason: string;
+            /** @enum {string} */
+            state: "needs_attention";
+        } | {
             last_error: string;
             /** @enum {string} */
             state: "unreachable";
@@ -5859,6 +5907,8 @@ export interface components {
         };
         /** @description An integration as every response shows it: settings redacted by its kind. */
         IntegrationView: {
+            /** @description The durable attention reason, `null` when clear, so a client can render one banner. */
+            attention?: string | null;
             creator?: components["schemas"]["Requester"] | null;
             /** @description The agent's name, or the username. */
             creator_name?: string | null;
@@ -5893,6 +5943,8 @@ export interface components {
             /** @description An embedded icon, served from `/integrations/kinds/{id}/icon`. */
             icon: string;
             name: string;
+            /** @description Whether the kind declares an OAuth flow a client can start. */
+            oauth?: boolean;
         };
         /** @description A kind as the create form reads it. */
         KindResponse: {
@@ -5910,6 +5962,8 @@ export interface components {
             icon: string;
             id: string;
             name: string;
+            /** @description Whether the kind declares an OAuth flow a client can start. */
+            oauth?: boolean;
             /** @description The role permission needed to add it, turn it on or change it. */
             required_permission?: string | null;
             /** @description What to tell a person before they add it. */
@@ -6283,6 +6337,15 @@ export interface components {
             cost_today_usd: number;
         };
         /** @description An agent page and the version a client event came from. */
+        OAuthStart: {
+            /** @description `server` (default) or `loopback`. */
+            redirect?: string | null;
+        };
+        OAuthStartResponse: {
+            authorize_url: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
         PageSource: {
             page_id: string;
             /** Format: int32 */
@@ -15163,6 +15226,99 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_Zone"];
                 };
+            };
+        };
+    };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Integration ID */
+                integration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OAuthStart"];
+            };
+        };
+        responses: {
+            /** @description The provider consent URL and when the sign-in link expires */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_OAuthStartResponse"];
+                };
+            };
+            /** @description oauth_not_declared, base_url_required, loopback_not_allowed or no_scopes */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller may not edit this integration */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown agent or integration, or not attached */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    callback: {
+        parameters: {
+            query?: {
+                /** @description Authorization code from the provider */
+                code?: string;
+                /** @description The single-use state value */
+                state?: string;
+                /** @description Provider refusal, if any */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connected; a fixed HTML page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
+                };
+            };
+            /** @description One fixed refusal page for every failure */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": unknown;
+                };
+            };
+            /** @description Too many misses from this address */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

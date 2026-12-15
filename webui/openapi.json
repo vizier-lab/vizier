@@ -3512,6 +3512,65 @@
         }
       }
     },
+    "/agents/{agent_id}/integrations/{integration_id}/oauth/start": {
+      "post": {
+        "tags": [
+          "api::v1::integrations_oauth"
+        ],
+        "operationId": "start",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "integration_id",
+            "in": "path",
+            "description": "Integration ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OAuthStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The provider consent URL and when the sign-in link expires",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_OAuthStartResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "oauth_not_declared, base_url_required, loopback_not_allowed or no_scopes"
+          },
+          "403": {
+            "description": "The caller may not edit this integration"
+          },
+          "404": {
+            "description": "Unknown agent or integration, or not attached"
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/link-targets": {
       "get": {
         "tags": [
@@ -8220,6 +8279,60 @@
           },
           "404": {
             "description": "No such kind"
+          }
+        }
+      }
+    },
+    "/integrations/oauth/callback": {
+      "get": {
+        "tags": [
+          "api::v1::integrations_oauth"
+        ],
+        "operationId": "callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "description": "Authorization code from the provider",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "The single-use state value",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "Provider refusal, if any",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Connected; a fixed HTML page",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "400": {
+            "description": "One fixed refusal page for every failure",
+            "content": {
+              "text/html": {}
+            }
+          },
+          "429": {
+            "description": "Too many misses from this address"
           }
         }
       }
@@ -13271,6 +13384,41 @@
           }
         }
       },
+      "APIResponse_OAuthStartResponse": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "authorize_url",
+              "expires_at"
+            ],
+            "properties": {
+              "authorize_url": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Overview": {
         "type": "object",
         "required": [
@@ -15625,6 +15773,10 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "oauth": {
+                  "type": "boolean",
+                  "description": "Whether the kind declares an OAuth flow a client can start."
                 },
                 "required_permission": {
                   "type": [
@@ -22653,6 +22805,25 @@
           },
           {
             "type": "object",
+            "description": "The connection needs a person's action; `reason` is one of the four fixed codes.",
+            "required": [
+              "reason",
+              "state"
+            ],
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "needs_attention"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "This agent's connection to an MCP server is down.",
             "required": [
               "last_error",
@@ -22700,6 +22871,13 @@
           "settings"
         ],
         "properties": {
+          "attention": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The durable attention reason, `null` when clear, so a client can render one banner."
+          },
           "creator": {
             "oneOf": [
               {
@@ -22812,6 +22990,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "oauth": {
+            "type": "boolean",
+            "description": "Whether the kind declares an OAuth flow a client can start."
           }
         }
       },
@@ -22884,6 +23066,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "oauth": {
+            "type": "boolean",
+            "description": "Whether the kind declares an OAuth flow a client can start."
           },
           "required_permission": {
             "type": [
@@ -24011,6 +24197,34 @@
           "failed",
           "success"
         ]
+      },
+      "OAuthStart": {
+        "type": "object",
+        "properties": {
+          "redirect": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`server` (default) or `loopback`."
+          }
+        }
+      },
+      "OAuthStartResponse": {
+        "type": "object",
+        "required": [
+          "authorize_url",
+          "expires_at"
+        ],
+        "properties": {
+          "authorize_url": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       },
       "OverlapPolicy": {
         "type": "string",

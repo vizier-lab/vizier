@@ -25,6 +25,7 @@ pub mod embedding;
 pub mod files;
 pub mod hooks;
 pub mod integrations;
+pub mod integrations_oauth;
 pub mod notifications;
 pub mod overview;
 pub mod providers;
@@ -305,6 +306,12 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         )
         // The catalogue: readable by any signed-in user; logos are public.
         .nest("/catalogue", catalogue::catalogue(state.clone()))
+        // Start an OAuth connection for one agent integration. Authenticated.
+        .route(
+            "/agents/{agent_id}/integrations/{integration_id}/oauth/start",
+            post(integrations_oauth::start)
+                .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
         // Protected routes
         .nest(
             "/agents",

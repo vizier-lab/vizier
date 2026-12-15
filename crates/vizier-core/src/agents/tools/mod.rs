@@ -75,6 +75,8 @@ pub mod http_client;
 mod image_gen;
 #[cfg(feature = "addon-metavizier")]
 pub mod metavizier;
+#[cfg(feature = "addon-google-workspace")]
+pub mod google_workspace;
 #[cfg(feature = "addon-documents")]
 pub mod office;
 pub(crate) mod python;
@@ -84,6 +86,7 @@ pub mod searxng;
 mod scheduler;
 mod scratchpad;
 pub mod triggers;
+pub mod untrusted;
 pub mod secrets;
 pub mod sessions;
 pub mod self_integrations;

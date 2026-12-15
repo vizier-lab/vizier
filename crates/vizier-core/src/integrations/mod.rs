@@ -15,8 +15,10 @@ use crate::{
 };
 
 pub mod access;
+pub mod attention;
 pub mod kind;
 pub mod kinds;
+pub mod oauth;
 pub mod service;
 
 use kind::{AgentToolContext, Contribution, IntegrationKind};
@@ -47,6 +49,8 @@ impl IntegrationKinds {
                 Arc::new(kinds::shell::ShellKind),
                 #[cfg(feature = "addon-documents")]
                 Arc::new(kinds::office::OfficeKind),
+                #[cfg(feature = "addon-google-workspace")]
+                Arc::new(kinds::google_workspace::GoogleWorkspaceKind),
                 Arc::new(kinds::mcp::McpKind),
             ],
         }
@@ -260,6 +264,9 @@ pub fn agent_status(
     if !missing.is_empty() {
         return IntegrationStatus::Incomplete { missing };
     }
+    if let Some(reason) = &integration.attention {
+        return IntegrationStatus::NeedsAttention { reason: reason.clone() };
+    }
     if let Some(server) = snapshot.mcp_server(&integration.id) {
         return server.status();
     }
@@ -316,6 +323,7 @@ mod tests {
             name: name.into(),
             settings,
             enabled: true,
+            attention: None,
             creator: None,
             agents: vec!["dp-a".into()],
             created_at: crate::time::now(),
@@ -364,6 +372,30 @@ mod tests {
 
         let gone = IntegrationTools::build(&kinds, &[], &ctx, Some(&second));
         assert!(gone.mcp.is_empty());
+    }
+
+    #[tokio::test]
+    async fn attention_reports_needs_attention_and_a_fixed_reason() {
+        let kinds = IntegrationKinds::builtin();
+        let mut marked = brave("key");
+        marked.attention = Some(crate::schema::AttentionReason::InvalidGrant.as_str().into());
+        let ctx = ctx().await.0;
+        let snapshot = IntegrationTools::build(&kinds, std::slice::from_ref(&marked), &ctx, None);
+        let kind = kinds.get("brave_search").unwrap();
+        let status = agent_status(kind.as_ref(), &marked, &snapshot, &ctx.health);
+        assert_eq!(
+            status,
+            IntegrationStatus::NeedsAttention { reason: "invalid_grant".into() }
+        );
+        assert!(crate::schema::AttentionReason::parse("invalid_grant").is_some());
+        let fixed: Vec<&str> = crate::schema::AttentionReason::ALL
+            .iter()
+            .map(|reason| reason.as_str())
+            .collect();
+        assert_eq!(
+            fixed,
+            ["invalid_grant", "consent_required", "account_mismatch", "client_rejected"]
+        );
     }
 
     #[tokio::test]

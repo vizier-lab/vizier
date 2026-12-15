@@ -1,0 +1,457 @@
+//! The Google API client: bearer auth, refresh on 401, bounded error mapping.
+
+use std::time::Duration;
+
+use reqwest::StatusCode;
+use serde_json::Value;
+
+use crate::{
+    addons::google_workspace,
+    dependencies::VizierDependencies,
+    integrations::{
+        attention,
+        kind::IntegrationKind,
+        oauth::{self, OAuthError},
+    },
+    schema::{AttentionReason, Integration},
+    storage::integration::IntegrationStorage,
+};
+
+const TIMEOUT: Duration = Duration::from_secs(30);
+const REFRESH_SKEW_SECS: i64 = 60;
+const DEFAULT_EXPIRES_IN_SECS: i64 = 300;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GoogleError {
+    NotFound,
+    NoPermission,
+    RateLimited { retry_after_secs: u64 },
+    NeedsAttention,
+    Transient,
+    Unsupported,
+}
+
+impl std::fmt::Display for GoogleError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let sentence = match self {
+            Self::NotFound => "The requested item was not found.",
+            Self::NoPermission => "The connected account does not have permission for this.",
+            Self::RateLimited { .. } => "Google rate-limited the request; wait and try again.",
+            Self::NeedsAttention => "The Google connection needs attention; connect it again.",
+            Self::Transient => "Google could not be reached; try again later.",
+            Self::Unsupported => "This item type is not supported.",
+        };
+        f.write_str(sentence)
+    }
+}
+
+impl std::error::Error for GoogleError {}
+
+#[derive(Clone)]
+pub struct GoogleClient {
+    deps: VizierDependencies,
+    integration: Integration,
+    api_base: String,
+}
+
+fn parse_retry_after(headers: &reqwest::header::HeaderMap) -> u64 {
+    headers
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .filter(|secs| *secs > 0)
+        .unwrap_or(60)
+}
+
+fn is_rate_limit_body(body: &str) -> bool {
+    let lower = body.to_ascii_lowercase();
+    [
+        "ratelimitexceeded",
+        "userratelimitexceeded",
+        "quotaexceeded",
+        "rate limit exceeded",
+        "too many requests",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+impl GoogleClient {
+    /// A client for one integration, against Google's Gmail API (or the test stub when
+    /// `VIZIER_GOOGLE_STUB` is set).
+    pub fn new(deps: VizierDependencies, integration: Integration) -> Self {
+        let api_base = google_workspace::api_base();
+        Self { deps, integration, api_base }
+    }
+
+    /// The same client against an explicit API base, for local stubs.
+    pub fn with_api_base(
+        deps: VizierDependencies,
+        integration: Integration,
+        api_base: impl Into<String>,
+    ) -> Self {
+        Self {
+            deps,
+            integration,
+            api_base: api_base.into().trim_end_matches('/').to_string(),
+        }
+    }
+
+    pub fn integration(&self) -> &Integration {
+        &self.integration
+    }
+
+    fn kind(&self) -> Result<std::sync::Arc<dyn IntegrationKind>, GoogleError> {
+        self.deps
+            .integration_kinds
+            .get(&self.integration.kind)
+            .ok_or(GoogleError::Unsupported)
+    }
+
+    /// A usable access token: from memory when still fresh, else refreshed from the stored
+    /// refresh token. A refused grant marks the integration and returns `NeedsAttention`.
+    pub async fn access_token(&self) -> Result<String, GoogleError> {
+        let now = crate::time::now();
+        if let Some(cached) = self.deps.token_cache.get(&self.integration.id)
+            && cached.fresh(now, chrono::Duration::seconds(REFRESH_SKEW_SECS))
+        {
+            return Ok(cached.token);
+        }
+        let kind = self.kind()?;
+        let spec = kind.oauth().ok_or(GoogleError::Unsupported)?;
+        let refresh_token = self
+            .integration
+            .settings
+            .get(spec.refresh_token_field)
+            .and_then(Value::as_str)
+            .filter(|token| !token.trim().is_empty())
+            .ok_or(GoogleError::NeedsAttention)?;
+        match oauth::refresh(&self.deps.http, &spec, &self.integration.settings, refresh_token).await
+        {
+            Ok(grant) => {
+                let Some(access_token) = grant.access_token else {
+                    return Err(GoogleError::Transient);
+                };
+                let expires_in = grant.expires_in.unwrap_or(DEFAULT_EXPIRES_IN_SECS).max(1);
+                self.deps.token_cache.put(
+                    &self.integration.id,
+                    access_token.clone(),
+                    now + chrono::Duration::seconds(expires_in),
+                );
+                if let Some(scope) = grant.scope {
+                    self.update_granted_scopes(&spec.granted_scopes_field, &scope).await;
+                }
+                Ok(access_token)
+            }
+            Err(OAuthError::InvalidGrant) => {
+                self.mark(AttentionReason::InvalidGrant).await;
+                Err(GoogleError::NeedsAttention)
+            }
+            Err(OAuthError::Rejected(code)) => {
+                let reason = if code == "invalid_client" {
+                    AttentionReason::ClientRejected
+                } else {
+                    AttentionReason::InvalidGrant
+                };
+                self.mark(reason).await;
+                Err(GoogleError::NeedsAttention)
+            }
+            Err(OAuthError::Transient) => Err(GoogleError::Transient),
+            Err(OAuthError::Unusable) => Err(GoogleError::NeedsAttention),
+        }
+    }
+
+    async fn mark(&self, reason: AttentionReason) {
+        self.deps.token_cache.drop(&self.integration.id);
+        if let Err(e) = attention::set(&self.deps, &self.integration.id, reason).await {
+            tracing::warn!("could not mark the integration as needing attention: {e}");
+        }
+    }
+
+    async fn update_granted_scopes(&self, field: &str, scope: &str) {
+        let granted: Vec<String> = scope.split_whitespace().map(str::to_string).collect();
+        let Ok(Some(mut current)) = self.deps.storage.get_integration(&self.integration.id).await
+        else {
+            return;
+        };
+        let existing: Vec<String> = current
+            .settings
+            .get(field)
+            .and_then(Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if existing != granted
+            && let Some(map) = current.settings.as_object_mut()
+        {
+            map.insert(field.to_string(), serde_json::json!(granted));
+            current.updated_at = crate::time::now();
+            if let Err(e) = self.deps.storage.save_integration(&current, None, &[]).await {
+                tracing::warn!("could not save refreshed granted scopes: {e}");
+            }
+        }
+    }
+
+    async fn send_once(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        query: &[(&str, &str)],
+        body: Option<&Value>,
+        token: &str,
+    ) -> Result<reqwest::Response, GoogleError> {
+        let url = format!("{}{}", self.api_base.trim_end_matches('/'), path);
+        let mut request = self
+            .deps
+            .http
+            .request(method, url)
+            .timeout(TIMEOUT)
+            .bearer_auth(token);
+        if !query.is_empty() {
+            request = request.query(query);
+        }
+        if let Some(body) = body {
+            request = request.json(body);
+        }
+        request.send().await.map_err(|_| GoogleError::Transient)
+    }
+
+    async fn map_response(response: reqwest::Response) -> Result<Value, GoogleError> {
+        let status = response.status();
+        let retry_after = parse_retry_after(response.headers());
+        let body = response.text().await.unwrap_or_default();
+        if status.is_success() {
+            if body.trim().is_empty() {
+                return Ok(Value::Null);
+            }
+            return serde_json::from_str(&body).map_err(|_| GoogleError::Transient);
+        }
+        Err(match status {
+            StatusCode::NOT_FOUND | StatusCode::GONE => GoogleError::NotFound,
+            StatusCode::UNAUTHORIZED => GoogleError::NeedsAttention,
+            StatusCode::TOO_MANY_REQUESTS => {
+                GoogleError::RateLimited { retry_after_secs: retry_after }
+            }
+            StatusCode::FORBIDDEN => {
+                if is_rate_limit_body(&body) {
+                    GoogleError::RateLimited { retry_after_secs: retry_after }
+                } else {
+                    GoogleError::NoPermission
+                }
+            }
+            other if other.is_server_error() => GoogleError::Transient,
+            StatusCode::BAD_REQUEST => GoogleError::Unsupported,
+            _ => GoogleError::NoPermission,
+        })
+    }
+
+    async fn request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        query: &[(&str, &str)],
+        body: Option<&Value>,
+    ) -> Result<Value, GoogleError> {
+        let token = self.access_token().await?;
+        let response = self
+            .send_once(method.clone(), path, query, body, &token)
+            .await?;
+        if response.status() != StatusCode::UNAUTHORIZED {
+            return Self::map_response(response).await;
+        }
+        // One refresh and one retry; a 401 after a successful refresh means the grant is gone.
+        self.deps.token_cache.drop(&self.integration.id);
+        let token = self.access_token().await?;
+        let response = self
+            .send_once(method, path, query, body, &token)
+            .await?;
+        if response.status() == StatusCode::UNAUTHORIZED {
+            self.mark(AttentionReason::InvalidGrant).await;
+            return Err(GoogleError::NeedsAttention);
+        }
+        Self::map_response(response).await
+    }
+
+    pub async fn get_json(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<Value, GoogleError> {
+        self.request(reqwest::Method::GET, path, query, None).await
+    }
+
+    pub async fn post_json(&self, path: &str, body: &Value) -> Result<Value, GoogleError> {
+        self.request(reqwest::Method::POST, path, &[], Some(body)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{
+        Router,
+        extract::State,
+        http::{HeaderMap, StatusCode},
+        response::IntoResponse,
+        routing::{get, post},
+    };
+    use serde_json::json;
+
+    use super::*;
+    use crate::{
+        config::VizierConfig,
+        schema::{EventAction, EventDraft, IntegrationFamily, Requester},
+    };
+
+    #[derive(Clone, Default)]
+    struct Stub {
+        refresh_fail: bool,
+        api_calls: Arc<Mutex<Vec<Option<String>>>>,
+        expire_immediately: bool,
+    }
+
+    async fn token(State(stub): State<Stub>) -> impl IntoResponse {
+        if stub.refresh_fail {
+            return (
+                StatusCode::BAD_REQUEST,
+                axum::Json(json!({"error": "invalid_grant"})),
+            )
+                .into_response();
+        }
+        axum::Json(json!({
+            "access_token": "fresh-access-token",
+            "expires_in": if stub.expire_immediately { 0 } else { 3600 },
+            "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose",
+            "token_type": "Bearer",
+        }))
+        .into_response()
+    }
+
+    async fn api(State(stub): State<Stub>, headers: HeaderMap) -> impl IntoResponse {
+        let auth = headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        stub.api_calls.lock().unwrap().push(auth.clone());
+        if auth.as_deref() == Some("Bearer stale-token") {
+            return (StatusCode::UNAUTHORIZED, "{}").into_response();
+        }
+        if auth.as_deref() == Some("Bearer rate-limited") {
+            return (
+                StatusCode::FORBIDDEN,
+                axum::Json(json!({"error": {"message": "User rate limit exceeded"}})),
+            )
+                .into_response();
+        }
+        axum::Json(json!({"ok": true})).into_response()
+    }
+
+    async fn stub(refresh_fail: bool, expire_immediately: bool) -> (String, Stub) {
+        let stub = Stub { refresh_fail, expire_immediately, ..Default::default() };
+        let app = Router::new()
+            .route("/token", post(token))
+            .route("/gmail/v1/check", get(api))
+            .with_state(stub.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        (url, stub)
+    }
+
+    async fn setup(base: &str, refresh_token: Option<&str>) -> (VizierDependencies, Integration, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let config = VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        let deps = VizierDependencies::new(config).await.unwrap();
+        let mut settings = json!({
+            "client_id": "cid",
+            "client_secret": "csecret",
+            "gmail": true,
+            "calendar": false,
+            "drive": false,
+        });
+        if let Some(token) = refresh_token {
+            settings["refresh_token"] = json!(token);
+        }
+        let integration = Integration {
+            id: "g1".into(),
+            kind: "google_workspace".into(),
+            family: IntegrationFamily::Addon,
+            name: "Google Workspace".into(),
+            settings,
+            enabled: true,
+            attention: None,
+            creator: None,
+            agents: vec![],
+            created_at: crate::time::now(),
+            updated_at: crate::time::now(),
+        };
+        deps.storage
+            .save_integration(
+                &integration,
+                Some("a1"),
+                &[EventDraft::new(Requester::User("p".into()), EventAction::Created)],
+            )
+            .await
+            .unwrap();
+        let _ = base;
+        (deps, integration, dir)
+    }
+
+    #[tokio::test]
+    async fn a_401_triggers_one_refresh_and_one_retry() {
+        let _guard = crate::tests_support::env_lock();
+        let (base, stub) = stub(false, false).await;
+        unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
+        let (deps, integration, _dir) = setup(&base, Some("refresh-token-secret")).await;
+        deps.token_cache.put("g1", "stale-token", crate::time::now() + chrono::Duration::seconds(300));
+        let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
+        assert_eq!(client.get_json("/check", &[]).await.unwrap(), json!({"ok": true}));
+        let calls = stub.api_calls.lock().unwrap().clone();
+        assert_eq!(
+            calls,
+            vec![
+                Some("Bearer stale-token".to_string()),
+                Some("Bearer fresh-access-token".to_string())
+            ]
+        );
+        unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+    }
+
+    #[tokio::test]
+    async fn a_refused_grant_needs_attention_and_marks_the_integration() {
+        let _guard = crate::tests_support::env_lock();
+        let (base, _stub) = stub(true, false).await;
+        unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
+        let (deps, integration, _dir) = setup(&base, Some("dead-refresh-token")).await;
+        let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
+        assert_eq!(client.get_json("/check", &[]).await, Err(GoogleError::NeedsAttention));
+        let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+        assert_eq!(stored.attention.as_deref(), Some("invalid_grant"));
+        unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+    }
+
+    #[tokio::test]
+    async fn a_403_quota_is_rate_limited_and_sets_no_attention() {
+        let _guard = crate::tests_support::env_lock();
+        let (base, _stub) = stub(false, false).await;
+        unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
+        let (deps, integration, _dir) = setup(&base, Some("refresh-token-secret")).await;
+        deps.token_cache.put("g1", "rate-limited", crate::time::now() + chrono::Duration::seconds(300));
+        let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
+        assert_eq!(
+            client.get_json("/check", &[]).await,
+            Err(GoogleError::RateLimited { retry_after_secs: 60 })
+        );
+        let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+        assert!(stored.attention.is_none());
+        unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+    }
+}

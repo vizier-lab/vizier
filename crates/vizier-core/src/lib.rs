@@ -72,6 +72,8 @@ pub mod prelude {
 // Stable tier.
 pub mod access;
 pub mod agents_client;
+#[cfg(feature = "addon-google-workspace")]
+pub mod addons;
 pub mod auth;
 pub mod config;
 pub mod error;

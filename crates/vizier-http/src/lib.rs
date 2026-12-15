@@ -258,6 +258,8 @@ where
         api::v1::integrations::delete_integration,
         api::v1::integrations::list_kinds,
         api::v1::integrations::kind_icon,
+        api::v1::integrations_oauth::start,
+        api::v1::integrations_oauth::callback,
         api::v1::agents::agent_chat,
         api::v1::agents::agent_btw,
         api::v1::agents::core::get_core,

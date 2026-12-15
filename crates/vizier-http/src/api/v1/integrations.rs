@@ -46,7 +46,13 @@ pub fn integrations(state: HTTPState) -> Router<HTTPState> {
             get(get_integration).put(update_integration).delete(delete_integration),
         )
         .route_layer(middleware::from_fn_with_state(state, require_auth));
-    let public = Router::new().route("/kinds/{id}/icon", get(kind_icon));
+    let public = Router::new()
+        .route("/kinds/{id}/icon", get(kind_icon))
+        // The OAuth callback is public; the single-use state is its only proof.
+        .route(
+            "/oauth/callback",
+            get(crate::api::v1::integrations_oauth::callback),
+        );
     authed.merge(public)
 }
 

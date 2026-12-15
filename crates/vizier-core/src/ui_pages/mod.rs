@@ -8,6 +8,7 @@
 pub mod edits;
 pub mod frame_source;
 pub mod limits;
+pub mod oauth;
 pub mod ticket;
 pub mod verify;
 

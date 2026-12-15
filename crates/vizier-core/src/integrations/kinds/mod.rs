@@ -7,6 +7,8 @@ pub mod http;
 pub mod mcp;
 #[cfg(feature = "addon-documents")]
 pub mod office;
+#[cfg(feature = "addon-google-workspace")]
+pub mod google_workspace;
 #[cfg(feature = "addon-metavizier")]
 pub mod metavizier;
 #[cfg(feature = "addon-searxng")]
