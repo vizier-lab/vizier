@@ -6,7 +6,7 @@ import { useSession } from '../../stores/session'
 export function SettingsSidebar({ active, admin }: { active: string; admin: boolean }) {
     const desktop = transport.authMode === 'desktop'
     const can = useSession((s) => s.can)
-    const canShare = can('owned_agents:share_conversations') || can('all_agents:share_conversations')
+    const canShare = can('agents:share_conversations')
     const nav = <SettingsNav active={active as SettingsPage} hrefFor={(p) => `/settings/${p}`} showAdministration={admin} />
     return (
         <div className="flex h-full w-256 shrink-0 flex-col bg-shell">
