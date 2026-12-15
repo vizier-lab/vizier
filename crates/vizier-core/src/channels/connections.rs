@@ -239,11 +239,14 @@ impl ChannelConnections {
         Some(RunningReader { running, reader, stopping, task })
     }
 
-    /// Reconcile on every channel change, and whenever the gate's answers change (a reader
+    /// Reconcile now, on every channel change, and whenever the gate's answers change (a reader
     /// lease won or lost), until the process stops.
     pub async fn watch(self: Arc<Self>) {
         let mut events = self.deps.transport.subscribe_integration_changes();
         let mut gate = self.gate.changes();
+        // Only once subscribed: this first look is what makes a lease-backed gate compete, and a
+        // lease won before anyone listens would leave its bot held by this node but unread.
+        self.reconcile().await;
         loop {
             let gate_changed = async {
                 match gate.as_mut() {
@@ -473,6 +476,56 @@ mod tests {
             connections.reconcile().await;
             assert_eq!(running(&connections).await, ["conn-a", "conn-b"]);
             assert_eq!(started.load(Ordering::SeqCst), 3);
+        }
+
+        /// Says no to the first question and opens right after it, as a lease won at once does.
+        struct OpensOnceAsked {
+            asked: AtomicBool,
+            changes: tokio::sync::watch::Sender<u64>,
+        }
+
+        impl Gate for OpensOnceAsked {
+            fn may_run(&self) -> bool {
+                true
+            }
+            fn may_run_for(&self, _: &GateKey) -> bool {
+                let open = self.asked.swap(true, Ordering::SeqCst);
+                if !open {
+                    self.changes.send_modify(|n| *n += 1);
+                }
+                open
+            }
+            fn changes(&self) -> Option<tokio::sync::watch::Receiver<u64>> {
+                Some(self.changes.subscribe())
+            }
+        }
+
+        #[tokio::test]
+        async fn a_gate_that_opens_during_the_first_look_still_starts_the_reader() {
+            let dir = tempfile::tempdir().unwrap();
+            let config = crate::config::VizierConfig {
+                workspace: dir.path().to_string_lossy().to_string(),
+                ..Default::default()
+            };
+            let started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let kind = Arc::new(IdleChannel { started: started.clone() });
+            let deps = VizierDependencies::with_kinds(config, vec![kind]).await.unwrap();
+            save(&deps, "conn-a", "agent-a").await;
+
+            let gate = OpensOnceAsked { asked: AtomicBool::new(false), changes: tokio::sync::watch::channel(0).0 };
+            let readers = crate::channels::ChannelReaders::new(deps, Arc::new(gate));
+            let wait_for_start = async {
+                while started.load(Ordering::SeqCst) == 0 {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            };
+            tokio::select! {
+                _ = readers.run() => panic!("the channel watcher stopped"),
+                done = tokio::time::timeout(Duration::from_secs(5), wait_for_start) => {
+                    done.expect("the reader starts once its gate opens");
+                }
+            }
+            readers.shutdown().await;
         }
 
         #[tokio::test]

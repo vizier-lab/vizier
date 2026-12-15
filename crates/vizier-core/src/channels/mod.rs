@@ -61,7 +61,6 @@ impl ChannelReaders {
     /// Starts the readers and keeps them in step with storage. Never returns while healthy:
     /// a subsystem that returns is a stop (#51).
     pub async fn run(&self) -> Result<()> {
-        self.connections.reconcile().await;
         self.connections.clone().watch().await;
         Err(anyhow::anyhow!("the channel watcher stopped"))
     }
