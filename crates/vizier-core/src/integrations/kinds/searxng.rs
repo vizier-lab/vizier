@@ -47,6 +47,7 @@ impl IntegrationKind for SearxngKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "SearXNG",
             description: "Search the web and the news through a SearXNG instance",
             icon: "searxng",

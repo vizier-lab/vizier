@@ -300,6 +300,69 @@ impl Notifications {
         self.record_all(drafts).await;
     }
 
+    /// The integration needs a person: its grant cannot be used, or a reason a person can act on.
+    /// One notification per distinct reason; never carries a setting value.
+    pub async fn integration_attention(
+        &self,
+        integration_id: &str,
+        name: &str,
+        family: IntegrationFamily,
+        reason: crate::schema::AttentionReason,
+        agent_ids: &[String],
+        at: Timestamp,
+    ) {
+        let summary = format!("{name}: {}", reason.message());
+        let drafts: Vec<_> = agent_ids
+            .iter()
+            .map(|agent_id| {
+                draft(
+                    format!(
+                        "integration:{integration_id}:attention:{}:{agent_id}:{}",
+                        reason.as_str(),
+                        at.timestamp_millis()
+                    ),
+                    agent_id,
+                    NotificationCategory::Integration,
+                    NotificationTone::Failed,
+                    summary.clone(),
+                    text::integrations_href(agent_id, family),
+                    at,
+                )
+            })
+            .collect();
+        self.record_all(drafts).await;
+    }
+
+    /// A connection was connected or reconnected by a callback.
+    pub async fn integration_connected(
+        &self,
+        integration_id: &str,
+        name: &str,
+        family: IntegrationFamily,
+        agent_ids: &[String],
+        at: Timestamp,
+    ) {
+        let summary = format!("{name} is connected.");
+        let drafts: Vec<_> = agent_ids
+            .iter()
+            .map(|agent_id| {
+                draft(
+                    format!(
+                        "integration:{integration_id}:connected:{agent_id}:{}",
+                        at.timestamp_millis()
+                    ),
+                    agent_id,
+                    NotificationCategory::Integration,
+                    NotificationTone::Default,
+                    summary.clone(),
+                    text::integrations_href(agent_id, family),
+                    at,
+                )
+            })
+            .collect();
+        self.record_all(drafts).await;
+    }
+
     /// A self-management grant switched on or off.
     pub async fn integration_grant(
         &self,

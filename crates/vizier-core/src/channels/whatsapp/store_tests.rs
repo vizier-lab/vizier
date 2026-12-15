@@ -34,6 +34,7 @@ async fn backend() -> (DeviceBackend, SqlStore, tempfile::TempDir) {
         name: "wa".into(),
         settings: serde_json::json!({"phone_number": "15551234567"}),
         enabled: true,
+        attention: None,
         creator: None,
         agents: vec![],
         created_at: crate::time::now(),

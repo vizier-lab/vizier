@@ -92,6 +92,7 @@ impl IntegrationKind for McpKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "MCP server",
             description: "Tools from a Model Context Protocol server",
             icon: "mcp",

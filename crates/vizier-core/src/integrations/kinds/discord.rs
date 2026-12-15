@@ -34,6 +34,7 @@ impl IntegrationKind for DiscordKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Discord",
             description: "Chat with the agent from a Discord bot",
             icon: "discord",

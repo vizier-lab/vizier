@@ -35,6 +35,7 @@ impl IntegrationKind for ShellKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Shell",
             description: "Run commands on the machine running Vizier, starting in its home directory",
             icon: "shell",

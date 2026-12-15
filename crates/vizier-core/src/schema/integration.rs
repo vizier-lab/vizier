@@ -47,6 +47,9 @@ pub struct Integration {
     /// Shape set by the kind. Secrets are stored in clear, like `provider_config`.
     pub settings: serde_json::Value,
     pub enabled: bool,
+    /// Why a person must act, or `None`. Written through `integrations::attention`.
+    #[serde(default)]
+    pub attention: Option<String>,
     /// Who made it: a person or the agent itself. Informational; grants nothing.
     pub creator: Option<Requester>,
     /// The agents it is linked to, from `integration_attachment`: exactly one for anything
@@ -102,6 +105,8 @@ pub enum IntegrationStatus {
     },
     /// A fatal channel error, or an addon's auth error.
     Failed { last_error: String },
+    /// The connection needs a person's action; `reason` is one of the four fixed codes.
+    NeedsAttention { reason: String },
     /// This agent's connection to an MCP server is down.
     Unreachable { last_error: String },
     /// The agent isn't running, so nothing can be said.
@@ -114,6 +119,60 @@ impl IntegrationStatus {
         match self {
             Self::Pairing { expires_at, .. } => Self::Pairing { code: None, expires_at },
             other => other,
+        }
+    }
+}
+
+/// The fixed reasons an integration can need a person's attention. The text shown to people
+/// comes from a fixed table, never from a provider's response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+pub enum AttentionReason {
+    /// The grant was refused: sign in again.
+    InvalidGrant,
+    /// A service was switched on whose scopes were not granted.
+    ConsentRequired,
+    /// The token's account address differs from the connected one.
+    AccountMismatch,
+    /// The client id or secret was refused.
+    ClientRejected,
+}
+
+impl AttentionReason {
+    pub const ALL: [Self; 4] = [
+        Self::InvalidGrant,
+        Self::ConsentRequired,
+        Self::AccountMismatch,
+        Self::ClientRejected,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidGrant => "invalid_grant",
+            Self::ConsentRequired => "consent_required",
+            Self::AccountMismatch => "account_mismatch",
+            Self::ClientRejected => "client_rejected",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|reason| reason.as_str() == value)
+    }
+
+    /// The fixed sentence a person reads.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::InvalidGrant => "Sign in to Google again to reconnect this account.",
+            Self::ConsentRequired => {
+                "Google consent is needed for the services switched on; connect the account again."
+            }
+            Self::AccountMismatch => {
+                "The Google account no longer matches the connected account; connect it again."
+            }
+            Self::ClientRejected => {
+                "Google refused the OAuth client id or secret; check them and connect again."
+            }
         }
     }
 }

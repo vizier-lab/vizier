@@ -29,6 +29,7 @@ impl IntegrationKind for MetavizierKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Metavizier",
             description: "Create and manage other agents for the person talking to this one",
             icon: "metavizier",

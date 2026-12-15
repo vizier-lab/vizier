@@ -70,6 +70,7 @@ pub mod catalogue_source;
 pub mod memory;
 pub mod memory_bundle;
 pub mod notification;
+pub mod oauth;
 pub mod platform_link;
 pub mod rail;
 pub mod agent_change;
@@ -157,6 +158,7 @@ where
         + SsoSessionStorage
         + ReactionStorage
         + IntegrationStorage
+        + crate::storage::oauth::OAuthStorage
         + UsageStorage
         + ClientCallStorage
         + ScratchStorage

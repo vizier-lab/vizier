@@ -9,6 +9,7 @@ mod global_config;
 mod history;
 pub mod prune;
 pub mod integration;
+pub mod oauth;
 pub mod metrics;
 pub mod notification;
 pub mod provider;
@@ -64,8 +65,8 @@ pub use history::{
 };
 pub use prune::{PruneStats, prune_for_model};
 pub use integration::{
-    EventAction, EventDraft, Integration, IntegrationChanged, IntegrationEvent, IntegrationFamily,
-    IntegrationGrant, IntegrationStatus,
+    AttentionReason, EventAction, EventDraft, Integration, IntegrationChanged, IntegrationEvent,
+    IntegrationFamily, IntegrationGrant, IntegrationStatus,
 };
 pub use notification::{
     ChatUnread, InsertedNotification, NotificationCategory, NotificationCounts, NotificationDraft,

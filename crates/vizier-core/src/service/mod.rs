@@ -21,6 +21,7 @@ pub mod conversations;
 pub mod artifacts;
 pub mod secrets;
 pub mod integrations;
+pub mod oauth;
 pub mod skills;
 pub mod users;
 pub mod roles;

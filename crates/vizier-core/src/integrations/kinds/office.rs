@@ -34,6 +34,7 @@ impl IntegrationKind for OfficeKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Office",
             description: "Read and create Word, Excel and PDF files: Markdown, typed cells, CSV previews, PDF pages and conversions",
             icon: "office",

@@ -88,6 +88,7 @@ mod tests {
             name: "fs".into(),
             settings: serde_json::json!({}),
             enabled: true,
+            attention: None,
             creator: Some(crate::schema::Requester::User("bob".into())),
             agents: agents.iter().map(|a| a.to_string()).collect(),
             created_at: crate::time::now(),

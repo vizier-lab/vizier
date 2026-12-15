@@ -40,11 +40,13 @@ addon-documents = ["dep:pdf-extract", "dep:docx-rs", "dep:calamine", "dep:rust_x
 addon-searxng = []
 # The Metavizier addon: an agent that manages other agents for the person asking.
 addon-metavizier = []
+# The Google Workspace addon: Gmail read and draft tools over a connected Google account.
+addon-google-workspace = []
 utoipa = ["dep:utoipa"]
 telemetry = ["dep:opentelemetry", "dep:tracing-opentelemetry"]
 # Agent apps (specs/072-agent-apps). They run only when the host also sets `RuntimeOptions.apps`.
 subapp = ["rusqlite/hooks", "rusqlite/limits"]
-full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "addon-searxng", "addon-metavizier", "utoipa", "telemetry", "subapp"]
+full = ["channel-discord", "channel-telegram", "channel-whatsapp", "provider-media", "addon-docker", "addon-documents", "addon-searxng", "addon-metavizier", "addon-google-workspace", "utoipa", "telemetry", "subapp"]
 
 [dependencies]
 vizier-derive.workspace = true
@@ -75,6 +77,7 @@ futures.workspace = true
 glob.workspace = true
 hound = { workspace = true, optional = true }
 html2md.workspace = true
+jsonwebtoken.workspace = true
 indicatif = { workspace = true, optional = true }
 ironcalc = { workspace = true, optional = true }
 mime_guess.workspace = true

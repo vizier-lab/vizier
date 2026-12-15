@@ -26,6 +26,7 @@ impl IntegrationKind for HttpKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "HTTP",
             description: "Fetch webpages and call HTTP APIs, so the agent can read and post to the web",
             icon: "http",

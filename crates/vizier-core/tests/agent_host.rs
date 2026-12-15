@@ -162,6 +162,7 @@ async fn a_created_agent_gets_no_addon_of_its_own() {
                 name: "Office".into(),
                 settings: serde_json::json!({}),
                 enabled: true,
+                attention: None,
                 creator: Some(Requester::User("p".into())),
                 agents: vec![],
                 created_at: vizier_core::time::now(),

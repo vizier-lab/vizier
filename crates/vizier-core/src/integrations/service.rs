@@ -285,6 +285,7 @@ async fn persist_new(
         name,
         settings: new.settings,
         enabled: new.enabled,
+        attention: None,
         creator: Some(requester.clone()),
         agents: vec![],
         created_at: now,
@@ -452,6 +453,11 @@ pub async fn update(
             .await;
     }
     publish(&deps.transport, &integration, affected.clone());
+    if kind.oauth().is_some()
+        && let Err(e) = crate::service::oauth::check_scope_escalation(deps, &integration).await
+    {
+        tracing::warn!("could not check OAuth scope escalation: {e}");
+    }
     Ok((integration, affected))
 }
 
@@ -691,7 +697,7 @@ mod tests {
             IntegrationFamily::Addon
         }
         fn listing(&self) -> KindListing {
-            KindListing { name: "Kept", description: "", icon: "", fields: vec![] }
+            KindListing { oauth: false, name: "Kept", description: "", icon: "", fields: vec![] }
         }
         fn required_permission(&self) -> Option<&'static str> {
             Some("kept:use")

@@ -26,6 +26,7 @@ impl IntegrationKind for BraveSearchKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Brave Search",
             description: "Search the web and the news with Brave Search",
             icon: "brave_search",

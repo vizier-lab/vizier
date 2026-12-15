@@ -208,6 +208,7 @@ pub(crate) fn integration(
         name: id.into(),
         settings,
         enabled: true,
+        attention: None,
         creator: Some(Requester::User("admin".into())),
         agents: vec![],
         created_at: crate::time::now(),

@@ -71,6 +71,13 @@ pub trait IntegrationStorage {
 
     async fn get_integration(&self, id: &str) -> Result<Option<Integration>>;
 
+    /// Write the durable attention reason (`None` clears it). Returns the reason it held before.
+    async fn set_integration_attention(
+        &self,
+        id: &str,
+        reason: Option<&str>,
+    ) -> Result<Option<String>>;
+
     /// Upsert, recording each of `events` for every agent it is linked to, in one transaction.
     /// `attach_to` creates it on that agent (refused if the id already exists): an integration
     /// is linked to exactly one agent, once, when it is created; an update never changes links.
@@ -129,6 +136,14 @@ impl IntegrationStorage for VizierStorage {
 
     async fn get_integration(&self, id: &str) -> Result<Option<Integration>> {
         self.0.get_integration(id).await
+    }
+
+    async fn set_integration_attention(
+        &self,
+        id: &str,
+        reason: Option<&str>,
+    ) -> Result<Option<String>> {
+        self.0.set_integration_attention(id, reason).await
     }
 
     async fn save_integration(

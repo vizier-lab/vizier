@@ -205,6 +205,7 @@ impl TriggerKind for WebhookKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Webhook",
             description: "An outside system starts a run by sending a request to this trigger's address",
             icon: "webhook",

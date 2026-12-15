@@ -57,6 +57,7 @@ impl TriggerKind for MonitorKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Monitor",
             description: "A short script checks something on an interval and starts a run only when it finds something",
             icon: "activity",

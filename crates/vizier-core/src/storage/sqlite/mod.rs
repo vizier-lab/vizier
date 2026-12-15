@@ -29,6 +29,7 @@ mod catalogue_source;
 mod memory;
 pub(crate) mod memory_revision;
 mod notification;
+mod oauth;
 mod platform_link;
 mod rail;
 mod provider;
@@ -1293,6 +1294,22 @@ pub fn init_trigger_schema(conn: &Connection) -> Result<()> {
             failures       INTEGER NOT NULL DEFAULT 0,
             failed_at      INTEGER
         );
+
+        CREATE TABLE IF NOT EXISTS trigger_source_state (
+            trigger_id     TEXT PRIMARY KEY,
+            state          TEXT,
+            next_run_at    INTEGER,
+            last_run_at    INTEGER,
+            failures       INTEGER NOT NULL DEFAULT 0,
+            failed_at      INTEGER,
+            last_error     TEXT
+        );
+        INSERT INTO trigger_source_state
+            (trigger_id, state, next_run_at, last_run_at, failures, failed_at, last_error)
+        SELECT trigger_id, COALESCE(state, '{}'), next_check_at, last_check_at, failures, failed_at, last_error
+        FROM trigger_monitor
+        WHERE 1 = 1
+        ON CONFLICT (trigger_id) DO NOTHING;
         ",
     )?;
     Ok(())
@@ -1342,8 +1359,22 @@ pub fn init_integration_schema(conn: &Connection) -> Result<()> {
             scope       TEXT NOT NULL,
             created_by  TEXT,
             created_at  TEXT NOT NULL,
-            updated_at  TEXT NOT NULL
+            updated_at  TEXT NOT NULL,
+            attention   TEXT
         );
+
+        CREATE TABLE IF NOT EXISTS oauth_pending (
+            state_hash     TEXT PRIMARY KEY,
+            integration_id TEXT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
+            agent_id       TEXT NOT NULL,
+            person         TEXT NOT NULL,
+            redirect_uri   TEXT NOT NULL,
+            code_verifier  TEXT NOT NULL,
+            created_at     INTEGER NOT NULL,
+            expires_at     INTEGER NOT NULL,
+            used_at        INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_oauth_pending_expires ON oauth_pending(expires_at);
 
         CREATE TABLE IF NOT EXISTS integration_attachment (
             integration_id TEXT NOT NULL REFERENCES integration(id) ON DELETE CASCADE,
@@ -1379,6 +1410,8 @@ pub fn init_integration_schema(conn: &Connection) -> Result<()> {
     )?;
     // specs/017-agent-self-integrations data-model §1: who made it, as a `Requester`.
     add_column_if_missing(conn, "integration", "creator", "TEXT")
+        .map_err(|e| anyhow::anyhow!(e.0))?;
+    add_column_if_missing(conn, "integration", "attention", "TEXT")
         .map_err(|e| anyhow::anyhow!(e.0))?;
 
     Ok(())

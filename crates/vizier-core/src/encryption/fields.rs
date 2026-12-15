@@ -429,6 +429,29 @@ pub fn decrypt_global_config(
 
 // ---------------------------------------------------------------- integrations
 
+/// Seal one string under the engine cipher, bound to its table, record and field.
+pub fn seal(
+    cipher: &SecretCipher,
+    table: &str,
+    record: &str,
+    field: &str,
+    plaintext: &str,
+) -> Result<String> {
+    protect_value(cipher, table, record, field, plaintext, ProtectMode::Write)
+        .map(|(stored, _)| stored)
+}
+
+/// Open one string sealed by [`seal`].
+pub fn open(
+    cipher: &SecretCipher,
+    table: &str,
+    record: &str,
+    field: &str,
+    stored: &str,
+) -> Result<String> {
+    decrypt_value(cipher, table, record, field, stored)
+}
+
 /// Protect the kind-declared secret paths in an integration's settings.
 ///
 /// A known kind gets field-level protection, so transport/command/args/URL/safe-search remain

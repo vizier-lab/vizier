@@ -243,7 +243,7 @@ mod tests {
             "mail_new_message"
         }
         fn listing(&self) -> KindListing {
-            KindListing { name: "New mail", description: "", icon: "mail", fields: vec![] }
+            KindListing { oauth: false, name: "New mail", description: "", icon: "mail", fields: vec![] }
         }
         fn validate(&self, _settings: &Value) -> Result<(), String> {
             Ok(())

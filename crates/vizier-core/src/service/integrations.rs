@@ -122,8 +122,10 @@ pub struct IntegrationView {
     pub enabled: bool,
     /// Who made it: `{"user": …}` or `{"agent": …}`. Informational only.
     pub creator: Option<Requester>,
-    /// The agent's name, or the username.
+    /// Agent's name, or the username.
     pub creator_name: Option<String>,
+    /// The durable attention reason, `null` when clear, so a client can render one banner.
+    pub attention: Option<String>,
     #[cfg_attr(feature = "utoipa", schema(value_type = Object))]
     pub settings: serde_json::Value,
     /// Required settings that are missing; the integration contributes nothing until set.
@@ -145,6 +147,7 @@ pub fn view(
         enabled: integration.enabled,
         creator: integration.creator.clone(),
         creator_name: integration.creator.as_ref().map(|creator| requester_name(creator, agents, users)),
+        attention: integration.attention.clone(),
         // An unknown kind's settings could hold anything; show none of them.
         settings: kind
             .map(|k| k.redact(&integration.settings))
@@ -645,6 +648,9 @@ pub struct KindView {
     /// What to tell a person before they add it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<&'static str>,
+    /// Whether the kind declares an OAuth flow a client can start.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub oauth: bool,
 }
 
 /// The built-in kinds, of one family if given.
@@ -664,6 +670,7 @@ pub fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Vec<KindView> {
                 fields: listing.fields,
                 required_permission: kind.required_permission(),
                 warning: kind.warning(),
+                oauth: kind.oauth().is_some(),
             }
         })
         .collect()
@@ -674,3 +681,31 @@ pub fn kind_icon(s: &Services, id: &str) -> Option<&'static str> {
     s.deps().integration_kinds.get(id).map(|kind| kind.listing().icon)
 }
 
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_view_reports_the_attention_reason() {
+        let now = chrono::Local::now();
+        let integration = Integration {
+            id: "i1".into(),
+            kind: "google_workspace".into(),
+            family: IntegrationFamily::Addon,
+            name: "Google".into(),
+            settings: serde_json::json!({}),
+            enabled: true,
+            attention: Some("consent_required".into()),
+            creator: None,
+            agents: vec!["a1".into()],
+            created_at: now,
+            updated_at: now,
+        };
+        let view = view(None, &integration, &HashMap::new(), &HashMap::new());
+        assert_eq!(view.attention.as_deref(), Some("consent_required"));
+        let json = serde_json::to_value(&view).unwrap();
+        assert_eq!(json["attention"], "consent_required");
+    }
+}

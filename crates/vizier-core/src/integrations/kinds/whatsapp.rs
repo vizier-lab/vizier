@@ -46,6 +46,7 @@ impl IntegrationKind for WhatsAppKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "WhatsApp",
             description: "Chat with the agent on WhatsApp, as a linked device (unofficial)",
             icon: "whatsapp",

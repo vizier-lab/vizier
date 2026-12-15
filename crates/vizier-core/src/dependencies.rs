@@ -50,6 +50,77 @@ struct MemoryMoved {
     missing: usize,
 }
 
+/// One access token kept in memory, with when it expires.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CachedToken {
+    pub token: String,
+    pub expires_at: Timestamp,
+}
+
+impl std::fmt::Debug for CachedToken {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CachedToken")
+            .field("token", &"«redacted»")
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
+}
+
+/// Access tokens by integration id. Never serialised, never logged; `Debug` redacts them.
+#[derive(Clone, Default)]
+pub struct TokenCache(std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, CachedToken>>>);
+
+impl std::fmt::Debug for TokenCache {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TokenCache «redacted»")
+    }
+}
+
+impl TokenCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn get(&self, integration_id: &str) -> Option<CachedToken> {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(integration_id)
+            .cloned()
+    }
+
+    pub fn put(&self, integration_id: &str, token: impl Into<String>, expires_at: Timestamp) {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(
+                integration_id.to_string(),
+                CachedToken { token: token.into(), expires_at },
+            );
+    }
+
+    pub fn drop(&self, integration_id: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(integration_id);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_empty()
+    }
+}
+
+impl CachedToken {
+    /// Whether the token still has more than `skew` before it expires.
+    pub fn fresh(&self, now: Timestamp, skew: chrono::Duration) -> bool {
+        self.expires_at - skew > now
+    }
+}
+
 #[derive(Clone)]
 pub struct VizierDependencies {
     pub config: Arc<VizierConfig>,
@@ -87,6 +158,8 @@ pub struct VizierDependencies {
     pub integration_kinds: Arc<crate::integrations::IntegrationKinds>,
     /// Addon errors, written by addon tools and read for status.
     pub integration_health: crate::integrations::IntegrationHealth,
+    /// OAuth access tokens, in memory only.
+    pub token_cache: TokenCache,
     /// Each channel connection's reader health, written by `ChannelConnections` and read by
     /// agent health and integration status.
     pub channel_board: crate::channels::connections::ChannelBoard,
@@ -383,6 +456,7 @@ impl VizierDependencies {
             catalogue,
             integration_kinds: integration_kinds.clone(),
             integration_health: Default::default(),
+            token_cache: TokenCache::new(),
             channel_board: Default::default(),
             channel_pairing: Default::default(),
             sso_failures: Arc::new(Default::default()),
@@ -1665,6 +1739,39 @@ fn reply_usage_event(history: &SessionHistory) -> Option<crate::schema::usage::U
         local: false,
         call_id: None,
     })
+}
+
+#[cfg(test)]
+mod token_cache_tests {
+    use super::*;
+
+    #[test]
+    fn put_get_and_drop_work_and_expiry_is_arithmetic() {
+        let cache = TokenCache::new();
+        assert!(cache.is_empty());
+        let now = crate::time::now();
+        cache.put("i1", "access-token-secret-123", now + chrono::Duration::seconds(300));
+        let hit = cache.get("i1").unwrap();
+        assert_eq!(hit.token, "access-token-secret-123");
+        assert!(hit.fresh(now, chrono::Duration::seconds(60)));
+        assert!(!hit.fresh(now + chrono::Duration::seconds(250), chrono::Duration::seconds(60)));
+        assert!(cache.get("other").is_none());
+        cache.drop("i1");
+        assert!(cache.get("i1").is_none());
+    }
+
+    #[test]
+    fn debug_never_prints_the_token_or_its_prefix() {
+        let cache = TokenCache::new();
+        cache.put("i1", "secret-token-prefix-999", crate::time::now());
+        let debug = format!("{cache:?}");
+        let entry = format!("{:?}", cache.get("i1").unwrap());
+        for text in [debug, entry] {
+            assert!(text.contains("«redacted»"), "{text}");
+            assert!(!text.contains("secret-token"), "{text}");
+            assert!(!text.contains("999"), "{text}");
+        }
+    }
 }
 
 #[cfg(test)]

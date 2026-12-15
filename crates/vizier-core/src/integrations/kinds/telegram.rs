@@ -33,6 +33,7 @@ impl IntegrationKind for TelegramKind {
 
     fn listing(&self) -> KindListing {
         KindListing {
+            oauth: false,
             name: "Telegram",
             description: "Chat with the agent from a Telegram bot",
             icon: "telegram",

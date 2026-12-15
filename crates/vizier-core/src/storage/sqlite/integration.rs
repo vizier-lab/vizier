@@ -20,7 +20,7 @@ use crate::{
 };
 
 const COLUMNS: &str =
-    "id, kind, family, name, settings, enabled, created_by, creator, created_at, updated_at";
+    "id, kind, family, name, settings, enabled, created_by, creator, created_at, updated_at, attention";
 
 fn parse_time(s: &str) -> Timestamp {
     DateTime::parse_from_rfc3339(s)
@@ -47,6 +47,7 @@ fn from_row(row: &crate::storage::sql::Row) -> crate::storage::sql::Result<RawIn
         creator: row.get(7)?,
         created_at: row.get(8)?,
         updated_at: row.get(9)?,
+        attention: row.get(10)?,
     })
 }
 
@@ -63,6 +64,7 @@ struct RawIntegration {
     creator: Option<String>,
     created_at: String,
     updated_at: String,
+    attention: Option<String>,
 }
 
 /// Integrations matching `filter` (a SQL condition over `integration`), with their agents.
@@ -97,6 +99,7 @@ fn load(
             name: row.name,
             settings,
             enabled: row.enabled != 0,
+            attention: row.attention.clone(),
             creator: read_creator(row.creator, row.created_by),
             agents: vec![],
             created_at: parse_time(&row.created_at),
@@ -359,6 +362,33 @@ impl IntegrationStorage for SqlStorage {
 
     async fn get_integration(&self, id: &str) -> Result<Option<Integration>> {
         get(&self.conn.lock()?, &self.cipher, &*self.secret_paths, id)
+    }
+
+    async fn set_integration_attention(
+        &self,
+        id: &str,
+        reason: Option<&str>,
+    ) -> Result<Option<String>> {
+        let conn = self.conn.lock()?;
+        let tx = conn.transaction()?;
+        let previous: Option<Option<String>> = tx
+            .query_row(
+                "SELECT attention FROM integration WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let Some(previous) = previous else {
+            return Ok(None);
+        };
+        if previous.as_deref() != reason {
+            tx.execute(
+                "UPDATE integration SET attention = ?1 WHERE id = ?2",
+                params![reason, id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(previous)
     }
 
     async fn save_integration(
@@ -656,6 +686,7 @@ mod tests {
             name: name.into(),
             settings,
             enabled: true,
+            attention: None,
             creator: Some(Requester::Agent("a".into())),
             agents: vec![],
             created_at: crate::time::now(),

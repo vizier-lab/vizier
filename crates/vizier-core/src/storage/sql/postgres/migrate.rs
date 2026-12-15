@@ -133,6 +133,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "0023_agent_change",
         sql: include_str!("migrations/0023_agent_change.sql"),
     },
+    Migration {
+        version: 24,
+        name: "0024_google_workspace",
+        sql: include_str!("migrations/0024_google_workspace.sql"),
+    },
 ];
 
 /// Bring the schema `conn` sees (its `search_path`) up to the newest embedded migration.

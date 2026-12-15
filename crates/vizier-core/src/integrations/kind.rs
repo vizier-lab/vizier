@@ -112,6 +112,24 @@ pub struct KindListing {
     /// An embedded icon, served from `/integrations/kinds/{id}/icon`.
     pub icon: &'static str,
     pub fields: Vec<KindField>,
+    /// Whether the kind declares an OAuth flow a client can start.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub oauth: bool,
+}
+
+/// What an integration kind declares so the engine can run OAuth from the declaration alone.
+#[derive(Debug, Clone, Copy)]
+pub struct OAuthSpec {
+    pub authorize_url: &'static str,
+    pub token_url: &'static str,
+    /// Which listing fields hold what.
+    pub client_id_field: &'static str,
+    pub client_secret_field: &'static str,
+    pub refresh_token_field: &'static str,
+    pub account_field: &'static str,
+    pub granted_scopes_field: &'static str,
+    /// Fixed parameters on the authorize request, e.g. `access_type=offline`.
+    pub authorize_params: &'static [(&'static str, &'static str)],
 }
 
 /// What one integration adds to one agent's tools.
@@ -153,6 +171,35 @@ pub trait IntegrationKind: Send + Sync {
     /// The chat platform a channel kind connects to; `None` for everything else.
     fn platform(&self) -> Option<ChannelPlatform> {
         None
+    }
+
+    /// The OAuth configuration, when the engine can connect an account for this kind.
+    fn oauth(&self) -> Option<OAuthSpec> {
+        None
+    }
+
+    /// The scopes this kind's settings need right now.
+    fn scopes(&self, _settings: &Value) -> Vec<&'static str> {
+        vec![]
+    }
+
+    /// Whether the settings hold a usable grant.
+    fn connected(&self, _settings: &Value) -> bool {
+        false
+    }
+
+    /// Where the connected account's address is read from, if the provider has a profile call.
+    fn account_url(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// Write the grant into settings and return the settings.
+    fn merge_oauth_grant(
+        &self,
+        _settings: &Value,
+        _grant: &crate::integrations::oauth::OAuthGrant,
+    ) -> Result<Value, crate::integrations::oauth::OAuthError> {
+        Err(crate::integrations::oauth::OAuthError::Unusable)
     }
 
     /// The role permission a person needs to add this kind, turn it on or change it. Checked on
@@ -316,4 +363,31 @@ pub fn string_setting<'a>(settings: &'a Value, key: &str) -> Option<&'a str> {
         .get(key)
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn listing(oauth: bool) -> KindListing {
+        KindListing {
+            name: "Test",
+            description: "Test kind",
+            icon: "http",
+            fields: vec![],
+            oauth,
+        }
+    }
+
+    #[test]
+    fn a_kind_without_oauth_serialises_no_oauth_field() {
+        let value = serde_json::to_value(listing(false)).unwrap();
+        assert!(value.get("oauth").is_none(), "{value}");
+    }
+
+    #[test]
+    fn a_kind_with_oauth_serialises_oauth_true() {
+        let value = serde_json::to_value(listing(true)).unwrap();
+        assert_eq!(value["oauth"], serde_json::json!(true), "{value}");
+    }
 }
