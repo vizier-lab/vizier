@@ -7,7 +7,8 @@
 //!
 //! [`plan`] is the whole decision, kept free of the bus so it can be tested as a table: new and
 //! orphaned agents go to the least-loaded live worker, a worker that joined is given agents one
-//! at a time until loads differ by at most one, and nothing moves on load alone.
+//! at a time (idle agents first, so no turn is held up by a move) until loads differ by at most
+//! one, nothing moves on load alone, and a draining worker's agents move away.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -95,23 +96,38 @@ pub fn is_worker(node: &NodeRecord) -> bool {
     node.roles.iter().any(|role| role == ServerRole::Worker.as_str())
 }
 
+/// What [`plan`] is told beyond the records and the nodes.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PlanInput<'a> {
+    /// Set only after a worker joined; without it no placed agent moves while its worker is
+    /// alive, whatever the loads.
+    pub rebalance: bool,
+    /// Agents running a turn now, as far as the leader knows: a rebalance moves the others first.
+    pub busy: Option<&'a BTreeSet<String>>,
+    /// The epoch of an agent's first record: the leader's lease token, so a record written after
+    /// the bus lost every record still reads as newer than any a worker remembers.
+    pub first_epoch: u64,
+}
+
 /// Decide placement for `agents` (every stored agent), given the records written so far and the
-/// live nodes. `rebalance` is set only after a worker joined; without it no placed agent moves
-/// while its worker is alive, whatever the loads.
+/// live nodes.
 ///
 /// A worker's load is the number of agents placed on it, then the turns its heartbeat reports
 /// running, then its id: placement counts are exact the moment they are written, while a
-/// heartbeat is up to one interval old.
+/// heartbeat is up to one interval old. A draining worker takes nothing, and what it holds is
+/// placed elsewhere.
 pub fn plan(
     agents: &[String],
     current: &BTreeMap<String, PlacementRecord>,
     nodes: &[NodeRecord],
-    rebalance: bool,
+    input: PlanInput<'_>,
 ) -> Plan {
+    let rebalance = input.rebalance;
+    let first_epoch = input.first_epoch.max(1);
     let stored: BTreeSet<&String> = agents.iter().collect();
     let workers: BTreeMap<&str, u32> = nodes
         .iter()
-        .filter(|node| is_worker(node))
+        .filter(|node| is_worker(node) && !node.draining)
         .map(|node| (node.node_id.as_str(), node.load.running_turns))
         .collect();
     let mut placed: BTreeMap<&str, Vec<&String>> = workers.keys().map(|node| (*node, vec![])).collect();
@@ -138,7 +154,7 @@ pub fn plan(
             .min_by_key(|(node, agents)| (agents.len(), workers.get(*node).copied().unwrap_or(0), **node))
             .map(|(node, _)| *node)
     }
-    let next_epoch = |agent: &str| current.get(agent).map_or(1, |record| record.epoch + 1);
+    let next_epoch = |agent: &str| current.get(agent).map_or(first_epoch, |record| record.epoch + 1);
 
     for agent in homeless {
         match least_loaded(&placed, &workers) {
@@ -170,8 +186,14 @@ pub fn plan(
             .max_by_key(|(node, agents)| (agents.len(), std::cmp::Reverse(**node)))
             .map(|(node, _)| *node);
         let to = least_loaded(&placed, &workers);
+        fn idle_first<'a>(agents: &mut Vec<&'a String>, busy: Option<&BTreeSet<String>>) -> Option<&'a String> {
+            match agents.iter().rposition(|agent| !busy.is_some_and(|busy| busy.contains(*agent))) {
+                Some(at) => Some(agents.remove(at)),
+                None => agents.pop(),
+            }
+        }
         if let (Some(from), Some(to)) = (from, to)
-            && let Some(agent) = placed.get_mut(from).and_then(|agents| agents.pop())
+            && let Some(agent) = placed.get_mut(from).and_then(|agents| idle_first(agents, input.busy))
         {
             plan.writes.push((agent.clone(), PlacementRecord::assigned(to, next_epoch(agent))));
             if let Some(list) = placed.get_mut(to) {
@@ -194,6 +216,10 @@ mod tests {
         node
     }
 
+    fn input(rebalance: bool) -> PlanInput<'static> {
+        PlanInput { rebalance, busy: None, first_epoch: 1 }
+    }
+
     fn ids(names: &[&str]) -> Vec<String> {
         names.iter().map(|n| n.to_string()).collect()
     }
@@ -209,7 +235,7 @@ mod tests {
     #[test]
     fn a_new_agent_goes_to_the_worker_with_fewest_agents_then_fewest_turns() {
         let nodes = [worker("w1", 0), worker("w2", 4)];
-        let plan = plan(&ids(&["a", "b", "c"]), &on(&[("a", "w1", 1)]), &nodes, false);
+        let plan = plan(&ids(&["a", "b", "c"]), &on(&[("a", "w1", 1)]), &nodes, input(false));
         assert_eq!(targets(&plan), [("b".into(), Some("w2".into())), ("c".into(), Some("w1".into()))]);
         assert!(plan.writes.iter().all(|(_, r)| r.epoch == 1));
     }
@@ -217,15 +243,15 @@ mod tests {
     #[test]
     fn with_no_worker_an_agent_is_unplaceable_once() {
         let control = NodeRecord::new("c1", vec!["control".into()], "", vec![], "0");
-        let first = plan(&ids(&["a"]), &BTreeMap::new(), std::slice::from_ref(&control), false);
+        let first = plan(&ids(&["a"]), &BTreeMap::new(), std::slice::from_ref(&control), input(false));
         assert_eq!(first.writes, [("a".into(), PlacementRecord::unplaceable(NO_WORKER, 1))]);
         let current: BTreeMap<_, _> = first.writes.into_iter().collect();
-        assert!(plan(&ids(&["a"]), &current, &[control], false).writes.is_empty());
+        assert!(plan(&ids(&["a"]), &current, &[control], input(false)).writes.is_empty());
     }
 
     #[test]
     fn an_orphan_moves_and_a_deleted_agent_loses_its_record() {
-        let plan = plan(&ids(&["a"]), &on(&[("a", "gone", 3), ("old", "w1", 1)]), &[worker("w1", 0)], false);
+        let plan = plan(&ids(&["a"]), &on(&[("a", "gone", 3), ("old", "w1", 1)]), &[worker("w1", 0)], input(false));
         assert_eq!(plan.writes, [("a".into(), PlacementRecord::assigned("w1", 4))]);
         assert_eq!(plan.deletes, ["old"]);
     }
@@ -233,7 +259,7 @@ mod tests {
     #[test]
     fn nothing_moves_on_load_alone() {
         let current = on(&[("a", "w1", 1), ("b", "w1", 1), ("c", "w1", 1)]);
-        let plan = plan(&ids(&["a", "b", "c"]), &current, &[worker("w1", 9), worker("w2", 0)], false);
+        let plan = plan(&ids(&["a", "b", "c"]), &current, &[worker("w1", 9), worker("w2", 0)], input(false));
         assert!(plan.writes.is_empty());
         assert!(!plan.balanced);
     }
@@ -245,7 +271,7 @@ mod tests {
         let mut current = on(&[("a", "w1", 1), ("b", "w1", 1), ("c", "w1", 1), ("d", "w1", 1)]);
         let mut moves = 0;
         loop {
-            let plan = plan(&agents, &current, &nodes, true);
+            let plan = plan(&agents, &current, &nodes, input(true));
             assert!(plan.writes.len() <= 1);
             moves += plan.writes.len();
             current.extend(plan.writes);
@@ -256,6 +282,42 @@ mod tests {
         assert_eq!(moves, 2);
         let on_w2 = current.values().filter(|r| r.is_on("w2")).count();
         assert_eq!(on_w2, 2);
+    }
+
+    #[test]
+    fn a_rebalance_moves_idle_agents_before_busy_ones() {
+        let agents = ids(&["a", "b", "c", "d"]);
+        let nodes = [worker("w1", 2), worker("w2", 0)];
+        let current = on(&[("a", "w1", 1), ("b", "w1", 1), ("c", "w1", 1), ("d", "w1", 1)]);
+        let busy: BTreeSet<String> = ["c", "d"].iter().map(|s| s.to_string()).collect();
+        let first = plan(&agents, &current, &nodes, PlanInput { rebalance: true, busy: Some(&busy), first_epoch: 1 });
+        assert_eq!(targets(&first), [("b".into(), Some("w2".into()))]);
+
+        let all_busy: BTreeSet<String> = agents.iter().cloned().collect();
+        let second = plan(&agents, &current, &nodes, PlanInput { rebalance: true, busy: Some(&all_busy), first_epoch: 1 });
+        assert_eq!(second.writes.len(), 1, "a busy agent still moves when no idle one is left");
+
+        let still = plan(&agents, &current, &nodes, PlanInput { rebalance: false, busy: Some(&busy), first_epoch: 1 });
+        assert!(still.writes.is_empty(), "nothing moves on load alone");
+    }
+
+    #[test]
+    fn a_draining_worker_takes_nothing_and_its_agents_move() {
+        let mut leaving = worker("w1", 0);
+        leaving.draining = true;
+        let current = on(&[("a", "w1", 4)]);
+        let plan = plan(&ids(&["a", "b"]), &current, &[leaving, worker("w2", 5)], input(false));
+        assert_eq!(
+            plan.writes,
+            [("a".into(), PlacementRecord::assigned("w2", 5)), ("b".into(), PlacementRecord::assigned("w2", 1))]
+        );
+    }
+
+    #[test]
+    fn a_first_record_starts_at_the_leaders_token() {
+        let input = PlanInput { first_epoch: 1_765_000_000_000_000, ..input(false) };
+        let plan = plan(&ids(&["a"]), &on(&[("b", "w1", 3)]), &[worker("w1", 0)], input);
+        assert_eq!(plan.writes, [("a".into(), PlacementRecord::assigned("w1", 1_765_000_000_000_000))]);
     }
 
     #[test]

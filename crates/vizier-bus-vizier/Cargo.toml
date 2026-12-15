@@ -1,0 +1,61 @@
+[package]
+name = "vizier-bus-vizier"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Vizier's own Fleet bus: the in-process bus served over TCP to the nodes of a cluster, with no broker to run"
+keywords = ["ai", "agent", "message-bus"]
+categories = ["asynchronous"]
+readme = "README.md"
+include = ["/src/**/*", "/Cargo.toml", "/README.md"]
+
+[features]
+default = ["client", "server"]
+# Connect a node to a bus served by another node.
+client = []
+# Serve this node's bus to other nodes (the `bus` role).
+server = []
+
+# Like vizier-bus-nats, this crate is the only one holding its network code: core and the roles
+# see the bus traits of vizier-schema and nothing else.
+[dependencies]
+vizier-schema.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+postcard.workspace = true
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+serde.workspace = true
+subtle.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "net", "io-util"] }
+tokio-rustls.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "time", "sync", "test-util", "net", "io-util"] }
+tracing-subscriber.workspace = true
+
+# Each test runs a server and clients, so it needs both halves.
+[[test]]
+name = "auth"
+required-features = ["client", "server"]
+
+[[test]]
+name = "conformance"
+required-features = ["client", "server"]
+
+[[test]]
+name = "conformance_tls"
+required-features = ["client", "server"]
+
+[[test]]
+name = "reconnect"
+required-features = ["client", "server"]
+
+[[test]]
+name = "restart"
+required-features = ["client", "server"]

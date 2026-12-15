@@ -1,6 +1,16 @@
 <!--
 Sync Impact Report
 ==================
+Version change: 2.5.0 → 2.6.0
+Modified sections (2.6.0):
+  - Development Workflow & Quality Gates — "Optional capabilities live
+    behind a feature flag" names the `bus-*` family instead of `bus-nats`
+    alone, so a second bus backend (`bus-vizier`, the bus vizier serves
+    itself) has a flag name. MINOR: widens an allowed name family.
+Templates requiring updates (2.6.0):
+  - CLAUDE.md ✅ no flag family list to change
+  - docs/src/configuration/build-flavours.md ✅ lists `bus-vizier`
+(2.5.0:)
 Version change: 2.4.0 → 2.5.0
 Modified sections (2.5.0):
   - Development Workflow & Quality Gates — "Design before UI code" no longer
@@ -304,7 +314,7 @@ instead of each module reinventing its own convention.
 
 - **Optional capabilities live behind a feature flag**: an optional channel,
   addon, provider or gateway MUST sit behind a Cargo feature named
-  `channel-*`, `addon-*`, `provider-*`, `gateway-*`, `bus-nats` or `role-*`
+  `channel-*`, `addon-*`, `provider-*`, `gateway-*`, `bus-*` or `role-*`
   (the runtime namespace writes the first `-` as `/`, e.g. `addon/docker`).
   A flag MUST NOT change the shape of the API: it adds or removes a
   capability, never a field or a signature. The default build turns the
@@ -348,4 +358,4 @@ service or non-embedded runtime dependency). Deviations MUST be justified
 in the PR description (equivalent to the plan template's Complexity
 Tracking table) or the change MUST be revised before merge.
 
-**Version**: 2.5.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-05
+**Version**: 2.6.0 | **Ratified**: 2026-08-13 | **Last Amended**: 2026-12-14

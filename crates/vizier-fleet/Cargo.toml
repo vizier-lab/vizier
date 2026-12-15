@@ -34,3 +34,5 @@ vizier-http.workspace = true
 futures.workspace = true
 reqwest.workspace = true
 tokio-tungstenite.workspace = true
+# The roles on the vizier bus, served and joined over real TCP.
+vizier-bus-vizier = { workspace = true, features = ["client", "server"] }

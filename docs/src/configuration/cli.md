@@ -43,7 +43,7 @@ vizier run --port 8080 --data-dir /srv/vizier --workers 8
 | `--catalogue-refresh <true\|false>` | Allow the lazy models.dev catalogue check (default `true`) |
 | `--catalogue-ttl <DURATION>` | How often that check may run (default `24h`) |
 | `--base-url <URL>` | The public address of this server (overrides `base_url` in the config; env `VIZIER_BASE_URL`). Not used yet; see [`base_url`](./main-config.md#base_url) |
-| `--role <ROLE[,ROLE]>` | Which server roles this process runs: `all` (default), or a comma list of `gateway-http`, `gateway-grpc`, `worker`, `channels`, `control`. `VIZIER_ROLE` does the same for containers. See [Roles](#roles) |
+| `--role <ROLE[,ROLE]>` | Which server roles this process runs: `all` (default), `master`, `bus`, or a comma list of `gateway-http`, `gateway-grpc`, `worker`, `channels`, `control`, `bus`. `VIZIER_ROLE` does the same for containers. See [Roles](#roles) |
 
 ### Roles
 
@@ -59,13 +59,17 @@ Fleet runs the same binary as a cluster by splitting it into roles.
 | `worker` | Runs agents (supervisors and instances) | no; one owner worker per agent |
 | `channels` | The Discord and Telegram readers | one reader per integration |
 | `control` | The scheduler (cron, one-shot, dreams), retention purge, migrations, catalogue refresh | one leader plus standbys |
-| `all` | Every role in one process (**default**) | |
+| `bus` | Serves the vizier bus to the other nodes, so a cluster needs no NATS | yes, exactly one |
+| `master` | `gateway-http`, `gateway-grpc`, `channels`, `control` and `bus`: every role but the worker | yes |
+| `all` | Every role in one process on its own in-process bus (**default**) | |
 
-`--role all` is exactly the single-node server described on this page. **Every other role is refused for now** with a message saying it is not available yet; the networked roles are still being built. A role the binary was not built with is refused with the flag to rebuild with.
+`--role all` is exactly the single-node server described on this page, and takes no other role. Any other set runs a cluster node, which needs PostgreSQL, an S3-compatible store and a bus (see [Running a Cluster](../fleet/guide.md)). A role the binary was not built with is refused with the flag to rebuild with.
 
 ```sh
 vizier run --role all            # one node doing everything: today's server
-vizier run --role worker,control # refused for now
+vizier run --role master         # the cluster's master, serving the vizier bus
+vizier run --role worker         # a worker joining it
+vizier run --role master,worker  # every role and the bus on one node
 ```
 
 The process's roles show in `vizier agent ps` (`Roles  all`) and in `VizierRuntime::health`.
@@ -149,9 +153,10 @@ The image (`blinfoldking/vizier`, also `ghcr.io/vizier-lab/vizier`) runs `vizier
 | `VIZIER_STORAGE` | `--storage` | `sqlite` |
 | `VIZIER_OBJECTS` | `--objects` | `local` |
 | `VIZIER_ROLE` | `--role` | `all` |
+| `VIZIER_BUS_TOKEN` / `VIZIER_BUS_TOKEN_FILE` | the vizier bus's shared secret (no flag: never on the command line) | unset |
 | `VIZIER_WORKERS` | `--workers` | `4` |
 | `VIZIER_WS_IDLE_TIMEOUT` | `--ws-idle-timeout` | `300` |
-| `VIZIER_SHUTDOWN_GRACE` | `--shutdown-grace` | `30` |
+| `VIZIER_SHUTDOWN_GRACE` | `--shutdown-grace` | `30` (a cluster worker waits at least `fleet.drain_deadline` plus 5 s) |
 | `VIZIER_CATALOGUE_REFRESH` | `--catalogue-refresh` | `true` |
 | `VIZIER_CATALOGUE_TTL` | `--catalogue-ttl` | `24h` |
 | `VIZIER_BASE_URL` | `--base-url` | unset |

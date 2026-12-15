@@ -75,6 +75,16 @@ fn spawn_expiry(inner: Weak<Inner>, name: String, token: u64) {
     });
 }
 
+impl InProcess {
+    /// The current holder and token of `name`, if it is held; for a remote watcher catching up.
+    pub fn lease_holder(&self, name: &str) -> Option<(String, FencingToken)> {
+        let mut t = table(&self.inner);
+        let slot = t.slots.get_mut(name)?;
+        slot.expire_if_due(Instant::now());
+        slot.held.as_ref().map(|h| (h.holder.clone(), FencingToken(h.token)))
+    }
+}
+
 #[async_trait]
 impl Leases for InProcess {
     async fn acquire(&self, name: &str, ttl: Duration) -> Result<Lease, BusError> {
@@ -86,7 +96,7 @@ impl Leases for InProcess {
             if slot.held.is_some() {
                 return Err(BusError::LeaseHeld);
             }
-            slot.last_token += 1;
+            slot.last_token = (slot.last_token + 1).max((self.inner.token_floor)());
             let token = slot.last_token;
             let holder = uuid::Uuid::new_v4().simple().to_string();
             let expires_at = now + ttl;

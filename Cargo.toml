@@ -92,6 +92,10 @@ indicatif = { version = "0.18.6" }
 rand = "0.10.0"
 dotenvy = "0.15.7"
 async-trait = "0.1.89"
+postcard = { version = "1.1.3", default-features = false, features = ["use-std"] }
+tokio-util = { version = "0.7.20", features = ["codec"] }
+tokio-rustls = { version = "0.26.6", default-features = false }
+subtle = "2.6.1"
 termimad = "0.35.5"
 utoipa = { version = "6", features = ["chrono"] }
 utoipa-axum = "0.3"
@@ -165,6 +169,7 @@ vizier-fleet = { path = "crates/vizier-fleet", version = "0.18.0-rc.1" }
 vizier-schema = { path = "crates/vizier-schema", version = "0.18.0-rc.1" }
 vizier-http = { path = "crates/vizier-http", version = "0.18.0-rc.1" }
 vizier-bus-nats = { path = "crates/vizier-bus-nats", version = "0.18.0-rc.1" }
+vizier-bus-vizier = { path = "crates/vizier-bus-vizier", version = "0.18.0-rc.1", default-features = false }
 vizier-grpc = { path = "crates/vizier-grpc", version = "0.18.0-rc.1" }
 
 # Line tables only: backtraces keep file and line, but `target/` is far smaller (full debug

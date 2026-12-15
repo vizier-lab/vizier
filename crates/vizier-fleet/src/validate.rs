@@ -11,13 +11,16 @@ use std::fmt;
 use std::net::{IpAddr, SocketAddr};
 
 use vizier_core::config::VizierConfig;
-use vizier_core::config::fleet::GrpcAuth;
+use vizier_core::config::fleet::{FleetConfig, GrpcAuth};
 use vizier_core::config::storage::{ObjectsConfig, StorageConfig};
 use vizier_core::server_role::{ServerRole, ServerRoleSet};
 use vizier_core::storage::sql::SqlStore;
 
 /// The bus kind that lives inside one process; it cannot connect two nodes.
 pub const IN_PROCESS_BUS: &str = "in-process";
+
+/// The bus kind vizier serves itself, from a node running the `bus` role.
+pub const VIZIER_BUS: &str = "vizier";
 
 /// The refusal codes of a cluster node's startup, stable for scripts and supervisors.
 pub mod codes {
@@ -38,6 +41,14 @@ pub mod codes {
     pub const PROTOCOL_MISMATCH: &str = "protocol_mismatch";
     pub const SCHEMA_MISMATCH: &str = "schema_mismatch";
     pub const CAPABILITIES_MISMATCH: &str = "capabilities_mismatch";
+    pub const BUS_ROLE_WITH_ALL: &str = "bus_role_with_all";
+    pub const BUS_TOKEN_MISSING: &str = "bus_token_missing";
+    pub const BUS_TOKEN_AMBIGUOUS: &str = "bus_token_ambiguous";
+    pub const BUS_SERVER_OPEN_BIND: &str = "bus_server_open_bind";
+    pub const BUS_SERVER_TLS_INCOMPLETE: &str = "bus_server_tls_incomplete";
+    pub const BUS_KIND_WITH_LOCAL_BUS: &str = "bus_kind_with_local_bus";
+    pub const BUS_URL_LIST: &str = "bus_url_list";
+    pub const BUS_REFUSED: &str = "bus_refused";
 }
 
 /// One reason a node refuses to start. `message` names a setting, never its value.
@@ -92,6 +103,10 @@ pub struct EnvView {
     pub encryption_key: bool,
     /// `VIZIER_ENCRYPTION_KEY_FILE` is set and not blank.
     pub encryption_key_file: bool,
+    /// `VIZIER_BUS_TOKEN` is set and not blank.
+    pub bus_token: bool,
+    /// `VIZIER_BUS_TOKEN_FILE` is set and not blank.
+    pub bus_token_file: bool,
 }
 
 /// Everything [`validate`] needs beyond the config and the roles, all decided by the binary.
@@ -102,6 +117,10 @@ pub struct ValidateInput<'a> {
     pub known_bus_kinds: &'a [&'a str],
     /// Whether this node was asked to host agent apps (a desktop-only feature).
     pub apps_requested: bool,
+    /// Whether this node runs the `bus` role, serving the vizier bus to the others.
+    pub serves_bus: bool,
+    /// Whether `--role` named `all` alongside the bus, which cannot work.
+    pub all_with_bus: bool,
 }
 
 /// Check a config for running `roles` as part of a cluster.
@@ -115,10 +134,22 @@ pub fn validate(
     roles: ServerRoleSet,
     input: &ValidateInput<'_>,
 ) -> Result<(), Vec<ConfigProblem>> {
-    if roles.is_all() {
+    if input.all_with_bus {
+        return Err(vec![ConfigProblem::new(
+            codes::BUS_ROLE_WITH_ALL,
+            "--role: bus cannot be combined with all, which runs on its in-process bus; use master,worker for one node that also serves the bus",
+        )]);
+    }
+    if roles.is_all() && !input.serves_bus {
         return Ok(());
     }
     let mut problems = Vec::new();
+    let fleet = config.fleet.clone().unwrap_or_default();
+    bus_problems(&fleet, input, &mut problems);
+    // A node that only serves the bus keeps no data and decrypts nothing.
+    if roles.is_empty() {
+        return if problems.is_empty() { Ok(()) } else { Err(problems) };
+    }
 
     if !matches!(config.storage, StorageConfig::Postgres(_)) {
         problems.push(ConfigProblem::new(
@@ -133,8 +164,9 @@ pub fn validate(
         ));
     }
 
-    let fleet = config.fleet.clone().unwrap_or_default();
     match &fleet.bus {
+        // A node serving the bus uses it in-process; `bus_problems` checked what it may name.
+        _ if input.serves_bus => {}
         Some(bus) if bus.kind.trim() == IN_PROCESS_BUS => problems.push(ConfigProblem::new(
             codes::BUS_IN_PROCESS,
             "fleet.bus.kind: in-process only works with --role all",
@@ -184,6 +216,58 @@ pub fn validate(
     }
 
     if problems.is_empty() { Ok(()) } else { Err(problems) }
+}
+
+/// What the vizier bus needs: its secret, wherever it is used, and on the node serving it a
+/// listen address that is not open to the network in the clear.
+fn bus_problems(fleet: &FleetConfig, input: &ValidateInput<'_>, problems: &mut Vec<ConfigProblem>) {
+    let names_vizier = fleet.bus.as_ref().is_some_and(|bus| bus.kind.trim() == VIZIER_BUS);
+    if !input.serves_bus && !names_vizier {
+        return;
+    }
+    match (input.env.bus_token, input.env.bus_token_file) {
+        (false, false) => problems.push(ConfigProblem::new(
+            codes::BUS_TOKEN_MISSING,
+            "bus: set VIZIER_BUS_TOKEN or VIZIER_BUS_TOKEN_FILE; the vizier bus never runs without a secret",
+        )),
+        (true, true) => problems.push(ConfigProblem::new(
+            codes::BUS_TOKEN_AMBIGUOUS,
+            "bus: set only one of VIZIER_BUS_TOKEN and VIZIER_BUS_TOKEN_FILE",
+        )),
+        _ => {}
+    }
+    if input.serves_bus {
+        if let Some(bus) = &fleet.bus
+            && bus.kind.trim() != VIZIER_BUS
+        {
+            problems.push(ConfigProblem::new(
+                codes::BUS_KIND_WITH_LOCAL_BUS,
+                "fleet.bus.kind: this node runs the bus, so its bus kind can only be vizier (or leave fleet.bus out)",
+            ));
+        }
+        let server = fleet.bus_server.clone().unwrap_or_default();
+        let tls = server.tls.as_ref().map(|tls| (tls.cert_file.is_some(), tls.key_file.is_some()));
+        match tls {
+            Some((true, false)) | Some((false, true)) | Some((false, false)) => problems.push(ConfigProblem::new(
+                codes::BUS_SERVER_TLS_INCOMPLETE,
+                "fleet.bus_server.tls: set both cert_file and key_file",
+            )),
+            Some((true, true)) => {}
+            None => {
+                if !server.allow_insecure_network && !is_loopback(&server.listen) {
+                    problems.push(ConfigProblem::new(
+                        codes::BUS_SERVER_OPEN_BIND,
+                        "fleet.bus_server.listen: refusing a non-loopback address without TLS (set fleet.bus_server.tls, or allow_insecure_network on a private network)",
+                    ));
+                }
+            }
+        }
+    } else if fleet.bus.as_ref().is_some_and(|bus| bus.urls().len() > 1) {
+        problems.push(ConfigProblem::new(
+            codes::BUS_URL_LIST,
+            "fleet.bus.url: the vizier bus has one address; a list is for nats",
+        ));
+    }
 }
 
 /// Refuse a database where agents still have projects: a project is a folder on one machine,

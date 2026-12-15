@@ -202,6 +202,13 @@ pub mod metrics {
                 .build()
         });
 
+        pub static DRAINS: LazyLock<Counter<u64>> = LazyLock::new(|| {
+            meter()
+                .u64_counter("vizier.drain.outcomes")
+                .with_description("How agents a worker let go of ended their drain")
+                .build()
+        });
+
         pub fn kv(key: &'static str, value: impl Into<opentelemetry::Value>) -> KeyValue {
             KeyValue::new(key, value)
         }
@@ -251,6 +258,14 @@ pub mod metrics {
         otel::PLACEMENTS.add(1, &[otel::kv("vizier.placement", decision)]);
         #[cfg(not(feature = "telemetry"))]
         let _ = decision;
+    }
+
+    /// How a worker let an agent go: `finished`, `deadline`, `lease_lost`, `gone` or `disabled`.
+    pub fn drain(outcome: &'static str) {
+        #[cfg(feature = "telemetry")]
+        otel::DRAINS.add(1, &[otel::kv("vizier.drain.outcome", outcome)]);
+        #[cfg(not(feature = "telemetry"))]
+        let _ = outcome;
     }
 }
 

@@ -63,16 +63,19 @@ The `vizier` binary carries one flag per Fleet role ([#161](https://github.com/v
 | `role-worker` | The workers that run agents |
 | `role-channels` | The chat channel readers |
 | `role-control` | The scheduler and the other housekeeping |
-| `role-all` | The five above: **the default**, and today's single node |
+| `role-bus` | Serving the vizier bus (`--role bus`, and the bus half of `--role master`) |
+| `role-all` | The six above: **the default**, and today's single node |
 
-With `bus-nats` (the NATS bus) and `gateway-grpc` (the gRPC gateway's server), these are reported as
-capabilities too: `role/gateway-http`, `role/gateway-grpc`, `role/worker`, `role/channels`,
-`role/control`, `bus/nats` and `gateway/grpc`. `role-all` is an umbrella and is not reported itself.
+With `bus-nats` (the NATS bus client), `bus-vizier` (the vizier bus client) and `gateway-grpc` (the
+gRPC gateway's server), these are reported as capabilities too: `role/gateway-http`,
+`role/gateway-grpc`, `role/worker`, `role/channels`, `role/control`, `role/bus`, `bus/nats`,
+`bus/vizier` and `gateway/grpc`. `role-all` is an umbrella and is not reported itself. The default
+build has them all.
 
 They decide which roles a build *carries*. `vizier run --role <role>` refuses a role the binary does
-not have, naming the flag to rebuild with. `gateway-http`, `worker`, `channels` and `control` run as
-cluster nodes (see [Running a Cluster](../fleet/guide.md)); `gateway-grpc` is still refused, naming
-[#170](https://github.com/vizier-lab/vizier/issues/170).
+not have, naming the flag to rebuild with. Every role runs as a cluster node (see
+[Running a Cluster](../fleet/guide.md)); `master` needs `role-gateway-http`, `role-gateway-grpc`,
+`role-channels`, `role-control` and `role-bus`.
 
 ## Building a lean binary
 
@@ -92,6 +95,8 @@ A node that runs one role needs only that role and the bus it talks over:
 | Worker | `--no-default-features --features role-worker,bus-nats` |
 | Channels | `--no-default-features --features role-channels,bus-nats` |
 | Control | `--no-default-features --features role-control,bus-nats` |
+| Bus only | `--no-default-features --features role-bus` |
+| Worker on the vizier bus | `--no-default-features --features role-worker,bus-vizier` |
 
 ```sh
 cargo build -p vizier --release --no-default-features --features role-worker,bus-nats

@@ -153,6 +153,8 @@ pub async fn agent_process(
     tracing::info!(agent_id = %agent_id, "agent process loop started");
 
     loop {
+        // What a drain waits on: it ends when this reaches zero.
+        stop_mode.set_running(turns.len());
         tokio::select! {
             changed = shutdown_rx.changed() => {
                 // A dropped sender means the supervisor is gone: stop as well, rather than
@@ -169,6 +171,13 @@ pub async fn agent_process(
                 let response_tx = envelope.response_tx;
                 let turn = TurnRef { id: envelope.turn_id, resumed: envelope.resumed };
                 tracing::trace!(agent_id = %session.0, channel = ?session.1, "incoming request");
+
+                // Draining: the agent is moving, so a new turn is left queued as stored, unclaimed,
+                // for the next owner to run.
+                if turn.id.is_some() && stop_mode.is_draining() {
+                    tracing::debug!(agent_id = %agent_id, "draining; leaving a new turn for the next owner");
+                    continue;
+                }
 
                 // The owner takes a journaled turn on receipt. A turn
                 // already taken was delivered twice (a re-send racing a live delivery): drop
@@ -390,8 +399,10 @@ pub async fn agent_process(
                     recover_failed_turn(&session, finished.outcome, finished.response_tx, &mut thinking_handles, &deps.storage);
                 }
 
+                // Draining: what is queued stays queued, for the next owner.
                 let next = session_queues
                     .get(&session)
+                    .filter(|_| !stop_mode.is_draining())
                     .and_then(|queue| steer::lock(queue).pop_front());
                 if let Some(Queued { request: next_request, response_tx, turn: next_turn, .. }) = next {
                     let steer = steer::SteerInbox(queue_of(&mut session_queues, &session));
@@ -405,6 +416,8 @@ pub async fn agent_process(
                         &mut turns,
                         &mut thinking_handles,
                     );
+                } else if session_queues.get(&session).is_some_and(|queue| !steer::lock(queue).is_empty()) {
+                    // Draining with turns still queued: they are the next owner's.
                 } else {
                     // Idle: nothing per-session needs keeping until it is next used (#49).
                     session_queues.remove(&session);
@@ -887,6 +900,10 @@ impl SessionTurns {
 
     fn is_empty(&self) -> bool {
         self.tasks.is_empty()
+    }
+
+    fn len(&self) -> usize {
+        self.tasks.len()
     }
 
     /// Stops the session's running turn. True if there was one. The session is free at

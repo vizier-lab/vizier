@@ -17,8 +17,30 @@ implements:
 - `SharedState`: `get`, `put`, `cas`, `delete` and `watch`.
 - `Capabilities`: which of the three a backend implements.
 
-Today one backend exists, `InProcess`, and the whole server runs on it with no change in behaviour.
-A networked backend only has to implement the traits and pass the suite.
+Three backends exist, each passing the suite:
+
+| Backend | Crate | For |
+|---|---|---|
+| `InProcess` | `vizier-schema` | One process; the single node (`--role all`) runs on it. |
+| NATS (`kind: nats`) | `vizier-bus-nats` | A NATS 2.11 cluster: high availability. |
+| vizier (`kind: vizier`) | `vizier-bus-vizier` | `InProcess` served over TCP (and TLS) by the node running the `bus` role, with a shared secret. No high availability: a restart of that node empties leases and shared state, which the cluster recovers from by itself. |
+
+A networked backend only has to implement the traits and pass the suite. It may also report its
+connection (`Bus::with_connection`: connecting, connected or disconnected, and since when), which
+`vizier agent ps` shows; a bus that reports none reads as always connected.
+
+### The vizier bus on the wire
+
+Frames are length-prefixed (4 MiB at most) and encoded with postcard. A client opens with `Hello`
+(protocol version, its vizier version, the secret) and the server answers `Welcome` (with an id
+that changes on every server start) or `Refused` (bad secret, other version, other protocol),
+then closes. Messages are sent at most once, as the contract says: a message published while a
+client is away is lost and counted as lag on its subscriptions. A client reconnects with backoff
+(100 ms doubling to 5 s), registers its subscriptions and watches again, and catches its watches
+up: a state watch reads every key under its prefix and reports what disappeared as deleted and
+what is new or changed as put, and a lease watch reports a lease that has no holder any more as
+expired. Lease fencing tokens follow the server's clock, so they keep rising across a restart.
+The full protocol is in `specs/083-vizier-bus-master/contracts/vizier-bus-protocol.md`.
 
 ## Messaging
 
@@ -179,6 +201,7 @@ each role on a recording bus and fails on any subject outside its contract, and
 | `node.{id}` | every node's heartbeat, with an expiry | control placement, `agent ps`, `/health/cluster` |
 | `placement.agent.{id}` | the control leader: the agent's worker and epoch, or why it has none | workers (to take or let go), `agent ps`, `/health/cluster` |
 | `reader.{integration}` | the channels node reading the bot, every 10 s with a 30 s expiry | every other node's channel board (agent health, integration status) |
+| `drain.agent.{id}` | the worker draining the agent: from, to, start and deadline, with the agent lease's expiry | `agent ps`, `/health/cluster` |
 
 ## Testing a role alone
 

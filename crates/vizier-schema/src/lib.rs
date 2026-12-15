@@ -23,7 +23,7 @@ mod subject;
 mod version;
 mod watch;
 
-pub use bus::Bus;
+pub use bus::{Bus, BusConnection, ConnectionState};
 pub use capabilities::{Capabilities, Capability};
 pub use envelope::{Envelope, Headers, MAX_PAYLOAD, WIRE_VERSION};
 pub use error::BusError;

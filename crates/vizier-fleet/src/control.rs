@@ -23,6 +23,7 @@ use vizier_core::runtime::{ControlClaim, ControlClaimer, Gate, VizierRuntime};
 use vizier_core::schema::{AgentCommand, AgentCommandResult, AgentConfig, AgentSummary};
 use vizier_core::server_role::{ServerRole, ServerRoleSet};
 use vizier_core::storage::agent::AgentStorage;
+use vizier_core::storage::turn::TurnStorage;
 use vizier_core::storage::user::UserStorage;
 use vizier_core::transport::AgentCommands;
 use vizier_schema::{Bus, Capabilities, FencingToken, Subject};
@@ -358,7 +359,12 @@ impl Leader {
             }
         }
         book.loaded = true;
-        let plan = placement::plan(&agents, &book.placements, &self.registry.live(), book.rebalance);
+        let busy = match book.rebalance {
+            true => self.busy_on_most_loaded(book).await,
+            false => Default::default(),
+        };
+        let input = placement::PlanInput { rebalance: book.rebalance, busy: Some(&busy), first_epoch: book.token.0 };
+        let plan = placement::plan(&agents, &book.placements, &self.registry.live(), input);
         for (agent, record) in plan.writes {
             if !self.leading(book) {
                 return;
@@ -386,6 +392,32 @@ impl Leader {
         if plan.balanced {
             book.rebalance = false;
         }
+    }
+
+    /// The agents running a turn on the worker a rebalance would move one from: only there is
+    /// it worth asking storage, and only when a rebalance is due.
+    async fn busy_on_most_loaded(&self, book: &Book) -> std::collections::BTreeSet<String> {
+        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        for record in book.placements.values() {
+            if let Some(node) = record.node.as_deref() {
+                *counts.entry(node).or_default() += 1;
+            }
+        }
+        let Some((&most, _)) = counts.iter().max_by_key(|(node, count)| (**count, std::cmp::Reverse(**node))) else {
+            return Default::default();
+        };
+        let mut busy = std::collections::BTreeSet::new();
+        for (agent, record) in &book.placements {
+            if !record.is_on(most) {
+                continue;
+            }
+            if let Ok(turns) = self.deps.storage.pending_turns(agent).await
+                && turns.iter().any(|turn| turn.state == vizier_core::storage::turn::TurnState::Running)
+            {
+                busy.insert(agent.clone());
+            }
+        }
+        busy
     }
 
     async fn delete_record(&self, agent: &str, book: &mut Book) {

@@ -1,6 +1,9 @@
 //! The three halves of the contract, bundled.
 
 use std::sync::Arc;
+use std::time::SystemTime;
+
+use tokio::sync::watch;
 
 use crate::capabilities::{Capabilities, Capability};
 use crate::error::BusError;
@@ -16,6 +19,40 @@ pub struct Bus {
     pub leases: Arc<dyn Leases>,
     pub state: Arc<dyn SharedState>,
     pub capabilities: Capabilities,
+    /// This node's link to a networked bus; `None` for a bus that lives in this process and
+    /// so is never disconnected.
+    pub connection: Option<watch::Receiver<BusConnection>>,
+}
+
+/// Where a node's link to a networked bus stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionState {
+    Connecting,
+    Connected,
+    Disconnected,
+}
+
+impl std::fmt::Display for ConnectionState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Connecting => "connecting",
+            Self::Connected => "connected",
+            Self::Disconnected => "disconnected",
+        })
+    }
+}
+
+/// A connection state and when the node entered it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BusConnection {
+    pub state: ConnectionState,
+    pub since: SystemTime,
+}
+
+impl BusConnection {
+    pub fn now(state: ConnectionState) -> Self {
+        Self { state, since: SystemTime::now() }
+    }
 }
 
 impl std::fmt::Debug for Bus {
@@ -31,7 +68,21 @@ impl Bus {
         state: Arc<dyn SharedState>,
         capabilities: Capabilities,
     ) -> Self {
-        Self { messaging, leases, state, capabilities }
+        Self { messaging, leases, state, capabilities, connection: None }
+    }
+
+    /// The same bus, reporting its network link through `connection`.
+    pub fn with_connection(mut self, connection: watch::Receiver<BusConnection>) -> Self {
+        self.connection = Some(connection);
+        self
+    }
+
+    /// The link's current state; a bus in this process is always connected.
+    pub fn connection_state(&self) -> BusConnection {
+        match &self.connection {
+            Some(rx) => *rx.borrow(),
+            None => BusConnection { state: ConnectionState::Connected, since: SystemTime::UNIX_EPOCH },
+        }
     }
 
     /// Refuse startup when the backend lacks something `needed` asks for, naming the first

@@ -162,7 +162,15 @@ impl AgentUnavailable {
 
 impl std::fmt::Display for AgentUnavailable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "agent '{}' is unavailable: {}", self.agent_id, self.reason)
+        match self.reason {
+            // In a cluster this is the case where no worker is up, so say that plainly.
+            AgentUnavailableReason::NoOwner => {
+                write!(f, "agent '{}' is unavailable: no worker available to run it", self.agent_id)
+            }
+            AgentUnavailableReason::OwnerLost => {
+                write!(f, "agent '{}' is unavailable: {}", self.agent_id, self.reason)
+            }
+        }
     }
 }
 
@@ -764,6 +772,14 @@ mod tests {
 
     fn session(agent: &str) -> VizierSession {
         VizierSession(agent.into(), VizierChannelId::System, None)
+    }
+
+    #[test]
+    fn an_agent_nobody_runs_reads_as_no_worker_available() {
+        let unowned = AgentUnavailable::new("alpha", AgentUnavailableReason::NoOwner);
+        assert_eq!(unowned.to_string(), "agent 'alpha' is unavailable: no worker available to run it");
+        // The message it travels as still parses back, so the WebUI and channels read it as before.
+        assert_eq!(AgentUnavailable::parse(&unowned.message()), Some(unowned));
     }
 
     fn chat(text: &str) -> VizierRequest {

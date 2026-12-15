@@ -78,6 +78,10 @@ pub struct NodeRecord {
     pub load: NodeLoad,
     /// When the node started, in the stored text form.
     pub started_at: String,
+    /// The node is shutting down and letting its agents finish: live, but not a placement
+    /// target.
+    #[serde(default)]
+    pub draining: bool,
 }
 
 impl NodeRecord {
@@ -99,6 +103,7 @@ impl NodeRecord {
             version: version.into(),
             load: NodeLoad::default(),
             started_at: vizier_core::time::stored_now(),
+            draining: false,
         }
     }
 }
@@ -114,6 +119,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 pub struct Heartbeat {
     record: Arc<Mutex<NodeRecord>>,
     stop: watch::Sender<bool>,
+    /// Writes the record now rather than at the next beat.
+    poke: Arc<tokio::sync::Notify>,
     task: Option<JoinHandle<()>>,
 }
 
@@ -128,6 +135,8 @@ impl Heartbeat {
         let record = Arc::new(Mutex::new(record));
         let (stop, mut stop_rx) = watch::channel(false);
         let shared = record.clone();
+        let poke = Arc::new(tokio::sync::Notify::new());
+        let poked = poke.clone();
         let task = tokio::spawn(async move {
             loop {
                 let (key, bytes) = {
@@ -144,6 +153,7 @@ impl Heartbeat {
                 }
                 tokio::select! {
                     _ = tokio::time::sleep(every) => {}
+                    _ = poked.notified() => {}
                     _ = stop_rx.changed() => {}
                 }
                 if *stop_rx.borrow() {
@@ -154,12 +164,19 @@ impl Heartbeat {
                 }
             }
         });
-        Self { record, stop, task: Some(task) }
+        Self { record, stop, poke, task: Some(task) }
     }
 
     /// The load the next heartbeat reports.
     pub fn set_load(&self, load: NodeLoad) {
         lock(&self.record).load = load;
+    }
+
+    /// Say at once that this node is shutting down: placement stops sending it agents and moves
+    /// its own away.
+    pub fn set_draining(&self) {
+        lock(&self.record).draining = true;
+        self.poke.notify_one();
     }
 
     pub fn record(&self) -> NodeRecord {

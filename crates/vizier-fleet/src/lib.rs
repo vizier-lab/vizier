@@ -15,6 +15,7 @@ use vizier_core::server_role::ServerRole;
 mod channels;
 mod cluster;
 mod control;
+pub mod drain;
 mod gateway_grpc;
 mod gateway_http;
 mod node;
@@ -42,7 +43,7 @@ pub use validate::{
     ConfigProblem, EnvView, IN_PROCESS_BUS, ValidateInput, check_projects, codes, validate,
 };
 pub use node::Node;
-pub use view::{ClusterView, ClusterWatch};
+pub use view::{BusLine, ClusterView, ClusterWatch, DrainLine};
 pub use options::NodeOptions;
 pub use worker::Worker;
 

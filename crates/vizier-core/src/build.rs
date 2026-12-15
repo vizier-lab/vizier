@@ -2,7 +2,7 @@
 //!
 //! A capability name is the Cargo flag with its first `-` turned into `/` (`channel-discord` →
 //! `channel/discord`). The engine's own flags are known here through `cfg!`; the host binary's
-//! flags (`role-*`, `gateway-grpc`, `bus-nats`) are listed in [`HOST_FEATURES`] and the binary
+//! flags (`role-*`, `gateway-grpc`, `bus-nats`, `bus-vizier`) are listed in [`HOST_FEATURES`] and the binary
 //! says which of them it was built with through [`register_host`], since this crate cannot see
 //! another crate's `cfg`.
 
@@ -46,8 +46,10 @@ pub const HOST_FEATURES: &[Feature] = &[
     Feature { flag: "role-worker", name: "role/worker", enabled: false, default: true },
     Feature { flag: "role-channels", name: "role/channels", enabled: false, default: true },
     Feature { flag: "role-control", name: "role/control", enabled: false, default: true },
+    Feature { flag: "role-bus", name: "role/bus", enabled: false, default: true },
     Feature { flag: "gateway-grpc", name: "gateway/grpc", enabled: false, default: true },
     Feature { flag: "bus-nats", name: "bus/nats", enabled: false, default: true },
+    Feature { flag: "bus-vizier", name: "bus/vizier", enabled: false, default: true },
 ];
 
 /// Flags that are not capabilities: umbrellas over other flags, build plumbing, and `subapp`

@@ -7,4 +7,4 @@
 /// the new build refuses to join a cluster of the old one instead of misreading it. Every node
 /// of a cluster must speak the same value. [`crate::WIRE_VERSION`] is separate: it versions the
 /// envelope itself and is checked on every message.
-pub const FLEET_PROTOCOL: u32 = 1;
+pub const FLEET_PROTOCOL: u32 = 2;

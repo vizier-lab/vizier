@@ -4445,3 +4445,55 @@ except Exception as e:
         harness.runtime.shutdown().await.unwrap();
     }
 }
+
+// --- draining: a planned move lets the running turn finish --------------------------------------
+
+/// A drain waits for the running turn and lets it end with its reply; the host then no longer
+/// holds the agent.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_drain_lets_the_running_turn_finish_then_lets_the_agent_go() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let host = runtime.agent_host().expect("a single node hosts its agents");
+    let session = web_session("drain-finish");
+    let reply = send_message(runtime.transport(), &session, &slow_answer("finished in place", 1500), false).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let started = std::time::Instant::now();
+    let outcome = host.drain("plug".into(), Duration::from_secs(20)).await.expect("drained");
+    assert_eq!(outcome, vizier_core::agents::DrainOutcome::Finished);
+    assert!(started.elapsed() >= Duration::from_millis(800), "the drain waited for the turn");
+    assert_eq!(ending(reply).await, Ending::Reply("finished in place".into()));
+    assert!(host.held().await.unwrap().is_empty(), "released once the turn ended");
+    runtime.shutdown().await.unwrap();
+}
+
+/// A turn longer than the deadline is cut, and the agent let go at the deadline.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_drain_past_its_deadline_cuts_the_turn() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let host = runtime.agent_host().expect("a single node hosts its agents");
+    let session = web_session("drain-deadline");
+    let _reply = send_message(runtime.transport(), &session, &slow_answer("too late", 8000), false).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    let started = std::time::Instant::now();
+    let outcome = host.drain("plug".into(), Duration::from_millis(500)).await.expect("drained");
+    assert_eq!(outcome, vizier_core::agents::DrainOutcome::Deadline);
+    assert!(started.elapsed() < Duration::from_secs(5), "the deadline bounds the drain");
+    assert!(host.held().await.unwrap().is_empty());
+    runtime.shutdown().await.unwrap();
+}
+
+/// An idle agent drains at once, and draining one the host does not hold is not an error.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_idle_agent_drains_at_once() {
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else { return };
+    let host = runtime.agent_host().expect("a single node hosts its agents");
+    let started = std::time::Instant::now();
+    let outcome = host.drain("plug".into(), Duration::from_secs(20)).await.expect("drained");
+    assert_eq!(outcome, vizier_core::agents::DrainOutcome::Finished);
+    assert!(started.elapsed() < Duration::from_secs(2));
+    let again = host.drain("plug".into(), Duration::from_secs(20)).await.expect("not held is fine");
+    assert_eq!(again, vizier_core::agents::DrainOutcome::Finished);
+    runtime.shutdown().await.unwrap();
+}

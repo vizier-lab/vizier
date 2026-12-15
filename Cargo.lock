@@ -11388,6 +11388,7 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "vizier-bus-nats",
+ "vizier-bus-vizier",
  "vizier-core",
  "vizier-fleet",
  "vizier-grpc",
@@ -11408,6 +11409,26 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "uuid",
+ "vizier-schema",
+]
+
+[[package]]
+name = "vizier-bus-vizier"
+version = "0.18.0-rc.1"
+dependencies = [
+ "async-trait",
+ "futures",
+ "postcard",
+ "rustls",
+ "rustls-platform-verifier",
+ "serde",
+ "subtle",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
  "uuid",
  "vizier-schema",
 ]
@@ -11536,6 +11557,7 @@ dependencies = [
  "tokio-tungstenite 0.30.0",
  "tracing",
  "uuid",
+ "vizier-bus-vizier",
  "vizier-core",
  "vizier-http",
  "vizier-schema",

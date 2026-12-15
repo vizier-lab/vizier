@@ -24,6 +24,58 @@ pub struct FleetConfig {
     /// Read only when the gRPC gateway role runs.
     #[serde(default)]
     pub grpc: FleetGrpcConfig,
+    /// How this node serves the bus to the others; read only when it runs the `bus` role.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bus_server: Option<FleetBusServerConfig>,
+    /// How long a worker lets an agent's running turns finish before handing the agent to the
+    /// worker placement moved it to (60s unset; 0s hands it over at once, cutting the turns,
+    /// which the next owner resumes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drain_deadline: Option<DurationString>,
+}
+
+impl FleetConfig {
+    /// The drain deadline, defaulted.
+    pub fn drain_deadline(&self) -> Duration {
+        self.drain_deadline.map(Duration::from).unwrap_or(DEFAULT_DRAIN_DEADLINE)
+    }
+}
+
+/// How long a planned move waits for running turns when `fleet.drain_deadline` is unset.
+pub const DEFAULT_DRAIN_DEADLINE: Duration = Duration::from_secs(60);
+
+/// The vizier bus as this node serves it to other nodes. The shared secret is not here: it
+/// comes from `VIZIER_BUS_TOKEN` or `VIZIER_BUS_TOKEN_FILE`.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct FleetBusServerConfig {
+    /// The address other nodes connect to.
+    #[serde(default = "default_bus_listen")]
+    pub listen: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tls: Option<FleetBusServerTlsConfig>,
+    /// Listen on an address other machines can reach without TLS. The shared secret and every
+    /// message then cross the network in the clear: only for a private network.
+    #[serde(default)]
+    pub allow_insecure_network: bool,
+}
+
+fn default_bus_listen() -> String {
+    "0.0.0.0:7420".into()
+}
+
+impl Default for FleetBusServerConfig {
+    fn default() -> Self {
+        Self { listen: default_bus_listen(), tls: None, allow_insecure_network: false }
+    }
+}
+
+/// The certificate the bus presents. Both files are PEM.
+#[derive(Debug, Serialize, Deserialize, Clone, Default, PartialEq, Eq)]
+pub struct FleetBusServerTlsConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cert_file: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_file: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
@@ -188,6 +240,30 @@ grpc:
         assert_eq!(Duration::from(fleet.leases.reader_ttl), Duration::from_secs(30));
         assert_eq!(fleet.grpc.auth, GrpcAuth::Required);
         assert_eq!(fleet.grpc.tls.unwrap().key_file, "/etc/vizier/grpc-key.pem");
+    }
+
+    #[test]
+    fn the_bus_server_and_drain_settings_parse() {
+        let yaml = r#"
+bus_server:
+  listen: 0.0.0.0:7421
+  tls:
+    cert_file: /etc/vizier/bus.pem
+    key_file: /etc/vizier/bus-key.pem
+drain_deadline: 90s
+"#;
+        let fleet: FleetConfig = serde_yaml::from_str(yaml).unwrap();
+        let server = fleet.bus_server.clone().unwrap();
+        assert_eq!(server.listen, "0.0.0.0:7421");
+        assert!(!server.allow_insecure_network);
+        assert_eq!(server.tls.unwrap().key_file.as_deref(), Some("/etc/vizier/bus-key.pem"));
+        assert_eq!(fleet.drain_deadline(), Duration::from_secs(90));
+
+        let defaults: FleetConfig = serde_yaml::from_str("bus_server: {}").unwrap();
+        assert_eq!(defaults.bus_server.as_ref().map(|s| s.listen.as_str()), Some("0.0.0.0:7420"));
+        assert_eq!(defaults.drain_deadline(), DEFAULT_DRAIN_DEADLINE);
+        let off: FleetConfig = serde_yaml::from_str("drain_deadline: 0s").unwrap();
+        assert_eq!(off.drain_deadline(), Duration::ZERO);
     }
 
     #[test]

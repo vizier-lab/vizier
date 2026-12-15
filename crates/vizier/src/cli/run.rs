@@ -3,6 +3,7 @@ use std::{fs, path::PathBuf};
 use anyhow::{Result, bail};
 use clap::{Args, ValueEnum};
 
+use super::roles::NodeRoles;
 use super::server::run_server;
 use vizier_core::{
     config::{
@@ -162,20 +163,20 @@ pub struct RunArgs {
     #[arg(
         long,
         value_name = "ROLE[,ROLE]",
-        value_parser = parse_server_role_set,
-        help = "server roles to run: all (default), or a comma list of gateway-http, gateway-grpc, worker, channels, control; env VIZIER_ROLE"
+        value_parser = parse_node_roles,
+        help = "roles to run: all (default, one node on its own), master (gateway-http, gateway-grpc, channels, control and the bus: every role but the worker), bus (only the bus), or a comma list of gateway-http, gateway-grpc, worker, channels, control, bus; env VIZIER_ROLE"
     )]
-    role: Option<ServerRoleSet>,
+    role: Option<NodeRoles>,
 }
 
-/// `--role` as a [`ServerRoleSet`]: `all`, one role, or a comma list.
-fn parse_server_role_set(raw: &str) -> Result<ServerRoleSet, String> {
+/// `--role` as [`NodeRoles`]: `all`, `master`, `bus`, one role, or a comma list.
+fn parse_node_roles(raw: &str) -> Result<NodeRoles, String> {
     raw.parse()
 }
 
 /// The roles this binary carries, from its `role-*` features. A role left out of the build is
 /// refused with the flag to rebuild with, rather than starting a process that silently does less.
-fn compiled_roles() -> ServerRoleSet {
+fn compiled_roles() -> NodeRoles {
     let mut roles = ServerRoleSet::none();
     #[cfg(feature = "role-gateway-http")]
     roles.insert(ServerRole::GatewayHttp);
@@ -187,20 +188,20 @@ fn compiled_roles() -> ServerRoleSet {
     roles.insert(ServerRole::Channels);
     #[cfg(feature = "role-control")]
     roles.insert(ServerRole::Control);
-    roles
+    NodeRoles { engine: roles, bus: cfg!(feature = "role-bus") }
 }
 
 /// Refuses what this process cannot be: a role the binary was not built with, or one whose
 /// sub-issue has not landed yet (#166–#170). `all` is today's single node and is accepted as
-/// long as the build carries every role.
-fn check_roles(requested: ServerRoleSet, compiled: ServerRoleSet) -> Result<ServerRoleSet> {
+/// long as the build carries every engine role.
+fn check_roles(requested: NodeRoles, compiled: NodeRoles) -> Result<NodeRoles> {
     if let Some(problem) = role_not_built(requested, compiled) {
         bail!("{}", problem.message);
     }
-    if requested.is_all() {
+    if requested.engine.is_all() {
         return Ok(requested);
     }
-    for role in requested.iter() {
+    for role in requested.engine.iter() {
         if let Some(issue) = vizier_fleet::pending(role) {
             bail!("the {role} role is not implemented yet ({issue}); run with --role all");
         }
@@ -210,29 +211,29 @@ fn check_roles(requested: ServerRoleSet, compiled: ServerRoleSet) -> Result<Serv
 
 /// A requested role this binary was built without, as the refusal that names the flag to
 /// rebuild with.
-fn role_not_built(requested: ServerRoleSet, compiled: ServerRoleSet) -> Option<vizier_fleet::ConfigProblem> {
-    requested.iter().find(|role| !compiled.contains(*role)).map(|missing| {
+fn role_not_built(requested: NodeRoles, compiled: NodeRoles) -> Option<vizier_fleet::ConfigProblem> {
+    let rebuild = |name: &str, feature: &str| {
         vizier_fleet::ConfigProblem::new(
             vizier_fleet::codes::ROLE_NOT_BUILT,
-            format!(
-                "this build has no {missing} role: rebuild with --no-default-features --features {}",
-                missing.feature()
-            ),
+            format!("this build has no {name} role: rebuild with --no-default-features --features {feature}"),
         )
-    })
+    };
+    if let Some(missing) = requested.engine.iter().find(|role| !compiled.engine.contains(*role)) {
+        return Some(rebuild(missing.as_str(), missing.feature()));
+    }
+    (requested.bus && !compiled.bus).then(|| rebuild("bus", "role-bus"))
 }
 
 /// `--role`, else `VIZIER_ROLE`, else every role. A present but invalid `VIZIER_ROLE` is an
 /// error, never a silent fallback to the single-node default.
-fn resolve_roles(flag: Option<ServerRoleSet>) -> Result<ServerRoleSet> {
+fn resolve_roles(flag: Option<NodeRoles>) -> Result<NodeRoles> {
     let requested = match flag {
         Some(roles) => roles,
         None => match std::env::var("VIZIER_ROLE") {
-            Ok(raw) if !raw.trim().is_empty() => raw
-                .trim()
-                .parse::<ServerRoleSet>()
-                .map_err(|e| anyhow::anyhow!("VIZIER_ROLE: {e}"))?,
-            _ => ServerRoleSet::all(),
+            Ok(raw) if !raw.trim().is_empty() => {
+                raw.trim().parse::<NodeRoles>().map_err(|e| anyhow::anyhow!("VIZIER_ROLE: {e}"))?
+            }
+            _ => NodeRoles::all(),
         },
     };
     // A configuration refusal like the others: exit 2, so a supervisor does not restart it.
@@ -324,11 +325,16 @@ pub fn run(args: RunArgs) -> Result<()> {
         env: vizier_fleet::EnvView {
             encryption_key: std::env::var("VIZIER_ENCRYPTION_KEY").is_ok_and(|v| !v.trim().is_empty()),
             encryption_key_file: std::env::var("VIZIER_ENCRYPTION_KEY_FILE").is_ok_and(|v| !v.trim().is_empty()),
+            bus_token: std::env::var("VIZIER_BUS_TOKEN").is_ok_and(|v| !v.trim().is_empty()),
+            bus_token_file: std::env::var("VIZIER_BUS_TOKEN_FILE").is_ok_and(|v| !v.trim().is_empty()),
         },
         known_bus_kinds: &kinds,
         apps_requested: false,
+        serves_bus: roles.bus,
+        // `--role` refuses all with the bus before this point.
+        all_with_bus: false,
     };
-    if let Err(problems) = vizier_fleet::validate(&config, roles, &input) {
+    if let Err(problems) = vizier_fleet::validate(&config, roles.engine, &input) {
         super::server::refuse(&problems);
     }
 
@@ -449,49 +455,58 @@ mod tests {
         assert!(base_url(Some("not a url"), None).unwrap_err().to_string().starts_with("--base-url"));
     }
 
+    fn engine(role: ServerRole) -> NodeRoles {
+        NodeRoles { engine: ServerRoleSet::only(role), bus: false }
+    }
+
     #[test]
     fn all_is_one_process_doing_everything_and_needs_no_sub_issue() {
-        let roles = check_roles(ServerRoleSet::all(), ServerRoleSet::all()).unwrap();
-        assert!(roles.is_all());
+        let every = NodeRoles { engine: ServerRoleSet::all(), bus: true };
+        let roles = check_roles(NodeRoles::all(), every).unwrap();
+        assert!(roles.is_single_node());
     }
 
     #[test]
     fn every_role_is_accepted_alone() {
+        let every = NodeRoles { engine: ServerRoleSet::all(), bus: true };
         for role in ServerRole::ALL {
-            let roles = check_roles(ServerRoleSet::only(role), ServerRoleSet::all()).unwrap();
-            assert!(roles.contains(role), "{}", role.as_str());
+            let roles = check_roles(engine(role), every).unwrap();
+            assert!(roles.engine.contains(role), "{}", role.as_str());
         }
+        assert!(check_roles(parse_node_roles("bus").unwrap(), every).unwrap().bus);
+        assert!(check_roles(parse_node_roles("master").unwrap(), every).is_ok());
     }
 
     #[test]
     fn a_role_the_build_lacks_says_how_to_rebuild() {
-        let error = check_roles(
-            ServerRoleSet::only(ServerRole::Channels),
-            ServerRoleSet::only(ServerRole::Worker),
-        )
-        .unwrap_err()
-        .to_string();
+        let error = check_roles(engine(ServerRole::Channels), engine(ServerRole::Worker))
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("role-channels"), "{error}");
+        let no_bus = NodeRoles { engine: ServerRoleSet::all(), bus: false };
+        for raw in ["bus", "master", "worker,bus"] {
+            let error = check_roles(parse_node_roles(raw).unwrap(), no_bus).unwrap_err().to_string();
+            assert!(error.contains("role-bus"), "{raw}: {error}");
+        }
     }
 
     #[test]
     fn a_build_with_role_all_carries_every_role() {
         if cfg!(feature = "role-all") {
-            assert!(compiled_roles().is_all());
+            let compiled = compiled_roles();
+            assert!(compiled.engine.is_all() && compiled.bus);
         }
     }
 
     #[test]
     fn the_role_flag_takes_all_a_role_or_a_list() {
-        assert_eq!(parse_server_role_set("all").unwrap(), ServerRoleSet::all());
+        assert_eq!(parse_node_roles("all").unwrap(), NodeRoles::all());
+        assert_eq!(parse_node_roles("worker").unwrap(), engine(ServerRole::Worker));
         assert_eq!(
-            parse_server_role_set("worker").unwrap(),
-            ServerRoleSet::only(ServerRole::Worker)
-        );
-        assert_eq!(
-            parse_server_role_set("worker, control").unwrap(),
+            parse_node_roles("worker, control").unwrap().engine,
             ServerRoleSet::only(ServerRole::Worker).with(ServerRole::Control)
         );
-        assert!(parse_server_role_set("gateway").is_err());
+        assert!(parse_node_roles("gateway").is_err());
+        assert!(parse_node_roles("all,bus").is_err());
     }
 }
