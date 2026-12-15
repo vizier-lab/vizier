@@ -26,7 +26,7 @@ Decisions for [plan.md](plan.md). Paths are under `crates/vizier-core/src/` unle
 |---|---|
 | `agents/agent/mod.rs` `build_integrations`, `refresh_integrations`, `integration_status` | the agent's tools and status |
 | `metavizier/mod.rs::acting` | re-checks that its addon is on at every call |
-| `service/triggers.rs::addon_present` | a trigger kind an addon contributes |
+| `service/triggers.rs::addon_present` | a trigger kind an addon contributes; `triggers/mod.rs::accept` asks too, so an existing trigger takes no event while its addon is off and works again after |
 | `apps/requirements.rs::facts` | an app's needs (servers include global ones) |
 | `usage/mod.rs` place names | would contact a platform with the bot of a channel that is off |
 | `channels/connections.rs::reconcile` | install-wide, so it filters `list_integrations` by the switches directly |
@@ -134,6 +134,6 @@ The pass that encrypts older plaintext rows when a key is first configured (`enc
 
 `ServerForm` moves out of `routes/integrations-mcp.tsx` into `screens/integrations/` and both pages use it.
 
-Two faults found on the way are fixed here, because this feature touches the same lines: `SettingsSidebar` asks for retired permission names, so "My shares" never shows on a wide screen; and the agent's `ServerForm` leaves out `headers` when saving a remote server, so headers typed there are dropped.
+Two faults found on the way are already fixed on this branch, because this feature touches the same lines: `SettingsSidebar` asked for retired permission names, so "My shares" never showed on a wide screen; and the agent's `ServerForm` left out `headers` when saving a remote server, so headers typed there were dropped.
 
 **Alternatives**: one generic table for all three pages (the MCP page has another row and a side panel; the other two share the new row already).
