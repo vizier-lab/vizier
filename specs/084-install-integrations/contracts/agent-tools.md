@@ -24,7 +24,7 @@ The same for another agent, with `agent_id`. It acts for the person asking, thro
 | `list_integrations` (families with `mcp`), `metavizier_list_integrations` | also return `global_servers`: name, description, connected, status |
 | `list_integrations`, `metavizier_list_integrations` | a status may be `turned_off` |
 | `list_integration_kinds`, `metavizier_list_options` | leave out kinds that are off |
-| `create_integration`, `update_integration`, `metavizier_add_integration`, `metavizier_update_integration` | refused with "… is turned off for this install (code: turned_off)" |
+| `create_integration`, `update_integration`, `metavizier_add_integration`, `metavizier_update_integration` | refused with "… is turned off for this install"; the two of an agent's own also give "(code: turned_off)" |
 
 `global_servers` never holds an address, command or setting.
 
