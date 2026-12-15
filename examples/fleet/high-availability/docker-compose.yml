@@ -15,7 +15,7 @@
 name: fleet
 
 x-vizier: &vizier
-  # A release with cluster roles, or one built from this checkout: docker build -t vizier:dev ../../..
+  # A release with cluster roles, or an image of this checkout (see ../README.md).
   image: ${VIZIER_IMAGE:-blinfoldking/vizier:latest}
   restart: unless-stopped
   volumes:

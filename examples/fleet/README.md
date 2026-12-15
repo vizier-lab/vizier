@@ -29,4 +29,21 @@ cluster to the other scenario and keep its data, run `docker compose down`, copy
 single master also needs `VIZIER_BUS_TOKEN` in it), and
 start the other one.
 
+## Running an image of this checkout
+
+The `Dockerfile` packages an already built Linux binary, so build that first. From the repository
+root, on Linux or WSL (`amd64`; use `arm64` throughout on ARM):
+
+```sh
+just install
+cargo build --release -p vizier
+mkdir -p vizier-v0.0.0-amd64
+cp target/release/vizier vizier-v0.0.0-amd64/
+tar -czf vizier-v0.0.0-amd64.tar.gz vizier-v0.0.0-amd64
+docker build --build-arg VERSION=0.0.0 --build-arg TARGETARCH=amd64 -t vizier:dev .
+rm -r vizier-v0.0.0-amd64 vizier-v0.0.0-amd64.tar.gz
+```
+
+Then set `VIZIER_IMAGE=vizier:dev` in the scenario's `.env`.
+
 The full guide is [Running a Cluster](../../docs/src/fleet/guide.md).
