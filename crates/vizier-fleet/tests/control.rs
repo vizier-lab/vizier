@@ -236,6 +236,32 @@ async fn the_cluster_view_names_the_nodes_the_leader_and_an_unplaceable_agent() 
 }
 
 #[tokio::test]
+async fn the_cluster_view_dates_only_a_networked_bus() {
+    use vizier_schema::{BusConnection, ConnectionState};
+
+    let harness = Harness::new().await.expect("harness");
+    let (state, storage) = (&harness.bus.state, &harness.storage);
+    let line = |kind: &'static str, bus: vizier_schema::Bus| async move {
+        vizier_fleet::ClusterWatch::start(state.clone(), std::sync::Arc::new(storage.clone()))
+            .await
+            .expect("watch")
+            .with_bus(kind, bus)
+            .view()
+            .await
+            .bus
+            .expect("bus line")
+    };
+
+    let local = line("vizier (local)", harness.bus.clone()).await;
+    assert_eq!((local.state.as_str(), local.since), ("connected", None));
+
+    let (_tx, rx) = tokio::sync::watch::channel(BusConnection::now(ConnectionState::Connected));
+    let remote = line("vizier", harness.bus.clone().with_connection(rx)).await;
+    assert_eq!(remote.state, "connected");
+    assert!(remote.since.is_some());
+}
+
+#[tokio::test]
 async fn a_one_shot_task_due_across_failovers_runs_exactly_once() {
     use vizier_core::schema::{Requester, Task, TaskSchedule};
     use vizier_core::storage::task::TaskStorage;

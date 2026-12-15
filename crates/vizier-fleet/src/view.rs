@@ -39,8 +39,9 @@ pub struct BusLine {
     pub kind: String,
     /// `connecting`, `connected` or `disconnected`.
     pub state: String,
-    /// When the state last changed, in local time.
-    pub since: String,
+    /// When the state last changed, in local time; `None` on the node that serves the bus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -180,8 +181,8 @@ impl ClusterWatch {
         agents.sort_by(|a, b| a.agent_id.cmp(&b.agent_id));
         let bus = self.bus.as_ref().map(|(kind, bus)| {
             let connection = bus.connection_state();
-            let since: vizier_core::time::Timestamp = connection.since.into();
-            BusLine { kind: kind.clone(), state: connection.state.to_string(), since: since.to_rfc3339() }
+            let since = connection.since.map(|at| vizier_core::time::Timestamp::from(at).to_rfc3339());
+            BusLine { kind: kind.clone(), state: connection.state.to_string(), since }
         });
         ClusterView { nodes, leader, readers, agents, bus }
     }

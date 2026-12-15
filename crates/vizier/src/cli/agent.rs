@@ -176,11 +176,12 @@ fn print_cluster(cluster: &vizier_fleet::ClusterView) {
     if let Some(bus) = &cluster.bus {
         println!();
         println!("  {d}BUS{reset}");
-        let since = chrono::DateTime::parse_from_rfc3339(&bus.since)
-            .map(|t| t.format("%Y-%m-%d %H:%M:%S").to_string())
-            .unwrap_or_else(|_| bus.since.clone());
+        let since = bus.since.as_deref().map_or_else(String::new, |since| {
+            chrono::DateTime::parse_from_rfc3339(since)
+                .map_or_else(|_| format!(" since {since}"), |t| t.format(" since %Y-%m-%d %H:%M:%S").to_string())
+        });
         let colour = if bus.state == "connected" { "" } else { y };
-        println!("  {:<24} {colour}{} since {since}{reset}", bus.kind, bus.state);
+        println!("  {:<24} {colour}{}{since}{reset}", bus.kind, bus.state);
     }
     println!();
     println!("  {d}LEASES{reset}");

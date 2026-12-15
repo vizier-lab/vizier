@@ -46,12 +46,13 @@ impl std::fmt::Display for ConnectionState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BusConnection {
     pub state: ConnectionState,
-    pub since: SystemTime,
+    /// `None` for a bus in this process, which never connects.
+    pub since: Option<SystemTime>,
 }
 
 impl BusConnection {
     pub fn now(state: ConnectionState) -> Self {
-        Self { state, since: SystemTime::now() }
+        Self { state, since: Some(SystemTime::now()) }
     }
 }
 
@@ -81,7 +82,7 @@ impl Bus {
     pub fn connection_state(&self) -> BusConnection {
         match &self.connection {
             Some(rx) => *rx.borrow(),
-            None => BusConnection { state: ConnectionState::Connected, since: SystemTime::UNIX_EPOCH },
+            None => BusConnection { state: ConnectionState::Connected, since: None },
         }
     }
 
