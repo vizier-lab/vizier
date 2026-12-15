@@ -4,7 +4,7 @@ Vizier exposes agents over four channels. The HTTP channel is process-wide and c
 
 ![Connections → Channels](../images/channels.png)
 
-Add a Discord, Telegram or WhatsApp connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs.
+Add a Discord, Telegram or WhatsApp connection from the agent's **Channels** (agent menu → Connections) page. The sections below explain what each platform needs. An administrator can [turn a platform off for every agent](./install-integrations.md).
 
 ## HTTP (REST + WebSocket + WebUI)
 

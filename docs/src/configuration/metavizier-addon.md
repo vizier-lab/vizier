@@ -20,7 +20,7 @@ Both matter: anyone may talk to the agent, but it manages agents only for people
 | List the agents they can see, and read an agent's settings | to see the agent, and to view its settings |
 | Create an agent, owned by the person asking | `agents:create` |
 | Change the name, description, instructions, model, dreams and built-in tools | to edit the agent |
-| Add, change, turn off and remove channels, addons and MCP servers | `agents:integrations`, and `agents:shell` for the Shell addon |
+| Add, change, turn off and remove channels, addons and MCP servers, and connect an agent to [global servers](./install-integrations.md) | `agents:integrations`, and `agents:shell` for the Shell addon |
 | Delete up to ten agents at a time | to be their owner or manage every agent |
 
 Changing an agent's settings restarts it. Work it had in progress continues after the restart.
@@ -30,6 +30,7 @@ It cannot:
 - **manage itself.** Use its own pages for that;
 - **give Metavizier to any agent**, or change it on one. Only a person can, on the Addons page. An agent may still turn off or remove its own;
 - share agents, hand them to someone else, or touch their memory, tasks, files or secrets;
+- turn anything on or off for the whole install, or set up a global MCP server, whoever asks;
 - show a stored token or key. Integration settings come back masked.
 
 ## Deleting always asks first
