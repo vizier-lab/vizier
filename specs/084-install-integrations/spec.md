@@ -154,7 +154,7 @@ An administrator of an install with dozens of addons and dozens of agents search
 - **FR-001**: There MUST be one new role permission, `settings:integrations`, for everything in the Settings Integrations group: reading the pages, changing switches, and managing global servers.
 - **FR-002**: The built-in administrator role MUST have it. Other existing roles MUST NOT gain it on upgrade.
 - **FR-003**: A person without it MUST NOT see the group in Settings, and any attempt to read or change what it holds MUST be refused, naming the permission.
-- **FR-004**: The new permission MUST NOT give access to any agent, and the existing permission to manage an agent's integrations MUST NOT give access to the group.
+- **FR-004**: The new permission MUST NOT give access to any agent beyond showing the names of those that use something, and the existing permission to manage an agent's integrations MUST NOT give access to the group.
 - **FR-005**: The Roles page MUST describe the permission as covering what every agent may use, and say that it allows running commands on the machine running Vizier, through local global servers.
 
 **Switches**
@@ -186,7 +186,7 @@ An administrator of an install with dozens of addons and dozens of agents search
 **Pages**
 
 - **FR-026**: Settings MUST have an Integrations group, after Administration, with the pages Channels, Addons and MCP servers.
-- **FR-027**: Each item MUST show its name, its description, how many agents use it and its switch. The number MUST open the list of those agents, each leading to its own page.
+- **FR-027**: Each item MUST show its name, its description, how many agents use it and its switch. The number MUST open the list of those agents by name, each leading to its own page if the person may open it.
 - **FR-028**: The Addons page MUST list addons by name and offer a search and the filters All, In use and Off, each with its count.
 - **FR-029**: An agent's MCP page MUST list global servers apart from the agent's own, with the state of this agent's connection to each.
 - **FR-030**: An agent's pages MUST show what an administrator turned off as such, distinct from failed, disconnected and turned off on the agent, and MUST NOT offer it among what can be added. The same holds where an agent is created.
