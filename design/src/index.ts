@@ -146,6 +146,7 @@ export * from "./components/NightStrip";
 export * from "./components/DayBars";
 export * from "./components/Notice";
 export * from "./components/OutlineNav";
+export * from "./components/PageBar";
 export * from "./components/PageHeader";
 export * from "./components/Pagination";
 export * from "./components/PanelHeader";

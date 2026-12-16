@@ -50,9 +50,9 @@ export function InlineForm({ submit, ready, onSave, onCancel, end, children }: P
 }
 
 /** "Delete connection": at the far end of an open row's buttons. */
-export function RemoveLink({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+export function RemoveLink({ children, onClick, className = 'ml-auto' }: { children: ReactNode; onClick: () => void; className?: string }) {
     return (
-        <button type="button" onClick={onClick} className="ml-auto rounded-xs type-small-medium text-failed-text underline-offset-2 hover:underline">
+        <button type="button" onClick={onClick} className={`${className} rounded-xs type-small-medium text-failed-text underline-offset-2 hover:underline`}>
             {children}
         </button>
     )

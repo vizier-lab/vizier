@@ -22,7 +22,7 @@ function Interactive(args: React.ComponentProps<typeof AppHeader>) {
       subline={locked ? "v4 · locked" : args.subline}
       lock={{ locked, onToggle: () => setLocked((v) => !v) }}
       history={{ open, onToggle: () => setOpen((v) => !v) }}
-      menu={<IconButton icon="more" aria-label="App menu" />}
+      menu={<IconButton variant="ghost" icon="more" aria-label="App menu" />}
     />
   );
 }
@@ -31,5 +31,5 @@ export const Default: Story = { render: Interactive };
 export const Locked: Story = { render: Interactive, args: { lock: { locked: true, onToggle: () => {} } } };
 export const Draft: Story = {
   args: { name: "Untitled app", icon: null, draft: true, subline: "draft · nothing built yet" },
-  render: (args) => <AppHeader {...args} menu={<IconButton icon="more" aria-label="App menu" />} />,
+  render: (args) => <AppHeader {...args} menu={<IconButton variant="ghost" icon="more" aria-label="App menu" />} />,
 };

@@ -3,6 +3,7 @@ import type { AgentHealth } from '../../api/endpoints/agents'
 import type { ConnectionState } from '../../api/socket'
 import { eta, setupProgress, type SetupSample } from '../../stores/agents'
 import type { SetupState } from '../../api/endpoints/agents'
+import { useConnectivity } from '../../stores/connectivity'
 import { useNotifications } from '../../stores/notifications'
 import { relativeTime } from '../../lib/format'
 
@@ -17,7 +18,6 @@ type Props = {
     reconnected?: boolean
     queued: number
     onRetryNow: () => void
-    onReconnect: () => void
     configHref: string
 }
 
@@ -27,9 +27,13 @@ function etaText(seconds: number | null): string | undefined {
     return `about ${Math.ceil(seconds / 60)} min`
 }
 
-/** Why the agent can't answer right now, or that the connection is down. */
-export function AgentStateBanner({ agentName, agentId, health, setup, samples, connection, reconnected, queued, onRetryNow, onReconnect, configHref }: Props) {
+/**
+ * Why the agent can't answer right now, or that the connection dropped for a moment. One that
+ * stays lost is the app's own banner (`OfflineBanner`), which also reconnects this conversation.
+ */
+export function AgentStateBanner({ agentName, agentId, health, setup, samples, connection, reconnected, queued, onRetryNow, configHref }: Props) {
     const openNotifications = useNotifications((s) => s.openPanel)
+    const offline = useConnectivity((s) => s.offline)
     const lines = []
 
     // Setup is shown in full in the notification panel; here it is one line, so
@@ -93,22 +97,8 @@ export function AgentStateBanner({ agentName, agentId, health, setup, samples, c
 
     if (reconnected && connection === 'open') {
         lines.push(<Banner key="conn" tone="reconnected" title="Back online" />)
-    } else if (connection === 'reconnecting') {
+    } else if (connection === 'reconnecting' && !offline) {
         lines.push(<Banner key="conn" tone="offline" title="Connection lost · reconnecting…" />)
-    } else if (connection === 'offline') {
-        lines.push(
-            <Banner
-                key="conn"
-                tone="offline"
-                title="You're offline"
-                message="Messages can't be sent until the connection is back."
-                actions={
-                    <Button size="sm" variant="secondary" onClick={onReconnect}>
-                        Retry
-                    </Button>
-                }
-            />
-        )
     }
 
     return lines.length ? <div className="flex flex-col gap-8 px-24 pt-12">{lines}</div> : null

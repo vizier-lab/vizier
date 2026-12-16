@@ -4,10 +4,8 @@ import { Outlet, useLocation, useMatches, useNavigate, useParams } from 'react-r
 import { motion } from 'motion/react'
 import { motionDurations, motionEases } from '@vizier/design'
 import { useMobile } from '../lib/useMobile'
-import { isUnreachable } from '../lib/pwa/connectivity'
 import { useNav } from '../stores/nav'
 import { useAgents } from '../stores/agents'
-import { useConnection } from '../stores/connection'
 import { useConnectivity } from '../stores/connectivity'
 import { useApps } from '../stores/apps'
 import { useCapabilities } from '../stores/capabilities'
@@ -17,7 +15,7 @@ import { NotificationsPopup } from '../screens/notifications/NotificationsPopup'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
 import { NotificationToasts } from '../screens/shared/NotificationToasts'
 import { Verifier } from '../screens/chat/client/Verifier'
-import { OfflineBanner } from '../screens/shared/OfflineBanner'
+import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { NewAgent } from '../screens/agents/NewAgent'
 import { NameApp } from '../screens/apps/NameApp'
 import { SettingsSidebar } from '../screens/settings/SettingsSidebar'
@@ -107,11 +105,7 @@ function Shell() {
     useEffect(() => {
         if (appsOn) return useApps.getState().start()
     }, [appsOn])
-    // Whether the app can reach the engine: what the browser says, or a topic that lost its
-    // connection. The banner says what is unavailable rather than pretending the app is fine.
-    const offline = useConnectivity((s) => s.offline)
-    const topicStates = useConnection((s) => s.state)
-    const unreachable = useMemo(() => isUnreachable(offline, topicStates), [offline, topicStates])
+    // What the browser says about the connection; `ConnectionBanner` shows it, under each header.
     useEffect(() => {
         const update = () => useConnectivity.getState().setOffline(!navigator.onLine)
         update()
@@ -122,15 +116,6 @@ function Shell() {
             window.removeEventListener('offline', update)
         }
     }, [])
-    // Trying again re-reads the browser's answer and asks every lost socket to reconnect.
-    const retry = () => {
-        useConnectivity.getState().setOffline(!navigator.onLine)
-        for (const [key, state] of Object.entries(topicStates)) {
-            if (state !== 'offline') continue
-            const cut = key.lastIndexOf('/')
-            useConnection.getState().retry(key.slice(0, cut), key.slice(cut + 1))
-        }
-    }
     // A fresh session starts from zero, then the badge is kept current by the inbox stream.
     useEffect(() => {
         resetNotifications()
@@ -213,14 +198,6 @@ function Shell() {
         </motion.div>
     )
 
-    // Above the page, in the same place the chat draws its own connection banner.
-    const notices =
-        unreachable ? (
-            <div className="flex flex-col gap-8 px-24 pt-12">
-                <OfflineBanner onRetry={retry} />
-            </div>
-        ) : null
-
     if (mobile) {
         const agentName = routeAgent ? (agents.find((a) => a.agent_id === routeAgent)?.name ?? routeAgent) : undefined
         const onDetails = !!routeAgent && pathname === detailsPath(routeAgent)
@@ -253,7 +230,7 @@ function Shell() {
                     />
                 )}
                 <main className="flex min-h-0 min-w-0 flex-1 flex-col">
-                    {notices}
+                    {!ownsTopBar && <ConnectionBanner className="pt-8" />}
                     {page}
                 </main>
                 <MobileNavDrawer />
@@ -278,7 +255,6 @@ function Shell() {
                 // An app draws its own two panels.
                 bare={view === 'app'}
             >
-                {notices}
                 {page}
             </ShellFrame>
             <NotificationsPopup />

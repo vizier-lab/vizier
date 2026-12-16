@@ -1,7 +1,7 @@
-import { FadeRule } from '../shared/FadeRule'
 import {
     IconButton,
     MobileTopBar,
+    PageBar,
     SlideOver,
     Tooltip,
     TopicHeader,
@@ -113,11 +113,12 @@ export function ConversationHeader({
             {share.empty ? (
                 <Tooltip label={EMPTY_SHARE_REASON} side="bottom">
                     <span>
-                        <IconButton icon="link" aria-label={`Share this conversation. ${EMPTY_SHARE_REASON}`} disabled />
+                        <IconButton variant="ghost" icon="link" aria-label={`Share this conversation. ${EMPTY_SHARE_REASON}`} disabled />
                     </span>
                 </Tooltip>
             ) : (
                 <IconButton
+                    variant="ghost"
                     icon="link"
                     aria-label="Share this conversation"
                     onClick={(event) => {
@@ -197,22 +198,27 @@ export function ConversationHeader({
     }
 
     return (
-        <header className="relative flex h-76 shrink-0 items-center gap-12 px-24">
-            <FadeRule className="pointer-events-none absolute inset-x-0 bottom-0" />
-            <ConversationPicker
-                agentId={agentId}
-                open={open}
-                onOpenChange={setOpen}
-                trigger={<TopicHeader topic={title} meta={meta} />}
-                current={current}
-                liveTopics={liveTopics}
-                onSelect={select}
-                onNew={fresh}
-            />
-            <div className="flex-1" />
-            {trailing}
-            {shareButton}
-            <NotificationsBell />
+        <header>
+            <PageBar
+                actions={
+                    <>
+                        {trailing}
+                        {shareButton}
+                        <NotificationsBell />
+                    </>
+                }
+            >
+                <ConversationPicker
+                    agentId={agentId}
+                    open={open}
+                    onOpenChange={setOpen}
+                    trigger={<TopicHeader topic={title} meta={meta} />}
+                    current={current}
+                    liveTopics={liveTopics}
+                    onSelect={select}
+                    onNew={fresh}
+                />
+            </PageBar>
         </header>
     )
 }

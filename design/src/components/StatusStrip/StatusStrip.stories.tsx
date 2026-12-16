@@ -56,7 +56,7 @@ function Demo({ items: shown, sheet, start = null }: { items: StatusStripItem[];
           ))
         }
       />
-      <Composer agentName="talos" value={value} onValueChange={setValue} onSend={() => setValue("")} lifted context={{ used: 21000, window: 200000 }} />
+      <Composer agentName="talos" value={value} onValueChange={setValue} onSend={() => setValue("")} context={{ used: 21000, window: 200000 }} />
     </div>
   );
 }

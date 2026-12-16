@@ -1,7 +1,7 @@
-import { Button, FilterTabs, KeyValueEditor, SettingsFold, SwitchRow, TextField, Textarea, type KeyValuePair } from '@vizier/design'
+import { Button, Dialog, FilterTabs, KeyValueEditor, SettingsFold, TextField, Textarea, type KeyValuePair } from '@vizier/design'
 import { useState, type ReactNode } from 'react'
-import { ApiError } from '../../api/client'
 import { mcpCategory } from '../../lib/integrations'
+import { RemoveLink } from './InlineForm'
 
 const pairs = (map: unknown): KeyValuePair[] => Object.entries((map as Record<string, string> | undefined) ?? {}).map(([key, value]) => ({ key, value }))
 
@@ -18,160 +18,155 @@ export function serverSettings(transport: 'http' | 'local', f: Entered): Record<
 
 export type ServerValues = { name: string; description: string; settings: Record<string, unknown> }
 
-type Transport = 'http' | 'local'
-
-/** What is typed into a server's form, from what it has now. */
-export function useServerDraft(item?: { name: string; settings: Record<string, unknown> }, first: Transport = 'local') {
-    const s = item?.settings ?? {}
-    const [draft, setDraft] = useState(() => ({
-        transport: item ? (s.transport === 'http' ? 'http' : 'local') : first,
-        name: item?.name ?? '',
-        command: String(s.command ?? ''),
-        args: ((s.args as string[] | undefined) ?? []).join('\n'),
-        uri: String(s.uri ?? ''),
-        env: pairs(s.env),
-        headers: pairs(s.headers),
-    }))
-    const { transport, name, ...fields } = draft
-    return {
-        draft,
-        change: (next: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...next })),
-        settings: serverSettings(transport, fields),
-        ready: name.trim() !== '' && (transport === 'http' ? fields.uri : fields.command).trim() !== '',
-    }
-}
-
-type FieldsProps = Pick<ReturnType<typeof useServerDraft>, 'draft' | 'change'> & {
-    nameHelp?: string
-    /** An existing server on the agent's page keeps its type and opens its headers on demand. */
-    fixedType?: boolean
-    foldSecrets?: boolean
-    autoFocus?: boolean
-    /** Between the name and where the server is. */
-    children?: ReactNode
-}
-
-/** A server's fields, for one agent's server and for one the whole install shares. */
-export function ServerFields({ draft, change, nameHelp, fixedType, foldSecrets, autoFocus, children }: FieldsProps) {
-    const remote = draft.transport === 'http'
-    const secrets = remote ? draft.headers : draft.env
-    const editor = remote ? (
-        <>
-            <KeyValueEditor label="Headers" secret value={draft.headers} onChange={(headers) => change({ headers })} addLabel="Add header" />
-            <p className="-mt-8 type-small text-faint">
-                Sent with every request, for a server that wants a key: <code className="type-mono-xs">Authorization</code> = <code className="type-mono-xs">Bearer &lt;token&gt;</code>, or its own header such as <code className="type-mono-xs">X-API-Key</code>.
-            </p>
-        </>
-    ) : (
-        <KeyValueEditor label="Environment" secret value={draft.env} onChange={(env) => change({ env })} addLabel="Add variable" />
-    )
-    return (
-        <>
-            {!fixedType && (
-                <FilterTabs
-                    aria-label="Server type"
-                    className={foldSecrets ? 'self-start' : undefined}
-                    options={[
-                        { value: 'http', label: 'Remote URL' },
-                        { value: 'local', label: 'Local command' },
-                    ]}
-                    value={draft.transport}
-                    onChange={(transport) => change({ transport })}
-                />
-            )}
-            <TextField label="Name" mono value={draft.name} helper={nameHelp} onChange={(e) => change({ name: e.target.value })} autoFocus={autoFocus} />
-            {children}
-            {remote ? (
-                <TextField label="URL" mono value={draft.uri} placeholder="https://example.com/mcp" onChange={(e) => change({ uri: e.target.value })} />
-            ) : (
-                <>
-                    <TextField label="Command" mono value={draft.command} placeholder="npx" onChange={(e) => change({ command: e.target.value })} />
-                    <Textarea label="Arguments" mono rows={3} value={draft.args} helper="One argument per line." onChange={(e) => change({ args: e.target.value })} />
-                </>
-            )}
-            {foldSecrets ? (
-                <SettingsFold label={remote ? 'Headers' : 'Environment'} summary={secrets.length === 0 ? 'None' : String(secrets.length)}>
-                    {editor}
-                </SettingsFold>
-            ) : (
-                editor
-            )}
-        </>
-    )
-}
+/** A server as the form starts from it. */
+export type EditedServer = { name: string; description?: string; settings: Record<string, unknown> }
 
 type FormProps = {
-    item?: { name: string; description?: string; settings: Record<string, unknown> }
-    /** How many agents are connected to it. */
-    agents: number
+    item?: EditedServer
+    /** A server for the whole install: it has a description, and this many agents are connected to it. */
+    shared?: { agents: number }
+    /** Why it is not answering, as of when the form opened. */
+    failure?: string
+    removeLabel?: string
     onSave: (values: ServerValues) => Promise<void>
     onCancel: () => void
-    onDelete?: () => void
+    onRemove?: () => void
 }
 
-/** A server for the whole install, in Settings: it has a description, and its switch is in its row. */
-export function ServerForm({ item, agents, onSave, onCancel, onDelete }: FormProps) {
-    const { draft, change, settings, ready } = useServerDraft(item)
-    const { transport, name } = draft
+/** An MCP server's fields, in the popup that adds or changes one: an agent's own, or a global one. */
+export function ServerForm({ item, shared, failure, removeLabel = 'Delete server', onSave, onCancel, onRemove }: FormProps) {
+    const s = item?.settings ?? {}
+    const [transport, setTransport] = useState<'http' | 'local'>(item && s.transport !== 'http' ? 'local' : 'http')
+    const [name, setName] = useState(item?.name ?? '')
     const [description, setDescription] = useState(item?.description ?? '')
+    const [command, setCommand] = useState(String(s.command ?? ''))
+    const [args, setArgs] = useState(((s.args as string[] | undefined) ?? []).join('\n'))
+    const [uri, setUri] = useState(String(s.uri ?? ''))
+    const [env, setEnv] = useState(() => pairs(s.env))
+    const [headers, setHeaders] = useState(() => pairs(s.headers))
     const [busy, setBusy] = useState(false)
     const [problem, setProblem] = useState<string>()
 
-    const renamed = !!item && name.trim() !== item.name
+    const remote = transport === 'http'
+    const typed = name.trim()
+    const ready = typed !== '' && (remote ? uri : command).trim() !== ''
+    const category = mcpCategory(typed)
+    const agents = shared?.agents ?? 0
     const nameHelp =
-        agents > 0 && renamed
+        agents > 0 && item && typed !== item.name
             ? `Its tools get new names for ${agents === 1 ? 'the agent' : `the ${agents} agents`} connected to it.`
-            : `Its tools are listed under ${mcpCategory(name.trim() || 'name')}.`
+            : category !== typed
+              ? `Its tools are listed under ${category}, because ${typed} is already a group of tools.`
+              : undefined
+    const secrets = remote ? headers : env
 
     return (
         <form
-            className="flex flex-col gap-16"
+            className="flex min-w-0 flex-col gap-16"
             onSubmit={async (e) => {
                 e.preventDefault()
+                if (!ready || busy) return
                 setBusy(true)
                 setProblem(undefined)
                 try {
-                    await onSave({ name: name.trim(), description: description.trim(), settings })
+                    await onSave({ name: typed, description: description.trim(), settings: serverSettings(transport, { command, args, uri, env, headers }) })
                 } catch (err) {
-                    setProblem(err instanceof ApiError || err instanceof Error ? err.message : 'It could not be saved.')
+                    setProblem(err instanceof Error && err.message ? err.message : 'It could not be saved.')
                 } finally {
                     setBusy(false)
                 }
             }}
         >
-            <ServerFields draft={draft} change={change} nameHelp={nameHelp} autoFocus>
-                <TextField
-                    label="Description"
-                    value={description}
-                    maxLength={200}
-                    placeholder="What it is for"
-                    helper="Helps people choose servers for their agents."
-                    onChange={(e) => setDescription(e.target.value)}
-                />
-            </ServerFields>
-            <p className="type-small-para text-muted">
-                {transport === 'http'
-                    ? 'Connected agents all use this account. Only people who set up integrations for everyone see its URL and headers.'
-                    : 'Connected agents all use this account. Only people who set up integrations for everyone see its command and variables. Each agent runs its own copy on the machine running Vizier.'}
-            </p>
-            {problem && <p className="type-small text-failed-text">{problem}</p>}
-            <div className="flex items-center justify-between gap-8">
-                <div>
-                    {onDelete && (
-                        <Button type="button" variant="destructive" icon="trash" onClick={onDelete}>
-                            Delete
-                        </Button>
-                    )}
-                </div>
-                <div className="flex gap-8">
+            {failure && <p className="type-ui-para break-words text-failed-text">{failure}</p>}
+            <FilterTabs
+                aria-label="Server type"
+                className="self-start"
+                options={[
+                    { value: 'http', label: 'Remote URL' },
+                    { value: 'local', label: 'Local command' },
+                ]}
+                value={transport}
+                onChange={setTransport}
+            />
+            <TextField label="Name" mono value={name} helper={nameHelp} onChange={(e) => setName(e.target.value)} autoFocus={!item} />
+            {shared && (
+                <TextField label="Description" value={description} maxLength={200} helper="Helps people choose servers for their agents." onChange={(e) => setDescription(e.target.value)} />
+            )}
+            {remote ? (
+                <TextField label="URL" mono value={uri} placeholder="https://example.com/mcp" onChange={(e) => setUri(e.target.value)} />
+            ) : (
+                <>
+                    <TextField label="Command" mono value={command} placeholder="npx" onChange={(e) => setCommand(e.target.value)} />
+                    <Textarea label="Arguments" mono rows={3} value={args} helper="One argument per line." onChange={(e) => setArgs(e.target.value)} />
+                </>
+            )}
+            <SettingsFold label={remote ? 'Headers' : 'Environment'} summary={secrets.length === 0 ? 'None' : String(secrets.length)}>
+                {remote ? (
+                    <div className="flex flex-col gap-10">
+                        <KeyValueEditor label="Headers" secret value={headers} onChange={setHeaders} addLabel="Add header" />
+                        <p className="type-small text-faint">
+                            Sent with every request, for a server that wants a key: <code className="type-mono-xs">Authorization</code> = <code className="type-mono-xs">Bearer &lt;token&gt;</code>, or its own header such as <code className="type-mono-xs">X-API-Key</code>.
+                        </p>
+                    </div>
+                ) : (
+                    <KeyValueEditor label="Environment" secret value={env} onChange={setEnv} addLabel="Add variable" />
+                )}
+            </SettingsFold>
+            {shared && (
+                <p className="type-small-para text-muted">
+                    {remote
+                        ? 'Connected agents all use this account. Only people who set up integrations for everyone see its URL and headers.'
+                        : 'Connected agents all use this account. Only people who set up integrations for everyone see its command and variables. Each agent runs its own copy on the machine running Vizier.'}
+                </p>
+            )}
+            {problem && <p role="alert" className="type-small text-failed-text">{problem}</p>}
+            <div className="flex flex-wrap items-center gap-8 pt-4">
+                {onRemove && <RemoveLink className="mr-auto" onClick={onRemove}>{removeLabel}</RemoveLink>}
+                <span className="ml-auto flex gap-8">
                     <Button type="button" variant="ghost" onClick={onCancel}>
                         Cancel
                     </Button>
                     <Button type="submit" variant="primary" loading={busy} disabled={!ready}>
-                        {item ? 'Save server' : 'Add server'}
+                        {item ? 'Save' : 'Add server'}
                     </Button>
-                </div>
+                </span>
             </div>
         </form>
+    )
+}
+
+type DialogProps<T extends EditedServer> = Pick<FormProps, 'shared' | 'failure' | 'removeLabel' | 'onSave' | 'onRemove'> & {
+    /** The server being changed, `new` to add one, or nothing: closed. */
+    editing: T | 'new' | null
+    onClose: () => void
+    /** In place of the form, for a server that can only be removed. */
+    note?: ReactNode
+}
+
+export function ServerDialog<T extends EditedServer>({ editing, onClose, note, onRemove, removeLabel, ...form }: DialogProps<T>) {
+    const item = editing === 'new' || editing === null ? undefined : editing
+    return (
+        <Dialog
+            open={editing !== null}
+            size="form"
+            title={item ? `Edit ${item.name}` : form.shared ? 'Add global server' : 'Add server'}
+            confirmLabel=""
+            onConfirm={() => {}}
+            onCancel={onClose}
+        >
+            {editing !== null &&
+                (note ? (
+                    <>
+                        {note}
+                        {onRemove && (
+                            <div className="flex">
+                                <RemoveLink className="mr-auto" onClick={onRemove}>{removeLabel ?? 'Delete server'}</RemoveLink>
+                            </div>
+                        )}
+                    </>
+                ) : (
+                    <ServerForm {...form} item={item} removeLabel={removeLabel} onRemove={item && onRemove} onCancel={onClose} />
+                ))}
+        </Dialog>
     )
 }

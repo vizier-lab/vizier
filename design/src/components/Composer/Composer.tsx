@@ -80,8 +80,6 @@ export type ComposerProps = {
   tokenText?: string;
   /** Replaces "Message {agentName} — type / for skills", e.g. in a Workspace topic. */
   placeholder?: string;
-  /** A solid box with a shadow, over a conversation that scrolls behind it. */
-  lifted?: boolean;
   /** Invites a first message: while idle, a comet circles the border (a new, empty conversation). */
   inviting?: boolean;
 } & Omit<HTMLAttributes<HTMLDivElement>, "onChange">;
@@ -120,7 +118,6 @@ export function Composer({
   tokenText,
   hint,
   footTrailing,
-  lifted,
   inviting,
   className,
   ...rest
@@ -229,9 +226,8 @@ export function Composer({
         </Presence>
         <div
           className={cx(
-            "group/composer relative flex flex-col gap-10 rounded-xl border px-14 pt-14 pb-12",
-            lifted ? "bg-surface shadow-lift" : "bg-surface/70 backdrop-blur-md",
-            disabled ? "border-border" : "border-border-strong focus-within:border-live",
+            "group/composer relative flex flex-col gap-10 rounded-xl border border-transparent surface-lifted px-14 pt-14 pb-12 shadow-lift",
+            !disabled && "focus-within:border-live",
           )}
         >
           {/* Hidden on focus, and paused too: its dashes animate on the main thread, which typing shares. */}

@@ -17,6 +17,7 @@ import { useTurns } from '../../stores/turns'
 import { ChatView, type ChatChrome } from '../chat/ChatView'
 import { AppChatHeader } from './AppChatHeader'
 import { AppMenu } from './AppMenu'
+import { ConnectionBanner } from '../shared/ConnectionBanner'
 import { AppPage } from './AppPage'
 import { DraftEmpty } from './DraftEmpty'
 import { NoDriver } from './NoDriver'
@@ -119,10 +120,11 @@ export function AppView({ app, topicId, onNavigate }: Props) {
                 }
                 actions={
                     mobile ? (
-                        <IconButton icon="chat" aria-label={driver ? `Chat with ${driver.name}` : 'Chat'} onClick={() => setSheet(true)} />
+                        <IconButton variant="ghost" icon="chat" aria-label={driver ? `Chat with ${driver.name}` : 'Chat'} onClick={() => setSheet(true)} />
                     ) : undefined
                 }
             />
+            {!mobile && <ConnectionBanner />}
             <VersionHistory
                 appId={app.id}
                 current={app.current_version}

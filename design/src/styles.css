@@ -318,6 +318,13 @@
   backdrop-filter: blur(16px) saturate(1.4);
 }
 
+/* A box that floats over the page: a page's buttons and the composer. White on a light page and a
+   step lighter than a dark one, worked out from the panel so every theme gets it. Pair it with
+   `shadow-lift` and a transparent border, which forced colours make visible. */
+@utility surface-lifted {
+  background-color: color-mix(in srgb, var(--vz-panel) 95%, white);
+}
+
 /*
  * Safe areas (spec 056). A phone with a notch or a home indicator reports its insets through
  * env(); with viewport-fit=cover the page draws under them, so the top bar, the composer and

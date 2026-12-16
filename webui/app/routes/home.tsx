@@ -1,4 +1,4 @@
-import { AgentSwitcher, Button, HomeRow, HomeSection, Icon, PageHeader, Picker, Skeleton } from '@vizier/design'
+import { AgentSwitcher, Button, HomeRow, HomeSection, Icon, PageBar, PageHeader, Picker, Skeleton } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
@@ -16,7 +16,9 @@ import { FirstRun } from '../screens/home/FirstRun'
 import { MobileHome } from '../screens/home/MobileHome'
 import { useHome } from '../screens/home/useHome'
 import { WaitingList } from '../screens/home/WaitingSection'
+import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
 import { NotificationsBell } from '../screens/shared/NotificationsBell'
+import { ScrollUnder, UNDER_BAR } from '../screens/shared/TopOverlay'
 import { useAgents } from '../stores/agents'
 import { handoff } from '../stores/handoff'
 import { useNav } from '../stores/nav'
@@ -101,37 +103,32 @@ function StartingPage({ hello }: { hello: string }) {
     const solo = agents.length === 1
 
     const header = (
-        <div className="flex h-76 shrink-0 items-center border-b border-border px-24">
-            <PageHeader
-                className="w-full flex-nowrap! items-center!"
-                title={hello}
-                meta={overview ? greetingMeta(overview) : undefined}
-                actions={
-                    <div className="flex items-center gap-10">
-                        {canCreate && (
-                            <Button variant="primary" icon="plus" onClick={() => navigate('/?new=1')}>
-                                New agent
-                            </Button>
-                        )}
-                        <NotificationsBell />
-                    </div>
-                }
-            />
-        </div>
+        <PageBar
+            actions={
+                <>
+                    {canCreate && (
+                        <Button variant="primary" icon="plus" onClick={() => navigate('/?new=1')}>
+                            New agent
+                        </Button>
+                    )}
+                    <NotificationsBell />
+                </>
+            }
+        >
+            <PageHeader size="bar" title={hello} meta={overview ? greetingMeta(overview) : undefined} />
+        </PageBar>
     )
 
     if (showAll)
         return (
-            <div className="flex min-h-0 flex-1 flex-col">
-                {header}
+            <ScrollUnder bar={header}>
                 <AllAgents onBack={() => setShowAll(false)} />
-            </div>
+            </ScrollUnder>
         )
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col">
-            {header}
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <ScrollUnder bar={header}>
+            <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${UNDER_BAR}`}>
                 <div className="mx-auto flex w-full max-w-760 flex-col gap-32 px-32 pt-24 pb-32 max-sm:px-20">
                     <ActivityPanel onShowAll={() => setShowAll(true)} />
                     <WaitingList waiting={waiting} />
@@ -203,7 +200,7 @@ function StartingPage({ hello }: { hello: string }) {
                     />
                 </div>
             )}
-        </div>
+        </ScrollUnder>
     )
 }
 
@@ -225,6 +222,8 @@ export default function Home() {
                     <NotificationsBell />
                 </div>
             )}
+            {/* Below the bell, which is all the header a first run has. */}
+            {firstRun && !mobile && <ConnectionBanner className="mt-48 pt-12" />}
             {firstRun ? (
                 <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="mx-auto w-full max-w-760 px-32 pt-48 pb-32 max-sm:px-20 max-sm:pt-24">

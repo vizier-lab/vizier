@@ -1,9 +1,10 @@
-import { EmptyState, Skeleton } from '@vizier/design'
+import { EmptyState, EntryList, Skeleton } from '@vizier/design'
 import { PERMISSIONS, useCan } from '../lib/access'
 import { LoadFailed, NoAccess, useQuestion } from '../screens/settings/integrations/InstallPage'
 import { KindRow } from '../screens/settings/integrations/KindRow'
 import { questionFor, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { Section, Sections } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 
 /** The chat apps this install lets agents connect to. */
 export default function SettingsChannels() {
@@ -14,10 +15,7 @@ export default function SettingsChannels() {
     const channels = kinds?.filter((k) => k.family === 'channel')
 
     return (
-        <SettingsFrame
-            title="Channels"
-            description="Chat apps where people can reach agents. Turning one off disconnects every agent’s bot there and keeps its setup."
-        >
+        <PageFrame title="Channels" width="column">
             {failed ? (
                 <LoadFailed what="channels" onRetry={reload} />
             ) : !channels ? (
@@ -25,13 +23,17 @@ export default function SettingsChannels() {
             ) : channels.length === 0 ? (
                 <EmptyState icon="channels" title="No chat apps in this build" message="This server was built without any. Agents still talk in the WebUI." />
             ) : (
-                <div className="-mx-16 flex flex-col">
-                    {channels.map((kind) => (
-                        <KindRow key={kind.id} kind={kind} busy={isSaving(kind.id)} onChange={(on) => ask(questionFor(kind, on), () => void save(kind, on))} />
-                    ))}
-                </div>
+                <Sections>
+                    <Section title="Chat apps" description="Where people can reach agents. Turning one off disconnects every agent’s bot there and keeps its setup.">
+                        <EntryList aria-label="Chat apps">
+                            {channels.map((kind) => (
+                                <KindRow key={kind.id} kind={kind} busy={isSaving(kind.id)} onChange={(on) => ask(questionFor(kind, on), () => void save(kind, on))} />
+                            ))}
+                        </EntryList>
+                    </Section>
+                </Sections>
             )}
             {dialog}
-        </SettingsFrame>
+        </PageFrame>
     )
 }

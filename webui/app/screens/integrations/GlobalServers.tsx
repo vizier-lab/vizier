@@ -50,14 +50,13 @@ export function GlobalServers({ agentId, servers, canManage, onChanged }: Props)
                 key={server.id}
                 mono
                 name={server.name}
-                detail={server.description || undefined}
+                // What is wrong says more than what it is for, until it answers again.
+                detail={(tone === 'failed' && detail) || server.description || undefined}
                 fact={off ? (turnedOff ?? fact) : (label ?? fact)}
                 tone={label ? undefined : tone}
                 off={!server.connected || off}
                 action={action}
-            >
-                {tone === 'failed' && detail ? <p className="type-ui break-words text-failed-text">{detail}</p> : undefined}
-            </EntryRow>
+            />
         )
     }
 

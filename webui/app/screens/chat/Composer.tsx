@@ -69,8 +69,6 @@ type Props = {
     onStop: () => void
     /** `/btw <question>`: opens the side chat window, which asks `question` at once. */
     onSideChat?: (question: string) => void
-    /** In front of the status strip's back panel: a solid box casting its shadow up onto it. */
-    lifted?: boolean
     /** How full the model's context is: the ring in the tool row. */
     context?: { used: number; window: number; detail?: string }
     /** A new, empty conversation: the idle box invites a first message. */
@@ -110,7 +108,6 @@ export function Composer({
     onCommand,
     onStop,
     onSideChat,
-    lifted,
     context,
     inviting,
     footTrailing,
@@ -479,7 +476,6 @@ export function Composer({
             }}
         >
             <LibraryComposer
-                lifted={lifted}
                 context={context}
                 inviting={inviting}
                 agentName={agentName}

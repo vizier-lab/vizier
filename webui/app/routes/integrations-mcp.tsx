@@ -5,9 +5,8 @@ import { createIntegration, listAgentGlobalServers, removeIntegration, updateInt
 import { mcpCategory, serverStanding, serverState, serversByTrouble, stateDetail } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { GlobalServers } from '../screens/integrations/GlobalServers'
-import { InlineForm, RemoveLink } from '../screens/integrations/InlineForm'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
-import { ServerFields, useServerDraft } from '../screens/integrations/ServerForm'
+import { ServerDialog } from '../screens/integrations/ServerForm'
 import { TurnedOffNote } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { FindBar, NothingMatched, PageEmpty, PagedGroup, Section, Sections, hit, needsSearch, useListView } from '../screens/shared/Entries'
@@ -18,7 +17,7 @@ import { toast } from '../stores/toasts'
 const targetOf = (s: Record<string, unknown>) =>
     s.transport === 'http' ? String(s.uri ?? '') : [s.command, ...((s.args as string[] | undefined) ?? [])].filter(Boolean).join(' ')
 
-/** The MCP servers an agent uses: the install's, and its own, which open to change. The ones that are down come first. */
+/** The MCP servers an agent uses: the install's, and its own, which open in a popup to change. The ones that are down come first. */
 export default function IntegrationsMcp() {
     const { agentId = '' } = useParams()
     const { data, error, reload } = useIntegrationList(agentId, 'mcp')
@@ -26,11 +25,9 @@ export default function IntegrationsMcp() {
     const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
     const [global, setGlobal] = useState<AgentGlobalServers>()
     const [globalError, setGlobalError] = useState<Error>()
-    const [adding, setAdding] = useState(false)
+    const [editing, setEditing] = useState<IntegrationItem | 'new' | null>(null)
     const [changes, setChanges] = useState(false)
     const [deleting, setDeleting] = useState<IntegrationItem | null>(null)
-    // Counted per server, so a saved form starts again from what the server kept.
-    const [saves, setSaves] = useState<Record<string, number>>({})
 
     const loadGlobal = useCallback(async () => {
         try {
@@ -66,47 +63,30 @@ export default function IntegrationsMcp() {
         const state = serverState(item.status, item.enabled)
         const off = !ownOn || state === 'turned-off'
         const { fact, tone } = serverStanding(off ? 'turned-off' : state, item.status)
-        const detail = stateDetail(item.status)
         return (
             <EntryRow
                 key={item.id}
                 mono
                 name={item.name}
+                // What is wrong, for a server that is down; where it is, for someone who cannot open it.
+                detail={(!off && item.enabled && stateDetail(item.status)) || (item.can_edit ? undefined : targetOf(item.settings))}
                 fact={fact}
                 tone={tone}
                 off={off || !item.enabled}
+                onSelect={item.can_edit ? () => setEditing(item) : undefined}
                 action={!off && <Switch checked={item.enabled} disabled={!item.can_edit} aria-label={`${item.name} on`} onCheckedChange={(enabled) => void change(updateIntegration(item.id, { enabled }), 'Couldn’t change the server')} />}
-            >
-                {off && <TurnedOffNote page="mcp" />}
-                {!off && item.enabled && detail && <p className="type-ui break-words text-failed-text">{detail}</p>}
-                {off && item.can_edit ? (
-                    <div className="flex">
-                        <RemoveLink onClick={() => setDeleting(item)}>{item.legacy_linked ? 'Unlink server' : 'Delete server'}</RemoveLink>
-                    </div>
-                ) : item.can_edit ? (
-                    <OwnServerForm
-                        key={saves[item.id] ?? 0}
-                        item={item}
-                        onDelete={() => setDeleting(item)}
-                        onSave={async (name, settings) => {
-                            await updateIntegration(item.id, { name, settings })
-                            await Promise.all([reload(), loadGlobal()])
-                            setSaves((s) => ({ ...s, [item.id]: (s[item.id] ?? 0) + 1 }))
-                            toast.success(`${name} saved`)
-                        }}
-                    />
-                ) : (
-                    <p className="type-mono-sm break-words text-muted">{targetOf(item.settings)}</p>
-                )}
-            </EntryRow>
+            />
         )
     }
+
+    const open = editing === 'new' ? null : editing
+    const openOff = !!open && (!ownOn || open.status.state === 'turned_off')
 
     const items = serversByTrouble(data?.items ?? [])
     const shared = global?.items ?? []
     const total = items.length + shared.length
-    const add = data?.can_manage && ownOn && !adding && (
-        <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
+    const add = data?.can_manage && ownOn && (
+        <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>
             Add server
         </Button>
     )
@@ -133,7 +113,7 @@ export default function IntegrationsMcp() {
                 <PageEmpty kind="error" title="Couldn’t load the servers" message={error.message} />
             ) : !data || (!global && !globalError) ? (
                 <Skeleton lines={4} />
-            ) : total === 0 && !adding && !globalError ? (
+            ) : total === 0 && !globalError ? (
                 <PageEmpty
                     kind="empty"
                     icon="mcp"
@@ -143,22 +123,6 @@ export default function IntegrationsMcp() {
                 />
             ) : (
                 <>
-                    {adding && (
-                        <div className="pb-24">
-                            <Sections>
-                                <Section title="New server" description="Its tools join the agent’s own.">
-                                    <OwnServerForm
-                                        onCancel={() => setAdding(false)}
-                                        onSave={async (name, settings) => {
-                                            await createIntegration(agentId, { kind: 'mcp', name, settings, enabled: true })
-                                            setAdding(false)
-                                            await Promise.all([reload(), loadGlobal()])
-                                        }}
-                                    />
-                                </Section>
-                            </Sections>
-                        </div>
-                    )}
                     {(needsSearch(total) || view.q) && <FindBar label="Search servers" value={view.q} onValueChange={view.setQ} />}
                     {globalError && !global && <p role="alert" className="pb-16 type-ui text-failed-text">Couldn’t load the global servers. {globalError.message}</p>}
                     {shared.length === 0 && ownOn ? (
@@ -185,6 +149,20 @@ export default function IntegrationsMcp() {
                 </>
             )}
 
+            <ServerDialog
+                editing={editing}
+                onClose={() => setEditing(null)}
+                failure={open?.enabled ? stateDetail(open.status) : undefined}
+                note={openOff && <TurnedOffNote page="mcp" />}
+                removeLabel={open?.legacy_linked ? 'Unlink server' : 'Delete server'}
+                onRemove={() => setDeleting(open)}
+                onSave={async ({ name, settings }) => {
+                    if (open) await updateIntegration(open.id, { name, settings })
+                    else await createIntegration(agentId, { kind: 'mcp', name, settings, enabled: true })
+                    setEditing(null)
+                    await Promise.all([reload(), loadGlobal()])
+                }}
+            />
             <IntegrationChanges agentId={agentId} open={changes} onClose={() => setChanges(false)} />
             <ConfirmDialog
                 open={deleting !== null}
@@ -194,47 +172,11 @@ export default function IntegrationsMcp() {
                 onConfirm={() => {
                     const target = deleting
                     setDeleting(null)
+                    setEditing(null)
                     if (target) void change(removeIntegration(agentId, target.id), 'Couldn’t remove the server')
                 }}
                 onCancel={() => setDeleting(null)}
             />
         </PageFrame>
-    )
-}
-
-type FormProps = {
-    item?: IntegrationItem
-    onSave: (name: string, settings: Record<string, unknown>) => Promise<void>
-    onCancel?: () => void
-    onDelete?: () => void
-}
-
-/** A server of the agent's own, under its row or at the top of the page when it is new. */
-function OwnServerForm({ item, onSave, onCancel, onDelete }: FormProps) {
-    const { draft, change, settings, ready } = useServerDraft(item, 'http')
-    const name = draft.name.trim()
-    const category = mcpCategory(name)
-    return (
-        <InlineForm
-            submit={item ? 'Save' : 'Add server'}
-            ready={ready}
-            onSave={() => onSave(name, settings)}
-            onCancel={onCancel}
-            end={onDelete && <RemoveLink onClick={onDelete}>{item?.legacy_linked ? 'Unlink server' : 'Delete server'}</RemoveLink>}
-        >
-            {(problem) => (
-                <>
-                    <ServerFields
-                        draft={draft}
-                        change={change}
-                        nameHelp={category !== name ? `Its tools are listed under ${category}, because ${name} is already a group of tools.` : undefined}
-                        fixedType={!!item}
-                        foldSecrets
-                        autoFocus={!item}
-                    />
-                    {problem && <p role="alert" className="type-small text-failed-text">{problem}</p>}
-                </>
-            )}
-        </InlineForm>
     )
 }

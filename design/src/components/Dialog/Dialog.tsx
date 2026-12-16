@@ -25,8 +25,8 @@ export type DialogPanelProps = {
   cancelLabel?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
-  /** Large: a wider panel for forms and previews. */
-  size?: "md" | "lg";
+  /** form: room for one column of fields. Large: a wider panel for long forms and previews. */
+  size?: "md" | "form" | "lg";
   /** Content dialogs put their body here. */
   children?: ReactNode;
   titleId?: string;
@@ -57,7 +57,7 @@ export function DialogPanel({
     <div
       className={cx(
         "flex flex-col gap-16 rounded-xl border border-border-strong surface-float px-24 py-20 shadow-dialog",
-        size === "md" ? "w-440" : "w-760",
+        { md: "w-440", form: "w-520", lg: "w-760" }[size],
         "max-w-full",
         className,
       )}

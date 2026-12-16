@@ -130,6 +130,7 @@ export type TypeStyle = { name: string; utility: string; family: "sans" | "mono"
 export const typeStyles: TypeStyle[] = [
   { name: "Type/display", utility: "type-display", family: "sans", description: "Greetings and brand moments. One per screen" },
   { name: "Type/title", utility: "type-title", family: "sans", description: "Page titles" },
+  { name: "Type/bar", utility: "type-bar", family: "sans", description: "A page's title in the page bar" },
   { name: "Type/heading", utility: "type-heading", family: "sans", description: "Card, panel and section headings" },
   { name: "Type/prose", utility: "type-prose", family: "sans", description: "Chat replies and long reading" },
   { name: "Type/body", utility: "type-body", family: "sans", description: "Default text, nav items" },
@@ -157,7 +158,7 @@ export const typeStyles: TypeStyle[] = [
 export const elevations = [
   { name: "Elevation/popover", utility: "shadow-popover", description: "Menus, pickers, toasts" },
   { name: "Elevation/dialog", utility: "shadow-dialog", description: "Dialogs and confirmations" },
-  { name: "Elevation/lift", utility: "shadow-lift", description: "The composer in front of its back panel" },
+  { name: "Elevation/lift", utility: "shadow-lift", description: "A page's buttons and the composer over the page" },
   { name: "Elevation/tuck", utility: "shadow-tuck", description: "A back panel's foot, behind the composer" },
   { name: "Elevation/chip", utility: "shadow-chip", description: "The status pills above the composer" },
 ] as const;
