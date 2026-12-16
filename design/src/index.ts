@@ -85,6 +85,7 @@ export * from "./components/Composer";
 export * from "./components/ConnectConfirm";
 export * from "./components/ConnectedAccountRow";
 export * from "./components/ContextRing";
+export * from "./components/DiagramBlock";
 export * from "./components/Dialog";
 export * from "./components/DateTimeField";
 export * from "./components/DiffView";

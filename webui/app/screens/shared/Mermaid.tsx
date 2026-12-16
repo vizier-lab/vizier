@@ -1,89 +1,72 @@
-// A ```mermaid fence drawn as a diagram.
+// A ```mermaid fence drawn as a diagram, by Pele.
 //
-// The library is large, so it is imported the first time a diagram is met and never with the
-// app. A diagram carries its colours in its own markup, so it is drawn from the design tokens
-// and redrawn when the colours on screen change (`useAppearanceKey`). Anything that goes wrong — a parse
-// error, a diagram this browser cannot draw — falls back to the source block, which is the
-// text the reply actually said.
-import { CodeBlock } from '@vizier/design'
-import { memo, useEffect, useRef, useState } from 'react'
-import { isDark, useAppearanceKey } from '../../lib/useDark'
+// The renderer is imported the first time a diagram is met, with only the kind of diagram it needs,
+// and never with the app. Its colours are CSS variables that `DiagramBlock` takes from the theme, so
+// a theme change needs no redraw. A fence it can't draw stays as its source, which is the text the
+// reply actually said, with the reason once the text has stopped arriving.
+import { CodeBlock, DiagramBlock } from '@vizier/design'
+import { memo, useEffect, useId, useRef, useState } from 'react'
 
-/** Render ids have to be unique and start with a letter; mermaid adds one element per render. */
-let sequence = 0
-/** The colours the current global config was built for, so it is rebuilt only when they move. */
-let configured: string | null = null
+/** A reply is written as it is read: a fence that is still growing is left alone this long. */
+const QUIET_MS = 400
+/** A fence that fails while its end may still be on the way isn't called broken yet. */
+const SETTLED_MS = 1200
+const FONT_SIZE = 14
 
-function token(name: string): string {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-}
+type Drawn = { code: string; svg: string } | { code: string; why: string }
 
-async function draw(source: string, look: string): Promise<string> {
-    const mermaid = (await import('mermaid')).default
-    if (configured !== look) {
-        mermaid.initialize({
-            startOnLoad: false,
-            // Labels are sanitised rather than trusted: a diagram comes from model output.
-            securityLevel: 'strict',
-            theme: 'base',
-            fontFamily: token('--font-sans'),
-            themeVariables: {
-                darkMode: isDark(),
-                background: token('--vz-ground'),
-                primaryColor: token('--vz-raised'),
-                primaryTextColor: token('--vz-text'),
-                primaryBorderColor: token('--vz-border-strong'),
-                secondaryColor: token('--vz-surface'),
-                secondaryTextColor: token('--vz-text-soft'),
-                secondaryBorderColor: token('--vz-border'),
-                tertiaryColor: token('--vz-panel'),
-                tertiaryTextColor: token('--vz-text-soft'),
-                tertiaryBorderColor: token('--vz-border'),
-                mainBkg: token('--vz-raised'),
-                nodeBorder: token('--vz-border-strong'),
-                clusterBkg: token('--vz-surface'),
-                clusterBorder: token('--vz-border'),
-                lineColor: token('--vz-border-strong'),
-                textColor: token('--vz-text'),
-                edgeLabelBackground: token('--vz-ground'),
-            },
-        })
-        configured = look
+async function draw(code: string, idPrefix: string, maxWidth: number | undefined): Promise<Drawn> {
+    const { renderAsync } = await import('pele/lazy')
+    const fontFamily = getComputedStyle(document.documentElement).getPropertyValue('--font-sans').trim() || 'sans-serif'
+    // Labels are measured as they are laid out, so the font has to be there first.
+    await document.fonts?.load(`${FONT_SIZE}px ${fontFamily}`).catch(() => undefined)
+    try {
+        // A diagram comes from model output: it may not link anywhere or load a picture.
+        const { svg } = await renderAsync(code, { idPrefix, fontFamily, fontSize: FONT_SIZE, maxWidth, links: false, images: false })
+        return { code, svg }
+    } catch (e) {
+        const line = (e as { line?: unknown }).line
+        return { code, why: typeof line === 'number' ? `Couldn’t draw this diagram: line ${line} isn’t valid.` : 'Couldn’t draw this diagram.' }
     }
-    const { svg } = await mermaid.render(`vizier-mermaid-${++sequence}`, source)
-    return svg
 }
 
 /** A mermaid fence: the drawn diagram, or its source while it is being drawn or if it cannot be. */
 export const Mermaid = memo(function Mermaid({ code }: { code: string }) {
-    const look = useAppearanceKey()
-    const [svg, setSvg] = useState<string | null>(null)
-    // A different diagram under the same component is drawn from scratch; the same diagram is
-    // kept on screen while a theme change redraws it, so the block does not flash its source.
-    const drawn = useRef(code)
+    const id = `diagram-${useId().replace(/[^\w-]/g, '')}`
+    const box = useRef<HTMLDivElement>(null)
+    const [drawn, setDrawn] = useState<Drawn | null>(null)
+    const first = useRef(true)
 
     useEffect(() => {
-        if (drawn.current !== code) {
-            drawn.current = code
-            setSvg(null)
-        }
         let live = true
-        draw(code, look).then(
-            (markup) => {
-                if (live) setSvg(markup)
-            },
+        let telling: ReturnType<typeof setTimeout> | undefined
+        const start = setTimeout(
             () => {
-                if (live) setSvg(null)
-            }
+                first.current = false
+                // On a narrow screen a wide diagram is laid out downwards instead.
+                draw(code, id, box.current?.clientWidth || undefined).then(
+                    (next) => {
+                        if (!live) return
+                        if ('svg' in next) setDrawn(next)
+                        else telling = setTimeout(() => setDrawn(next), SETTLED_MS)
+                    },
+                    // The renderer itself didn't load: the source is already showing.
+                    () => undefined
+                )
+            },
+            first.current ? 0 : QUIET_MS
         )
         return () => {
             live = false
+            clearTimeout(start)
+            clearTimeout(telling)
         }
-    }, [code, look])
+    }, [code, id])
 
-    if (!svg) return <CodeBlock code={code} language="mermaid" />
+    const now = drawn?.code === code ? drawn : null
     return (
-        // mermaid sanitises its own output (securityLevel: strict) and produces svg.
-        <div className="flex justify-center py-4 [&_svg]:h-auto [&_svg]:max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+        <div ref={box} className="min-w-0">
+            {now && 'svg' in now ? <DiagramBlock code={code} svg={now.svg} /> : <CodeBlock code={code} language="mermaid" note={now?.why} />}
+        </div>
     )
 })

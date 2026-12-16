@@ -1,6 +1,6 @@
-import { useState, type HTMLAttributes } from "react";
-import { Icon } from "../../icons/Icon";
+import type { HTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
+import { CopyText } from "./CopyText";
 
 /**
  * What a token is, not what colour it is. The block maps a tone to a token of its own, so the
@@ -33,6 +33,8 @@ export type CodeBlockProps = {
   /** Shown instead of the language: "SKILL.md". */
   filename?: string;
   lineNumbers?: boolean;
+  /** Said above the code, when it stands in for something: why a diagram couldn't be drawn. */
+  note?: string;
   /** Called after a successful copy; the button says "Copied" for 2 s. */
   onCopy?: () => void;
 } & HTMLAttributes<HTMLDivElement>;
@@ -43,35 +45,18 @@ export type CodeBlockProps = {
  * trail is where that hurt). The grid's code column is `minmax(0, 1fr)` so one unbroken token
  * can still shrink, and `break-words` breaks it rather than overflow.
  */
-export function CodeBlock({ code, tokens, language, filename, lineNumbers, onCopy, className, ...rest }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
+export function CodeBlock({ code, tokens, language, filename, lineNumbers, note, onCopy, className, ...rest }: CodeBlockProps) {
   const lines: CodeLine[] = tokens?.length
     ? tokens
     : code.replace(/\n$/, "").split("\n").map((line) => [{ text: line }]);
   const diff = language === "diff";
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      onCopy?.();
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
   return (
     <div className={cx("flex min-w-0 flex-col gap-10 rounded-md border border-border bg-surface px-16 pt-10 pb-14", className)} {...rest}>
       <div className="flex items-center justify-between gap-12">
         <span className="type-mono-sm text-faint">{filename ?? language}</span>
-        <button
-          type="button"
-          onClick={copy}
-          className={cx("flex items-center gap-4 rounded-xs type-small-medium", copied ? "text-fg" : "text-faint hover:text-fg")}
-        >
-          <Icon name={copied ? "check" : "copy"} size={13} />
-          <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-        </button>
+        <CopyText text={code} onCopy={onCopy} />
       </div>
+      {note && <p className="type-small text-muted">{note}</p>}
       <pre className="overflow-hidden whitespace-pre-wrap break-words type-code-block text-soft">
         <code className="grid" style={{ gridTemplateColumns: lineNumbers ? "max-content minmax(0, 1fr)" : "minmax(0, 1fr)" }}>
           {lines.map((line, i) => {

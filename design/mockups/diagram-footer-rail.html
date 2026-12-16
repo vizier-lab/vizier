@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-look="new" data-screen="chat">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagrams, form footer, rail Home</title>
+<!-- The real library, so the diagrams, zoom and drag are what would ship. Needs a connection. -->
+<script src="https://cdn.jsdelivr.net/npm/pele@1.13.0/dist/pele.global.js"></script>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --accent: var(--ink); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --panel:#fff; --sidebar:#f7f7f8; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --live:#059669; --failed:#b4321c; --failed-bg:#fdf1ee; --failed-line:#f5c9c0; --kw:#5b5b66; --str:#046c4e; --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --panel:#0b0b0c; --sidebar:#101012; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --live:#10b981; --failed:#f0a394; --failed-bg:#2a1714; --failed-line:#4a2a26; --kw:#a8a8b2; --str:#10b981; --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+/* A warm scheme with an accent, near the one in the screenshots. */
+[data-theme=warm] { color-scheme: dark; --ground:#282828; --panel:#282828; --sidebar:#1d2021; --shell:#1d2021; --surface:#32302f; --raised:#3c3836; --pressed:#504945; --border:#3c3836; --border-strong:#504945; --border-hover:#7c6f64; --faint:#a89984; --muted:#bdae93; --soft:#d5c4a1; --text:#ebdbb2; --ink:#fe8019; --live:#b8bb26; --failed:#fb4934; --failed-bg:#3c2523; --failed-line:#6b332c; --kw:#d3869b; --str:#b8bb26; --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.5 var(--sans); background: var(--shell); color: var(--text); }
+button, input, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; }
+p, h1, h2, pre { margin: 0; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.review { flex: none; display: flex; gap: 8px 20px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); }
+.review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+
+.app { flex: 1; min-height: 0; display: flex; }
+.rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0; color: var(--muted); }
+.rail .t { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; }
+.rail .t.box { border: 1px solid var(--border-strong); }
+.rail .t.on::before { content: ""; position: absolute; left: -8px; width: 2px; height: 22px; border-radius: 9px; background: var(--ink); }
+.rail i { width: 22px; height: 1px; background: var(--border-hover); }
+.rail .home svg { width: 20px; height: 20px; } .rail .home:hover, .rail .home.on { background: var(--surface); color: var(--text); }
+[data-look=new] .rail .home { height: 34px; margin-bottom: -6px; }
+.face { width: 26px; height: 26px; border-radius: 50%; border: 6px solid var(--faint); }
+
+.page { position: relative; flex: 1; min-width: 0; margin: 8px 8px 8px 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; padding-top: 76px; }
+.top { position: absolute; inset: 0 0 auto; height: 76px; padding: 0 12px 8px 24px; z-index: 5; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(var(--panel) 70%, transparent); }
+.top h1 { font-size: 15px; font-weight: 600; }
+.lifted { background: color-mix(in srgb, var(--panel) 95%, white); box-shadow: var(--lift); border: 1px solid transparent; border-radius: 12px; }
+.box { display: flex; align-items: center; gap: 8px; padding: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.btn:hover { background: var(--raised); color: var(--text); }
+.btn.primary, .btn.primary:hover { background: var(--ink); color: var(--ground); font-weight: 600; }
+.ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); } .ib:hover { background: var(--raised); color: var(--text); }
+.ib.s { width: 28px; height: 28px; border-radius: 6px; } .ib[disabled] { opacity: .4; pointer-events: none; }
+.col { max-width: 768px; min-height: 100%; margin: 0 auto; padding: 24px 24px 0; display: flex; flex-direction: column; gap: 24px; }
+[data-screen=chat] .form, html:not([data-screen=chat]) .chat { display: none; }
+.chat .col { padding-bottom: 60px; gap: 16px; font-size: 15px; }
+
+/* Diagram */
+.dia { min-width: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; }
+.dia header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 8px 8px; }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+.seg button { height: 25px; padding: 0 8px; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed=true] { background: var(--raised); color: var(--text); }
+.copy { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 500; color: var(--faint); } .copy:hover { color: var(--text); } .copy svg { width: 13px; height: 13px; }
+.canvas { cursor: grab; touch-action: pan-y; user-select: none; } .canvas.held { cursor: grabbing; } .canvas:focus-visible { outline-offset: -2px; border-radius: 8px; }
+.canvas svg { display: block; width: 100% !important; height: 100% !important; max-width: none !important; }
+.tools, .zoom { display: flex; align-items: center; } .tools { gap: 10px; } .zoom { gap: 2px; }
+.src { padding: 4px 16px 14px; font: 12.5px/1.65 var(--mono); color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.src b { font-weight: 400; color: var(--kw); } .src em { font-style: normal; color: var(--str); }
+.lang { padding-left: 8px; font: 11.5px var(--mono); color: var(--faint); }
+.why { padding: 0 16px 10px; font-size: 12.5px; color: var(--muted); }
+[data-look=old] .dia.ok { border: 0; background: none; } [data-look=old] .dia.ok header, [data-look=old] .zoom, [data-look=old] .why { display: none; }
+/* Diagrams take their colours from CSS, so a scheme change needs no redraw. */
+.pele { --pele-bg: var(--surface); --pele-fg: var(--text); --pele-muted: var(--muted); --pele-line: var(--border-hover); --pele-surface: var(--raised); --pele-surface-alt: var(--pressed); --pele-border: var(--border-hover); --pele-accent: var(--ink); --pele-font: var(--sans); --pele-font-mono: var(--mono); --pele-title-weight: 600; --pele-heading-weight: 600; --pele-radius: 8px; }
+
+/* Form */
+.f { display: flex; flex-direction: column; gap: 6px; } .f label { font-size: 13px; font-weight: 500; } .f span { font-size: 12.5px; color: var(--faint); }
+.f input, .f textarea { width: 100%; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; resize: none; }
+.foot { position: sticky; bottom: 0; z-index: 5; margin-top: auto; }
+.foot .msg { min-width: 0; padding-left: 12px; font-size: 12.5px; line-height: 17px; color: var(--muted); } .foot .err { color: var(--failed); }
+[data-look=new] .foot { display: flex; justify-content: flex-end; padding: 24px 0 16px; pointer-events: none; }
+[data-look=new] .foot::before { content: ""; position: absolute; inset: 0 -24px; background: linear-gradient(transparent, var(--panel) 60%); }
+[data-look=new] .foot .in { position: relative; pointer-events: auto; max-width: 100%; }
+[data-look=old] .foot .in { box-shadow: none; border: 0; border-radius: 0; border-top: 1px solid var(--border); background: var(--panel); padding: 12px 0; justify-content: flex-end; }
+[data-look=old][data-screen=config] .foot, [data-look=old][data-screen=refused] .foot { padding: 16px 0; } 
+[data-look=old][data-screen=config] .foot .in, [data-look=old][data-screen=refused] .foot .in { background: var(--sidebar); padding: 16px 24px; justify-content: space-between; }
+@media (max-width: 640px) {
+  .rail { display: none; } .page { margin: 0; border: 0; border-radius: 0; } .top { padding-left: 16px; } .col { padding-inline: 16px; }
+  [data-look=new] .foot .in { width: 100%; flex-wrap: wrap; } [data-look=new] .foot .in .btn { flex: 1; } [data-look=new] .foot .msg { flex: 1 0 100%; padding: 6px 12px 2px; }
+}
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review controls">
+  <div data-set="look">Look <button data-v="old">Shipped</button><button data-v="new">Proposed</button></div>
+  <div data-set="screen">Screen <button data-v="chat">Diagrams</button><button data-v="new-agent">New agent</button><button data-v="config">Config, unsaved</button><button data-v="refused">Save refused</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="warm">Warm scheme</button></div>
+</nav>
+<div class="app">
+  <aside class="rail">
+    <button class="t home" aria-label="Home"><svg class="i" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+    <i></i>
+    <button class="t box on" aria-label="Talos"><span class="face"></span></button>
+    <button class="t box" aria-label="New"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </aside>
+  <main class="page">
+    <div class="top"><h1 id="title"></h1><button class="ib" aria-label="Notifications"><svg class="i" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button></div>
+    <div class="scroll chat"><div class="col" id="chat"></div></div>
+    <div class="scroll form"><div class="col">
+      <div class="f"><label>Name</label><input value="Talos"></div>
+      <div class="f"><label>Description</label><input value="Keeps the build green"></div>
+      <div class="f"><label>Model</label><input value="Sonnet 5.5"></div>
+      <div class="f"><label>System prompt</label><textarea rows="7">You look after the build. When it breaks, say what broke, who is affected, and what you did about it.</textarea><span>What the agent is for and how it should behave.</span></div>
+      <div class="f"><label>Session timeout</label><input value="30 minutes"></div>
+      <div class="f"><label>Thinking depth</label><input value="10"></div>
+      <div class="f"><label>Working folder</label><input value="~/work/build"></div>
+      <div class="f"><label>Time zone</label><input value="Device time"></div>
+      <div class="f"><label>Dream every</label><input value="24 hours"><span>When the agent tidies its memory and learns skills.</span></div>
+      <div class="foot"><div class="in lifted box" id="foot"></div></div>
+    </div></div>
+  </main>
+</div>
+<script>
+const root = document.documentElement, $ = (s, p = document) => p.querySelector(s)
+const FLOW = `flowchart LR
+  user[Person] --> gw[Gateway]
+  gw --> auth{Signed in?}
+  auth -->|no| login[Sign in]
+  login --> gw
+  auth -->|yes| client[Agents client]
+  client --> worker[Agent worker]
+  worker --> tools[Tools]
+  worker --> model[Model provider]
+  worker --> mem[(Memory)]
+  tools --> mem
+  model --> worker`
+const SEQ = `sequenceDiagram
+  participant P as Person
+  participant G as Gateway
+  participant A as Agent
+  P->>G: Send a message
+  G->>A: Start a turn
+  A-->>G: Stream the reply
+  G-->>P: Show it
+  Note over G,A: The turn is fenced`
+const BAD = `flowchart LR
+  a[Start --> b[Finish]
+  b -->`
+const ico = (d) => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`
+const I = { copy: ico('<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>'),
+  out: ico('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6"/>'), in: ico('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/>'),
+  fit: ico('<path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/>') }
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+const paint = (s) => esc(s).replace(/^(\s*)(flowchart LR|sequenceDiagram|participant|Note over)/gm, '$1<b>$2</b>').replace(/(\[\(?[^\]\n]*\]|\{[^}\n]*\})/g, '<em>$1</em>')
+
+// Moving and zooming change the viewBox, so lines and text stay sharp at any size.
+function canvas(box, out, minus, fit, plus) {
+  const svg = $('svg', box), [x0, y0, w, h] = svg.getAttribute('viewBox').split(' ').map(Number), pad = 16
+  const width = box.clientWidth, least = Math.min(1, (width - pad * 2) / w, (460 - pad * 2) / h), height = Math.max(160, Math.round(h * least) + pad * 2)
+  box.style.height = height + 'px'
+  let s, cx, cy
+  const draw = () => {
+    cx = Math.min(x0 + w, Math.max(x0, cx)); cy = Math.min(y0 + h, Math.max(y0, cy))
+    svg.setAttribute('viewBox', [cx - width / s / 2, cy - height / s / 2, width / s, height / s].join(' '))
+    minus.disabled = s <= least * 1.001; plus.disabled = s >= 3.999
+  }
+  // Keeps the point under (px, py) where it is; the buttons and keys zoom about the middle.
+  const zoom = (by, px = width / 2, py = height / 2) => {
+    const n = Math.min(4, Math.max(least, s * by)), dx = px - width / 2, dy = py - height / 2
+    cx += dx / s - dx / n; cy += dy / s - dy / n; s = n; draw()
+  }
+  const reset = () => { s = least; cx = x0 + w / 2; cy = y0 + h / 2; draw() }
+  reset()
+  minus.onclick = () => zoom(1 / 1.4); plus.onclick = () => zoom(1.4); fit.onclick = reset
+  box.onpointerdown = (e) => { if (e.button) return; box.setPointerCapture(e.pointerId); box.classList.add('held') }
+  box.onpointermove = (e) => { if (!box.classList.contains('held')) return; cx -= e.movementX / s; cy -= e.movementY / s; draw() }
+  box.onpointerup = box.onpointercancel = () => box.classList.remove('held')
+  // A plain wheel still scrolls the chat. (Built: a plain wheel zooms too, unless it was already scrolling the page.)
+  box.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = box.getBoundingClientRect(); zoom(Math.exp(-e.deltaY / 250), e.clientX - r.left, e.clientY - r.top) }, { passive: false })
+  box.onkeydown = (e) => {
+    const step = 40 / s, k = { '+': () => zoom(1.4), '=': () => zoom(1.4), '-': () => zoom(1 / 1.4), 0: reset, ArrowLeft: () => (cx -= step, draw()), ArrowRight: () => (cx += step, draw()), ArrowUp: () => (cy -= step, draw()), ArrowDown: () => (cy += step, draw()) }[e.key]
+    if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); k() }
+  }
+}
+
+function diagram(code) {
+  const el = document.createElement('section')
+  el.className = 'dia'
+  const copy = `<button class="copy">${I.copy}<span>Copy</span></button>`
+  let out
+  try { out = pele.render(code, { fontFamily: getComputedStyle(root).getPropertyValue('--sans'), fontSize: 14, images: false }) }
+  catch (e) {
+    el.innerHTML = `<header><span class="lang">mermaid</span>${copy}</header><p class="why"></p><pre class="src">${paint(code)}</pre>`
+    $('.why', el).textContent = `Couldn’t draw this diagram${e.line ? `: line ${e.line} isn’t valid` : ''}.`
+  }
+  if (out) {
+    el.classList.add('ok')
+    el.setAttribute('aria-label', 'Diagram')
+    el.innerHTML = `<header><div class="seg" role="group" aria-label="Show"><button aria-pressed="true">Diagram</button><button aria-pressed="false">Source</button></div><div class="tools"><div class="zoom"><button class="ib s" aria-label="Zoom out" title="Zoom out">${I.out}</button><button class="ib s" aria-label="Fit" title="Fit">${I.fit}</button><button class="ib s" aria-label="Zoom in" title="Zoom in">${I.in}</button></div>${copy}</div></header>
+      <div class="canvas" tabindex="0" role="group" aria-label="Diagram. Drag to move, plus and minus to zoom, 0 to fit.">${out.svg}</div><pre class="src" hidden>${paint(code)}</pre>`
+    const [d, s] = el.querySelectorAll('.seg button'), [minus, fit, plus] = el.querySelectorAll('.zoom button')
+    const show = (src) => { d.setAttribute('aria-pressed', !src); s.setAttribute('aria-pressed', src); $('.canvas', el).hidden = $('.zoom', el).hidden = src; $('.src', el).hidden = !src }
+    d.onclick = () => show(false); s.onclick = () => show(true)
+        queueMicrotask(() => canvas($('.canvas', el), out, minus, fit, plus))
+  }
+  $('.copy', el).onclick = (e) => { navigator.clipboard?.writeText(code); const t = $('span', e.currentTarget); t.textContent = 'Copied'; setTimeout(() => t.textContent = 'Copy', 2000) }
+  return el
+}
+const say = (t) => Object.assign(document.createElement('p'), { textContent: t })
+document.fonts.load('14px "Schibsted Grotesk Variable"').finally(() =>
+  $('#chat').append(say('A message goes through the gateway before it reaches the agent. This is the whole path:'), diagram(FLOW), say('And one turn, step by step:'), diagram(SEQ), say('One that can’t be drawn stays as its source, and says why:'), diagram(BAD)))
+
+const FOOT = {
+  'new-agent': `<button class="btn">Cancel</button><button class="btn primary">${ico('<path d="M5 12h14M12 5v14"/>')}Create agent</button>`,
+  config: '<div class="msg">Saving restarts Talos.</div><button class="btn">Discard</button><button class="btn primary">Save</button>',
+  refused: '<div class="msg">Saving restarts Talos.<div class="err">The model “sonnet-9” isn’t offered by this provider.</div></div><button class="btn">Discard</button><button class="btn primary">Save</button>' }
+function set(k, v) {
+  root.dataset[k] = v
+  document.querySelectorAll(`[data-set=${k}] button`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v))
+  const s = root.dataset.screen
+  $('#title').textContent = s === 'chat' ? 'How a message travels' : s === 'new-agent' ? 'New agent' : 'Config'
+  $('#foot').innerHTML = FOOT[s] ?? ''
+}
+document.querySelectorAll('[data-set] button').forEach((b) => b.onclick = () => set(b.parentNode.dataset.set, b.dataset.v))
+for (const k of ['look', 'screen', 'theme']) set(k, new URLSearchParams(location.search).get(k) ?? root.dataset[k])
+</script>
+</body>
+</html>

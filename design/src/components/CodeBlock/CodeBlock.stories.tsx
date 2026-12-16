@@ -82,6 +82,11 @@ export const LongLine: Story = {
   },
 };
 
+/** A diagram that couldn't be drawn: its source, and why. */
+export const WithANote: Story = {
+  args: { language: "mermaid", note: "Couldn’t draw this diagram: line 2 isn’t valid.", code: "flowchart LR\n  a[Start --> b[Finish]" },
+};
+
 /** The skill editor's example diff. */
 export const Diff: Story = {
   args: {

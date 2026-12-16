@@ -61,8 +61,9 @@ export default defineConfig({
     plugins: [tailwindcss(), reactRouter(), tsconfigPaths(), stampWorker()],
     resolve: { dedupe: ['react', 'react-dom', 'motion'] },
     // Only reached through the desktop transport's lazy import, so the dep scan misses them and the
-    // first desktop launch re-optimizes and reloads mid-boot (a blank window).
-    optimizeDeps: { include: ['@tauri-apps/api/core', '@tauri-apps/api/event', '@tauri-apps/plugin-notification'] },
+    // first desktop launch re-optimizes and reloads mid-boot (a blank window). Pele comes with the
+    // first diagram, where the same reload would lose it.
+    optimizeDeps: { include: ['@tauri-apps/api/core', '@tauri-apps/api/event', '@tauri-apps/plugin-notification', 'pele/lazy'] },
     server: {
         port: 5173,
         strictPort: true,
