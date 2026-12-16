@@ -1,0 +1,450 @@
+---
+name: Vizier
+description: A quiet, monochrome workspace for living with AI agents. Color appears only when something is alive, waiting or wrong.
+colors:
+  # Light theme. The same key with "-dark" is its dark value.
+  ground: "#ffffff"
+  shell: "#f1f1f3"
+  panel: "#ffffff"
+  surface: "#f4f4f5"
+  raised: "#e9e9ec"
+  pressed: "#dcdce0"
+  border: "#e4e4e7"
+  border-strong: "#d4d4d8"
+  border-hover: "#a1a1aa"
+  focus: "#3f3f46"
+  text: "#111114"
+  text-soft: "#3f3f46"
+  text-muted: "#5b5b66"
+  text-faint: "#6e6e78"
+  ink: "#111114"
+  ink-hover: "#2e2e33"
+  ink-pressed: "#45454d"
+  select: "#e9e9ec"
+  live: "#059669"
+  live-text: "#046c4e"
+  retrying: "#a86a12"
+  retrying-bg: "#fbf4e6"
+  retrying-line: "#ebd9b0"
+  failed: "#c8371d"
+  failed-text: "#b4321c"
+  failed-bg: "#fdf1ee"
+  failed-line: "#f5c9c0"
+  rank-text: "#3651c4"
+  rank-bg: "#e6ebfb"
+  selection: "#047857"
+  selection-text: "#ffffff"
+  # Dark theme
+  ground-dark: "#0b0b0c"
+  shell-dark: "#070708"
+  panel-dark: "#0b0b0c"
+  surface-dark: "#151518"
+  raised-dark: "#1c1c20"
+  pressed-dark: "#26262b"
+  border-dark: "#242428"
+  border-strong-dark: "#303036"
+  border-hover-dark: "#45454d"
+  focus-dark: "#d6d6dc"
+  text-dark: "#ededef"
+  text-soft-dark: "#d6d6dc"
+  text-muted-dark: "#a0a0aa"
+  text-faint-dark: "#8b8b96"
+  ink-dark: "#f2f2f5"
+  ink-hover-dark: "#d6d6dc"
+  ink-pressed-dark: "#bdbdc5"
+  select-dark: "#1c1c20"
+  live-dark: "#10b981"
+  live-text-dark: "#10b981"
+  retrying-dark: "#e2b04a"
+  retrying-bg-dark: "#2a2213"
+  retrying-line-dark: "#4a3d22"
+  failed-dark: "#e5654b"
+  failed-text-dark: "#f0a394"
+  failed-bg-dark: "#2a1714"
+  failed-line-dark: "#4a2a26"
+  rank-text-dark: "#9db1f5"
+  rank-bg-dark: "#1e2540"
+typography:
+  display:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "32px"
+    fontWeight: 600
+  title:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "20px"
+    fontWeight: 600
+  bar:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "17px"
+    fontWeight: 600
+  heading:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 600
+  prose:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: "24px"
+  body:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+  ui:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 400
+  ui-medium:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 500
+  ui-strong:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "13px"
+    fontWeight: 600
+  small:
+    fontFamily: "Schibsted Grotesk Variable, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "12.5px"
+    fontWeight: 400
+  label:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "10.5px"
+    fontWeight: 500
+    letterSpacing: "0.06em"
+  mono-xs:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "10.5px"
+    fontWeight: 400
+  mono-sm:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "11.5px"
+    fontWeight: 400
+  code:
+    fontFamily: "JetBrains Mono Variable, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontSize: "12.5px"
+    fontWeight: 400
+rounded:
+  xs: "4px"
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "12px"
+  2xl: "16px"
+  pill: "999px"
+spacing:
+  "2": "2px"
+  "4": "4px"
+  "6": "6px"
+  "8": "8px"
+  "10": "10px"
+  "12": "12px"
+  "14": "14px"
+  "16": "16px"
+  "20": "20px"
+  "24": "24px"
+  "32": "32px"
+  "48": "48px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ground}"
+    typography: "{typography.ui-strong}"
+    rounded: "{rounded.md}"
+    height: "34px"
+    padding: "0 14px"
+  button-primary-hover:
+    backgroundColor: "{colors.ink-hover}"
+  button-primary-active:
+    backgroundColor: "{colors.ink-pressed}"
+  button-secondary:
+    textColor: "{colors.text}"
+    typography: "{typography.ui-medium}"
+    rounded: "{rounded.md}"
+    height: "34px"
+    padding: "0 14px"
+  button-secondary-hover:
+    backgroundColor: "{colors.raised}"
+  button-secondary-active:
+    backgroundColor: "{colors.pressed}"
+  button-destructive:
+    backgroundColor: "{colors.failed}"
+    textColor: "{colors.ground}"
+    typography: "{typography.ui-strong}"
+    rounded: "{rounded.md}"
+    height: "34px"
+    padding: "0 14px"
+  text-field:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: "40px"
+    padding: "0 10px 0 12px"
+  search-field:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.ui}"
+    rounded: "{rounded.md}"
+    height: "34px"
+    padding: "0 12px"
+  entry-row:
+    textColor: "{colors.text}"
+    typography: "{typography.ui-medium}"
+    rounded: "{rounded.md}"
+    height: "42px"
+    padding: "8px"
+  entry-row-hover:
+    backgroundColor: "{colors.surface}"
+  entry-row-selected:
+    backgroundColor: "{colors.raised}"
+  nav-item:
+    textColor: "{colors.text-muted}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    height: "31px"
+    padding: "0 10px"
+  nav-item-active:
+    backgroundColor: "{colors.select}"
+    textColor: "{colors.text}"
+  page-inset:
+    backgroundColor: "{colors.panel}"
+    rounded: "{rounded.2xl}"
+  badge:
+    backgroundColor: "{colors.raised}"
+    textColor: "{colors.text-muted}"
+    rounded: "{rounded.xs}"
+    height: "16px"
+    padding: "0 4px"
+  user-message:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.text}"
+    typography: "{typography.prose}"
+    rounded: "{rounded.lg}"
+    padding: "10px 14px"
+    width: "480px"
+---
+
+# Design System: Vizier
+
+This file describes the WebUI as it is built: the shell, chat, the agent pages and Settings. The website (`landing/`) is not covered.
+
+The values above are a copy. The source is [`design/src/tokens/`](design/src/tokens/tokens.css) (`tokens.css` for color, space, radius and motion, `type.css` for type and shadows), and the Storybook catalogue in `design/` is the source of truth for components. If this file and the code disagree, the code is right and this file needs fixing.
+
+## Overview
+
+**Creative North Star: "The Steward's Ledger"**
+
+Vizier is a digital steward, and its interface behaves like a well-kept ledger: one line per thing, the name on the left, the one fact worth knowing on the right, and no ink spent on anything else. It is read many times a day by someone who already knows what they are looking for, so it earns trust by being quick to scan and by looking the same on every page.
+
+The pages are black, white and a narrow ramp of cool grey. Agents do the talking, and color is kept for their state: green for alive, amber for waiting, red for wrong. A screen where all is well is nearly colorless, and that is the point. When color shows up, it means something.
+
+Structure comes from alignment, space and hairline rules. Cards are the exception, for things that really are objects: a file, a diagram, a question that needs an answer. The few controls that must always be in reach float just above the page in small lifted boxes.
+
+The density is that of a desktop tool (13px controls, 42px rows), with a readable column and generous space around it, so a page can hold a lot without feeling full.
+
+**Key Characteristics:**
+- Monochrome by default, in light and dark alike
+- One-line rows in named sections, in place of cards and tables
+- One page panel inset on a darker shell, sometimes with a second beside it
+- Small floating boxes for page buttons, save bars and the message box
+- Sans for words, mono for identifiers and machine facts
+- Short motion that confirms a change and then stops
+
+## Colors
+
+A cool, nearly neutral grey ramp, with a few status colors that are used only for status. Values below are light / dark.
+
+### Primary
+- **Ink** (`ink`, #111114 / #f2f2f5): the fill of the one main action on a page, the Send button and a switch that is on. It inverts with the theme: near-black on white, near-white on black.
+
+### Secondary
+- **Steward Emerald** (`live`, #059669 / #10b981): something is alive, running or being typed into. Live dots, the running glyph, the text caret of a streaming reply, the edge of a focused field. Words in it use `live-text` (#046c4e / #10b981).
+- **Selection Emerald** (`selection`, #047857 in both themes, white letters): selected text only.
+
+### Tertiary
+- **Waiting Amber** (`retrying`, #a86a12 / #e2b04a): not broken, but waiting for something: a retry, an unverified account, a count of things that need the person.
+- **Ember** (`failed`, #c8371d / #e5654b): failures and destructive actions. Words use `failed-text` (#b4321c / #f0a394); a notice uses `failed-bg` with a `failed-line` border.
+- **Lapis** (`rank-text` on `rank-bg`, #3651c4 on #e6ebfb / #9db1f5 on #1e2540): identity and unread marks: the Owner tag, an @mention, an unread count on the rail. It is not used for buttons or links.
+
+### Neutral
+- **Shell** (`shell`, #f1f1f3 / #070708): the darkest layer, behind the rail and sidebar.
+- **Panel** (`panel`, #ffffff / #0b0b0c): the page itself.
+- **Surface** (`surface`, #f4f4f5 / #151518): one step off the page: a hovered row, the person's own message, a search field.
+- **Raised** (`raised`, #e9e9ec / #1c1c20) and **Pressed** (`pressed`, #dcdce0 / #26262b): hover and press on controls, a selected row, a neutral badge.
+- **Border** (`border`, #e4e4e7 / #242428): rules between sections and the edge of the page panel. **Border strong** (#d4d4d8 / #303036) edges a control, and **border hover** (#a1a1aa / #45454d) its hover.
+- **Text** (#111114 / #ededef) for names and prose, **soft** (#3f3f46 / #d6d6dc) for field labels, **muted** (#5b5b66 / #a0a0aa) for a detail beside a name, **faint** (#6e6e78 / #8b8b96) for facts, helper text and counts.
+
+Charts, code, the memory map and agent faces have tokens of their own (`chart-*`, `code-*`, `graph-*`, `agent-*`). An agent's face and name may carry the color its owner chose; nothing else on the page picks that color up.
+
+### Named Rules
+**The Color Means State Rule.** Green, amber and red say that something is alive, waiting or wrong. A healthy fact stays faint. Never use them to decorate, to group or to make a page livelier.
+
+**The Token Rule.** Every color is a `--vz-*` token through its utility (`bg-surface`, `text-muted`). People can install color themes, so a raw hex breaks in all of them. A new color token needs both theme values and a role in `webui/app/lib/themes/roles.ts`.
+
+**The Both Themes Rule.** Light and dark are equal. A change is not finished until it has been looked at in both.
+
+## Typography
+
+**Body Font:** Schibsted Grotesk Variable (with ui-sans-serif, system-ui)
+**Label/Mono Font:** JetBrains Mono Variable (with ui-monospace, Menlo)
+
+**Character:** A plain, slightly warm grotesque does nearly all the work, at sizes close together. Weight and grey, more than size, say what matters. The mono marks what a machine would recognize: ids, paths, model names, times.
+
+### Hierarchy
+- **Display** (600, 32px): the greeting on sign-in and on Home's first run. One per screen, and most screens have none.
+- **Title** (600, 20px): the question being asked: a step of guided setup, an agent's question. Not a page's title.
+- **Bar** (600, 17px): a page's title in its top corner.
+- **Heading** (600, 15px): dialogs, side panels, empty states.
+- **Prose** (400, 15px / 24px): chat messages and long reading.
+- **Body** (400, 14px): sidebar items and text in fields. Medium (500) for the current item, strong (600) for who sent a message.
+- **UI** (13px): the size of the controls. Medium (500) for row names, field labels and outlined buttons; strong (600) for section names and filled buttons; regular with a 20px line for descriptions.
+- **Small** (400, 12.5px): details, facts, helper text.
+- **Label** (mono, 500, 10.5px, 0.06em, capitals): the name of a group in a sidebar, menu or picker.
+- **Mono** (10.5px, 11.5px, 12.5px): times and counts; model ids and tool names; code and file names.
+
+Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font sizes are switched off.
+
+### Named Rules
+**The Mono Is for Machines Rule.** Mono is for identifiers, code, times and counts. A sentence, a title or a button never uses it.
+
+**The Label Stays in Lists Rule.** Small capitals name a group in a list of choices. They never sit above a page title or a section heading as a kicker.
+
+**The Sentence Case Rule.** Titles, buttons and section names are in sentence case.
+
+## Layout
+
+**The shell.** On a wide screen the rail (66px, one face per agent or app) and the sidebar (256px) sit directly on the shell. The page is a panel inset from its edge by 12px. What a page shows beside itself (a log, one item's details, an app's chat) opens as a second inset on the right, 380px by default, with a handle in the 16px gap. The page narrows for it and stays in use. Nothing slides over a page on a wide screen.
+
+**The page.** The title is plain text in the top left corner; the page's buttons are in a small floating box at the top right. Content scrolls underneath. Together they take 76px.
+
+**The column.** Rows, sections and forms are held to one 768px column, centred (`PageFrame width="column"`). Galleries and calendars get 1024px. The page's gutter is 24px, or 16px on a phone. Every Settings page and agent page uses the same column, so moving between them shifts nothing.
+
+**The section.** A page is a stack of sections divided by hairlines. Each has its name and one line about it at the left (148px) and its content at the right, 32px apart, with 24px above and below. Once the section is narrower than 620px the name goes on top.
+
+**Long lists.** A group of more than 12 rows is cut to 10 and ends with "Show all" and the true count. A list longer than 12 gets a search field. A full list has pages of 25.
+
+**Chat.** Messages are in a 768px column and the message box is a little wider. Everything in an agent's turn starts at the left edge of its face, with no indent. Activity lines sit 8px from the text they belong to; messages are 20px apart.
+
+**Phones.** Below 1024px the rail, the sidebar and the insets go. A floating top bar holds the menu, the agent and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
+
+**Spacing.** One Tailwind unit is 1px here, so `p-12` is 12px. Padding, margin and gap use only 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32 and 48; `npm run lint:tokens` checks it.
+
+### Named Rules
+**The Aligned Text Rule.** Text lines up, not boxes. A row's hover reaches 8px past the column so its words stay in line with the text around it.
+
+**The No Card Stack Rule.** A page is sections and rows on the panel. Don't wrap each section in a card, and never put a card inside a card.
+
+## Elevation & Depth
+
+Depth is mostly tone: the shell is darkest, the page is a step above it, and a hovered row one step off the page. Shadows are for what truly floats. There are two kinds of floating thing.
+
+**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box, the phone's top bar. It is opaque, with no visible border.
+
+**Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
+
+### Shadow Vocabulary
+- **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
+- **Popover** (`0 12px 32px -8px rgb(0 0 0 / 0.5)`): menus, pickers, toasts.
+- **Dialog** (`0 20px 48px -12px rgb(0 0 0 / 0.55)`): dialogs, over a 60% scrim of the ground color.
+- **Chip** (`0 2px 6px -1px rgb(0 0 0 / 0.3)`): status pills above the message box.
+- **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.
+
+### Named Rules
+**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one.
+
+**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used. A single button on its own, such as the bell, gets no box.
+
+## Shapes
+
+Corners are gently rounded and grow with the thing they belong to: 4px for tags, 6px for small buttons and segments, 8px for buttons, fields and rows, 10px for menus, messages and files, 12px for dialogs and lifted boxes, 16px for the page panel. Full pills are for dots, switches, counts and the round Send button.
+
+Lines are 1px hairlines. A dashed line means a place to add something or something not settled yet: an empty slot, a queued message. Icons are Lucide outlines with a 1.7 stroke, at 13 to 17px, called by Vizier's own names (`memory`, `dreams`, `send`).
+
+The recurring figure is the dot. The mark, the LED board on the sign-in screens, an agent's 8×8 sigil and the state dots are all drawn from it.
+
+## Components
+
+Components come from `@vizier/design`; the pages' shared parts are in `webui/app/screens/shared/Entries.tsx`. They are restrained and exact: thin edges, small type, and a clear answer to hover, press and focus.
+
+### Buttons
+- **Shape:** 34px high with 8px corners. Small is 28px with 6px corners; large is 48px, for sign-in.
+- **Primary:** ink fill with the ground color for text, weight 600. One per view.
+- **Secondary:** the default. A strong border and no fill, weight 500.
+- **Ghost:** no edge until hovered, muted text. For icons, toolbars and rows, never for a word in a page header or a form footer, where it reads as a label.
+- **Danger:** ember text with an ember edge, where a delete is offered. **Destructive:** ember fill, for the button that confirms it.
+- **States:** hover and press step through the greys in 120ms, with a slight press (scale 0.97). Focus is a 2px ring at a 2px offset. Disabled is 40% opacity. Loading swaps the icon for three dots and the label for what is happening ("Saving…").
+
+### Entry rows
+The signature of the system, used on every list. From left to right:
+- an optional mark (a logo, a file type, a face)
+- the **name** (13px, 500, or mono if it is an identifier)
+- a **detail** in muted 12.5px, cut short if there is no room
+- one **fact** at the right in faint 12.5px; amber or ember only if it is a problem
+- at most one control: a switch, a "…" menu or a small button
+
+Rows are 42px high with no lines between them, and the hover fill shows their extent. A row goes somewhere, or opens in place with a chevron, or does nothing. Something switched off has a faint name.
+
+### Inputs / Fields
+- **Style:** 40px high, 8px corners, a strong border on the ground color. The label is above (13px, 500, soft) and one line of help below (12.5px, faint).
+- **Focus:** the border turns emerald. Text fields have no ring.
+- **Error / Disabled:** an ember border, with the help line saying what is wrong in ember. Read-only and disabled fields sit on the surface color.
+- **Search:** 34px high on the surface color, with a count at its right end.
+- **Switch or save:** a switch applies at once. Anything typed waits for Save, except on a form where switches are part of what is being saved, such as a role.
+
+### Save bar
+A lifted box at the bottom right of the form. It appears when something has changed, says in one sentence what saving will do ("Applies to everyone who holds it, on their next request."), and offers Discard and Save. On a phone it takes the full width.
+
+### Navigation
+- **Sidebar:** 31px rows, 14px, muted, an icon before each. The current one has the `select` fill, full text color and weight 500. Groups have a mono label.
+- **Back:** a page inside another has a chevron before its title. There are no breadcrumbs on agent or Settings pages.
+- **Filters:** a short choice is a segmented control whose fill slides to the chosen option. Longer ones are a labelled select beside the search field.
+
+### Menus, dialogs and panels
+Every one has a visible way to close it, closes on Escape, and closes on a press outside. The side inset is the exception to the last: it covers nothing, so it has only the × and Escape. A dialog is for a decision or a short form. Use the page itself, or a row that opens, before reaching for one.
+
+### Cards / Containers
+Only for real objects: files in a gallery, a diagram, a notice, an agent's question.
+- **Corner Style:** 10px, or 12px for a larger card
+- **Background:** surface or panel
+- **Border:** 1px `border`, stronger on hover if it can be pressed
+- **Shadow Strategy:** none
+- **Internal Padding:** 12 to 24px
+
+### Badges and status
+A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word beside it. Both the shape of the dot and the word carry the meaning, so it never rests on color alone.
+
+### Chat
+- **The person's message** sits at the right in a surface box up to 480px wide. The **agent's reply** is plain prose on the page, under its face and name.
+- **Activity** (tools, memory, scripts) is one muted line that opens into its steps, saying what was done in plain words. While it runs, a band of light passes over the words; when it is done it is still.
+- **The message box** is the largest lifted box. Work still running shows as small pills above it.
+
+### Empty and failed states
+An empty page says what would be there and gives the button that starts it, centred and with no box. A search that finds nothing says so and suggests another word. A failure says what happened, what was kept and what to do next.
+
+### Motion
+- **Fast** (120ms) for hover, press and small changes; **base** (180ms) for state changes; **slow** (280ms) for dialogs, panels and layout.
+- **Standard** easing is `cubic-bezier(0.2, 0, 0, 1)`; things that arrive use `cubic-bezier(0.16, 1, 0.3, 1)`.
+- New chat messages come into focus: they fade in while a 6px blur clears, without moving. History appears at once.
+- Only running work loops. With reduced motion the change still happens, without the movement.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** build a list from `EntryList` and `EntryRow`, and a page from `PageFrame` and `Section`.
+- **Do** give each row one fact. Put the rest where the row opens or leads.
+- **Do** show the true count when a list is cut.
+- **Do** keep a healthy state quiet and a problem in plain words: what is wrong, and what to do.
+- **Do** give every word button in a header or form footer an outline or a fill.
+- **Do** write buttons as what will happen ("Create key", "Delete linus").
+- **Do** check both themes, a phone at 390px, an empty list and a very long one.
+- **Do** draw a mockup first for a new screen or component, then build it in `design/` with a story, then use it in `webui/`.
+
+### Don't:
+- **Don't** use color for decoration, or a colored badge where a faint word would do.
+- **Don't** wrap sections in cards or turn a list into a table. A table is for figures compared down a column.
+- **Don't** open a side panel over the page on a wide screen.
+- **Don't** put a full-width bar or a ruled header or footer across a page.
+- **Don't** write raw colors, font sizes or durations, or spacing off the scale.
+- **Don't** stack several controls on a row. Use the "…" menu.
+- **Don't** let a popup trap someone: the ×, Escape and a press outside all work.
+- **Don't** add movement to something that isn't happening.

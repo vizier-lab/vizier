@@ -89,6 +89,7 @@ Every UI change is designed and reviewed before UI code is written.
 
 - A new screen, a layout change, a new component or a new visual variant is shown as a mockup first, then built in `design/` (with a story), then used in `webui/`. Never design in code and screenshot it after.
 - Any medium will do: a design tool, a dummy `.html` file, an ASCII mockup or a sketch. If a design tool is unavailable, don't stall; use one of the others. Skipping the mockup does not satisfy the rule.
+- Read [`DESIGN.md`](DESIGN.md) first: the colors, type, layout and component rules every screen follows. A change to one of those rules updates it in the same commit.
 - Start from what exists: the Storybook catalogue in `design/` and the screen you are changing. Match it, in both themes, rather than inventing a new look.
 - Storybook is the source of truth for implemented components; when a design and its implementation both change, change the design first.
 - No mockup is needed for copy edits, backend work, or a fix that restores an existing look: say so in the summary. Shipped work is not retrofitted.
