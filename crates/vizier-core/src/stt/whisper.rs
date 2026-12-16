@@ -30,6 +30,8 @@ pub struct WhisperSttModel {
     short_name: String,
     model_dir: PathBuf,
     model_file: PathBuf,
+    /// Where the agents' own folders are, for [`Self::adopt_agent_copy`].
+    agents_dir: PathBuf,
     ctx: Arc<parking_lot::Mutex<Option<Arc<WhisperContext>>>>,
     /// Reports the one-time model download to the WebUI setup board.
     setup: SetupBoard,
@@ -45,6 +47,7 @@ impl WhisperSttModel {
             short_name,
             model_dir,
             model_file,
+            agents_dir: build_path(workspace, &["agents"]),
             ctx: Arc::new(parking_lot::Mutex::new(None)),
             setup,
             agent_id,
@@ -58,8 +61,18 @@ impl WhisperSttModel {
             return Ok(());
         }
 
+        let lock = self.setup.model_lock(&self.model_file);
+        let _downloading = lock.lock().await;
+        if self.model_file.exists() {
+            return Ok(());
+        }
+
         std::fs::create_dir_all(&self.model_dir)
             .map_err(|e| VizierError(format!("create whisper model dir: {e}")))?;
+
+        if self.adopt_agent_copy() {
+            return Ok(());
+        }
 
         let artifact = ggml_artifact(&self.short_name);
         let url = format!("{MODEL_BASE_URL}/{artifact}.bin?download=true");
@@ -103,6 +116,36 @@ impl WhisperSttModel {
 
         tracing::info!("Whisper model ready at {}", self.model_file.display());
         Ok(())
+    }
+
+    /// Move a copy an agent downloaded into its own folder, where models were kept before
+    /// agents shared them, to the shared folder. `false` when there is none to move; a copy
+    /// that cannot be moved is logged and the model is downloaded instead.
+    fn adopt_agent_copy(&self) -> bool {
+        let Ok(agents) = std::fs::read_dir(&self.agents_dir) else {
+            return false;
+        };
+        let artifact = ggml_artifact(&self.short_name);
+        for agent in agents.flatten() {
+            let copy = agent
+                .path()
+                .join(".runtime")
+                .join("stt")
+                .join("whisper")
+                .join(&artifact)
+                .join(format!("{artifact}.bin"));
+            if !copy.is_file() {
+                continue;
+            }
+            match std::fs::rename(&copy, &self.model_file) {
+                Ok(()) => {
+                    tracing::info!("Moved Whisper model {} to the shared folder", copy.display());
+                    return true;
+                }
+                Err(e) => tracing::warn!("Could not reuse Whisper model {}: {e}", copy.display()),
+            }
+        }
+        false
     }
 
     /// The loaded model, loading it on first use. Loading reads the whole GGML file, so it
@@ -337,6 +380,70 @@ mod tests {
         assert_eq!(ggml_artifact("ggml-large-v3"), "ggml-large-v3");
         assert_eq!(ggml_artifact("ggml-small.en.bin"), "ggml-small.en");
         assert_eq!(ggml_artifact("tiny"), "ggml-tiny");
+    }
+
+    fn model(workspace: &Path, agent: &str) -> WhisperSttModel {
+        WhisperSttModel::new(
+            "ggml-small".into(),
+            &workspace.to_string_lossy(),
+            SetupBoard::default(),
+            agent.into(),
+        )
+    }
+
+    #[tokio::test]
+    async fn an_agents_own_copy_becomes_the_shared_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = build_path(
+            &dir.path().to_string_lossy(),
+            &["agents", "a", ".runtime", "stt", "whisper", "ggml-small"],
+        );
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join("ggml-small.bin"), b"weights").unwrap();
+
+        // Any agent may be the first to need it, not only the one that downloaded it.
+        let b = model(dir.path(), "b");
+        b.ensure_model().await.unwrap();
+        assert_eq!(std::fs::read(&b.model_file).unwrap(), b"weights");
+        assert!(!own.join("ggml-small.bin").exists());
+        assert!(b.setup.snapshot().is_empty(), "nothing was downloaded");
+
+        model(dir.path(), "a").ensure_model().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_agent_waits_for_a_download_already_running() {
+        let dir = tempfile::tempdir().unwrap();
+        let model = Arc::new(model(dir.path(), "b"));
+        let lock = model.setup.model_lock(&model.model_file);
+        let downloading = lock.lock().await;
+
+        let waiting = tokio::spawn({
+            let model = model.clone();
+            async move { model.ensure_model().await }
+        });
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished());
+
+        std::fs::create_dir_all(&model.model_dir).unwrap();
+        std::fs::write(&model.model_file, b"weights").unwrap();
+        drop(downloading);
+        waiting.await.unwrap().unwrap();
+        assert_eq!(model.setup.download_epoch("b"), 0, "it downloaded nothing itself");
+    }
+
+    #[test]
+    fn an_unfinished_or_different_copy_is_not_adopted() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = build_path(
+            &dir.path().to_string_lossy(),
+            &["agents", "a", ".runtime", "stt", "whisper"],
+        );
+        for (artifact, file) in [("ggml-small", "ggml-small.part"), ("ggml-tiny", "ggml-tiny.bin")] {
+            std::fs::create_dir_all(own.join(artifact)).unwrap();
+            std::fs::write(own.join(artifact).join(file), b"x").unwrap();
+        }
+        assert!(!model(dir.path(), "a").adopt_agent_copy());
     }
 
     fn wav(rate: u32, channels: u16, seconds: u32) -> Vec<u8> {

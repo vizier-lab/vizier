@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
@@ -171,6 +171,8 @@ pub struct SetupBoard {
     /// Where live setup changes are announced, once the transport exists.
     inbox: Arc<RwLock<Option<crate::transport::VizierTransport>>>,
     feed: Arc<std::sync::Mutex<Feed>>,
+    /// One lock per model on disk, see [`SetupBoard::model_lock`].
+    model_locks: Arc<std::sync::Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>>,
 }
 
 fn upsert(downloads: &mut Vec<DownloadStatus>, kind: DownloadKind) -> &mut DownloadStatus {
@@ -468,6 +470,14 @@ impl SetupBoard {
             }
         });
         self.publish(agent_id);
+    }
+
+    /// The lock to hold while `path` is checked for and downloaded. Agents build at the same
+    /// time and share their local models, so without it two of them would write one `.part`
+    /// file; the one that waits finds the model already there.
+    pub(crate) fn model_lock(&self, path: &Path) -> Arc<tokio::sync::Mutex<()>> {
+        let mut locks = self.model_locks.lock().unwrap_or_else(|p| p.into_inner());
+        locks.entry(path.to_path_buf()).or_default().clone()
     }
 
     /// Stream `url` into `dest`, reporting progress on this board. The file is written to a

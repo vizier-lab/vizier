@@ -85,15 +85,21 @@ impl VizierTts {
             (TtsProvider::Dummyplug, _) => Arc::new(media::dummyplug::DummyplugTts),
             #[cfg(feature = "provider-media")]
             (TtsProvider::Kokoro, _) => {
-                let kokoro = kokoro::KokoroTtsModel::new(
+                let kokoro = Arc::new(kokoro::KokoroTtsModel::new(
                     model,
                     workspace,
                     deps.setup.clone(),
                     agent_id.to_string(),
-                );
+                ));
                 // Like a local embedding model: the agent is up only once its model is here.
                 kokoro.ensure_model().await?;
-                Arc::new(kokoro)
+                kokoro.fetch_voice(
+                    settings
+                        .voice
+                        .as_deref()
+                        .unwrap_or_else(|| provider.default_voice()),
+                );
+                kokoro
             }
             #[cfg(not(feature = "provider-media"))]
             (TtsProvider::Kokoro, _) => {

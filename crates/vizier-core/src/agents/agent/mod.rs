@@ -120,7 +120,7 @@ impl VizierAgent {
                 VizierStt::new(
                     &agent_config.tools.stt.settings,
                     deps,
-                    &workspace,
+                    &deps.config.workspace,
                     &agent_id,
                 )
                 .await

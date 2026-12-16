@@ -145,6 +145,11 @@ impl KokoroTtsModel {
         if self.ready_marker().exists() {
             return Ok(());
         }
+        let lock = self.setup.model_lock(&self.model_dir);
+        let _downloading = lock.lock().await;
+        if self.ready_marker().exists() {
+            return Ok(());
+        }
 
         std::fs::create_dir_all(self.model_dir.join("voices"))
             .map_err(|e| VizierError(format!("create kokoro model dir: {e}")))?;
@@ -225,9 +230,26 @@ impl KokoroTtsModel {
             })
     }
 
-    /// Voice packs are downloaded on first use, so the initial model fetch stays small.
+    /// Fetch the voice the settings name, so the first reply does not wait for it. It runs
+    /// beside the agent's start: an agent whose voice cannot be fetched still answers in text,
+    /// and speaking tries again.
+    pub(crate) fn fetch_voice(self: &Arc<Self>, voice: &str) {
+        let (model, voice) = (self.clone(), resolve_voice(voice));
+        tokio::spawn(async move {
+            if let Err(e) = model.ensure_voice(&voice).await {
+                tracing::warn!("Could not fetch Kokoro voice '{voice}': {e}");
+            }
+        });
+    }
+
+    /// Only the voices in use are downloaded, so the initial model fetch stays small.
     async fn ensure_voice(&self, voice: &str) -> Result<()> {
         let path = self.model_dir.join("voices").join(format!("{voice}.pt"));
+        if path.exists() {
+            return Ok(());
+        }
+        let lock = self.setup.model_lock(&path);
+        let _downloading = lock.lock().await;
         if path.exists() {
             return Ok(());
         }
@@ -264,8 +286,8 @@ impl KokoroTtsModel {
 impl VizierTtsModel for KokoroTtsModel {
     async fn generate_speech(&self, text: &str, voice: &str, speed: f32) -> Result<Vec<u8>> {
         let voice = resolve_voice(voice);
-        // The model dir and its starter voice must exist before the engine loads; the voice
-        // packs are fetched on first use.
+        // The model dir and its starter voice must exist before the engine loads. The voice is
+        // usually here already (`fetch_voice`), unless the caller asked for another one.
         self.ensure_model().await?;
         self.ensure_voice(&voice).await?;
 
