@@ -1,6 +1,5 @@
 import type { Task } from '../../api/endpoints/tasks'
-import type { ChipState, DayChip, Moment } from '../../lib/schedule'
-import { clock, repeatText } from '../../lib/schedule'
+import type { ChipState } from '../../lib/schedule'
 
 /** A task's page; a moment that has a run on record opens that run. */
 export function taskHref(agentId: string, task: Task, state?: ChipState): string {
@@ -9,18 +8,13 @@ export function taskHref(agentId: string, task: Task, state?: ChipState): string
     return known && task.last_run ? `${base}?run=${encodeURIComponent(task.last_run.run_id)}` : base
 }
 
-export const chipTime = (c: DayChip) => (c.kind === 'single' ? clock(c.at) : undefined)
-export const chipRepeat = (c: DayChip) => (c.kind === 'repeat' ? repeatText(c) : undefined)
-
-const STATE_WORDS: Record<ChipState, string> = {
+const STATE_WORDS: Partial<Record<ChipState, string>> = {
     answered: 'Answered',
     running: 'Running',
-    'no-response': 'No response',
-    interrupted: 'Interrupted',
-    upcoming: 'Scheduled',
-    past: 'Ran',
-    paused: 'Paused',
+    'no-response': 'No answer',
+    interrupted: 'Cut off',
 }
+/** How a moment went, or nothing for one that is still ahead. */
 export const stateWords = (s: ChipState) => STATE_WORDS[s]
 
-export const momentKey = (m: Moment) => `${m.task.slug}@${m.at.toISOString()}`
+export const wentWrong = (s: ChipState) => s === 'no-response' || s === 'interrupted'

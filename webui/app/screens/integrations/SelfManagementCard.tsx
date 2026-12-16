@@ -1,4 +1,4 @@
-import { Card, SwitchRow } from '@vizier/design'
+import { Card, SettingsFold, SwitchRow } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { getGrants, setGrant, type Grants, type IntegrationFamily } from '../../api/endpoints/integrations'
 import { toast } from '../../stores/toasts'
@@ -15,8 +15,8 @@ export const noGrants: GrantDraft = { mcp: false, addon: false, channel: false }
 /** Grants are stored apart from the agent's config (017): changing one never restarts it. */
 const DESCRIPTION = 'Let this agent change its own integrations from conversation. Changes take effect from its next turn and never restart it.'
 
-/** An existing agent's grants. Each switch applies at once. */
-export function SelfManagementCard({ agentId }: { agentId: string }) {
+/** An existing agent's grants, folded. Each switch applies at once. */
+export function SelfManagementFold({ agentId }: { agentId: string }) {
     const [grants, setGrants] = useState<Grants>()
     const [busy, setBusy] = useState(false)
 
@@ -25,6 +25,7 @@ export function SelfManagementCard({ agentId }: { agentId: string }) {
     }, [agentId])
 
     const canManage = grants?.can_manage ?? false
+    const given = FAMILIES.filter(({ key }) => grants?.grants[key]?.on).map((f) => f.label)
     const change = async (family: IntegrationFamily, value: boolean) => {
         setBusy(true)
         try {
@@ -37,7 +38,8 @@ export function SelfManagementCard({ agentId }: { agentId: string }) {
     }
 
     return (
-        <Card title="Self-management" description={canManage || !grants ? DESCRIPTION : 'Only people who manage this agent’s integrations can change these.'}>
+        <SettingsFold label="What the agent may change itself" summary={grants && (given.length > 0 ? given.join(', ') : 'Nothing')}>
+            <p className="max-w-[60ch] type-ui-para text-muted">{canManage || !grants ? DESCRIPTION : 'Only people who manage this agent’s integrations can change these.'}</p>
             <div className="flex flex-col gap-12">
                 {FAMILIES.map(({ key, label, note }) => {
                     const g = grants?.grants[key]
@@ -45,7 +47,6 @@ export function SelfManagementCard({ agentId }: { agentId: string }) {
                         <SwitchRow
                             key={key}
                             label={label}
-                            badge={g?.on ? 'granted' : undefined}
                             helper={g?.on && g.granted_by ? `Switched on by ${g.granted_by}. ${note ?? ''}` : note}
                             checked={g?.on ?? false}
                             disabled={!grants || !canManage || busy}
@@ -54,7 +55,7 @@ export function SelfManagementCard({ agentId }: { agentId: string }) {
                     )
                 })}
             </div>
-        </Card>
+        </SettingsFold>
     )
 }
 

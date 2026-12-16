@@ -104,7 +104,6 @@ export function AddonsSection({ draft, onDraft, kinds, permissions, errors }: Pr
 
             <AddonDialog
                 kind={setting?.kind ?? null}
-                mode="install"
                 initial={setting ? chosen(setting.kind.id)?.settings : undefined}
                 onClose={closeSettings}
                 onSave={async (k, settings) => {

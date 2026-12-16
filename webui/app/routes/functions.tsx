@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, FunctionGroup, FunctionRow, Notice, Skeleton, TextField } from '@vizier/design'
+import { Button, Dialog, EntryList, EntryRow, IconButton, Notice, Skeleton, Switch, TextField } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -11,8 +11,8 @@ import {
     type FunctionSummary,
 } from '../api/endpoints/functions'
 import { canManageFunctions } from '../lib/access'
-import { relativeTime } from '../lib/format'
-import { NAME_PATTERN, authorLabel, missingCalls, nameTaken, offNote } from '../lib/functions'
+import { NAME_PATTERN, trouble } from '../lib/functions'
+import { FindBar, Group, PageEmpty, PagedGroup, Section, Sections, hit, needsSearch, useGo, useListView } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
@@ -28,7 +28,8 @@ export default function Functions() {
     const { agentId = '' } = useParams()
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
     const canEdit = agent ? canManageFunctions(agent) : false
-    const agentName = agent?.name
+    const go = useGo()
+    const view = useListView()
     const [list, setList] = useState<FunctionList | null>(null)
     const [error, setError] = useState<unknown>()
     const [editing, setEditing] = useState<FunctionCategory | null>(null)
@@ -48,7 +49,6 @@ export default function Functions() {
     const toggle = async (fn: FunctionSummary, enabled: boolean) => {
         try {
             await setFunctionEnabled(agentId, fn.id, enabled)
-            toast.success(`${fn.call_as} switched ${enabled ? 'on' : 'off'}`)
             load()
         } catch (e) {
             toast.error(`Couldn’t switch ${fn.call_as} ${enabled ? 'on' : 'off'}`, messageOf(e, ''))
@@ -56,66 +56,86 @@ export default function Functions() {
     }
 
     const notFound = error instanceof ApiError && error.status === 404
-    const count = list?.categories.reduce((n, c) => n + c.tools.length, 0) ?? 0
-    const off = list?.categories.reduce((n, c) => n + c.tools.filter((t) => !t.enabled).length, 0) ?? 0
+    const categories = list?.categories.filter((c) => c.tools.length > 0) ?? []
+    const all = categories.flatMap((c) => c.tools)
+    const many = needsSearch(all.length)
+    const broken = all.filter(trouble)
+
+    const row = (fn: FunctionSummary) => {
+        const wrong = trouble(fn)
+        return (
+            <EntryRow
+                key={fn.id}
+                mono
+                name={fn.name}
+                detail={fn.description}
+                fact={wrong}
+                tone={wrong ? 'failed' : undefined}
+                off={!fn.enabled}
+                action={<Switch checked={fn.enabled} disabled={!canEdit} aria-label={`${fn.name} on`} onCheckedChange={(on) => void toggle(fn, on)} />}
+                {...go(`/${agentId}/functions/${encodeURIComponent(fn.name)}`)}
+            />
+        )
+    }
+    const rename = (c: FunctionCategory) => canEdit && <IconButton size="sm" variant="ghost" icon="pencil" aria-label={`Edit category ${c.name}`} title={`Edit category ${c.name}`} onClick={() => setEditing(c)} />
 
     return (
-        <PageFrame
-            title="Functions"
-            meta={
-                list && count > 0
-                    ? `${count} function${count === 1 ? '' : 's'} · ${list.categories.length} categor${list.categories.length === 1 ? 'y' : 'ies'}${off ? ` · ${off} switched off` : ''}`
-                    : undefined
-            }
-        >
+        <PageFrame title="Functions" width="column">
             {notFound ? (
-                <EmptyState kind="error" title="This agent isn’t there" message="It may have been deleted, or you can’t see it." />
-            ) : error ? (
-                <EmptyState
-                    kind="error"
-                    title="Couldn’t load the functions"
-                    message={messageOf(error, '')}
-                    action={<Button onClick={load}>Retry</Button>}
-                />
+                <PageEmpty kind="error" title="This agent isn’t there" message="It may have been deleted, or you can’t see it." />
+            ) : error && !list ? (
+                <PageEmpty kind="error" title="Couldn’t load the functions" message={messageOf(error, '')} action={<Button onClick={load}>Retry</Button>} />
             ) : !list ? (
-                <div className="flex flex-col gap-14">
-                    <Skeleton lines={4} />
-                    <Skeleton lines={3} />
-                </div>
-            ) : count === 0 ? (
-                <EmptyState
+                <Skeleton lines={5} />
+            ) : all.length === 0 ? (
+                <PageEmpty
                     icon="functions"
                     title="No functions yet"
                     message="A function is a script the agent saved to run again by name, from a conversation or a dream. The agent makes them; you can switch them off, edit, roll back or delete them."
                 />
             ) : (
-                <div className="flex flex-col gap-14">
-                    {list.categories.map((category) => (
-                        <FunctionGroup
-                            key={category.name}
-                            name={category.name}
-                            description={category.description}
-                            onEdit={canEdit ? () => setEditing(category) : undefined}
-                        >
-                            {category.tools.map((fn) => (
-                                <FunctionRow
-                                    key={fn.id}
-                                    callAs={fn.call_as}
-                                    description={fn.description}
-                                    version={fn.version}
-                                    meta={`${authorLabel(fn.author, agentName)} · ${relativeTime(fn.updated_at)}`}
-                                    enabled={fn.enabled}
-                                    offNote={offNote(fn.disabled_by, agentName)}
-                                    modelBacked={fn.model_backed}
-                                    missing={missingCalls(fn.needs_attention)}
-                                    nameTaken={nameTaken(fn.needs_attention)}
-                                    onEnabledChange={canEdit ? (on) => void toggle(fn, on) : undefined}
-                                    href={`/${agentId}/functions/${encodeURIComponent(fn.name)}`}
-                                />
+                <>
+                    {many && <FindBar label="Search functions" value={view.q} onValueChange={view.setQ} />}
+                    {view.q ? (
+                        <PagedGroup label="Functions found" items={all.filter((f) => hit(view.q, f.name, f.category, f.description))} render={row} page={view.page} onPage={view.setPage} />
+                    ) : many ? (
+                        <Sections>
+                            {broken.length > 0 && (
+                                <Section title="Needs a look">
+                                    <Group label="Needs a look" items={broken} render={row} />
+                                </Section>
+                            )}
+                            <Section title="Categories">
+                                <EntryList aria-label="Categories">
+                                    {categories.map((c) => (
+                                        <EntryRow key={c.name} name={c.name} detail={c.description} fact={c.tools.length} action={rename(c)}>
+                                            <div className="pt-10">
+                                                <Group label={c.name} items={c.tools} render={row} />
+                                            </div>
+                                        </EntryRow>
+                                    ))}
+                                </EntryList>
+                            </Section>
+                        </Sections>
+                    ) : (
+                        <Sections>
+                            {categories.map((c) => (
+                                <Section
+                                    key={c.name}
+                                    title={
+                                        <span className="flex items-center gap-4">
+                                            <span className="min-w-0 truncate">{c.name}</span>
+                                            {rename(c)}
+                                        </span>
+                                    }
+                                    description={c.description}
+                                >
+                                    <Group label={c.name} items={c.tools} render={row} />
+                                </Section>
                             ))}
-                        </FunctionGroup>
-                    ))}
-                </div>
+                        </Sections>
+                    )}
+                </>
             )}
 
             <Dialog open={editing !== null} title={`Category ${editing?.name ?? ''}`} confirmLabel="" onConfirm={() => {}} onCancel={() => setEditing(null)}>

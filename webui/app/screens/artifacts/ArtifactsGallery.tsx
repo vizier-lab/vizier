@@ -1,79 +1,59 @@
-import { ActivityItem, Button, EmptyState, FileTypeTag, LoadMore, PanelHeader, SearchField, Skeleton, SortSelect, Table, TableRow, TextField } from '@vizier/design'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button, EntryList, EntryRow, FileCard, FileGallery, FileTypeTag, FilterTabs, LoadMore, MenuDivider, MenuItem, MoreMenu, SearchField, Skeleton, TextField } from '@vizier/design'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams, useSearchParams } from 'react-router'
-import { listAgents } from '../../api/endpoints/agents'
-import {
-    artifactActivity,
-    deleteArtifact,
-    getArtifact,
-    listArtifacts,
-    type ArtifactDetail as Detail,
-    type ArtifactEvent,
-    type ArtifactItem,
-    type ArtifactKind,
-} from '../../api/endpoints/artifacts'
-import { canManageArtifacts, canViewArtifacts, type AgentAccess } from '../../lib/access'
-import { bytesLabel, kindLabel, plural, unavailableLabel } from '../../lib/artifacts'
-import { absoluteTime, relativeTime } from '../../lib/format'
-import { PageFrame } from '../shared/PageFrame'
-import { Panes } from '../shared/Panes'
-import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { Enter, stagger } from '../../lib/motion'
+import { deleteArtifact, listArtifacts, type ArtifactItem, type ArtifactKind } from '../../api/endpoints/artifacts'
+import { useAgentAllows } from '../../lib/access'
+import { ARTIFACT_KINDS, artifactPath, byDate, bytesLabel } from '../../lib/artifacts'
+import { downloadFile } from '../../lib/download'
+import { absoluteTime, count, relativeTime } from '../../lib/format'
+import { read, write } from '../../lib/remember'
 import { toast } from '../../stores/toasts'
+import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { Changes, NothingMatched, PageEmpty, Section, Sections } from '../shared/Entries'
 import { FilePreviewModal, type PreviewFile } from '../shared/FilePreviewModal'
+import { useFileCard } from '../shared/FileStrip'
+import { PageFrame } from '../shared/PageFrame'
+import { ArtifactActivity } from './ArtifactActivity'
 import { ArtifactDetail } from './ArtifactDetail'
 
+type View = 'gallery' | 'list'
+const VIEW = 'vizier.artifacts.view'
+
+// A replaced artifact keeps its id, so the version is part of the key and its picture is read again.
+const keyOf = (a: ArtifactItem) => `${a.id}@${a.version}`
+
 const toPreview = (a: ArtifactItem): PreviewFile => ({
-    key: a.id,
+    key: keyOf(a),
     name: a.name,
     mimeType: a.mime_type,
     size: a.size,
-    url: `/agents/${a.agent_id}/artifacts/${encodeURIComponent(a.id)}/content`,
-    meta: `${bytesLabel(a.size)} · ${kindLabel(a.kind)} · v${a.version}`,
+    url: artifactPath(a),
+    gone: !a.available,
 })
 
-const KINDS: (ArtifactKind | 'all')[] = [
-    'all',
-    'image',
-    'pdf',
-    'text',
-    'markdown',
-    'csv',
-    'audio',
-    'video',
-    'other',
-]
+/** A file opened in the preview: one of the list, or one a link named that isn't loaded. */
+type Opened = { key: string; alone?: ArtifactItem; details?: boolean }
 
 export function ArtifactsGallery() {
     const { agentId = '' } = useParams()
-    const [agent, setAgent] = useState<{ access?: AgentAccess | null } | null>(null)
+    const manage = useAgentAllows(agentId, 'manage_artifacts')
+    const [view, setView] = useState<View>(() => read<View>(VIEW, 'gallery'))
     const [search, setSearch] = useState('')
     const [q, setQ] = useState('')
     const [kind, setKind] = useState<ArtifactKind | 'all'>('all')
+    const [dates, setDates] = useState(false)
     const [from, setFrom] = useState('')
     const [to, setTo] = useState('')
     const [items, setItems] = useState<ArtifactItem[]>([])
     const [next, setNext] = useState<string | null>(null)
-    const [stats, setStats] = useState({ total: 0, bytes: 0, agentTotal: 0, agentBytes: 0 })
-    const [activity, setActivity] = useState<ArtifactEvent[]>([])
-    const [activityLoading, setActivityLoading] = useState(true)
-    const [activityNext, setActivityNext] = useState<string | null>(null)
+    const [stats, setStats] = useState({ total: 0, bytes: 0 })
     const [loading, setLoading] = useState(true)
+    const [more, setMore] = useState(false)
     const [error, setError] = useState<string | null>(null)
-    const [detail, setDetail] = useState<Detail | null>(null)
-    const [detailOpen, setDetailOpen] = useState(false)
-    const [preview, setPreview] = useState<number | null>(null)
+    const [opened, setOpened] = useState<Opened | null>(null)
+    const [changes, setChanges] = useState(false)
     const [confirm, setConfirm] = useState<ArtifactItem | null>(null)
     const [deleting, setDeleting] = useState(false)
-
-    const manage = agent ? canManageArtifacts(agent) : false
-
-    useEffect(() => {
-        if (!agentId) return
-        listAgents()
-            .then((list) => setAgent(list.find((a) => a.agent_id === agentId) ?? null))
-            .catch(() => setAgent(null))
-    }, [agentId])
 
     // Typing narrows the list a moment after the last key, not on every one.
     useEffect(() => {
@@ -82,105 +62,69 @@ export function ArtifactsGallery() {
         return () => clearTimeout(t)
     }, [search, q])
 
+    const asked = useRef(0)
     const loadFirst = useCallback(async () => {
+        const mine = ++asked.current
         setLoading(true)
         setError(null)
         try {
             const page = await listArtifacts(agentId, { q, kind, from, to })
+            if (mine !== asked.current) return
             setItems(page.items)
             setNext(page.next ?? null)
-            setStats({
-                total: page.total,
-                bytes: page.total_bytes,
-                agentTotal: page.agent_total,
-                agentBytes: page.agent_total_bytes,
-            })
+            setStats({ total: page.total, bytes: page.total_bytes })
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'Could not load artifacts')
+            if (mine === asked.current) setError(e instanceof Error ? e.message : 'Could not load artifacts')
         } finally {
-            setLoading(false)
+            if (mine === asked.current) setLoading(false)
         }
     }, [agentId, q, kind, from, to])
-
-    const loadActivity = useCallback(async () => {
-        try {
-            const page = await artifactActivity(agentId, undefined, 20)
-            setActivity(page.items)
-            setActivityNext(page.next ?? null)
-        } catch {
-            setActivity([])
-        } finally {
-            setActivityLoading(false)
-        }
-    }, [agentId])
 
     useEffect(() => {
         void loadFirst()
     }, [loadFirst])
 
-    useEffect(() => {
-        void loadActivity()
-    }, [loadActivity])
-
     const loadMore = async () => {
-        if (!next) return
+        if (!next || more) return
+        const mine = asked.current
+        setMore(true)
         try {
             const page = await listArtifacts(agentId, { q, kind, from, to, cursor: next })
+            // The list was narrowed meanwhile: these belong to the one before.
+            if (mine !== asked.current) return
             setItems((prev) => [...prev, ...page.items])
             setNext(page.next ?? null)
         } catch (e) {
             toast.error("Couldn't load more", e instanceof Error ? e.message : undefined)
+        } finally {
+            setMore(false)
         }
     }
 
-    const loadMoreActivity = async () => {
-        if (!activityNext) return
-        try {
-            const page = await artifactActivity(agentId, activityNext, 20)
-            setActivity((prev) => [...prev, ...page.items])
-            setActivityNext(page.next ?? null)
-        } catch (e) {
-            toast.error("Couldn't load more", e instanceof Error ? e.message : undefined)
-        }
-    }
-
-    const openDetail = async (item: ArtifactItem) => {
-        try {
-            setDetail(await getArtifact(agentId, item.id))
-            setDetailOpen(true)
-        } catch (e) {
-            toast.error("Couldn't open the artifact", e instanceof Error ? e.message : undefined)
-        }
-    }
-
-    // An entity wiki link lands here as `?artifact=<name>`: open that artifact
-    // once the gallery has its list, looking it up by name when it is not on the first page.
-    const [searchParams, setSearchParams] = useSearchParams()
-    const deepLink = searchParams.get('artifact')
-    const deepLinkTried = useRef(false)
+    // An entity wiki link lands here as `?artifact=<name>`: open that file once the page has its
+    // list, looking it up by name when it is not among the first (names are unique per agent).
+    const [params, setParams] = useSearchParams()
+    const linked = params.get('artifact')
     useEffect(() => {
-        if (!deepLink || loading || detailOpen || deepLinkTried.current) return
-        deepLinkTried.current = true
-        const clear = () => {
-            const rest = new URLSearchParams(searchParams)
-            rest.delete('artifact')
-            setSearchParams(rest, { replace: true })
-        }
-        const item = items.find((a) => a.name === deepLink)
-        if (item) {
-            void openDetail(item)
-            clear()
-            return
-        }
-        // Not on the loaded page: one filtered lookup (names are unique per agent).
-        void listArtifacts(agentId, { q: deepLink, limit: 5 })
+        if (!linked || loading) return
+        setParams(
+            (prev) => {
+                const rest = new URLSearchParams(prev)
+                rest.delete('artifact')
+                return rest
+            },
+            { replace: true }
+        )
+        const here = items.find((a) => a.name === linked)
+        if (here) return setOpened({ key: keyOf(here) })
+        listArtifacts(agentId, { q: linked, limit: 5 })
             .then((page) => {
-                const found = page.items.find((a) => a.name === deepLink)
-                if (found) void openDetail(found)
+                const found = page.items.find((a) => a.name === linked)
+                if (found) setOpened({ key: keyOf(found), alone: found })
+                else toast.error(`${linked} isn’t in Artifacts`, 'It may have been renamed or deleted.')
             })
-            .catch(() => {})
-            .finally(clear)
-    }, [deepLink, items, loading, detailOpen, agentId])
+            .catch((e) => toast.error(`Couldn’t open ${linked}`, e instanceof Error ? e.message : undefined))
+    }, [linked, loading, items, agentId, setParams])
 
     const doDelete = async () => {
         if (!confirm) return
@@ -189,8 +133,8 @@ export function ArtifactsGallery() {
             await deleteArtifact(agentId, confirm.id)
             toast.success(`Deleted “${confirm.name}”`)
             setConfirm(null)
-            setDetailOpen(false)
-            await Promise.all([loadFirst(), loadActivity()])
+            setOpened(null)
+            await loadFirst()
         } catch (e) {
             toast.error("Couldn't delete the artifact", e instanceof Error ? e.message : undefined)
         } finally {
@@ -198,166 +142,159 @@ export function ArtifactsGallery() {
         }
     }
 
-    const clearFilters = () => {
+    const clear = () => {
         setSearch('')
         setQ('')
         setKind('all')
+        setDates(false)
         setFrom('')
         setTo('')
     }
 
-    const filtered = q !== '' || kind !== 'all' || from !== '' || to !== ''
-    const forbidden = !!agent && !canViewArtifacts(agent)
+    const narrowed = q !== '' || kind !== 'all' || from !== '' || to !== ''
+    const empty = !loading && !error && items.length === 0 && !narrowed
+    const shown = opened?.alone ? [opened.alone] : items
+    const at = opened ? shown.findIndex((a) => keyOf(a) === opened.key) : -1
+
+    const menu = (a: ArtifactItem) => (
+        <MoreMenu label={`More for ${a.name}`} size="sm">
+            <MenuItem icon="info" label="Details" onClick={() => setOpened({ key: keyOf(a), details: true })} />
+            {a.available && <MenuItem icon="download" label="Download" onClick={() => void downloadFile(artifactPath(a), a.name)} />}
+            {manage && (
+                <>
+                    <MenuDivider />
+                    <MenuItem icon="trash" tone="danger" label="Delete…" onClick={() => setConfirm(a)} />
+                </>
+            )}
+        </MoreMenu>
+    )
+
+    const groups = byDate(items)
+    const open = (a: ArtifactItem) => setOpened({ key: keyOf(a) })
 
     return (
         <PageFrame
-            fill={!forbidden}
             title="Artifacts"
-            meta={`Permanent files this agent kept · ${plural(stats.agentTotal, 'artifact')} · ${bytesLabel(stats.agentBytes)}`}
+            width={view === 'gallery' ? 'gallery' : 'column'}
+            actions={
+                <>
+                    {!empty && (
+                        <FilterTabs
+                            aria-label="Show as"
+                            value={view}
+                            onChange={(v) => (setView(v), write(VIEW, v))}
+                            options={[
+                                { value: 'gallery', label: 'Gallery' },
+                                { value: 'list', label: 'List' },
+                            ]}
+                        />
+                    )}
+                    <MoreMenu label="More for Artifacts">
+                        <MenuItem icon="history" label="Recent changes" onClick={() => setChanges(true)} />
+                    </MoreMenu>
+                </>
+            }
         >
-            {forbidden ? (
-                <EmptyState
-                    kind="error"
-                    icon="lock"
-                    title="You can’t view this agent’s artifacts"
-                    message="Artifacts require the “View every agent’s artifacts” or “View artifacts of agents they own” permission."
-                />
-            ) : (
-                <Panes paneLabel="Recent activity" pane={<ActivityPane events={activity} loading={activityLoading} more={activityNext !== null} onMore={() => void loadMoreActivity()} />}>
-                    <div className="flex flex-col gap-16">
-                        {(items.length > 0 || filtered) && (
-                            <div className="flex flex-wrap items-center gap-12">
-                                <div className="min-w-180 max-w-md flex-1">
-                                    <SearchField
-                                        aria-label="Search artifacts by name"
-                                        placeholder="Search artifacts by name"
-                                        value={search}
-                                        onValueChange={setSearch}
-                                        count={filtered ? `${stats.total} of ${stats.agentTotal}` : undefined}
-                                    />
-                                </div>
-                                <SortSelect
-                                    label="Kind"
-                                    value={kind}
-                                    options={KINDS.map((k) => ({ value: k, label: k === 'all' ? 'All' : kindLabel(k) }))}
-                                    onChange={(v) => setKind(v as ArtifactKind | 'all')}
-                                />
-                                <div className="w-170">
-                                    <TextField aria-label="Changed from" type="date" suffix="from" value={from} onChange={(e) => setFrom(e.target.value)} />
-                                </div>
-                                <div className="w-170">
-                                    <TextField aria-label="Changed until" type="date" suffix="to" value={to} onChange={(e) => setTo(e.target.value)} />
-                                </div>
-                                {filtered && (
-                                    <Button variant="ghost" onClick={clearFilters}>
-                                        Clear filters
-                                    </Button>
-                                )}
-                            </div>
-                        )}
-
-                        {error ? (
-                            <EmptyState
-                                kind="error"
-                                title="Couldn't load artifacts"
-                                message={error}
-                                action={<Button onClick={() => void loadFirst()}>Retry</Button>}
+            {!empty && (
+                <div className="flex flex-col gap-10 pb-12">
+                    <div className="flex items-center gap-8">
+                        <SearchField aria-label="Search by name" placeholder="Search by name" className="min-w-0 flex-1" value={search} onValueChange={setSearch} />
+                        <MoreMenu icon="sliders" label="Filter by kind or date" selected={kind !== 'all' || dates}>
+                            {ARTIFACT_KINDS.map((k) => (
+                                <MenuItem key={k.value} role="menuitemradio" label={k.value === 'all' ? 'Every kind' : k.label} selected={kind === k.value} onClick={() => setKind(k.value)} />
+                            ))}
+                            <MenuDivider />
+                            <MenuItem
+                                role="menuitemcheckbox"
+                                label="Between two dates"
+                                selected={dates}
+                                onClick={() => {
+                                    if (dates) (setFrom(''), setTo(''))
+                                    setDates(!dates)
+                                }}
                             />
-                        ) : loading && items.length === 0 ? (
-                            <Skeleton lines={4} />
-                        ) : items.length === 0 ? (
-                            filtered ? (
-                                <EmptyState
-                                    kind="no-results"
-                                    title="Nothing matched"
-                                    message="Try a different search or filter."
-                                    action={<Button onClick={clearFilters}>Clear filters</Button>}
-                                />
-                            ) : (
-                                <EmptyState
-                                    kind="empty"
-                                    icon="folder"
-                                    title="No artifacts yet"
-                                    message="Promote a file from a conversation to keep it."
-                                />
-                            )
-                        ) : (
-                            <div aria-busy={loading} className="flex flex-col gap-8">
-                                <Table
-                                    label="Artifacts"
-                                    columns={[
-                                        { label: 'Artifact' },
-                                        { label: 'Size', width: 100 },
-                                        { label: 'Changed', width: 130 },
-                                        { label: '', width: 220, align: 'end', srLabel: 'Actions' },
-                                    ]}
-                                >
-                                    {items.map((item) => (
-                                        <TableRow
-                                            key={item.id}
-                                            endAligned={[3]}
-                                            onSelect={() => setPreview(items.indexOf(item))}
-                                            cells={[
-                                                <span key="n" className="flex min-w-0 items-center gap-10">
-                                                    <FileTypeTag file={item.name} />
-                                                    <span className="flex min-w-0 flex-col">
-                                                        <span data-title className="truncate type-code text-fg">
-                                                            {item.name}
-                                                        </span>
-                                                        <span className={`truncate type-small ${item.available ? 'text-faint' : 'text-failed-text'}`}>
-                                                            {item.available ? `${kindLabel(item.kind)} · v${item.version}` : unavailableLabel(item)}
-                                                        </span>
-                                                    </span>
-                                                </span>,
-                                                <span key="s" className="type-small text-muted">{bytesLabel(item.size)}</span>,
-                                                <time key="u" className="type-small text-muted" dateTime={item.updated_at} title={absoluteTime(item.updated_at)}>
-                                                    {relativeTime(item.updated_at)}
-                                                </time>,
-                                                <span key="a" className="inline-flex justify-end gap-4" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-                                                    <Button variant="ghost" icon="info" aria-label={`Details of ${item.name}`} onClick={() => void openDetail(item)}>
-                                                        Details
-                                                    </Button>
-                                                    {manage && (
-                                                        <Button variant="ghost" icon="trash" aria-label={`Delete ${item.name}`} onClick={() => setConfirm(item)}>
-                                                            Delete
-                                                        </Button>
-                                                    )}
-                                                </span>,
-                                            ]}
-                                        />
-                                    ))}
-                                </Table>
-                                {next && <LoadMore label="Load more" remaining={Math.max(stats.total - items.length, 0)} onLoad={() => void loadMore()} />}
-                            </div>
-                        )}
+                        </MoreMenu>
                     </div>
-                </Panes>
+                    {dates && (
+                        <div className="flex flex-wrap items-center gap-8">
+                            <div className="w-160"><TextField aria-label="Changed from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+                            <span className="type-small text-faint">to</span>
+                            <div className="w-160"><TextField aria-label="Changed until" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
+                        </div>
+                    )}
+                </div>
             )}
 
-            <ArtifactDetail
-                detail={detail}
-                open={detailOpen}
-                canManage={manage}
-                onClose={() => setDetailOpen(false)}
-                onDelete={() => {
-                    if (detail) setConfirm(detail.artifact)
-                }}
-                onPreview={() => {
-                    const i = detail ? items.findIndex((a) => a.id === detail.artifact.id) : -1
-                    if (i >= 0) {
-                        setDetailOpen(false)
-                        setPreview(i)
-                    }
-                }}
-            />
-            {preview !== null && items[preview] && (
-                <FilePreviewModal files={items.map(toPreview)} index={preview} onIndex={setPreview} onClose={() => setPreview(null)} />
+            {error ? (
+                <PageEmpty kind="error" title="Couldn’t load artifacts" message={error} action={<Button onClick={() => void loadFirst()}>Retry</Button>} />
+            ) : empty ? (
+                <PageEmpty kind="empty" icon="folder" title="No artifacts yet" message="Promote a file from a conversation to keep it." />
+            ) : loading && items.length === 0 ? (
+                <Skeleton lines={4} />
+            ) : items.length === 0 ? (
+                <NothingMatched message={<button type="button" className="underline underline-offset-2 hover:text-fg" onClick={clear}>Show every file</button>} />
+            ) : (
+                <div aria-busy={loading} className="flex flex-col">
+                    {view === 'gallery' ? (
+                        <div className="flex flex-col gap-20">
+                            {groups.map((g) => (
+                                <FileGallery key={g.title} title={g.title}>
+                                    {g.items.map((a) => (
+                                        <Card key={keyOf(a)} artifact={a} menu={menu(a)} onOpen={() => open(a)} />
+                                    ))}
+                                </FileGallery>
+                            ))}
+                        </div>
+                    ) : (
+                        <Sections>
+                            {groups.map((g) => (
+                                <Section key={g.title} title={g.title} sticky>
+                                    <EntryList aria-label={g.title}>
+                                        {g.items.map((a) => (
+                                            <EntryRow
+                                                key={keyOf(a)}
+                                                lead={<FileTypeTag file={a.name} />}
+                                                name={a.name}
+                                                mono
+                                                fact={a.available ? <When at={a.updated_at} /> : 'File is missing'}
+                                                tone={a.available ? undefined : 'failed'}
+                                                onSelect={() => open(a)}
+                                                action={menu(a)}
+                                            />
+                                        ))}
+                                    </EntryList>
+                                </Section>
+                            ))}
+                        </Sections>
+                    )}
+                    <footer className="flex flex-col items-center pt-24">
+                        {next && <LoadMore label="Load older" loading={more} onLoad={() => void loadMore()} />}
+                        <p className="type-small text-faint">
+                            {next ? `${count(items.length)} of ${count(stats.total)} files` : stats.total === 1 ? '1 file' : `${count(stats.total)} files`}
+                            {!narrowed && `, ${bytesLabel(stats.bytes)} in all`}
+                        </p>
+                    </footer>
+                </div>
             )}
+
+            {opened && at >= 0 && (
+                <FilePreviewModal
+                    files={shown.map(toPreview)}
+                    total={opened.alone ? undefined : stats.total}
+                    index={at}
+                    onIndex={(i) => setOpened({ ...opened, key: keyOf(shown[i]) })}
+                    onClose={() => setOpened(null)}
+                    defaultDetailsOpen={opened.details}
+                    details={(i) => <ArtifactDetail key={keyOf(shown[i])} artifact={shown[i]} onDelete={manage ? () => setConfirm(shown[i]) : undefined} />}
+                />
+            )}
+            <Changes open={changes} title="Recent changes" onClose={() => setChanges(false)}>
+                <ArtifactActivity agentId={agentId} />
+            </Changes>
             <ConfirmDialog
                 open={confirm !== null}
                 title={`Delete “${confirm?.name ?? ''}”?`}
-                removes={[`${plural(detail?.references.length ?? 0, 'reference')} will show it unavailable`]}
-                message="Messages will still show the attachment as unavailable, and memories will lose the link. The file itself is removed for good."
+                message="The file is removed for good. Messages that carry it will say it is unavailable, and memories lose their link to it."
                 confirmLabel="Delete"
                 busy={deleting}
                 onConfirm={() => void doDelete()}
@@ -367,37 +304,36 @@ export function ArtifactsGallery() {
     )
 }
 
-/** The artifact store's change record: who promoted, replaced or deleted which file. */
-function ActivityPane({ events, loading, more, onMore }: { events: ArtifactEvent[]; loading: boolean; more: boolean; onMore: () => void }) {
+const When = ({ at }: { at: string }) => (
+    <time dateTime={at} title={absoluteTime(at)}>
+        {relativeTime(at)}
+    </time>
+)
+
+/** A gallery card. It reads its picture or first lines only once it comes near the screen. */
+function Card({ artifact, menu, onOpen }: { artifact: ArtifactItem; menu: ReactNode; onOpen: () => void }) {
+    const { ref, preview, loading } = useFileCard({
+        key: keyOf(artifact),
+        name: artifact.name,
+        size: artifact.size,
+        mimeType: artifact.mime_type,
+        path: artifactPath(artifact),
+        failed: !artifact.available,
+    })
     return (
-        <section aria-label="Recent activity" className="flex flex-col gap-12">
-            <PanelHeader title="Recent activity" level={2} />
-            {loading ? (
-                <Skeleton variant="lines" lines={2} />
-            ) : events.length === 0 ? (
-                <p className="type-small text-faint">Nothing has changed yet. Every promotion, replacement and deletion is recorded here, with who made it.</p>
-            ) : (
-                <div className="flex flex-col">
-                    {events.map((event, i) => (
-                        <Enter key={event.id} delay={stagger(i, 0.03)}>
-                            <ActivityItem
-                                actor={event.actor_name}
-                                time={
-                                    <time dateTime={event.created_at} title={absoluteTime(event.created_at)}>
-                                        {relativeTime(event.created_at)}
-                                    </time>
-                                }
-                                text={
-                                    <>
-                                        {event.action} <span className="type-code">{event.artifact_name}</span>
-                                    </>
-                                }
-                            />
-                        </Enter>
-                    ))}
-                    {more && <LoadMore label="Load older" onLoad={onMore} />}
-                </div>
-            )}
-        </section>
+        <div ref={ref} className="flex min-w-0 *:flex-1">
+            <FileCard
+                look="gallery"
+                action="open"
+                name={artifact.name}
+                meta={relativeTime(artifact.updated_at)}
+                preview={preview}
+                loading={loading}
+                failed={!artifact.available}
+                failedLabel="File is missing"
+                menu={menu}
+                onOpen={onOpen}
+            />
+        </div>
     )
 }

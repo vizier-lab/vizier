@@ -1,7 +1,6 @@
-import { Badge, Button, DiffView, Dialog, EmptyState, Eyebrow, FilterTabs, Icon, IconButton, KeyValueList, LoadMore, MarkdownEditor, Notice, PanelHeader, RevisionRow, Skeleton, UnsavedIndicator, type DocLink } from '@vizier/design'
-import { Enter, stagger } from '../../lib/motion'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Button, DiffView, Dialog, EntryList, EntryRow, FilterTabs, KeyValueList, LoadMore, MarkdownEditor, Notice, SettingsFold, Skeleton, UnsavedIndicator, type DocLink } from '@vizier/design'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router'
 import { ApiError } from '../../api/client'
 import {
     bundleGraph,
@@ -24,35 +23,17 @@ import { authorLabel, diffLines, type RevisionDiff } from '../../lib/revisions'
 import { useMobile } from '../../lib/useMobile'
 import { useLinkTargets } from '../../stores/linkTargets'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { DeleteAction, PageEmpty, Section, Sections, useGo } from '../shared/Entries'
 import { Markdown } from '../shared/Markdown'
-import { Panes } from '../shared/Panes'
+import { PageFrame } from '../shared/PageFrame'
 import { useAgents } from '../../stores/agents'
 import { clearDraft, pendingDraft, saveDraft } from '../../stores/drafts'
 import { toast } from '../../stores/toasts'
 import { useAgentAllows } from '../../lib/access'
 
 /**
- * The band over Memory's main area: a way back, what is open, and its actions. The bundle graph
- * and an open document share it, so both read the same.
- */
-export function MemoryStrip({ back, title, meta, mono, actions }: { back?: { label: string; onBack: () => void }; title: ReactNode; meta?: ReactNode; mono?: boolean; actions?: ReactNode }) {
-    return (
-        <div className="flex min-h-56 shrink-0 flex-wrap items-center gap-12 border-b border-border px-24 py-10">
-            <span className="flex min-w-0 flex-1 items-center gap-8">
-                {back && <IconButton className="-ml-8 shrink-0" size="sm" variant="ghost" icon="chevron-left" aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} onClick={back.onBack} />}
-                <span className="flex min-w-0 flex-col">
-                    <span className={`truncate text-fg ${mono ? 'type-mono-sm' : 'type-body-strong'}`}>{title}</span>
-                    {meta && <span className="truncate type-mono-xs text-faint">{meta}</span>}
-                </span>
-            </span>
-            {actions && <span className="flex flex-wrap items-center gap-8">{actions}</span>}
-        </div>
-    )
-}
-
-/**
- * One memory document, in Memory's main area where the graph was. Reading it, with what it links
- * and its history beside it; `?edit=1` turns it into its editor, `?rev=N` shows a past revision.
+ * One memory document: its text, then what it links, its history and its details. `?edit=1` turns
+ * it into its editor, `?rev=N` shows a past revision.
  */
 export function MemoryDocument({ agentId, bundle, path }: DocProps) {
     const [params] = useSearchParams()
@@ -68,6 +49,7 @@ const NO_BROKEN: ReadonlySet<string> = new Set()
 
 function ReadDoc({ agentId, bundle, path }: DocProps) {
     const navigate = useNavigate()
+    const go = useGo()
     const [params, setParams] = useSearchParams()
     const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name)
     const writes = useAgentAllows(agentId, 'write_memory')
@@ -129,7 +111,8 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
         }
     }, [agentId, bundle, path, rev, shown, view, history])
 
-    const choose = (seq: number | null, nextView = view) =>
+    const top = useRef<HTMLDivElement>(null)
+    const choose = (seq: number | null, nextView = view) => {
         setParams(
             (p) => {
                 const n = new URLSearchParams(p)
@@ -141,6 +124,8 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
             },
             { replace: true }
         )
+        top.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    }
 
     const linkedFrom = useMemo<DocLink[]>(() => {
         if (!graph) return []
@@ -177,18 +162,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     }
 
     const from = chatFrom(agentId, params.get('from'))
-    const back = { label: from ? 'the conversation' : bundle, onBack: () => navigate(from ?? bundleHref(agentId, bundle)) }
-    if (missing) {
-        return (
-            <div className="flex min-h-0 flex-1 flex-col">
-                <MemoryStrip back={back} title={path} meta={`${bundle} / ${path}.md`} />
-                <div className="grid flex-1 place-items-center p-24">
-                    <EmptyState kind="error" title="This document isn’t there" message={`It may have been moved or deleted. ${from ? 'The conversation' : 'Its bundle'} is one step back.`} />
-                </div>
-            </div>
-        )
-    }
-
+    const back = { href: from ?? bundleHref(agentId, bundle), label: from ? 'the conversation' : bundle }
     const at = history.find((r) => r.seq === shown)
     const text = rev !== null ? (old?.seq === rev ? old.content : null) : (doc?.content ?? null)
 
@@ -220,155 +194,132 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     }, [agentId, linkTargetsLoaded, docLinks, refreshLinkTargets, resolveLinks])
     const edit = () => navigate(`${docHref(agentId, bundle, path)}?edit=1${from ? `&from=${encodeURIComponent(from)}` : ''}`)
 
-    const links = (label: string, items: DocLink[]) =>
-        items.length > 0 && (
-            <section className="flex flex-col gap-6">
-                <Eyebrow as="h3" count={items.length}>
-                    {label}
-                </Eyebrow>
-                <ul className="flex flex-col gap-2">
-                    {items.map((l) => (
-                        <li key={l.href}>
-                            <Link to={l.href} className="flex items-center gap-6 rounded-xs py-2 type-mono-sm text-fg hover:underline">
-                                <Icon name="arrow-right" size={12} tone="muted" />
-                                <span className="truncate">{l.label}</span>
-                                {l.note && <span className="shrink-0 text-faint">({l.note})</span>}
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-            </section>
+    if (missing) {
+        return (
+            <PageFrame title={path} back={back} width="column">
+                <PageEmpty kind="error" title="This document isn’t there" message={`It may have been moved or deleted. ${from ? 'The conversation' : 'Its bundle'} is one step back.`} />
+            </PageFrame>
         )
+    }
 
+    const linksTo = (doc?.relations ?? []).map((r) => relationLink(agentId, bundle, r))
+    const link = (l: DocLink, fact: string) => <EntryRow key={`${fact} ${l.href}`} name={l.label} detail={l.note} fact={fact} {...go(l.href)} />
     return (
-        <div className="flex min-h-0 flex-1 flex-col">
-            <MemoryStrip
-                back={back}
-                title={doc?.title ?? path}
-                meta={`${bundle} / ${path}.md${current ? ` · rev ${current.seq}` : ''}`}
-                actions={
-                    writes && (
-                        <>
-                            <Button size="sm" variant="ghost" icon="trash" disabled={!doc} onClick={() => setDeleting(true)}>
-                                Delete
-                            </Button>
-                            <Button size="sm" variant="primary" icon="pencil" disabled={!doc} onClick={edit}>
-                                Edit
-                            </Button>
-                        </>
-                    )
-                }
-            />
-            <Panes
-                paneLabel="About this document"
-                stackAt={1536}
-                pane={
-                    <>
-                        {doc ? (
-                            <>
-                                {doc.tags.length > 0 && (
-                                    <div className="flex flex-wrap gap-6">
-                                        {doc.tags.map((t) => (
-                                            <Badge key={t}>{t}</Badge>
-                                        ))}
-                                    </div>
-                                )}
+        <PageFrame
+            width="column"
+            back={back}
+            title={doc?.title ?? path}
+            actions={
+                writes && (
+                    <Button icon="pencil" disabled={!doc} onClick={edit}>
+                        Edit
+                    </Button>
+                )
+            }
+        >
+            <div ref={top} />
+            {writes && draft && (
+                <Notice
+                    className="mb-24"
+                    tone="info"
+                    title={`Unsaved edit from ${absoluteTime(draft.at)}`}
+                    actions={
+                        <Button size="sm" variant="secondary" onClick={edit}>
+                            Continue editing
+                        </Button>
+                    }
+                >
+                    {draft.stale ? 'The document has changed since you started it.' : 'It is kept in this browser until you save or discard it.'}
+                </Notice>
+            )}
+            {(rev !== null || view === 'changes') && (
+                <div className="mb-24 flex flex-wrap items-center gap-12 border-b border-border pb-16">
+                    <span className="flex min-w-0 flex-1 basis-200 flex-col gap-2">
+                        <span className="type-ui-strong text-fg">{rev !== null ? `Revision ${rev}` : 'Current version'}</span>
+                        {at && (
+                            <span className="type-small text-faint">
+                                {authorLabel(at.actor, at.trigger, agentName)}, {absoluteTime(at.created_at)}
+                            </span>
+                        )}
+                    </span>
+                    <FilterTabs
+                        aria-label="Show"
+                        value={view}
+                        onChange={(v) => choose(shown, v)}
+                        options={[
+                            { value: 'text', label: 'Text' },
+                            { value: 'changes', label: 'Changes' },
+                        ]}
+                    />
+                    <Button variant="ghost" onClick={() => choose(null, 'text')}>
+                        Close
+                    </Button>
+                    {rev !== null && writes && !at?.deleted && (
+                        <Button variant="primary" onClick={() => setRestoring(rev)}>
+                            Restore
+                        </Button>
+                    )}
+                </div>
+            )}
+            {view === 'changes' ? (
+                diff ? (
+                    <DiffView variant="code" title={`rev ${diff.from_seq} → ${diff.to_seq}`} lines={diffLines(diff)} />
+                ) : (
+                    <Skeleton lines={8} />
+                )
+            ) : text === null ? (
+                <Skeleton lines={12} />
+            ) : (
+                <article className="max-w-[72ch]">
+                    <EntityBroken.Provider value={brokenLinks}>
+                        <Markdown size="document">{rewriteEntityLinks(agentId, linkWikiLinks(agentId, bundle, text))}</Markdown>
+                    </EntityBroken.Provider>
+                </article>
+            )}
+            {doc && (
+                <div className="mt-32">
+                    <Sections>
+                        {linksTo.length + linkedFrom.length > 0 && (
+                            <Section title="Links">
+                                <EntryList aria-label="Links">
+                                    {linksTo.map((l) => link(l, 'Links to'))}
+                                    {linkedFrom.map((l) => link(l, 'Links here'))}
+                                </EntryList>
+                            </Section>
+                        )}
+                        {history.length > 0 && (
+                            <Section title="History" description={writes ? 'Pick one to compare or restore.' : 'Pick one to compare.'}>
+                                <EntryList aria-label="History">
+                                    {history.map((r, i) => (
+                                        <EntryRow
+                                            key={r.seq}
+                                            name={authorLabel(r.actor, r.trigger, agentName)}
+                                            detail={`Revision ${r.seq}${r.deleted ? ', deleted' : i === 0 ? ', current' : ''}`}
+                                            fact={relativeTime(r.created_at)}
+                                            selected={(rev !== null || view === 'changes') && shown === r.seq}
+                                            onSelect={() => choose(r.seq, 'changes')}
+                                        />
+                                    ))}
+                                </EntryList>
+                                {history.length < total && <LoadMore label="Show older" remaining={total - history.length} onLoad={() => void loadHistory(history.length)} className="justify-start! pb-0!" />}
+                            </Section>
+                        )}
+                        <Section title="Details">
+                            <SettingsFold label={doc.tags.length > 0 ? 'Tags, dates and path' : 'Dates and path'} className="-my-8">
                                 <KeyValueList
                                     items={[
-                                        { label: 'Updated', value: relativeTime(doc.updated_at) },
+                                        ...(doc.tags.length > 0 ? [{ label: 'Tags', value: doc.tags.join(', ') }] : []),
                                         { label: 'Created', value: absoluteTime(doc.created_at, true) },
+                                        { label: 'Updated', value: absoluteTime(doc.updated_at, true) },
+                                        { label: 'Path', value: <span className="type-mono-sm">{`${bundle}/${path}.md`}</span> },
                                     ]}
                                 />
-                                {links(
-                                    'Links to',
-                                    doc.relations.map((r) => relationLink(agentId, bundle, r))
-                                )}
-                                {links('Linked from', linkedFrom)}
-                            </>
-                        ) : (
-                            <Skeleton lines={4} />
-                        )}
-                        <section className="flex flex-col gap-8">
-                            <PanelHeader title="History" meta={total ? `${total} revision${total === 1 ? '' : 's'}` : undefined} level={3} />
-                            <div className="flex flex-col gap-2">
-                                {history.map((r, i) => (
-                                    <Enter key={r.seq} delay={stagger(i, 0.03)}>
-                                        <RevisionRow
-                                            revision={r.seq}
-                                            author={`${authorLabel(r.actor, r.trigger, agentName)}${r.deleted ? ' · deleted' : ''}`}
-                                            time={relativeTime(r.created_at)}
-                                            selected={shown === r.seq}
-                                            onSelect={() => choose(r.seq)}
-                                            trailing={i === 0 ? <span className="type-mono-xs text-faint">current</span> : undefined}
-                                        />
-                                    </Enter>
-                                ))}
-                                {history.length < total && <LoadMore label="Load older" remaining={total - history.length} onLoad={() => void loadHistory(history.length)} />}
-                            </div>
-                        </section>
-                    </>
-                }
-            >
-                {writes && draft && (
-                    <Notice
-                        tone="info"
-                        title={`Unsaved edit from ${absoluteTime(draft.at)}`}
-                        actions={
-                            <Button size="sm" variant="secondary" onClick={edit}>
-                                Continue editing
-                            </Button>
-                        }
-                    >
-                        {draft.stale ? 'The document has changed since you started it.' : 'It is kept in this browser until you save or discard it.'}
-                    </Notice>
-                )}
-                {(rev !== null || view === 'changes') && (
-                    <div className="flex flex-wrap items-center gap-12">
-                        <span className="flex min-w-0 flex-1 flex-col gap-2">
-                            <span className="type-body-strong text-fg">{rev !== null ? `Revision ${rev}` : 'Current version'}</span>
-                            {at && <span className="type-mono-xs text-faint">{authorLabel(at.actor, at.trigger, agentName)} · {absoluteTime(at.created_at)}</span>}
-                        </span>
-                        {rev !== null && (
-                            <>
-                                <Button variant="ghost" onClick={() => choose(null, 'text')}>
-                                    Back to current
-                                </Button>
-                                {writes && (
-                                    <Button variant="primary" onClick={() => setRestoring(rev)}>
-                                        Restore rev {rev}
-                                    </Button>
-                                )}
-                            </>
-                        )}
-                    </div>
-                )}
-                {shown !== null && (
-                    <div className="flex">
-                        <FilterTabs
-                            aria-label="Show"
-                            value={view}
-                            onChange={(v) => choose(shown, v)}
-                            options={[
-                                { value: 'text', label: 'Text' },
-                                { value: 'changes', label: 'Changes' },
-                            ]}
-                        />
-                    </div>
-                )}
-                {view === 'changes' ? (
-                    diff ? <DiffView variant="code" title={`rev ${diff.from_seq} → ${diff.to_seq}`} lines={diffLines(diff)} /> : <Skeleton lines={8} />
-                ) : text === null ? (
-                    <Skeleton lines={12} />
-                ) : (
-                    <article className="max-w-[72ch]">
-                        <EntityBroken.Provider value={brokenLinks}>
-                            <Markdown size="document">
-                                {rewriteEntityLinks(agentId, linkWikiLinks(agentId, bundle, text))}
-                            </Markdown>
-                        </EntityBroken.Provider>
-                    </article>
-                )}
-            </Panes>
+                            </SettingsFold>
+                        </Section>
+                    </Sections>
+                </div>
+            )}
+            {writes && doc && <DeleteAction onClick={() => setDeleting(true)}>Delete this memory</DeleteAction>}
 
             <ConfirmDialog
                 open={restoring !== null}
@@ -386,7 +337,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                 onConfirm={() => void remove()}
                 onCancel={() => setDeleting(false)}
             />
-        </div>
+        </PageFrame>
     )
 }
 
@@ -445,23 +396,22 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
     }
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col">
-            <MemoryStrip
-                back={{ label: doc?.title ?? path, onBack: () => navigate(back) }}
-                title={`Edit ${doc?.title ?? path}`}
-                meta={`${bundle} / ${path}.md · link other documents with [[bundle/document]]`}
-                actions={
-                    <>
-                        {dirty && <UnsavedIndicator>Unsaved · draft kept in this browser</UnsavedIndicator>}
-                        <Button size="sm" variant="ghost" onClick={() => (clearDraft(key), navigate(back))}>
-                            {dirty ? 'Discard' : 'Cancel'}
-                        </Button>
-                        <Button size="sm" variant="primary" loading={saving} disabled={!dirty} shortcut="Ctrl S" onClick={() => void save()}>
-                            Save
-                        </Button>
-                    </>
-                }
-            />
+        <PageFrame
+            fill
+            back={{ href: back, label: doc?.title ?? path }}
+            title={`Edit ${doc?.title ?? path}`}
+            actions={
+                <>
+                    {dirty && <UnsavedIndicator>Unsaved · draft kept in this browser</UnsavedIndicator>}
+                    <Button variant="ghost" onClick={() => (clearDraft(key), navigate(back))}>
+                        {dirty ? 'Discard' : 'Cancel'}
+                    </Button>
+                    <Button variant="primary" loading={saving} disabled={!dirty} shortcut="Ctrl S" onClick={() => void save()}>
+                        Save
+                    </Button>
+                </>
+            }
+        >
             <div className="flex min-h-0 flex-1 flex-col gap-16 px-16 py-16 sm:px-24">
                 {stale && (
                     <Notice
@@ -481,6 +431,7 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
                 ) : (
                     <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={text} onChange={edit} onSaveShortcut={() => void save()} className="min-h-[420px] flex-1" />
                 )}
+                <p className="type-small text-faint">Link another document with [[bundle/document]].</p>
             </div>
 
             <Dialog
@@ -504,6 +455,6 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
                     setConflict(null)
                 }}
             />
-        </div>
+        </PageFrame>
     )
 }

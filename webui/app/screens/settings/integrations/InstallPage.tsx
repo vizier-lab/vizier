@@ -1,4 +1,4 @@
-import { Button, Dialog, EmptyState, UsagePopover } from '@vizier/design'
+import { Button, Dialog, EmptyState, Switch, UsagePopover } from '@vizier/design'
 import { useState, type ReactNode } from 'react'
 import type { UsingAgent } from '../../../api/endpoints/installIntegrations'
 import { usageText, usageTitle, type Question } from '../../../lib/installIntegrations'
@@ -51,6 +51,18 @@ export function Usage({ agents, on, what, page }: UsageProps) {
                 href: a.can_open ? `/${encodeURIComponent(a.agent_id)}/integrations/${page}` : undefined,
             }))}
         />
+    )
+}
+
+type UsageSwitchProps = UsageProps & { label: string; busy: boolean; onChange: (on: boolean) => void }
+
+/** The end of a row: how many agents use it, and whether they may. */
+export function UsageSwitch({ label, busy, onChange, ...usage }: UsageSwitchProps) {
+    return (
+        <span className="flex items-center gap-14 type-ui">
+            <Usage {...usage} />
+            <Switch checked={usage.on} disabled={busy} aria-busy={busy || undefined} aria-label={label} onCheckedChange={onChange} />
+        </span>
     )
 }
 

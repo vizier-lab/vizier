@@ -33,12 +33,12 @@ const VIA: Record<string, string> = {
     baseline: 'first version',
 }
 
-/** "ganesha · WebUI", "dream cycle", "restored from rev 3". */
+/** "ganesha · WebUI", "Dream cycle", "Restored from rev 3". */
 export function authorLabel(actor: RevisionActor, trigger: RevisionTrigger, agentName?: string): string {
-    if (trigger.type === 'dream') return 'dream cycle'
-    if (trigger.type === 'rollback') return `restored from rev ${trigger.restored_from}`
-    if (trigger.type === 'baseline') return 'first version'
-    const who = actor.type === 'user' ? actor.username : actor.type === 'agent' ? (agentName ?? 'the agent') : 'system'
+    if (trigger.type === 'dream') return 'Dream cycle'
+    if (trigger.type === 'rollback') return `Restored from rev ${trigger.restored_from}`
+    if (trigger.type === 'baseline') return 'First version'
+    const who = actor.type === 'user' ? actor.username : actor.type === 'agent' ? (agentName ?? 'The agent') : 'System'
     return `${who} · ${VIA[trigger.type] ?? trigger.type}`
 }
 

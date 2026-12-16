@@ -25,8 +25,8 @@ export type DialogPanelProps = {
   cancelLabel?: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
-  /** Large: a wider panel for forms and previews. */
-  size?: "md" | "lg";
+  /** form: room for one column of fields. Large: a wider panel for long forms and previews. */
+  size?: "md" | "form" | "lg";
   /** Content dialogs put their body here. */
   children?: ReactNode;
   titleId?: string;
@@ -57,7 +57,7 @@ export function DialogPanel({
     <div
       className={cx(
         "flex flex-col gap-16 rounded-xl border border-border-strong surface-float px-24 py-20 shadow-dialog",
-        size === "md" ? "w-440" : "w-760",
+        { md: "w-440", form: "w-520", lg: "w-760" }[size],
         "max-w-full",
         className,
       )}
@@ -141,8 +141,11 @@ export function Dialog({ open, onCancel, ...panel }: DialogProps) {
 /**
  * The modal shell alone: a native `<dialog>` with the ground scrim, holding whatever you give it
  * (a file preview). Esc, an outside click and the scrim's cancel call `onClose`.
+ *
+ * `fill` gives the content nearly the whole window, with a margin to press outside on, and all of
+ * it on a phone; otherwise the panel is the size of its content.
  */
-export function Modal({ open, onClose, label, children }: { open: boolean; onClose: () => void; label: string; children: ReactNode }) {
+export function Modal({ open, onClose, label, fill, children }: { open: boolean; onClose: () => void; label: string; fill?: boolean; children: ReactNode }) {
   const { ref, onExitComplete } = useNativeDialog(open);
   const backdrop = useBackdropDismiss(onClose);
   return (
@@ -161,10 +164,14 @@ export function Modal({ open, onClose, label, children }: { open: boolean; onClo
           <motion.div
             key="panel"
             {...dialogMotion}
-            className="absolute inset-0 flex overflow-y-auto p-20"
+            className={cx("absolute inset-0 flex", fill ? "sm:p-24" : "overflow-y-auto p-20")}
             {...backdrop}
           >
-            <div className="m-auto max-h-[92vh] max-w-[94vw] overflow-visible">{children}</div>
+            {fill ? (
+              <div className="size-full overflow-hidden border-border-strong bg-panel pt-safe pb-safe shadow-dialog sm:rounded-xl sm:border sm:pt-0 sm:pb-0">{children}</div>
+            ) : (
+              <div className="m-auto max-h-[92vh] max-w-[94vw] overflow-visible">{children}</div>
+            )}
           </motion.div>
         )}
       </Presence>

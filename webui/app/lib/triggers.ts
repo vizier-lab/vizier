@@ -5,40 +5,13 @@ import { relativeTime } from './format'
 /** Whether a monitor's checks have stopped after failing too often. */
 export const stopped = (t: Pick<Trigger, 'monitor'>) => !!t.monitor?.failed_at
 
-/** Taking events now: switched on, approved and, for a monitor, still checking. */
-export const isActive = (t: Trigger) => t.is_active && !t.awaiting_approval && !stopped(t)
-
-export const TRIGGER_FILTERS = ['all', 'active', 'needs_you'] as const
-export type TriggerFilter = (typeof TRIGGER_FILTERS)[number]
-
-export const FILTER_LABELS: Record<TriggerFilter, string> = { all: 'All', active: 'Active', needs_you: 'Needs you' }
-
-export function matches(t: Trigger, filter: string, q: string): boolean {
-    if (filter === 'active' && !isActive(t)) return false
-    if (filter === 'needs_you' && !t.needs_person) return false
-    const needle = q.trim().toLowerCase()
-    return !needle || [t.title, t.slug, t.instruction].some((s) => s.toLowerCase().includes(needle))
-}
-
-export function counts(triggers: Trigger[]): Record<TriggerFilter, number> {
-    return {
-        all: triggers.length,
-        active: triggers.filter(isActive).length,
-        needs_you: triggers.filter((t) => t.needs_person).length,
-    }
-}
-
-export const SORTS = [
-    { value: 'last_fired', label: 'Last fired' },
-    { value: 'name', label: 'Name' },
-]
-
-export function sorted(triggers: Trigger[], sort: string): Trigger[] {
+/** The ones that fired last come first; what never fired goes by name. */
+export function byLastFired(triggers: Trigger[]): Trigger[] {
     const at = (t: Trigger) => (t.last_fired_at ? Date.parse(t.last_fired_at) : 0)
-    return [...triggers].sort((a, b) => (sort === 'name' ? a.title.localeCompare(b.title) : at(b) - at(a) || a.title.localeCompare(b.title)))
+    return [...triggers].sort((a, b) => at(b) - at(a) || a.title.localeCompare(b.title))
 }
 
-export const RUN_STATES: Record<TriggerRun['state'], Extract<StatusState, 'answered' | 'running' | 'no-response' | 'interrupted'>> = {
+const RUN_STATES: Record<TriggerRun['state'], Extract<StatusState, 'answered' | 'running' | 'no-response' | 'interrupted'>> = {
     running: 'running',
     answered: 'answered',
     no_response: 'no-response',
@@ -99,10 +72,10 @@ export function payloadLine(payload: unknown): string {
     return text.length > 160 ? `${text.slice(0, 160)}…` : text
 }
 
+/** "every 10 minutes", "every hour". */
 export function intervalText(seconds: number): string {
-    if (seconds % 3600 === 0) return `every ${seconds / 3600} h`
-    if (seconds % 60 === 0 && seconds >= 120) return `every ${seconds / 60} min`
-    return `every ${seconds} s`
+    const [n, unit] = seconds % 3600 === 0 ? [seconds / 3600, 'hour'] : seconds % 60 === 0 ? [seconds / 60, 'minute'] : [seconds, 'second']
+    return n === 1 ? `every ${unit}` : `every ${n} ${unit}s`
 }
 
 // --- the settings form -------------------------------------------------------------------------

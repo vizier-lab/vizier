@@ -1,101 +1,81 @@
-import { Button, Dialog, KeyValueList } from '@vizier/design'
-import type { ArtifactDetail as Detail } from '../../api/endpoints/artifacts'
-import { artifactContentUrl } from '../../api/endpoints/artifacts'
-import { actionLabel, bytesLabel, kindLabel, referenceLabel } from '../../lib/artifacts'
-import { relativeTime } from '../../lib/format'
+import { KeyValueList, Skeleton, TextLink } from '@vizier/design'
+import { useEffect, useState, type ReactNode } from 'react'
+import { CHANNEL } from '../../api/endpoints/chat'
+import { getArtifact, type ArtifactDetail as Detail, type ArtifactItem } from '../../api/endpoints/artifacts'
+import { actionLabel, bytesLabel, kindName, referenceLabel } from '../../lib/artifacts'
+import { absoluteTime, relativeTime } from '../../lib/format'
 
-/** One artifact: metadata, origin, provenance and where it is used. */
-export function ArtifactDetail({
-    detail,
-    open,
-    canManage,
-    onClose,
-    onDelete,
-    onPreview,
-}: {
-    detail: Detail | null
-    open: boolean
-    canManage: boolean
-    onClose: () => void
-    onDelete: () => void
-    onPreview: () => void
-}) {
-    if (!detail) return null
-    const { artifact, origin, references, events } = detail
-    const url = artifactContentUrl(artifact.agent_id, artifact.id)
+/** The preview's panel for an artifact: where it is from, where it is used and who changed it. */
+export function ArtifactDetail({ artifact, onDelete }: { artifact: ArtifactItem; onDelete?: () => void }) {
+    const [detail, setDetail] = useState<Detail>()
+    const [error, setError] = useState<string>()
+
+    useEffect(() => {
+        let alive = true
+        getArtifact(artifact.agent_id, artifact.id).then(
+            (d) => alive && setDetail(d),
+            (e) => alive && setError(e instanceof Error && e.message ? e.message : 'The rest couldn’t be loaded.')
+        )
+        return () => {
+            alive = false
+        }
+    }, [artifact.agent_id, artifact.id])
+
+    const origin = detail?.origin
     return (
-        <Dialog
-            open={open}
-            title={artifact.name}
-            confirmLabel=""
-            onConfirm={() => {}}
-            onCancel={onClose}
-            size="lg"
-        >
-            <div className="flex flex-col gap-16">
-                {!detail.available && (
-                    <p role="status" className="type-ui-para text-failed-text">
-                        {artifact.name} — artifact unavailable
-                    </p>
-                )}
-                <KeyValueList
-                    items={[
-                        { label: 'Kind', value: `${kindLabel(artifact.kind)} · ${artifact.mime_type}` },
-                        { label: 'Size', value: bytesLabel(artifact.size) },
-                        { label: 'Version', value: artifact.version },
-                        { label: 'Created', value: relativeTime(artifact.created_at) },
-                        { label: 'Changed', value: relativeTime(artifact.updated_at) },
-                        { label: 'Origin', value: `${origin.channel ?? 'unknown'}${origin.source_filename ? ` · ${origin.source_filename}` : ''}` },
-                    ]}
-                />
-
-                <section aria-labelledby="artifact-provenance">
-                    <h3 id="artifact-provenance" className="type-ui-strong text-fg">Provenance</h3>
-                    <ul className="mt-6 flex flex-col gap-4">
-                        {events.map((event) => (
-                            <li key={event.id} className="type-small text-muted">
-                                <span className="text-fg">{actionLabel(event)}</span> by {event.actor_name} ·{' '}
-                                {relativeTime(event.created_at)}
-                                {event.source_filename ? ` · ${event.source_filename}` : ''}
-                            </li>
+        <div className="flex flex-col gap-24">
+            <KeyValueList
+                items={[
+                    ...(origin?.channel
+                        ? [{
+                              label: 'From',
+                              // Only the app's own conversations have a page here.
+                              value: origin.channel === CHANNEL && origin.topic ? <a className="underline underline-offset-2 hover:text-fg" href={`/${artifact.agent_id}/chat/${origin.topic}`}>A conversation</a> : origin.channel,
+                          }]
+                        : []),
+                    { label: 'Type', value: kindName(artifact.kind) },
+                    { label: 'Size', value: bytesLabel(artifact.size) },
+                    { label: 'Changed', value: <time dateTime={artifact.updated_at} title={absoluteTime(artifact.updated_at)}>{relativeTime(artifact.updated_at)}</time> },
+                    { label: 'Version', value: artifact.version },
+                ]}
+            />
+            {error ? (
+                <p role="alert" className="type-small text-failed-text">{error}</p>
+            ) : !detail ? (
+                <Skeleton variant="lines" lines={3} />
+            ) : (
+                <>
+                    <Part title="Used in">
+                        {detail.references.length === 0 ? (
+                            <p className="type-small text-faint">Nothing uses it yet.</p>
+                        ) : (
+                            detail.references.map((r) => (
+                                <p key={`${r.kind}-${r.label}-${r.created_at}`} className="type-small text-muted [overflow-wrap:anywhere]">
+                                    {r.href ? <a className="underline underline-offset-2 hover:text-fg" href={r.href}>{referenceLabel(r)}</a> : referenceLabel(r)}
+                                </p>
+                            ))
+                        )}
+                    </Part>
+                    <Part title="History">
+                        {detail.events.length === 0 && <p className="type-small text-faint">No changes recorded.</p>}
+                        {detail.events.map((e) => (
+                            <p key={e.id} className="type-small text-muted">
+                                {actionLabel(e)} by {e.actor_name}, <time dateTime={e.created_at} title={absoluteTime(e.created_at)}>{relativeTime(e.created_at)}</time>
+                            </p>
                         ))}
-                        {events.length === 0 && <li className="type-small text-muted">No changes recorded.</li>}
-                    </ul>
-                </section>
+                    </Part>
+                </>
+            )}
+            {onDelete && <TextLink tone="danger" className="self-start" onClick={onDelete}>Delete this file</TextLink>}
+        </div>
+    )
+}
 
-                <section aria-labelledby="artifact-references">
-                    <h3 id="artifact-references" className="type-ui-strong text-fg">Used by</h3>
-                    {references.length === 0 ? (
-                        <p className="mt-6 type-small text-muted">Not attached anywhere yet.</p>
-                    ) : (
-                        <ul className="mt-6 flex flex-col gap-4">
-                            {references.map((reference) => (
-                                <li key={`${reference.kind}-${reference.label}-${reference.created_at}`}>
-                                    {reference.href ? (
-                                        <a className="type-small text-link underline" href={reference.href}>
-                                            {referenceLabel(reference)}
-                                        </a>
-                                    ) : (
-                                        <span className="type-small text-muted">{referenceLabel(reference)}</span>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </section>
-
-                <div className="flex flex-wrap justify-end gap-10 pt-4">
-                    <Button onClick={onPreview}>Preview</Button>
-                    <a className="type-ui-para self-center text-link underline" href={url} target="_blank" rel="noreferrer" download={artifact.name}>
-                        Download
-                    </a>
-                    {canManage && (
-                        <Button variant="destructive" onClick={onDelete}>
-                            Delete
-                        </Button>
-                    )}
-                </div>
-            </div>
-        </Dialog>
+function Part({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <section aria-label={title} className="flex flex-col gap-6">
+            <h3 className="type-ui-strong text-fg">{title}</h3>
+            {children}
+        </section>
     )
 }

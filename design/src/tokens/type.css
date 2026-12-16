@@ -1,5 +1,5 @@
 /*
- * Type styles (24) and elevation. Transcribed by hand from the starting
+ * Type styles (25) and elevation. Transcribed by hand from the starting
  * design's Type/* and Elevation/* styles; change them here and nowhere else.
  *
  * Each style is a `type-<role>` utility. "auto" line height is `normal`.
@@ -19,6 +19,15 @@
 @utility type-title {
   font-family: var(--font-sans);
   font-size: 20px;
+  font-weight: 600;
+  line-height: normal;
+  letter-spacing: 0;
+}
+
+/* A page's title in the page bar */
+@utility type-bar {
+  font-family: var(--font-sans);
+  font-size: 17px;
   font-weight: 600;
   line-height: normal;
   letter-spacing: 0;
@@ -227,11 +236,21 @@
   --vz-shadow-popover: 0 12px 32px -8px rgb(0 0 0 / 0.5);
   /* Elevation/dialog: dialogs and confirmations */
   --vz-shadow-dialog: 0 20px 48px -12px rgb(0 0 0 / 0.55);
-  /* Elevation/lift: the composer in front of its back panel. Lit from above like every other
-     shadow; the panel's own tuck, not an upward cast, puts the composer in front of it. */
-  --vz-shadow-lift: 0 8px 24px -6px rgb(0 0 0 / 0.45);
+  /* Elevation/lift: a page's buttons and the composer over the page. Nothing else marks their edge,
+     so a light page gets a close shadow as well as the soft one, and a dark page a deeper one. */
+  --vz-shadow-lift: 0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16);
   /* Elevation/tuck: a back panel's foot, shaded where it goes behind the composer */
   --vz-shadow-tuck: inset 0 -16px 16px -16px rgb(0 0 0 / 0.3);
   /* Elevation/chip: a small pill that sits on the page above the composer */
   --vz-shadow-chip: 0 2px 6px -1px rgb(0 0 0 / 0.3);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
+  }
+}
+
+:root[data-theme="dark"] {
+  --vz-shadow-lift: 0 10px 28px -4px rgb(0 0 0 / 0.7);
 }

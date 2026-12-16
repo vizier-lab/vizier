@@ -1,46 +1,40 @@
 import { expect, it } from 'vitest'
-import { changeHref, changeText, cycleSummary, nightHint, nightLabel } from './dreams'
+import { changeHref, changeKind, cycleText, cycleTitle, nightHint } from './dreams'
 
 const night = (over = {}) => ({ date: '2026-10-20', cycle_id: 'c', memories: 3, core: true, core_changes: 1, state: 'complete' as const, ...over })
 
-it('says what a night holds, counting identity changes on their own', () => {
-    expect(nightHint(night())).toBe('Oct 20 · 3 memories · 1 identity')
-    expect(nightHint(night({ core_changes: 2 }))).toBe('Oct 20 · 3 memories · 2 identity')
-    expect(nightHint(night({ memories: 1, core: false, core_changes: 0 }))).toBe('Oct 20 · 1 memory')
-    expect(nightHint(night({ cycle_id: null }))).toBe('Oct 20 · no dream')
-    expect(nightHint(night({ state: 'running' }))).toContain('running')
+it('says what a night did', () => {
+    expect(nightHint(night())).toBe('Oct 20, 3 memories, Core changed')
+    expect(nightHint(night({ memories: 1, core: false }))).toBe('Oct 20, 1 memory')
+    expect(nightHint(night({ cycle_id: null }))).toBe('Oct 20, no dream')
+    expect(nightHint(night({ state: 'running' }))).toBe('Oct 20, dreaming now')
+    expect(nightHint(night({ state: 'failed', memories: 0, core: false }))).toBe('Oct 20, failed')
 })
 
-it('says a night changed identity even when the count is unknown', () => {
-    // A night recorded before the count existed still reports that identity moved.
-    expect(nightHint(night({ core_changes: 0 }))).toBe('Oct 20 · 3 memories · identity')
+it('names a night by how long ago it was', () => {
+    const now = new Date(2026, 9, 20, 14)
+    const title = (day: number, hour: number) => cycleTitle(new Date(2026, 9, day, hour).toISOString(), now)
+    expect(title(20, 3)).toBe('Last night')
+    expect(title(20, 13)).toBe('Today')
+    expect(title(19, 3)).toBe('Yesterday')
+    expect(title(17, 3)).toBe('Saturday')
+    expect(title(12, 3)).toBe('Oct 12')
 })
 
-it('labels the first, every fifth and the last night', () => {
-    expect(nightLabel(night(), 0, 30)).toBe('Oct 20')
-    expect(nightLabel(night(), 3, 30)).toBeUndefined()
-    expect(nightLabel(night(), 29, 30)).toBe('today')
+it('says when it ran and how much it read', () => {
+    const started_at = new Date(2026, 9, 20, 3).toISOString()
+    expect(cycleText({ started_at, sessions_read: 9 })).toBe('03:00, read 9 conversations')
+    expect(cycleText({ started_at, sessions_read: 1 })).toBe('03:00, read 1 conversation')
 })
 
 it('links every change to its document in Memory', () => {
     expect(changeHref('plug', { kind: 'wrote', bundle: 'infra', path: 'a b.md', seq: 1, at: '' })).toBe('/plug/memory/infra/a%20b')
-    // An identity change opens the document it touched, never a page of its own.
-    expect(changeHref('plug', { kind: 'core', bundle: 'core', path: 'soul', seq: 4, at: '' })).toBe('/plug/memory/core/soul')
-    // A change that carries no address still lands on the identity document.
-    expect(changeHref('plug', { kind: 'core', bundle: null, path: null, seq: 4, at: '' })).toBe('/plug/memory/core/soul')
-    // Any document in the reserved bundle is an identity change, so it links there too.
+    // A change to Core opens the document it touched, never a page of its own.
     expect(changeHref('plug', { kind: 'core', bundle: 'core', path: 'values', seq: 5, at: '' })).toBe('/plug/memory/core/values')
+    // A change that carries no address still lands on the soul.
+    expect(changeHref('plug', { kind: 'core', bundle: null, path: null, seq: 4, at: '' })).toBe('/plug/memory/core/soul')
 })
 
-it('names the address of an identity change', () => {
-    expect(changeText({ kind: 'core', bundle: 'core', path: 'soul', seq: 4, at: '' })).toBe('core/soul · rev 4')
-    expect(changeText({ kind: 'wrote', bundle: 'infra', path: 'net', seq: 1, at: '' })).toBe('infra/net')
-})
-
-it('summarises a cycle, with identity changes excluded from the memories', () => {
-    // The backend already excludes them from written/revised/removed; the summary must
-    // not add them back in.
-    expect(cycleSummary({ written: 2, revised: 1, removed: 0, core: true, core_changes: 1 } as never)).toBe('2 written · 1 revised · 1 identity')
-    expect(cycleSummary({ written: 2, revised: 1, removed: 0, core: true, core_changes: 2 } as never)).toBe('2 written · 1 revised · 2 identity')
-    expect(cycleSummary({ written: 0, revised: 0, removed: 0, core: false, core_changes: 0 } as never)).toBe('no changes')
+it('calls a change what a person would', () => {
+    expect((['wrote', 'revised', 'removed', 'core'] as const).map((kind) => changeKind({ kind, bundle: 'a', path: 'b', seq: 1, at: '' }))).toEqual(['New', 'Revised', 'Removed', 'Core'])
 })

@@ -8,6 +8,9 @@ import { ConversationHeader } from '../screens/chat/ConversationHeader'
 import { MessageList } from '../screens/chat/MessageList'
 import { useAgents } from '../stores/agents'
 import { assetSrc } from '../lib/fileUrls'
+import { useHeight } from '../lib/useHeight'
+import { ConnectionBanner } from '../screens/shared/ConnectionBanner'
+import { TopOverlay } from '../screens/shared/TopOverlay'
 
 const PAGE = 50
 
@@ -109,22 +112,28 @@ export default function ChatRead() {
         }
     }, [agentId, channel, topic, state.entries, loadingOlder])
 
+    const [topBox, topHeight] = useHeight(140)
+
     return (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <ConversationHeader agentId={agentId} title={title} meta={meta} current={{ channel }} />
-            <div className="px-24 pt-12">
-                <Notice tone="info">
-                    {consultation
-                        ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
-                        : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}
-                </Notice>
-            </div>
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+            <TopOverlay ref={topBox}>
+                <ConversationHeader agentId={agentId} title={title} meta={meta} current={{ channel }} />
+                <ConnectionBanner />
+                <div className="px-24 pt-12">
+                    <Notice tone="info">
+                        {consultation
+                            ? `Another agent consulted ${agentName} here. You can read it; only that agent writes in it.`
+                            : `This conversation happens on ${platform}. You can read it here; to reply, talk to ${agentName} there.`}
+                    </Notice>
+                </div>
+            </TopOverlay>
             {error ? (
-                <div className="p-24">
+                <div className="p-24" style={{ paddingTop: topHeight + 24 }}>
                     <Notice tone="failed" title="Couldn’t load this conversation">{error}</Notice>
                 </div>
             ) : (
                 <MessageList
+                    topInset={topHeight}
                     state={state}
                     agent={{ id: agentId, name: agentName, image: assetSrc(agent?.avatar_url) }}
                     hasOlder={!exhausted}

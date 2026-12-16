@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IntegrationEvent } from '../api/endpoints/integrations'
-import { cardState, eventText, globalServerRow, mcpCategory, serverState, stateDetail } from './integrations'
+import { cardState, eventText, globalServerRow, mcpCategory, serverState, serversByTrouble, stateDetail } from './integrations'
 
 describe('mcpCategory', () => {
     it('keeps the server name unless a built-in category has it', () => {
@@ -57,5 +57,14 @@ describe('eventText', () => {
         expect(eventText(event({ action: 'connected', integration_name: 'github' }))).toBe('connected global server github')
         expect(eventText(event({ action: 'edited', fields: ['args'] }))).toBe('changed filesystem (args)')
         expect(eventText(event({ action: 'grant_on' }))).toBe('let the agent manage its own mcp integrations')
+    })
+})
+
+describe('serversByTrouble', () => {
+    it('puts what is down first and what is off last, each by name', () => {
+        const server = (name: string, status: object, enabled = true) => ({ id: name, kind: 'mcp', family: 'mcp' as const, name, enabled, settings: {}, can_edit: true, status: status as never })
+        const running = { state: 'running' }
+        const list = [server('off', running, false), server('files_15', running), server('files_5', running), server('down', { state: 'unreachable', last_error: 'x' })]
+        expect(serversByTrouble(list).map((s) => s.name)).toEqual(['down', 'files_5', 'files_15', 'off'])
     })
 })

@@ -1,15 +1,14 @@
-import { Button, Dialog, EmptyState, Notice, SecretField, TextField } from '@vizier/design'
-import { useState } from 'react'
+import { Button, Dialog, EntryList, EntryRow, MenuDivider, MenuItem, MoreMenu, Notice, Skeleton, TextField } from '@vizier/design'
+import { useCallback, useState } from 'react'
 import { useParams } from 'react-router'
 import { ApiError } from '../api/client'
-import { createSecret, deleteSecret, replaceSecret, type SecretItem } from '../api/endpoints/secrets'
-import { relativeTime } from '../lib/format'
+import { createSecret, deleteSecret, listSecretEvents, replaceSecret, type SecretItem } from '../api/endpoints/secrets'
 import { usePagedList } from '../lib/usePagedList'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { PagedTable } from '../screens/shared/PagedTable'
+import { ChangeLog } from '../screens/shared/ChangeLog'
+import { Changes, FindBar, NothingMatched, PageEmpty, Pager, needsSearch } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
-import { Panes } from '../screens/shared/Panes'
-import { ActivityCard } from '../screens/secrets/ActivityCard'
+import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 
 const NAME_RULE = "1–128 characters: letters, digits, '.', '_' or '-'."
@@ -18,40 +17,41 @@ const NAME_PATTERN = /^[A-Za-z0-9._-]{1,128}$/
 const MIN_VALUE_BYTES = 8
 const MAX_VALUE_BYTES = 65_536
 
-const SORTS = [
-    { value: 'name', label: 'Name' },
-    { value: 'updated', label: 'Recently updated' },
-]
-
 const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.message ? e.message : fallback)
 
 /** Bytes, not characters: the server counts the stored UTF-8 exactly. */
 const byteLength = (value: string) => new TextEncoder().encode(value).length
 
-/** The list's wording for a secret's last change: "created by alice just now". */
-function changeText(secret: SecretItem): string {
-    const action = new Date(secret.updated_at).getTime() === new Date(secret.created_at).getTime() ? 'created' : 'replaced'
-    return `${action} by ${secret.updated_by_name} ${relativeTime(secret.updated_at)}`
-}
-
 /**
- * An agent's secrets (027): names, masks and who changed them. No screen ever holds a
+ * An agent's secrets: names and masks, with who changed them one step away. No screen ever holds a
  * value — create and replace send one and forget it, and nothing here can reveal it.
  */
 export default function Secrets() {
     const { agentId = '' } = useParams()
     const list = usePagedList<SecretItem>(`/agents/${agentId}/secrets`, { sort: 'name' })
-    const [version, setVersion] = useState(0)
+    const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
+    const [changes, setChanges] = useState(false)
     const [creating, setCreating] = useState(false)
     const [replacing, setReplacing] = useState<SecretItem | null>(null)
     const [deleting, setDeleting] = useState<SecretItem | null>(null)
     const [deleteBusy, setDeleteBusy] = useState(false)
     const [deleteError, setDeleteError] = useState<string>()
 
-    const reload = () => {
-        list.reload()
-        setVersion((v) => v + 1)
-    }
+    const loadChanges = useCallback(async () => {
+        const { items } = await listSecretEvents(agentId, 100)
+        return {
+            items: items.map((e) => ({
+                id: e.id,
+                actor: e.actor_name,
+                at: e.at,
+                text: (
+                    <>
+                        {e.action} <span className="type-code">{e.name}</span>
+                    </>
+                ),
+            })),
+        }
+    }, [agentId])
 
     const forbidden = list.error instanceof ApiError && list.error.status === 403
 
@@ -70,7 +70,7 @@ export default function Secrets() {
             await deleteSecret(agentId, target.name)
             setDeleting(null)
             toast.success(`Secret “${target.name}” deleted`)
-            reload()
+            list.reload()
         } catch (e) {
             setDeleteError(messageOf(e, 'The secret could not be deleted.'))
         } finally {
@@ -78,63 +78,80 @@ export default function Secrets() {
         }
     }
 
+    const total = list.data?.total ?? 0
+    const searching = list.state.q !== '' || list.search !== ''
+    const add = (
+        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+            Add secret
+        </Button>
+    )
+
     return (
         <PageFrame
-            fill={!forbidden}
             title="Secrets"
-            meta="Credentials this agent can use without seeing them · values are masked after saving"
+            width="column"
             actions={
-                !forbidden && (
-                    <Button variant="primary" icon="plus" disabled={creating} onClick={() => setCreating(true)}>
-                        Add secret
-                    </Button>
+                (total > 0 || searching) && (
+                    <>
+                        {add}
+                        <MoreMenu label="More for Secrets">
+                            <MenuItem label="Recent changes" onClick={() => setChanges(true)} />
+                        </MoreMenu>
+                    </>
                 )
             }
         >
             {forbidden ? (
-                <EmptyState
+                <PageEmpty
                     kind="error"
                     icon="lock"
                     title="You can’t manage this agent’s secrets"
                     message="Secrets require the “Manage every agent’s secrets” or “Manage secrets of agents they own” permission."
                 />
+            ) : list.error && !list.data ? (
+                <PageEmpty kind="error" title="Couldn’t load the secrets" message={list.error.message} />
+            ) : !list.data ? (
+                <Skeleton lines={4} />
+            ) : total === 0 && !searching ? (
+                <PageEmpty
+                    kind="empty"
+                    icon="key"
+                    title="No secrets yet"
+                    message="Store a credential this agent needs. It can read it from a script; neither you nor the model can see it again."
+                    action={add}
+                />
             ) : (
-                <Panes paneLabel="Recent changes" pane={<ActivityCard agentId={agentId} version={version} />}>
-                    <PagedTable<SecretItem>
-                        label="Secrets"
-                        searchLabel="Search secrets"
-                        list={list}
-                        rowKey={(secret) => secret.name}
-                        sorts={SORTS}
-                        columns={[
-                            { label: 'Secret' },
-                            { label: 'Value', width: 240 },
-                            { label: '', width: 120, align: 'end', srLabel: 'Actions' },
-                        ]}
-                        endAligned={[2]}
-                        row={(secret) => [
-                            <span key="n" className="flex min-w-0 flex-col">
-                                <span className="truncate type-code text-fg">{secret.name}</span>
-                                <span className="truncate type-small text-faint">{changeText(secret)}</span>
-                            </span>,
-                            <SecretField key="v" masked={secret.masked} onReplace={() => setReplacing(secret)} />,
-                            <Button key="d" variant="ghost" icon="trash" aria-label={`Delete ${secret.name}`} onClick={() => setDeleting(secret)}>
-                                Delete
-                            </Button>,
-                        ]}
-                        empty={{
-                            icon: 'key',
-                            title: 'No secrets yet',
-                            message: 'Store a credential this agent needs. It can read it from a script; neither you nor the model can see it again.',
-                            action: (
-                                <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
-                                    Add secret
-                                </Button>
-                            ),
-                        }}
-                    />
-                </Panes>
+                <>
+                    {(searching || needsSearch(total)) && <FindBar label="Search secrets" value={list.search} onValueChange={list.setSearch} />}
+                    {total === 0 ? (
+                        <NothingMatched />
+                    ) : (
+                        <EntryList aria-label="Secrets" className="mt-0">
+                            {list.data.items.map((secret) => (
+                                <EntryRow
+                                    key={secret.name}
+                                    mono
+                                    name={secret.name}
+                                    fact={<span className="type-mono-sm">{secret.masked}</span>}
+                                    action={
+                                        <MoreMenu label={`More for ${secret.name}`} size="sm">
+                                            <MenuItem label="Replace value" onClick={() => setReplacing(secret)} />
+                                            <MenuDivider />
+                                            <MenuItem label="Delete" tone="danger" onClick={() => setDeleting(secret)} />
+                                        </MoreMenu>
+                                    }
+                                />
+                            ))}
+                        </EntryList>
+                    )}
+                    <Pager page={list.state.page} total={total} onPage={list.setPage} />
+                    <p className="pt-16 type-small text-faint">{agentName} can use these in a script without seeing them.</p>
+                </>
             )}
+
+            <Changes open={changes} onClose={() => setChanges(false)} title="Recent changes">
+                <ChangeLog load={loadChanges} empty="Nothing has changed yet. Every save and deletion is recorded here, with who made it." />
+            </Changes>
 
             <Dialog open={creating} title="Add secret" confirmLabel="" onConfirm={() => {}} onCancel={() => setCreating(false)}>
                 {creating && (
@@ -145,7 +162,7 @@ export default function Secrets() {
                             const write = await createSecret(agentId, name, value)
                             setCreating(false)
                             toast.success(`Secret “${write.secret.name}” ${write.status === 'created' ? 'created' : 'replaced'}`)
-                            reload()
+                            list.reload()
                         }}
                     />
                 )}
@@ -162,7 +179,7 @@ export default function Secrets() {
                             await replaceSecret(agentId, name, value)
                             setReplacing(null)
                             toast.success(`Secret “${name}” replaced`)
-                            reload()
+                            list.reload()
                         }}
                     />
                 )}

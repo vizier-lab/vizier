@@ -7,6 +7,7 @@ import { CHANNEL, listTopics, restartAgent } from '../../api/endpoints/chat'
 import type { Topic, Turn } from '../../api/frames'
 import type { ClientCallView } from '../../api/frames'
 import { emptyTopic } from '../../lib/frames'
+import { useHeight } from '../../lib/useHeight'
 import { useMobile } from '../../lib/useMobile'
 import { greeting } from '../../lib/greetings'
 import { requestText } from '../../lib/messages'
@@ -16,6 +17,8 @@ import { renderClientCalls, renderTrailCalls } from './ClientCalls'
 import { renderQuestions } from './Questions'
 import { renderPages } from './UiPages'
 import { SensitiveAskDialog } from '../../components/questions/SensitiveAskDialog'
+import { ConnectionBanner } from '../shared/ConnectionBanner'
+import { TopOverlay } from '../shared/TopOverlay'
 import { Composer } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
 import { ErrorNotice, unsentMessage } from './ErrorNotice'
@@ -154,6 +157,10 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     // The composer spans the chat, so its width says when the chat is a narrow panel.
     const [narrow, setNarrow] = useState(false)
     const mobile = useMobile()
+    // The header floats over the messages, with any banner under it. An app's chat on a phone is a
+    // sheet with a bar of its own, so there the header keeps its row.
+    const [topBox, topHeight] = useHeight(76)
+    const stillTop = mobile && !!header
     useEffect(() => {
         const el = composerBox.current
         if (!el) return
@@ -289,6 +296,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     // too: a bare icon read as an unlabelled decoration the reviewer could not tell was a button.
     const deleteConversation = topicId ? (
         <IconButton
+            variant="ghost"
             icon="trash"
             aria-label="Delete conversation"
             onClick={() => setDeleting({ topic: topicId, title })}
@@ -297,81 +305,82 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
 
     // The same fresh topic the picker's "New conversation" opens, one click from the header.
     const newConversation = (
-        <IconButton icon="plus" aria-label="New conversation" onClick={() => onNavigate(nanoid(10))} />
+        <IconButton variant="ghost" icon="plus" aria-label="New conversation" onClick={() => onNavigate(nanoid(10))} />
     )
 
     return (
         <div data-chat-area className="flex min-h-0 flex-1 flex-col">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {header ? (
-                    header({
-                        title,
-                        topics,
-                        busy: state.phase !== 'idle',
-                        empty: state.entries.length === 0 && state.phase === 'idle',
-                    })
-                ) : (
-                <ConversationHeader
-                    agentId={agentId}
-                    title={title}
-                    meta={
-                        chrome?.meta ??
-                        (topicIndex >= 0
-                            ? `webui · topic ${topicIndex + 1} of ${topics.length}`
-                            : 'webui · new topic')
-                    }
-                    current={{ topic: topicId, channel: channelProp }}
-                    agentName={agentName}
-                    share={
-                        topicId && !chrome?.unshareable
-                            ? { topicId, agent, agentName, empty: state.entries.length === 0 && state.phase === 'idle' }
-                            : undefined
-                    }
-                    status={{
-                        // This topic's turn, not any of the agent's, decides running.
-                        state:
-                            !failed && state.phase !== 'idle'
-                                ? 'running'
-                                : agentState(health && { ...health, live: false }),
-                        detail: state.phase !== 'idle' ? 'replying' : undefined,
-                    }}
-                    mobileTrailing={
-                        <>
-                            {deleteConversation}
-                            {newConversation}
-                        </>
-                    }
-                    liveTopics={topics
-                        .filter((t) => t.is_thinking)
-                        .map((t) => t.topic_id)}
-                    trailing={
-                        <>
-                            {deleteConversation}
-                            {newConversation}
-                        </>
-                    }
-                />
-                )}
+            <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+                <TopOverlay ref={topBox} still={stillTop}>
+                    {header ? (
+                        header({
+                            title,
+                            topics,
+                            busy: state.phase !== 'idle',
+                            empty: state.entries.length === 0 && state.phase === 'idle',
+                        })
+                    ) : (
+                    <ConversationHeader
+                        agentId={agentId}
+                        title={title}
+                        meta={
+                            chrome?.meta ??
+                            (topicIndex >= 0
+                                ? `webui · topic ${topicIndex + 1} of ${topics.length}`
+                                : 'webui · new topic')
+                        }
+                        current={{ topic: topicId, channel: channelProp }}
+                        agentName={agentName}
+                        share={
+                            topicId && !chrome?.unshareable
+                                ? { topicId, agent, agentName, empty: state.entries.length === 0 && state.phase === 'idle' }
+                                : undefined
+                        }
+                        status={{
+                            // This topic's turn, not any of the agent's, decides running.
+                            state:
+                                !failed && state.phase !== 'idle'
+                                    ? 'running'
+                                    : agentState(health && { ...health, live: false }),
+                            detail: state.phase !== 'idle' ? 'replying' : undefined,
+                        }}
+                        mobileTrailing={
+                            <>
+                                {deleteConversation}
+                                {newConversation}
+                            </>
+                        }
+                        liveTopics={topics
+                            .filter((t) => t.is_thinking)
+                            .map((t) => t.topic_id)}
+                        trailing={
+                            <>
+                                {deleteConversation}
+                                {newConversation}
+                            </>
+                        }
+                    />
+                    )}
 
-                <AgentStateBanner
-                    agentName={agentName}
-                    agentId={agentId}
-                    health={health}
-                    setup={setup}
-                    samples={samples}
-                    connection={connection}
-                    reconnected={reconnected}
-                    queued={state.queued.length}
-                    onRetryNow={() =>
-                        void restartAgent(agentId).catch((e) =>
-                            toast.error("Couldn't restart the agent", e.message)
-                        )
-                    }
-                    onReconnect={() =>
-                        useConnection.getState().retry(agentId, topicId ?? '')
-                    }
-                    configHref={`/${agentId}/config`}
-                />
+                    {/* An app's own header says it, in the panel beside this. */}
+                    {!header && <ConnectionBanner />}
+                    <AgentStateBanner
+                        agentName={agentName}
+                        agentId={agentId}
+                        health={health}
+                        setup={setup}
+                        samples={samples}
+                        connection={connection}
+                        reconnected={reconnected}
+                        queued={state.queued.length}
+                        onRetryNow={() =>
+                            void restartAgent(agentId).catch((e) =>
+                                toast.error("Couldn't restart the agent", e.message)
+                            )
+                        }
+                        configHref={`/${agentId}/config`}
+                    />
+                </TopOverlay>
 
                 {/* The conversation runs the full width and the details card floats over its right
                     edge, so the messages' scroll bar sits at the panel's edge, not beside the card. */}
@@ -382,6 +391,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         liveCall={!!call.state && call.state !== 'ended' && call.state !== 'failed'}
                         liveSpeaking={call.speaking}
                         topicId={topicId}
+                        topInset={stillTop ? 0 : topHeight}
                         bottomInset={composerHeight}
                         compact={narrow}
                         onScrollbarWidth={setScrollbarWidth}
@@ -451,12 +461,12 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                     />
                 </OpenWork.Provider>
 
-                {/* The composer floats over the messages: its box is the frosted glass, over a fade to the page colour so the toggle below stays readable. */}
+                {/* The composer floats over the messages: a solid box, over a fade to the page colour so the line below it stays readable. */}
                 <div
                     ref={composerBox}
                     className="pointer-events-none absolute inset-x-0 bottom-0 z-10"
                 >
-                    <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-panel via-panel/80 to-transparent" />
+                    <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-panel from-60% to-transparent" />
                     {/* Padded like the message list, scroll bar included, so the composer lines up with the messages' column. */}
                     <div
                         className={`pointer-events-auto relative pt-24 pb-16 max-lg:pt-16 max-lg:pb-12 ${narrow ? 'pl-12 pr-[calc(12px+var(--scrollbar))]' : 'pl-24 pr-[calc(24px+var(--scrollbar))] max-lg:pl-12 max-lg:pr-[calc(12px+var(--scrollbar))]'}`}
@@ -502,7 +512,6 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         }
                     />
                     <Composer
-                        lifted
                         context={usage ? { used: usage.used, window: usage.window, detail: modelName } : undefined}
                         // Only once the history is in, so an old conversation still loading does not flash it.
                         inviting={!!meta?.loaded && state.entries.length === 0 && state.phase === 'idle'}

@@ -1,37 +1,47 @@
 import { Cron } from 'croner'
 import type { Task, TaskRun } from '../api/endpoints/tasks'
-import { describeCron } from './cron'
+import { cadence, dailyKind } from './cron'
 import { isCron } from './tasks'
 import { zoned } from './timezone'
 
-/** What the Schedule page's filter tabs can say. `active` is the default. */
-export type ScheduleFilter = 'active' | 'last_run_failed' | 'all'
-export const SCHEDULE_FILTERS: ScheduleFilter[] = ['active', 'last_run_failed', 'all']
-export const DEFAULT_SCHEDULE_FILTER: ScheduleFilter = 'active'
-
-/** The same rules the server applies to the paged table, so both views narrow alike. */
-export function matchesFilter(task: Task, filter: string): boolean {
-    if (filter === 'active') return task.is_active
-    if (filter === 'last_run_failed') return task.last_run?.state === 'no_response' || task.last_run?.state === 'interrupted'
-    return true
+/** Why the task needs a look, or null when its last run answered. */
+export function trouble(task: Task): string | null {
+    if (task.last_run?.state === 'interrupted') return 'Last run was cut off'
+    if (task.last_run?.state === 'no_response') return 'Last run gave no answer'
+    return null
 }
 
-export function matchesQuery(task: Task, q: string): boolean {
-    const needle = q.trim().toLowerCase()
-    return !needle || task.title.toLowerCase().includes(needle) || task.slug.toLowerCase().includes(needle)
+/** How often a task runs: "Every weekday", "Once". */
+export const howOften = (task: Task) => (isCron(task.schedule) ? cadence(task.schedule.CronTask) : 'Once')
+
+/** The active tasks that run every day or every weekday, if the task is one. */
+export const dailyTask = (task: Task) => (task.is_active && isCron(task.schedule) ? dailyKind(task.schedule.CronTask) : null)
+
+// ---- the agenda -------------------------------------------------------------
+
+export type AgendaGroup = 'today' | 'week' | 'later' | 'done' | 'paused'
+
+/** Where a task stands in the list, by when it runs next. `now` is a `zoned` date. */
+export function agendaGroup(task: Task, now: Date): AgendaGroup {
+    if (!task.is_active) return 'paused'
+    if (!task.next_run) return 'done'
+    const at = zoned(task.next_run)
+    const today = startOfDay(now)
+    return at < addDays(today, 1) ? 'today' : at < addDays(today, 7) ? 'week' : 'later'
 }
 
-export function filterTasks(tasks: Task[], filter: string, q: string): Task[] {
-    return tasks.filter((t) => matchesFilter(t, filter) && matchesQuery(t, q))
+/** When it runs next, as short as its group allows: "16:00", "Fri", "Dec 22". */
+export function agendaTime(task: Task, now: Date): string {
+    const group = agendaGroup(task, now)
+    if (group === 'paused' || group === 'done') return '–'
+    const at = zoned(task.next_run!)
+    if (group === 'today') return clock(at)
+    return at.toLocaleDateString('en-US', group === 'week' ? { weekday: 'short' } : { month: 'short', day: 'numeric' })
 }
 
-export function countTasks(tasks: Task[]): Record<ScheduleFilter, number> {
-    return {
-        active: tasks.filter((t) => matchesFilter(t, 'active')).length,
-        last_run_failed: tasks.filter((t) => matchesFilter(t, 'last_run_failed')).length,
-        all: tasks.length,
-    }
-}
+const soon = (t: Task) => (t.next_run ? Date.parse(t.next_run) : Number.MAX_SAFE_INTEGER)
+/** Soonest first; what has no next run goes last, by name. */
+export const bySoonest = (a: Task, b: Task) => soon(a) - soon(b) || a.title.localeCompare(b.title)
 
 // ---- days -------------------------------------------------------------------
 
@@ -179,14 +189,10 @@ export function monthGrid(tasks: Task[], anchor: Date, now: Date): MonthDay[][] 
     )
 }
 
-/** The count a repeat chip prints. */
-export const repeatText = (c: Extract<DayChip, { kind: 'repeat' }>) => `${c.count}${c.capped ? '+' : ''}×`
-
 // ---- the day view -----------------------------------------------------------
 
 export type RepeatRow = {
     task: Task
-    cadence: string
     moments: Moment[]
     capped: boolean
     /** More than a few: shown as a count and a bar, not as a block each. */
@@ -197,7 +203,7 @@ export type RepeatRow = {
 
 export type DayView = { blocks: Moment[]; repeats: RepeatRow[] }
 
-/** A day's timeline blocks and its "repeats today" card. */
+/** A day's moments one by one, and the tasks that run too often that day to be listed so. */
 export function dayView(tasks: Task[], day: Date, now: Date): DayView {
     const blocks: Moment[] = []
     const repeats: RepeatRow[] = []
@@ -210,7 +216,6 @@ export function dayView(tasks: Task[], day: Date, now: Date): DayView {
             const ahead = moments.filter((m) => m.at > now)
             repeats.push({
                 task,
-                cadence: isCron(task.schedule) ? (describeCron(task.schedule.CronTask) ?? task.schedule.CronTask) : 'Once',
                 moments,
                 capped,
                 dense,

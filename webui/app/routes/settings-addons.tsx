@@ -1,11 +1,12 @@
-import { Button, EmptyState, FilterTabs, SearchField, Skeleton } from '@vizier/design'
+import { Button, EmptyState, EntryList, FilterTabs, Skeleton } from '@vizier/design'
 import { useMemo, useState } from 'react'
 import { PERMISSIONS, useCan } from '../lib/access'
 import { filterCount, findAddons, type AddonFilter } from '../lib/installIntegrations'
 import { LoadFailed, NoAccess, useQuestion } from '../screens/settings/integrations/InstallPage'
 import { KindRow } from '../screens/settings/integrations/KindRow'
 import { questionFor, useInstallKinds } from '../screens/settings/integrations/useInstallKinds'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { FindBar, Section, Sections } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 
 const FILTERS: { value: AddonFilter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -30,38 +31,38 @@ export default function SettingsAddons() {
     const shown = addons?.filter((k) => found.has(k.id))
 
     return (
-        <SettingsFrame
-            title="Addons"
-            description="Tools that come with Vizier. Any agent can be given the ones that are on. Turning one off stops it for every agent and keeps its setup."
-        >
+        <PageFrame title="Addons" width="column">
             {failed ? (
                 <LoadFailed what="addons" onRetry={reload} />
             ) : (
-                <div className="flex flex-col gap-16">
-                    <div className="flex flex-wrap items-center justify-between gap-12">
+                <>
+                    <FindBar label="Search addons" value={query} onValueChange={setQuery}>
                         <FilterTabs
                             aria-label="Show"
                             value={filter}
                             onChange={setFilter}
                             options={FILTERS.map((f) => ({ ...f, count: addons ? filterCount(addons, f.value) : undefined }))}
                         />
-                        <SearchField aria-label="Search addons" placeholder="Search addons" value={query} onValueChange={setQuery} className="w-full sm:w-260" />
-                    </div>
+                    </FindBar>
                     {!shown ? (
                         <Skeleton lines={8} />
                     ) : shown.length > 0 ? (
-                        <div className="-mx-16 flex flex-col">
-                            {shown.map((kind) => (
-                                <KindRow key={kind.id} kind={kind} busy={isSaving(kind.id)} onChange={(on) => ask(questionFor(kind, on), () => void save(kind, on))} />
-                            ))}
-                        </div>
+                        <Sections>
+                            <Section title="Built in" description="Any agent can be given the ones that are on. Turning one off stops it for every agent and keeps its setup.">
+                                <EntryList aria-label="Addons">
+                                    {shown.map((kind) => (
+                                        <KindRow key={kind.id} kind={kind} busy={isSaving(kind.id)} onChange={(on) => ask(questionFor(kind, on), () => void save(kind, on))} />
+                                    ))}
+                                </EntryList>
+                            </Section>
+                        </Sections>
                     ) : (
                         <NothingFound filter={filter} query={query.trim()} onSearchAll={() => setFilter('all')} />
                     )}
-                </div>
+                </>
             )}
             {dialog}
-        </SettingsFrame>
+        </PageFrame>
     )
 }
 

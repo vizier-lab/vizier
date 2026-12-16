@@ -53,7 +53,30 @@ export function stateDetail(s: IntegrationState, now: number = Date.now()): stri
     return undefined
 }
 
-export const isDown = (item: IntegrationItem) => ['reconnecting', 'failed', 'unreachable'].includes(item.status.state)
+/** Where a server stands, in a word or two: how many tools it brings, or why it brings none. */
+export function serverStanding(state: ServerState, s?: IntegrationState | null): { fact: string; tone?: 'failed' | 'waiting' } {
+    switch (state) {
+        case 'turned-off':
+            return { fact: 'Turned off by an admin' }
+        case 'disabled':
+            return { fact: 'Off' }
+        case 'failed':
+            return { fact: 'Not reachable', tone: 'failed' }
+        case 'reconnecting':
+            return { fact: 'Connecting', tone: 'waiting' }
+        case 'connected': {
+            const tools = s?.state === 'running' ? s.tools : undefined
+            return { fact: tools == null ? 'Connected' : tools === 1 ? '1 tool' : `${tools} tools` }
+        }
+    }
+}
+
+/** The servers that need a look first, then the ones that work, then the ones that are off; each by name. */
+export function serversByTrouble(items: IntegrationItem[]): IntegrationItem[] {
+    const rank: ServerState[] = ['failed', 'reconnecting', 'connected', 'disabled', 'turned-off']
+    const of = (i: IntegrationItem) => rank.indexOf(serverState(i.status, i.enabled))
+    return [...items].sort((a, b) => of(a) - of(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
 
 const ACTION_WORDS: Record<IntegrationEvent['action'], string> = {
     created: 'added',

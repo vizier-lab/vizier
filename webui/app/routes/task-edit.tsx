@@ -1,4 +1,4 @@
-import { Button, DateTimeField, EmptyState, FilterTabs, MarkdownEditor, Notice, Skeleton, TextField } from '@vizier/design'
+import { DateTimeField, EmptyState, FilterTabs, MarkdownEditor, Skeleton, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -7,15 +7,15 @@ import { describeCron } from '../lib/cron'
 import { useCarry, useReturnTo } from '../lib/returnTo'
 import { isCron, slugOf } from '../lib/tasks'
 import { useMobile } from '../lib/useMobile'
+import { FormBar, Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 import { wallClockString, zoned } from '../lib/timezone'
 import { useAgentAllows } from '../lib/access'
 import { useAgents } from '../stores/agents'
 
-const FORM = 'task-form'
+const dateTime = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
-/** Creating (`/tasks/new/edit`) or editing a task, on its own page: the instruction gets the room. */
 /** The editor, or a refusal for someone who may only read; the server refuses a save either way. */
 export default function TaskEdit() {
     const { agentId = '' } = useParams()
@@ -31,6 +31,7 @@ export default function TaskEdit() {
     return <TaskEditForm />
 }
 
+/** Creating (`/tasks/new/edit`) or editing a task, on its own page. */
 function TaskEditForm() {
     const { agentId = '', slug = '' } = useParams()
     const navigate = useNavigate()
@@ -89,40 +90,31 @@ function TaskEditForm() {
         }
     }
 
-    const human = kind === 'cron' ? describeCron(cron.trim()) : null
+    const words = kind === 'cron' ? describeCron(cron.trim()) : null
+    const runs = words ? `Runs ${words.charAt(0).toLowerCase()}${words.slice(1)}.` : kind === 'one_time' && at ? `Runs once, ${dateTime.format(at)}.` : ''
     return (
-        <PageFrame
-            fill
-            back={{ href: back, label: creating ? 'Schedule' : (task?.title ?? 'Task'), state: creating ? undefined : carry }}
-            title={creating ? 'New task' : `Edit ${task?.title ?? 'task'}`}
-            meta={finalSlug ? `${finalSlug}${creating ? '' : ' · the slug is fixed once created'}` : 'An instruction the agent carries out on a schedule, or once'}
-            actions={
-                <>
-                    <Button variant="ghost" onClick={() => navigate(back, { state: creating ? undefined : carry })}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" form={FORM} variant="primary" loading={busy} disabled={!valid}>
-                        {creating ? 'Create task' : 'Save task'}
-                    </Button>
-                </>
-            }
-        >
+        <PageFrame width="column" back={{ href: back, label: creating ? 'Schedule' : (task?.title ?? 'Task'), state: creating ? undefined : carry }} title={creating ? 'New task' : `Edit ${task?.title ?? 'task'}`}>
             {!creating && !task ? (
-                <Skeleton lines={10} className="m-24" />
+                <Skeleton lines={10} />
             ) : (
                 <form
-                    id={FORM}
-                    className="flex min-h-0 flex-1 flex-col gap-20 overflow-y-auto px-16 py-20 sm:px-24 sm:py-24"
+                    className="flex flex-1 flex-col"
                     onSubmit={(e) => {
                         e.preventDefault()
                         void submit()
                     }}
                 >
-                    {error && <Notice tone="failed" title="Couldn't save the task">{error}</Notice>}
-                    <div className="grid grid-cols-1 items-start gap-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                        <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={creating} />
-                        <div className="flex flex-col items-start gap-12 [&>:last-child]:self-stretch">
+                    <Sections>
+                        <Section title="What it does" description="Asked again each time it runs.">
+                            <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={creating} />
+                            <div className="flex flex-col gap-6">
+                                <span className="type-ui-medium text-fg">Instruction</span>
+                                <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={instruction} onChange={setInstruction} onSaveShortcut={() => void submit()} className="min-h-260" />
+                            </div>
+                        </Section>
+                        <Section title="When">
                             <FilterTabs
+                                className="self-start"
                                 aria-label="Schedule"
                                 value={kind}
                                 onChange={setKind}
@@ -137,18 +129,22 @@ function TaskEditForm() {
                                     mono
                                     value={cron}
                                     onChange={(e) => setCron(e.target.value)}
-                                    helper={human ?? 'Minute, hour, day of month, month, day of week. 0 9 * * 1 is Mondays at 09:00.'}
+                                    helper={words ?? 'Minute, hour, day of month, month, day of week. 0 9 * * 1 is Mondays at 09:00.'}
                                 />
                             ) : (
                                 <DateTimeField label="Run at" value={at} onChange={setAt} min={zoned(new Date())} />
                             )}
-                        </div>
-                    </div>
-                    <div className="flex min-h-[360px] flex-1 flex-col gap-8">
-                        <span className="type-ui-medium text-fg">Instruction</span>
-                        <span className="-mt-4 type-small text-muted">What the agent is asked to do each time it runs.</span>
-                        <MarkdownEditor look="compact" mode={mobile ? 'markdown' : undefined} value={instruction} onChange={setInstruction} onSaveShortcut={() => void submit()} className="min-h-0 flex-1" />
-                    </div>
+                        </Section>
+                    </Sections>
+                    <FormBar
+                        message={creating ? runs : `${runs} Applies from the next run.`.trim()}
+                        saveLabel={creating ? 'Create task' : 'Save'}
+                        saving={busy}
+                        disabled={!valid}
+                        error={error}
+                        onSave={() => void submit()}
+                        onDiscard={() => navigate(back, { state: creating ? undefined : carry })}
+                    />
                 </form>
             )}
         </PageFrame>

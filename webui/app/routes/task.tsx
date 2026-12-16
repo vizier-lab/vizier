@@ -1,5 +1,4 @@
-import { Button, EmptyState, KeyValueList, LoadMore, PanelHeader, RunRow, Skeleton, Status, Switch } from '@vizier/design'
-import { Enter, stagger } from '../lib/motion'
+import { Button, EntryList, EntryRow, LoadMore, Skeleton, Status, Switch } from '@vizier/design'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -8,15 +7,15 @@ import { describeCron } from '../lib/cron'
 import { useCarry, useReturnTo } from '../lib/returnTo'
 import { absoluteTime } from '../lib/format'
 import { replyText } from '../lib/messages'
-import { requesterText, runDuration, runStatus, scheduleText, toInput } from '../lib/tasks'
+import { isCron, personName, requesterText, runDuration, toInput } from '../lib/tasks'
+import { DeleteAction, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
-import { Panes } from '../screens/shared/Panes'
 import { toast } from '../stores/toasts'
 import { useAgentAllows } from '../lib/access'
 
-/** One task: what it asks and what each run answered, with its details and runs beside it. */
+/** One task: what its last run answered, the runs before it, what it asks and when. */
 export default function TaskPage() {
     const { agentId = '', slug = '' } = useParams()
     const writes = useAgentAllows(agentId, 'manage_tasks')
@@ -47,7 +46,7 @@ export default function TaskPage() {
                 setRuns((r) => (after ? [...r, ...page.runs] : page.runs))
                 setMore(page.has_more)
             } catch {
-                /* the runs pane says it has none */
+                /* the page says nothing of runs rather than failing */
             } finally {
                 setLoading(false)
             }
@@ -57,7 +56,7 @@ export default function TaskPage() {
     useEffect(() => void load(), [load])
 
     // The run being read: the one asked for, else the latest.
-    const runRef = useRef<HTMLElement>(null)
+    const runRef = useRef<HTMLDivElement>(null)
     const asked = params.get('run')
     const open = runs.find((r) => r.run_id === asked) ?? runs[0] ?? null
     useEffect(() => {
@@ -101,18 +100,16 @@ export default function TaskPage() {
     if (missing) {
         return (
             <PageFrame title={slug} back={back}>
-                <EmptyState kind="error" title="This task isn’t there" message="It may have been deleted. Every task is listed on Schedule." />
+                <PageEmpty kind="error" title="This task isn’t there" message="It may have been deleted. Every task is listed on Schedule." />
             </PageFrame>
         )
     }
 
-    const cron = task && 'CronTask' in task.schedule ? describeCron(task.schedule.CronTask) : null
     return (
         <PageFrame
-            fill
+            width="column"
             back={back}
             title={task?.title ?? slug}
-            meta={task ? `${cron ?? scheduleText(task.schedule)}${task.next_run ? ` · next ${absoluteTime(task.next_run)}` : ''}` : undefined}
             actions={
                 task &&
                 writes && (
@@ -121,99 +118,69 @@ export default function TaskPage() {
                             <Switch checked={task.is_active} aria-label="Active" onCheckedChange={(on) => void toggle(on)} />
                             {task.is_active ? 'Active' : 'Paused'}
                         </label>
-                        <Button variant="ghost" icon="trash" onClick={() => setDeleting(true)}>
-                            Delete
-                        </Button>
-                        <Button variant="primary" icon="pencil" onClick={() => navigate(`/${agentId}/tasks/${encodeURIComponent(slug)}/edit`, { state: carry })}>
+                        <Button icon="pencil" onClick={() => navigate(`/${agentId}/tasks/${encodeURIComponent(slug)}/edit`, { state: carry })}>
                             Edit
                         </Button>
                     </>
                 )
             }
         >
-            <Panes
-                paneWidth={360}
-                paneLabel="Details and runs"
-                pane={
-                    <>
-                        {task ? (
-                            <KeyValueList
-                                items={[
-                                    {
-                                        label: 'Schedule',
-                                        value: cron ? (
-                                            <span className="flex flex-col items-end gap-2">
-                                                <span>{cron}</span>
-                                                <span className="type-mono-xs text-faint">{scheduleText(task.schedule)}</span>
-                                            </span>
-                                        ) : (
-                                            <span className="type-mono-sm">{scheduleText(task.schedule)}</span>
-                                        ),
-                                    },
-                                    { label: 'Next run', value: task.next_run ? absoluteTime(task.next_run) : '–' },
-                                    { label: 'Requested by', value: requesterText(task.requester) },
-                                    { label: 'Created', value: absoluteTime(task.timestamp) },
-                                ]}
-                            />
-                        ) : (
-                            <Skeleton lines={4} />
+            {!task ? (
+                <Skeleton lines={8} />
+            ) : (
+                <>
+                    <Sections>
+                        {open && (
+                            <div ref={runRef} className="scroll-mt-24">
+                                <Section title={open === runs[0] ? 'Last run' : 'Run'} description={`${absoluteTime(open.ran_at)}${open.finished_at ? `, ${runDuration(open)}` : ''}`}>
+                                    {open.state === 'interrupted' && <p className="type-ui text-failed-text">It was cut off before it finished.</p>}
+                                    {open.state === 'running' && <Status state="running" font="sans" />}
+                                    {answer === undefined ? (
+                                        <Skeleton lines={4} />
+                                    ) : answer ? (
+                                        <Markdown size="document" entities={agentId}>{answer}</Markdown>
+                                    ) : (
+                                        open.state !== 'running' && <p className="type-ui text-muted">This run answered nothing.</p>
+                                    )}
+                                </Section>
+                            </div>
                         )}
-                        <section className="flex flex-col gap-8">
-                            <PanelHeader title="Runs" meta={runs.length ? `${runs.length}${more ? '+' : ''}` : undefined} level={3} />
-                            {runs.length === 0 && !loading && <p className="type-small text-faint">It hasn’t run yet. Each run is listed here with what the agent answered.</p>}
-                            <div className="flex flex-col gap-2">
-                                {runs.map((r, i) => (
-                                    <Enter key={r.id} delay={stagger(i, 0.03)}>
-                                        <RunRow
-                                            time={absoluteTime(r.ran_at)}
-                                            state={runStatus(r) as never}
-                                            duration={runDuration(r)}
-                                            selected={open?.id === r.id}
-                                            onSelect={() => {
-                                                setParams({ run: r.run_id }, { replace: true })
-                                                runRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                                            }}
-                                        />
-                                    </Enter>
-                                ))}
+                        {runs.length > 0 && (
+                            <Section title="Runs">
+                                <EntryList aria-label="Runs">
+                                    {runs.map((r) => {
+                                        const wrong = r.state === 'interrupted' ? 'Cut off' : r.state === 'no_response' ? 'No answer' : undefined
+                                        return (
+                                            <EntryRow
+                                                key={r.id}
+                                                name={absoluteTime(r.ran_at)}
+                                                fact={wrong ?? (r.state === 'running' ? 'Running' : runDuration(r))}
+                                                tone={wrong && 'failed'}
+                                                selected={open?.id === r.id}
+                                                onSelect={() => {
+                                                    setParams({ run: r.run_id }, { replace: true, state: carry })
+                                                    runRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                                                }}
+                                            />
+                                        )
+                                    })}
+                                </EntryList>
+                                {more && <LoadMore label="Show older" loading={loading} onLoad={() => void load(runs[runs.length - 1])} className="justify-start! pb-0!" />}
+                            </Section>
+                        )}
+                        <Section title="What it does">
+                            <Markdown size="document">{task.instruction}</Markdown>
+                        </Section>
+                        <Section title="When">
+                            <div className="flex flex-col gap-4">
+                                <When task={task} />
+                                <p className="type-small text-faint">{[!task.is_active ? 'Paused.' : task.next_run ? `Next ${absoluteTime(task.next_run)}.` : 'It has no next run.', runs.length === 0 && !loading && 'It hasn’t run yet.', `Asked for by ${'user' in task.requester ? personName(task.requester.user) : requesterText(task.requester)}.`].filter(Boolean).join(' ')}</p>
                             </div>
-                            {more && <LoadMore label="Load older" loading={loading} onLoad={() => void load(runs[runs.length - 1])} />}
-                        </section>
-                    </>
-                }
-            >
-                <section className="flex max-w-[72ch] flex-col gap-8">
-                    <PanelHeader title="Instruction" level={2} />
-                    {task ? <Markdown size="document">{task.instruction}</Markdown> : <Skeleton lines={3} />}
-                </section>
-
-                <section ref={runRef} className="flex max-w-[72ch] scroll-mt-24 flex-col gap-8 border-t border-border pt-24">
-                    {open ? (
-                        <>
-                            <div className="flex flex-wrap items-center gap-12">
-                                <PanelHeader title={open === runs[0] ? 'Latest run' : 'Run'} level={2} className="flex-1" />
-                                <Status state={runStatus(open)} font="sans" detail={`${absoluteTime(open.ran_at)} · ${runDuration(open)}`} />
-                            </div>
-                            {answer === undefined ? (
-                                <Skeleton lines={4} />
-                            ) : answer ? (
-                                <Markdown size="document" entities={agentId}>{answer}</Markdown>
-                            ) : (
-                                <p className="type-small text-muted">This run answered nothing.</p>
-                            )}
-                        </>
-                    ) : (
-                        !loading && (
-                            <EmptyState
-                                kind="empty"
-                                icon="tasks"
-                                title="Hasn’t run yet"
-                                message={task?.is_active === false ? 'It is paused: switch it on to let it run.' : task?.next_run ? `Its first run is ${absoluteTime(task.next_run)}.` : 'What it answers will be here.'}
-                            />
-                        )
-                    )}
-                </section>
-            </Panes>
+                        </Section>
+                    </Sections>
+                    {writes && <DeleteAction onClick={() => setDeleting(true)}>Delete {task.title}</DeleteAction>}
+                </>
+            )}
 
             <ConfirmDialog
                 open={deleting}
@@ -225,4 +192,11 @@ export default function TaskPage() {
             />
         </PageFrame>
     )
+}
+
+/** The schedule in words; one that has none is shown as it is written. */
+function When({ task }: { task: Task }) {
+    if (!isCron(task.schedule)) return <p className="type-ui text-fg">Once, {absoluteTime(task.schedule.OneTimeTask)}</p>
+    const words = describeCron(task.schedule.CronTask)
+    return words ? <p className="type-ui text-fg" title={task.schedule.CronTask}>{words}</p> : <p className="type-code text-fg">{task.schedule.CronTask}</p>
 }

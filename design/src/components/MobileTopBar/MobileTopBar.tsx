@@ -64,66 +64,68 @@ export function MobileTopBar({
 }: MobileTopBarProps) {
   const live = agent ? agent.state === "live" || agent.state === "running" : false;
   return (
-    <header className={cx("flex shrink-0 flex-col bg-ground pt-safe", topic && "border-b border-border", className)} {...rest}>
-      <div className="mt-8 flex h-56 items-center gap-4 px-8">
-        {onBack ? (
-          <IconButton variant="ghost" size="lg" icon="chevron-left" aria-label={backLabel} onClick={onBack} />
-        ) : onMenu ? (
-          <IconButton variant="ghost" size="lg" icon="menu" aria-label="Open menu" onClick={onMenu} />
-        ) : null}
-        {agent ? (
-          <>
+    <header className={cx("relative z-20 shrink-0 px-8 pb-4 pt-safe", className)} {...rest}>
+      <div className="mt-8 flex flex-col rounded-xl border border-transparent surface-lifted shadow-lift">
+        <div className="flex h-56 items-center gap-4 px-8">
+          {onBack ? (
+            <IconButton variant="ghost" size="lg" icon="chevron-left" aria-label={backLabel} onClick={onBack} />
+          ) : onMenu ? (
+            <IconButton variant="ghost" size="lg" icon="menu" aria-label="Open menu" onClick={onMenu} />
+          ) : null}
+          {agent ? (
+            <>
+              <button
+                type="button"
+                onClick={agent.onSwitch}
+                aria-label={`${agent.name}, switch agent`}
+                aria-haspopup="dialog"
+                className="flex h-44 min-w-0 flex-1 items-center gap-10 rounded-lg px-4 text-left enabled:active:bg-pressed"
+              >
+                <Sigil agentId={agent.agentId} image={agent.imageSrc} live={live} />
+                <span className="flex min-w-0 flex-col gap-2">
+                  <span className="flex min-w-0 items-center gap-6">
+                    <AgentName agentId={agent.agentId} className="truncate type-body-strong text-fg">{agent.name}</AgentName>
+                    <Icon name="chevron-down" size={14} tone="muted" />
+                  </span>
+                  <Status
+                    state={agent.state}
+                    font="mono-xs"
+                    dot={false}
+                    label={agentStatusLabel(agent.state)}
+                    detail={agent.detail}
+                    className="min-w-0 truncate"
+                  />
+                </span>
+              </button>
+              {agent.onDetails && (
+                <IconButton variant="ghost" size="lg" icon="sliders" aria-label={`${agent.name} details`} onClick={agent.onDetails} />
+              )}
+            </>
+          ) : (
+            <span className="flex min-w-0 flex-1 flex-col gap-2 px-4">
+              <span className="truncate type-heading text-fg">{title}</span>
+              {subtitle != null && <span className="truncate type-small text-muted">{subtitle}</span>}
+            </span>
+          )}
+          {trailing}
+        </div>
+        {topic && (
+          <div className="-mt-4 flex h-44 items-center gap-12 px-16">
             <button
               type="button"
-              onClick={agent.onSwitch}
-              aria-label={`${agent.name}, switch agent`}
+              onClick={topic.onTopic}
               aria-haspopup="dialog"
-              className="flex h-44 min-w-0 flex-1 items-center gap-10 rounded-lg px-4 text-left enabled:active:bg-pressed"
+              className="flex min-w-0 items-center gap-6 rounded-sm text-left"
             >
-              <Sigil agentId={agent.agentId} image={agent.imageSrc} live={live} />
-              <span className="flex min-w-0 flex-col gap-2">
-                <span className="flex min-w-0 items-center gap-6">
-                  <AgentName agentId={agent.agentId} className="truncate type-body-strong text-fg">{agent.name}</AgentName>
-                  <Icon name="chevron-down" size={14} tone="muted" />
-                </span>
-                <Status
-                  state={agent.state}
-                  font="mono-xs"
-                  dot={false}
-                  label={agentStatusLabel(agent.state)}
-                  detail={agent.detail}
-                  className="min-w-0 truncate"
-                />
-              </span>
+              <span className="truncate type-ui-medium text-fg">{topic.title}</span>
+              <Icon name="chevron-down" size={13} tone="muted" />
             </button>
-            {agent.onDetails && (
-              <IconButton variant="ghost" size="lg" icon="sliders" aria-label={`${agent.name} details`} onClick={agent.onDetails} />
-            )}
-          </>
-        ) : (
-          <span className="flex min-w-0 flex-1 flex-col gap-2 px-4">
-            <span className="truncate type-heading text-fg">{title}</span>
-            {subtitle != null && <span className="truncate type-small text-muted">{subtitle}</span>}
-          </span>
+            <span className="flex-1" />
+            {topic.meta != null && <span className="min-w-0 truncate type-mono-xs text-faint">{topic.meta}</span>}
+            {topic.actions != null && <span className="-mr-8 flex shrink-0 items-center">{topic.actions}</span>}
+          </div>
         )}
-        {trailing}
       </div>
-      {topic && (
-        <div className="flex h-44 items-center gap-12 px-16">
-          <button
-            type="button"
-            onClick={topic.onTopic}
-            aria-haspopup="dialog"
-            className="flex min-w-0 items-center gap-6 rounded-sm text-left"
-          >
-            <span className="truncate type-ui-medium text-fg">{topic.title}</span>
-            <Icon name="chevron-down" size={13} tone="muted" />
-          </button>
-          <span className="flex-1" />
-          {topic.meta != null && <span className="min-w-0 truncate type-mono-xs text-faint">{topic.meta}</span>}
-          {topic.actions != null && <span className="-mr-8 flex shrink-0 items-center">{topic.actions}</span>}
-        </div>
-      )}
     </header>
   );
 }

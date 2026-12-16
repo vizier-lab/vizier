@@ -38,6 +38,7 @@ export function AppMenu({ draft, onRename, onData, onRemove }: Props) {
         <>
             <span ref={anchor} className="inline-flex">
                 <IconButton
+                    variant="ghost"
                     icon="more"
                     aria-label="App menu"
                     aria-haspopup="menu"

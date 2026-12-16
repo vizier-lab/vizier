@@ -3,15 +3,18 @@ import { describe, expect, it } from 'vitest'
 import type { Task, TaskRun } from '../api/endpoints/tasks'
 import {
     addDays,
-    countTasks,
+    agendaGroup,
+    agendaTime,
+    dailyTask,
     dayChips,
     dayKey,
     dayView,
-    filterTasks,
+    howOften,
     momentState,
     monthWeeks,
     parseDayKey,
     scheduledAt,
+    trouble,
 } from './schedule'
 
 const task = (over: Partial<Task> = {}): Task => ({
@@ -99,27 +102,50 @@ describe('momentState', () => {
     })
 })
 
-describe('filters', () => {
-    const tasks = [
-        task({ slug: 'a', title: 'Alpha', last_run: run({ state: 'no_response' }) }),
-        task({ slug: 'b', title: 'Beta', is_active: false }),
-        task({ slug: 'c', title: 'Gamma', last_run: run({ state: 'interrupted' }) }),
-        task({ slug: 'd', title: 'Delta', last_run: run() }),
-    ]
+describe('the agenda', () => {
+    const now = wall('2026-10-30T12:04:00')
+    const group = (over: Partial<Task>) => agendaGroup(task(over), now)
+    const time = (over: Partial<Task>) => agendaTime(task(over), now)
 
-    it('applies the server\'s rules for each tab', () => {
-        expect(filterTasks(tasks, 'active', '').map((t) => t.slug)).toEqual(['a', 'c', 'd'])
-        expect(filterTasks(tasks, 'last_run_failed', '').map((t) => t.slug)).toEqual(['a', 'c'])
-        expect(filterTasks(tasks, 'all', '')).toHaveLength(4)
+    it('groups by when a task runs next', () => {
+        expect(group({ next_run: '2026-10-30T18:00:00' })).toBe('today')
+        expect(group({ next_run: '2026-10-31T00:00:00' })).toBe('week')
+        expect(group({ next_run: '2026-11-05T23:59:00' })).toBe('week')
+        expect(group({ next_run: '2026-11-06T00:00:00' })).toBe('later')
+        expect(group({})).toBe('done')
+        expect(group({ is_active: false, next_run: '2026-10-30T18:00:00' })).toBe('paused')
     })
 
-    it('searches the title and the slug, ignoring case', () => {
-        expect(filterTasks(tasks, 'all', 'GAM').map((t) => t.slug)).toEqual(['c'])
-        expect(filterTasks(tasks, 'all', 'b').map((t) => t.slug)).toContain('b')
+    it('says when as shortly as the group allows', () => {
+        expect(time({ next_run: '2026-10-30T18:00:00' })).toBe('18:00')
+        expect(time({ next_run: '2026-11-02T18:00:00' })).toBe('Mon')
+        expect(time({ next_run: '2026-12-24T18:00:00' })).toBe('Dec 24')
+        expect(time({ is_active: false })).toBe('–')
     })
 
-    it('counts every tab', () => {
-        expect(countTasks(tasks)).toEqual({ active: 3, last_run_failed: 2, all: 4 })
+    it('says how often without the hour', () => {
+        const often = (c: string) => howOften(task({ schedule: { CronTask: c } }))
+        expect(often('0 9 * * *')).toBe('Every day')
+        expect(often('0 9 * * 1-5')).toBe('Every weekday')
+        expect(often('0 9 * * 5')).toBe('Every Friday')
+        expect(often('0 9 1 * *')).toBe('Every month')
+        expect(often('0 */6 * * *')).toBe('Every 6 hours')
+        expect(often('5 4-9/2 * 3 *')).toBe('Custom schedule')
+        expect(howOften(task({ schedule: { OneTimeTask: '2026-10-30T18:00:00' } }))).toBe('Once')
+    })
+
+    it('knows the tasks a calendar names once', () => {
+        const daily = (c: string, is_active = true) => dailyTask(task({ schedule: { CronTask: c }, is_active }))
+        expect(daily('0 */6 * * *')).toBe('day')
+        expect(daily('0 9 * * MON-FRI')).toBe('weekday')
+        expect(daily('0 9 * * 1')).toBeNull()
+        expect(daily('0 9 * * *', false)).toBeNull()
+    })
+
+    it('says what went wrong with the last run', () => {
+        expect(trouble(task({ last_run: run({ state: 'interrupted' }) }))).toBe('Last run was cut off')
+        expect(trouble(task({ last_run: run() }))).toBeNull()
+        expect(trouble(task())).toBeNull()
     })
 })
 

@@ -1,8 +1,6 @@
 import type { Activity, Breakdown, DailyUsage, MediaCall, PriceAlternative, PriceSource, SourceSummary, Units, UsageKind } from '../api/endpoints/usage'
 import { abbreviate, cost, count } from './format'
 
-export type Range = '7' | '30' | 'custom'
-
 export const ACTIVITY_LABEL: Record<Activity, string> = {
     chat: 'Chat',
     project: 'Projects (removed)',
@@ -106,56 +104,48 @@ export function unpricedMedia(units?: Partial<Record<UsageKind, Units>>): string
     return parts.length ? parts.join(', ') : undefined
 }
 
-export const SERIES_COLOURS = ['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'] as const
-export type Colour = (typeof SERIES_COLOURS)[number] | 'ink'
+/** What a report is broken down by, and what is counted. */
+export type Dimension = 'activity' | 'kind' | 'channel' | 'model'
+export type Measure = 'cost' | 'tokens'
 
-/** The `[start, end)` of a range ending at `now`. A custom range is whatever the person picked. */
-export function rangeDates(range: Range, now: Date, custom?: { from: Date; to: Date }): { start: Date; end: Date } {
-    if (range === 'custom' && custom) return { start: custom.from, end: custom.to }
-    const days = range === '7' ? 7 : 30
-    return { start: new Date(now.getTime() - days * 86_400_000), end: now }
+export const amountOf = (r: { cost_usd?: number | null; tokens: number }, measure: Measure): number => (measure === 'cost' ? (r.cost_usd ?? 0) : r.tokens)
+
+/** A row's name: an activity or a kind of call in a person's words, anything else as it is labelled. */
+export function partName(by: Dimension, key: string, label = key): string {
+    const names: Record<string, string> = by === 'activity' ? ACTIVITY_LABEL : by === 'kind' ? KIND_LABEL : {}
+    return names[key] ?? label
 }
 
-/** The five biggest groups by value, then the rest folded into "Other". */
-export function topSeries<T extends { key: string; label: string }>(
-    items: T[],
-    value: (item: T) => number,
-    keep = 5
-): { top: T[]; other: { count: number; value: number } | null } {
-    const sorted = [...items].sort((a, b) => value(b) - value(a))
-    const top = sorted.slice(0, keep)
-    const rest = sorted.slice(keep)
-    return { top, other: rest.length ? { count: rest.length, value: rest.reduce((n, i) => n + value(i), 0) } : null }
+/** The `[start, end)` of the last 7 or 30 days. */
+export function rangeDates(range: '7' | '30', now: Date): { start: Date; end: Date } {
+    return { start: new Date(now.getTime() - Number(range) * 86_400_000), end: now }
 }
 
-/** One stacked bar per day: the chosen measure per series key (the top series, and "other"). */
-export function dailyStacks(
-    daily: DailyUsage[],
-    measure: 'cost' | 'tokens',
-    keys: Activity[]
-): { label?: string; values: Record<string, number> }[] {
-    return daily.map((d, i) => {
-        const values: Record<string, number> = {}
-        for (const [activity, v] of Object.entries(d.by_activity) as [Activity, { cost_usd?: number | null; tokens: number }][]) {
-            const n = measure === 'cost' ? (v.cost_usd ?? 0) : v.tokens
-            const key = keys.includes(activity) ? activity : 'other'
-            values[key] = (values[key] ?? 0) + n
+/** One bar a day. With `pick`, also how much of the day was that one activity or kind of call. */
+export function dailyBars(daily: DailyUsage[], measure: Measure, pick?: { by: Dimension; key: string }): { day: string; value: number; part?: number }[] {
+    return daily.map((d) => {
+        const cells = (pick?.by === 'kind' ? d.by_kind : d.by_activity) as Record<string, { cost_usd?: number | null; tokens: number }> | undefined
+        const picked = pick && cells?.[pick.key]
+        return {
+            day: new Date(`${d.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+            value: Object.values(d.by_activity).reduce((n, c) => n + amountOf(c, measure), 0),
+            ...(pick && { part: picked ? amountOf(picked, measure) : 0 }),
         }
-        const label = i % Math.ceil(daily.length / 7) === 0 ? new Date(`${d.date}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : undefined
-        return { label, values }
     })
 }
 
-/** Share of the largest row, 0–1, for a bar list. */
-export function shareOf(rows: Breakdown[], row: Breakdown, measure: 'cost' | 'tokens'): number {
-    const total = rows.reduce((n, r) => n + (measure === 'cost' ? (r.cost_usd ?? 0) : r.tokens), 0)
-    const mine = measure === 'cost' ? (row.cost_usd ?? 0) : row.tokens
-    return total > 0 ? mine / total : 0
+/** A row's share of the whole, 0–1. */
+export function shareOf(rows: Breakdown[], row: Breakdown, measure: Measure): number {
+    const total = rows.reduce((n, r) => n + amountOf(r, measure), 0)
+    return total > 0 ? amountOf(row, measure) / total : 0
 }
 
-/** "+12% vs previous 30 days", or nothing without a previous figure. */
-export function versusPrevious(now: number | null | undefined, prev: number | null | undefined, label: string): string | undefined {
-    if (now == null || prev == null || prev === 0) return undefined
-    const pct = Math.round(((now - prev) / prev) * 100)
-    return `${pct >= 0 ? '+' : ''}${pct}% vs ${label}`
+/** "About 12% less than the 30 days before.", or nothing without an earlier figure. */
+export function versusPrevious(now: number, before: number | null | undefined, days: string): string | undefined {
+    if (!before) return undefined
+    const change = (now - before) / before
+    const than = `the ${days} days before`
+    if (Math.abs(change) < 0.015) return `About the same as ${than}.`
+    if (change >= 1) return `About ${Math.round(change + 1)} times ${than}.`
+    return `About ${Math.round(Math.abs(change) * 100)}% ${change > 0 ? 'more' : 'less'} than ${than}.`
 }
