@@ -17,7 +17,7 @@ export function measureChatArea(from: Element | null): CSSProperties {
     const rect = area.getBoundingClientRect()
     const style: CSSProperties = { top: rect.top, left: rect.left, width: rect.width, height: rect.height }
 
-    const panel = area.closest('main')
+    const panel = area.closest('[data-inset]')
     if (!panel) return style
     const outer = panel.getBoundingClientRect()
     const css = getComputedStyle(panel)

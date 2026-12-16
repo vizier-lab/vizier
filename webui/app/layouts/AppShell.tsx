@@ -27,6 +27,7 @@ import { AgentSwitcherSheet } from '../screens/shell/AgentSwitcherSheet'
 import { detailsPath } from '../lib/agentDetails'
 import { useSession } from '../stores/session'
 import { getInstanceZone } from '../api/endpoints/timezone'
+import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
 import { faceProfiles } from '../lib/faces'
 import { ToastRegion } from './ToastRegion'
@@ -81,6 +82,9 @@ function Shell() {
     const setNavOpen = useNav((s) => s.setOpen)
     const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
     const toggleSidebar = useNav((s) => s.toggleSidebar)
+    const sideWidth = useNav((s) => s.sideWidth)
+    const setSideWidth = useNav((s) => s.setSideWidth)
+    const inset = useSideInset()
     const resetNotifications = useNotifications((s) => s.reset)
     const setViewing = useNotifications((s) => s.setViewing)
     const setSwitcherOpen = useNav((s) => s.setSwitcherOpen)
@@ -254,8 +258,18 @@ function Shell() {
                 collapsed={view === 'agent' && sidebarCollapsed}
                 // An app draws its own two panels.
                 bare={view === 'app'}
+                side={
+                    inset.label !== undefined
+                        ? {
+                              label: inset.label,
+                              width: sideWidth,
+                              onWidthChange: setSideWidth,
+                              content: <div ref={inset.setHost} className="flex min-h-0 flex-1 flex-col" />,
+                          }
+                        : undefined
+                }
             >
-                {page}
+                <SideInsetContext.Provider value={view === 'app' ? null : inset.slot}>{page}</SideInsetContext.Provider>
             </ShellFrame>
             <NotificationsPopup />
             <NotificationToasts />

@@ -1,4 +1,3 @@
-import { cx } from "../../lib/cx";
 import { ActionBar } from "../ActionBar/ActionBar";
 import { Button } from "../Button/Button";
 
@@ -19,7 +18,8 @@ export type SaveBarProps = {
 };
 
 /**
- * The foot of a settings page while something is unsaved: what saving will do, Discard and Save.
+ * The foot of a settings page while something is unsaved: what saving will do, Discard and Save,
+ * in a box that floats over the form.
  * The page shows it only when there is a change, so its arrival is the "unsaved" signal.
  */
 export function SaveBar({ message, onSave, onDiscard, saving, error, saveLabel = "Save", discardLabel = "Discard", disabled, className }: SaveBarProps) {
@@ -27,9 +27,9 @@ export function SaveBar({ message, onSave, onDiscard, saving, error, saveLabel =
     <ActionBar
       role="region"
       aria-label="Unsaved changes"
-      className={cx("px-16 sm:px-24", className)}
+      className={className}
       start={
-        <div aria-live="polite" className="flex min-w-0 flex-col">
+        <div aria-live="polite" className="flex min-w-0 flex-col px-12 pt-6 sm:pt-0 sm:pr-4">
           <span className="type-small text-muted">{message}</span>
           {error && (
             <span role="alert" className="type-small text-failed-text">
@@ -40,7 +40,7 @@ export function SaveBar({ message, onSave, onDiscard, saving, error, saveLabel =
       }
       end={
         <>
-          <Button variant="ghost" onClick={onDiscard} disabled={saving}>
+          <Button onClick={onDiscard} disabled={saving}>
             {discardLabel}
           </Button>
           <Button variant="primary" onClick={onSave} loading={saving} disabled={disabled}>

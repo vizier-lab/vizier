@@ -4,7 +4,8 @@ import { cx } from "../../lib/cx";
 export type PageBarProps = {
   /** The title, or what stands in for it: plain, straight on the page. */
   children: ReactNode;
-  /** The page's buttons, in a small box that floats over the page like the message box. One alone has no box. */
+  /** The page's buttons, in a small box that floats over the page like the message box. One alone has no box.
+   * A button with words has a fill or an outline: a ghost one reads as a label there. */
   actions?: ReactNode;
   /** On a phone, buttons that don't fit beside the title go under it. */
   wrap?: boolean;

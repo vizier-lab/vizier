@@ -87,7 +87,7 @@ export default function SettingsRole() {
                         <Button onClick={() => setNaming(true)}>Duplicate</Button>
                         {!builtIn && (
                             <>
-                                <Button variant="ghost" icon="trash" onClick={() => setDeleting(true)}>
+                                <Button variant="danger" icon="trash" onClick={() => setDeleting(true)}>
                                     Delete
                                 </Button>
                                 <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>

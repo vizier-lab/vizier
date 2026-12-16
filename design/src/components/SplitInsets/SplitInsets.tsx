@@ -4,18 +4,21 @@ import { cx } from "../../lib/cx";
 export type SplitInsetsProps = {
   /** The page on the left. */
   children: ReactNode;
-  mainLabel: string;
-  /** The panel on the right, always open. */
-  side: ReactNode;
-  sideLabel: string;
+  /** The page's name; left out when something around it already names it. */
+  mainLabel?: string;
+  /** The panel on the right. Without it the page has the whole width; it keeps its place either way. */
+  side?: ReactNode;
+  sideLabel?: string;
   /** The side panel's width in px, as chosen; it is held within the limits whatever it says. */
-  sideWidth: number;
+  sideWidth?: number;
   /** Called with a new width while the handle is dragged or moved with the keyboard. */
-  onSideWidthChange: (width: number) => void;
+  onSideWidthChange?: (width: number) => void;
   /** What a double press on the handle goes back to. */
   defaultSideWidth?: number;
   minSide?: number;
   minMain?: number;
+  /** With no room for both at their least, the panel takes the page's place rather than squeeze it. */
+  takesOver?: boolean;
   /** The handle's accessible name. */
   handleLabel?: string;
 };
@@ -41,11 +44,12 @@ export function SplitInsets({
   mainLabel,
   side,
   sideLabel,
-  sideWidth,
-  onSideWidthChange,
   defaultSideWidth = 380,
+  sideWidth = defaultSideWidth,
+  onSideWidthChange = () => {},
   minSide = 320,
   minMain = 560,
+  takesOver = false,
   handleLabel = "Resize the panel",
 }: SplitInsetsProps) {
   const frame = useRef<HTMLDivElement>(null);
@@ -62,6 +66,8 @@ export function SplitInsets({
   const fit = (width: number) => (total ? clampSide(width, total, minSide, minMain) : Math.max(width, minSide));
   const width = fit(sideWidth);
   const most = fit(Number.MAX_SAFE_INTEGER);
+  const beside = side != null;
+  const alone = beside && takesOver && total > 0 && total - GAP - minSide < minMain;
 
   const drag = useRef<{ x: number; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -93,36 +99,40 @@ export function SplitInsets({
   return (
     // While dragging, nothing inside may take the pointer or select text: a frame would swallow it.
     <div ref={frame} className={cx("flex min-h-0 min-w-0 flex-1", dragging && "cursor-col-resize select-none [&_iframe]:pointer-events-none")}>
-      <section aria-label={mainLabel} className={cx(panel, "min-w-0 flex-1")}>
+      <section data-inset aria-label={mainLabel} className={cx(panel, "min-w-0 flex-1", alone && "hidden!")}>
         {children}
       </section>
-      <div
-        role="separator"
-        tabIndex={0}
-        aria-orientation="vertical"
-        aria-label={handleLabel}
-        aria-valuenow={width}
-        aria-valuemin={minSide}
-        aria-valuemax={most}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-        onDoubleClick={() => onSideWidthChange(fit(defaultSideWidth))}
-        onKeyDown={key}
-        className="group flex w-16 shrink-0 cursor-col-resize touch-none items-center justify-center outline-none"
-      >
-        <span
-          aria-hidden
-          className={cx(
-            "h-56 w-4 rounded-pill transition-colors group-hover:bg-border-hover group-focus-visible:bg-live",
-            dragging ? "bg-border-hover" : "bg-border",
-          )}
-        />
-      </div>
-      <aside aria-label={sideLabel} className={cx(panel, "shrink-0")} style={{ width }}>
-        {side}
-      </aside>
+      {beside && !alone && (
+        <div
+          role="separator"
+          tabIndex={0}
+          aria-orientation="vertical"
+          aria-label={handleLabel}
+          aria-valuenow={width}
+          aria-valuemin={minSide}
+          aria-valuemax={most}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onDoubleClick={() => onSideWidthChange(fit(defaultSideWidth))}
+          onKeyDown={key}
+          className="group flex w-16 shrink-0 cursor-col-resize touch-none items-center justify-center outline-none"
+        >
+          <span
+            aria-hidden
+            className={cx(
+              "h-56 w-4 rounded-pill transition-colors group-hover:bg-border-hover group-focus-visible:bg-live",
+              dragging ? "bg-border-hover" : "bg-border",
+            )}
+          />
+        </div>
+      )}
+      {beside && (
+        <aside data-inset aria-label={sideLabel} className={cx(panel, alone ? "min-w-0 flex-1" : "shrink-0")} style={alone ? undefined : { width }}>
+          {side}
+        </aside>
+      )}
     </div>
   );
 }

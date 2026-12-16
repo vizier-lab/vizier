@@ -3,6 +3,7 @@ import { read, write } from '../lib/remember'
 
 const COLLAPSED_KEY = 'vizier.sidebar.collapsed'
 const LAST_AGENT_KEY = 'vizier.nav.lastAgent'
+const SIDE_WIDTH_KEY = 'vizier.side.width'
 
 type NavStore = {
     /** The phone layout's navigation drawer: opened by the top bar's ☰ on any screen. */
@@ -20,6 +21,9 @@ type NavStore = {
     /** The desktop agent column is shut, leaving only the rail. Remembered per browser. */
     sidebarCollapsed: boolean
     toggleSidebar: () => void
+    /** How wide the inset beside a page is. Remembered per browser. */
+    sideWidth: number
+    setSideWidth: (width: number) => void
 }
 
 export const useNav = create<NavStore>()((set, get) => ({
@@ -38,5 +42,10 @@ export const useNav = create<NavStore>()((set, get) => ({
         const sidebarCollapsed = !get().sidebarCollapsed
         write(COLLAPSED_KEY, sidebarCollapsed)
         set({ sidebarCollapsed })
+    },
+    sideWidth: read(SIDE_WIDTH_KEY, 380),
+    setSideWidth: (sideWidth) => {
+        write(SIDE_WIDTH_KEY, sideWidth)
+        set({ sideWidth })
     },
 }))

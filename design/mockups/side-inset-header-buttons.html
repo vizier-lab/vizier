@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en" data-theme="warm" data-look="new" data-screen="secrets" data-win="wide">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side inset and header buttons</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --accent: var(--ink); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --panel:#fff; --sidebar:#f7f7f8; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --live:#059669; --failed:#b4321c; --failed-bg:#fdf1ee; --failed-line:#f5c9c0; --kw:#5b5b66; --str:#046c4e; --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --panel:#0b0b0c; --sidebar:#101012; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --live:#10b981; --failed:#f0a394; --failed-bg:#2a1714; --failed-line:#4a2a26; --kw:#a8a8b2; --str:#10b981; --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+/* A warm scheme with an accent, near the one in the screenshots. */
+[data-theme=warm] { color-scheme: dark; --ground:#282828; --panel:#282828; --sidebar:#1d2021; --shell:#1d2021; --surface:#32302f; --raised:#3c3836; --pressed:#504945; --border:#3c3836; --border-strong:#504945; --border-hover:#7c6f64; --faint:#a89984; --muted:#bdae93; --soft:#d5c4a1; --text:#ebdbb2; --ink:#fe8019; --live:#b8bb26; --failed:#fb4934; --failed-bg:#3c2523; --failed-line:#6b332c; --kw:#d3869b; --str:#b8bb26; --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.5 var(--sans); background: var(--shell); color: var(--text); }
+button, input, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; }
+p, h1, h2, pre { margin: 0; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.review { flex: none; display: flex; gap: 8px 20px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); }
+.review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+
+.app { flex: 1; min-height: 0; display: flex; }
+.rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0; color: var(--muted); }
+.rail .t { position: relative; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; }
+.rail .t.box { border: 1px solid var(--border-strong); }
+.rail .t.on::before { content: ""; position: absolute; left: -8px; width: 2px; height: 22px; border-radius: 9px; background: var(--ink); }
+.rail i { width: 22px; height: 1px; background: var(--border-hover); }
+.rail .home svg { width: 20px; height: 20px; } .rail .home:hover, .rail .home.on { background: var(--surface); color: var(--text); }
+.rail .home { height: 34px; margin-bottom: -6px; }
+.face { width: 26px; height: 26px; border-radius: 50%; border: 6px solid var(--faint); }
+
+.page { position: relative; flex: 1; min-width: 0; margin: 8px 8px 8px 0; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; padding-top: 76px; }
+.top { position: absolute; inset: 0 0 auto; height: 76px; padding: 0 12px 8px 24px; z-index: 5; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(var(--panel) 70%, transparent); }
+.top h1 { font-size: 15px; font-weight: 600; }
+.lifted { background: color-mix(in srgb, var(--panel) 95%, white); box-shadow: var(--lift); border: 1px solid transparent; border-radius: 12px; }
+.box { display: flex; align-items: center; gap: 8px; padding: 4px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.btn:hover { background: var(--raised); color: var(--text); }
+.btn.primary, .btn.primary:hover { background: var(--ink); color: var(--ground); font-weight: 600; }
+.ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); } .ib:hover { background: var(--raised); color: var(--text); }
+.ib.s { width: 28px; height: 28px; border-radius: 6px; } .ib[disabled] { opacity: .4; pointer-events: none; }
+.col { max-width: 768px; min-height: 100%; margin: 0 auto; padding: 24px 24px 0; display: flex; flex-direction: column; gap: 24px; }
+
+
+[hidden] { display: none !important; }
+.stage { flex: 1; min-height: 0; display: flex; justify-content: center; }
+.app { max-width: 100%; position: relative; } [data-win=narrow] .app { flex: 0 1 1000px; outline: 1px dashed var(--border-strong); }
+.side { width: 236px; flex: none; padding: 16px 12px 0 0; display: flex; flex-direction: column; gap: 2px; color: var(--muted); }
+.side b { padding: 0 10px 10px; color: var(--text); font-weight: 600; } .side a { height: 31px; padding: 0 10px; display: flex; align-items: center; border-radius: 8px; } .side a.on { background: var(--raised); color: var(--text); font-weight: 500; }
+.page { margin: 12px 0; border-radius: 16px; } .frame { flex: 1; min-width: 0; display: flex; padding-right: 12px; position: relative; }
+.top { gap: 12px; } .btn.line { border: 1px solid var(--border-strong); color: var(--text); } .btn.line:hover { background: var(--raised); } .btn.danger { border: 1px solid var(--failed-line); color: var(--failed); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12.5px; border-radius: 6px; }
+.seg { display: inline-flex; padding: 2px; border: 1px solid var(--border-strong); border-radius: 8px; } .seg span { height: 25px; padding: 0 8px; display: grid; place-items: center; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: var(--muted); } .seg .on { background: var(--raised); color: var(--text); }
+.grip { width: 16px; flex: none; display: grid; place-items: center; cursor: col-resize; touch-action: none; } .grip i { width: 4px; height: 56px; border-radius: 9px; background: var(--border); } .grip:hover i, .grip:focus-visible i { background: var(--border-hover); } .grip:focus-visible { outline: 0; } .grip:focus-visible i { background: var(--live); }
+.inset { flex: none; margin: 12px 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); overflow: hidden; animation: in .28s cubic-bezier(.16,1,.3,1); }
+@keyframes in { from { opacity: 0; transform: translateX(12px); } } @media (prefers-reduced-motion: reduce) { .inset { animation: none; } }
+.inset .bar { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 12px 0 20px; } .inset h2 { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inset .body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 20px 20px; display: flex; flex-direction: column; gap: 16px; }
+.log { padding-bottom: 12px; border-bottom: 1px solid var(--border); } .log small, .row small { display: block; font-size: 12.5px; color: var(--faint); }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 8px; border-bottom: 1px solid var(--border); text-align: left; } .row:hover { background: var(--surface); } .row.on { background: var(--raised); } .row span { flex: 1; min-width: 0; } .row em { font: 12px var(--mono); color: var(--muted); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 10px; } .kv span { color: var(--muted); } .kv b { font-weight: 500; }
+.old-scrim { position: fixed; inset: 0; z-index: 40; background: color-mix(in srgb, var(--ground) 60%, transparent); } .old-panel { position: fixed; inset: 0 0 0 auto; z-index: 41; width: 440px; max-width: 100%; background: var(--surface); border-left: 1px solid var(--border-strong); } .old-panel .bar { border-bottom: 1px solid var(--border); }
+.f { display: flex; flex-direction: column; gap: 6px; } .f label { font-size: 13px; font-weight: 500; } .f div { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 8px; }
+.foot { position: sticky; bottom: 0; margin-top: auto; display: flex; justify-content: flex-end; padding: 24px 0 16px; background: linear-gradient(transparent, var(--panel) 60%); }
+.menu { position: relative; } .ib[aria-pressed=true] { background: var(--raised); color: var(--text); }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review controls">
+  <div data-set="look">Look <button data-v="old">Shipped</button><button data-v="new">Proposed</button></div>
+  <div data-set="screen">Screen <button data-v="secrets">Secrets</button><button data-v="usage">Usage</button><button data-v="agent">New agent</button><button data-v="skill">Edit skill</button><button data-v="role">Role</button><button data-v="shares">Shared</button></div>
+  <div data-set="win">Window <button data-v="wide">Wide</button><button data-v="narrow">Small</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="warm">Warm</button></div>
+</nav>
+<div class="stage"><div class="app">
+  <aside class="rail">
+    <button class="t home" aria-label="Home"><svg class="i" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
+    <i></i>
+    <button class="t box on" aria-label="Talos"><span class="face"></span></button>
+    <button class="t box" aria-label="New"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  </aside>
+  <div class="side"><b>Talos</b><a>Chat</a><a>Memory</a><a>Skills</a><a data-nav="secrets">Secrets</a><a data-nav="usage">Usage</a></div>
+  <div class="frame" id="frame"></div>
+</div></div>
+<script>
+const root = document.documentElement, $ = (s, p = document) => p.querySelector(s)
+const ico = (d) => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`
+const X = ico('<path d="M18 6 6 18M6 6l12 12"/>'), PLUS = ico('<path d="M5 12h14M12 5v14"/>'), TRASH = ico('<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>')
+const MORE = ico('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>')
+const BELL = `<button class="ib" aria-label="Notifications">${ico('<path d="M10.268 21a2 2 0 0 0 3.464 0M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>')}</button>`
+const USE = [['Weekly build review', 'Chat', '$1.84', '412,006'], ['Nightly report', 'Task', '$0.92', '201,330'], ['Triage failed jobs', 'Trigger', '$0.41', '88,120'], ['Dream, 15 Dec', 'Dream', '$0.12', '30,411']]
+let open = null, width = 380
+const row = (id, name, sub, fact) => `<button class="row ${open === id ? 'on' : ''}" ${root.dataset.screen === 'usage' ? `data-open="${id}"` : ''}><span>${name}<small>${sub}</small></span><em>${fact}</em></button>`
+const field = (l, v) => `<div class="f"><label>${l}</label><div>${v}</div></div>`
+const quiet = () => root.dataset.look === 'old' ? '' : 'line'
+const PAGES = {
+  secrets: () => ['Secrets', `<button class="btn primary">${PLUS}Add secret</button><button class="ib" data-open="log" aria-label="More: Recent changes" title="More: Recent changes">${MORE}</button>`, '<div>' + row('a', 'GITHUB_TOKEN', 'Changed 2 days ago', '') + row('b', 'SENTRY_DSN', 'Changed last week', '') + row('c', 'REGISTRY_PASSWORD', 'Changed 3 weeks ago', '') + '</div>'],
+  usage: () => ['Usage', '<div class="seg"><span class="on">7 days</span><span>30 days</span></div>', '<div>' + USE.map((u, i) => row(String(i), u[0], u[1], u[2])).join('') + '</div>'],
+  agent: () => ['New agent', `<button class="btn ${quiet()}">Use Guided instead</button>`, field('Name', 'Talos') + field('Model', 'Sonnet 5.5') + field('What should it help you with, and how?', 'You look after the build.') + `<div class="foot"><div class="lifted box"><button class="btn ${quiet()}">Cancel</button><button class="btn primary">${PLUS}Create agent</button></div></div>`],
+  skill: () => ['Edit code-review', `<button class="btn ${quiet()}">Discard</button><button class="btn primary">Save</button>`, field('Name', 'code-review') + field('Description', 'Review a diff for bugs, then for clarity.') + field('Instructions', 'Point at lines, never rewrite whole files.')],
+  role: () => ['Maintainer', `<button class="btn line">Duplicate</button><button class="btn ${root.dataset.look === 'old' ? '' : 'danger'}">${TRASH}Delete</button><button class="btn primary">Save role</button>`, field('Can start chats', 'Yes') + field('Can change agents', 'Yes')],
+  shares: () => ['Shared conversations', root.dataset.look === 'old' ? '<button class="btn sm primary">My shares</button><button class="btn sm">All shares</button>' : '<div class="seg"><span class="on">My shares</span><span>All shares</span></div>', '<div>' + row('a', 'How a message travels', 'Anyone with the link', '4 views') + row('b', 'Release notes', 'People here', '11 views') + '</div>'] }
+function panel() {
+  if (open === null) return null
+  if (open === 'log') return ['Recent changes', [['Oz replaced GITHUB_TOKEN', '2 days ago'], ['Ada saved SENTRY_DSN', 'Last week'], ['Oz deleted OLD_DEPLOY_KEY', 'Last week'], ['Oz saved REGISTRY_PASSWORD', '3 weeks ago']].map(([a, b]) => `<div class="log">${a}<small>${b}</small></div>`).join('')]
+  const u = USE[open]
+  return [u[0], `<div class="kv"><span>Estimated cost</span><b>${u[2]}</b><span>Tokens</span><b>${u[3]}</b><span>Calls</span><b>14</b><span>Failed turns</span><b>0</b></div>` + ['09:41', '09:38', '09:30'].map((t) => `<div class="log">${t} · sonnet-5.5<small>12,044 in · 820 out</small></div>`).join('')]
+}
+function draw(fresh) {
+  const { screen, look } = root.dataset, [title, actions, body] = PAGES[screen](), p = panel()
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === screen))
+  const frame = $('#frame'), room = frame.clientWidth - 12
+  // The page keeps 400px. With less than that to spare, the panel takes the page's place.
+  const alone = p && look === 'new' && room - 16 - 320 < 400
+  width = Math.max(320, Math.min(width, room - 16 - 400))
+  const inner = p && `<div class="bar"><h2>${p[0]}</h2><button class="ib" data-close aria-label="Close">${X}</button></div><div class="body">${p[1]}</div>`
+  frame.innerHTML = `<main class="page" ${alone ? 'hidden' : ''}><div class="top"><h1>${title}</h1><div class="lifted box">${actions}${BELL}</div></div><div class="scroll"><div class="col">${body}</div></div></main>`
+    + (!p ? '' : look === 'old' ? `<div class="old-scrim" data-close></div><div class="inset old-panel" style="margin:0;border-radius:0">${inner}</div>`
+    : `${alone ? '' : '<div class="grip" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the panel"><i></i></div>'}<aside class="inset" aria-label="${p[0]}" style="${alone ? 'flex:1' : `width:${width}px`}${fresh ? '' : ';animation:none'}">${inner}</aside>`)
+  frame.querySelectorAll('[data-open]').forEach((b) => b.onclick = () => { const was = open; open = open === b.dataset.open ? null : b.dataset.open; draw(was === null) })
+  frame.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => { open = null; draw() })
+  const grip = $('.grip', frame)
+  if (grip) {
+    grip.onpointerdown = (e) => { grip.setPointerCapture(e.pointerId); const x = e.clientX, w = width; grip.onpointermove = (m) => { width = Math.max(320, Math.min(w + x - m.clientX, room - 416)); $('.inset', frame).style.width = width + 'px' } ; grip.onpointerup = () => { grip.onpointermove = null } }
+    grip.onkeydown = (e) => { const d = { ArrowLeft: 16, ArrowRight: -16 }[e.key]; if (d) { width += d; draw(); $('.grip').focus() } }
+  }
+}
+function set(k, v) {
+  root.dataset[k] = v
+  document.querySelectorAll(`[data-set=${k}] button`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v))
+  if (k === 'screen') open = v === 'secrets' ? 'log' : v === 'usage' ? '0' : null
+  draw(true)
+}
+document.querySelectorAll('[data-set] button').forEach((b) => b.onclick = () => set(b.parentNode.dataset.set, b.dataset.v))
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && open !== null) { open = null; draw() } })
+addEventListener('resize', () => draw())
+for (const k of ['look', 'win', 'theme', 'screen']) set(k, new URLSearchParams(location.search).get(k) ?? root.dataset[k])
+</script>
+</body>
+</html>

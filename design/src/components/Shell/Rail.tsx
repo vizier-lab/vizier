@@ -756,10 +756,12 @@ export function Rail({
 
   return (
     <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-16 pb-14", className)} {...rest}>
-      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} className={cx("rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
+      {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
+          rule under it sits as far from the icon as from the first tile. */}
+      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} className={cx("h-34! rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
         <Icon name="home" size={20} />
       </RailLink>
-      <span aria-hidden className="h-px w-22 bg-border-hover" />
+      <span aria-hidden className="-mt-6 h-px w-22 bg-border-hover" />
       {/* The list clips where it scrolls: this room keeps a first tile's badge, which stands 6px
           above the tile with its ring, inside it without moving anything. */}
       <div className="-mt-6 flex min-h-0 w-full flex-1 flex-col items-center gap-10 overflow-y-auto overflow-x-clip pt-6 [scrollbar-width:none]">

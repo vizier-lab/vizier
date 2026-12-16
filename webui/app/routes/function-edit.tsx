@@ -120,7 +120,7 @@ export default function FunctionEditPage() {
             meta={fn ? `version ${fn.current_version} · saved as version ${fn.current_version + 1}` : undefined}
             actions={
                 <>
-                    <Button variant="ghost" onClick={() => navigate(back)} disabled={busy}>
+                    <Button onClick={() => navigate(back)} disabled={busy}>
                         Cancel
                     </Button>
                     <Button type="submit" form={FORM} variant="primary" loading={busy} disabled={!valid}>

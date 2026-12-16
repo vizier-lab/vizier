@@ -1,4 +1,4 @@
-import { Button, Notice } from '@vizier/design'
+import { ActionBar, Button, Notice } from '@vizier/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate } from 'react-router'
 import { maySelfManage, usePermissions } from '../lib/access'
@@ -75,7 +75,7 @@ export default function AgentNew() {
             title="New agent"
             width="narrow"
             actions={
-                <Button variant="ghost" onClick={() => navigate(`${withNewAgent('/')}&step=who`)}>
+                <Button onClick={() => navigate(`${withNewAgent('/')}&step=who`)}>
                     Use Guided instead
                 </Button>
             }
@@ -95,14 +95,19 @@ export default function AgentNew() {
                 permissions={permissions}
                 reveal={reveal}
             />
-            <div className="sticky bottom-0 z-10 flex justify-end gap-8 border-t border-border bg-ground py-12">
-                <Button variant="ghost" onClick={() => navigate(-1)}>
-                    Cancel
-                </Button>
-                <Button variant="primary" icon="plus" onClick={submit}>
-                    Create agent
-                </Button>
-            </div>
+            <ActionBar
+                className="-mb-20 sm:-mb-24"
+                end={
+                    <>
+                        <Button onClick={() => navigate(-1)}>
+                            Cancel
+                        </Button>
+                        <Button variant="primary" icon="plus" onClick={submit}>
+                            Create agent
+                        </Button>
+                    </>
+                }
+            />
             <ConfirmDialog
                 open={blocker.state === 'blocked'}
                 title="Discard this agent?"

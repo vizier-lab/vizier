@@ -1,4 +1,4 @@
-import { DayBars, EntryList, EntryRow, FilterTabs, KeyValueList, MenuItem, Meter, MoreMenu, Notice, SettingsFold, Skeleton, SlideOver, Table, TableRow, TextLink } from '@vizier/design'
+import { DayBars, EntryList, EntryRow, FilterTabs, KeyValueList, MenuItem, Meter, MoreMenu, Notice, SettingsFold, Skeleton, TextLink } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { conversationUsage, usageReport, type Activity, type Breakdown, type ConversationUsage, type CostlyConversation, type ModelRowDto, type UsageKind, type UsageReport } from '../api/endpoints/usage'
@@ -6,6 +6,7 @@ import { abbreviate, absoluteTime, cost, count } from '../lib/format'
 import { ACTIVITY_LABEL, KIND_LABEL, alternativesTitle, amountOf, dailyBars, formatUnits, isFree, partName, priceNote, rangeDates, shareOf, unpricedMedia, versusPrevious, type Dimension, type Measure } from '../lib/usage'
 import { Group, PageEmpty, Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
+import { SidePanel } from '../screens/shared/SidePanel'
 import { toast } from '../stores/toasts'
 
 const DIMENSIONS: { value: Dimension; label: string }[] = [
@@ -195,11 +196,12 @@ function Costliest({ agentId, rows, dates }: { agentId: string; rows: CostlyConv
                         name={c.label}
                         detail={ACTIVITY_LABEL[c.activity as Activity]}
                         fact={<span className="tabular-nums">{c.cost_usd != null ? cost(c.cost_usd) : `${abbreviate(c.tokens)} tokens`}</span>}
+                        selected={open?.row === c}
                         onSelect={() => void show(c)}
                     />
                 ))}
             </EntryList>
-            <SlideOver open={open !== null} title={open?.row.label ?? ''} onClose={() => setOpen(null)}>
+            <SidePanel open={open !== null} title={open?.row.label ?? ''} onClose={() => setOpen(null)}>
                 <div className="flex flex-col gap-24">
                     {!usage ? (
                         <Skeleton lines={5} />
@@ -214,24 +216,29 @@ function Costliest({ agentId, rows, dates }: { agentId: string; rows: CostlyConv
                                     { label: 'Failed turns', value: usage.summary.failed.turns },
                                 ]}
                             />
-                            <Table label="Calls" dense columns={[{ label: 'When' }, { label: 'Model' }, { label: 'In', align: 'end' }, { label: 'Out', align: 'end' }, { label: 'Cost', align: 'end' }]}>
+                            <ul aria-label="Calls" className="flex flex-col divide-y divide-border border-t border-border">
                                 {usage.calls.map((c, i) => {
                                     const media = c.kind && c.kind !== 'text' ? [KIND_LABEL[c.kind as UsageKind], formatUnits(c.units), c.variant].filter(Boolean).join(' ') : null
                                     return (
-                                        <TableRow
-                                            key={i}
-                                            endAligned={[2, 3, 4]}
-                                            cells={[absoluteTime(c.at), `${c.model}${media ? ` · ${media}` : ''}${c.failed ? ' · failed' : ''}`, count(c.input_tokens), count(c.output_tokens), usd(c.cost_usd)]}
-                                        />
+                                        <li key={i} className="flex flex-col gap-2 py-10">
+                                            <span className="flex items-baseline gap-12">
+                                                <span className="min-w-0 flex-1 type-ui text-fg [overflow-wrap:anywhere]">{c.model}</span>
+                                                <span className="shrink-0 type-small tabular-nums text-muted">{usd(c.cost_usd)}</span>
+                                            </span>
+                                            <span className="type-small tabular-nums text-faint">
+                                                {[absoluteTime(c.at), media, `${count(c.input_tokens)} in, ${count(c.output_tokens)} out`].filter(Boolean).join(' · ')}
+                                                {c.failed && <span className="text-failed-text"> · failed</span>}
+                                            </span>
+                                        </li>
                                     )
                                 })}
-                            </Table>
+                            </ul>
                             {usage.more > 0 && <p className="type-small text-faint">And {usage.more} more calls.</p>}
                             {usage.link && <TextLink href={usage.link.path} arrow="forward">Open the conversation</TextLink>}
                         </>
                     )}
                 </div>
-            </SlideOver>
+            </SidePanel>
         </Section>
     )
 }

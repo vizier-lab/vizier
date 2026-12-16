@@ -147,9 +147,13 @@ export default function AgentConfig() {
             />
 
             {dirty && (
-                <div className="sticky bottom-0 z-10 pt-16 pb-16">
-                    <SaveBar message={saveMessage(form.name, restarts)} saving={saving} onSave={() => void save()} onDiscard={() => (setDraft(saved), setSaveError(undefined))} />
-                </div>
+                <SaveBar
+                    className="-mb-20 sm:-mb-24"
+                    message={saveMessage(form.name, restarts)}
+                    saving={saving}
+                    onSave={() => void save()}
+                    onDiscard={() => (setDraft(saved), setSaveError(undefined))}
+                />
             )}
 
             <ConfirmDialog

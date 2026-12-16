@@ -1,8 +1,9 @@
-import { EmptyState, EntryList, Pagination, SaveBar, SearchField, SettingsFold, SettingsSection, SlideOver } from '@vizier/design'
+import { EmptyState, EntryList, Pagination, SaveBar, SearchField, SettingsFold, SettingsSection } from '@vizier/design'
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { PAGE_SIZE, pageCount } from '../../lib/paging'
 import { useHere } from '../../lib/returnTo'
+import { SidePanel } from './SidePanel'
 
 /**
  * The parts the agent's pages are built from: sections of one-line rows, where a long group shows
@@ -126,11 +127,7 @@ export function FoldedGroup({ summary, children }: { summary: string; children: 
 
 /** The foot of a form: what saving does, Cancel and the button. It stays in view while the form scrolls. */
 export function FormBar(props: ComponentProps<typeof SaveBar>) {
-    return (
-        <div className="sticky bottom-0 z-10 mt-auto pt-16 pb-16">
-            <SaveBar discardLabel="Cancel" {...props} />
-        </div>
-    )
+    return <SaveBar discardLabel="Cancel" className="mt-auto -mb-20 sm:-mb-24" {...props} />
 }
 
 /** What removes the thing the page is about, after everything else on it. */
@@ -145,9 +142,9 @@ export function DeleteAction({ children, onClick }: { children: ReactNode; onCli
 /** Who changed what, beside the page: asked for from its "…" menu. */
 export function Changes({ open, onClose, title = 'Changes', children }: { open: boolean; onClose: () => void; title?: string; children: ReactNode }) {
     return (
-        <SlideOver open={open} title={title} onClose={onClose}>
+        <SidePanel open={open} title={title} onClose={onClose}>
             {open && children}
-        </SlideOver>
+        </SidePanel>
     )
 }
 

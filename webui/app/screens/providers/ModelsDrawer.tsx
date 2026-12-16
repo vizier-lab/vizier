@@ -1,4 +1,4 @@
-import { Button, IconButton, Notice, SearchField, SlideOver, Skeleton } from '@vizier/design'
+import { Button, IconButton, Notice, SearchField, Skeleton } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
 import { ApiError } from '../../api/client'
 import type { ModelSummary } from '../../api/endpoints/catalogue'
@@ -15,6 +15,7 @@ import { capabilityLine } from '../../lib/models'
 import { entryLimits, pricingCandidates, pricingNote, SSO_PROVIDER } from '../../lib/providers'
 import { toast } from '../../stores/toasts'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
+import { SidePanel } from '../shared/SidePanel'
 import { ProfileEntryForm } from './ProfileEntryForm'
 
 type Props = {
@@ -144,7 +145,7 @@ export function ModelsDrawer({ provider, onClose, onFetched }: Props) {
 
     return (
         <>
-            <SlideOver
+            <SidePanel
                 open={provider !== null}
                 title={provider ? `${provider.name} models` : ''}
                 onClose={onClose}
@@ -238,7 +239,7 @@ export function ModelsDrawer({ provider, onClose, onFetched }: Props) {
                         </ul>
                     )}
                 </div>
-            </SlideOver>
+            </SidePanel>
 
             <ConfirmDialog
                 open={removing !== null}

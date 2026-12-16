@@ -1,4 +1,4 @@
-import { Button, IconButton, Notice } from '@vizier/design'
+import { Button, FilterTabs, IconButton, Notice } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { getShare, listShares, revokeShare, sharePath, type ShareListItem } from '../../api/shares'
 import { exportOfflineSnapshot } from '../../lib/share/export'
@@ -155,22 +155,15 @@ export function MySharesPage() {
             description="Manage links created to share conversations. Revoking a link stops visitors from opening it immediately."
             actions={
                 isAdmin ? (
-                    <div className="flex items-center gap-8">
-                        <Button
-                            variant={!all ? 'primary' : 'ghost'}
-                            size="sm"
-                            onClick={() => setAll(false)}
-                        >
-                            My shares
-                        </Button>
-                        <Button
-                            variant={all ? 'primary' : 'ghost'}
-                            size="sm"
-                            onClick={() => setAll(true)}
-                        >
-                            All shares
-                        </Button>
-                    </div>
+                    <FilterTabs
+                        aria-label="Whose shares"
+                        value={all ? 'all' : 'mine'}
+                        onChange={(v) => setAll(v === 'all')}
+                        options={[
+                            { value: 'mine', label: 'My shares' },
+                            { value: 'all', label: 'All shares' },
+                        ]}
+                    />
                 ) : undefined
             }
         >

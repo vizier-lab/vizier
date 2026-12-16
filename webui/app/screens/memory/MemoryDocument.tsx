@@ -403,7 +403,7 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
             actions={
                 <>
                     {dirty && <UnsavedIndicator>Unsaved · draft kept in this browser</UnsavedIndicator>}
-                    <Button variant="ghost" onClick={() => (clearDraft(key), navigate(back))}>
+                    <Button onClick={() => (clearDraft(key), navigate(back))}>
                         {dirty ? 'Discard' : 'Cancel'}
                     </Button>
                     <Button variant="primary" loading={saving} disabled={!dirty} shortcut="Ctrl S" onClick={() => void save()}>

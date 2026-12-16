@@ -128,7 +128,7 @@ function SkillEditForm() {
             actions={
                 <>
                     {dirty && <UnsavedIndicator>Unsaved · draft kept in this browser</UnsavedIndicator>}
-                    <Button variant="ghost" onClick={() => (dirty ? discard() : navigate(back))}>
+                    <Button onClick={() => (dirty ? discard() : navigate(back))}>
                         {dirty ? 'Discard' : 'Cancel'}
                     </Button>
                     <Button variant="primary" loading={saving} disabled={!canSave} shortcut="Ctrl S" onClick={() => void save()}>

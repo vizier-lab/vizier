@@ -113,6 +113,7 @@ export * from "./components/AppRow";
 export * from "./components/ImageGallery";
 export * from "./components/InlineCode";
 export * from "./components/InlineSelect";
+export * from "./components/InsetPanel";
 export * from "./components/IntegrationCard";
 export * from "./components/IntegrationLogo";
 export * from "./components/MoreMenu";
