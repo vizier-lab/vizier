@@ -33,6 +33,8 @@ pub const DRIVE_SCOPES: [&str; 3] = [
     SCOPE_SPREADSHEETS_READONLY,
 ];
 pub const PUBSUB_SCOPES: [&str; 1] = [SCOPE_PUBSUB];
+/// Basic identity, so `/userinfo` answers and the card can name the account. Not a service scope.
+pub const OPENID_SCOPES: [&str; 2] = ["openid", "email"];
 
 fn bool_setting(settings: &Value, key: &str, default: bool) -> bool {
     settings.get(key).and_then(Value::as_bool).unwrap_or(default)
@@ -136,7 +138,8 @@ impl IntegrationKind for GoogleWorkspaceKind {
     }
 
     fn scopes(&self, settings: &Value) -> Vec<&'static str> {
-        let mut scopes = Vec::new();
+        // `openid email` is what lets the account address be read; the service scopes stay minimal.
+        let mut scopes = OPENID_SCOPES.to_vec();
         if gmail_on(settings) {
             scopes.extend(GMAIL_SCOPES);
         }
@@ -262,7 +265,7 @@ mod tests {
                 for drive in [false, true] {
                     for pull in [false, true] {
                         let s = settings(gmail, calendar, drive, pull);
-                        let mut expected: Vec<&str> = Vec::new();
+                        let mut expected: Vec<&str> = OPENID_SCOPES.to_vec();
                         if gmail {
                             expected.extend(GMAIL_SCOPES);
                         }
@@ -340,7 +343,7 @@ mod tests {
                 "gmail": true,
                 "calendar": false,
                 "drive": false,
-                "granted_scopes": [SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
+                "granted_scopes": ["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
             }),
             enabled: true,
             attention: None,
@@ -376,7 +379,7 @@ mod tests {
         assert!(tools.keys().all(|name| name.starts_with("google_workspace_gmail_")));
         assert_eq!(
             GoogleWorkspaceKind.scopes(&before.settings),
-            vec![SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE]
+            vec!["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE]
         );
 
         let new_settings = json!({
@@ -386,7 +389,7 @@ mod tests {
             "gmail": true,
             "calendar": true,
             "drive": false,
-            "granted_scopes": [SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
+            "granted_scopes": ["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
         });
         crate::integrations::service::update(
             &deps,
@@ -428,7 +431,7 @@ mod tests {
         let reconnected = deps.storage.get_integration(&id).await.unwrap().unwrap();
         assert!(reconnected.attention.is_none());
         let old: std::collections::HashSet<_> =
-            [SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE].into_iter().collect();
+            ["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE].into_iter().collect();
         let added: Vec<_> = GoogleWorkspaceKind
             .scopes(&reconnected.settings)
             .into_iter()
