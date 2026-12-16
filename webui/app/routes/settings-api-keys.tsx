@@ -151,7 +151,7 @@ function NewKeyForm({ onCancel, onCreated }: { onCancel: () => void; onCreated: 
             <TextField label="Name" value={name} placeholder="home-assistant" helper="What the key is for." autoFocus onChange={(e) => setName(e.target.value)} />
             <Select label="Expires" options={EXPIRY} value={expiry} onChange={setExpiry} />
             <div className="flex justify-end gap-8">
-                <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+                <Button type="button" onClick={onCancel}>Cancel</Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!name.trim()}>Create key</Button>
             </div>
         </form>

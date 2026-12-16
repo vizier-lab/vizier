@@ -209,7 +209,7 @@ function CategoryForm({ category, onCancel, onSave }: CategoryFormProps) {
             <TextField label="Description" value={description} helper="One line saying what the category is for." onChange={(e) => setDescription(e.target.value)} />
             <p className="type-small-para text-muted">The agent sees the change from its next turn.</p>
             <div className="flex justify-end gap-10">
-                <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
+                <Button type="button" onClick={onCancel} disabled={busy}>
                     Cancel
                 </Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!canSave}>

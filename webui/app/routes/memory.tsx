@@ -430,7 +430,7 @@ function NewMemoryDialog({ kind, bundle: initial, onClose, onCreate }: { kind: '
                     />
                 )}
                 <div className="flex justify-end gap-8">
-                    <Button type="button" variant="ghost" onClick={onClose}>
+                    <Button type="button" onClick={onClose}>
                         Cancel
                     </Button>
                     <Button type="submit" variant="primary" loading={busy} disabled={!valid}>

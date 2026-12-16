@@ -213,7 +213,7 @@ function AddUser({ roles, onCancel, onAdded }: { roles: { value: string; label: 
             <TextField label="Password" type="password" autoComplete="new-password" value={password} invalid={short} helper="At least 8 characters." onChange={(e) => setPassword(e.target.value)} />
             <Select label="Role" options={roles} value={role || undefined} placeholder="Choose a role" onChange={setRole} />
             <div className="flex justify-end gap-8">
-                <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+                <Button type="button" onClick={onCancel}>Cancel</Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!username.trim() || password.length < 8}>Add user</Button>
             </div>
         </form>

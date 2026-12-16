@@ -271,7 +271,7 @@ function SecretForm({ mode, name: fixedName, message, onCancel, onSave }: FormPr
                 onChange={(e) => setValue(e.target.value)}
             />
             <div className="flex justify-end gap-10">
-                <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
+                <Button type="button" onClick={onCancel} disabled={busy}>
                     Cancel
                 </Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!canSave}>
