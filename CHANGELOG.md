@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.2] - 2026-12-16
+
+### 🚀 Features
+
+- Switch integrations off and share MCP servers install-wide (#258)
+- *(webui)* Calmer agent pages (#257)
 ## [0.18.1] - 2026-12-15
 
 ### 🐛 Bug Fixes
@@ -18,6 +24,10 @@ All notable changes to this project will be documented in this file.
 ### 🧪 Testing
 
 - *(triggers)* Wait for the untriaged event's run instead of racing it
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.18.1
 ## [0.18.0] - 2026-12-15
 
 ### 🚀 Features
