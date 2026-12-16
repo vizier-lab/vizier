@@ -24,6 +24,8 @@ pub mod perm {
     pub const SHELL: &str = "agents:shell";
     pub const MODEL_OVERRIDE: &str = "agents:model_override";
     pub const SHARE_CONVERSATIONS: &str = "agents:share_conversations";
+    /// Decide what every agent on the install may use, and set up global MCP servers.
+    pub const SETTINGS_INTEGRATIONS: &str = "settings:integrations";
     /// Add the Metavizier addon, and have an agent that has it manage agents for you.
     pub const METAVIZIER: &str = "metavizier";
 }

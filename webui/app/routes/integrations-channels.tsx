@@ -1,13 +1,14 @@
 import { Button, EntryList, EntryRow, IntegrationLogo, KeyValueList, MenuItem, MoreMenu, Skeleton, Switch, TextField } from '@vizier/design'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
-import { createIntegration, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
+import { createIntegration, integrationKinds, removeIntegration, updateIntegration, type IntegrationItem } from '../api/endpoints/integrations'
 import { joinNames } from '../lib/connect'
 import { cardState } from '../lib/integrations'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { draftOf, isComplete, settingsOf, type WhatsAppDraft } from '../lib/whatsapp'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
 import { InlineForm, RemoveLink } from '../screens/integrations/InlineForm'
+import { TurnedOffNote, useTurnedOffLabel } from '../screens/integrations/TurnedOff'
 import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsApp'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageEmpty } from '../screens/shared/Entries'
@@ -51,6 +52,8 @@ const failureOf = (item: IntegrationItem): string | undefined => {
 function standing(item?: IntegrationItem): { fact: string; tone?: 'failed' | 'waiting' } {
     if (!item) return { fact: 'Not connected' }
     switch (cardState(item.status, item.enabled)) {
+        case 'turned-off':
+            return { fact: 'Turned off by an admin' }
         case 'disabled':
             return { fact: 'Off' }
         case 'failed':
@@ -69,7 +72,14 @@ export default function IntegrationsChannels() {
     const { agentId = '' } = useParams()
     const { data, error, reload } = useIntegrationList(agentId, 'channel')
     const agentName = useAgents((s) => s.agents.find((a) => a.agent_id === agentId)?.name) ?? agentId
-    const platforms = builtPlatforms(useCapabilities((s) => s.features))
+    const [off, setOff] = useState<string[]>([])
+    useEffect(() => {
+        // Not knowing only offers a platform the server would refuse, with its reason.
+        integrationKinds('channel').then((kinds) => setOff(kinds.filter((k) => k.turned_off).map((k) => k.id)), () => {})
+    }, [])
+    const turnedOff = useTurnedOffLabel('channels')
+    const built = builtPlatforms(useCapabilities((s) => s.features))
+    const platforms = built.filter((p) => !off.includes(p.value))
     // By platform, not by connection, so a row stays open while what is under it is connected.
     const [open, setOpen] = useState<Record<string, boolean>>({})
     const [changes, setChanges] = useState(false)
@@ -94,6 +104,7 @@ export default function IntegrationsChannels() {
 
     const row = ({ key, kind, item }: Row) => {
         const { fact, tone } = standing(item)
+        const isOff = item?.status.state === 'turned_off'
         // Nothing to open for someone who may not connect it.
         const body = item ? (
             <Connection item={item} onSave={(settings) => save(item, settings)} onDelete={() => setDeleting(item)} />
@@ -107,11 +118,11 @@ export default function IntegrationsChannels() {
                 name={platformLabel(kind)}
                 fact={fact}
                 tone={tone}
-                off={!!item && !item.enabled}
+                off={isOff || (!!item && !item.enabled)}
                 open={!!open[kind]}
                 onOpenChange={(o) => setOpen((s) => ({ ...s, [kind]: o }))}
                 action={
-                    item && (
+                    item && !isOff && (
                         <Switch
                             checked={item.enabled}
                             disabled={!item.can_edit}
@@ -143,6 +154,13 @@ export default function IntegrationsChannels() {
                 <PageEmpty kind="error" title="Couldn’t load channels" message={error.message} />
             ) : !data ? (
                 <Skeleton lines={3} />
+            ) : rows.length === 0 && built.length > 0 ? (
+                <PageEmpty
+                    kind="empty"
+                    icon="channels"
+                    title="Chat platforms are turned off"
+                    message={turnedOff ? <>{turnedOff}. The agent still talks in the WebUI.</> : 'An admin turned them off for every agent. The agent still talks in the WebUI.'}
+                />
             ) : rows.length === 0 ? (
                 <PageEmpty kind="empty" icon="channels" title="No chat platforms in this build" message={NO_PLATFORMS_MESSAGE} />
             ) : (
@@ -188,6 +206,7 @@ function Connect({ kind, onConnect }: { kind: string; onConnect: (settings: Reco
 /** A connection that exists: how it is set up, or what is wrong with it. */
 function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave: (settings: Record<string, unknown>) => Promise<void>; onDelete: () => void }) {
     const [changing, setChanging] = useState(false)
+    const off = item.status.state === 'turned_off'
     const failure = item.enabled ? failureOf(item) : undefined
     const broken = item.enabled && cardState(item.status, item.enabled) === 'failed'
     const remove = item.can_edit && <RemoveLink onClick={onDelete}>{item.legacy_linked ? 'Unlink connection' : 'Delete connection'}</RemoveLink>
@@ -196,10 +215,11 @@ function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave:
         setChanging(false)
     }
     const whatsapp = item.kind === 'whatsapp'
-    const editing = item.can_edit && (changing || broken)
+    const editing = item.can_edit && !off && (changing || broken)
     const cancel = broken ? undefined : () => setChanging(false)
     return (
         <>
+            {off && <TurnedOffNote page="channels" />}
             {failure && <p className="type-ui text-failed-text">{failure}</p>}
             {!editing &&
                 (whatsapp ? (
@@ -229,9 +249,11 @@ function Connection({ item, onSave, onDelete }: { item: IntegrationItem; onSave:
             ) : (
                 item.can_edit && (
                     <div className="flex flex-wrap items-center gap-12">
-                        <Button size="sm" onClick={() => setChanging(true)}>
-                            {whatsapp ? 'Edit' : 'Replace token'}
-                        </Button>
+                        {!off && (
+                            <Button size="sm" onClick={() => setChanging(true)}>
+                                {whatsapp ? 'Edit' : 'Replace token'}
+                            </Button>
+                        )}
                         {remove}
                     </div>
                 )

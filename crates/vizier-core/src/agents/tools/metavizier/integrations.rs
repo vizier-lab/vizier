@@ -4,7 +4,10 @@ use serde_json::{Value, json};
 
 use super::refused;
 use crate::{
-    agents::tools::{ToolCategory, ToolContext, VizierTool},
+    agents::tools::{
+        ToolCategory, ToolContext, VizierTool,
+        self_integrations::{global_server_named, global_servers},
+    },
     dependencies::VizierDependencies,
     error::VizierError,
     integrations::service::IntegrationPatch,
@@ -102,6 +105,7 @@ tool!(ListAgentIntegrations);
 tool!(AddIntegration);
 tool!(ChangeIntegration);
 tool!(RemoveIntegration);
+tool!(ConnectAgentGlobalServer);
 
 // --- metavizier_list_integrations ------------------------------------------------------------
 
@@ -125,7 +129,7 @@ impl VizierTool for ListAgentIntegrations {
     }
 
     fn description(&self) -> String {
-        "List another agent's addons, MCP servers and channels, with their status and settings. Secrets are masked.".into()
+        "List another agent's addons, MCP servers and channels, with their status and settings, and the global MCP servers it can connect to. Secrets are masked.".into()
     }
 
     async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
@@ -134,7 +138,9 @@ impl VizierTool for ListAgentIntegrations {
         let services = Services::new(self.deps.clone());
         let found = service::list(&services, &acting.who, &args.agent_id, None).await.map_err(refused)?;
         let integrations: Vec<Value> = found.items.into_iter().map(view).collect();
-        Ok(json!({ "integrations": integrations }))
+        let servers =
+            service::list_global_servers(&services, &acting.who, &args.agent_id).await.map_err(refused)?.items;
+        Ok(json!({ "integrations": integrations, "global_servers": global_servers(servers) }))
     }
 }
 
@@ -307,5 +313,62 @@ impl VizierTool for RemoveIntegration {
         })
         .await?;
         Ok(with_warning(json!({ "removed": args.id }), warning))
+    }
+}
+
+// --- metavizier_connect_global_server --------------------------------------------------------
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct ConnectAgentArgs {
+    /// The agent's id.
+    pub agent_id: String,
+    /// The global server's name, from metavizier_list_integrations.
+    pub name: String,
+    /// `true` to connect the agent to it, `false` to disconnect.
+    pub connected: bool,
+}
+
+#[async_trait::async_trait]
+impl VizierTool for ConnectAgentGlobalServer {
+    type Input = ConnectAgentArgs;
+    type Output = Value;
+
+    fn name() -> String {
+        "metavizier_connect_global_server".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        None
+    }
+
+    fn description(&self) -> String {
+        "Connect another agent to a global MCP server an administrator set up, or disconnect it. It applies from that agent's next turn.".into()
+    }
+
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        let acting = acting(&self.deps, ctx).await?;
+        let agent = target(&self.deps, &acting, &args.agent_id).await?;
+        let services = Services::new(self.deps.clone());
+        // Only what the person asking could see on that agent.
+        let listed = service::list_global_servers(&services, &acting.who, &args.agent_id).await.map_err(refused)?;
+        if !listed.can_manage {
+            return Err(VizierError("the person asking may not manage this agent's integrations".into()));
+        }
+        let server = global_server_named(&self.deps, &args.agent_id, &args.name).await?;
+        let out = json!({ "agent_id": args.agent_id, "name": server.name, "connected": args.connected });
+        if server.connected == args.connected {
+            return Ok(out);
+        }
+        let who = acting.who.clone();
+        let ((), warning) = recorded(&self.deps, &acting, async move {
+            service::set_global_server(&services, &who, &args.agent_id, &server.id, args.connected).await?;
+            let action = match args.connected {
+                true => AgentChangeAction::IntegrationAdded,
+                false => AgentChangeAction::IntegrationRemoved,
+            };
+            Ok(((), done(&args.agent_id, agent, action, &server.name)))
+        })
+        .await?;
+        Ok(with_warning(out, warning))
     }
 }

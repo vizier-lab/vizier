@@ -19,6 +19,10 @@ pub enum IntegrationConflict {
     NameInUseOnAgent { integration_id: String, name: String },
     /// The agent already has a configuration of this addon; edit that one instead.
     AddonInstalled { integration_id: String, name: String },
+    /// Another global MCP server has this name.
+    NameInUse { server_id: String, name: String },
+    /// Agents connected to this global MCP server have one of their own by the new name.
+    NameInUseOnAgents { count: usize, name: String },
 }
 
 impl IntegrationConflict {
@@ -28,16 +32,21 @@ impl IntegrationConflict {
             Self::PlatformInUseOnAgent { .. } => "platform_in_use_on_agent",
             Self::NameInUseOnAgent { .. } => "name_in_use_on_agent",
             Self::AddonInstalled { .. } => "addon_installed",
+            Self::NameInUse { .. } => "name_in_use",
+            Self::NameInUseOnAgents { .. } => "name_in_use_on_agents",
         }
     }
 
-    /// The integration already holding what was asked for.
+    /// The integration already holding what was asked for, as `(id, name)`. The id is empty when
+    /// several do.
     pub fn conflicting(&self) -> (&str, &str) {
         match self {
             Self::TokenInUse { integration_id, name }
             | Self::PlatformInUseOnAgent { integration_id, name }
             | Self::NameInUseOnAgent { integration_id, name }
-            | Self::AddonInstalled { integration_id, name } => (integration_id, name),
+            | Self::AddonInstalled { integration_id, name }
+            | Self::NameInUse { server_id: integration_id, name } => (integration_id, name),
+            Self::NameInUseOnAgents { name, .. } => ("", name),
         }
     }
 }
@@ -57,6 +66,13 @@ impl std::fmt::Display for IntegrationConflict {
                 f,
                 "this addon is already installed as '{name}' ({integration_id}); edit that one instead"
             ),
+            Self::NameInUse { .. } => write!(f, "there is already a global server named '{name}'"),
+            Self::NameInUseOnAgents { count: 1, .. } => {
+                write!(f, "1 connected agent already has a server named '{name}'")
+            }
+            Self::NameInUseOnAgents { count, .. } => {
+                write!(f, "{count} connected agents already have a server named '{name}'")
+            }
         }
     }
 }
@@ -67,6 +83,9 @@ impl std::error::Error for IntegrationConflict {}
 pub trait IntegrationStorage {
     async fn list_integrations(&self) -> Result<Vec<Integration>>;
 
+    /// What is stored on the agent, for showing, managing or deleting it. What the agent may
+    /// *use* is [`crate::integrations::effective::in_use`]: the install can have turned off
+    /// something this still returns.
     async fn list_agent_integrations(&self, agent_id: &str) -> Result<Vec<Integration>>;
 
     async fn get_integration(&self, id: &str) -> Result<Option<Integration>>;
@@ -92,7 +111,7 @@ pub trait IntegrationStorage {
     async fn unlink(&self, id: &str, agent_id: &str, event: &EventDraft) -> Result<Vec<AgentId>>;
 
     /// For a deleted agent: the integrations linked only to it are deleted, its links to legacy
-    /// ones removed, and its grants and events dropped. Returns the deleted integrations' ids.
+    /// ones and its connections to global servers removed, and its grants and events dropped. Returns the deleted integrations' ids.
     async fn delete_agent_integrations(&self, agent_id: &str) -> Result<Vec<String>>;
 
     async fn list_grants(&self, agent_id: &str) -> Result<Vec<IntegrationGrant>>;

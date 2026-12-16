@@ -1,5 +1,5 @@
 //! An agent managing its own integrations (specs/017-agent-self-integrations, contracts/
-//! agent-tools.md): five tools, present only while someone who manages the agent's
+//! agent-tools.md): tools present only while someone who manages the agent's
 //! integrations has switched at least one family on. Every call re-reads the switches and goes
 //! through `integrations::service`, so the agent is held to exactly the rules a person is.
 
@@ -9,10 +9,12 @@ use serde_json::{Value, json};
 
 use crate::{
     agents::tools::{ToolCategory, ToolContext, VizierTool, VizierToolSet, mcp_category_name},
-    channels::connections::status_of,
     dependencies::VizierDependencies,
     error::VizierError,
-    integrations::service::{self, Actor, IntegrationPatch, NewIntegration, ServiceError},
+    integrations::{
+        effective::kinds_off,
+        service::{self, Actor, IntegrationPatch, NewIntegration, ServiceError},
+    },
     schema::{AgentConfig, AgentId, ChannelPlatform, Integration, IntegrationFamily, IntegrationStatus},
     storage::{agent::AgentStorage, integration::IntegrationStorage},
 };
@@ -28,12 +30,16 @@ pub fn toolset(agent_id: &AgentId, deps: &VizierDependencies, granted: &[Integra
         return VizierToolSet::new();
     }
     let base = Base { agent_id: agent_id.clone(), deps: deps.clone(), granted: granted.to_vec() };
-    VizierToolSet::new()
+    let tools = VizierToolSet::new()
         .tool(ListIntegrationKinds(base.clone()))
         .tool(ListIntegrations(base.clone()))
         .tool(CreateIntegration(base.clone()))
         .tool(UpdateIntegration(base.clone()))
-        .tool(DeleteIntegration(base))
+        .tool(DeleteIntegration(base.clone()));
+    match granted.contains(&IntegrationFamily::Mcp) {
+        true => tools.tool(ConnectGlobalServer(base)),
+        false => tools,
+    }
 }
 
 /// Whether disabling or deleting a connection on `connection` cuts off a conversation
@@ -148,17 +154,7 @@ impl Base {
     /// One integration as the tools show it: settings redacted, status, its tool category.
     fn view(&self, integration: &Integration, statuses: &std::collections::HashMap<String, IntegrationStatus>) -> Value {
         let kind = self.deps.integration_kinds.get(&integration.kind);
-        let status = if !integration.enabled {
-            IntegrationStatus::Disabled
-        } else {
-            status_of(
-                &self.deps.channel_board,
-                &self.deps.channel_pairing,
-                &integration.id,
-            )
-                .or_else(|| statuses.get(&integration.id).cloned())
-                .unwrap_or(IntegrationStatus::Unknown)
-        };
+        let status = service::shown_status(&self.deps, integration, statuses);
         let tool_category = match integration.family {
             IntegrationFamily::Mcp => {
                 Some(mcp_category_name(&integration.name, &self.deps.integration_kinds.addon_ids()))
@@ -239,10 +235,13 @@ impl VizierTool for ListIntegrationKinds {
     async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         let families = self.0.families(args.family.as_deref()).await?;
         let own = self.0.own(&families).await?;
+        let off = kinds_off(&self.0.deps.storage)
+            .await
+            .map_err(|e| VizierError(format!("cannot read which kinds are on: {e}")))?;
         let kinds: Vec<Value> = families
             .iter()
             .flat_map(|family| self.0.deps.integration_kinds.by_family(Some(*family)))
-            .filter(|kind| kind.agents_may_install())
+            .filter(|kind| kind.agents_may_install() && !off.contains(kind.id()))
             .map(|kind| {
                 let listing = kind.listing();
                 let installed = (kind.family() == IntegrationFamily::Addon)
@@ -278,7 +277,7 @@ impl VizierTool for ListIntegrations {
 
     fn description(&self) -> String {
         format!(
-            "List your own integrations with their status and settings, secrets redacted. {} `tool_category` is where an MCP server's or addon's tools are listed: pass it to list_tool_functions to see them.",
+            "List your own integrations with their status and settings, secrets redacted, and the global MCP servers an administrator set up, which you can connect to. {} `tool_category` is where an MCP server's or addon's tools are listed: pass it to list_tool_functions to see them.",
             self.0.allowed()
         )
     }
@@ -288,7 +287,13 @@ impl VizierTool for ListIntegrations {
         let own = self.0.own(&families).await?;
         let statuses = service::agent_statuses(&self.0.deps, &self.0.agent_id).await;
         let integrations: Vec<Value> = own.iter().map(|i| self.0.view(i, &statuses)).collect();
-        Ok(json!({ "integrations": integrations }))
+        let mut out = json!({ "integrations": integrations });
+        if families.contains(&IntegrationFamily::Mcp) {
+            let servers =
+                service::agent_global_servers(&self.0.deps, &self.0.agent_id, true).await.map_err(tool_error)?;
+            out["global_servers"] = global_servers(servers);
+        }
+        Ok(out)
     }
 }
 
@@ -454,6 +459,76 @@ impl VizierTool for DeleteIntegration {
             out["warning"] = json!(warning);
         }
         Ok(out)
+    }
+}
+
+/// Global servers as the agent tools show them.
+pub(super) fn global_servers(servers: Vec<service::AgentGlobalServer>) -> Value {
+    servers
+        .into_iter()
+        .map(|server| {
+            json!({
+                "name": server.name,
+                "description": server.description,
+                "connected": server.connected,
+                "status": server.status,
+            })
+        })
+        .collect()
+}
+
+/// The global server called `name` that `agent_id` is connected to or could be.
+pub(super) async fn global_server_named(
+    deps: &VizierDependencies,
+    agent_id: &str,
+    name: &str,
+) -> Result<service::AgentGlobalServer, VizierError> {
+    service::agent_global_servers(deps, agent_id, true)
+        .await
+        .map_err(tool_error)?
+        .into_iter()
+        .find(|server| server.name == name.trim())
+        .ok_or_else(|| VizierError(format!("there is no global MCP server named '{name}'")))
+}
+
+#[derive(Debug, Deserialize, Serialize, JsonSchema)]
+pub struct ConnectArgs {
+    /// The global server's name, from list_integrations.
+    pub name: String,
+    /// `true` to connect to it, `false` to disconnect.
+    pub connected: bool,
+}
+
+pub struct ConnectGlobalServer(Base);
+
+#[async_trait::async_trait]
+impl VizierTool for ConnectGlobalServer {
+    type Input = ConnectArgs;
+    type Output = Value;
+
+    fn name() -> String {
+        "connect_global_server".into()
+    }
+
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Integrations)
+    }
+
+    fn description(&self) -> String {
+        "Connect yourself to a global MCP server an administrator set up, or disconnect from it. Its tools are available from your next turn.".into()
+    }
+
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+        // First, so an agent whose grant was taken away learns nothing about the servers.
+        self.0.families(Some("mcp")).await?;
+        let actor = self.0.actor(ctx).await?;
+        let agent = self.0.agent().await?;
+        let server = global_server_named(&self.0.deps, &self.0.agent_id, &args.name).await?;
+        service::set_connection(&self.0.deps, &actor, &self.0.agent_id, &agent, &server.id, args.connected)
+            .await
+            .map_err(tool_error)?;
+        let note = if args.connected { NEXT_TURN } else { "gone from your next turn" };
+        Ok(json!({ "name": server.name, "connected": args.connected, "note": note }))
     }
 }
 

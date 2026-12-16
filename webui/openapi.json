@@ -3519,6 +3519,99 @@
         }
       }
     },
+    "/agents/{agent_id}/global-servers": {
+      "get": {
+        "tags": [
+          "agent_integrations"
+        ],
+        "operationId": "list_agent_global_servers",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The global MCP servers the agent is connected to and, for someone who manages its integrations, those it could be",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AgentGlobalServers"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found or not visible"
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/global-servers/{server_id}": {
+      "put": {
+        "tags": [
+          "agent_integrations"
+        ],
+        "operationId": "set_agent_global_server",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "server_id",
+            "in": "path",
+            "description": "Global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentGlobalServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Connected or disconnected, from the agent's next turn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AgentGlobalServer"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller may not manage this agent's integrations"
+          },
+          "404": {
+            "description": "Agent or server not found"
+          },
+          "409": {
+            "description": "turned_off, or name_in_use_on_agent when the agent has a server of its own by that name"
+          }
+        }
+      }
+    },
     "/agents/{agent_id}/integrations": {
       "get": {
         "tags": [
@@ -3684,7 +3777,7 @@
             "description": "The caller may not add integrations to this agent"
           },
           "409": {
-            "description": "name_in_use_on_agent, platform_in_use_on_agent, addon_installed or token_in_use"
+            "description": "name_in_use_on_agent, platform_in_use_on_agent, addon_installed, token_in_use or turned_off"
           },
           "422": {
             "description": "Settings the kind refuses"
@@ -8711,6 +8804,22 @@
             }
           }
         ],
+        "requestBody": {
+          "description": "The event as the sender posts it: JSON, form-encoded or text, up to 256 KiB",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "202": {
             "description": "Recorded; the run happens later",
@@ -8764,6 +8873,286 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/install-integrations/events": {
+      "get": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "list_install_integration_events",
+        "parameters": [
+          {
+            "name": "before",
+            "in": "path",
+            "description": "The previous page's `next`.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1 to 200, 50 by default.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Who turned what on or off and changed which global server, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallEventPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          }
+        }
+      }
+    },
+    "/install-integrations/kinds": {
+      "get": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "list_install_kinds",
+        "responses": {
+          "200": {
+            "description": "Every kind of integration this build offers, whether agents may use it, and which do",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_InstallKind"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          }
+        }
+      }
+    },
+    "/install-integrations/kinds/{kind}": {
+      "put": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "set_install_kind",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "description": "Kind id; `mcp` is the switch for agents' own MCP servers",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetInstallKind"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Turned on or off for every agent, from its next turn. Each agent's setup is kept",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_InstallKind"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such kind"
+          }
+        }
+      }
+    },
+    "/install-integrations/servers": {
+      "get": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "list_global_servers",
+        "responses": {
+          "200": {
+            "description": "The global MCP servers by name, secrets masked, with the agents connected to each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_Vec_GlobalServerView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "create_global_server",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGlobalServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Added; no agent is connected to it yet",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_GlobalServerView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "409": {
+            "description": "name_in_use"
+          },
+          "422": {
+            "description": "Settings an MCP server refuses"
+          }
+        }
+      }
+    },
+    "/install-integrations/servers/{id}": {
+      "put": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "update_global_server",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGlobalServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved; applies to every connected agent from its next turn",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_GlobalServerView"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such server"
+          },
+          "409": {
+            "description": "name_in_use, or name_in_use_on_agents when a connected agent has a server of its own by that name"
+          },
+          "422": {
+            "description": "Settings an MCP server refuses"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "install_integrations"
+        ],
+        "operationId": "delete_global_server",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Global server id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted, and every agent disconnected from it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_GlobalServerDeleted"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:integrations"
+          },
+          "404": {
+            "description": "No such server"
+          },
+          "409": {
+            "description": "Agents are connected to it; resend with ?confirm=true"
           }
         }
       }
@@ -8909,7 +9298,7 @@
             "description": "The caller may not edit it"
           },
           "409": {
-            "description": "token_in_use or name_in_use_on_agent"
+            "description": "token_in_use, name_in_use_on_agent, or turned_off while its kind is off for the install"
           },
           "422": {
             "description": "Settings the kind refuses"
@@ -11233,6 +11622,108 @@
           }
         }
       },
+      "APIResponse_AgentGlobalServer": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A global server as an agent and its people see it. It has no field for an address, a command\nor a setting, on purpose: only those who set up global servers may see them.",
+            "required": [
+              "id",
+              "name",
+              "description",
+              "connected",
+              "name_taken"
+            ],
+            "properties": {
+              "connected": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "name_taken": {
+                "type": "boolean",
+                "description": "The agent has a server of its own by this name, so connecting is refused."
+              },
+              "status": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/IntegrationStatus",
+                    "description": "This agent's connection; absent while it is not connected."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_AgentGlobalServers": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "can_manage",
+              "own_servers_on",
+              "items"
+            ],
+            "properties": {
+              "can_manage": {
+                "type": "boolean",
+                "description": "May connect and disconnect this agent."
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AgentGlobalServer"
+                }
+              },
+              "own_servers_on": {
+                "type": "boolean",
+                "description": "Whether this install lets agents have MCP servers of their own."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_AgentHealthStatus": {
         "type": "object",
         "required": [
@@ -13458,6 +13949,93 @@
           }
         }
       },
+      "APIResponse_GlobalServerDeleted": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "affected_agents"
+            ],
+            "properties": {
+              "affected_agents": {
+                "type": "integer",
+                "description": "How many agents were connected to it.",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_GlobalServerView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "A global server as the people who set them up see it, its secrets masked.",
+            "required": [
+              "id",
+              "name",
+              "description",
+              "enabled",
+              "settings",
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UsingAgent"
+                },
+                "description": "The agents connected to it, by name."
+              },
+              "description": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "settings": {
+                "type": "object"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_InUse": {
         "type": "object",
         "required": [
@@ -13476,6 +14054,120 @@
                 "items": {
                   "$ref": "#/components/schemas/AffectedAgent"
                 }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_InstallEventPage": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InstallEventItem"
+                }
+              },
+              "next": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Pass as `before` for the next page; absent on the last one."
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_InstallKind": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "family",
+              "name",
+              "description",
+              "icon",
+              "on",
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/UsingAgent"
+                },
+                "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+              },
+              "description": {
+                "type": "string"
+              },
+              "family": {
+                "$ref": "#/components/schemas/IntegrationFamily"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "description": "`mcp` is the switch for agents' own MCP servers."
+              },
+              "name": {
+                "type": "string"
+              },
+              "on": {
+                "type": "boolean"
+              },
+              "turned_off_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "turned_off_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The username of whoever turned it off."
               }
             }
           },
@@ -15286,7 +15978,7 @@
               "shares": {
                 "type": "array",
                 "items": {
-                  "$ref": "#/components/schemas/ShareView"
+                  "$ref": "#/components/schemas/AgentSharee"
                 },
                 "description": "Each sharee with what they may do."
               }
@@ -17045,6 +17737,140 @@
           }
         }
       },
+      "APIResponse_Vec_GlobalServerView": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A global server as the people who set them up see it, its secrets masked.",
+              "required": [
+                "id",
+                "name",
+                "description",
+                "enabled",
+                "settings",
+                "agents"
+              ],
+              "properties": {
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UsingAgent"
+                  },
+                  "description": "The agents connected to it, by name."
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "settings": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_Vec_InstallKind": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "family",
+                "name",
+                "description",
+                "icon",
+                "on",
+                "agents"
+              ],
+              "properties": {
+                "agents": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UsingAgent"
+                  },
+                  "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+                },
+                "description": {
+                  "type": "string"
+                },
+                "family": {
+                  "$ref": "#/components/schemas/IntegrationFamily"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "`mcp` is the switch for agents' own MCP servers."
+                },
+                "name": {
+                  "type": "string"
+                },
+                "on": {
+                  "type": "boolean"
+                },
+                "turned_off_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "turned_off_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The username of whoever turned it off."
+                }
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_Vec_KindResponse": {
         "type": "object",
         "required": [
@@ -17103,7 +17929,8 @@
                 "name",
                 "description",
                 "icon",
-                "fields"
+                "fields",
+                "turned_off"
               ],
               "properties": {
                 "description": {
@@ -17133,6 +17960,10 @@
                     "null"
                   ],
                   "description": "The role permission needed to add it, turn it on or change it."
+                },
+                "turned_off": {
+                  "type": "boolean",
+                  "description": "An administrator turned it off, so it can't be added or turned on for any agent."
                 },
                 "warning": {
                   "type": [
@@ -19506,6 +20337,70 @@
           }
         }
       },
+      "AgentGlobalServer": {
+        "type": "object",
+        "description": "A global server as an agent and its people see it. It has no field for an address, a command\nor a setting, on purpose: only those who set up global servers may see them.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "connected",
+          "name_taken"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "name_taken": {
+            "type": "boolean",
+            "description": "The agent has a server of its own by this name, so connecting is refused."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntegrationStatus",
+                "description": "This agent's connection; absent while it is not connected."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "AgentGlobalServers": {
+        "type": "object",
+        "required": [
+          "can_manage",
+          "own_servers_on",
+          "items"
+        ],
+        "properties": {
+          "can_manage": {
+            "type": "boolean",
+            "description": "May connect and disconnect this agent."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentGlobalServer"
+            }
+          },
+          "own_servers_on": {
+            "type": "boolean",
+            "description": "Whether this install lets agents have MCP servers of their own."
+          }
+        }
+      },
       "AgentHealthStatus": {
         "type": "object",
         "required": [
@@ -19729,6 +20624,46 @@
           }
         ],
         "description": "A saved agent, with anything about its model worth knowing."
+      },
+      "AgentSharee": {
+        "type": "object",
+        "description": "One sharee, as the owner sees them.",
+        "required": [
+          "user_id",
+          "preset",
+          "grants",
+          "unavailable"
+        ],
+        "properties": {
+          "grants": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What this person may do on the agent: `chat`, `memory:read`, `memory:write`,\n`artifacts:read`, `artifacts:manage`, `tasks:read`, `tasks:manage`, `platform_chats`,\n`share_conversations`, `model_override`."
+          },
+          "preset": {
+            "type": "string",
+            "description": "`chat`, `collaborator`, `full`, or `custom` for grants no preset matches."
+          },
+          "unavailable": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Grants that have no effect because this person's role lacks the matching permission."
+          },
+          "user_id": {
+            "type": "string"
+          },
+          "username": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`None` when the account no longer exists."
+          }
+        }
       },
       "AgentSummary": {
         "type": "object",
@@ -22617,6 +23552,30 @@
           }
         }
       },
+      "CreateGlobalServer": {
+        "type": "object",
+        "required": [
+          "name",
+          "settings"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What it is for, at most 200 characters. Shown to everyone who can connect an agent."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string",
+            "description": "Lowercase letters, digits, `-` and `_`. It names the server's tools."
+          },
+          "settings": {
+            "type": "object",
+            "description": "The settings of kind `mcp`."
+          }
+        }
+      },
       "CreateIntegration": {
         "type": "object",
         "required": [
@@ -23981,7 +24940,9 @@
           "deleted",
           "unlinked",
           "grant_on",
-          "grant_off"
+          "grant_off",
+          "connected",
+          "disconnected"
         ]
       },
       "EventItem": {
@@ -24163,6 +25124,55 @@
               "boolean",
               "null"
             ]
+          }
+        }
+      },
+      "GlobalServerDeleted": {
+        "type": "object",
+        "required": [
+          "affected_agents"
+        ],
+        "properties": {
+          "affected_agents": {
+            "type": "integer",
+            "description": "How many agents were connected to it.",
+            "minimum": 0
+          }
+        }
+      },
+      "GlobalServerView": {
+        "type": "object",
+        "description": "A global server as the people who set them up see it, its secrets masked.",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "enabled",
+          "settings",
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsingAgent"
+            },
+            "description": "The agents connected to it, by name."
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "settings": {
+            "type": "object"
           }
         }
       },
@@ -24364,6 +25374,142 @@
         "type": "string",
         "enum": [
           "sqlite"
+        ]
+      },
+      "InstallAction": {
+        "type": "string",
+        "enum": [
+          "turned_on",
+          "turned_off",
+          "created",
+          "edited",
+          "deleted"
+        ]
+      },
+      "InstallEventItem": {
+        "type": "object",
+        "required": [
+          "seq",
+          "subject",
+          "subject_name",
+          "action",
+          "fields",
+          "actor_name",
+          "at"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/InstallAction"
+          },
+          "actor_name": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the settings changed, never their values."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/InstallSubject"
+          },
+          "subject_name": {
+            "type": "string",
+            "description": "Its name at the time."
+          }
+        }
+      },
+      "InstallEventPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InstallEventItem"
+            }
+          },
+          "next": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Pass as `before` for the next page; absent on the last one."
+          }
+        }
+      },
+      "InstallKind": {
+        "type": "object",
+        "required": [
+          "id",
+          "family",
+          "name",
+          "description",
+          "icon",
+          "on",
+          "agents"
+        ],
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsingAgent"
+            },
+            "description": "The agents that have it and have it on themselves, by name: who turning it off affects."
+          },
+          "description": {
+            "type": "string"
+          },
+          "family": {
+            "$ref": "#/components/schemas/IntegrationFamily"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "`mcp` is the switch for agents' own MCP servers."
+          },
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "turned_off_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "turned_off_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The username of whoever turned it off."
+          }
+        }
+      },
+      "InstallSubject": {
+        "type": "string",
+        "description": "What an install-wide change was made to.",
+        "enum": [
+          "kind",
+          "server"
         ]
       },
       "IntegrationDeleted": {
@@ -24626,6 +25772,21 @@
           },
           {
             "type": "object",
+            "description": "Turned off for the whole install, whatever the agent's own switch says.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "turned_off"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "A required setting is missing.",
             "required": [
               "missing",
@@ -24860,12 +26021,7 @@
             "type": "boolean",
             "description": "Rarely needed, so a form may keep it folded away."
           },
-          "default": {
-            "type": [
-              "object",
-              "null"
-            ]
-          },
+          "default": {},
           "generated": {
             "type": "boolean",
             "description": "The server fills it in, so a form never asks for it."
@@ -24964,7 +26120,8 @@
           "name",
           "description",
           "icon",
-          "fields"
+          "fields",
+          "turned_off"
         ],
         "properties": {
           "description": {
@@ -24994,6 +26151,10 @@
               "null"
             ],
             "description": "The role permission needed to add it, turn it on or change it."
+          },
+          "turned_off": {
+            "type": "boolean",
+            "description": "An administrator turned it off, so it can't be added or turned on for any agent."
           },
           "warning": {
             "type": [
@@ -28681,6 +29842,17 @@
           }
         ]
       },
+      "SetAgentGlobalServer": {
+        "type": "object",
+        "required": [
+          "connected"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          }
+        }
+      },
       "SetAppDriverRequest": {
         "type": "object",
         "properties": {
@@ -28738,6 +29910,17 @@
               "boolean",
               "null"
             ]
+          }
+        }
+      },
+      "SetInstallKind": {
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "properties": {
+          "on": {
+            "type": "boolean"
           }
         }
       },
@@ -28955,7 +30138,7 @@
           "shares": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ShareView"
+              "$ref": "#/components/schemas/AgentSharee"
             },
             "description": "Each sharee with what they may do."
           }
@@ -30623,6 +31806,36 @@
           }
         }
       },
+      "UpdateGlobalServer": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Whole settings. A secret left out or sent back masked is kept."
+          }
+        }
+      },
       "UpdateIntegration": {
         "type": "object",
         "properties": {
@@ -31230,6 +32443,27 @@
           "tts": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "UsingAgent": {
+        "type": "object",
+        "description": "An agent that uses something. Whoever sets up integrations for everyone sees all of them by\nname, also those they cannot open.",
+        "required": [
+          "agent_id",
+          "name",
+          "can_open"
+        ],
+        "properties": {
+          "agent_id": {
+            "$ref": "#/components/schemas/String"
+          },
+          "can_open": {
+            "type": "boolean",
+            "description": "Whether the person asking can open this agent."
+          },
+          "name": {
+            "type": "string"
           }
         }
       },

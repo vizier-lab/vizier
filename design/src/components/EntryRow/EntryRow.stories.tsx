@@ -13,7 +13,7 @@ const meta = {
   component: EntryRow,
   tags: ["needs-review"],
   parameters: {
-    vizier: { id: "X108", replaces: null },
+    vizier: { id: "X113", replaces: null },
     docs: { description: { component: "The one row of an agent's pages: a name, what it is, one fact and at most one control. Everything else about it is one press away." } },
   },
   args: { name: "Morning brief", detail: "Every weekday at 08:00", fact: "Ran 2 hours ago", href: "#brief" },

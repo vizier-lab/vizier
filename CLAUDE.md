@@ -62,7 +62,7 @@ Each links to the note that explains it.
 - **Adding a tool**: implement `VizierTool` in `agents/tools/<name>.rs`, pick a `ToolCategory` (a new category is appended to the end, never inserted), add it to the `every_tool_is_in_its_category` table, register it in `BaseTools::new()`, and decide on `DREAM_TOOL_NAMES`. A removed tool name goes in `RETIRED_TOOL_NAMES`. `///` docs on tool `Input`/`Output` types become the JSON schema the model reads. [tools.md](docs/architecture/tools.md)
 - **Side chats leave no trace**: a new per-request write in `agent_process` must be gated on `records_session_activity` (`btw_tests`). [agents.md](docs/architecture/agents.md)
 - **Scheduled-run framing** is chosen on the session's channel (`is_scheduled_task()`), never on the request kind: dreams send `Unattended` too. [scheduler.md](docs/architecture/scheduler.md)
-- **Integrations** are written only through `integrations/service.rs`; nothing branches on a kind id. [integrations.md](docs/architecture/integrations.md)
+- **Integrations** are written only through `integrations/service.rs`; nothing branches on a kind id. What an agent may use is asked through `integrations/effective.rs`, never `list_agent_integrations`: an administrator may have turned it off. [integrations.md](docs/architecture/integrations.md)
 - **Platform senders** come only from `platform_links::sender::resolve` + `stamp`; key per-person limits on `PlatformPerson::key()`, never the label. [integrations.md](docs/architecture/integrations.md)
 - **Time**: no `Utc::now`/`DateTime<Utc>` in new code (`Timestamp = DateTime<Local>`); text columns sorted as text are written through `time::stored`. [time.md](docs/architecture/time.md)
 - **Storage**: one `SqlStorage` over SQLite and PostgreSQL through the `Dialect` boundary; no parallel PostgreSQL trait impls. PostgreSQL schema changes are ordered files in `storage/sql/postgres/migrations/`. [storage.md](docs/architecture/storage.md)
@@ -96,5 +96,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/083-vizier-bus-master/plan.md`.
+`specs/084-install-integrations/plan.md`.
 <!-- SPECKIT END -->

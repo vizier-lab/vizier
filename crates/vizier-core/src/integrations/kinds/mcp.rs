@@ -150,8 +150,10 @@ impl IntegrationKind for McpKind {
         };
         // A connection of this agent's own (per-agent isolation), even when the definition is
         // shared.
+        let name = integration.name.clone();
+        let server = if integration.global { McpServer::private } else { McpServer::new };
         Contribution {
-            mcp: Some((integration.name.clone(), McpServer::new(integration.name.clone(), config))),
+            mcp: Some((name.clone(), server(name, config))),
             ..Default::default()
         }
     }

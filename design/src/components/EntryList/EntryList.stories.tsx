@@ -13,7 +13,7 @@ const meta = {
   component: EntryList,
   tags: ["needs-review"],
   parameters: {
-    vizier: { id: "X109", replaces: null },
+    vizier: { id: "X114", replaces: null },
     docs: { description: { component: "A group of rows. A long group shows its first rows and says how many there are; the rest is on a page of its own, or opens in place." } },
   },
   args: { "aria-label": "Functions", children: rows(FUNCTIONS.slice(0, 4)) },

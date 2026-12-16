@@ -19,6 +19,7 @@ import { AddonWarning } from '../screens/integrations/AddonWarning'
 import { RemoveLink } from '../screens/integrations/InlineForm'
 import { IntegrationChanges } from '../screens/integrations/IntegrationChanges'
 import { SelfManagementFold } from '../screens/integrations/SelfManagementCard'
+import { TurnedOffNote } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageEmpty, useGo } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
@@ -86,7 +87,8 @@ export default function IntegrationsAddons() {
         const state = cardState(item.status, item.enabled)
         const wrong = state === 'failed' ? (stateDetail(item.status) ?? 'It isn’t working.') : undefined
         // Someone who may not add it can still turn it off or take it away.
-        const blocked = !mayAddAddon(kind, permissions)
+        const off = state === 'turned-off'
+        const blocked = off || !mayAddAddon(kind, permissions)
         return (
             <EntryRow
                 key={item.id}
@@ -96,11 +98,11 @@ export default function IntegrationsAddons() {
                 detail={open[item.id] ? undefined : kind?.description}
                 open={!!open[item.id]}
                 onOpenChange={(o) => setOpen((s) => ({ ...s, [item.id]: o }))}
-                fact={wrong ? 'Not working' : undefined}
+                fact={off ? 'Turned off by an admin' : wrong ? 'Not working' : undefined}
                 tone={wrong ? 'failed' : undefined}
-                off={!item.enabled}
+                off={off || !item.enabled}
                 action={
-                    <Switch
+                    !off && <Switch
                         checked={item.enabled}
                         disabled={!item.can_edit || (blocked && !item.enabled)}
                         aria-label={`${name} on`}
@@ -108,6 +110,7 @@ export default function IntegrationsAddons() {
                     />
                 }
             >
+                {off && <TurnedOffNote page="addons" />}
                 {wrong && <p className="type-ui break-words text-failed-text">{wrong}</p>}
                 {kind && item.can_edit && !blocked ? (
                     <AddonForm

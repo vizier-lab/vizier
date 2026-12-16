@@ -29,6 +29,7 @@ use crate::{
         platform_link::PlatformLinkStorage,
         rail::RailStorage,
         agent_change::AgentChangeStorage,
+        install_integration::InstallIntegrationStorage,
         provider::{CustomProviderStorage, ProviderStorage},
         question::{QuestionStorage, SensitiveAskStorage},
         reaction::ReactionStorage,
@@ -64,6 +65,7 @@ pub mod dream_journal;
 pub mod fence;
 pub mod global_config;
 pub mod history;
+pub mod install_integration;
 pub mod integration;
 pub mod media_catalogue;
 pub mod catalogue_source;
@@ -168,6 +170,7 @@ where
         + PlatformLinkStorage
         + RailStorage
         + AgentChangeStorage
+        + InstallIntegrationStorage
         + whatsapp::WhatsAppStorage
         + share::ShareStorage
         + app::AppStorage

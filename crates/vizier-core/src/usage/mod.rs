@@ -1041,13 +1041,14 @@ impl NameBook {
         if wanted.is_empty() {
             return Self::default();
         }
-        let integrations = storage
-            .list_agent_integrations(agent_id)
+        // A channel turned off for the install is not asked for names either.
+        let integrations = crate::integrations::effective::in_use(storage, agent_id)
             .await
-            .unwrap_or_default();
-        // The agent's enabled connection for each platform, by the place prefix it names.
+            .unwrap_or_default()
+            .integrations;
+        // The agent's connection for each platform, by the place prefix it names.
         let connection = |prefix: &str| {
-            integrations.iter().filter(|i| i.enabled).find_map(|i| {
+            integrations.iter().find_map(|i| {
                 let kind = kinds.get(&i.kind)?;
                 (kind.platform()?.to_string() == prefix).then_some((i, kind))
             })
@@ -1877,6 +1878,80 @@ mod tests {
         }
 
 
+
+        /// A channel whose every chat is called `#general`.
+        struct NamedChannel;
+
+        impl crate::integrations::kind::IntegrationKind for NamedChannel {
+            fn id(&self) -> &'static str {
+                "named"
+            }
+            fn family(&self) -> crate::schema::IntegrationFamily {
+                crate::schema::IntegrationFamily::Channel
+            }
+            fn listing(&self) -> crate::integrations::kind::KindListing {
+                crate::integrations::kind::KindListing { name: "Named", description: "", icon: "", fields: vec![] }
+            }
+            fn platform(&self) -> Option<crate::schema::ChannelPlatform> {
+                Some(crate::schema::ChannelPlatform::Discord)
+            }
+            fn validate(&self, _: &str, _: &serde_json::Value) -> std::result::Result<(), String> {
+                Ok(())
+            }
+            fn contribute(
+                &self,
+                _: &crate::schema::Integration,
+                _: &crate::integrations::kind::AgentToolContext,
+            ) -> crate::integrations::kind::Contribution {
+                Default::default()
+            }
+            fn conversation_names(
+                &self,
+                _: &crate::schema::Integration,
+                _: &str,
+            ) -> Option<crate::integrations::kind::NamesFuture> {
+                let names = ConversationNames { space: None, conversation: Some("#general".into()) };
+                Some(Box::pin(async move { Some(names) }))
+            }
+        }
+
+        #[tokio::test]
+        async fn install_integrations_turned_off_are_not_asked_for_names() {
+            use crate::{
+                access::Caller,
+                integrations::{
+                    install::set_kind_on,
+                    service::{Actor, NewIntegration, create},
+                },
+                storage::agent::AgentStorage,
+            };
+            let root = Actor::Person(Caller { user_id: "root", is_system: true, permissions: &[] });
+            let dir = tempfile::tempdir().unwrap();
+            let config = crate::config::VizierConfig {
+                workspace: dir.path().to_string_lossy().to_string(),
+                ..Default::default()
+            };
+            let mut deps = crate::dependencies::VizierDependencies::new(config).await.unwrap();
+            let kinds = IntegrationKinds::builtin().with(vec![std::sync::Arc::new(NamedChannel)]);
+            deps.integration_kinds = std::sync::Arc::new(kinds);
+            let agent = crate::tests_support::agent_config("a");
+            deps.storage.create_agent("a", &agent).await.unwrap();
+            let settings = serde_json::json!({});
+            let new = NewIntegration { kind: "named".into(), name: "Named".into(), settings, enabled: true };
+            create(&deps, &root, "a", &agent, new).await.unwrap();
+
+            // Another place each time: a name once found is remembered for a while.
+            let found = |place: &'static str| {
+                let deps = &deps;
+                async move {
+                    let book = NameBook::resolve(&deps.storage, &deps.integration_kinds, "a", [place]).await;
+                    book.names(place).is_some()
+                }
+            };
+            assert!(found("discord:1").await);
+            set_kind_on(&deps, &root, "named", false).await.unwrap();
+            assert!(!found("discord:2").await);
+        }
 
         #[tokio::test]
         async fn a_model_switch_splits_by_model_and_an_unpriced_model_is_reported() {

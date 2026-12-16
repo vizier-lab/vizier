@@ -26,6 +26,7 @@ mod chat;
 mod custom_providers;
 mod files;
 mod inbox;
+mod install_integrations;
 mod integrations;
 mod live;
 mod notifications;
@@ -388,6 +389,11 @@ pub fn add_all(
         .add_service(limited!(inbox_server::InboxServer::new(inbox::InboxRpcs(
             api.clone()
         ))))
+        .add_service(limited!(
+            install_integrations_server::InstallIntegrationsServer::new(
+                install_integrations::InstallIntegrationsRpcs(api.clone())
+            )
+        ))
         .add_service(limited!(integrations_server::IntegrationsServer::new(
             integrations::IntegrationsRpcs(api.clone())
         )))

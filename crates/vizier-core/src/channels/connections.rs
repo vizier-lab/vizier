@@ -5,10 +5,11 @@
 //!
 //! `reconcile` compares storage with what is running and starts, stops or restarts the
 //! difference. It is level-triggered: it runs at startup, on every channel `IntegrationChanged`
-//! and when the event stream lags, and always reads storage rather than the event.
+//! when the event stream lags and when the install's switches changed, and always reads storage
+//! rather than the event.
 
 use std::collections::{BTreeSet, HashMap};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -22,7 +23,7 @@ use crate::runtime::{Gate, GateKey};
 use crate::schema::{
     AgentId, ChannelHealth, ChannelState, IntegrationFamily, IntegrationStatus,
 };
-use crate::storage::integration::IntegrationStorage;
+use crate::storage::{install_integration::InstallIntegrationStorage, integration::IntegrationStorage};
 
 /// How long a stopping reader may take to close before it is aborted. A Telegram long poll
 /// doesn't notice a stop, so it is aborted after this.
@@ -121,6 +122,12 @@ pub fn plan(desired: &HashMap<String, Running>, running: &HashMap<String, Runnin
         .collect()
 }
 
+/// How often a node looks for switches whose event it missed.
+#[cfg(not(test))]
+const INSTALL_POLL: Duration = Duration::from_secs(5);
+#[cfg(test)]
+const INSTALL_POLL: Duration = Duration::from_millis(50);
+
 struct RunningReader {
     running: Running,
     reader: Reader,
@@ -134,6 +141,8 @@ pub struct ChannelConnections {
     /// means another node owns it, so the next reconcile stops this node's reader for it.
     gate: Arc<dyn Gate>,
     readers: Mutex<HashMap<String, RunningReader>>,
+    /// The install revision the last reconcile applied.
+    applied: AtomicI64,
 }
 
 impl ChannelConnections {
@@ -142,6 +151,7 @@ impl ChannelConnections {
             deps,
             gate,
             readers: Mutex::new(HashMap::new()),
+            applied: AtomicI64::new(-1),
         }
     }
 
@@ -152,11 +162,7 @@ impl ChannelConnections {
         // A closed gate holds no reader at all, whatever it would say per key.
         let open = self.gate.may_run();
         let reads = |id: &str| open && self.gate.may_run_for(&GateKey::Reader(id.to_string()));
-        let listed = if open {
-            self.deps.storage.list_integrations().await
-        } else {
-            Ok(Vec::new())
-        };
+        let listed = if open { self.allowed().await } else { Ok(Vec::new()) };
         let integrations = match listed {
             Ok(integrations) => integrations,
             Err(e) => {
@@ -239,14 +245,41 @@ impl ChannelConnections {
         Some(RunningReader { running, reader, stopping, task })
     }
 
-    /// Reconcile now, on every channel change, and whenever the gate's answers change (a reader
-    /// lease won or lost), until the process stops.
+    /// Every integration of a kind the install has on.
+    async fn allowed(&self) -> anyhow::Result<Vec<crate::schema::Integration>> {
+        let storage = &self.deps.storage;
+        // Before the rest, so a change landing in between is applied by the next look.
+        let revision = storage.install_revision().await?;
+        let off = crate::integrations::effective::kinds_off(storage).await?;
+        let mut integrations = storage.list_integrations().await?;
+        integrations.retain(|integration| !off.contains(&integration.kind));
+        self.applied.store(revision, Ordering::SeqCst);
+        Ok(integrations)
+    }
+
+    /// Whether a kind may have been turned on or off since the last reconcile. An unanswered
+    /// question is asked again next time.
+    async fn install_changed(&self) -> bool {
+        self.gate.may_run()
+            && self
+                .deps
+                .storage
+                .install_revision()
+                .await
+                .is_ok_and(|newest| newest > self.applied.load(Ordering::SeqCst))
+    }
+
+    /// Reconcile now, on every channel change, whenever the gate's answers change (a reader
+    /// lease won or lost), and when the install turned a kind on or off, until the process stops.
     pub async fn watch(self: Arc<Self>) {
         let mut events = self.deps.transport.subscribe_integration_changes();
         let mut gate = self.gate.changes();
         // Only once subscribed: this first look is what makes a lease-backed gate compete, and a
         // lease won before anyone listens would leave its bot held by this node but unread.
         self.reconcile().await;
+        // The event of a switch can be lost on a cluster, and a bot must not outlive its switch.
+        let mut look = tokio::time::interval(INSTALL_POLL);
+        look.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         loop {
             let gate_changed = async {
                 match gate.as_mut() {
@@ -255,6 +288,9 @@ impl ChannelConnections {
                 }
             };
             tokio::select! {
+                _ = look.tick() => if self.install_changed().await {
+                    self.reconcile().await;
+                },
                 event = events.recv() => match event {
                     Ok(event) if event.family == IntegrationFamily::Channel => self.reconcile().await,
                     Ok(_) => {}
@@ -432,6 +468,7 @@ mod tests {
                 agents: vec![],
                 created_at: crate::time::now(),
                 updated_at: crate::time::now(),
+                global: false,
             };
             let event = EventDraft {
                 actor: Requester::User("admin".into()),
@@ -526,6 +563,72 @@ mod tests {
                 }
             }
             readers.shutdown().await;
+        }
+
+        async fn idle(agents: &[&str]) -> (VizierDependencies, Arc<std::sync::atomic::AtomicUsize>, tempfile::TempDir) {
+            let dir = tempfile::tempdir().unwrap();
+            let config = crate::config::VizierConfig {
+                workspace: dir.path().to_string_lossy().to_string(),
+                ..Default::default()
+            };
+            let started = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+            let kind = Arc::new(IdleChannel { started: started.clone() });
+            let deps = VizierDependencies::with_kinds(config, vec![kind]).await.unwrap();
+            for agent in agents {
+                save(&deps, &format!("conn-{agent}"), agent).await;
+            }
+            (deps, started, dir)
+        }
+
+        #[tokio::test]
+        async fn install_integrations_stop_every_reader_of_a_channel_that_is_off() {
+            let (deps, started, _dir) = idle(&["a", "b"]).await;
+            let connections = ChannelConnections::new(deps.clone(), Arc::new(crate::runtime::AlwaysYes));
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a", "conn-b"]);
+
+            deps.storage.set_kind_on("idle-channel", "Idle", false, "root").await.unwrap();
+            connections.reconcile().await;
+            assert!(running(&connections).await.is_empty());
+            assert!(deps.storage.get_integration("conn-a").await.unwrap().unwrap().enabled, "its setup is kept");
+
+            deps.storage.set_kind_on("idle-channel", "Idle", true, "root").await.unwrap();
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a", "conn-b"]);
+            assert_eq!(started.load(Ordering::SeqCst), 4);
+        }
+
+        /// Storage is written directly, so no event is published: the lost-event case.
+        #[tokio::test]
+        async fn install_integrations_reach_the_readers_without_the_event() {
+            let (deps, _, _dir) = idle(&["a"]).await;
+            let connections = Arc::new(ChannelConnections::new(deps.clone(), Arc::new(crate::runtime::AlwaysYes)));
+            let watching = tokio::spawn(connections.clone().watch());
+            for (on, expected) in [(true, 1), (false, 0), (true, 1)] {
+                deps.storage.set_kind_on("idle-channel", "Idle", on, "root").await.unwrap();
+                tokio::time::timeout(Duration::from_secs(5), async {
+                    while running(&connections).await.len() != expected {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                })
+                .await
+                .unwrap_or_else(|_| panic!("on: {on}"));
+            }
+            watching.abort();
+        }
+
+        #[tokio::test]
+        async fn install_integrations_that_cannot_be_read_leave_running_readers_and_start_none() {
+            let (deps, _, _dir) = idle(&["a"]).await;
+            let connections = ChannelConnections::new(deps.clone(), Arc::new(crate::runtime::AlwaysYes));
+            connections.reconcile().await;
+            save(&deps, "conn-b", "b").await;
+            rusqlite::Connection::open(std::path::Path::new(&deps.config.workspace).join(".runtime/vizier.db"))
+                .unwrap()
+                .execute_batch("DROP TABLE integration_kind_off")
+                .unwrap();
+            connections.reconcile().await;
+            assert_eq!(running(&connections).await, ["conn-a"]);
         }
 
         #[tokio::test]

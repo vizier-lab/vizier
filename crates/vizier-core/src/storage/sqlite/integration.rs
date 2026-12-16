@@ -22,7 +22,7 @@ use crate::{
 const COLUMNS: &str =
     "id, kind, family, name, settings, enabled, created_by, creator, created_at, updated_at";
 
-fn parse_time(s: &str) -> Timestamp {
+pub(super) fn parse_time(s: &str) -> Timestamp {
     DateTime::parse_from_rfc3339(s)
         .map(|t| t.with_timezone(&Local))
         .unwrap_or_else(|_| crate::time::now())
@@ -88,7 +88,7 @@ fn load(
         ) else {
             continue;
         };
-        let settings = decrypt_integration_settings(cipher, paths, &row.id, &row.kind, &settings)
+        let settings = decrypt_integration_settings(cipher, "integration", paths, &row.id, &row.kind, &settings)
             .map_err(|e| anyhow!("integration '{}': {e}", row.id))?;
         integrations.push(Integration {
             id: row.id,
@@ -101,6 +101,7 @@ fn load(
             agents: vec![],
             created_at: parse_time(&row.created_at),
             updated_at: parse_time(&row.updated_at),
+            global: false,
         });
     }
 
@@ -158,15 +159,24 @@ fn attached_other(
         .optional()?)
 }
 
-/// An MCP server named like `integration` already on `agent_id`.
-fn check_mcp_name(conn: &Connection, integration: &Integration, agent_id: &str) -> Result<()> {
-    if let Some((integration_id, name)) = attached_other(
-        conn,
-        agent_id,
-        &integration.id,
-        "i.family = 'mcp' AND i.name = ?3",
-        &integration.name,
-    )? {
+/// Refuse `name` for server `id` if `agent_id` already has another one by it: a server of its own
+/// or a global one it is connected to. On or off does not matter, or the clash would only show
+/// when one is turned back on.
+pub(super) fn check_mcp_name(conn: &Connection, id: &str, name: &str, agent_id: &str) -> Result<()> {
+    let own = attached_other(conn, agent_id, id, "i.family = 'mcp' AND i.name = ?3", name)?;
+    let taken = match own {
+        Some(own) => Some(own),
+        None => conn
+            .query_row(
+                "SELECT s.id, s.name FROM global_mcp_server s \
+                 JOIN global_mcp_connection c ON c.server_id = s.id \
+                 WHERE c.agent_id = ?1 AND s.id != ?2 AND s.name = ?3 LIMIT 1",
+                params![agent_id, id, name],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?,
+    };
+    if let Some((integration_id, name)) = taken {
         return Err(IntegrationConflict::NameInUseOnAgent {
             integration_id,
             name,
@@ -194,7 +204,7 @@ fn link(conn: &Connection, integration: &Integration, agent_id: &str) -> Result<
                 .into());
             }
         }
-        IntegrationFamily::Mcp => check_mcp_name(conn, integration, agent_id)?,
+        IntegrationFamily::Mcp => check_mcp_name(conn, &integration.id, &integration.name, agent_id)?,
         // One configuration per addon per agent, or two would give the same tool names.
         IntegrationFamily::Addon => {
             if let Some((integration_id, name)) = attached_other(
@@ -221,7 +231,7 @@ fn link(conn: &Connection, integration: &Integration, agent_id: &str) -> Result<
 }
 
 /// Record `event` about `integration` on each of `agents`.
-fn record(
+pub(super) fn record(
     conn: &Connection,
     agents: &[AgentId],
     integration_id: Option<&str>,
@@ -253,8 +263,8 @@ fn record(
     Ok(())
 }
 
-/// Delete what only `agent_id` uses, unlink it from legacy rows, and drop its grants and
-/// events; the ids deleted. Shared with `AgentStorage::delete_agent`, which already holds the
+/// Delete what only `agent_id` uses, unlink it from legacy rows and global servers, and drop its
+/// grants and events; the ids deleted. Shared with `AgentStorage::delete_agent`, which already holds the
 /// connection.
 pub(crate) fn delete_agent_integrations(conn: &Connection, agent_id: &str) -> Result<Vec<String>> {
     let mut stmt = conn.prepare(
@@ -275,6 +285,10 @@ pub(crate) fn delete_agent_integrations(conn: &Connection, agent_id: &str) -> Re
     }
     conn.execute(
         "DELETE FROM integration_attachment WHERE agent_id = ?1",
+        [agent_id],
+    )?;
+    conn.execute(
+        "DELETE FROM global_mcp_connection WHERE agent_id = ?1",
         [agent_id],
     )?;
     conn.execute(
@@ -369,6 +383,9 @@ impl IntegrationStorage for SqlStorage {
     ) -> Result<Vec<AgentId>> {
         let conn = self.conn.lock()?;
         let tx = conn.transaction()?;
+        if integration.family == IntegrationFamily::Mcp {
+            tx.lock_key(super::install_integration::LOCK)?;
+        }
 
         if attach_to.is_some()
             && get(&tx, &self.cipher, &*self.secret_paths, &integration.id)?.is_some()
@@ -400,6 +417,7 @@ impl IntegrationStorage for SqlStorage {
 
         let (protected_settings, _) = crate::encryption::fields::protect_integration_settings(
             &self.cipher,
+            "integration",
             &*self.secret_paths,
             &integration.id,
             &integration.kind,
@@ -435,7 +453,7 @@ impl IntegrationStorage for SqlStorage {
         // A rename must not collide on an agent it is already on.
         if integration.family == IntegrationFamily::Mcp {
             for agent in &before {
-                check_mcp_name(&tx, integration, agent)?;
+                check_mcp_name(&tx, &integration.id, &integration.name, agent)?;
             }
         }
 
@@ -660,6 +678,7 @@ mod tests {
             agents: vec![],
             created_at: crate::time::now(),
             updated_at: crate::time::now(),
+            global: false,
         }
     }
 

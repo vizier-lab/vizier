@@ -11,6 +11,8 @@ export type IntegrationState =
     | { state: 'reconnecting'; last_error: string; next_retry_at?: string | null }
     | { state: 'failed'; last_error: string }
     | { state: 'unreachable'; last_error: string }
+    /** An administrator turned it off for the whole install. */
+    | { state: 'turned_off' }
     | { state: 'unknown' }
 
 export type IntegrationItem = {
@@ -43,6 +45,8 @@ export type Kind = {
     fields: KindField[]
     /** The permission a person needs to add it or turn it on. */
     required_permission?: string | null
+    /** Off for the whole install: no agent can be given it. */
+    turned_off?: boolean
     /** What to read before adding it; blank lines separate paragraphs. */
     warning?: string | null
 }
@@ -55,12 +59,24 @@ export type IntegrationEvent = {
     integration_id?: string | null
     integration_name: string
     family: IntegrationFamily
-    action: 'created' | 'edited' | 'enabled' | 'disabled' | 'deleted' | 'unlinked' | 'grant_on' | 'grant_off'
+    action: 'created' | 'edited' | 'enabled' | 'disabled' | 'deleted' | 'unlinked' | 'connected' | 'disconnected' | 'grant_on' | 'grant_off'
     fields: string[]
     actor_name: string
     at: string
 }
 export type EventPage = { items: IntegrationEvent[]; next?: string | null }
+
+/** A global MCP server as someone who uses the agent sees it: never where it is or its settings. */
+export type AgentGlobalServer = {
+    id: string
+    name: string
+    description: string
+    connected: boolean
+    status?: IntegrationState | null
+    /** The agent has a server of its own by this name. */
+    name_taken: boolean
+}
+export type AgentGlobalServers = { can_manage: boolean; own_servers_on: boolean; items: AgentGlobalServer[] }
 
 const base = (agentId: string) => `/agents/${encodeURIComponent(agentId)}/integrations`
 
@@ -73,6 +89,9 @@ export const updateIntegration = (id: string, body: { name?: string; settings?: 
 export const removeIntegration = (agentId: string, id: string) =>
     api.delete<{ outcome: 'deleted' | 'unlinked' }>(`${base(agentId)}/${encodeURIComponent(id)}`)
 export const integrationKinds = (family: IntegrationFamily) => api.get<Kind[]>(`/integrations/kinds?family=${family}`)
+export const listAgentGlobalServers = (agentId: string) => api.get<AgentGlobalServers>(`/agents/${encodeURIComponent(agentId)}/global-servers`)
+export const connectGlobalServer = (agentId: string, id: string, connected: boolean) =>
+    api.put<AgentGlobalServer>(`/agents/${encodeURIComponent(agentId)}/global-servers/${encodeURIComponent(id)}`, { connected })
 export const getGrants = (agentId: string) => api.get<Grants>(`${base(agentId)}/grants`)
 export const setGrant = (agentId: string, family: IntegrationFamily, on: boolean) =>
     api.put<Grants>(`${base(agentId)}/grants`, { [family]: on })

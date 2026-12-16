@@ -7,6 +7,7 @@ export const PERMISSION_GROUPS: { title: string; description: string; items: { p
             { permission: 'users:manage', label: 'Manage people' },
             { permission: 'roles:manage', label: 'Manage roles' },
             { permission: 'settings:providers', label: 'Set up model providers' },
+            { permission: 'settings:integrations', label: 'Set up what every agent may use, including MCP servers that run commands on the machine running Vizier' },
             { permission: 'agents:view_all', label: 'See every agent' },
             { permission: 'agents:manage_all', label: 'Manage every agent as its owner' },
         ],

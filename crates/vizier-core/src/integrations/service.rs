@@ -7,21 +7,23 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::{
     dependencies::VizierDependencies,
     integrations::{
         access::{self, Caller},
+        effective,
         kind::IntegrationKind,
     },
     schema::{
-        AgentConfig, AgentId, EventAction, EventDraft, Integration,
+        AgentConfig, AgentId, EventAction, EventDraft, GlobalServer, Integration,
         IntegrationChanged, IntegrationFamily, IntegrationStatus, Requester,
     },
     storage::{
         agent::AgentStorage,
+        install_integration::InstallIntegrationStorage,
         integration::{IntegrationConflict, IntegrationStorage},
     },
     transport::VizierTransport,
@@ -79,6 +81,8 @@ pub enum ServiceError {
     Storage(anyhow::Error),
     /// This build lacks the engine flag the kind needs.
     CapabilityUnavailable(&'static str),
+    /// An administrator turned it off for the whole install.
+    TurnedOff { name: String },
 }
 
 impl ServiceError {
@@ -97,6 +101,7 @@ impl ServiceError {
             Self::Conflict(conflict) => conflict.code(),
             Self::Storage(_) => "error",
             Self::CapabilityUnavailable(_) => "capability_unavailable",
+            Self::TurnedOff { .. } => "turned_off",
         }
     }
 }
@@ -113,6 +118,7 @@ impl std::fmt::Display for ServiceError {
                 let name = crate::build::engine_flag(flag).map_or(*flag, |f| f.name);
                 write!(f, "this build has no {name}; rebuild with the {flag} feature")
             }
+            Self::TurnedOff { name } => write!(f, "{name} is turned off for this install"),
         }
     }
 }
@@ -135,10 +141,34 @@ fn usable_kind(deps: &VizierDependencies, id: &str) -> ServiceResult<Arc<dyn Int
 pub async fn agent_statuses(deps: &VizierDependencies, agent_id: &str) -> HashMap<String, IntegrationStatus> {
     // The agent's own view of its integrations, through the seam. An agent that cannot be
     // reached has no integrations to report, which is what this returned before.
-    deps.agents
+    let mut statuses = deps.agents
         .integration_status(agent_id)
         .await
-        .unwrap_or_default()
+        .unwrap_or_default();
+    match effective::in_use(&deps.storage, agent_id).await {
+        Ok(in_use) => statuses.extend(in_use.turned_off.into_iter().map(|id| (id, IntegrationStatus::TurnedOff))),
+        Err(e) => tracing::warn!(agent_id, "cannot tell which of its integrations are turned off: {e}"),
+    }
+    statuses
+}
+
+/// What people and agents are shown for one integration, given [`agent_statuses`]. Turned off
+/// for the install wins over the agent's own switch, which would not bring it back.
+pub fn shown_status(
+    deps: &VizierDependencies,
+    integration: &Integration,
+    statuses: &HashMap<String, IntegrationStatus>,
+) -> IntegrationStatus {
+    let reported = statuses.get(&integration.id);
+    if reported == Some(&IntegrationStatus::TurnedOff) {
+        return IntegrationStatus::TurnedOff;
+    }
+    if !integration.enabled {
+        return IntegrationStatus::Disabled;
+    }
+    crate::channels::connections::status_of(&deps.channel_board, &deps.channel_pairing, &integration.id)
+        .or_else(|| reported.cloned())
+        .unwrap_or(IntegrationStatus::Unknown)
 }
 
 /// Tell agents and readers, after the write committed.
@@ -188,6 +218,29 @@ fn check_kind(actor: &Actor<'_>, kind: &dyn IntegrationKind, change: KindChange)
         }
         _ => Ok(()),
     }
+}
+
+/// [`check_kind`], then whether the install has the kind on. While it is off only less of it is
+/// allowed. An unanswered question refuses too.
+async fn check_change(
+    deps: &VizierDependencies,
+    actor: &Actor<'_>,
+    kind: &dyn IntegrationKind,
+    change: KindChange,
+) -> ServiceResult<()> {
+    check_kind(actor, kind, change)?;
+    if change == KindChange::Reduce
+        || !effective::kinds_off(&deps.storage).await.map_err(ServiceError::Storage)?.contains(kind.id())
+    {
+        return Ok(());
+    }
+    Err(ServiceError::TurnedOff {
+        name: match kind.family() {
+            // Global servers still work, so this must not read as no MCP at all.
+            IntegrationFamily::Mcp => "Having MCP servers of its own".into(),
+            _ => kind.listing().name.into(),
+        },
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -271,7 +324,7 @@ pub async fn create(
             }
         }
     }
-    check_kind(actor, kind.as_ref(), KindChange::Extend)?;
+    check_change(deps, actor, kind.as_ref(), KindChange::Extend).await?;
     let draft = actor.draft(EventAction::Created);
     persist_new(deps, &actor.requester(), draft, actor.notifies(), agent_id, kind.as_ref(), new).await
 }
@@ -305,6 +358,7 @@ async fn persist_new(
         agents: vec![],
         created_at: now,
         updated_at: now,
+        global: false,
     };
     let affected = deps
         .storage
@@ -383,7 +437,7 @@ pub struct IntegrationPatch {
 }
 
 /// Top-level setting keys whose value changed: names only, never values.
-fn changed_keys(old: &Value, new: &Value) -> Vec<String> {
+pub(crate) fn changed_keys(old: &Value, new: &Value) -> Vec<String> {
     let empty = serde_json::Map::new();
     let old = old.as_object().unwrap_or(&empty);
     let new = new.as_object().unwrap_or(&empty);
@@ -422,7 +476,8 @@ pub async fn update(
     let only_off = !integration.enabled
         && before.name == integration.name
         && before.settings == integration.settings;
-    check_kind(actor, kind.as_ref(), if only_off { KindChange::Reduce } else { KindChange::Extend })?;
+    let change = if only_off { KindChange::Reduce } else { KindChange::Extend };
+    check_change(deps, actor, kind.as_ref(), change).await?;
     kind.validate(&integration.name, &integration.settings).map_err(ServiceError::Invalid)?;
     integration.updated_at = crate::time::now();
 
@@ -523,6 +578,116 @@ pub async fn delete(
         crate::triggers::addon_removed(deps, agent_id, &integration.kind).await;
     }
     Ok(affected)
+}
+
+/// A global server as an agent and its people see it. It has no field for an address, a command
+/// or a setting, on purpose: only those who set up global servers may see them.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct AgentGlobalServer {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub connected: bool,
+    /// This agent's connection; absent while it is not connected.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<IntegrationStatus>,
+    /// The agent has a server of its own by this name, so connecting is refused.
+    pub name_taken: bool,
+}
+
+/// The global servers `agent_id` is connected to and, with `offered`, the others that are on.
+pub async fn agent_global_servers(
+    deps: &VizierDependencies,
+    agent_id: &str,
+    offered: bool,
+) -> ServiceResult<Vec<AgentGlobalServer>> {
+    let is_connected = |server: &GlobalServer| server.agents.iter().any(|agent| agent == agent_id);
+    let mut servers = deps.storage.list_global_servers().await.map_err(ServiceError::Storage)?;
+    servers.retain(|server| is_connected(server) || (offered && server.enabled));
+    if servers.is_empty() {
+        return Ok(vec![]);
+    }
+    let own = deps.storage.list_agent_integrations(agent_id).await.map_err(ServiceError::Storage)?;
+    let statuses = agent_statuses(deps, agent_id).await;
+    Ok(servers
+        .into_iter()
+        .map(|server| {
+            let connected = is_connected(&server);
+            AgentGlobalServer {
+                connected,
+                status: connected.then(|| match server.enabled {
+                    false => IntegrationStatus::TurnedOff,
+                    true => statuses.get(&server.id).cloned().unwrap_or(IntegrationStatus::Unknown),
+                }),
+                name_taken: !connected
+                    && own.iter().any(|i| i.family == IntegrationFamily::Mcp && i.name == server.name),
+                id: server.id,
+                name: server.name,
+                description: server.description,
+            }
+        })
+        .collect())
+}
+
+/// Connect an agent to a global server, or disconnect it. Whoever may manage its MCP servers
+/// may. Disconnecting always works, also from a server that is off.
+pub async fn set_connection(
+    deps: &VizierDependencies,
+    actor: &Actor<'_>,
+    agent_id: &str,
+    agent: &AgentConfig,
+    server_id: &str,
+    on: bool,
+) -> ServiceResult<()> {
+    match actor {
+        Actor::Person(caller) | Actor::OnBehalf(caller) => {
+            may_manage(*caller, agent).map_err(ServiceError::Forbidden)?;
+        }
+        Actor::Agent { agent_id: actor_agent, granted, .. } => {
+            if *actor_agent != agent_id {
+                return Err(ServiceError::Forbidden("an agent may only connect itself".into()));
+            }
+            if !granted.contains(&IntegrationFamily::Mcp) {
+                return Err(not_enabled(IntegrationFamily::Mcp));
+            }
+        }
+    }
+    let server = deps
+        .storage
+        .get_global_server(server_id)
+        .await
+        .map_err(ServiceError::Storage)?
+        .ok_or(ServiceError::NotFound)?;
+    if on && !server.enabled {
+        return Err(ServiceError::TurnedOff { name: format!("The global MCP server '{}'", server.name) });
+    }
+    let action = if on { EventAction::Connected } else { EventAction::Disconnected };
+    let changed = deps
+        .storage
+        .set_connection(server_id, agent_id, on, &actor.draft(action))
+        .await
+        .map_err(ServiceError::from_storage)?;
+    if !changed {
+        return Ok(());
+    }
+    let affected = vec![agent_id.to_string()];
+    if actor.notifies() {
+        deps.notifications
+            .integration_event(
+                &server.id,
+                &server.name,
+                IntegrationFamily::Mcp,
+                &actor.requester(),
+                action,
+                0,
+                &affected,
+                crate::time::now(),
+            )
+            .await;
+    }
+    publish(&deps.transport, &server.as_integration(agent_id), affected);
+    Ok(())
 }
 
 /// Switch self-management on or off for some families of `agent_id`. Only someone who manages
@@ -833,5 +998,165 @@ mod tests {
             update(&deps, &lacking, &shell.id, turned(false), &see).await.unwrap();
             refusal(update(&deps, &lacking, &shell.id, turned(true), &see).await);
         }
+    }
+
+    const ROOT: Actor<'static> = Actor::Person(Caller { user_id: "root", is_system: true, permissions: &[] });
+
+    /// Agent `a` of ana's with an addon, a channel and a server of its own, all on.
+    async fn with_one_of_each() -> (VizierDependencies, tempfile::TempDir, AgentConfig, Vec<Integration>) {
+        let (deps, dir) = deps().await;
+        let mut config = agent_config("a");
+        config.owner_id = Some("ana".into());
+        deps.storage.create_agent("a", &config).await.unwrap();
+        let mut all = vec![];
+        for (kind, settings) in one_of_each() {
+            let new = NewIntegration { kind: kind.into(), name: format!("{kind}-1"), settings, enabled: true };
+            all.push(create(&deps, &ROOT, "a", &config, new).await.unwrap());
+        }
+        (deps, dir, config, all)
+    }
+
+    fn one_of_each() -> Vec<(&'static str, Value)> {
+        let mut kinds = vec![
+            ("http", json!({})),
+            ("mcp", json!({"transport": "http", "uri": "http://127.0.0.1:9/mcp"})),
+        ];
+        if cfg!(feature = "channel-telegram") {
+            kinds.push(("telegram", json!({"token": "1:one"})));
+        }
+        kinds
+    }
+
+    fn off_by_install(result: ServiceResult<impl Sized>) {
+        assert_eq!(result.err().expect("refused").code(), "turned_off");
+    }
+
+    /// While a kind is off, whoever asks may only reduce what the agent has of it.
+    #[tokio::test]
+    async fn install_integrations_refuse_every_way_to_gain_a_kind_that_is_off() {
+        let with = permissions(&[]);
+        let actors = || {
+            [
+                Actor::Person(ana(&with)),
+                Actor::OnBehalf(ana(&with)),
+                Actor::Agent {
+                    agent_id: "a",
+                    session: None,
+                    granted: vec![IntegrationFamily::Addon, IntegrationFamily::Channel, IntegrationFamily::Mcp],
+                },
+                Actor::Person(Caller { user_id: "root", is_system: true, permissions: &[] }),
+            ]
+        };
+        let see = |_: &AgentConfig| true;
+        for index in 0..actors().len() {
+            let (deps, _dir, config, all) = with_one_of_each().await;
+            let actor = &actors()[index];
+            for (kind, _) in one_of_each() {
+                crate::integrations::install::set_kind_on(&deps, &ROOT, kind, false).await.unwrap();
+            }
+            for (had, (kind, settings)) in all.iter().zip(one_of_each()) {
+                let another = match kind {
+                    "telegram" => json!({"token": "2:two"}),
+                    _ => settings.clone(),
+                };
+                let new = NewIntegration { kind: kind.into(), name: format!("{kind}-2"), settings: another, enabled: true };
+                off_by_install(create(&deps, actor, "a", &config, new).await);
+                let renamed = IntegrationPatch { name: Some("other".into()), ..Default::default() };
+                off_by_install(update(&deps, actor, &had.id, renamed, &see).await);
+                let changed = IntegrationPatch { settings: Some(settings), ..Default::default() };
+                off_by_install(update(&deps, actor, &had.id, changed, &see).await);
+
+                update(&deps, actor, &had.id, turned(false), &see).await.unwrap();
+                off_by_install(update(&deps, actor, &had.id, turned(true), &see).await);
+                let stored = deps.storage.get_integration(&had.id).await.unwrap().unwrap();
+                assert_eq!((stored.name.as_str(), stored.enabled), (had.name.as_str(), false));
+                delete(&deps, actor, &had.id, None, &see).await.unwrap();
+            }
+            assert!(deps.storage.list_agent_integrations("a").await.unwrap().is_empty());
+        }
+    }
+
+    /// The install's switch is what is shown over the agent's own, running or not.
+    #[tokio::test]
+    async fn install_integrations_show_as_turned_off_whatever_the_agents_own_switch() {
+        let (deps, _dir, _config, all) = with_one_of_each().await;
+        let http = all.iter().find(|i| i.kind == "http").unwrap();
+        let see = |_: &AgentConfig| true;
+        for (install, mine, expected) in [
+            (true, false, Some(IntegrationStatus::Disabled)),
+            (true, true, None),
+            (false, true, Some(IntegrationStatus::TurnedOff)),
+            (false, false, Some(IntegrationStatus::TurnedOff)),
+        ] {
+            let (id, kind) = (&http.id, "http");
+            crate::integrations::install::set_kind_on(&deps, &ROOT, kind, true).await.unwrap();
+            update(&deps, &ROOT, id, turned(mine), &see).await.unwrap();
+            crate::integrations::install::set_kind_on(&deps, &ROOT, kind, install).await.unwrap();
+            let stored = deps.storage.get_integration(id).await.unwrap().unwrap();
+            let shown = shown_status(&deps, &stored, &agent_statuses(&deps, "a").await);
+            match expected {
+                Some(expected) => assert_eq!(shown, expected, "install {install}, agent {mine}"),
+                None => assert!(!matches!(shown, IntegrationStatus::TurnedOff | IntegrationStatus::Disabled), "{shown:?}"),
+            }
+        }
+    }
+
+    async fn a_global(deps: &VizierDependencies, name: &str) -> GlobalServer {
+        let new = crate::integrations::install::NewServer {
+            name: name.into(),
+            description: String::new(),
+            settings: json!({"transport": "http", "uri": "http://127.0.0.1:9/mcp"}),
+            enabled: true,
+        };
+        crate::integrations::install::create_server(deps, &ROOT, new).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn install_integrations_servers_are_connected_by_who_manages_the_agent() {
+        let (deps, _dir, config, _) = with_one_of_each().await;
+        let server = a_global(&deps, "github").await;
+        let (with, none) = (permissions(&[]), vec![]);
+        let stranger = Caller { user_id: "bob", is_system: false, permissions: &with };
+        let agent = |id, granted| Actor::Agent { agent_id: id, session: None, granted };
+        for refused in [
+            Actor::Person(stranger),
+            Actor::OnBehalf(stranger),
+            Actor::Person(ana(&none)),
+            agent("a", vec![IntegrationFamily::Addon, IntegrationFamily::Channel]),
+            agent("b", vec![IntegrationFamily::Mcp]),
+        ] {
+            refusal(set_connection(&deps, &refused, "a", &config, &server.id, true).await);
+        }
+        for actor in [Actor::Person(ana(&with)), Actor::OnBehalf(ana(&with)), agent("a", vec![IntegrationFamily::Mcp])] {
+            for on in [true, false] {
+                set_connection(&deps, &actor, "a", &config, &server.id, on).await.unwrap();
+                let now = deps.storage.get_global_server(&server.id).await.unwrap().unwrap();
+                assert_eq!(now.agents.len(), usize::from(on));
+            }
+        }
+        let events = deps.storage.list_events("a", None, None, 2).await.unwrap();
+        let actions: Vec<_> = events.iter().map(|e| e.action).collect();
+        assert_eq!(actions, [EventAction::Disconnected, EventAction::Connected]);
+    }
+
+    #[tokio::test]
+    async fn install_integrations_servers_that_are_off_or_whose_name_is_taken_are_not_connected() {
+        let (deps, _dir, config, _) = with_one_of_each().await;
+        let server = a_global(&deps, "github").await;
+        let turn = |enabled| crate::integrations::install::ServerPatch { enabled: Some(enabled), ..Default::default() };
+        set_connection(&deps, &ROOT, "a", &config, &server.id, true).await.unwrap();
+        crate::integrations::install::update_server(&deps, &ROOT, &server.id, turn(false)).await.unwrap();
+        set_connection(&deps, &ROOT, "a", &config, &server.id, false).await.unwrap();
+        off_by_install(set_connection(&deps, &ROOT, "a", &config, &server.id, true).await);
+
+        // `with_one_of_each` named the agent's own server.
+        let taken = a_global(&deps, "mcp-1").await;
+        let refused = set_connection(&deps, &ROOT, "a", &config, &taken.id, true).await;
+        assert_eq!(refused.err().unwrap().code(), "name_in_use_on_agent");
+        let listed = agent_global_servers(&deps, "a", true).await.unwrap();
+        let seen: Vec<_> = listed.iter().map(|s| (s.name.as_str(), s.connected, s.name_taken)).collect();
+        assert_eq!(seen, [("mcp-1", false, true)], "one that is off is not offered");
+        assert!(agent_global_servers(&deps, "a", false).await.unwrap().is_empty());
+        assert_eq!(set_connection(&deps, &ROOT, "a", &config, "nope", true).await.err().unwrap().code(), "not_found");
     }
 }

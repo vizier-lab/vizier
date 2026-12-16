@@ -304,3 +304,14 @@ async fn a_change_whose_call_was_cut_off_still_finishes_and_is_recorded() {
     }
     panic!("the change was lost with the call");
 }
+
+#[tokio::test]
+async fn install_integrations_stop_it_for_every_agent_during_a_turn() {
+    let setup = Setup::new().await;
+    let ctx = setup.asked_by(&setup.alice);
+    acting(&setup.deps, &ctx).await.unwrap();
+    crate::integrations::install::set_kind_on(&setup.deps, &SYSTEM, ID, false).await.unwrap();
+    assert!(setup.refusal(&ctx).await.contains("turned off"));
+    crate::integrations::install::set_kind_on(&setup.deps, &SYSTEM, ID, true).await.unwrap();
+    acting(&setup.deps, &ctx).await.unwrap();
+}

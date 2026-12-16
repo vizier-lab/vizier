@@ -63,7 +63,7 @@ POST /api/v1/auth/login
 | `PUT` / `DELETE` | `/auth/roles/{role_id}` | `roles:manage` | same |
 | `GET` | `/auth/roles/available-permissions` | `roles:manage` | All permission strings |
 
-Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all`, `agents:manage_all`, `agents:create`, `metavizier`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
+Role permissions (`GET /auth/roles/available-permissions` returns the live list): `users:manage`, `roles:manage`, `settings:providers`, `settings:integrations`, `agents:view_all`, `agents:manage_all`, `agents:create`, `metavizier`, `settings:api_keys`, `settings:password`, and the feature limits `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. A retired name is refused with a `400` that names its replacement; `agents:shell_config` is accepted and stored as `agents:shell`. The built-in `superadmin` role is a *system* role that bypasses all checks. Per-agent access is described in [Ownership and sharing](../configuration/agents.md#ownership-and-sharing).
 
 ## Agents
 
@@ -196,15 +196,39 @@ Discord and Telegram bots, addons (Shell, HTTP, Brave Search, Office) and MCP se
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `GET` | `/integrations/kinds` | The catalogue of kinds and their settings fields (`/integrations/kinds/{id}/icon` is public) |
+| `GET` | `/integrations/kinds` | The catalogue of kinds and their settings fields; `turned_off` is true for one that is [off for every agent](#integrations-for-everyone) (`/integrations/kinds/{id}/icon` is public) |
 | `GET` / `POST` | `/agents/{id}/integrations` | List / create `{ "kind", "name", "settings" }` |
 | `PUT` / `DELETE` | `/integrations/{id}`, `/agents/{id}/integrations/{iid}` | Change settings / delete. Secret values come back masked, and sending the mask back keeps the stored value |
 | `GET` / `PUT` | `/agents/{id}/integrations/grants` | Which families (`mcp`, `addon`, `channel`) the agent may manage for itself |
 | `GET` | `/agents/{id}/integrations/events` | Who changed what (setting names, never values) |
+| `GET` | `/agents/{id}/global-servers` | The global MCP servers the agent is connected to and, for someone who manages its integrations, those it could be: `{ can_manage, own_servers_on, items }`. Never an address or a setting |
+| `PUT` | `/agents/{id}/global-servers/{server_id}` | Connect or disconnect it: `{ "connected" }` |
 
 Changes apply from the agent's next turn and never restart it.
 
 Creating or changing an integration whose kind this build left out (Discord without `channel-discord`, for example) is refused with `422`, `code: "capability_unavailable"` and `data: { "capability", "flag" }`; see [Build Flavours](../configuration/build-flavours.md#refusals).
+
+### Integrations for everyone
+
+What the whole install allows, for `settings:integrations`. See [Integrations for Everyone](../configuration/install-integrations.md).
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/install-integrations/kinds` | Every channel and addon of this build, and `mcp` for agents' own MCP servers: `on`, the `agents` that use it, `turned_off_by`, `turned_off_at` |
+| `PUT` | `/install-integrations/kinds/{kind}` | Turn it on or off for every agent: `{ "on" }` |
+| `GET` / `POST` | `/install-integrations/servers` | List / add a global MCP server: `{ "name", "description", "settings", "enabled" }` |
+| `PUT` / `DELETE` | `/install-integrations/servers/{id}` | Change / delete. Secrets come back masked, and sending the mask back keeps the stored value |
+| `GET` | `/install-integrations/events?before=&limit=` | Who changed what, newest first. `limit` is 1–200 (default 50); pass `next` as `before` |
+
+Refusals are a `409` with `data.error`:
+
+| `error` | When |
+|---|---|
+| `turned_off` | Adding, changing or turning on an integration whose kind is off, or connecting to a global server that is off |
+| `name_in_use` | There is a global server by that name |
+| `name_in_use_on_agent` | The agent has an MCP server by that name |
+| `name_in_use_on_agents` | Renaming a global server to the name of a server that `count` connected agents have |
+| `attached` | Deleting a global server `count` agents are connected to. Repeat with `?confirm=true` |
 
 ## Functions (custom tools)
 

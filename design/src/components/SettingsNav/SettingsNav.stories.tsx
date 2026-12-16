@@ -7,7 +7,7 @@ const meta = {
   tags: ["approved"],
   parameters: { vizier: { id: "D6", replaces: "webui/app/routes/settingsRoot.tsx" }, layout: "fullscreen" },
   args: { active: "providers", hrefFor: (p) => `#${p}` },
-  argTypes: { active: { control: "select", options: ["profile", "appearance", "api-keys", "providers", "users", "roles"] } },
+  argTypes: { active: { control: "select", options: ["profile", "appearance", "api-keys", "providers", "users", "roles", "channels", "addons", "mcp"] } },
   decorators: [(Story) => <div className="h-720">{Story()}</div>],
 } satisfies Meta<typeof SettingsNav>;
 
@@ -17,4 +17,4 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** For people who can't administer. */
-export const AccountOnly: Story = { args: { active: "profile", showAdministration: false } };
+export const AccountOnly: Story = { args: { active: "profile", showAdministration: false, showIntegrations: false } };

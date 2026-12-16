@@ -40,6 +40,7 @@
 - [Skills](./configuration/skills.md)
 - [Functions](./configuration/custom-tools.md)
 - [MCP Servers](./configuration/mcp.md)
+- [Integrations for Everyone](./configuration/install-integrations.md)
 - [Voice, Images & Embeddings](./configuration/tools-embedding.md)
 - [Usage and Spend](./configuration/usage.md)
 - [Live Voice](./configuration/live-voice.md)

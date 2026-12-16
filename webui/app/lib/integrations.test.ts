@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IntegrationEvent } from '../api/endpoints/integrations'
-import { cardState, eventText, mcpCategory, serverState, serversByTrouble, stateDetail } from './integrations'
+import { cardState, eventText, globalServerRow, mcpCategory, serverState, serversByTrouble, stateDetail } from './integrations'
 
 describe('mcpCategory', () => {
     it('keeps the server name unless a built-in category has it', () => {
@@ -24,6 +24,21 @@ describe('states', () => {
         expect(cardState({ state: 'running' }, true)).toBe('reading')
     })
 
+    it('puts an admin’s decision above the agent’s own switch', () => {
+        for (const enabled of [true, false]) {
+            expect(serverState({ state: 'turned_off' }, enabled)).toBe('turned-off')
+            expect(cardState({ state: 'turned_off' }, enabled)).toBe('turned-off')
+        }
+    })
+
+    it('says how a global server stands with the agent', () => {
+        const row = { connected: false, status: null, name_taken: false }
+        expect(globalServerRow(row)).toEqual({ state: 'disabled', label: 'Not connected' })
+        expect(globalServerRow({ ...row, name_taken: true })).toEqual({ state: 'disabled', label: 'Name already in use' })
+        expect(globalServerRow({ ...row, connected: true, status: { state: 'running', tools: 3 } })).toEqual({ state: 'connected' })
+        expect(globalServerRow({ ...row, connected: true, status: { state: 'turned_off' } })).toEqual({ state: 'turned-off' })
+    })
+
     it('says why and when to expect a retry', () => {
         const now = Date.parse('2026-10-23T10:00:00Z')
         expect(stateDetail({ state: 'reconnecting', last_error: 'timed out', next_retry_at: '2026-10-23T10:00:20Z' }, now)).toBe('timed out · retry in 20s')
@@ -39,6 +54,7 @@ describe('eventText', () => {
 
     it('reads as a sentence', () => {
         expect(eventText(event({}))).toBe('added filesystem')
+        expect(eventText(event({ action: 'connected', integration_name: 'github' }))).toBe('connected global server github')
         expect(eventText(event({ action: 'edited', fields: ['args'] }))).toBe('changed filesystem (args)')
         expect(eventText(event({ action: 'grant_on' }))).toBe('let the agent manage its own mcp integrations')
     })

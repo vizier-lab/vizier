@@ -57,13 +57,10 @@ pub async fn acting(deps: &VizierDependencies, ctx: &ToolContext) -> Result<Acti
 
     let agent_id = &ctx.session.0;
     let failed = |e: anyhow::Error| VizierError(format!("could not check this request: {e}"));
-    let on = deps
-        .storage
-        .list_agent_integrations(agent_id)
+    let on = crate::integrations::effective::in_use(&deps.storage, agent_id)
         .await
         .map_err(failed)?
-        .iter()
-        .any(|integration| integration.kind == ID && integration.enabled);
+        .has_kind(ID);
     if !on {
         return Err(VizierError("metavizier is turned off for this agent".into()));
     }

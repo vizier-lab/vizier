@@ -29,6 +29,7 @@ pub mod conversations;
 pub mod core;
 pub mod custom_tools;
 pub mod dream;
+pub mod global_servers;
 pub mod integrations;
 pub mod link_targets;
 pub mod detached;
@@ -134,6 +135,7 @@ pub fn agents() -> Router<HTTPState> {
         .route("/{agent_id}/trigger-summary", axum::routing::get(triggers::summary))
         .nest("/{agent_id}/dream", dream())
         .nest("/{agent_id}/integrations", integrations::integrations())
+        .nest("/{agent_id}/global-servers", global_servers::global_servers())
         .nest("/{agent_id}/conversations", conversations::conversations())
 }
 

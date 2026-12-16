@@ -38,6 +38,7 @@ async fn backend() -> (DeviceBackend, SqlStore, tempfile::TempDir) {
         agents: vec![],
         created_at: crate::time::now(),
         updated_at: crate::time::now(),
+        global: false,
     };
     sql.save_integration(&integration, Some("a"), &[event(EventAction::Created)])
         .await

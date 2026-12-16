@@ -96,7 +96,7 @@ export function NewAgent() {
 
     // The starting abilities depend on what the person may add, known once the kinds are read.
     useEffect(() => {
-        if (kinds) setDraft((d) => (hasAnswers(d) ? d : guidedStart(newDraft('guided'), offered)))
+        if (kinds) setDraft((d) => (hasAnswers(d, kinds) ? d : guidedStart(newDraft('guided'), offered)))
     }, [kinds]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const close = () => {
@@ -107,7 +107,7 @@ export function NewAgent() {
         setParams(next, { replace: true })
     }
     // Closing asks first once something was entered.
-    const leave = () => (phase === 'guided' && hasAnswers(draft) ? setAsking(true) : close())
+    const leave = () => (phase === 'guided' && hasAnswers(draft, kinds) ? setAsking(true) : close())
 
     const create = useCreate((back, reason) => {
         kept.current = true

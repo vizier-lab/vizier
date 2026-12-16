@@ -123,6 +123,7 @@ Three things decide what a person may do on an agent: their **role**, whether th
 - **Role.** Roles hold only install-wide permissions:
   - Admin: `users:manage`, `roles:manage`, `settings:providers`, `agents:view_all` (read every agent), `agents:manage_all` (act as the owner of every agent).
   - Basics: `agents:create`, `settings:api_keys`, `settings:password`.
+  - `settings:integrations`: decide what every agent may use and set up global MCP servers, including ones that run commands on the machine running Vizier. See [Integrations for Everyone](./install-integrations.md).
   - `metavizier`: have an agent with the [Metavizier addon](./metavizier-addon.md) create and manage agents for you, with your own rights on them.
   - Feature limits, which apply to owners too: `agents:secrets`, `agents:integrations`, `agents:functions`, `agents:public_webhooks`, `agents:shell`, `agents:model_override`, `agents:share_conversations`. Without one, nobody holding that role uses the feature, on any agent. The server checks `agents:shell` itself: adding the Shell addon or turning it on without it is refused for every client, while turning it off or removing it is not.
 - **Share.** The owner shares an agent with a person at a preset:
@@ -239,7 +240,7 @@ Install or remove one from the agent's **Addons** page, or with `POST /api/v1/ag
 { "kind": "http", "name": "HTTP", "settings": {} }
 ```
 
-Each addon runs under its own category in code mode (`shell`, `http`, `brave_search`, `office`). 
+Each addon runs under its own category in code mode (`shell`, `http`, `brave_search`, `office`). An administrator can [turn an addon off for every agent](./install-integrations.md); it then shows as **Turned off by an admin**.
 
 ## Complete example
 

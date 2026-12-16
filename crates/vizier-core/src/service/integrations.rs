@@ -13,17 +13,18 @@ use super::{ServiceError, Services};
 use crate::{
     access::can_view_agent,
     auth::{AuthMethod, Principal},
-    channels::connections::status_of,
     integrations::{
         access::{Caller, can_manage_on_agent, integration_access},
+        effective,
         kind::{IntegrationKind, KindField},
-        service::{self as core_service, Actor, IntegrationPatch, NewIntegration},
+        service::{self as core_service, Actor, AgentGlobalServer, IntegrationPatch, NewIntegration},
     },
     schema::{
-        AgentConfig, AgentId, Integration, IntegrationEvent, IntegrationFamily, IntegrationStatus, Requester,
+        AgentConfig, AgentId, Integration, IntegrationEvent, IntegrationFamily, IntegrationStatus, MCP_KIND, Requester,
     },
     storage::{
         agent::AgentStorage,
+        install_integration::InstallIntegrationStorage,
         integration::{IntegrationConflict, IntegrationStorage},
         user::UserStorage,
     },
@@ -37,10 +38,14 @@ use crate::{
 fn conflict(conflict: &IntegrationConflict) -> ServiceError {
     let (id, name) = conflict.conflicting();
     let code = conflict.code();
+    let data = match conflict {
+        IntegrationConflict::NameInUseOnAgents { count, .. } => serde_json::json!({ "error": code, "count": count }),
+        _ => serde_json::json!({ "error": code, "integration": { "id": id, "name": name } }),
+    };
     ServiceError::Conflict {
         message: conflict.to_string(),
         code: Some(code.to_string()),
-        data: Some(serde_json::json!({ "error": code, "integration": { "id": id, "name": name } })),
+        data: Some(data),
     }
 }
 
@@ -69,11 +74,16 @@ pub fn refusal(e: core_service::ServiceError) -> ServiceError {
         core_service::ServiceError::Conflict(c) => conflict(&c),
         core_service::ServiceError::Storage(e) => storage(e),
         core_service::ServiceError::CapabilityUnavailable(flag) => ServiceError::missing_flag(flag),
+        core_service::ServiceError::TurnedOff { .. } => ServiceError::Conflict {
+            message: e.to_string(),
+            code: Some("turned_off".into()),
+            data: Some(serde_json::json!({ "error": "turned_off" })),
+        },
     }
 }
 
 /// Who a write is made by: the person themselves, or an agent they asked.
-fn actor(who: &Principal) -> Actor<'_> {
+pub(super) fn actor(who: &Principal) -> Actor<'_> {
     match who.method {
         AuthMethod::OnBehalf { .. } => Actor::OnBehalf(Caller::from(who)),
         _ => Actor::Person(Caller::from(who)),
@@ -205,21 +215,6 @@ pub struct IntegrationItem {
     pub can_edit: bool,
 }
 
-/// What the agent sees of one integration: its reader for a channel connection, otherwise
-/// the agent's own answer.
-fn status(
-    s: &Services,
-    integration: &Integration,
-    statuses: &HashMap<String, IntegrationStatus>,
-) -> IntegrationStatus {
-    if !integration.enabled {
-        return IntegrationStatus::Disabled;
-    }
-    status_of(&s.deps().channel_board, &s.deps().channel_pairing, &integration.id)
-        .or_else(|| statuses.get(&integration.id).cloned())
-        .unwrap_or(IntegrationStatus::Unknown)
-}
-
 struct ItemContext<'a> {
     s: &'a Services,
     who: &'a Principal,
@@ -246,7 +241,7 @@ impl ItemContext<'_> {
             linked
         });
         let kind = self.s.deps().integration_kinds.get(&integration.kind);
-        let mut status = status(self.s, integration, self.statuses);
+        let mut status = core_service::shown_status(self.s.deps(), integration, self.statuses);
         if !access.edit {
             status = status.without_pairing_code();
         }
@@ -385,6 +380,73 @@ pub async fn set_attachment(
         Err(e) => return Err(storage(e)),
     }
     remove(s, who, agent_id, integration_id).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// The global MCP servers an agent uses
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize)]
+#[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
+pub struct AgentGlobalServers {
+    /// May connect and disconnect this agent.
+    pub can_manage: bool,
+    /// Whether this install lets agents have MCP servers of their own.
+    pub own_servers_on: bool,
+    pub items: Vec<AgentGlobalServer>,
+}
+
+/// Someone who manages the agent's integrations sees what it could connect to; anyone else, what
+/// it is connected to.
+pub async fn list_global_servers(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+) -> Result<AgentGlobalServers, ServiceError> {
+    let agent = viewable_agent(s, who, agent_id).await?;
+    let can_manage = can_manage_on_agent(Caller::from(who), &agent);
+    let off = effective::kinds_off(&s.deps().storage).await.map_err(storage)?;
+    let items = core_service::agent_global_servers(s.deps(), agent_id, can_manage).await.map_err(refusal)?;
+    Ok(AgentGlobalServers { can_manage, own_servers_on: !off.contains(MCP_KIND), items })
+}
+
+/// Connect the agent to a global server, or disconnect it.
+pub async fn set_global_server(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    server_id: &str,
+    connected: bool,
+) -> Result<AgentGlobalServer, ServiceError> {
+    let agent = viewable_agent(s, who, agent_id).await?;
+    let missing = || ServiceError::NotFound("global server not found".into());
+    core_service::set_connection(s.deps(), &actor(who), agent_id, &agent, server_id, connected)
+        .await
+        .map_err(|e| match e {
+            core_service::ServiceError::NotFound => missing(),
+            other => refusal(other),
+        })?;
+    let items = core_service::agent_global_servers(s.deps(), agent_id, true).await.map_err(refusal)?;
+    let mut item = match items.into_iter().find(|item| item.id == server_id) {
+        Some(item) => item,
+        // One that is off stops being listed once disconnected.
+        None => {
+            let server = s.deps().storage.get_global_server(server_id).await.map_err(storage)?.ok_or_else(missing)?;
+            AgentGlobalServer {
+                id: server.id,
+                name: server.name,
+                description: server.description,
+                connected: false,
+                status: None,
+                name_taken: false,
+            }
+        }
+    };
+    // Saved this instant: the agent picks it up from its next turn.
+    if item.status == Some(IntegrationStatus::Unknown) {
+        item.status = Some(IntegrationStatus::Connecting);
+    }
+    Ok(item)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -670,11 +732,14 @@ pub struct KindView {
     /// What to tell a person before they add it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub warning: Option<&'static str>,
+    /// An administrator turned it off, so it can't be added or turned on for any agent.
+    pub turned_off: bool,
 }
 
 /// The built-in kinds, of one family if given.
-pub fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Vec<KindView> {
-    s.deps()
+pub async fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Result<Vec<KindView>, ServiceError> {
+    let off = effective::kinds_off(&s.deps().storage).await.map_err(storage)?;
+    Ok(s.deps()
         .integration_kinds
         .by_family(family)
         .iter()
@@ -689,9 +754,10 @@ pub fn kinds(s: &Services, family: Option<IntegrationFamily>) -> Vec<KindView> {
                 fields: listing.fields,
                 required_permission: kind.required_permission(),
                 warning: kind.warning(),
+                turned_off: off.contains(kind.id()),
             }
         })
-        .collect()
+        .collect())
 }
 
 /// The icon file name of a kind, for the adapter that serves the embedded assets.

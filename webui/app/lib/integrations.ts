@@ -1,4 +1,4 @@
-import type { IntegrationEvent, IntegrationItem, IntegrationState } from '../api/endpoints/integrations'
+import type { AgentGlobalServer, IntegrationEvent, IntegrationItem, IntegrationState } from '../api/endpoints/integrations'
 
 /** Built-in tool categories and addon ids: an MCP server named like one gets `_mcp` after it. */
 const TAKEN_CATEGORIES = new Set([
@@ -12,11 +12,12 @@ export function mcpCategory(name: string): string {
     return TAKEN_CATEGORIES.has(name) ? `${name}_mcp` : name
 }
 
-export type CardState = 'reading' | 'failed' | 'installed' | 'disabled' | 'pairing'
-export type ServerState = 'connected' | 'reconnecting' | 'disabled' | 'failed'
+export type CardState = 'reading' | 'failed' | 'installed' | 'disabled' | 'pairing' | 'turned-off'
+export type ServerState = 'connected' | 'reconnecting' | 'disabled' | 'failed' | 'turned-off'
 
 /** A channel or addon card's status. */
 export function cardState(s: IntegrationState, enabled: boolean): CardState {
+    if (s.state === 'turned_off') return 'turned-off'
     if (!enabled || s.state === 'disabled') return 'disabled'
     if (s.state === 'failed' || s.state === 'unreachable' || s.state === 'incomplete') return 'failed'
     if (s.state === 'running') return 'reading'
@@ -27,6 +28,7 @@ export function cardState(s: IntegrationState, enabled: boolean): CardState {
 
 /** An MCP server row's status. */
 export function serverState(s: IntegrationState, enabled: boolean): ServerState {
+    if (s.state === 'turned_off') return 'turned-off'
     if (!enabled || s.state === 'disabled') return 'disabled'
     switch (s.state) {
         case 'running':
@@ -51,9 +53,27 @@ export function stateDetail(s: IntegrationState, now: number = Date.now()): stri
     return undefined
 }
 
+/** Where a server stands, in a word or two: how many tools it brings, or why it brings none. */
+export function serverStanding(state: ServerState, s?: IntegrationState | null): { fact: string; tone?: 'failed' | 'waiting' } {
+    switch (state) {
+        case 'turned-off':
+            return { fact: 'Turned off by an admin' }
+        case 'disabled':
+            return { fact: 'Off' }
+        case 'failed':
+            return { fact: 'Not reachable', tone: 'failed' }
+        case 'reconnecting':
+            return { fact: 'Connecting', tone: 'waiting' }
+        case 'connected': {
+            const tools = s?.state === 'running' ? s.tools : undefined
+            return { fact: tools == null ? 'Connected' : tools === 1 ? '1 tool' : `${tools} tools` }
+        }
+    }
+}
+
 /** The servers that need a look first, then the ones that work, then the ones that are off; each by name. */
 export function serversByTrouble(items: IntegrationItem[]): IntegrationItem[] {
-    const rank: ServerState[] = ['failed', 'reconnecting', 'connected', 'disabled']
+    const rank: ServerState[] = ['failed', 'reconnecting', 'connected', 'disabled', 'turned-off']
     const of = (i: IntegrationItem) => rank.indexOf(serverState(i.status, i.enabled))
     return [...items].sort((a, b) => of(a) - of(b) || a.name.localeCompare(b.name, undefined, { numeric: true }))
 }
@@ -65,6 +85,8 @@ const ACTION_WORDS: Record<IntegrationEvent['action'], string> = {
     disabled: 'switched off',
     deleted: 'deleted',
     unlinked: 'unlinked',
+    connected: 'connected global server',
+    disconnected: 'disconnected global server',
     grant_on: 'let the agent manage its own',
     grant_off: 'stopped the agent managing its own',
 }
@@ -103,6 +125,7 @@ export const ADDON_TOOLS: Record<string, { name: string; description: string }[]
         { name: 'metavizier_add_integration', description: 'Add an integration to an agent.' },
         { name: 'metavizier_update_integration', description: 'Change an integration, or turn it on or off.' },
         { name: 'metavizier_remove_integration', description: 'Remove an integration from an agent.' },
+        { name: 'metavizier_connect_global_server', description: 'Connect an agent to a global MCP server, or disconnect it.' },
     ],
     web_browser: [
         { name: 'browser_open', description: 'Open a web address.' },
@@ -118,4 +141,11 @@ export const ADDON_TOOLS: Record<string, { name: string; description: string }[]
         { name: 'office_docx_write_from_md', description: 'Write a Word document from Markdown.' },
         { name: 'office_xlsx_write_from_sheets', description: 'Write an Excel workbook from sheets.' },
     ],
+}
+
+/** How a global server stands with one agent: the connection's own state once it is connected. */
+export function globalServerRow(server: Pick<AgentGlobalServer, 'connected' | 'status' | 'name_taken'>): { state: ServerState; label?: string } {
+    if (server.status?.state === 'turned_off') return { state: 'turned-off' }
+    if (server.connected) return { state: server.status ? serverState(server.status, true) : 'reconnecting' }
+    return { state: 'disabled', label: server.name_taken ? 'Name already in use' : 'Not connected' }
 }

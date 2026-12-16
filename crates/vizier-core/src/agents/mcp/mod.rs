@@ -75,12 +75,45 @@ struct ServerState {
     last_error: Option<String>,
 }
 
+/// Why a server has no connection, in the words someone who may not see its settings gets.
+/// A transport's own message can carry the address, and some servers take their key there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Unavailable {
+    NeedsAuthentication,
+    Unreachable,
+    NoAnswer,
+    Closed,
+    NotStarted,
+}
+
+impl Unavailable {
+    fn text(self) -> &'static str {
+        match self {
+            Self::NeedsAuthentication => "it needs authentication",
+            Self::Unreachable => "it cannot be reached",
+            Self::NoAnswer => "it did not answer in time",
+            Self::Closed => "it closed the connection",
+            Self::NotStarted => "it could not be started",
+        }
+    }
+
+    fn connecting(config: &McpClientConfig, error: &str) -> Self {
+        match config {
+            McpClientConfig::Local { .. } => Self::NotStarted,
+            McpClientConfig::Http { .. } if needs_authentication(error) => Self::NeedsAuthentication,
+            McpClientConfig::Http { .. } => Self::Unreachable,
+        }
+    }
+}
+
 pub struct McpServer {
     /// Lets `disconnect` schedule the reconnect without keeping the server alive once the
     /// agent that owns it is gone.
     me: Weak<Self>,
     name: String,
     config: McpClientConfig,
+    /// Report only [`Unavailable`] reasons, in the log too.
+    private: bool,
     state: Mutex<ServerState>,
     tools_stale: Arc<AtomicBool>,
 }
@@ -88,10 +121,20 @@ pub struct McpServer {
 impl McpServer {
     /// A server that is not connected yet: it connects on `warm_up` or its first call.
     pub fn new(name: String, config: McpClientConfig) -> Arc<Self> {
+        Self::build(name, config, false)
+    }
+
+    /// A connection to a server somebody else set up: why it is down is told only in general.
+    pub fn private(name: String, config: McpClientConfig) -> Arc<Self> {
+        Self::build(name, config, true)
+    }
+
+    fn build(name: String, config: McpClientConfig, private: bool) -> Arc<Self> {
         Arc::new_cyclic(|me| Self {
             me: me.clone(),
             name,
             config,
+            private,
             state: Mutex::new(ServerState::default()),
             tools_stale: Arc::new(AtomicBool::new(false)),
         })
@@ -189,7 +232,11 @@ impl McpServer {
             }
             // The server answered with an error: it is up, so keep what it listed before.
             Ok(Err(ServiceError::McpError(e))) => {
-                tracing::warn!(server = %self.name, "MCP server failed to list tools: {e}");
+                if self.private {
+                    tracing::warn!(server = %self.name, "MCP server failed to list tools");
+                } else {
+                    tracing::warn!(server = %self.name, "MCP server failed to list tools: {e}");
+                }
                 state
                     .tools
                     .as_ref()
@@ -197,7 +244,7 @@ impl McpServer {
                     .unwrap_or_default()
             }
             Ok(Err(e)) => {
-                self.disconnect(state, format!("listing tools failed: {e}"));
+                self.disconnect(state, Unavailable::Closed, format!("listing tools failed: {e}"));
                 vec![]
             }
             // A hung server is dropped, which for a stdio server ends its process, and is
@@ -205,6 +252,7 @@ impl McpServer {
             Err(_) => {
                 self.disconnect(
                     state,
+                    Unavailable::NoAnswer,
                     format!("no answer to tools/list within {LIST_TIMEOUT:?}"),
                 );
                 vec![]
@@ -221,11 +269,7 @@ impl McpServer {
             let mut state = self.state.lock().await;
             match self.connect(&mut state).await {
                 Some(client) => client,
-                None => anyhow::bail!(
-                    "MCP server '{}' is unavailable: {}",
-                    self.name,
-                    state.last_error.as_deref().unwrap_or("not connected")
-                ),
+                None => return Err(self.unavailable(state.last_error.as_deref().unwrap_or("not connected"))),
             }
         };
 
@@ -243,10 +287,16 @@ impl McpServer {
                         .as_ref()
                         .is_some_and(|c| Arc::ptr_eq(c, &client))
                     {
-                        self.disconnect(&mut state, format!("tool call failed: {e}"));
+                        self.disconnect(&mut state, Unavailable::Closed, format!("tool call failed: {e}"));
                     }
                 }
-                return Err(e.into());
+                // What the server itself answered is passed on; the rest is the transport's.
+                return Err(match &e {
+                    ServiceError::McpError(_) => e.into(),
+                    _ if !self.private => e.into(),
+                    ServiceError::Timeout { .. } => self.unavailable(Unavailable::NoAnswer.text()),
+                    _ => self.unavailable(Unavailable::Closed.text()),
+                });
             }
         };
 
@@ -288,7 +338,7 @@ impl McpServer {
                 Some(client.clone())
             }
             Some(_) => {
-                self.disconnect(state, "connection closed".into());
+                self.disconnect(state, Unavailable::Closed, "connection closed".into());
                 None
             }
             None => None,
@@ -322,12 +372,15 @@ impl McpServer {
                 Some(client)
             }
             Ok(Err(e)) => {
-                self.disconnect(state, format!("connect failed: {}", describe_connect_error(&e.to_string())));
+                let raw = e.to_string();
+                let reason = Unavailable::connecting(&self.config, &raw);
+                self.disconnect(state, reason, format!("connect failed: {}", describe_connect_error(&raw)));
                 None
             }
             Err(_) => {
                 self.disconnect(
                     state,
+                    Unavailable::NoAnswer,
                     format!("connect timed out after {CONNECT_TIMEOUT:?}"),
                 );
                 None
@@ -335,8 +388,14 @@ impl McpServer {
         }
     }
 
-    /// Drop the connection and schedule the next attempt.
-    fn disconnect(&self, state: &mut ServerState, reason: String) {
+    fn unavailable(&self, reason: &str) -> anyhow::Error {
+        anyhow::anyhow!("MCP server '{}' is unavailable: {reason}", self.name)
+    }
+
+    /// Drop the connection and schedule the next attempt. `detail` is told only of an agent's
+    /// own server.
+    fn disconnect(&self, state: &mut ServerState, reason: Unavailable, detail: String) {
+        let reason = if self.private { reason.text().to_string() } else { detail };
         state.client = None;
         state.tools = None;
         state.failures += 1;
@@ -367,9 +426,7 @@ impl McpServer {
 /// read and which overflows the status column. Drop the type, and name the one cause people
 /// hit most: a remote server that wants credentials, which vizier cannot send yet.
 fn describe_connect_error(raw: &str) -> String {
-    // rmcp says "Auth required" when the 401 carries `WWW-Authenticate`, and reports a bare one
-    // as an unexpected response.
-    if raw.contains("Auth required") || raw.contains("401 Unauthorized") {
+    if needs_authentication(raw) {
         return "the server requires authentication: add its key or token under Headers (OAuth sign-in isn't supported yet)".into();
     }
     let mut out = String::with_capacity(raw.len());
@@ -383,6 +440,12 @@ fn describe_connect_error(raw: &str) -> String {
         }
     }
     out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// rmcp says "Auth required" when the 401 carries `WWW-Authenticate`, and reports a bare one as
+/// an unexpected response.
+fn needs_authentication(raw: &str) -> bool {
+    raw.contains("Auth required") || raw.contains("401 Unauthorized")
 }
 
 /// Errors that mean the connection itself is gone, as opposed to the server answering a call
@@ -464,6 +527,46 @@ mod tests {
         .await;
         assert!(request.contains("authorization: bearer t0ken"), "{request}");
         assert!(request.contains("x-api-key: k3y"), "{request}");
+    }
+
+    /// What a failed call of `config` as a global server says, and its status.
+    async fn private_failure(config: McpClientConfig) -> (String, String) {
+        let server = McpServer::private("github".into(), config);
+        let call = server.call("search".into(), Default::default()).await.expect_err("it is down").to_string();
+        let crate::schema::IntegrationStatus::Unreachable { last_error } = server.status() else {
+            panic!("{:?}", server.status());
+        };
+        (call, last_error)
+    }
+
+    #[tokio::test]
+    async fn install_integrations_say_only_in_general_why_a_global_server_is_down() {
+        let closed_port = {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            listener.local_addr().unwrap()
+        };
+        let remote = McpClientConfig::Http { uri: format!("http://{closed_port}/mcp?key=s3cret"), headers: None };
+        let local = McpClientConfig::Local {
+            command: "no-such-command-s3cret".into(),
+            args: vec!["--token=s3cret".into()],
+            env: None,
+        };
+        for (config, reason) in [(remote, "it cannot be reached"), (local, "it could not be started")] {
+            let (call, status) = private_failure(config).await;
+            assert_eq!(call, format!("MCP server 'github' is unavailable: {reason}"));
+            assert_eq!(status, reason);
+        }
+
+        let auth = "Send message error: Auth required, when send initialize request";
+        let http = McpClientConfig::Http { uri: "http://x".into(), headers: None };
+        assert_eq!(Unavailable::connecting(&http, auth), Unavailable::NeedsAuthentication);
+    }
+
+    #[tokio::test]
+    async fn an_agents_own_server_keeps_its_detailed_error() {
+        let config = McpClientConfig::Local { command: "no-such-command-here".into(), args: vec![], env: None };
+        let error = McpServer::new("fs".into(), config).call("x".into(), Default::default()).await.err().unwrap();
+        assert!(error.to_string().contains("connect failed: "), "{error}");
     }
 
     #[test]
