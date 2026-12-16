@@ -1,25 +1,38 @@
-import { Button, FilterTabs, IconButton, Notice } from '@vizier/design'
+import { EntryRow, FilterTabs, MenuDivider, MenuItem, MoreMenu, Skeleton } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { getShare, listShares, revokeShare, sharePath, type ShareListItem } from '../../api/shares'
+import { longDate } from '../../lib/format'
 import { exportOfflineSnapshot } from '../../lib/share/export'
 import { parseSnapshot } from '../../lib/share/schema'
 import { ConfirmDialog } from '../shared/ConfirmDialog'
-import { SettingsFrame } from '../shared/SettingsFrame'
+import { FindBar, FoldedGroup, Group, NothingMatched, PageEmpty, PagedGroup, Section, Sections, hit, needsSearch, useListView } from '../shared/Entries'
+import { PageFrame } from '../shared/PageFrame'
 import { useSession } from '../../stores/session'
 import { toast } from '../../stores/toasts'
 
+/** Who can open it: "anyone with the link", "anyone signed in", "3 people". */
 export function formatAudience(item: ShareListItem): string {
     switch (item.audience) {
         case 'public':
-            return 'Anyone'
+            return 'anyone with the link'
         case 'signed_in':
-            return 'Signed in'
+            return 'anyone signed in'
         case 'specific':
             return `${item.people_count} ${item.people_count === 1 ? 'person' : 'people'}`
     }
 }
 
 export const HIDDEN_TITLE = 'Title not shown'
+
+/**
+ * What can be done with a share. Without a title the viewer is not in the audience and could not
+ * open it. Downloading the file is the author's alone, so only among one's own (`all` is everyone's).
+ */
+export function shareActions(item: ShareListItem, all: boolean) {
+    const live = !item.revoked_at
+    const open = live && item.title !== undefined
+    return { open, copy: open, download: open && !all, revoke: live }
+}
 
 type RowProps = {
     item: ShareListItem
@@ -29,67 +42,36 @@ type RowProps = {
     onRevoke: (item: ShareListItem) => void
 }
 
-/**
- * One share. Without a title the viewer is not in the audience and could not open it, so
- * there is no Open. Downloading the file is the author's alone, so only in "My shares".
- */
+/** One share. The row opens the shared page in a tab of its own. */
 export function ShareRow({ item, all, onCopy, onDownload, onRevoke }: RowProps) {
-    const isRevoked = Boolean(item.revoked_at)
-    const openable = item.title !== undefined
+    const can = shareActions(item, all)
+    const title = item.title ?? HIDDEN_TITLE
+    const href = sharePath(item.share_id)
     return (
-        <tr className="hover:bg-hover">
-            <td className="px-16 py-12">
-                {openable ? (
-                    <div className="font-medium text-fg">{item.title}</div>
-                ) : (
-                    <div className="font-medium italic text-muted">{HIDDEN_TITLE}</div>
-                )}
-                <div className="type-mono-xs text-muted">{item.agent_name}</div>
-            </td>
-            {all && <td className="px-16 py-12 text-fg">{item.creator_name ?? '–'}</td>}
-            <td className="px-16 py-12 text-fg">{formatAudience(item)}</td>
-            <td className="px-16 py-12 text-muted">{item.include_trail ? 'yes' : 'no'}</td>
-            <td className="px-16 py-12 text-muted">
-                {new Date(item.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
-            </td>
-            <td className="px-16 py-12 text-right">
-                {isRevoked ? (
-                    <span className="type-small italic text-muted">revoked</span>
-                ) : (
-                    <div className="flex items-center justify-end gap-8">
-                        {openable && (
-                            <a
-                                href={sharePath(item.share_id)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="type-small text-fg underline underline-offset-4 hover:text-muted"
-                            >
-                                Open
-                            </a>
-                        )}
-                        {openable && (
-                            <Button variant="ghost" size="sm" onClick={() => onCopy(item.share_id)}>
-                                Copy link
-                            </Button>
-                        )}
-                        {openable && !all && (
-                            <Button variant="ghost" size="sm" onClick={() => onDownload(item)}>
-                                Download file
-                            </Button>
-                        )}
-                        <Button variant="ghost" size="sm" onClick={() => onRevoke(item)}>
-                            Revoke
-                        </Button>
-                    </div>
-                )}
-            </td>
-        </tr>
+        <EntryRow
+            name={title}
+            detail={[item.agent_name, all && `by ${item.creator_name ?? 'someone'}`, formatAudience(item)].filter(Boolean).join(' · ')}
+            fact={longDate(item.created_at)}
+            off={!can.open}
+            {...(can.open && { href, onSelect: () => window.open(href, '_blank', 'noopener,noreferrer') })}
+            action={
+                can.revoke && (
+                    <MoreMenu label={`More for ${title}`} size="sm">
+                        {can.copy && <MenuItem label="Copy link" onClick={() => onCopy(item.share_id)} />}
+                        {can.download && <MenuItem label="Download file" onClick={() => onDownload(item)} />}
+                        {can.copy && <MenuDivider />}
+                        <MenuItem label="Revoke" tone="danger" onClick={() => onRevoke(item)} />
+                    </MoreMenu>
+                )
+            }
+        />
     )
 }
 
 export function MySharesPage() {
     const can = useSession((s) => s.can)
     const isAdmin = can('agents:manage_all') && can('agents:share_conversations')
+    const view = useListView()
     const [all, setAll] = useState(false)
     const [shares, setShares] = useState<ShareListItem[]>([])
     const [loading, setLoading] = useState(true)
@@ -148,58 +130,68 @@ export function MySharesPage() {
         }
     }
 
+    const found = shares.filter((s) => hit(view.q, s.title, s.agent_name, all ? s.creator_name : undefined))
+    const open = found.filter((s) => !s.revoked_at)
+    const revoked = found.filter((s) => s.revoked_at)
+    const row = (item: ShareListItem) => (
+        <ShareRow key={item.share_id} item={item} all={all} onCopy={handleCopy} onDownload={(s) => void handleDownload(s)} onRevoke={setRevoking} />
+    )
+
     return (
-        <SettingsFrame
-            width="wide"
+        <PageFrame
             title="Shared conversations"
-            description="Manage links created to share conversations. Revoking a link stops visitors from opening it immediately."
+            width="column"
             actions={
-                isAdmin ? (
+                isAdmin && (
                     <FilterTabs
-                        aria-label="Whose shares"
+                        aria-label="Whose conversations"
                         value={all ? 'all' : 'mine'}
                         onChange={(v) => setAll(v === 'all')}
                         options={[
-                            { value: 'mine', label: 'My shares' },
-                            { value: 'all', label: 'All shares' },
+                            { value: 'mine', label: 'Mine' },
+                            { value: 'all', label: 'All' },
                         ]}
                     />
-                ) : undefined
+                )
             }
         >
-            {error && <Notice tone="failed" title="Could not load shares">{error}</Notice>}
-
-            {loading ? (
-                <div className="p-24 text-center type-small text-muted">Loading shared conversations…</div>
+            {error ? (
+                <PageEmpty kind="error" title="Couldn’t load the shared conversations" message={error} />
+            ) : loading ? (
+                <Skeleton lines={4} />
             ) : shares.length === 0 ? (
-                <div className="flex flex-col items-center justify-center p-48 text-center">
-                    <p className="type-body-strong text-fg">No shared conversations</p>
-                    <p className="mt-4 type-small text-muted">
-                        {all
-                            ? 'No conversations have been shared across this instance yet.'
-                            : 'You haven’t shared any conversations yet. Use the Share button in a chat to make a link.'}
-                    </p>
-                </div>
+                <PageEmpty
+                    icon="link"
+                    title="No shared conversations"
+                    message={all ? 'Nobody here has shared a conversation yet.' : 'Use the Share button in a chat to make a link.'}
+                />
             ) : (
-                <div className="overflow-x-auto rounded-lg border border-border">
-                    <table className="w-full text-left type-small">
-                        <thead className="border-b border-border bg-sidebar text-muted">
-                            <tr>
-                                <th className="px-16 py-12 font-medium">Title</th>
-                                {all && <th className="px-16 py-12 font-medium">Author</th>}
-                                <th className="px-16 py-12 font-medium">Who</th>
-                                <th className="px-16 py-12 font-medium">Trail</th>
-                                <th className="px-16 py-12 font-medium">Created</th>
-                                <th className="px-16 py-12 font-medium text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                            {shares.map((item) => (
-                                <ShareRow key={item.share_id} item={item} all={all} onCopy={handleCopy} onDownload={handleDownload} onRevoke={setRevoking} />
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <>
+                    {(view.q || needsSearch(shares.length)) && <FindBar label="Search shared conversations" value={view.q} onValueChange={view.setQ} />}
+                    {found.length === 0 ? (
+                        <NothingMatched />
+                    ) : (
+                        <Sections>
+                            <Section title="Shared" description="Revoking a link stops visitors at once.">
+                                {open.length > 0 ? (
+                                    // Level with the section's name, like any other list in one.
+                                    <div className="-mt-10">
+                                        <PagedGroup label="Shared" items={open} render={row} page={view.page} onPage={view.setPage} />
+                                    </div>
+                                ) : (
+                                    <p className="type-small text-faint">Nothing is shared now.</p>
+                                )}
+                            </Section>
+                            {revoked.length > 0 && (
+                                <Section title="Revoked">
+                                    <FoldedGroup summary={`${revoked.length} ${revoked.length === 1 ? 'conversation' : 'conversations'}`}>
+                                        <Group label="Revoked" items={revoked} render={row} />
+                                    </FoldedGroup>
+                                </Section>
+                            )}
+                        </Sections>
+                    )}
+                </>
             )}
 
             <ConfirmDialog
@@ -210,6 +202,6 @@ export function MySharesPage() {
                 onConfirm={handleRevokeConfirm}
                 onCancel={() => setRevoking(null)}
             />
-        </SettingsFrame>
+        </PageFrame>
     )
 }

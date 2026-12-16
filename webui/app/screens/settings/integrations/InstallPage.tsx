@@ -2,18 +2,18 @@ import { Button, Dialog, EmptyState, Switch, UsagePopover } from '@vizier/design
 import { useState, type ReactNode } from 'react'
 import type { UsingAgent } from '../../../api/endpoints/installIntegrations'
 import { usageText, usageTitle, type Question } from '../../../lib/installIntegrations'
-import { SettingsFrame } from '../../shared/SettingsFrame'
+import { PageFrame } from '../../shared/PageFrame'
 
 /** What someone gets who followed a link here without the permission. */
 export function NoAccess({ title }: { title: string }) {
     return (
-        <SettingsFrame title={title}>
+        <PageFrame title={title} width="narrow">
             <EmptyState
                 icon="shield"
                 title="You can’t open this page"
                 message="Your role doesn’t include setting up integrations for everyone. You can still manage those of your own agents."
             />
-        </SettingsFrame>
+        </PageFrame>
     )
 }
 

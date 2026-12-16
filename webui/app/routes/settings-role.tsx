@@ -1,23 +1,24 @@
-import { Button, Dialog, EmptyState, Eyebrow, Notice, PermissionGroup, PermissionRow, Skeleton, UnsavedIndicator } from '@vizier/design'
+import { Button, Dialog, EntryList, EntryRow, Skeleton, Switch } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
 import { availablePermissions, createRole, deleteRole, getRole, updateRole, type Role } from '../api/endpoints/auth'
-import { groupsFor, permissionCount } from '../lib/permissions'
+import { groupsFor } from '../lib/permissions'
 import { RoleNameForm } from '../screens/settings/RoleNameForm'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { DeleteAction, FormBar, PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
-/** One role on its own page: what it grants, laid out across the page, and who holds it. */
+/** One role on its own page: who holds it and what it grants. */
 export default function SettingsRole() {
     const { roleId = '' } = useParams()
     const navigate = useNavigate()
+    const go = useGo()
     const [role, setRole] = useState<Role | null>(null)
     const [missing, setMissing] = useState(false)
     const [available, setAvailable] = useState<string[]>([])
     const [granted, setGranted] = useState<Set<string>>(new Set())
-    const [onlyGranted, setOnlyGranted] = useState(false)
     const [busy, setBusy] = useState(false)
     const [naming, setNaming] = useState(false)
     const [deleting, setDeleting] = useState(false)
@@ -43,15 +44,14 @@ export default function SettingsRole() {
     const back = { href: '/settings/roles', label: 'Roles' }
     if (missing) {
         return (
-            <PageFrame title="Role" back={back}>
-                <EmptyState kind="error" title="This role isn’t there" message="It may have been deleted. Every role is listed on Roles." />
+            <PageFrame title="Role" width="column" back={back}>
+                <PageEmpty kind="error" title="This role isn’t there" message="It may have been deleted. Every role is listed on Roles." />
             </PageFrame>
         )
     }
 
     const builtIn = !!role?.is_system
     const dirty = !!role && !builtIn && (granted.size !== role.permissions.length || role.permissions.some((p) => !granted.has(p)))
-    const shown = builtIn ? available.length : granted.size
     const toggle = (permission: string, on: boolean) =>
         setGranted((g) => {
             const next = new Set(g)
@@ -75,79 +75,57 @@ export default function SettingsRole() {
     }
 
     return (
-        <PageFrame
-            width="wide"
-            back={back}
-            title={role?.name ?? 'Role'}
-            meta={role ? `${builtIn ? 'built-in' : 'custom'} · held by ${role.people} ${role.people === 1 ? 'person' : 'people'} · ${permissionCount(shown, available.length)} granted` : undefined}
-            actions={
-                role && (
-                    <>
-                        {dirty && <UnsavedIndicator>Unsaved</UnsavedIndicator>}
-                        <Button onClick={() => setNaming(true)}>Duplicate</Button>
-                        {!builtIn && (
-                            <>
-                                <Button variant="danger" icon="trash" onClick={() => setDeleting(true)}>
-                                    Delete
-                                </Button>
-                                <Button variant="primary" loading={busy} disabled={!dirty} onClick={() => void save()}>
-                                    Save role
-                                </Button>
-                            </>
-                        )}
-                    </>
-                )
-            }
-        >
+        <PageFrame width="column" back={back} title={role?.name ?? 'Role'} actions={role && <Button onClick={() => setNaming(true)}>Duplicate</Button>}>
             {!role ? (
                 <Skeleton lines={8} />
             ) : (
                 <>
-                    {builtIn ? (
-                        <Notice tone="info">Built-in roles can’t be edited. Duplicate it to make a custom role with the same permissions.</Notice>
-                    ) : (
-                        <p className="type-small text-muted">
-                            Changes apply to everyone who holds it on their next request.{' '}
-                            <Link className="text-fg underline" to={`/settings/users?filter=${encodeURIComponent(`role:${role.name}`)}`}>
-                                See who holds it in Users
-                            </Link>
-                        </p>
+                    <Sections>
+                        <Section title="People">
+                            {role.people === 0 ? (
+                                <p className="type-ui text-muted">No one holds this role.</p>
+                            ) : (
+                                <EntryList aria-label="People">
+                                    <EntryRow
+                                        name={role.people === 1 ? '1 person holds this role' : `${role.people} people hold this role`}
+                                        fact="See them"
+                                        {...go(`/settings/users?filter=${encodeURIComponent(`role:${role.name}`)}`)}
+                                    />
+                                </EntryList>
+                            )}
+                        </Section>
+                        {builtIn ? (
+                            <Section title="Permissions" description="Built in, so it can’t be edited.">
+                                <p className="type-ui text-fg">All of them, on every agent.</p>
+                                <p className="-mt-8 type-small text-faint">Duplicate it to make a custom role with the same permissions.</p>
+                            </Section>
+                        ) : (
+                            groups.map((g) => (
+                                <Section key={g.title} title={g.title} description={g.description}>
+                                    <EntryList aria-label={g.title}>
+                                        {g.items.map((i) => (
+                                            <EntryRow
+                                                key={i.permission}
+                                                name={i.label}
+                                                detail={i.detail}
+                                                action={<Switch aria-label={i.label} checked={granted.has(i.permission)} onCheckedChange={(on) => toggle(i.permission, on)} />}
+                                            />
+                                        ))}
+                                    </EntryList>
+                                </Section>
+                            ))
+                        )}
+                    </Sections>
+                    {!builtIn && <DeleteAction onClick={() => setDeleting(true)}>Delete {role.name}</DeleteAction>}
+                    {dirty && (
+                        <FormBar
+                            message="Applies to everyone who holds it, on their next request."
+                            discardLabel="Discard"
+                            saving={busy}
+                            onSave={() => void save()}
+                            onDiscard={() => setGranted(new Set(role.permissions))}
+                        />
                     )}
-                    <p className="type-small text-muted">
-                        Roles say what someone may do across the whole install. What they may do on one agent comes from owning it or from how it’s shared with them.
-                    </p>
-                    <Eyebrow
-                        count={`${shown} of ${available.length}`}
-                        action={
-                            !builtIn && (
-                                <button type="button" className="rounded-xs type-small text-muted hover:text-fg" aria-pressed={onlyGranted} onClick={() => setOnlyGranted((v) => !v)}>
-                                    {onlyGranted ? 'Show all' : 'Show granted only'}
-                                </button>
-                            )
-                        }
-                    >
-                        Permissions
-                    </Eyebrow>
-                    <div className="-mt-8 grid grid-cols-1 items-start gap-x-32 gap-y-20 xl:grid-cols-2">
-                        {groups.map((g) => {
-                            const items = g.items.filter((i) => !onlyGranted || builtIn || granted.has(i.permission))
-                            if (items.length === 0) return null
-                            return (
-                                <PermissionGroup key={g.title} title={g.title} description={g.description}>
-                                    {items.map((i) => (
-                                        <PermissionRow
-                                            key={i.permission}
-                                            label={i.label}
-                                            permission={i.permission}
-                                            granted={builtIn || granted.has(i.permission)}
-                                            disabled={builtIn}
-                                            onGrantedChange={(on) => toggle(i.permission, on)}
-                                        />
-                                    ))}
-                                </PermissionGroup>
-                            )
-                        })}
-                    </div>
                 </>
             )}
 

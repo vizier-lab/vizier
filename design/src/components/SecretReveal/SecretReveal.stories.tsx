@@ -18,3 +18,6 @@ type Story = StoryObj<typeof meta>;
 
 /** API keys, right after creating one. */
 export const Default: Story = {};
+
+/** On a page it would otherwise stay on until the person leaves. */
+export const Dismissible: Story = { args: { onDismiss: () => {} } };

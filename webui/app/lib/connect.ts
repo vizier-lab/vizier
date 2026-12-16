@@ -5,7 +5,6 @@ import type { VizierRequestMessage } from '../api/frames'
 import { ApiError } from '../api/transport/common'
 import { hasCapability } from '../stores/capabilities'
 import { personName } from './tasks'
-import { zoned } from './timezone'
 
 export const CODE_LENGTH = 8
 
@@ -96,12 +95,6 @@ export function bareHandle(handle: string | null | undefined): string | undefine
 export function accountName(account: { platform_username?: string | null; platform_user_id: string }): string {
     const handle = bareHandle(account.platform_username)
     return handle ? `@${handle}` : `account ${account.platform_user_id}`
-}
-
-/** "Connected 27 Nov 2026", on the instance's clock. */
-export function connectedSince(at: string): string {
-    const day = zoned(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-    return `Connected ${day}`
 }
 
 export type ShownSender = {

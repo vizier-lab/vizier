@@ -1,4 +1,4 @@
-import { Button, Card, ConnectConfirm, ConnectedAccountRow, Dialog, Skeleton, TextField, connectConfirmTitle } from '@vizier/design'
+import { Button, ConnectConfirm, Dialog, EntryList, EntryRow, IntegrationLogo, MenuItem, MoreMenu, Skeleton, TextField, connectConfirmTitle } from '@vizier/design'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
     listConnections,
@@ -12,14 +12,14 @@ import {
     accountName,
     bareHandle,
     builtChatPlatforms,
-    connectedSince,
     isCodeShaped,
-    joinNames,
     normalizeCode,
     platformName,
 } from '../../lib/connect'
 import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
+import { longDate } from '../../lib/format'
+import { Section } from '../shared/Entries'
 import { useConnect } from './useConnect'
 
 const PLATFORMS: Platform[] = ['discord', 'telegram', 'whatsapp']
@@ -36,7 +36,7 @@ export const listedPlatforms = (found: Connections, features: string[] | null) =
 const reason = (error: unknown) => (error instanceof Error ? error.message : undefined)
 
 /** Settings › Profile: the chat platform accounts proven to be this person's. */
-export function ConnectedAccountsCard() {
+export function ConnectedAccounts() {
     const [connections, setConnections] = useState<Connections>()
     const [problem, setProblem] = useState<string>()
     const [typed, setTyped] = useState('')
@@ -104,52 +104,61 @@ export function ConnectedAccountsCard() {
     }
 
     const row = (platform: Platform, found: Connections) => {
+        const name = platformName(platform)
+        const lead = (faint?: boolean) => <IntegrationLogo kind={platform} size={24} aria-hidden className={faint ? 'opacity-40' : undefined} />
         const link = found.links.find((l) => l.platform === platform)
         if (link)
             return (
-                <ConnectedAccountRow
+                <EntryRow
                     key={platform}
-                    platform={platform}
-                    state="connected"
-                    handle={bareHandle(link.platform_username)}
-                    accountId={link.platform_user_id}
-                    since={connectedSince(link.linked_at)}
-                    onUnlink={() => {
-                        setTarget(link)
-                        setAsking(true)
-                    }}
+                    lead={lead()}
+                    name={name}
+                    detail={<span title={link.platform_user_id}>{accountName(link)}</span>}
+                    fact={`Since ${longDate(link.linked_at)}`}
+                    action={
+                        <MoreMenu label={`More for ${name}`} size="sm">
+                            <MenuItem
+                                label="Unlink"
+                                tone="danger"
+                                onClick={() => {
+                                    setTarget(link)
+                                    setAsking(true)
+                                }}
+                            />
+                        </MoreMenu>
+                    }
                 />
             )
         const old = found.unverified.find((u) => u.platform === platform)
         if (old)
             return (
-                <ConnectedAccountRow
+                <EntryRow
                     key={platform}
-                    platform={platform}
-                    state="unverified"
-                    handle={bareHandle(old.platform_username)}
-                    accountId={old.platform_user_id}
-                    busy={removing === platform}
-                    onRemove={() => void remove(platform)}
+                    lead={lead()}
+                    name={name}
+                    detail={[old.platform_username && `@${bareHandle(old.platform_username)}`, 'send /connect to confirm it'].filter(Boolean).join(' · ')}
+                    fact="Not verified"
+                    tone="waiting"
+                    action={
+                        <MoreMenu label={`More for ${name}`} size="sm">
+                            <MenuItem label="Remove" tone="danger" disabled={removing === platform} onClick={() => void remove(platform)} />
+                        </MoreMenu>
+                    }
                 />
             )
-        return <ConnectedAccountRow key={platform} platform={platform} state="none" />
+        return <EntryRow key={platform} lead={lead(true)} name={name} fact="Not connected" off />
     }
 
     const built = builtChatPlatforms(features)
     const listed = connections ? listedPlatforms(connections, features) : []
-    // With no platform built, the card is only for unlinking accounts left from before; with none
+    // With no platform built, the section is only for unlinking accounts left from before; with none
     // of those either, it has nothing to show.
     if (built.length === 0 && listed.length === 0) return null
 
     return (
-        <Card
+        <Section
             title="Connected accounts"
-            description={
-                built.length > 0
-                    ? `Connect ${joinNames(built.map(platformName))} so agents know your messages are yours.`
-                    : 'Accounts on chat platforms this server no longer connects to. You can unlink them.'
-            }
+            description={built.length > 0 ? 'So agents know your messages are yours.' : 'This server no longer connects to these. You can unlink them.'}
         >
             {problem ? (
                 <div className="flex items-center gap-12">
@@ -161,10 +170,10 @@ export function ConnectedAccountsCard() {
             ) : !connections ? (
                 <Skeleton className="h-120" />
             ) : (
-                <div className="flex flex-col gap-8">{listed.map((platform) => row(platform, connections))}</div>
+                <EntryList aria-label="Connected accounts">{listed.map((platform) => row(platform, connections))}</EntryList>
             )}
             {built.length > 0 && (
-                <form className="flex flex-col gap-6 border-t border-border pt-14" onSubmit={submit}>
+                <form className="flex flex-col gap-6 pt-12" onSubmit={submit}>
                     <div className="flex flex-wrap items-end gap-8">
                         <TextField
                             className="w-220"
@@ -178,7 +187,7 @@ export function ConnectedAccountsCard() {
                         />
                         {/* Centred on the field's height, so the two sit on one line. */}
                         <div className="flex h-40 items-center">
-                            <Button type="submit" variant="primary" disabled={!isCodeShaped(typed)}>
+                            <Button type="submit" disabled={!isCodeShaped(typed)}>
                                 Connect
                             </Button>
                         </div>
@@ -213,6 +222,6 @@ export function ConnectedAccountsCard() {
                     if (!unlinking) setAsking(false)
                 }}
             />
-        </Card>
+        </Section>
     )
 }

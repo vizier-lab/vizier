@@ -6,7 +6,6 @@ import {
     builtChatPlatforms,
     clearStashedCode,
     codeFromHash,
-    connectedSince,
     joinNames,
     isCodeShaped,
     normalizeCode,
@@ -58,12 +57,6 @@ describe('refusals', () => {
 describe('signing in from /connect', () => {
     it('brings the person back to the confirmation', () => {
         expect(loginRedirectFor('/connect')).toBe('/login?returnTo=%2Fconnect')
-    })
-})
-
-describe('connectedSince', () => {
-    it('names the day', () => {
-        expect(connectedSince('2026-11-27T12:00:00Z')).toMatch(/^Connected 2[678] Nov 2026$/)
     })
 })
 

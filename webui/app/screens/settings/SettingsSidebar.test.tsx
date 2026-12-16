@@ -14,7 +14,7 @@ const render = (permissions: string[]) => {
 }
 
 describe('the Settings rail', () => {
-    it('links to My shares for someone who may share conversations', () => {
+    it('links to Shared conversations for someone who may share conversations', () => {
         expect(render(['agents:share_conversations'])).toContain('/settings/shares')
     })
 

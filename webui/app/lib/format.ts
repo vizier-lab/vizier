@@ -61,6 +61,17 @@ export function absoluteTime(date: string | number | Date, dateOnly = false): st
     return `${day}, ${time}`
 }
 
+/** "21:04", on the instance's clock. */
+export function clockTime(date: string | number | Date): string {
+    return zoned(date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+}
+
+/** "16 December", with the year when it isn't this one. */
+export function longDate(date: string | number | Date, now: Date = new Date()): string {
+    const d = zoned(date)
+    return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() !== zoned(now).getFullYear() && { year: 'numeric' }) })
+}
+
 /** "21:04" today, "yesterday", then a short date. */
 export function feedTime(at: string, now: Date = new Date()): string {
     const d = zoned(at)

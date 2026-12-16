@@ -42,11 +42,10 @@ export const PLAIN_FIELDS: CredentialField[] = [
     'sso_profile',
 ]
 
-/** "3 agents · 41 models", or "not used yet". */
-export function usageText(used: UsedBy, models: number): string {
+/** "3 agents", or "Not used yet". */
+export function usageText(used: UsedBy): string {
     const agents = usedTotal(used)
-    const m = `${models} model${models === 1 ? '' : 's'}`
-    return agents === 0 ? (models ? `not used yet · ${m}` : 'not used yet') : `${agents} agent${agents === 1 ? '' : 's'} · ${m}`
+    return agents === 0 ? 'Not used yet' : `${agents} agent${agents === 1 ? '' : 's'}`
 }
 
 // ---- The saved SSO session

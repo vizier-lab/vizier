@@ -1,24 +1,13 @@
-import { Button, Card, Dialog, Notice, ProgressBar, Skeleton, Switch, TextField } from '@vizier/design'
+import { Button, Dialog, EntryList, EntryRow, Notice, ProgressBar, Skeleton, Switch, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { transport, type DesktopSettings } from '../api/transport'
 import { errorCode, errorText, validPort } from '../lib/desktop'
 import { installView } from '../lib/updateInstall'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { Section, Sections } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 import { useDesktop } from '../stores/desktop'
 import { toast } from '../stores/toasts'
-
-function Row({ label, hint, control }: { label: string; hint?: string; control: React.ReactNode }) {
-    return (
-        <div className="flex items-center gap-16">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <span className="type-ui-medium text-fg">{label}</span>
-                {hint && <span className="type-ui text-muted">{hint}</span>}
-            </div>
-            {control}
-        </div>
-    )
-}
 
 export default function SettingsDesktop() {
     const shell = transport.desktop
@@ -75,169 +64,174 @@ export default function SettingsDesktop() {
     const web = settings?.web_access
 
     return (
-        <SettingsFrame title="Desktop" description="How Vizier behaves on this computer.">
-            <div className="flex flex-col gap-20">
-                {problem && <Notice tone="failed" title="Something went wrong">{problem}</Notice>}
-                {!settings ? (
-                    <Skeleton className="h-96" />
-                ) : (
-                    <>
-                        <Card title="Workspace" description="Where this app keeps agents, memory and files." aria-label="Workspace">
-                            <Row
-                                label={settings.workspace ?? 'Default workspace'}
-                                control={
-                                    <Button variant="secondary" onClick={() => void shell.openWorkspace().catch((e) => setProblem(errorText(e, 'The workspace could not be opened.')))}>
-                                        Open another workspace
+        <PageFrame title="Desktop" width="column">
+            {problem && <Notice className="mb-24" tone="failed" title="Something went wrong">{problem}</Notice>}
+            {!settings ? (
+                <Skeleton className="h-96" />
+            ) : (
+                <>
+                    <Sections>
+                        <Section title="Workspace" description="Where this app keeps agents, memory and files.">
+                            <div className="flex flex-wrap items-center gap-12">
+                                <span className={`min-w-0 flex-1 break-all ${settings.workspace ? 'type-code text-fg' : 'type-ui text-fg'}`}>{settings.workspace ?? 'Default workspace'}</span>
+                                <Button onClick={() => void shell.openWorkspace().catch((e) => setProblem(errorText(e, 'The workspace could not be opened.')))}>Open another</Button>
+                            </div>
+                        </Section>
+
+                        <Section title="Window">
+                            <EntryList aria-label="Window">
+                                <EntryRow
+                                    name="Close to tray"
+                                    detail="Agents and tasks keep running"
+                                    action={<Switch aria-label="Close to tray" checked={settings.close_to_tray} onCheckedChange={(v) => void save({ ...settings, close_to_tray: v })} />}
+                                />
+                            </EntryList>
+                        </Section>
+
+                        <Section title="Updates">
+                            <EntryList aria-label="Updates">
+                                <EntryRow
+                                    name="Check for updates on start"
+                                    action={
+                                        <Switch
+                                            aria-label="Check for updates on start"
+                                            checked={settings.updates.check_on_start}
+                                            onCheckedChange={(v) => void save({ ...settings, updates: { check_on_start: v } })}
+                                        />
+                                    }
+                                />
+                            </EntryList>
+                            <div className="flex flex-col gap-14 pt-12">
+                                {install && <ProgressBar {...installView(install)} />}
+                                {install?.progress.stage === 'failed' ? (
+                                    <Button className="self-start" onClick={() => void installUpdate(install.version)}>
+                                        Try again
                                     </Button>
-                                }
-                            />
-                        </Card>
+                                ) : (
+                                    !install && (
+                                        <div className="flex flex-wrap items-center gap-12">
+                                            <Button
+                                                variant="secondary"
+                                                loading={checking}
+                                                onClick={async () => {
+                                                    setChecking(true)
+                                                    try {
+                                                        const info = await shell.updateCheck()
+                                                        setAvailable(info.available ? info.version ?? '' : undefined)
+                                                        setUpdate(info.available ? `Version ${info.version} is available.` : 'Vizier is up to date.')
+                                                        if (info.available) toast.info(`Vizier ${info.version} is available`)
+                                                    } catch (e) {
+                                                        setAvailable(undefined)
+                                                        setUpdate(errorText(e, 'The update check failed.'))
+                                                    } finally {
+                                                        setChecking(false)
+                                                    }
+                                                }}
+                                            >
+                                                Check for updates
+                                            </Button>
+                                            {update && <span className="type-ui text-muted" role="status">{update}</span>}
+                                            {available !== undefined && (
+                                                <Button onClick={() => void installUpdate(available || undefined)}>Install and restart</Button>
+                                            )}
+                                        </div>
+                                    )
+                                )}
+                            </div>
+                        </Section>
 
-                        <Card title="Window" aria-label="Window">
-                            <Row
-                                label="Close to tray"
-                                hint="Closing the window keeps Vizier running so agents and tasks continue."
-                                control={<Switch aria-label="Close to tray" checked={settings.close_to_tray} onCheckedChange={(v) => void save({ ...settings, close_to_tray: v })} />}
-                            />
-                        </Card>
-
-                        <Card title="Updates" aria-label="Updates">
-                            <Row
-                                label="Check for updates on start"
-                                control={
-                                    <Switch
-                                        aria-label="Check for updates on start"
-                                        checked={settings.updates.check_on_start}
-                                        onCheckedChange={(v) => void save({ ...settings, updates: { check_on_start: v } })}
-                                    />
-                                }
-                            />
-                            {install && <ProgressBar {...installView(install)} />}
-                            {install?.progress.stage === 'failed' ? (
-                                <Button className="self-start" onClick={() => void installUpdate(install.version)}>
-                                    Try again
-                                </Button>
-                            ) : (
-                                !install && (
-                                    <div className="flex items-center gap-12">
-                                        <Button
-                                            variant="secondary"
-                                            loading={checking}
-                                            onClick={async () => {
-                                                setChecking(true)
-                                                try {
-                                                    const info = await shell.updateCheck()
-                                                    setAvailable(info.available ? info.version ?? '' : undefined)
-                                                    setUpdate(info.available ? `Version ${info.version} is available.` : 'Vizier is up to date.')
-                                                    if (info.available) toast.info(`Vizier ${info.version} is available`)
-                                                } catch (e) {
-                                                    setAvailable(undefined)
-                                                    setUpdate(errorText(e, 'The update check failed.'))
-                                                } finally {
-                                                    setChecking(false)
-                                                }
-                                            }}
-                                        >
-                                            Check for updates
-                                        </Button>
-                                        {update && <span className="type-ui text-muted" role="status">{update}</span>}
-                                        {available !== undefined && (
-                                            <Button onClick={() => void installUpdate(available || undefined)}>Install and restart</Button>
-                                        )}
-                                    </div>
-                                )
-                            )}
-                        </Card>
-
-                        <Card title="Web access" description="Open Vizier in a browser too. Off by default." aria-label="Web access">
+                        <Section title="Web access" description="Open Vizier in a browser too. Off by default.">
                             {needsPassword && (
                                 <Notice tone="failed" title="Set a password first">
                                     Web access needs a password. <Link className="underline" to="/settings/profile">Set a password</Link>.
                                 </Notice>
                             )}
-                            <Row
-                                label="Allow access from a browser"
-                                control={
-                                    <Switch
-                                        aria-label="Allow access from a browser"
-                                        checked={web!.enabled}
-                                        onCheckedChange={(v) => void save({ ...settings, web_access: { ...web!, enabled: v } })}
-                                    />
-                                }
-                            />
-                            <div className="flex items-end gap-12">
-                                <TextField label="Port" inputMode="numeric" value={port} invalid={!validPort(Number(port))} onChange={(e) => setPort(e.target.value)} />
-                                <Button
-                                    variant="secondary"
-                                    disabled={!validPort(Number(port)) || Number(port) === web!.port}
-                                    onClick={() => void save({ ...settings, web_access: { ...web!, port: Number(port) } })}
-                                >
-                                    Apply
-                                </Button>
-                            </div>
-                            <Row
-                                label="Allow other devices on the network"
-                                hint="Without this, only this computer can open it."
-                                control={
-                                    <Switch
-                                        aria-label="Allow other devices on the network"
-                                        checked={web!.allow_network}
-                                        onCheckedChange={(v) => (v ? setConfirmNetwork(true) : void save({ ...settings, web_access: { ...web!, allow_network: false } }))}
-                                    />
-                                }
-                            />
-                            {url && (
-                                <p className="type-ui text-muted" role="status">
-                                    Running at <code>{url}</code>
-                                </p>
-                            )}
-                        </Card>
-
-                        <Card
-                            title="Address"
-                            description="The public URL people use to reach this Vizier. Used later for sign-in redirects and push notifications."
-                            aria-label="Address"
-                        >
-                            <div className="flex flex-col gap-12">
-                                <TextField
-                                    label="Base URL"
-                                    type="url"
-                                    mono
-                                    placeholder="https://vizier.example.com"
-                                    value={baseUrl}
-                                    invalid={baseUrlProblem !== undefined}
-                                    helper={baseUrlProblem ?? 'Leave empty if it isn’t set. Applies the next time Vizier starts.'}
-                                    onChange={(e) => {
-                                        setBaseUrl(e.target.value)
-                                        setBaseUrlProblem(undefined)
-                                    }}
+                            <EntryList aria-label="Web access">
+                                <EntryRow
+                                    name="Allow access from a browser"
+                                    action={
+                                        <Switch
+                                            aria-label="Allow access from a browser"
+                                            checked={web!.enabled}
+                                            onCheckedChange={(v) => void save({ ...settings, web_access: { ...web!, enabled: v } })}
+                                        />
+                                    }
                                 />
-                                <Button
-                                    className="self-end"
-                                    variant="secondary"
-                                    disabled={baseUrl.trim() === (settings.base_url ?? '')}
-                                    onClick={() => void save({ ...settings, base_url: baseUrl.trim() || null })}
-                                >
-                                    Save
-                                </Button>
-                            </div>
-                        </Card>
+                                {web!.enabled && (
+                                    <EntryRow
+                                        name="Allow other devices on the network"
+                                        detail={web!.allow_network ? undefined : 'Off: only this computer can open it'}
+                                        action={
+                                            <Switch
+                                                aria-label="Allow other devices on the network"
+                                                checked={web!.allow_network}
+                                                onCheckedChange={(v) => (v ? setConfirmNetwork(true) : void save({ ...settings, web_access: { ...web!, allow_network: false } }))}
+                                            />
+                                        }
+                                    />
+                                )}
+                            </EntryList>
+                            {web!.enabled && (
+                                <div className="flex flex-col gap-8 pt-12">
+                                    <div className="flex items-end gap-8">
+                                        <TextField className="w-120" label="Port" inputMode="numeric" value={port} invalid={!validPort(Number(port))} onChange={(e) => setPort(e.target.value)} />
+                                        {/* Centred on the field's height, so the two sit on one line. */}
+                                        <div className="flex h-40 items-center">
+                                            <Button
+                                                disabled={!validPort(Number(port)) || Number(port) === web!.port}
+                                                onClick={() => void save({ ...settings, web_access: { ...web!, port: Number(port) } })}
+                                            >
+                                                Apply
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    {url && (
+                                        <p className="type-small text-faint" role="status">
+                                            Running at <code className="type-mono-sm">{url}</code>
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </Section>
 
-                        <Dialog
-                            open={confirmNetwork}
-                            tone="danger"
-                            title="Allow other devices?"
-                            message="Traffic is not encrypted, and anyone on this network can reach the sign-in page. Use this only on a network you trust."
-                            confirmLabel="Allow"
-                            onConfirm={() => {
-                                setConfirmNetwork(false)
-                                void save({ ...settings, web_access: { ...web!, allow_network: true } })
-                            }}
-                            onCancel={() => setConfirmNetwork(false)}
-                        />
-                    </>
-                )}
-            </div>
-        </SettingsFrame>
+                        <Section title="Address" description="The public URL people use to reach this Vizier.">
+                            <TextField
+                                label="Base URL"
+                                type="url"
+                                mono
+                                placeholder="https://vizier.example.com"
+                                value={baseUrl}
+                                invalid={baseUrlProblem !== undefined}
+                                helper={baseUrlProblem ?? 'Leave empty if it isn’t set. Applies the next time Vizier starts.'}
+                                onChange={(e) => {
+                                    setBaseUrl(e.target.value)
+                                    setBaseUrlProblem(undefined)
+                                }}
+                            />
+                            <Button
+                                className="self-start"
+                                disabled={baseUrl.trim() === (settings.base_url ?? '')}
+                                onClick={() => void save({ ...settings, base_url: baseUrl.trim() || null })}
+                            >
+                                Save
+                            </Button>
+                        </Section>
+                    </Sections>
+
+                    <Dialog
+                        open={confirmNetwork}
+                        tone="danger"
+                        title="Allow other devices?"
+                        message="Traffic is not encrypted, and anyone on this network can reach the sign-in page. Use this only on a network you trust."
+                        confirmLabel="Allow"
+                        onConfirm={() => {
+                            setConfirmNetwork(false)
+                            void save({ ...settings, web_access: { ...web!, allow_network: true } })
+                        }}
+                        onCancel={() => setConfirmNetwork(false)}
+                    />
+                </>
+            )}
+        </PageFrame>
     )
 }

@@ -7,7 +7,7 @@ The [desktop app](./installation.md) opens no network port by default. **Web acc
 ## Turning it on
 
 1. The owner is created with a password, so there is one to sign in with. (An owner from an older workspace may have none: set one in **Settings → Profile**.) The switch refuses to turn on without one, because a browser has to sign in.
-2. Turn on **Web access** and choose a port (default 9999).
+2. Turn on **Allow access from a browser**. The port is 9999 unless you change it in the field that appears.
 3. Open the address shown (`http://127.0.0.1:<port>`) and sign in with the owner's username and password, exactly as on a server.
 
 Turning it off closes the port and ends browser sessions.

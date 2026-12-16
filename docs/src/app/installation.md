@@ -38,7 +38,7 @@ Your workspace is a folder, by default inside the app's data directory (`~/Libra
 
 ## Opening an existing workspace
 
-Choose **Open another workspace** in **Settings → Desktop** and pick a folder created by the server or by another copy of the app. If it has exactly one system user, the app signs in as that user; if several, it asks which one you are.
+Choose **Open another** in **Settings → Desktop** and pick a folder created by the server or by another copy of the app. If it has exactly one system user, the app signs in as that user; if several, it asks which one you are.
 
 A workspace can be open in only one place at a time. If a server or another app already has it open, the app tells you so, names what holds it, and offers to open a different workspace. Stop the other one first to use this folder.
 

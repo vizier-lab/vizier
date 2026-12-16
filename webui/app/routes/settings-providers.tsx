@@ -1,6 +1,5 @@
-import { Button, Dialog, EmptyState, Menu, MenuItem, Presence, ProviderRow, Skeleton, popoverMotion, useDismiss } from '@vizier/design'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { motion } from 'motion/react'
+import { Button, Dialog, EntryList, EntryRow, MenuDivider, MenuItem, MoreMenu, ProviderLogo, Skeleton } from '@vizier/design'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
 import { allProviders, type ProviderSummary } from '../api/endpoints/catalogue'
@@ -24,6 +23,7 @@ import { ConnectForm } from '../screens/providers/ConnectForm'
 import { CustomProviderForm } from '../screens/providers/CustomProviderForm'
 import { ModelsDrawer } from '../screens/providers/ModelsDrawer'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { FindBar, NothingMatched, PageEmpty, Section, Sections, hit, needsSearch, useListView } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
@@ -35,12 +35,12 @@ type Pending = { row: Row; agents: AffectedAgent[] }
 
 export default function SettingsProviders() {
     const navigate = useNavigate()
+    const view = useListView()
     const [connected, setConnected] = useState<ConnectedProvider[]>()
     const [custom, setCustom] = useState<CustomProvider[]>([])
     const [catalogue, setCatalogue] = useState<ProviderSummary[]>([])
     const [status, setStatus] = useState<CatalogueStatus>()
     const [error, setError] = useState<string>()
-    const [menu, setMenu] = useState<string | null>(null)
     const [connecting, setConnecting] = useState<{ provider: ProviderSummary; editing: boolean; session?: SsoStateView } | null>(
         null
     )
@@ -62,10 +62,6 @@ export default function SettingsProviders() {
         }
     }, [])
     useEffect(() => void load(), [load])
-
-    // Close the ⋯ menu on Escape or a click elsewhere.
-    const menuRoot = useRef<HTMLDivElement>(null)
-    useDismiss(menu !== null, () => setMenu(null), menuRoot)
 
     const rows: Row[] = useMemo(
         () => [...(connected ?? []).map((provider) => ({ kind: 'catalogue' as const, provider })), ...custom.map((provider) => ({ kind: 'custom' as const, provider }))],
@@ -104,94 +100,77 @@ export default function SettingsProviders() {
     }
 
     const summaryOf = (id: string) => catalogue.find((p) => p.id === id)
-    const rowMenu = (row: Row) => (
-        <motion.div
-            key={row.provider.id}
-            className="absolute top-44 right-16 z-30"
-            ref={menuRoot}
-            {...popoverMotion}
-        >
-            <Menu aria-label={`${row.provider.name} actions`}>
-                <MenuItem
-                    icon="pencil"
-                    label={row.kind === 'custom' ? 'Edit' : 'Replace credentials'}
-                    onClick={() => {
-                        setMenu(null)
-                        if (row.kind === 'custom') setEditingCustom(row.provider)
-                        else {
-                            const s = summaryOf(row.provider.id)
-                            // The state comes from the row being edited, so replacing credentials shows
-                            // what the stored session is doing without another call.
-                            if (s) setConnecting({ provider: s, editing: true, session: ssoStateOf(row.provider) })
-                        }
-                    }}
-                />
-                <MenuItem
-                    icon="trash"
-                    tone="danger"
-                    label={row.kind === 'catalogue' && row.provider.source?.startsWith('env:') && !row.provider.has_api_key ? 'Delete saved credentials' : 'Delete'}
-                    onClick={() => {
-                        setMenu(null)
-                        void remove(row, false)
-                    }}
-                />
-            </Menu>
-        </motion.div>
+    const edit = (row: Row) => {
+        if (row.kind === 'custom') return setEditingCustom(row.provider)
+        const provider = summaryOf(row.provider.id)
+        // The state comes from the row being edited, so replacing credentials shows what the
+        // stored session is doing without another call.
+        if (provider) setConnecting({ provider, editing: true, session: ssoStateOf(row.provider) })
+    }
+    const credential = (row: Row) => (row.kind === 'custom' ? customCredentialText(row.provider) : credentialText(row.provider))
+    const found = rows.filter((row) => hit(view.q, row.provider.name, row.provider.id))
+    const entry = (row: Row) => {
+        const { id, name } = row.provider
+        const fromEnv = row.kind === 'catalogue' && row.provider.source?.startsWith('env:') && !row.provider.has_api_key
+        return (
+            <EntryRow
+                key={`${row.kind}:${id}`}
+                lead={<ProviderLogo size="sm" provider={id} name={name} {...logoOf(summaryOf(id))} />}
+                name={name}
+                detail={credential(row)}
+                fact={usageText(row.provider.used_by)}
+                selected={models?.id === id}
+                onSelect={() => setModels(models?.id === id ? null : { id, name, custom: row.kind === 'custom' })}
+                action={
+                    <MoreMenu label={`More for ${name}`} size="sm">
+                        <MenuItem label={row.kind === 'custom' ? 'Edit' : 'Replace credentials'} onClick={() => edit(row)} />
+                        <MenuDivider />
+                        <MenuItem label={fromEnv ? 'Delete saved credentials' : 'Delete'} tone="danger" onClick={() => void remove(row, false)} />
+                    </MoreMenu>
+                }
+            />
+        )
+    }
+    const add = (
+        <Button variant="primary" icon="plus" onClick={() => navigate('/settings/providers/add')}>
+            Add provider
+        </Button>
     )
 
     return (
-        <PageFrame
-            width="wide"
-            title="Providers"
-            meta={`${rows.length} connected · catalogue from models.dev${status ? `, refreshed ${relativeTime(status.checked_at ?? status.fetched_at)}` : ''}`}
-            description="Keys are stored in Vizier; environment variables still work."
-            actions={
-                <>
-                    <Button icon="refresh" loading={refreshing} onClick={refresh}>
-                        Refresh catalogue
-                    </Button>
-                    <Button variant="primary" icon="plus" onClick={() => navigate('/settings/providers/add')}>
-                        Add provider
-                    </Button>
-                </>
-            }
-        >
+        <PageFrame title="Providers" width="column" actions={rows.length > 0 && add}>
             {error ? (
-                <EmptyState kind="error" title="Couldn’t load providers" message={error} />
+                <PageEmpty kind="error" title="Couldn’t load the providers" message={error} />
             ) : !connected ? (
-                <Skeleton className="h-120" />
+                <Skeleton lines={4} />
             ) : rows.length === 0 ? (
-                <EmptyState
+                <PageEmpty
                     kind="empty"
                     icon="cloud"
                     title="Nothing is connected yet"
                     message="Connect a provider to give your agents a model. Ollama runs models on your own machine, no key needed."
-                    action={
-                        <Button variant="primary" icon="plus" onClick={() => navigate('/settings/providers/add')}>
-                            Add provider
-                        </Button>
-                    }
+                    action={add}
                 />
             ) : (
-                <section aria-label="Connected providers" className="-mx-16 flex flex-col">
-                    {rows.map((row) => (
-                        <div key={`${row.kind}:${row.provider.id}`} className="relative">
-                            <ProviderRow
-                                provider={row.provider.id}
-                                name={row.provider.name}
-                                logo={logoOf(summaryOf(row.provider.id))}
-                                custom={row.kind === 'custom'}
-                                credential={row.kind === 'custom' ? customCredentialText(row.provider) : credentialText(row.provider)}
-                                usage={usageText(row.provider.used_by, row.kind === 'custom' ? row.provider.models.length : row.provider.model_count)}
-                                onModels={() => setModels({ id: row.provider.id, name: row.provider.name, custom: row.kind === 'custom' })}
-                                onMore={() => setMenu(menu === row.provider.id ? null : row.provider.id)}
-                            />
-                            <Presence>
-                                {menu === row.provider.id && rowMenu(row)}
-                            </Presence>
-                        </div>
-                    ))}
-                </section>
+                <>
+                    {(view.q || needsSearch(rows.length)) && <FindBar label="Search providers" value={view.q} onValueChange={view.setQ} />}
+                    <Sections>
+                        <Section title="Connected" description="Keys are stored in Vizier; environment variables still work.">
+                            {found.length > 0 ? <EntryList aria-label="Connected providers">{found.map(entry)}</EntryList> : <NothingMatched />}
+                        </Section>
+                        <Section title="Catalogue" description="The providers and models Vizier knows.">
+                            <div className="flex flex-wrap items-center gap-12">
+                                <p className="min-w-0 flex-1 type-ui text-fg">
+                                    From models.dev
+                                    {status && <span className="ml-8 type-small text-faint">refreshed {relativeTime(status.checked_at ?? status.fetched_at)}</span>}
+                                </p>
+                                <Button loading={refreshing} onClick={() => void refresh()}>
+                                    Refresh
+                                </Button>
+                            </div>
+                        </Section>
+                    </Sections>
+                </>
             )}
 
             <Dialog open={connecting !== null} title={connecting ? `${connecting.editing ? 'Replace credentials for' : 'Connect'} ${connecting.provider.name}` : ''} confirmLabel="" onConfirm={() => {}} onCancel={() => setConnecting(null)}>

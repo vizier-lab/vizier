@@ -645,7 +645,7 @@ export function ConnectForm({ provider, editing, onDone, onCancel, submitLabel, 
                 </Notice>
             )}
             <div className="flex justify-end gap-8">
-                <Button type="button" variant="ghost" onClick={onCancel}>
+                <Button type="button" onClick={onCancel}>
                     Cancel
                 </Button>
                 <Button type="submit" variant="primary" loading={busy} disabled={!ready}>

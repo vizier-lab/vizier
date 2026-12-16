@@ -126,7 +126,7 @@ export default function Secrets() {
                     {total === 0 ? (
                         <NothingMatched />
                     ) : (
-                        <EntryList aria-label="Secrets" className="mt-0">
+                        <EntryList aria-label="Secrets" className="mt-0 mb-0">
                             {list.data.items.map((secret) => (
                                 <EntryRow
                                     key={secret.name}

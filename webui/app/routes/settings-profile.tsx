@@ -1,9 +1,10 @@
-import { Button, Card, ProfileHeader, Skeleton, TextField } from '@vizier/design'
+import { Avatar, Skeleton, TextField } from '@vizier/design'
 import { useEffect, useState } from 'react'
 import { myProfile, saveMyProfile } from '../api/endpoints/auth'
-import { ConnectedAccountsCard } from '../screens/settings/ConnectedAccountsCard'
-import { PasswordCard } from '../screens/settings/PasswordCard'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { ConnectedAccounts } from '../screens/settings/ConnectedAccounts'
+import { PasswordSection } from '../screens/settings/PasswordSection'
+import { FormBar, Section, Sections } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
 
@@ -41,26 +42,32 @@ export default function SettingsProfile() {
     }
 
     return (
-        <SettingsFrame title="Profile" description="How agents recognise you on chat platforms, and the password you sign in with.">
-            <ProfileHeader name={user?.username ?? ''} role={user?.role_name} />
-            <ConnectedAccountsCard />
-            <Card title="Other names">
-                {problem ? (
-                    <p className="type-small text-failed-text">{problem}</p>
-                ) : aliases === undefined ? (
-                    <Skeleton className="h-56" />
-                ) : (
-                    <div className="flex flex-col gap-16">
-                        <TextField label="Aliases" value={aliases} helper="Other names you go by, comma-separated." onChange={(e) => setAliases(e.target.value)} />
-                        <div>
-                            <Button icon="save" loading={busy} disabled={aliases === saved} onClick={save}>
-                                Save profile
-                            </Button>
+        <PageFrame title="Profile" width="column">
+            <Sections>
+                <Section title="You">
+                    <div className="flex items-center gap-16">
+                        <Avatar name={user?.username ?? ''} size="lg" square />
+                        <div className="flex min-w-0 flex-col gap-2">
+                            <span className="truncate type-body-strong text-fg">{user?.username}</span>
+                            {user?.role_name && <span className="type-small text-faint">{user.role_name}</span>}
                         </div>
                     </div>
-                )}
-            </Card>
-            <PasswordCard />
-        </SettingsFrame>
+                </Section>
+                <ConnectedAccounts />
+                <Section title="Other names">
+                    {problem ? (
+                        <p className="type-small text-failed-text">{problem}</p>
+                    ) : aliases === undefined ? (
+                        <Skeleton className="h-56" />
+                    ) : (
+                        <TextField label="Aliases" value={aliases} helper="Other names you go by, comma-separated." onChange={(e) => setAliases(e.target.value)} />
+                    )}
+                </Section>
+                <PasswordSection />
+            </Sections>
+            {aliases !== saved && (
+                <FormBar message="Your other names have changed." discardLabel="Discard" saving={busy} onSave={() => void save()} onDiscard={() => setAliases(saved)} />
+            )}
+        </PageFrame>
     )
 }

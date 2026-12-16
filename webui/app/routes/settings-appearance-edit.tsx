@@ -1,4 +1,4 @@
-import { Button, Card } from '@vizier/design'
+import { TextField } from '@vizier/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams, Navigate } from 'react-router'
 import { addVariant, duplicateVariant, overrideRole, removeVariant, resetRole, setKey } from '../lib/themes/derive'
@@ -6,9 +6,10 @@ import { distinctName, nameProblem, newCustomId } from '../lib/themes/names'
 import { MAX_NAME_LENGTH, type Appearance, type Hex, type KeyColor, type Role, type Scheme, type Variant } from '../lib/themes/roles'
 import { vizierVariant } from '../lib/themes/vizier'
 import { AdvancedColors } from '../screens/appearance/AdvancedColors'
-import { KeyColorsCard } from '../screens/appearance/KeyColorsCard'
+import { KeyColors } from '../screens/appearance/KeyColors'
 import { SchemePreview } from '../screens/appearance/SchemePreview'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
+import { FormBar, Section, Sections } from '../screens/shared/Entries'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { useAppearance } from '../stores/appearance'
 import { toast } from '../stores/toasts'
@@ -62,50 +63,46 @@ function Editor({ initial, isNew, showing }: { initial: Scheme; isNew: boolean; 
     }
 
     return (
-        <PageFrame
-            width="narrow"
-            title={isNew ? 'New theme' : `Edit ${initial.name}`}
-            description="Your current theme stays on until you save and select this one."
-            back={{ href: BACK, label: 'Appearance' }}
-            actions={
-                <>
-                    <Button variant="secondary" onClick={() => navigate(BACK)}>
-                        Cancel
-                    </Button>
-                    <Button variant="primary" onClick={save}>
-                        Save theme
-                    </Button>
-                </>
-            }
-        >
-            <div className="flex flex-col gap-16">
-                <KeyColorsCard
-                    draft={draft}
-                    nameError={nameError}
-                    appearance={appearance}
-                    onName={(name) => {
-                        setNameError(null)
-                        setDraft((d) => ({ ...d, name }))
-                    }}
-                    onAppearance={setAppearance}
-                    onAddVariant={() => setDraft((d) => addVariant(d, appearance, vizierVariant(appearance).keys))}
-                    onRemoveVariant={() => {
-                        setDraft((d) => removeVariant(d, appearance))
-                        setAppearance(appearance === 'light' ? 'dark' : 'light')
-                    }}
-                    onKey={(key: KeyColor, hex: Hex) => change((v) => setKey(v, key, hex))}
-                />
+        <PageFrame width="column" title={isNew ? 'New theme' : `Edit ${initial.name}`} back={{ href: BACK, label: 'Appearance' }}>
+            <Sections>
+                <Section title="Name">
+                    <TextField
+                        label="Theme name"
+                        value={draft.name}
+                        maxLength={MAX_NAME_LENGTH}
+                        invalid={!!nameError}
+                        helper={nameError ?? undefined}
+                        onChange={(e) => {
+                            setNameError(null)
+                            setDraft((d) => ({ ...d, name: e.target.value }))
+                        }}
+                    />
+                </Section>
+                <Section title="Key colors" description="Everything else follows these.">
+                    <KeyColors
+                        draft={draft}
+                        appearance={appearance}
+                        onAppearance={setAppearance}
+                        onAddVariant={() => setDraft((d) => addVariant(d, appearance, vizierVariant(appearance).keys))}
+                        onRemoveVariant={() => {
+                            setDraft((d) => removeVariant(d, appearance))
+                            setAppearance(appearance === 'light' ? 'dark' : 'light')
+                        }}
+                        onKey={(key: KeyColor, hex: Hex) => change((v) => setKey(v, key, hex))}
+                    />
+                </Section>
                 {variant && (
-                    <>
-                        <Card title="Every color" description="Each one follows the key colors above until you set it here.">
-                            <AdvancedColors variant={variant} onRole={(role: Role, hex: Hex) => change((v) => overrideRole(v, role, hex))} onReset={(role: Role) => change((v) => resetRole(v, role))} />
-                        </Card>
-                        <Card title="Preview">
-                            <SchemePreview variant={variant} appearance={appearance} />
-                        </Card>
-                    </>
+                    <Section title="Preview">
+                        <SchemePreview variant={variant} appearance={appearance} />
+                    </Section>
                 )}
-            </div>
+                {variant && (
+                    <Section title="Every color" description="Set one on its own.">
+                        <AdvancedColors variant={variant} onRole={(role: Role, hex: Hex) => change((v) => overrideRole(v, role, hex))} onReset={(role: Role) => change((v) => resetRole(v, role))} />
+                    </Section>
+                )}
+            </Sections>
+            <FormBar message="Your current theme stays on until you pick this one." saveLabel="Save theme" onSave={save} onDiscard={() => navigate(BACK)} />
             <ConfirmDialog
                 open={blocker.state === 'blocked'}
                 title="Discard your changes?"

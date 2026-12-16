@@ -60,7 +60,7 @@ export default function SettingsLayout() {
                         aria-label="Settings page"
                         options={[
                             ...ACCOUNT,
-                            ...(canShare ? [{ value: 'shares' as SettingsPage, label: 'My shares' }] : []),
+                            ...(canShare ? [{ value: 'shares' as SettingsPage, label: 'Shared conversations' }] : []),
                             ...(admin ? ADMIN : []),
                             ...(can('settings:integrations') ? INTEGRATIONS : []),
                             ...(transport.authMode === 'desktop' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),

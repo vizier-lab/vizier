@@ -1,4 +1,4 @@
-import { Button, Card, FilterTabs, ThemeScope } from '@vizier/design'
+import { Button, FilterTabs, ThemeScope } from '@vizier/design'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { transport } from '../api/transport'
@@ -8,7 +8,8 @@ import { DEFAULT_SCHEME_ID, type Mode } from '../lib/themes/roles'
 import { PresetGrid } from '../screens/appearance/PresetGrid'
 import { SchemePreview } from '../screens/appearance/SchemePreview'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { Section, Sections } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 import { useAppearance } from '../stores/appearance'
 import { toast } from '../stores/toasts'
 
@@ -49,90 +50,82 @@ export default function SettingsAppearance() {
     }
 
     return (
-        <SettingsFrame title="Appearance" description="How Vizier looks on this device. Nothing here is sent to the server.">
+        <PageFrame title="Appearance" width="column">
             {scheme && vizier && appearance && (
-                <div className="flex flex-col gap-16">
-                    <Card
-                        title="Theme"
-                        headerTrailing={
-                            scheme.light && scheme.dark ? (
-                                <FilterTabs aria-label="Light or dark" options={MODES} value={mode} onChange={setMode} />
-                            ) : (
-                                <span className="type-small text-faint">Always {scheme.dark ? 'dark' : 'light'}</span>
-                            )
-                        }
-                    >
+                <Sections>
+                    <Section title="Light or dark" description="On this device only.">
+                        {scheme.light && scheme.dark ? (
+                            <FilterTabs aria-label="Light or dark" className="self-start" options={MODES} value={mode} onChange={setMode} />
+                        ) : (
+                            <p className="type-ui text-muted">{scheme.name} is always {scheme.dark ? 'dark' : 'light'}.</p>
+                        )}
+                    </Section>
+                    <Section title="Theme">
                         <PresetGrid schemes={presets} selectedId={schemeId} mode={mode} deviceIsDark={deviceIsDark} onSelect={select} />
                         <div className="flex flex-wrap gap-8">
-                            <Button variant="secondary" icon="copy" onClick={() => navigate(`/settings/appearance/new?from=${encodeURIComponent(scheme.id)}`)}>
+                            <Button icon="copy" onClick={() => navigate(`/settings/appearance/new?from=${encodeURIComponent(scheme.id)}`)}>
                                 Duplicate
                             </Button>
-                            <Button variant="secondary" icon="download" onClick={exportScheme}>
+                            <Button icon="download" onClick={exportScheme}>
                                 Export
                             </Button>
-                            {/* In Vizier's own colours, so it can be read and pressed whatever is on screen (FR-017). */}
-                            <ThemeScope vars={allVars(vizier[deviceIsDark ? 'dark' : 'light']!.roles)} appearance={deviceIsDark ? 'dark' : 'light'} className="inline-flex rounded-md bg-panel">
-                                <Button variant="secondary" onClick={useDefault}>
-                                    Use default
-                                </Button>
-                            </ThemeScope>
+                            {schemeId !== DEFAULT_SCHEME_ID && (
+                                // In Vizier's own colours, so it can be read and pressed whatever is on screen.
+                                <ThemeScope vars={allVars(vizier[deviceIsDark ? 'dark' : 'light']!.roles)} appearance={deviceIsDark ? 'dark' : 'light'} className="inline-flex rounded-md bg-panel">
+                                    <Button onClick={useDefault}>Use default</Button>
+                                </ThemeScope>
+                            )}
                         </div>
-                    </Card>
-                    <Card
-                        title="Your themes"
-                        headerTrailing={
-                            <>
-                                <input
-                                    ref={importer}
-                                    type="file"
-                                    accept=".json,application/json"
-                                    hidden
-                                    onChange={(e) => {
-                                        const file = e.target.files?.[0]
-                                        e.target.value = ''
-                                        if (file) void importFile(file)
-                                    }}
-                                />
-                                <Button variant="secondary" icon="upload" onClick={() => importer.current?.click()}>
-                                    Import
-                                </Button>
-                            </>
-                        }
-                    >
+                    </Section>
+                    <Section title="Your themes" description="Kept in this browser, so export the ones you’d miss.">
                         {customs.length > 0 ? (
-                            <>
-                                <PresetGrid schemes={customs} selectedId={schemeId} mode={mode} deviceIsDark={deviceIsDark} onSelect={select} />
-                                {own && (
-                                    <div className="flex flex-wrap gap-8">
-                                        <Button variant="secondary" icon="pencil" onClick={() => navigate(`/settings/appearance/${encodeURIComponent(scheme.id)}`)}>
-                                            Edit
-                                        </Button>
-                                        <Button variant="secondary" icon="trash" onClick={() => setDeleting(true)}>
-                                            Delete
-                                        </Button>
-                                    </div>
-                                )}
-                            </>
+                            <PresetGrid schemes={customs} selectedId={schemeId} mode={mode} deviceIsDark={deviceIsDark} onSelect={select} />
                         ) : (
-                            <p className="type-ui-para text-muted">Duplicate a theme to edit it here, or export one as a template and import your version. Yours stay in this browser, so export the ones you'd miss.</p>
+                            <p className="type-small-para text-muted">Duplicate a theme to edit it here, or export one as a template and import your version.</p>
                         )}
-                    </Card>
-                    <Card title="Preview">
+                        <div className="flex flex-wrap gap-8">
+                            {own && (
+                                <>
+                                    <Button icon="pencil" onClick={() => navigate(`/settings/appearance/${encodeURIComponent(scheme.id)}`)}>
+                                        Edit
+                                    </Button>
+                                    <Button icon="trash" onClick={() => setDeleting(true)}>
+                                        Delete
+                                    </Button>
+                                </>
+                            )}
+                            <input
+                                ref={importer}
+                                type="file"
+                                accept=".json,application/json"
+                                hidden
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0]
+                                    e.target.value = ''
+                                    if (file) void importFile(file)
+                                }}
+                            />
+                            <Button icon="upload" onClick={() => importer.current?.click()}>
+                                Import
+                            </Button>
+                        </div>
+                    </Section>
+                    <Section title="Preview">
                         <SchemePreview variant={scheme[appearance]!} appearance={appearance} />
-                    </Card>
-                    <ConfirmDialog
-                        open={deleting}
-                        title={`Delete ${scheme.name}?`}
-                        message="It is removed from this browser, and Vizier goes back to the default theme. Export it first if you may want it again."
-                        confirmLabel="Delete"
-                        onConfirm={() => {
-                            setDeleting(false)
-                            deleteCustom(scheme.id)
-                        }}
-                        onCancel={() => setDeleting(false)}
-                    />
-                </div>
+                    </Section>
+                </Sections>
             )}
-        </SettingsFrame>
+            <ConfirmDialog
+                open={deleting}
+                title={`Delete ${scheme?.name ?? 'theme'}?`}
+                message="It is removed from this browser, and Vizier goes back to the default theme. Export it first if you may want it again."
+                confirmLabel="Delete"
+                onConfirm={() => {
+                    setDeleting(false)
+                    if (scheme) deleteCustom(scheme.id)
+                }}
+                onCancel={() => setDeleting(false)}
+            />
+        </PageFrame>
     )
 }

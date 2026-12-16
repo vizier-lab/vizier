@@ -1,4 +1,6 @@
 import type { AgentChange } from '../api/endpoints/agentChanges'
+import { longDate } from './format'
+import { zoned } from './timezone'
 
 /** Settings whose name in the API is not the one on the agent's Config page. */
 const SETTING: Record<string, string> = {
@@ -51,6 +53,18 @@ function what(change: AgentChange): string {
 export function changeText(change: AgentChange, me: string | undefined): string {
     const asker = change.asked_by_name === me ? 'you' : change.asked_by_name
     return `${what(change)} by ${change.via_agent_name}, asked by ${asker}`
+}
+
+/** The changes by the day they were made, keeping their order: "Today", "Yesterday", "13 December". */
+export function changesByDay(changes: AgentChange[], now: Date = new Date()): { title: string; items: AgentChange[] }[] {
+    const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+    const groups = new Map<string, AgentChange[]>()
+    for (const change of changes) {
+        const ago = Math.round((day(zoned(now)) - day(zoned(change.at))) / 86_400_000)
+        const title = ago <= 0 ? 'Today' : ago === 1 ? 'Yesterday' : longDate(change.at, now)
+        groups.set(title, [...(groups.get(title) ?? []), change])
+    }
+    return [...groups].map(([title, items]) => ({ title, items }))
 }
 
 type Named = { agent_id: string; name: string }

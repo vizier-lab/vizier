@@ -1,11 +1,11 @@
-import { Button, Dialog, IconButton, Notice, SecretReveal, Select, TextField } from '@vizier/design'
+import { Button, Dialog, EntryList, EntryRow, MenuItem, MoreMenu, Notice, SecretReveal, Select, Skeleton, SortSelect, TextField } from '@vizier/design'
 import { useState } from 'react'
 import { createApiKey, deleteApiKey, type ApiKey } from '../api/endpoints/auth'
-import { relativeTime } from '../lib/format'
+import { longDate, relativeTime } from '../lib/format'
 import { usePagedList } from '../lib/usePagedList'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { PagedTable } from '../screens/shared/PagedTable'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { FindBar, NothingMatched, PageEmpty, Pager, needsSearch } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 
 const SORTS = [
@@ -20,51 +20,74 @@ const EXPIRY = [
     { value: '365', label: '1 year' },
 ]
 
+const expired = (key: ApiKey) => !!key.expires_at && new Date(key.expires_at).getTime() <= Date.now()
+
 export default function SettingsApiKeys() {
     const list = usePagedList<ApiKey>('/auth/api-keys', { sort: 'created' })
     const [creating, setCreating] = useState(false)
     const [revealed, setRevealed] = useState<{ name: string; key: string }>()
     const [deleting, setDeleting] = useState<ApiKey | null>(null)
 
+    const total = list.data?.total ?? 0
+    const searching = list.state.q !== '' || list.search !== ''
+    const add = (
+        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
+            New key
+        </Button>
+    )
+
     return (
-        <SettingsFrame
-            width="wide"
-            title="API keys"
-            description="Keys let scripts and other programs talk to Vizier as you. A key is shown once, when it is made."
-            actions={
-                <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
-                    New key
-                </Button>
-            }
-        >
+        <PageFrame title="API keys" width="column" actions={(total > 0 || searching) && add}>
             {revealed && (
-                <SecretReveal title={`Key “${revealed.name}” created. Copy it now: it won’t be shown again.`} secret={revealed.key} />
+                <SecretReveal
+                    className="mb-24"
+                    title={`Key “${revealed.name}” created. Copy it now: it won’t be shown again.`}
+                    secret={revealed.key}
+                    onDismiss={() => setRevealed(undefined)}
+                />
             )}
-            <PagedTable<ApiKey>
-                label="API keys"
-                searchLabel="Search keys"
-                list={list}
-                rowKey={(k) => k.id}
-                sorts={SORTS}
-                columns={[{ label: 'Name' }, { label: 'Prefix', width: 160 }, { label: 'Last used', width: 160 }, { label: '', width: 56, align: 'end' }]}
-                endAligned={[3]}
-                row={(k) => [
-                    <span key="n" className="type-body-strong text-fg">{k.name}</span>,
-                    <span key="p" className="type-mono-xs text-muted">{k.prefix ? `${k.prefix}…` : '–'}</span>,
-                    <span key="l" className="type-small text-muted">{k.last_used_at ? relativeTime(k.last_used_at) : 'never'}</span>,
-                    <IconButton key="d" icon="trash" aria-label={`Delete ${k.name}`} onClick={() => setDeleting(k)} />,
-                ]}
-                empty={{
-                    icon: 'key',
-                    title: 'No API keys',
-                    message: 'Make a key to call the Vizier API from a script.',
-                    action: (
-                        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>
-                            New key
-                        </Button>
-                    ),
-                }}
-            />
+            {list.error && !list.data ? (
+                <PageEmpty kind="error" title="Couldn’t load your keys" message={list.error.message} />
+            ) : !list.data ? (
+                <Skeleton lines={4} />
+            ) : total === 0 && !searching ? (
+                <PageEmpty kind="empty" icon="key" title="No API keys" message="Make a key to call the Vizier API from a script." action={add} />
+            ) : (
+                <>
+                    {(searching || needsSearch(total)) && (
+                        <FindBar label="Search keys" value={list.search} onValueChange={list.setSearch}>
+                            <SortSelect label="Sort" value={list.state.sort || 'created'} options={SORTS} onChange={list.setSort} />
+                        </FindBar>
+                    )}
+                    {total === 0 ? (
+                        <NothingMatched />
+                    ) : (
+                        <EntryList aria-label="API keys" className="mt-0 mb-0">
+                            {list.data.items.map((key) => (
+                                <EntryRow
+                                    key={key.id}
+                                    name={key.name}
+                                    detail={
+                                        <>
+                                            {key.prefix && <span className="type-mono-xs">{key.prefix}…</span>}
+                                            {key.expires_at && `${key.prefix ? ' · ' : ''}${expired(key) ? 'expired' : 'expires'} ${longDate(key.expires_at)}`}
+                                        </>
+                                    }
+                                    fact={key.last_used_at ? `Used ${relativeTime(key.last_used_at)}` : 'Never used'}
+                                    off={expired(key)}
+                                    action={
+                                        <MoreMenu label={`More for ${key.name}`} size="sm">
+                                            <MenuItem label="Delete" tone="danger" onClick={() => setDeleting(key)} />
+                                        </MoreMenu>
+                                    }
+                                />
+                            ))}
+                        </EntryList>
+                    )}
+                    <Pager page={list.state.page} total={total} onPage={list.setPage} />
+                    <p className="pt-16 type-small text-faint">A key lets a script use Vizier as you. It is shown once, when it is made.</p>
+                </>
+            )}
 
             <Dialog open={creating} title="New API key" confirmLabel="" onConfirm={() => {}} onCancel={() => setCreating(false)}>
                 {creating && (
@@ -98,7 +121,7 @@ export default function SettingsApiKeys() {
                 }}
                 onCancel={() => setDeleting(null)}
             />
-        </SettingsFrame>
+        </PageFrame>
     )
 }
 

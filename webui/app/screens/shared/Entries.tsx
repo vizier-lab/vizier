@@ -56,8 +56,8 @@ export const hit = (q: string, ...texts: (string | null | undefined)[]) => {
 /** The page's search, above its sections, with any other narrowing beside it. */
 export function FindBar({ label, children, ...field }: { label: string; children?: ReactNode } & Pick<ComponentProps<typeof SearchField>, 'value' | 'onValueChange' | 'count'>) {
     return (
-        <div className="flex items-center gap-8 pb-16">
-            <SearchField aria-label={label} placeholder={label} className="min-w-0 flex-1" {...field} />
+        <div className="flex flex-wrap items-center gap-8 pb-16">
+            <SearchField aria-label={label} placeholder={label} className="min-w-200 flex-1" {...field} />
             {children}
         </div>
     )
@@ -130,10 +130,10 @@ export function FormBar(props: ComponentProps<typeof SaveBar>) {
     return <SaveBar discardLabel="Cancel" className="mt-auto -mb-20 sm:-mb-24" {...props} />
 }
 
-/** What removes the thing the page is about, after everything else on it. */
-export function DeleteAction({ children, onClick }: { children: ReactNode; onClick: () => void }) {
+/** What removes the thing the page is about, after everything else on it; or, `inRow`, what an open row is about. */
+export function DeleteAction({ children, onClick, inRow }: { children: ReactNode; onClick: () => void; inRow?: boolean }) {
     return (
-        <button type="button" onClick={onClick} className="mt-24 self-start rounded-xs type-ui-medium text-failed-text underline-offset-2 hover:underline">
+        <button type="button" onClick={onClick} className={`${inRow ? '' : 'mt-24'} self-start rounded-xs type-ui-medium text-failed-text underline-offset-2 hover:underline`}>
             {children}
         </button>
     )

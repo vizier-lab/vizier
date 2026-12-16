@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Settings, like the agent pages</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.16,1,.3,1); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --ink-hover:#2e2e33; --live:#059669; --live-text:#046c4e; --failed:#b4321c; --wait:#8a5508; --str:#046c4e; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --ink-hover:#d6d6dc; --live:#10b981; --live-text:#10b981; --failed:#f0a394; --wait:#e2b04a; --str:#10b981; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.45 var(--sans); background: var(--shell); color: var(--text); }
+button, input, select { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; } ::selection { background: #047857; color: #fff; } ::placeholder { color: var(--faint); opacity: 1; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The review bar and the notes. Not part of the design. */
+.review { flex: none; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review > div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); } .review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.notes { width: 290px; flex: none; padding: 20px; overflow: auto; background: var(--ground); border-left: 1px solid var(--border); font-size: 13px; line-height: 20px; color: var(--soft); } .notes h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); } .notes ul { margin-bottom: 24px; } .notes li { margin-bottom: 10px; } .notes b { font-weight: 600; color: var(--text); }
+.stage { flex: 1; min-height: 0; display: flex; }
+
+/* The shell, as shipped. */
+.app { flex: 1; min-width: 0; display: flex; background: var(--shell); }
+.rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 14px; color: var(--muted); } .rail > span { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; } .rail .tile { border: 1px solid var(--border-strong); } .rail .on { background: var(--ink); color: var(--ground); } .rail hr { width: 22px; height: 1px; border: 0; margin: 0; background: var(--border-hover); opacity: .6; }
+.side { width: 244px; flex: none; display: flex; flex-direction: column; padding: 12px 12px 14px 0; overflow: auto; } .side h2 { height: 52px; flex: none; display: flex; align-items: center; padding: 0 14px; font-size: 20px; font-weight: 600; } .side h3 { font: 500 11px/16px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); padding: 14px 10px 6px; }
+.side a { display: flex; align-items: center; gap: 10px; height: 31px; flex: none; margin-bottom: 2px; padding: 0 10px; border-radius: 8px; color: var(--muted); cursor: pointer; } .side a:hover { background: var(--surface); color: var(--soft); } .side a[aria-current] { background: var(--raised); color: var(--text); font-weight: 500; } .side a.keep { opacity: .55; cursor: default; }
+.sigil { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; width: 26px; height: 26px; flex: none; } .sigil.sm { width: 24px; height: 24px; gap: .5px; } .sigil i { border-radius: 9px; } .sigil i.on { background: var(--ink); } .gone .sigil { opacity: .45; }
+.frame { flex: 1; min-width: 0; display: flex; gap: 8px; padding: 8px 8px 8px 0; }
+.panel { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--ground); overflow: hidden; position: relative; container-type: inline-size; display: flex; flex-direction: column; }
+.panel.inset { flex: none; width: 360px; animation: side .28s var(--ease); } @keyframes side { from { opacity: 0; transform: translateX(12px); } }
+.inset > header { display: flex; align-items: center; min-height: 64px; padding: 0 12px 0 20px; } .inset h2 { flex: 1; font-size: 15px; font-weight: 600; } .inset > div { flex: 1; overflow: auto; padding: 0 20px 20px; }
+
+/* Page */
+.head { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 12px 0 24px; background: linear-gradient(var(--ground) 72%, transparent); pointer-events: none; } .head > * { pointer-events: auto; }
+.head h1 { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .head .back { margin: 0 -8px 0 -8px; }
+.box { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ground) 95%, white); box-shadow: var(--lift); } .bare { padding: 4px; }
+.body { flex: 1; min-height: 0; overflow: auto; padding-top: 76px; }
+.col { max-width: 768px; min-height: 100%; margin: 0 auto; padding: 24px 24px 0; display: flex; flex-direction: column; } .col::after { content: ""; height: 48px; flex: none; } .col.barred::after { display: none; }
+.sec { display: grid; grid-template-columns: 148px minmax(0,1fr); gap: 8px 32px; padding: 24px 0; border-bottom: 1px solid var(--border); } .sec:first-child, .lead-in + .sec { padding-top: 8px; } .sec:last-of-type { border-bottom: 0; }
+.sec > header { min-width: 0; } .sec.long > header { position: sticky; top: 8px; align-self: start; } .sec h2 { font-size: 13px; line-height: 20px; font-weight: 600; } .sec header p { margin-top: 4px; font-size: 12.5px; line-height: 18px; color: var(--faint); } .sec > div { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong); font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; transition: background .12s; } .b:hover { background: var(--raised); } .b svg { width: 15px; margin-left: -2px; }
+.b.p { background: var(--ink); border-color: var(--ink); color: var(--ground); font-weight: 600; } .b.p:hover { background: var(--ink-hover); } .b.sm { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; } .b:disabled { opacity: .4; pointer-events: none; } .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .acts .grow { flex: 1; }
+.ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); flex: none; } .ib:hover { background: var(--raised); color: var(--text); } .row .ib { width: 28px; height: 28px; border-radius: 6px; }
+.del { align-self: flex-start; font-size: 13px; font-weight: 500; color: var(--failed); border-radius: 4px; } .del:hover { text-decoration: underline; text-underline-offset: 2px; } .col > .del { margin-top: 24px; } .lnk { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 2px; border-radius: 2px; }
+.seg { display: inline-flex; align-self: flex-start; padding: 2px; border-radius: 8px; border: 1px solid var(--border-strong); flex: none; } .seg button { height: 28px; padding: 0 11px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--muted); } .seg button[aria-pressed=true] { background: var(--raised); color: var(--text); } .seg button:hover { color: var(--text); }
+.sw { width: 32px; height: 18px; border-radius: 99px; padding: 2px; background: var(--border-strong); flex: none; transition: background .15s; } .sw::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 99px; background: var(--muted); transition: transform .18s var(--ease), background .15s; } .sw[aria-checked=true] { background: var(--ink); } .sw[aria-checked=true]::after { transform: translateX(14px); background: var(--ground); }
+
+/* The one row, as on the agent pages: a name, one fact, at most one control. */
+.rows { margin: -10px -8px; } .col > .rows, .inset .rows { margin: 0 -8px; } .fold .rows { margin: 0 -8px; }
+.row { display: flex; align-items: center; gap: 4px; min-height: 42px; padding-right: 8px; border-radius: 8px; } .row:hover { background: var(--surface); } .row.sel { background: var(--raised); }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px; border-radius: 8px; } .main:focus-visible { outline-offset: -2px; }
+.nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .nm.wrap { white-space: normal; } .nm.mono, .mono { font: 500 12.5px/18px var(--mono); } .nm em { font-style: normal; font-weight: 400; color: var(--faint); } .sub { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sub .mono { font-weight: 400; font-size: 12px; }
+.ft { margin-left: auto; flex: none; font-size: 12.5px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; } .ft.wait { color: var(--wait); } .off .nm, .off .sub { color: var(--faint); } svg.chev { width: 14px; color: var(--faint); transition: transform .18s var(--ease); } [aria-expanded=true] > .chev { transform: rotate(90deg); }
+.inner { padding: 10px 8px 18px 44px; display: flex; flex-direction: column; gap: 14px; } .fresh { animation: in .18s var(--ease); } @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+.logo { width: 24px; height: 24px; flex: none; } .pl { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); display: grid; place-items: center; font-size: 10.5px; font-weight: 600; color: var(--soft); background: var(--surface); flex: none; } .face { width: 24px; height: 24px; border-radius: 7px; flex: none; } .face.lg { width: 44px; height: 44px; border-radius: 12px; }
+.foot { font-size: 12.5px; line-height: 18px; color: var(--faint); } .col > .foot { margin-top: 16px; }
+.lead-in { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; } .find { position: relative; flex: 1; min-width: 180px; } .find svg { position: absolute; left: 10px; top: 10px; color: var(--faint); } .find input { width: 100%; height: 36px; padding: 0 12px 0 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; }
+.pick { height: 36px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); font-size: 13px; color: var(--soft); } .box .pick { height: 34px; }
+.fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--soft); min-width: 0; } .fld input, .fld select { width: 100%; height: 38px; padding: 0 12px; font-weight: 400; font-size: 14px; color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); } .fld input.mono { font: 400 12.5px var(--mono); } .fld small { font-weight: 400; font-size: 12.5px; color: var(--muted); } .inline { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; } .inline .b { height: 38px; } .under { margin-top: 10px; } .under .foot { margin-top: 8px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 12px; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; } .ib:disabled { opacity: .35; pointer-events: none; }
+.dock { position: sticky; bottom: 0; z-index: 4; margin-top: auto; padding: 24px 0 16px; display: flex; justify-content: flex-end; background: linear-gradient(transparent, var(--ground) 60%); } .dock .box { max-width: 100%; } .dock .box span { padding: 0 8px 0 12px; font-size: 12.5px; color: var(--muted); }
+.reveal { margin-bottom: 20px; padding: 14px 16px; border-radius: 10px; background: var(--surface); } .reveal p { font-size: 13px; margin-bottom: 8px; } .reveal b { font-weight: 600; } .reveal div { display: flex; align-items: center; gap: 8px; } .reveal code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12.5px var(--mono); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 48px 24px; } .empty > svg { width: 22px; height: 22px; color: var(--faint); } .empty h2 { font-size: 15px; font-weight: 600; } .empty p { max-width: 46ch; font-size: 13px; line-height: 20px; color: var(--muted); margin-bottom: 12px; }
+.me { display: flex; align-items: center; gap: 14px; } .me b { display: block; font-weight: 600; font-size: 15px; }
+
+/* Themes */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; } .tile-t { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; } .tile-t:hover { border-color: var(--border-hover); } .tile-t[aria-pressed=true] { border-color: var(--live); box-shadow: 0 0 0 1px var(--live); } .tile-t > i { display: flex; height: 50px; border-radius: 4px; border: 1px solid; overflow: hidden; } .tile-t > i > i { flex: 1; margin: 4px 4px 4px 26%; border-radius: 2px; padding: 4px; display: flex; flex-direction: column; gap: 2px; } .tile-t s { display: block; height: 3px; } .tile-t b { font-size: 12.5px; font-weight: 500; display: flex; justify-content: space-between; white-space: nowrap; overflow: hidden; } .tile-t b svg { width: 13px; color: var(--live-text); } .tile-t small { display: block; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tile-t > span { min-width: 0; }
+.demo { display: flex; border: 1px solid var(--border); border-radius: 12px; background: var(--shell); overflow: hidden; } .demo > div:first-child { width: 120px; padding: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); } .demo > div:first-child span { padding: 6px 8px; border-radius: 8px; } .demo > div:first-child span:first-child { background: var(--raised); color: var(--text); } .demo > div:last-child { flex: 1; min-width: 0; margin: 8px 8px 8px 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--ground); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; } .demo pre { margin: 0; width: 100%; padding: 12px; border-radius: 8px; background: var(--surface); font: 12px/18px var(--mono); overflow: hidden; } .demo pre b { font-weight: 400; color: var(--str); } .demo .st { display: flex; gap: 14px; font: 12px var(--mono); color: var(--muted); } .demo .st i { display: inline-block; width: 6px; height: 6px; border-radius: 9px; margin-right: 6px; vertical-align: 1px; }
+.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; } .colors label span { display: flex; align-items: center; gap: 8px; } .colors i { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border-strong); flex: none; } .colors .fld input { height: 30px; padding: 0 8px; border-radius: 6px; }
+.fold > button { display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); margin: -8px -8px 0; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); } .fold > button:hover { background: var(--surface); color: var(--text); } .fold > button span { margin-left: auto; font-weight: 400; font-size: 12.5px; color: var(--faint); } .fold > div { padding: 10px 0 4px 23px; } .fold h3 { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 14px 0 8px; } .fold h3:first-child { margin-top: 0; }
+.menu { position: fixed; z-index: 20; min-width: 190px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--ground); box-shadow: var(--shadow); animation: in .16s var(--ease); } .menu button { display: flex; width: 100%; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; } .menu button:hover { background: var(--raised); } .menu .bad { color: var(--failed); } .menu hr { border: 0; height: 1px; background: var(--border); margin: 6px 0; }
+#toast { position: fixed; z-index: 30; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--ground); font-size: 13px; }
+.mtop { display: none; }
+
+/* Phone */
+.phone.app { flex: none; width: 390px; max-width: 100%; margin: 0 auto; } .phone .rail, .phone .side { display: none; } .phone .frame { padding: 0; position: relative; } .phone .panel { border-radius: 0; border-width: 0 1px; }
+.phone .mtop { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 12px; flex: none; } .phone .mtop .pick { flex: 1; font-weight: 500; font-size: 14px; color: var(--text); height: 40px; }
+.phone .head { position: static; height: auto; min-height: 52px; padding: 0 16px; gap: 8px 12px; flex-wrap: wrap; background: none; } .phone .box { box-shadow: none; background: none; padding: 0; } .phone .head .bell { display: none; } .phone .body { padding-top: 0; } .phone .col { padding: 12px 16px 0; }
+.phone .panel.inset { position: absolute; inset: 0; width: auto; z-index: 9; }
+.phone .dock .box { width: 100%; flex-wrap: wrap; padding: 4px; box-shadow: var(--lift); background: color-mix(in srgb, var(--ground) 95%, white); } .phone .dock .box span { width: 100%; padding: 6px 12px 0; } .phone .dock .b { flex: 1; height: 40px; } .phone .row .ib { width: 40px; height: 40px; }
+@container (max-width: 620px) { .sec { grid-template-columns: minmax(0,1fr); gap: 14px; } .sec.long > header { position: static; } .main { flex-wrap: wrap; gap: 2px 12px; } .main .nm { flex: 1; } .sub:not(:empty) { order: 9; flex-basis: 100%; } .sub:empty { display: none; } .inner { padding-left: 8px; } .demo > div:first-child { display: none; } .demo > div:last-child { margin: 8px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="review">
+  <div data-set="win">Window <button data-v="wide">Desktop</button><button data-v="phone">Phone</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <div data-set="data">Data <button data-v="usual">Usual</button><button data-v="lots">Lots</button><button data-v="none">None yet</button></div>
+  <div data-set="notes">Notes <button data-v="on">Show</button><button data-v="off">Hide</button></div>
+</div>
+<div class="stage"><div class="app" id="app"></div><aside class="notes" id="notes"></aside></div>
+<div class="menu" id="menu" role="menu" hidden></div><div id="toast" role="status" hidden></div>
+<script>
+const { I, B } = {"I":{"addons":"<path d=\"M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z\"/>","bell":"<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>","channels":"<line x1=\"4\" x2=\"20\" y1=\"9\" y2=\"9\"/><line x1=\"4\" x2=\"20\" y1=\"15\" y2=\"15\"/><line x1=\"10\" x2=\"8\" y1=\"3\" y2=\"21\"/><line x1=\"16\" x2=\"14\" y1=\"3\" y2=\"21\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","left":"<path d=\"m15 18-6-6 6-6\"/>","right":"<path d=\"m9 18 6-6-6-6\"/>","close":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","download":"<path d=\"M12 17V3\"/><path d=\"m6 11 6 6 6-6\"/><path d=\"M19 21H5\"/>","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/>","home":"<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>","key":"<path d=\"m2 21 9.6-9.6\"/><path d=\"m7.5 15.5 2.3 2.3a1 1 0 0 1 0 1.4l-2.1 2.1a1 1 0 0 1-1.4 0L4 19\"/><circle cx=\"15.5\" cy=\"7.5\" r=\"5.5\"/>","mcp":"<path d=\"M12 22v-5\"/><path d=\"M15 8V2\"/><path d=\"M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z\"/><path d=\"M9 8V2\"/>","more":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>","pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","settings":"<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","trash":"<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>","upload":"<path d=\"M5 3h14\"/><path d=\"m18 13-6-6-6 6\"/><path d=\"M12 7v14\"/>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>","menu":"<path d=\"M4 5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 19h16\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","users":"<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><path d=\"M16 3.128a4 4 0 0 1 0 7.744\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","cloud":"<path d=\"M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z\"/>","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/><path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>","theme":"<path d=\"M12 2v2\"/><path d=\"M14.837 16.385a6 6 0 1 1-7.223-7.222c.624-.147.97.66.715 1.248a4 4 0 0 0 5.26 5.259c.589-.255 1.396.09 1.248.715\"/><path d=\"M16 12a4 4 0 0 0-4-4\"/><path d=\"m19 5-1.256 1.256\"/><path d=\"M20 12h2\"/>","desktop":"<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/>"},"B":{"discord":["#5865f2","<path d=\"M18 22c4-3 8-4 9-4l1 2c3-.5 5-.5 8 0l1-2c1 0 5 1 9 4 3 6 4 12 4 18-3 3-7 4-9 4l-2-3c1-.4 2-1 3-1.6-6 3-14 3-20 0 1 .6 2 1.2 3 1.6l-2 3c-2 0-6-1-9-4 0-6 1-12 4-18z\" fill=\"#fff\"/><circle cx=\"26\" cy=\"34\" r=\"3.2\" fill=\"#5865f2\"/><circle cx=\"38\" cy=\"34\" r=\"3.2\" fill=\"#5865f2\"/>"],"telegram":["#2aabee","<path d=\"M14 31.5 47 18.5c1.6-.6 3 .4 2.5 2.8l-5.6 26.4c-.4 1.9-1.6 2.3-3.2 1.4l-8.6-6.3-4.2 4c-.5.5-.9.9-1.8.9l.6-8.8 16-14.5c.7-.6-.2-1-1.1-.4L21.8 36.4l-8.5-2.7c-1.8-.6-1.9-1.8.7-2.2z\" fill=\"#fff\"/>"],"whatsapp":["#25d366","<path transform=\"translate(14 14) scale(1.5)\" d=\"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z\" fill=\"#fff\"/>"]}}
+const THEMES = [["vizier","Vizier","Default",["#f1f1f3","#ffffff","#e4e4e7","#5b5b66","#046c4e","#111114","#2e2e33"],["#070708","#0b0b0c","#242428","#a8a8b2","#10b981","#ffffff","#ededef"]],["vizier-swapped","Vizier Swapped","Sidebar and inset exchanged",["#ffffff","#f1f1f3","#e4e4e7","#5b5b66","#046c4e","#111114","#2e2e33"],["#0b0b0c","#070708","#242428","#a8a8b2","#10b981","#ffffff","#ededef"]],["oxocarbon","Oxocarbon","Light and dark",["#f3f3f3","#ffffff","#d5d5d5","#ca2f78","#845abf","#bc417c","#a75a43"],["#161616","#2a2a2a","#404040","#78a9ff","#be95ff","#3ddbd9","#82cfff"]],["catppuccin","Catppuccin","Light and dark",["#e6e9ef","#eff1f5","#ccd0da","#8738ee","#1e7900","#155dec","#b64400"],["#181825","#1e1e2e","#45475a","#cba6f7","#a6e3a1","#89b4fa","#fab387"]],["gruvbox","Gruvbox","Light and dark",["#ebdbb2","#fbf1c7","#d5c4a1","#9d0006","#6e6900","#6e6900","#8f3f71"],["#1d2021","#282828","#504945","#ff654f","#b8bb26","#b8bb26","#d3869b"]],["rose-pine","Rosé Pine","Light and dark",["#f2e9e1","#faf4ed","#dfdad9","#286983","#a36600","#ad5d5a","#a36600"],["#191724","#1f1d2e","#403d52","#5394b0","#f6c177","#ebbcba","#f6c177"]],["tokyo-night","Tokyo Night","Light and dark",["#d6d8df","#e6e7ed","#ced2de","#65359d","#385f0d","#2959aa","#955027"],["#16161e","#1a1b26","#282a39","#bb9af7","#9ece6a","#7aa2f7","#ff9e64"]],["everforest","Everforest","Light and dark",["#efebd4","#fdf6e3","#e6e2cc","#cf2b30","#667400","#667400","#b34092"],["#232a2e","#2d353b","#475258","#f3898b","#a7c080","#a7c080","#d699b6"]],["solarized","Solarized","Light and dark",["#eee8d5","#fdf6e3","#e7e7d0","#606f00","#00756e","#006dae","#c22374"],["#002b36","#073642","#17414f","#93a822","#3cafa5","#45a5ed","#ff68aa"]],["nord","Nord","Dark only",0,["#2e3440","#3b4252","#4c566a","#9ebfe0","#a8c491","#8cc4d4","#d7b0d0"]],["dracula","Dracula","Dark only",0,["#21222c","#282a36","#44475a","#ff79c6","#f1fa8c","#50fa7b","#bd93f9"]]]
+const $ = (q, r = document) => r.querySelector(q), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+const P = new URLSearchParams(location.search)
+const st = { page: P.get('page') ?? 'profile', win: P.get('win') ?? 'wide', theme: P.get('theme') ?? 'dark', data: P.get('data') ?? 'usual', notes: P.get('notes') ?? 'on', open: new Set(P.get('open')?.split(',') ?? []), seg: {}, sw: {}, q: '', dirty: P.has('dirty'), models: P.get('models'), reveal: P.has('reveal'), scheme: 'vizier' }
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] ?? ''}</svg>`
+const logo = (k) => `<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="${B[k][0]}"/>${B[k][1]}</svg>`
+const pl = (n) => `<span class="pl" aria-hidden="true">${n.includes(' ') ? n.split(' ').map((w) => w[0]).join('').slice(0, 2) : n.slice(0, 2)}</span>`
+const hash = (t) => { let h = 0x811c9dc5; for (const c of t) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 } return h }
+const sigil = (id, c = '') => { const h = hash(id); let o = ''; for (let r = 0; r < 8; r++) { const l = [0, 1, 2, 3].map((c) => (h >>> (r * 4 + c)) & 1); o += [...l, ...[...l].reverse()].map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('') } return `<span class="sigil ${c}" aria-hidden="true">${o}</span>` }
+const FACE = ['#059669', '#5b7fd6', '#b8743a', '#8f6bc4', '#4b93a3', '#b05c7a']
+const face = (n, c = '') => `<svg class="face ${c}" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="${FACE[hash(n) % 6]}"/><circle cx="9" cy="11" r="1.3" fill="#fff"/><circle cx="15.5" cy="11" r="1.3" fill="#fff"/><path d="M10 15q2.4 1.6 4.4 0" stroke="#fff" fill="none" stroke-linecap="round"/></svg>`
+const btn = (t, { v = '', icon, act, go, sm, dis } = {}) => `<button class="b ${v}${sm ? ' sm' : ''}" ${go ? `data-go="${go}"` : act ? `data-act="${esc(act)}"` : ''} ${dis ? 'disabled' : ''}>${icon ? ic(icon) : ''}${t}</button>`
+const more = (name, items) => `<button class="ib" aria-label="More for ${esc(name)}" aria-haspopup="menu" data-menu="${esc(items)}">${ic('more')}</button>`
+const isOn = (k, d) => st.sw[k] ?? d
+const sw = (k, on, label) => `<button class="sw" role="switch" aria-checked="${isOn(k, on)}" aria-label="${esc(label)}" data-sw="${esc(k)}" data-on="${on}"></button>`
+const sec = (t, d, body, c = '') => `<section class="sec ${c}"><header><h2>${t}</h2>${d ? `<p>${d}</p>` : ''}</header><div>${body}</div></section>`
+const rows = (a) => `<div class="rows">${a.join('')}</div>`
+const row = (o) => {
+  const folds = o.inner !== undefined, x = folds && st.open.has(o.key), tag = o.go || o.act || o.model || folds ? 'button' : 'div'
+  const at = folds ? `data-x="${esc(o.key)}" aria-expanded="${x}"` : o.go ? `data-go="${o.go}"` : o.model ? `data-model="${esc(o.model)}"` : o.act ? `data-act="${esc(o.act)}"` : ''
+  return `<div class="row ${o.off ? 'off' : ''} ${o.sel ? 'sel' : ''} ${o.cls ?? ''}"><${tag} class="main" ${at}>${o.lead ?? ''}<span class="nm ${o.mono ? 'mono' : ''} ${o.wrap ? 'wrap' : ''}">${o.name}</span><span class="sub">${o.sub ?? ''}</span>${o.fact ? `<span class="ft ${o.tone ?? ''}">${o.fact}</span>` : ''}${folds ? ic('right', 'chev') : ''}</${tag}>${o.end ?? ''}</div>${x ? `<div class="inner${fresh === o.key ? ' fresh' : ''}">${o.inner}</div>` : ''}`
+}
+const seg = (k, opts, def) => `<div class="seg" role="group">${opts.map((l) => `<button data-seg="${k}:${l}" aria-pressed="${(st.seg[k] ?? def) === l}">${l}</button>`).join('')}</div>`
+const field = (l, v = '', { mono, help, type = 'text', ph = '', w, watch } = {}) => `<label class="fld" ${w ? `style="width:${w}px"` : ''}>${l}<input type="${type}" class="${mono ? 'mono' : ''}" value="${esc(v)}" placeholder="${ph}" ${watch ? 'data-watch' : ''}>${help ? `<small>${help}</small>` : ''}</label>`
+const color = (l, v) => `<label class="fld">${l}<span><i style="background:${v}"></i><input class="mono" value="${v}"></span></label>`
+const pick = (label, opts) => `<select class="pick" aria-label="${label}">${opts.map((o) => `<option>${o}</option>`).join('')}</select>`
+const find = (ph, extra = '') => `<div class="lead-in"><label class="find">${ic('search')}<input type="search" aria-label="${ph}" placeholder="${ph}" value="${esc(st.q)}" data-q></label>${extra}</div>`
+const hit = (...t) => t.join(' ').toLowerCase().includes(st.q.toLowerCase())
+const fold = (k, l, sum, body) => `<div class="fold"><button data-x="${k}" aria-expanded="${st.open.has(k)}">${ic('right', 'chev')}${l}${sum ? `<span>${sum}</span>` : ''}</button>${st.open.has(k) ? `<div>${body}</div>` : ''}</div>`
+const pager = (n, of) => of > n ? `<div class="pager"><span>1–${n} of ${of}</span><button class="ib" disabled aria-label="Previous">${ic('left')}</button><button class="ib" data-act="Next page" aria-label="Next">${ic('right')}</button></div>` : ''
+const empty = (icon, t, m, a = '') => `<div class="empty">${ic(icon)}<h2>${t}</h2><p>${m}</p>${a}</div>`
+const dock = (msg, a, b) => `<div class="dock"><div class="box"><span>${msg}</span>${a}${b}</div></div>`
+const SAVE = ['<button class="b" data-clean>Discard</button>', '<button class="b p" data-clean>Save</button>']
+const lots = () => st.data === 'lots', none = () => st.data === 'none'
+const plural = (n, w, ws = w + 's') => `${n} ${n === 1 ? w : ws}`
+let fresh = null
+
+/* ---------- what the pages show ---------- */
+const PEOPLE = [['ada', 'Superadmin', '12 December 2026'], ['grace', 'Admin', '26 November 2026'], ['linus', 'Member', '9 November 2026'], ['margaret', 'Member', '23 October 2026'], ['edsger', 'Support', '7 October 2026'], ['barbara', 'Member', '20 September 2026'], ['ken', 'Admin', '3 September 2026']]
+const MANY = 'anita bjarne claude donald edith frances guido hedy ivan joan katherine leslie mary niklaus ole peter'.split(' ')
+const ROLES = [['Superadmin', 17, 1], ['Admin', 14, 2], ['Member', 6, 14], ['Support', 4, 3], ['Guest', 1, 0]]
+const GROUPS = [
+  ['Admin', 'Running the install.', [['Manage people'], ['Manage roles'], ['Set up model providers'], ['Set up what every agent may use', 'Can run commands on the server'], ['See every agent'], ['Manage every agent as its owner']]],
+  ['Basics', 'Their own account.', [['Create agents'], ['Make API keys'], ['Change their password']]],
+  ['Feature limits', 'Off means not even on their own agents.', [['Agent secrets'], ['Integrations', 'Bots, addons, MCP servers'], ['Edit functions'], ['Open public webhooks'], ['Give an agent a shell'], ['Metavizier', 'An agent that creates and manages agents'], ['Choose a model per message'], ['Share conversations']]],
+]
+const GRANTED = ['Create agents', 'Make API keys', 'Change their password', 'Agent secrets']
+const CONNECTED = [['Anthropic', 'Saved key', 4], ['OpenAI', 'From <span class="mono">OPENAI_API_KEY</span>', 2], ['Ollama', '<span class="mono">http://localhost:11434</span>', 0], ['OpenRouter', 'Saved key', 1], ['Lab gateway', 'Custom · <span class="mono">https://llm.lab.internal/v1</span>', 1]]
+const CAT = { Popular: [['Google', 9, 'Chat Media'], ['Groq', 23, 'Chat Media'], ['Mistral', 16, 'Chat Media'], ['xAI', 30, 'Chat Media']], 'A to Z': [['Amazon Bedrock', 51, 'Chat Media'], ['Cohere', 37, 'Chat Media'], ['DeepSeek', 44, 'Chat'], ['ElevenLabs', 79, 'Media'], ['GitHub Copilot', 58, 'Chat Media'], ['Hugging Face', 65, 'Chat Media'], ['llama.cpp', 0, 'Local'], ['Together AI', 72, 'Chat Media'], ['Venice', 93, 'Chat Media']] }
+const tile = ([id, name, detail, l, d]) => { const c = st.theme === 'dark' ? d || l : l || d; return `<button class="tile-t" data-pick="${id}" aria-pressed="${st.scheme === id}"><i style="background:${c[0]};border-color:${c[2]}"><i style="background:${c[1]}">${[60, 80, 45, 30].map((w, i) => `<s style="width:${w}%;background:${c[3 + i]}"></s>`).join('')}</i></i><span><b>${name}${st.scheme === id ? ic('check') : ''}</b><small>${detail}</small></span></button>` }
+const DUSK = ['dusk', 'Dusk', 'Dark only', 0, ['#17141f', '#201c2b', '#383148', '#c39ac9', '#e0a872', '#8fb8de', '#d98080']]
+const DEMO = `<div class="demo" aria-hidden="true"><div><span>Chat</span><span>Memory</span><span>Tasks</span></div><div><div class="st"><span><i style="background:var(--live)"></i>Live</span><span><i style="background:var(--wait)"></i>Retrying</span><span><i style="background:var(--failed)"></i>Failed</span></div><pre>def recall(query):\n    hits = memory_search(query, limit=5)\n    return hits or <b>"nothing yet"</b></pre><span class="b p sm">Send</span></div></div>`
+const importBtn = btn('Import', { icon: 'upload', act: 'Choose a theme file' })
+
+const PAGES = {
+  profile: () => ({
+    title: 'Profile', barred: st.dirty,
+    body: sec('You', '', `<div class="me">${face('ada', 'lg')}<div><b>ada</b><span class="foot">Superadmin</span></div></div>`)
+      + sec('Connected accounts', 'So agents know your messages are yours.', rows([
+        row({ lead: logo('discord'), name: 'Discord', sub: '@ada.l', fact: 'Since 9 November', end: more('Discord', '!Unlink') }),
+        row({ lead: logo('telegram'), name: 'Telegram', sub: '@adal · send /connect to confirm it', fact: 'Not verified', tone: 'wait', end: more('Telegram', '!Remove') }),
+        row({ lead: logo('whatsapp'), name: 'WhatsApp', off: 1, fact: 'Not connected' }),
+      ]) + `<div class="under"><div class="inline">${field('Have a code?', '', { mono: 1, ph: 'ABCD-EFGH', w: 220 })}${btn('Connect', { act: 'Shows whose account it is, then connects it' })}</div><p class="foot">Send /connect to a bot to get a code. A code works once, for 10 minutes.</p></div>`)
+      + sec('Other names', '', field('Aliases', 'Ada L, adal', { help: 'Other names you go by, comma-separated.', watch: 1 }))
+      + sec('Password', '', st.open.has('pw')
+        ? `${field('Current password', '', { type: 'password' })}${field('New password', '', { type: 'password', help: 'At least 8 characters.' })}${field('Confirm new password', '', { type: 'password' })}<div class="acts">${btn('Change password', { v: 'p', act: 'Password changed' })}<button class="b" data-x="pw">Cancel</button></div>`
+        : `<div><button class="b" data-x="pw">Change password</button></div>`)
+      + (st.dirty ? dock('Your profile has changed.', ...SAVE) : ''),
+  }),
+  appearance: () => ({
+    title: 'Appearance',
+    body: sec('Light or dark', 'On this device only.', seg('mode', ['System', 'Light', 'Dark'], 'System'))
+      + sec('Theme', '', `<div class="tiles">${THEMES.map(tile).join('')}</div><div class="acts">${btn('Duplicate', { icon: 'copy', go: 'scheme' })}${btn('Export', { icon: 'download', act: 'Saves the selected theme as a file' })}${st.scheme === 'vizier' ? '' : `<button class="b" data-pick="vizier">Use default</button>`}</div>`)
+      + sec('Your themes', 'Kept in this browser, so export the ones you’d miss.', none()
+        ? `<p class="foot">Duplicate a theme to edit it here, or export one as a template and import your version.</p><div>${importBtn}</div>`
+        : `<div class="tiles">${tile(DUSK)}</div><div class="acts">${st.scheme === 'dusk' ? btn('Edit', { icon: 'pencil', go: 'scheme' }) + btn('Delete', { icon: 'trash', act: 'Asks first' }) : ''}${importBtn}</div>`)
+      + sec('Preview', '', DEMO),
+  }),
+  scheme: () => ({
+    title: 'New theme', back: 'appearance', barred: 1,
+    body: sec('Name', '', field('Theme name', 'Vizier copy'))
+      + sec('Key colors', 'Everything else follows these.', `<div class="acts">${seg('variant', ['Light', 'Dark'], 'Dark')}${btn('Remove this variant', { act: 'The theme keeps only the other one' })}</div><div class="colors">${[['Content', '#0b0b0c'], ['Sidebar', '#070708'], ['Text', '#ededef'], ['Accent', '#f2f2f5'], ['Live', '#10b981'], ['Retrying', '#e2b04a'], ['Failed', '#e5654b']].map((c) => color(...c)).join('')}</div>`)
+      + sec('Preview', '', DEMO)
+      + sec('Every color', 'Set one on its own.', fold('every', 'Show every color', 'All follow the key colors', `<h3>Surfaces</h3><div class="colors">${[['Panel', '#0b0b0c'], ['Raised', '#1c1c20'], ['Pressed', '#26262b'], ['Border', '#242428']].map((c) => color(...c)).join('')}</div><h3>Text</h3><div class="colors">${[['Default', '#ededef'], ['Soft', '#d6d6dc'], ['Muted', '#a0a0aa'], ['Faint', '#8b8b96']].map((c) => color(...c)).join('')}</div>`))
+      + dock('Your current theme stays on until you pick this one.', btn('Cancel', { go: 'appearance' }), btn('Save theme', { v: 'p', go: 'appearance' })),
+  }),
+  keys: () => {
+    const all = [['home-assistant', 'vz_a81c', 'Used 3h ago'], ['nightly-backup', 'vz_77d0', 'Used yesterday', 'expires 14 January'], ['grafana', 'vz_0be2', 'Never used'], ...(lots() ? MANY.map((n, i) => [`${n}-script`, `vz_${(hash(n) % 65536).toString(16).padStart(4, '0')}`, `Used ${i + 2}d ago`]) : [])].filter((k) => hit(k[0]))
+    const add = `<button class="b p" data-newkey>${ic('plus')}New key</button>`
+    if (none()) return { title: 'API keys', body: empty('key', 'No API keys', 'Make a key to call the Vizier API from a script.', add) }
+    return {
+      title: 'API keys', actions: add,
+      body: (st.reveal ? `<div class="reveal" role="status"><p><b>backup-2 is ready.</b> Copy it now: it won’t be shown again.</p><div><code>vz_4f1e_9b7d2c60a8e34d1fb5c7</code>${btn('Copy', { icon: 'copy', sm: 1, act: 'Copied' })}<button class="ib" data-unreveal aria-label="Dismiss">${ic('close')}</button></div></div>` : '')
+        + (lots() ? find('Search keys', pick('Sort', ['Newest', 'Last used'])) : '')
+        + rows(all.map(([n, p, f, e]) => row({ name: n, sub: `<span class="mono">${p}…</span>${e ? ` · ${e}` : ''}`, fact: f, end: more(n, '!Delete') })))
+        + pager(all.length, lots() ? 41 : 0) + `<p class="foot">A key lets a script use Vizier as you. It is shown once, when it is made.</p>`,
+    }
+  },
+  shares: () => {
+    const others = st.seg.whose === 'All', title = 'Shared conversations', actions = seg('whose', ['Mine', 'All'], 'Mine')
+    if (none()) return { title, actions, body: empty('link', 'No shared conversations', 'Use the Share button in a chat to make a link.') }
+    const s = [['Comparing the two invoice exports', 'Talos', 'Anyone', '16 December'], ['Trip plan for the Lisbon offsite', 'Nancy', '3 people', '13 December'], ['Why the nightly import was slow', 'Talos', 'Signed in', '6 December'], ...(lots() ? MANY.slice(0, 12).map((n, i) => [`Notes from ${n}’s review`, i % 2 ? 'Talos' : 'Nancy', '2 people', `${30 - i} November`]) : [])].filter((x) => hit(...x))
+    return {
+      title, actions,
+      body: (lots() ? find('Search shared conversations') : '')
+        + sec('Shared', 'Revoking a link stops visitors at once.', rows(s.map(([t, a, w, d]) => row({ name: t, sub: `${a}${others ? ' · by grace' : ''} · ${w === 'Anyone' ? 'anyone with the link' : w === 'Signed in' ? 'anyone signed in' : w}`, fact: d, act: 'Opens the shared page in a new tab', end: more(t, `Copy link${others ? '' : '|Download file'}|-|!Revoke`) }))) + pager(s.length, lots() ? 58 : 0))
+        + sec('Revoked', '', fold('rev', '1 conversation', '', rows([row({ name: 'Draft of the release notes', sub: 'Nancy', fact: '30 November', off: 1 })]))),
+    }
+  },
+  changes: () => {
+    if (none()) return { title: 'Agent changes', body: empty('history', 'Nothing yet', 'When an agent with Metavizier changes one of your agents, it is listed here.') }
+    const C = [['Today', [['Talos', 'Model and provider changed', 'you', '14:02'], ['Nancy', 'Shell added', 'you', '10:47']]], ['Yesterday', [['Talos', 'Name, model and 3 more changed', 'grace', '13:20'], ['Courier', 'Deleted', 'you', '09:05', 1]]], ['13 December', [['Courier', 'Created', 'you', '16:31', 1], ['Nancy', 'Discord removed', 'grace', '08:12']]]]
+    return {
+      title: 'Agent changes', actions: pick('Agent', ['All agents', 'Courier (deleted)', 'Nancy', 'Steward', 'Talos']),
+      body: C.map(([d, l]) => sec(d, '', rows(l.map(([a, t, by, at, gone]) => row({ lead: sigil(a.toLowerCase(), 'sm'), cls: gone ? 'gone' : '', name: a, off: gone, sub: `${t} by Steward, asked by ${by}`, fact: at, act: gone ? undefined : `Opens ${a}’s Config` }))), 'long')).join('')
+        + `<div style="text-align:center;padding-top:8px">${btn('Load older', { act: 'Loads the next page' })}</div>`,
+    }
+  },
+  desktop: () => ({
+    title: 'Desktop',
+    body: sec('Workspace', 'Where this app keeps agents, memory and files.', `<div class="acts"><span class="mono" style="min-width:0;overflow-wrap:anywhere">C:\\Users\\ada\\Vizier</span><span class="grow"></span>${btn('Open another', { act: 'Choose a folder' })}</div>`)
+      + sec('Window', '', rows([row({ name: 'Close to tray', sub: 'Agents and tasks keep running', end: sw('tray', true, 'Close to tray') })]))
+      + sec('Updates', '', rows([row({ name: 'Check for updates on start', end: sw('upd', true, 'Check for updates on start') })]) + `<div class="under">${btn('Check for updates', { act: 'Vizier is up to date' })}</div>`)
+      + sec('Web access', 'Open Vizier in a browser too.', rows([row({ name: 'Allow access from a browser', end: sw('web', true, 'Allow access from a browser') }), ...(isOn('web', true) ? [row({ name: 'Allow other devices', sub: 'Off: only this computer can open it', end: sw('net', false, 'Allow other devices on the network') })] : [])])
+        + (isOn('web', true) ? `<div class="under"><div class="inline">${field('Port', '9999', { w: 120 })}${btn('Apply', { dis: 1 })}</div><p class="foot">Running at <span class="mono">http://localhost:9999</span></p></div>` : ''))
+      + sec('Address', 'The public URL people use to reach this Vizier.', `<div class="inline" style="flex-wrap:nowrap"><span style="flex:1;min-width:0">${field('Base URL', '', { mono: 1, ph: 'https://vizier.example.com' })}</span>${btn('Save', { dis: 1 })}</div><p class="foot" style="margin-top:-6px">Leave empty if it isn’t set. Applies the next time Vizier starts.</p>`),
+  }),
+  providers: () => {
+    const add = btn('Add provider', { v: 'p', icon: 'plus', go: 'provider' })
+    if (none()) return { title: 'Providers', body: empty('cloud', 'Nothing is connected yet', 'Connect a provider to give your agents a model. Ollama runs models on your own machine, no key needed.', add) }
+    const list = [...CONNECTED, ...(lots() ? [...CAT.Popular, ...CAT['A to Z']].map(([n], i) => [n, 'Saved key', i % 3]) : [])].filter((p) => hit(p[0]))
+    return {
+      title: 'Providers', actions: add,
+      body: (lots() ? find('Search providers') : '')
+        + sec('Connected', 'Keys are stored in Vizier; environment variables still work.', rows(list.map(([n, c, a]) => row({ lead: pl(n), name: n, sub: c, fact: a ? plural(a, 'agent') : 'Not used yet', model: n, sel: st.models === n, end: more(n, `${n === 'Lab gateway' ? 'Edit' : 'Replace credentials'}|-|!Delete`) }))))
+        + sec('Catalogue', 'The providers and models Vizier knows.', `<div class="acts"><span>From models.dev</span><span class="foot">refreshed 5h ago</span><span class="grow"></span>${btn('Refresh', { act: 'Catalogue refreshed' })}</div>`),
+    }
+  },
+  provider: () => {
+    const kind = st.seg.kind ?? 'All', total = Object.values(CAT).flat().length
+    const form = (n, local) => local ? field('Base URL', 'http://localhost:8080', { mono: 1 }) : field('API key', '', { type: 'password', help: 'It is checked when you save.' })
+    const shown = Object.entries(CAT).map(([t, l]) => [t, l.filter(([n, , k]) => hit(n) && (kind === 'All' || k.includes(kind)))]).filter(([, l]) => l.length)
+    return {
+      title: 'Add a provider', back: 'providers', actions: btn('Custom provider', { icon: 'plus', act: 'Any OpenAI-compatible or Anthropic-protocol endpoint' }),
+      body: find(`Search ${total} providers`, seg('kind', ['All', 'Chat', 'Media', 'Local'], 'All'))
+        + (shown.map(([t, l]) => sec(t, '', rows(l.map(([n, m, k]) => row({ key: 'p-' + n, lead: pl(n), name: n, fact: m ? plural(m, 'model') : 'Local server', inner: form(n, k === 'Local') + `<div class="acts">${btn('Connect', { v: 'p', go: 'providers' })}<button class="b" data-x="p-${n}">Cancel</button></div>` }))), 'long')).join('')
+          || empty('search', st.q ? `No provider matches “${esc(st.q)}”` : 'Nothing in this kind', 'An endpoint that speaks the OpenAI or Anthropic protocol can be added by hand.', st.q ? btn(`Create custom provider “${esc(st.q)}”`, { act: 'Opens the custom provider form' }) : '')),
+    }
+  },
+  users: () => {
+    const list = [...PEOPLE, ...(lots() ? MANY.map((n, i) => [n, i % 5 ? 'Member' : 'Support', `${28 - i} August 2026`]) : [])].slice(0, none() ? 1 : undefined).filter((u) => hit(u[0]))
+    const opts = (r) => ROLES.filter((x) => x[0] !== 'Superadmin').map((x) => `<option ${x[0] === r ? 'selected' : ''}>${x[0]}</option>`).join('')
+    return {
+      title: 'Users', actions: btn('Add user', { v: 'p', icon: 'plus', act: 'Opens the short form: username, password, role' }),
+      body: (lots() ? find('Search users', pick('Role', ['Every role', ...ROLES.map((r) => r[0])]) + pick('Sort', ['Newest', 'Username'])) : '')
+        + rows(list.map(([n, r, d]) => row({ key: 'u-' + n, lead: face(n), name: n === 'ada' ? 'ada <em>(you)</em>' : n, fact: r, inner: n === 'ada' ? `<p class="foot">Joined ${d}. Superadmin belongs to whoever set up this Vizier.</p>` : `<label class="fld" style="max-width:260px">Role<select>${opts(r)}</select><small>Applies on their next request.</small></label><p class="foot">Joined ${d}</p><button class="del" data-act="Asks first. Agents they own stay.">Delete ${n}</button>` })))
+        + pager(list.length, lots() ? 140 : 0) + `<p class="foot">Everyone who can sign in to this Vizier. Their <button class="lnk" data-go="roles">role</button> decides what they can do.</p>`,
+    }
+  },
+  roles: () => {
+    const list = [...ROLES, ...(lots() ? ['Editors', 'Field team', 'Finance', 'Interns', 'Legal', 'Moderators', 'On-call', 'Partners', 'Research', 'Reviewers'].map((n, i) => [n, 3 + i % 6, 12 - i]) : [])].slice(0, none() ? 1 : undefined).filter((r) => hit(r[0]))
+    return {
+      title: 'Roles', actions: btn('New role', { v: 'p', icon: 'plus', act: 'Asks for a name, then opens the role' }),
+      body: (lots() ? find('Search roles', pick('Sort', ['People', 'Name'])) : '')
+        + rows(list.map(([n, p, c]) => row({ name: n, sub: n === 'Superadmin' ? 'Built in · all permissions' : plural(p, 'permission'), fact: c ? plural(c, 'person', 'people') : 'No one', go: n === 'Superadmin' ? 'superadmin' : 'role' })))
+        + pager(list.length, lots() ? 31 : 0) + `<p class="foot">A role says what someone may do across the whole install. What they may do on one agent comes from owning it or from how it’s shared with them.</p>`,
+    }
+  },
+  role: () => ({
+    title: 'Support', back: 'roles', barred: st.dirty, actions: btn('Duplicate', { act: 'Asks for a name' }),
+    body: sec('People', '', rows([row({ name: '3 people hold this role', go: 'users', fact: 'See them' })]))
+      + GROUPS.map(([t, d, l]) => sec(t, d, rows(l.map(([p, sub]) => row({ name: p, sub, end: sw('perm-' + p, GRANTED.includes(p), p) }))))).join('')
+      + `<button class="del" data-act="3 people hold this role. Move them to another role first.">Delete Support</button>`
+      + (st.dirty ? dock('Applies to everyone who holds it, on their next request.', ...SAVE) : ''),
+  }),
+  superadmin: () => ({
+    title: 'Superadmin', back: 'roles', actions: btn('Duplicate', { act: 'Asks for a name' }),
+    body: sec('People', '', rows([row({ name: '1 person holds this role', go: 'users', fact: 'See them' })]))
+      + sec('Permissions', 'Built in, so it can’t be edited.', `<p>All of them, on every agent.</p><p class="foot" style="margin-top:-8px">Duplicate it to make a custom role with the same permissions.</p>`),
+  }),
+}
+const NAV = [['Account', [['profile', 'Profile', 'user'], ['appearance', 'Appearance', 'theme'], ['keys', 'API keys', 'key'], ['shares', 'Shared conversations', 'link'], ['changes', 'Agent changes', 'history'], ['desktop', 'Desktop', 'desktop']]], ['Administration', [['providers', 'Providers', 'cloud'], ['users', 'Users', 'users'], ['roles', 'Roles', 'shield']]], ['Integrations', [['', 'Channels', 'channels'], ['', 'Addons', 'addons'], ['', 'MCP servers', 'mcp']]]]
+const ROOT = { scheme: 'appearance', provider: 'providers', role: 'roles', superadmin: 'roles' }
+const NOTES = {
+  profile: ['Four cards become four sections.', 'Each account is a row; unlinking is behind “…”.', 'The password fields stay closed until asked for.', 'Aliases save from the same floating bar as an agent’s Config. Type in the field to see it.'],
+  appearance: ['Light or dark is its own choice, above the themes.', '“Use default” shows only when another theme is on. Pick one to see it.'],
+  scheme: ['The preview sits right under the key colors, so you see a change as you make it.', 'Cancel and Save move from the header to the floating footer, as on other forms.'],
+  keys: ['The table becomes rows.', '<b>New:</b> a key that expires says when. The page never showed it.', 'Search and sort appear once the list is long (Data: Lots).'],
+  shares: ['Clicking the row opens the shared page. Copy, download and revoke are behind “…”.', 'Revoked ones are folded away at the end.', '<b>Gone:</b> the “Trail” yes/no column.', 'The menu said “My shares” and the page “Shared conversations”. Now both say the same.'],
+  changes: ['Grouped by day.', '<b>New:</b> a row opens that agent’s Config.'],
+  desktop: ['Same settings, one switch per row.', 'Port and network show only while web access is on.'],
+  providers: ['Clicking a provider shows its models beside the page, in place of the Models button.', 'Refresh moves out of the header, next to what it refreshes.', 'Real provider logos stay; the letters here are stand-ins.'],
+  provider: ['Uses the same page width as the rest, not the full window.', 'A row still opens its form in place.'],
+  users: ['The role shows on the row. Open the row to change it or delete the person, so neither happens by a slip. It is one click more than today.', 'Search, role and sort appear once the list is long (Data: Lots).'],
+  roles: ['The bordered list becomes the same rows as everywhere else.', 'The Built-in / Custom filter goes: only Superadmin is built in.'],
+  role: ['One column of switches instead of two of checkboxes.', 'Delete is last on the page and Save floats, as in an agent’s Config. Flip a switch to see it.', '<b>Gone:</b> the code names (<span class="mono">users:manage</span>) and “Show granted only”. The code names stay in the API docs.'],
+  superadmin: ['One sentence instead of 17 greyed-out checkboxes.'],
+}
+function draw(keep) {
+  const was = $('.body'), y = keep && was ? was.scrollTop : 0
+  document.documentElement.dataset.theme = st.theme
+  const p = PAGES[st.page](), root = ROOT[st.page] ?? st.page
+  const bell = `<button class="ib bell" aria-label="Notifications">${ic('bell')}</button>`
+  $('#app').className = 'app' + (st.win === 'phone' ? ' phone' : '')
+  $('#app').innerHTML = `<aside class="rail"><span>${ic('home')}</span><hr><span class="tile">${sigil('talos')}</span><span class="tile">${sigil('nancy')}</span><span class="tile">${sigil('steward')}</span><span style="margin-top:auto" class="on">${ic('settings')}</span><span>${face('ada')}</span></aside>
+  <nav class="side" aria-label="Settings"><h2>Settings</h2>${NAV.map(([g, l]) => `<h3>${g}</h3>` + l.map(([k, t, i]) => `<a ${k ? `tabindex="0" role="link" data-go="${k}"` : 'class="keep" title="Not part of this change"'} ${k === root ? 'aria-current="page"' : ''}>${ic(i)}${t}</a>`).join('')).join('')}</nav>
+  <div class="frame"><main class="panel"><div class="mtop"><button class="ib" aria-label="Menu">${ic('menu')}</button><select class="pick" aria-label="Settings page" data-nav>${NAV.slice(0, 2).map(([g, l]) => `<optgroup label="${g}">${l.map(([k, t]) => `<option value="${k}" ${k === root ? 'selected' : ''}>${t}</option>`).join('')}</optgroup>`).join('')}</select><button class="ib" aria-label="Notifications">${ic('bell')}</button></div>
+  <div class="head">${p.back ? `<button class="ib back" data-go="${p.back}" aria-label="Back">${ic('left')}</button>` : ''}<h1>${p.title}</h1><div class="${p.actions ? 'box' : 'bare'}">${p.actions ?? ''}${bell}</div></div><div class="body"><div class="col ${p.barred ? 'barred' : ''}">${p.body}</div></div></main>
+  ${st.page === 'providers' && st.models ? `<aside class="panel inset" aria-label="Models" ${keep ? 'style="animation:none"' : ''}><header><h2>${st.models}</h2><button class="ib" data-closemodels aria-label="Close">${ic('close')}</button></header><div><p class="foot" style="margin-bottom:12px">What is in this panel stays as it is today.</p>${rows([['sonnet-5.5', '1M'], ['opus-5.5', '1M'], ['haiku-5.5', '400K']].map(([m, c]) => row({ name: m, mono: 1, fact: c })))}</div></aside>` : ''}</div>`
+  $('#notes').hidden = st.notes === 'off'
+  $('#notes').innerHTML = `<h2>On this page</h2><ul>${NOTES[st.page].map((n) => `<li>${n}</li>`).join('')}</ul><h2>On every page</h2><ul><li>One width, one kind of row and one kind of section: the same parts as Memory, Skills and Config.</li><li>The sentence under each title moves to where it helps: beside a section, or under the list.</li><li>No cards, bordered tables or blue badges.</li><li>The menu loses two groups that held a single item.</li></ul>`
+  for (const g of document.querySelectorAll('[data-set]')) for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', st[g.dataset.set] === b.dataset.v)
+  $('.body').scrollTop = y
+  fresh = null
+}
+let tt
+const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true }, 2200) }
+const shut = () => { $('#menu').hidden = true }
+const unflip = () => { for (const k in st.sw) if (k.startsWith('perm-')) delete st.sw[k] }
+const go = (k) => { Object.assign(st, { page: k, q: '', dirty: false, models: null, reveal: false, open: new Set() }); unflip(); draw() }
+/* Redraws, then puts the focus back on the control that was pressed. */
+const redraw = (attr, v) => { draw(true); [...document.querySelectorAll(`[data-${attr}]`)].find((b) => b.dataset[attr] === v)?.focus({ preventScroll: true }) }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, a')
+  if (!t?.dataset.menu) shut()
+  if (!t) return
+  const d = t.dataset, set = t.parentNode.dataset.set
+  if (set) { st[set] = d.v; if (set !== 'theme') st.q = ''; return draw(true) }
+  if (d.menu) {
+    const m = $('#menu'), r = t.getBoundingClientRect()
+    m.innerHTML = d.menu.split('|').map((x) => x === '-' ? '<hr>' : `<button role="menuitem" class="${x[0] === '!' ? 'bad' : ''}" data-act="${x.replace('!', '')}">${x.replace('!', '')}</button>`).join('')
+    m.hidden = false
+    m.style.left = Math.max(8, r.right - m.offsetWidth) + 'px'
+    m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px'
+    return m.querySelector('button').focus()
+  }
+  if (d.go) return go(d.go)
+  if (d.x) { if (st.open.has(d.x)) st.open.delete(d.x); else { st.open.add(d.x); fresh = d.x } return redraw('x', d.x) }
+  if (d.seg) { const [k, v] = d.seg.split(':'); st.seg[k] = v; return redraw('seg', d.seg) }
+  if (d.sw) { st.sw[d.sw] = !(st.sw[d.sw] ?? d.on === 'true'); if (d.sw.startsWith('perm-')) st.dirty = true; return redraw('sw', d.sw) }
+  if (d.pick) { st.scheme = d.pick; return redraw('pick', d.pick) }
+  if (d.model) { const was = st.models; st.models = was === d.model ? null : d.model; return draw(!!was) }
+  if ('closemodels' in d) { st.models = null; return draw(true) }
+  if ('newkey' in d) { st.reveal = true; if (none()) st.data = 'usual'; return draw() }
+  if ('unreveal' in d) { st.reveal = false; return draw(true) }
+  if ('clean' in d) { st.dirty = false; unflip(); return draw(true) }
+  if (d.act) toast(d.act)
+})
+document.addEventListener('input', (e) => {
+  const d = e.target.dataset
+  if ('q' in d) { st.q = e.target.value; const at = e.target.selectionStart; draw(true); const q = $('[data-q]'); q.focus(); q.setSelectionRange(at, at) }
+  else if ('watch' in d && !st.dirty) { st.dirty = true; $('.col').classList.add('barred'); $('.col').insertAdjacentHTML('beforeend', dock('Your profile has changed.', ...SAVE)) }
+})
+document.addEventListener('change', (e) => { if ('nav' in e.target.dataset) go(e.target.value) })
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { if (!$('#menu').hidden) shut(); else if (st.models) { st.models = null; draw(true) } }
+  else if (e.key === 'Enter' && e.target.matches('.side a')) e.target.click()
+})
+draw()
+</script>
+</body>
+</html>

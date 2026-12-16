@@ -1,12 +1,13 @@
-import { Button, Dialog, IconButton, Notice, Select, TextField } from '@vizier/design'
+import { Avatar, Button, Dialog, EntryList, EntryRow, Notice, Select, Skeleton, SortSelect, TextField } from '@vizier/design'
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router'
 import { paged } from '../api/client'
 import { createUser, deleteUser, updateUser, type Role, type UserSummary } from '../api/endpoints/auth'
-import { absoluteTime } from '../lib/format'
+import { longDate } from '../lib/format'
 import { usePagedList } from '../lib/usePagedList'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
-import { PagedTable } from '../screens/shared/PagedTable'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { DeleteAction, FindBar, NothingMatched, PageEmpty, Pager, needsSearch } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
 
@@ -26,6 +27,7 @@ function useRoles(): Role[] {
 
 export default function SettingsUsers() {
     const me = useSession((s) => s.user)
+    const canRoles = useSession((s) => s.can)('roles:manage')
     const list = usePagedList<UserSummary>('/auth/users', { sort: 'created' })
     const roles = useRoles()
     const [adding, setAdding] = useState(false)
@@ -40,7 +42,7 @@ export default function SettingsUsers() {
 
     const filters = useMemo(
         () => [
-            { value: 'all', label: 'All' },
+            { value: 'all', label: 'Every role' },
             ...Object.keys(list.data?.counts ?? {})
                 .filter((k) => k.startsWith('role:'))
                 .map((k) => ({ value: k, label: k.slice(5) })),
@@ -57,37 +59,94 @@ export default function SettingsUsers() {
         }
     }
 
+    const total = list.data?.total ?? 0
+    const searching = list.state.q !== '' || list.search !== '' || list.state.filter !== 'all'
+
+    const row = (user: UserSummary) => {
+        const self = user.user_id === me?.user_id
+        // Whoever set up this Vizier keeps that role, and can't be deleted.
+        const owner = roles.some((r) => r.is_system && r.role_id === user.role_id)
+        return (
+            <EntryRow
+                key={user.user_id}
+                lead={<Avatar name={user.username} size="xs" square aria-hidden />}
+                name={
+                    <>
+                        {user.username}
+                        {self && <span className="font-normal text-faint"> (you)</span>}
+                    </>
+                }
+                fact={user.role_name ?? roleOptions(user).find((o) => o.value === user.role_id)?.label}
+            >
+                {owner ? (
+                    <p className="type-small text-faint">
+                        Joined {longDate(user.created_at)}. The {user.role_name} role belongs to whoever set up this Vizier, so it can’t be changed.
+                    </p>
+                ) : (
+                    <>
+                        <Select
+                            className="max-w-280"
+                            label="Role"
+                            helper="Applies on their next request."
+                            options={roleOptions(user)}
+                            value={user.role_id}
+                            onChange={(role) => void changeRole(user, role)}
+                        />
+                        <p className="type-small text-faint">Joined {longDate(user.created_at)}</p>
+                        {!self && (
+                            <DeleteAction inRow onClick={() => setDeleting(user)}>
+                                Delete {user.username}
+                            </DeleteAction>
+                        )}
+                    </>
+                )}
+            </EntryRow>
+        )
+    }
+
     return (
-        <SettingsFrame
-            width="wide"
+        <PageFrame
             title="Users"
-            description="Everyone who can sign in to this Vizier. Their role decides what they can do."
+            width="column"
             actions={
                 <Button variant="primary" icon="plus" onClick={() => setAdding(true)}>
                     Add user
                 </Button>
             }
         >
-            <PagedTable<UserSummary>
-                label="Users"
-                searchLabel="Search users"
-                list={list}
-                rowKey={(u) => u.user_id}
-                sorts={SORTS}
-                filters={filters}
-                columns={[{ label: 'Username' }, { label: 'Role', width: 200 }, { label: 'Created', width: 140 }, { label: '', width: 56, align: 'end' }]}
-                endAligned={[3]}
-                row={(u) => [
-                    <span key="u" className="type-body-strong text-fg">
-                        {u.username}
-                        {u.user_id === me?.user_id && <span className="type-small text-faint"> (you)</span>}
-                    </span>,
-                    <Select key="r" look="badge" aria-label={`${roleOptions(u).find((o) => o.value === u.role_id)?.label ?? 'Role'}, role of ${u.username}`} options={roleOptions(u)} value={u.role_id} onChange={(v) => void changeRole(u, v)} />,
-                    <span key="c" className="type-small text-muted" title={absoluteTime(u.created_at)}>{absoluteTime(u.created_at, true)}</span>,
-                    u.user_id === me?.user_id ? null : <IconButton key="d" icon="trash" aria-label={`Delete ${u.username}`} onClick={() => setDeleting(u)} />,
-                ]}
-                empty={{ icon: 'users', title: 'No one else yet', message: 'Add someone to give them their own sign-in.' }}
-            />
+            {list.error && !list.data ? (
+                <PageEmpty kind="error" title="Couldn’t load the users" message={list.error.message} />
+            ) : !list.data ? (
+                <Skeleton lines={4} />
+            ) : (
+                <>
+                    {(searching || needsSearch(total)) && (
+                        <FindBar label="Search users" value={list.search} onValueChange={list.setSearch}>
+                            <SortSelect label="Role" value={list.state.filter} options={filters} onChange={list.setFilter} />
+                            <SortSelect label="Sort" value={list.state.sort || 'created'} options={SORTS} onChange={list.setSort} />
+                        </FindBar>
+                    )}
+                    {total === 0 ? (
+                        <NothingMatched message="Try another word or role." />
+                    ) : (
+                        <EntryList aria-label="Users" className="mt-0 mb-0">
+                            {list.data.items.map(row)}
+                        </EntryList>
+                    )}
+                    <Pager page={list.state.page} total={total} onPage={list.setPage} />
+                    <p className="pt-16 type-small text-faint">
+                        Everyone who can sign in to this Vizier. Their{' '}
+                        {canRoles ? (
+                            <Link className="text-fg underline underline-offset-2" to="/settings/roles">
+                                role
+                            </Link>
+                        ) : (
+                            'role'
+                        )}{' '}
+                        decides what they can do.
+                    </p>
+                </>
+            )}
 
             <Dialog open={adding} title="Add user" confirmLabel="" onConfirm={() => {}} onCancel={() => setAdding(false)}>
                 {adding && (
@@ -121,7 +180,7 @@ export default function SettingsUsers() {
                 }}
                 onCancel={() => setDeleting(null)}
             />
-        </SettingsFrame>
+        </PageFrame>
     )
 }
 

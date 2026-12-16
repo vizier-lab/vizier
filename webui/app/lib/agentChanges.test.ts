@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentChange } from '../api/endpoints/agentChanges'
-import { changeText, filterOptions } from './agentChanges'
+import { changeText, changesByDay, filterOptions } from './agentChanges'
 
 const change = (over: Partial<AgentChange> = {}): AgentChange => ({
     id: '1',
@@ -15,6 +15,20 @@ const change = (over: Partial<AgentChange> = {}): AgentChange => ({
     fields: [],
     target: null,
     ...over,
+})
+
+describe('changesByDay', () => {
+    it('names today and yesterday, then the date, keeping the order', () => {
+        const now = new Date(2026, 11, 16, 12)
+        const on = (id: string, day: number, year = 2026) => change({ id, at: new Date(year, 11, day, 9).toISOString() })
+        const days = changesByDay([on('a', 16), on('b', 16), on('c', 15), on('d', 13), on('e', 13, 2025)], now)
+        expect(days.map((d) => [d.title, d.items.map((c) => c.id).join('')])).toEqual([
+            ['Today', 'ab'],
+            ['Yesterday', 'c'],
+            ['13 December', 'd'],
+            ['13 December 2025', 'e'],
+        ])
+    })
 })
 
 describe('changeText', () => {

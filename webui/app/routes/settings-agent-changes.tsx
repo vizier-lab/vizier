@@ -1,11 +1,13 @@
-import { EmptyState, ListItem, LoadMore, Sigil, Skeleton, SortSelect } from '@vizier/design'
+import { EntryList, EntryRow, LoadMore, Sigil, Skeleton, SortSelect } from '@vizier/design'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { listAgentChanges, type AgentChange } from '../api/endpoints/agentChanges'
-import { changeText, filterOptions } from '../lib/agentChanges'
+import { canEditAgent } from '../lib/access'
+import { changeText, changesByDay, filterOptions } from '../lib/agentChanges'
 import { assetSrc } from '../lib/fileUrls'
-import { absoluteTime, relativeTime } from '../lib/format'
-import { SettingsFrame } from '../screens/shared/SettingsFrame'
+import { absoluteTime, clockTime } from '../lib/format'
+import { PageEmpty, Section, Sections, useGo } from '../screens/shared/Entries'
+import { PageFrame } from '../screens/shared/PageFrame'
 import { useAgents } from '../stores/agents'
 import { useSession } from '../stores/session'
 import { toast } from '../stores/toasts'
@@ -15,6 +17,7 @@ export default function SettingsAgentChanges() {
     const [params, setParams] = useSearchParams()
     const selected = params.get('agent')
     const agents = useAgents((s) => s.agents)
+    const go = useGo()
     const me = useSession((s) => s.user?.username)
     const [changes, setChanges] = useState<AgentChange[]>()
     // Every change seen here, so a deleted agent stays in the filter once it is the one chosen.
@@ -53,59 +56,62 @@ export default function SettingsAgentChanges() {
         void load()
     }, [load])
 
+    const row = (c: AgentChange) => {
+        const agent = agents.find((a) => a.agent_id === c.agent_id)
+        return (
+            <EntryRow
+                key={c.id}
+                lead={<Sigil size="sm" agentId={c.agent_id} image={assetSrc(agent?.avatar_url)} className={c.agent_exists ? undefined : 'opacity-45'} />}
+                name={c.agent_name}
+                detail={changeText(c, me)}
+                fact={
+                    <time dateTime={c.at} title={absoluteTime(c.at)}>
+                        {clockTime(c.at)}
+                    </time>
+                }
+                off={!c.agent_exists}
+                {...(agent && canEditAgent(agent) && go(`/${encodeURIComponent(c.agent_id)}/config`))}
+            />
+        )
+    }
+
     return (
-        <SettingsFrame
-            width="wide"
+        <PageFrame
             title="Agent changes"
-            description="Made by an agent with Metavizier, for you or on your agents."
+            width="column"
             actions={
-                <SortSelect
-                    label="Agent"
-                    value={selected ?? ''}
-                    options={filterOptions(agents, seen, selected)}
-                    onChange={(agent) => setParams(agent ? { agent } : {}, { replace: true })}
-                />
+                (selected || !!changes?.length) && (
+                    <SortSelect
+                        label="Agent"
+                        value={selected ?? ''}
+                        options={filterOptions(agents, seen, selected)}
+                        onChange={(agent) => setParams(agent ? { agent } : {}, { replace: true })}
+                    />
+                )
             }
         >
             {error ? (
-                <EmptyState kind="error" title="Couldn’t load the changes" message={error} />
+                <PageEmpty kind="error" title="Couldn’t load the changes" message={error} />
             ) : !changes ? (
                 <Skeleton variant="lines" lines={5} />
             ) : changes.length === 0 ? (
-                <EmptyState
+                <PageEmpty
                     icon="history"
                     title="Nothing yet"
                     message={`When an agent with Metavizier changes ${selected ? 'this agent' : 'one of your agents'}, it is listed here.`}
                 />
             ) : (
-                <div>
-                    <ul aria-label="Agent changes" className="divide-y divide-border border-y border-border">
-                        {changes.map((c) => (
-                            <li key={c.id}>
-                                <ListItem
-                                    shape="bare"
-                                    align="start"
-                                    className="py-12!"
-                                    leading={<Sigil agentId={c.agent_id} image={assetSrc(agents.find((a) => a.agent_id === c.agent_id)?.avatar_url)} />}
-                                    title={
-                                        <>
-                                            {c.agent_name}
-                                            {!c.agent_exists && <span className="ml-8 type-small text-faint">deleted</span>}
-                                        </>
-                                    }
-                                    subtitle={<span className="type-small text-muted">{changeText(c, me)}</span>}
-                                    meta={
-                                        <time dateTime={c.at} title={absoluteTime(c.at)}>
-                                            {relativeTime(c.at)}
-                                        </time>
-                                    }
-                                />
-                            </li>
+                <>
+                    <Sections>
+                        {changesByDay(changes).map((day) => (
+                            <Section key={day.title} title={day.title} sticky>
+                                <EntryList aria-label={day.title}>{day.items.map(row)}</EntryList>
+                            </Section>
                         ))}
-                    </ul>
+                    </Sections>
                     {next && <LoadMore label="Load older" loading={loading} onLoad={() => void load(next)} />}
-                </div>
+                </>
             )}
-        </SettingsFrame>
+        </PageFrame>
     )
 }

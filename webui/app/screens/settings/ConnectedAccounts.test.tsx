@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Connections } from '../../api/endpoints/connections'
-import { listedPlatforms } from './ConnectedAccountsCard'
+import { listedPlatforms } from './ConnectedAccounts'
 
 const none: Connections = { events: [], links: [], unverified: [] }
 

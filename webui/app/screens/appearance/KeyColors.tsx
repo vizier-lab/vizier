@@ -1,26 +1,23 @@
-import { Button, Card, ColorField, FilterTabs, Notice, TextField } from '@vizier/design'
+import { Button, ColorField, FilterTabs, Notice } from '@vizier/design'
 import { colorProblems } from '../../lib/themes/contrast'
-import { KEY_COLORS, KEY_LABEL, MAX_NAME_LENGTH, type Appearance, type Hex, type KeyColor, type Scheme, type Variant } from '../../lib/themes/roles'
+import { KEY_COLORS, KEY_LABEL, type Appearance, type Hex, type KeyColor, type Scheme, type Variant } from '../../lib/themes/roles'
 
 type Props = {
     draft: Scheme
-    nameError: string | null
     appearance: Appearance
-    onName: (name: string) => void
     onAppearance: (appearance: Appearance) => void
     onAddVariant: () => void
     onRemoveVariant: () => void
     onKey: (key: KeyColor, hex: Hex) => void
 }
 
-/** The name, which variant is being edited, and the colours most people will ever touch. */
-export function KeyColorsCard({ draft, nameError, appearance, onName, onAppearance, onAddVariant, onRemoveVariant, onKey }: Props) {
+/** Which variant is being edited, and the colours most people will ever touch. */
+export function KeyColors({ draft, appearance, onAppearance, onAddVariant, onRemoveVariant, onKey }: Props) {
     const variant: Variant | undefined = draft[appearance]
     const both = !!draft.light && !!draft.dark
     const problems = variant ? colorProblems(variant.roles) : []
     return (
-        <Card title="Theme">
-            <TextField label="Name" value={draft.name} maxLength={MAX_NAME_LENGTH} invalid={!!nameError} helper={nameError ?? undefined} onChange={(e) => onName(e.target.value)} />
+        <>
             <div className="flex flex-wrap items-center gap-8">
                 <FilterTabs
                     aria-label="Variant to edit"
@@ -32,11 +29,11 @@ export function KeyColorsCard({ draft, nameError, appearance, onName, onAppearan
                     onChange={onAppearance}
                 />
                 {variant ? (
-                    <Button variant="secondary" size="sm" disabled={!both} onClick={onRemoveVariant}>
+                    <Button disabled={!both} onClick={onRemoveVariant}>
                         Remove this variant
                     </Button>
                 ) : (
-                    <Button variant="secondary" size="sm" onClick={onAddVariant}>
+                    <Button onClick={onAddVariant}>
                         Add this variant
                     </Button>
                 )}
@@ -61,6 +58,6 @@ export function KeyColorsCard({ draft, nameError, appearance, onName, onAppearan
             ) : (
                 <p className="type-ui-para text-muted">This theme has no {appearance} variant, so it always shows the other one.</p>
             )}
-        </Card>
+        </>
     )
 }

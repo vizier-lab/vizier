@@ -14,7 +14,7 @@ export function SettingsSidebar({ active, admin }: { active: string; admin: bool
             {canShare && (
                 <nav aria-label="Sharing settings" className="pr-12 pb-8">
                     <NavSection label="Sharing">
-                        <NavItem icon="link" label="My shares" href="/settings/shares" active={active === 'shares'} />
+                        <NavItem icon="link" label="Shared conversations" href="/settings/shares" active={active === 'shares'} />
                     </NavSection>
                 </nav>
             )}

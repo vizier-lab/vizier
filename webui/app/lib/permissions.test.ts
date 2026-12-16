@@ -21,8 +21,7 @@ describe('groupsFor', () => {
 
 describe('permissionCount', () => {
     it('words a count', () => {
-        expect(permissionCount(4, 16)).toBe('4 permissions')
-        expect(permissionCount(1, 16)).toBe('1 permission')
-        expect(permissionCount(16, 16)).toBe('all permissions')
+        expect(permissionCount(4)).toBe('4 permissions')
+        expect(permissionCount(1)).toBe('1 permission')
     })
 })
