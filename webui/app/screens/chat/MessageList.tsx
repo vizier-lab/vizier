@@ -126,6 +126,12 @@ function lobotomyAt(entries: ChatMessage[], checkpoint: ChatMessage) {
     return false
 }
 
+/**
+ * A turn's column. Its work is part of what the agent says, so a line of work sits closer to the
+ * words on either side of it than two paragraphs do; cards, questions and the person keep their room.
+ */
+const TURN = 'flex flex-col gap-20 [&>[data-said]+[data-work]]:-mt-12 [&>[data-work]+[data-said]]:-mt-12'
+
 /** Whether a turn has more than one part, so each trail shows its own time and the reply the whole. */
 function inParts(turn: Turn) {
     return turn.blocks.length > 1
@@ -329,7 +335,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                             )
                         }
                     >
-                        <div className="flex flex-col gap-16 pl-14">
+                        <div className="flex flex-col gap-16">
                             {/* A spoken reply's transcript is open in its player, read along as it is heard. */}
                             {text != null && text !== '' && !spoken && !waitingForAudio && (
                                 <Markdown>{rewriteEntityLinks(agent.id, text)}</Markdown>
@@ -356,7 +362,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 return (
                     // Said on the way: no footer of its own, but it can be copied, from a button that
                     // shows on hover or focus in a gutter the text leaves free.
-                    <div key={block.id} className="group relative pr-32">
+                    <div key={block.id} data-said className="group relative pr-32">
                         <Markdown>{rewriteEntityLinks(agent.id, block.text)}</Markdown>
                         {/* Placed by its wrapper: the button sets its own position, relative, for its badge. */}
                         <span className="absolute top-0 right-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
@@ -378,15 +384,15 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 return (
                     <div key={block.id} className="flex flex-col gap-20">
                         {personMessage(block.entry)}
-                        {/* Out of the indent, where the turn's own name line sits. */}
-                        {resumes && <div className="-ml-14">{head(block.entry.timestamp)}</div>}
+                        {resumes && head(block.entry.timestamp)}
                     </div>
                 )
             }
             const open = live && i === turn.blocks.length - 1
+            const below = under?.get(i)
             return (
                 // Kept when it stops being the open one, so a trail opened while it ran stays open.
-                <div key={block.events[0]?.id ?? i} className="flex flex-col gap-8">
+                <div key={block.events[0]?.id ?? i} data-work={below ? undefined : true} className="flex flex-col gap-8">
                 <Trail
                     trail={block.events}
                     live={open}
@@ -398,7 +404,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                     agentId={agent.id}
                     waiting={i === lastTrail && isWaiting(turn.clientCalls.filter((c) => c.category === 'browser'))}
                 />
-                {under?.get(i)}
+                {below}
                 </div>
             )
         })
@@ -409,19 +415,16 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     // One turn: its parts (work, and what the agent said on the way), then what it said at the end.
     // `settle`: the turn was on screen while it ran, so only its reply is new and arrives.
     const block = (turn: Turn, key: string | undefined, settle = false) => {
-        // Everything above the reply; drawn inset only when there is any.
+        // Everything above the reply.
         const body = [...parts(turn, false), clientCalls?.(turn, false), pages?.(turn), questions?.(turn)].filter(Boolean)
         return (
         <div key={key} className="flex flex-col gap-10">
             {head(turn.outcome?.timestamp)}
-            <div className="flex flex-col gap-20">
-                {body.length > 0 && (
-                    // Inset as far as a person's bubble pads its text; the reply's text is too, its
-                    // footer is not. A question card is part of what the agent said, so the reply's
-                    // reactions and model line close the turn below it.
-                    <div className="flex flex-col gap-20 pl-14">{body}</div>
-                )}
-                {turn.outcome && (settle ? <Focus>{reply(turn)}</Focus> : reply(turn))}
+            {/* A question card is part of what the agent said, so the reply's reactions and model line
+                close the turn below it. */}
+            <div className={TURN}>
+                {body}
+                {turn.outcome && <div data-said>{settle ? <Focus>{reply(turn)}</Focus> : reply(turn)}</div>}
             </div>
         </div>
         )
@@ -548,15 +551,17 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
             <div key={`turn-${turnId(open)}`}>
                 <div className="flex flex-col gap-10">
                     {head()}
-                    <div className="flex flex-col gap-20">
-                        <div className="flex flex-col gap-20 pl-14">
-                            {parts(open, running)}
-                            {/* Between rounds there is no open trail yet, but the agent is still working. */}
-                            {running && open.blocks[open.blocks.length - 1]?.kind !== 'trail' && <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />}
-                            {clientCalls?.(open, true)}
-                            {pages?.(open)}
-                            {questions?.(open)}
-                        </div>
+                    <div className={TURN}>
+                        {parts(open, running)}
+                        {/* Between rounds there is no open trail yet, but the agent is still working. */}
+                        {running && open.blocks[open.blocks.length - 1]?.kind !== 'trail' && (
+                            <div data-work>
+                                <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />
+                            </div>
+                        )}
+                        {clientCalls?.(open, true)}
+                        {pages?.(open)}
+                        {questions?.(open)}
                     </div>
                 </div>
             </div>
@@ -565,9 +570,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         items.push(
             <div key="live-empty" className="flex flex-col gap-10">
                 {head()}
-                <div className="pl-14">
-                    <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />
-                </div>
+                <Trail trail={[]} live agentName={agent.name} agentId={agent.id} />
             </div>
         )
     }

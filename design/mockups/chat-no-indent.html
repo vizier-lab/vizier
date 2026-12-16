@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-look="new" data-gap="8">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat without the indent</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --accent: var(--ink); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --panel:#fff; --sidebar:#f7f7f8; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --live:#059669; --failed:#b4321c; --failed-bg:#fdf1ee; --failed-line:#f5c9c0; --kw:#5b5b66; --str:#046c4e; --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --panel:#0b0b0c; --sidebar:#101012; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --live:#10b981; --failed:#f0a394; --failed-bg:#2a1714; --failed-line:#4a2a26; --kw:#a8a8b2; --str:#10b981; --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+/* A warm scheme with an accent, near the one in the screenshots. */
+[data-theme=warm] { color-scheme: dark; --ground:#282828; --panel:#282828; --sidebar:#1d2021; --shell:#1d2021; --surface:#32302f; --raised:#3c3836; --pressed:#504945; --border:#3c3836; --border-strong:#504945; --border-hover:#7c6f64; --faint:#a89984; --muted:#bdae93; --soft:#d5c4a1; --text:#ebdbb2; --ink:#fe8019; --live:#b8bb26; --failed:#fb4934; --failed-bg:#3c2523; --failed-line:#6b332c; --kw:#d3869b; --str:#b8bb26; --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.5 var(--sans); background: var(--shell); color: var(--text); }
+button, input, textarea { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; }
+p, h1, h2, pre { margin: 0; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.review { flex: none; display: flex; gap: 8px 20px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); }
+.review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+
+.app { flex: 1; min-height: 0; display: flex; }
+.page { flex: 1; min-width: 0; margin: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--panel); overflow-y: auto; padding: 24px; }
+:root { --gap: 20px; --in: 14px; } [data-theme=light] { --name: #b0307f; --tile: #f6d3e8; } [data-theme=dark], [data-theme=warm] { --name: #e58cc4; --tile: #4a2340; }
+[data-look=new] { --in: 0px; } [data-look=new][data-gap="4"] { --gap: 4px; } [data-look=new][data-gap="8"] { --gap: 8px; } [data-look=new][data-gap="12"] { --gap: 12px; }
+[data-look=old] .spacing { opacity: .45; }
+.col { max-width: 768px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.me { align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; } .me .b { padding: 10px 14px; border-radius: 10px; background: var(--surface); font-size: 15px; }
+.who { display: flex; align-items: center; gap: 8px; font-weight: 600; } .who small, .stats { font: 11.5px var(--mono); color: var(--faint); }
+.sig { width: 22px; height: 22px; border-radius: 6px; background: var(--tile); border: 1px solid var(--name); display: grid; place-items: center; } .sig i { width: 12px; height: 12px; border-radius: 50%; background: var(--name); }
+.turn { display: flex; flex-direction: column; gap: 10px; } .who b { color: var(--name); font-weight: 600; }
+.body { display: flex; flex-direction: column; gap: var(--gap); padding-left: var(--in); }
+.body p { font-size: 15px; line-height: 1.6; } code { padding: 1px 5px; border-radius: 4px; background: var(--raised); font: 13px var(--mono); }
+/* Text after text keeps a paragraph's space; only the work between is pulled in. */
+.trail { font-size: 13px; color: var(--muted); } .trail > button { display: flex; align-items: center; gap: 6px; border-radius: 4px; text-align: left; } .trail b { color: var(--name); font-weight: 600; } .trail em { font: normal 11.5px var(--mono); color: var(--faint); } .trail svg.i { width: 13px; height: 13px; color: var(--faint); }
+.trail > button:hover { color: var(--soft); }
+.steps { margin-top: 6px; } .steps div { display: flex; align-items: center; gap: 10px; min-height: 28px; } .steps span { flex: 1; }
+p + p { margin-top: calc(14px - var(--gap)); } [data-look=old] p + p { margin-top: 0; }
+.chev { display: flex; }
+.foot { display: flex; align-items: center; gap: 12px; min-height: 34px; margin-top: -6px; } .foot svg.i { color: var(--muted); margin-left: 0; }
+.spin { color: var(--name); font-family: var(--mono); }
+</style>
+</head>
+<body>
+<nav class="review" aria-label="Review controls">
+  <div data-set="look">Look <button data-v="old">Shipped</button><button data-v="new">Proposed</button></div>
+  <div data-set="gap" class="spacing">Space around work <button data-v="4">4px</button><button data-v="8">8px</button><button data-v="12">12px</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="warm">Warm</button></div>
+</nav>
+<main class="page"><div class="col" id="col"></div></main>
+<script>
+const root = document.documentElement, ico = (d) => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`
+const R = ico('<path d="m9 18 6-6-6-6"/>'), D = ico('<path d="m6 9 6 6 6-6"/>'), BOOK = ico('<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>'), WEB = ico('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20"/>'), SMILE = ico('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/>')
+const me = (t, at) => `<div class="me"><div class="who"><small>${at}</small>You</div><div class="b">${t}</div></div>`
+const trail = (tools, time, steps, open) => `<div class="trail"><button aria-expanded="${!!open}"><b>gal</b> worked ${tools} <em>${time}</em><span class="chev">${open ? D : R}</span></button><div class="steps" ${open ? '' : 'hidden'}>${steps.map(([i, s, n]) => `<div>${i}<span>${s}</span><em>${n}</em></div>`).join('')}</div></div>`
+const turn = (at, parts, stats) => `<div class="turn"><div class="who"><span class="sig"><i></i></span><b>gal</b><small>${at}</small></div><div class="body">${parts.join('')}</div>${stats ? `<div class="foot">${SMILE}<span class="stats">${stats}</span></div>` : ''}</div>`
+const p = (t) => `<p>${t}</p>`
+document.querySelector('#col').innerHTML = me('remember my public profile', '20:28') + turn('20:28', [
+  p('Got it — saving that public profile to memory so I don’t have to look it up again.'), trail('', '0.0s', [[BOOK, 'Check what memory already holds', '0.0s']]),
+  p('Writing that profile to your memory now.'), trail(BOOK, '0.1s', [[BOOK, 'Save the profile', '0.1s']]),
+  p('Saved to memory as <code>blinfoldking</code> — public GitHub profile, blog link, and bio included.')], 'commandcode/meta/muse-ember-1.1 · 35.1k in · 565 out · &lt;$0.01 · 4.7s')
+ + me('anything new on the blog?', '20:31') + turn('20:31', [
+  trail(WEB + BOOK, '3.2s', [[WEB, 'Read the blog’s front page', '1.9s'], [WEB, 'Open the latest post', '1.1s'], [BOOK, 'Compare with what was saved', '0.2s']], true),
+  p('One new post since last week. It covers moving the site to a static build, and why the old theme went.'), p('I can keep an eye on it and tell you when the next one is up.')], 'commandcode/meta/muse-ember-1.1 · 41.8k in · 702 out · &lt;$0.01 · 6.0s')
+ + me('yes please', '20:32') + turn('20:32', [p('Setting up a weekly check.'), `<div class="trail"><button disabled><span class="spin">⠹</span><b>gal</b> is creating the task ${BOOK}</button></div>`])
+document.querySelectorAll('.trail button[aria-expanded]').forEach((b) => b.onclick = () => { const s = b.nextElementSibling; s.hidden = !s.hidden; b.setAttribute('aria-expanded', !s.hidden); b.querySelector('.chev').innerHTML = s.hidden ? R : D })
+function set(k, v) { root.dataset[k] = v; document.querySelectorAll(`[data-set=${k}] button`).forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === v)) }
+document.querySelectorAll('[data-set] button').forEach((b) => b.onclick = () => set(b.parentNode.dataset.set, b.dataset.v))
+for (const k of ['look', 'gap', 'theme']) set(k, new URLSearchParams(location.search).get(k) ?? root.dataset[k])
+</script>
+</body>
+</html>
