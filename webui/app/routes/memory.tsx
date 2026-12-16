@@ -7,7 +7,7 @@ import { count, relativeTime } from '../lib/format'
 import { bySize } from '../lib/memoryGraph'
 import { bundleHref, docHref } from '../lib/memoryTree'
 import { PAGE_SIZE } from '../lib/paging'
-import { BundleMap } from '../screens/memory/BundleMap'
+import { BundleMap, DocumentMap } from '../screens/memory/MemoryMap'
 import { MemoryDocument } from '../screens/memory/MemoryDocument'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { FindBar, Group, NothingMatched, PageEmpty, PagedGroup, Pager, Section, Sections, hit, useGo, useListView } from '../screens/shared/Entries'
@@ -24,7 +24,7 @@ const failed = (what: string) => (e: unknown) => toast.error(what, e instanceof 
 
 /**
  * Memory: who the agent is, then its bundles, as a list or a map. `/memory/:bundle` lists one
- * bundle's documents and `/memory/:bundle/:path` is one document.
+ * bundle's documents, as either too, and `/memory/:bundle/:path` is one document.
  */
 export default function Memory() {
     const { agentId = '', '*': splat = '' } = useParams()
@@ -117,7 +117,7 @@ function Library({ agentId, bundle }: { agentId: string; bundle?: string }) {
     const rest = bySize((bundles ?? []).filter((b) => !b.protected))
     const nothing = bundles !== null && bundles.length === 0
     const every = !bundle && view.all === 'bundles'
-    const map = !bundle && !every && params.get('view') === 'map'
+    const map = !every && params.get('view') === 'map'
     const row = (b: Bundle) => (
         <EntryRow key={b.name} name={b.name} fact={count(b.concept_count)} action={menu(b)}>
             <NewestDocs agentId={agentId} bundle={b} className="mt-0" />
@@ -144,7 +144,7 @@ function Library({ agentId, bundle }: { agentId: string; bundle?: string }) {
                 />
             )
         }
-        if (map) return <BundleMap agentId={agentId} bundles={bundles} />
+        if (map) return bundle ? <DocumentMap agentId={agentId} bundle={bundle} /> : <BundleMap agentId={agentId} bundles={bundles} />
         if (every) {
             return (
                 <>
@@ -182,12 +182,12 @@ function Library({ agentId, bundle }: { agentId: string; bundle?: string }) {
     return (
         <PageFrame
             title={bundle ?? (every ? 'Bundles' : 'Memory')}
-            back={bundle || every ? { href: `/${agentId}/memory`, label: 'Memory' } : undefined}
+            back={bundle || every ? { href: `/${agentId}/memory${map ? '?view=map' : ''}`, label: 'Memory' } : undefined}
             width="column"
             fill={map && !error && !!bundles}
             actions={
                 <>
-                    {!bundle && !every && bundles && !nothing && (
+                    {!every && bundles && !nothing && (
                         <FilterTabs
                             aria-label="Show as"
                             value={map ? 'map' : 'list'}

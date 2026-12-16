@@ -13,4 +13,24 @@ export function bundleMap(bundles: Bundle[], graph: GraphDto, named: number) {
     }
 }
 
+/** How many documents a bundle's map draws. */
+export const DOCS_ON_MAP = 80
+
+/** One bundle's documents as dots, larger the more they are linked, and the links between them. What they link to in other bundles is left out. */
+export function documentMap(graph: GraphDto, named: number) {
+    const outside = new Set(graph.nodes.filter((n) => n.boundary).map((n) => n.slug))
+    const links = graph.edges.filter((e) => !e.broken && e.source !== e.target && !outside.has(e.target))
+    const linked = new Map<string, number>()
+    for (const e of links) for (const slug of [e.source, e.target]) linked.set(slug, (linked.get(slug) ?? 0) + 1)
+    const weight = (slug: string) => 1 + (linked.get(slug) ?? 0)
+    const docs = graph.nodes.filter((n) => !n.boundary)
+    const shown = [...docs].sort((a, b) => weight(b.slug) - weight(a.slug) || a.title.localeCompare(b.title)).slice(0, DOCS_ON_MAP)
+    const slugs = new Set(shown.map((n) => n.slug))
+    return {
+        nodes: shown.map((n, i) => ({ id: n.slug, label: n.title || n.slug, weight: weight(n.slug), quiet: i >= named })),
+        edges: links.filter((e) => slugs.has(e.source) && slugs.has(e.target)).map((e) => ({ from: e.source, to: e.target })),
+        total: docs.length,
+    }
+}
+
 export const bySize = (bundles: Bundle[]) => [...bundles].sort((a, b) => b.concept_count - a.concept_count || a.name.localeCompare(b.name))

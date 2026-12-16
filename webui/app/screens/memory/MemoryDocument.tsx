@@ -18,7 +18,7 @@ import {
 import { absoluteTime, relativeTime } from '../../lib/format'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { linkWikiLinks, relationLink } from '../../lib/memoryLinks'
-import { bundleHref, chatFrom, docFromChat, docHref } from '../../lib/memoryTree'
+import { bundleHref, bundleMapHref, chatFrom, docFrom, docHref, mapFrom } from '../../lib/memoryTree'
 import { authorLabel, diffLines, type RevisionDiff } from '../../lib/revisions'
 import { useMobile } from '../../lib/useMobile'
 import { useLinkTargets } from '../../stores/linkTargets'
@@ -161,8 +161,9 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
         }
     }
 
-    const from = chatFrom(agentId, params.get('from'))
-    const back = { href: from ?? bundleHref(agentId, bundle), label: from ? 'the conversation' : bundle }
+    const chat = chatFrom(agentId, params.get('from'))
+    const from = chat ?? mapFrom(agentId, bundle, params.get('from'))
+    const back = { href: from ?? bundleHref(agentId, bundle), label: chat ? 'the conversation' : bundle }
     const at = history.find((r) => r.seq === shown)
     const text = rev !== null ? (old?.seq === rev ? old.content : null) : (doc?.content ?? null)
 
@@ -197,7 +198,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     if (missing) {
         return (
             <PageFrame title={path} back={back} width="column">
-                <PageEmpty kind="error" title="This document isn’t there" message={`It may have been moved or deleted. ${from ? 'The conversation' : 'Its bundle'} is one step back.`} />
+                <PageEmpty kind="error" title="This document isn’t there" message={`It may have been moved or deleted. ${chat ? 'The conversation' : 'Its bundle'} is one step back.`} />
             </PageFrame>
         )
     }
@@ -346,8 +347,8 @@ function EditDoc({ agentId, bundle, path }: DocProps) {
     const mobile = useMobile()
     const key = `memory:${agentId}:${bundle}/${path}`
     const [params] = useSearchParams()
-    const from = chatFrom(agentId, params.get('from'))
-    const back = from ? docFromChat(agentId, bundle, path, from) : docHref(agentId, bundle, path)
+    const from = chatFrom(agentId, params.get('from')) ?? mapFrom(agentId, bundle, params.get('from'))
+    const back = from ? docFrom(agentId, bundle, path, from) : docHref(agentId, bundle, path)
     const [doc, setDoc] = useState<MemoryDoc | null>(null)
     const [text, setText] = useState('')
     const [saving, setSaving] = useState(false)
