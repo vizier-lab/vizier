@@ -83,7 +83,7 @@ Over a day, two chats taught the agent two things about running tests, and it sa
 2. **Given** a memory that changed after the journal entry about it, **When** a dream works on it, **Then** it works from the memory as it is now, not from what the entry says.
 3. **Given** memories that overlap or contradict each other, **When** a dream finds them, **Then** it may merge, correct or delete any of them, including ones no entry mentions.
 4. **Given** several entries that noticed the same workflow, **When** a dream reviews them, **Then** it can turn the workflow into a skill or a function, or improve an existing one.
-5. **Given** a dream that fails or is interrupted, **When** the next dream runs, **Then** the entries are still unreviewed and are reviewed then.
+5. **Given** a dream that fails or is interrupted, **When** the next dream runs, **Then** the entries it did not finish are still unreviewed and are reviewed then.
 6. **Given** no unreviewed entries, **When** the schedule comes due, **Then** no dream runs and nothing is spent.
 7. **Given** a dream that is about to run, **When** it starts, **Then** it makes no checkpoint in any chat.
 
@@ -130,7 +130,8 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 
 - **Only a short turn since the last reflection**: it is reflected on like any other, because a short message can be an important correction. If it holds nothing to learn, nothing is saved and no entry is written.
 - **A chat that never goes quiet**: it is reflected on at its checkpoints.
-- **Work still running** (a background script, a worker, a question waiting for its answer): the chat is not quiet until it is done.
+- **Work still running** (a background script, a worker): the chat is not quiet until it is done.
+- **A question nobody answered**: it does not keep the chat from being quiet, since it may never be answered. Reflection leaves it open.
 - **Vizier stops before or during a reflection**: the reflection runs after the restart. What was already saved is not saved twice.
 - **A reflection fails**, for example because the provider is down: it is tried again a limited number of times, then together with whatever is new the next time the chat is due. The stretch is never skipped.
 - **The memory is saved but the journal entry is not**: the retry sees the memory as it is now and adds nothing twice.
@@ -143,7 +144,7 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 - **A chat deleted before it was reflected on**: nothing is learned from it. What was learned earlier stays, and so does its entry, without a link to the chat.
 - **A person edits a memory while a dream works on it**: a small edit to text that changed is refused, and the agent reads the memory again.
 - **An entry written while a dream runs**: it waits for the next dream.
-- **More entries than one dream can take**: the oldest are reviewed first, and only those reviewed are marked.
+- **More entries than the model can take at once**: the dream reviews them in parts, oldest first.
 - **Several Vizier nodes**: one chat is reflected on once, not once per node.
 - **A side chat** (`/btw`): it leaves no trace, so it is neither reflected on nor counted as activity.
 
@@ -158,7 +159,7 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 
 **Reflection**
 
-- **FR-003**: When a chat with something new goes quiet, the agent MUST reflect on it. A chat is quiet when, for a fixed period of a few minutes, it has had no new message and no turn, background work or unanswered question is open in it.
+- **FR-003**: When a chat with something new goes quiet, the agent MUST reflect on it. A chat is quiet when, for a fixed period of a few minutes, it has had no new message and no turn or background work is open in it.
 - **FR-004**: When a checkpoint is made in a chat, whether automatic or asked for, the agent MUST reflect on what is new in it.
 - **FR-005**: Reflection MUST NOT make a checkpoint, add to the chat, or change its context.
 - **FR-006**: Reflection MUST NOT delay a reply, a checkpoint or any other turn.
@@ -170,7 +171,7 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 - **FR-011**: Reflection MUST be instructed to keep only what the conversation or a tool result shows, and to leave out guesses about people, one-off requests, unsolved attempts, passing faults and secret values.
 - **FR-012**: Reflection MAY correct a skill or function that the chat used, and schedule a follow-up that was agreed in the chat and is not scheduled yet. It is instructed to leave new skills and functions to the dream, unless a person asked for one.
 - **FR-013**: Reflection MUST NOT send messages to anyone, ask a person a question, or run commands.
-- **FR-014**: Reflection covers the conversations that dreams read today: those with people. Scheduled tasks, triggers, consultations, workers, dreams and side chats are not reflected on. A chat the agent has not taken part in since the last reflection is left until it has.
+- **FR-014**: Reflection covers conversations with people: in the WebUI, in apps and on chat platforms. Scheduled tasks, triggers, consultations, workers, dreams and side chats are not reflected on. A chat the agent has not taken part in since the last reflection is left until it has.
 
 **Learning journal**
 
@@ -185,7 +186,7 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 - **FR-020**: A dream MUST be a single stage that starts from the agent's unreviewed journal entries. It MUST NOT extract from each chat or make checkpoints.
 - **FR-021**: A dream MUST be instructed to read memories as they are now before changing them, and to look for others on the same topic.
 - **FR-022**: A dream MUST be able to change, merge or delete any of the agent's memories, and to create or improve skills and functions, with the abilities dreams have today.
-- **FR-023**: Entries MUST be marked as reviewed only when the dream that reviewed them succeeds.
+- **FR-023**: Entries MUST be marked as reviewed only once a dream has worked through them successfully. If a dream takes them in parts and fails, the parts it did not finish stay unreviewed.
 - **FR-024**: With no unreviewed entries, a scheduled dream MUST NOT run or call a model.
 - **FR-025**: A person MUST still be able to start a dream by hand, and MUST be told when there is nothing to review.
 
