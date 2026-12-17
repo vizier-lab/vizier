@@ -43,10 +43,12 @@ A person works with an agent for half an hour, and along the way explains how th
 1. **Given** a chat with something new in it, **When** it goes quiet, **Then** the agent reflects on it once, saves what it learned, and writes one journal entry that links to each memory it changed.
 2. **Given** a chat that went quiet, **When** the agent reflects on it, **Then** no checkpoint is made, and the person's next message is answered with the same context as if no reflection had run.
 3. **Given** a chat that reaches a checkpoint, automatic or asked for, **When** the checkpoint is made, **Then** the agent reflects on what is new, and neither the checkpoint nor the reply waits for it.
-4. **Given** a chat that was already reflected on, **When** it continues and goes quiet again, **Then** only what was said since is reflected on, with enough of what came before to understand it.
+4. **Given** a chat that was already reflected on, **When** it continues and goes quiet again, **Then** the agent learns only from what was said since, and reads the earlier conversation only to understand it.
 5. **Given** a chat with nothing worth keeping, **When** the agent reflects on it, **Then** nothing is saved, no journal entry is written, and the same stretch is not read again.
 6. **Given** a reflection is running, **When** the person sends a message, **Then** it is answered without waiting.
-7. **Given** a reflection notices something it does not act on, such as a workflow it has now run again, **When** it writes the entry, **Then** the entry lists that apart from what was saved.
+7. **Given** a lesson saved by an earlier reflection, **When** a later turn in the same chat corrects it, **Then** the next reflection corrects that memory instead of adding another.
+8. **Given** a memory from an earlier reflection that a person has since changed or deleted, **When** the chat continues and is reflected on again, **Then** the old version is not brought back from the earlier part of the chat.
+9. **Given** a reflection notices something it does not act on, such as a workflow it has now run again, **When** it writes the entry, **Then** the entry lists that apart from what was saved.
 
 ---
 
@@ -106,23 +108,27 @@ An agent has a long memory about a person and learns they moved to another city.
 
 ### User Story 5 - I can see what my agent learned and decide how it learns (Priority: P3)
 
-A person opens their agent and reads its learning journal: what it learned, from which chat, and which memories changed. In the agent's settings they turn dreaming off and leave reflection on.
+A person opens their agent's Learning page, which replaces the Dreams page, and sees its reflections and dreams in one timeline: what it learned, from which chat, and which memories changed. One lesson is wrong, so they follow its link and correct the memory. In the agent's settings they turn dreaming off and leave reflection on.
 
 **Why this priority**: Changes nobody approves need to be visible. Learning works without this story, but people would have to look through version histories to follow it.
 
-**Independent Test**: After a few reflections and a dream, open the journal as someone who may see the agent's dreams and follow its links. Turn each setting off and check that only that part stops.
+**Independent Test**: After a few reflections and a dream, open the Learning page as someone who may see the agent's dreams and follow its links, then reach the same entry from the version history of a memory it changed. Turn each setting off and check that only that part stops.
 
 **Acceptance Scenarios**:
 
-1. **Given** journal entries, **When** a person who may see the agent's dreams opens the journal, **Then** they see the newest first, each with its time, its chat, what was learned, links to what changed, and whether a dream has reviewed it.
-2. **Given** an entry about a chat the reader may not open, **When** they read it, **Then** it does not lead them into that chat.
+1. **Given** journal entries, **When** a person who may see the agent's dreams opens the Learning page, **Then** they see reflections and dreams together, newest first, and each entry has its time, its chat, what was learned, links to what changed, and whether a dream has reviewed it.
+2. **Given** an entry about a chat the reader may not open, **When** they read it, **Then** it shows neither the chat's title nor a link to it.
 3. **Given** reflection is off, **When** a chat goes quiet or reaches a checkpoint, **Then** nothing is reflected on, and entries written earlier can still be reviewed by a dream.
 4. **Given** dreaming is off, **When** chats go quiet, **Then** reflection works as usual.
 5. **Given** dreaming is on and reflection is off, **When** a person looks at the settings, **Then** they are told that dreams will have nothing new to review.
 6. **Given** nothing to review, **When** a person starts a dream by hand, **Then** they are told so and no dream runs.
+7. **Given** a memory that a reflection changed, **When** a person looks at that change in the memory's version history, **Then** it leads to the journal entry.
+8. **Given** a journal entry, **When** a person reads it, **Then** they cannot edit it, and can open each memory it changed to correct that instead.
+9. **Given** a reflection has finished, **When** a person returns to the chat, on any channel, **Then** nothing about it was added or sent there.
 
 ### Edge Cases
 
+- **Only a short turn since the last reflection**: it is reflected on like any other, because a short message can be an important correction. If it holds nothing to learn, nothing is saved and no entry is written.
 - **A chat that never goes quiet**: it is reflected on at its checkpoints.
 - **Work still running** (a background script, a worker, a question waiting for its answer): the chat is not quiet until it is done.
 - **Vizier stops before or during a reflection**: the reflection runs after the restart. What was already saved is not saved twice.
@@ -156,7 +162,8 @@ A person opens their agent and reads its learning journal: what it learned, from
 - **FR-004**: When a checkpoint is made in a chat, whether automatic or asked for, the agent MUST reflect on what is new in it.
 - **FR-005**: Reflection MUST NOT make a checkpoint, add to the chat, or change its context.
 - **FR-006**: Reflection MUST NOT delay a reply, a checkpoint or any other turn.
-- **FR-007**: Each chat MUST keep its own record of how far it has been reflected on. A reflection covers everything since that point, and the record moves only when the reflection succeeds.
+- **FR-007**: Each chat MUST keep its own record of how far it has been reflected on. A reflection learns only from what came after that point, and the record moves only when the reflection succeeds.
+- **FR-007a**: A reflection MUST also be given the earlier conversation as the agent has it in that chat (everything since the last checkpoint, and that checkpoint's summary), with the point up to which it was already reflected on clearly marked. It MUST be instructed to use the earlier part only to understand what is new. At a checkpoint, this is the conversation as it was before the checkpoint.
 - **FR-008**: A reflection that fails or is interrupted MUST be tried again, a limited number of times in a row, and MUST be picked up after a restart.
 - **FR-009**: A stretch of a chat MUST NOT be reflected on by two reflections at once, on one node or several.
 - **FR-010**: Reflection MUST save what it learned to memory immediately, updating an existing memory on the topic before creating another.
@@ -193,7 +200,9 @@ A person opens their agent and reads its learning journal: what it learned, from
 
 - **FR-030**: Reflection and dreaming MUST be separate settings of an agent. Neither requires the other.
 - **FR-031**: Reflection MUST be on for new agents. For an agent that exists at the upgrade, it MUST be on if dreaming was on, and off otherwise, so that an upgrade never adds cost nobody chose.
-- **FR-032**: People who may see an agent's dreams MUST be able to read its journal. Opening a linked chat or memory MUST follow the access rules of that chat or memory.
+- **FR-032**: People who may see an agent's dreams MUST be able to read its journal, and nobody can edit it. Opening a linked chat or memory MUST follow the access rules of that chat or memory, and a chat's title MUST be hidden from people who may not open the chat.
+- **FR-032a**: The journal MUST be shown with dreams in one timeline, on a Learning page that replaces the agent's Dreams page. The page MUST be available when reflection, dreaming or both are off. Existing links to the Dreams page MUST still work.
+- **FR-032b**: A change made by a reflection MUST link from the memory's version history to its journal entry.
 - **FR-033**: The cost of reflection MUST be recorded and shown apart from chats and dreams.
 
 **Upgrade**
@@ -229,13 +238,14 @@ A person opens their agent and reads its learning journal: what it learned, from
 - **Deleting a chat means forgetting it**: a chat deleted before it was reflected on is not reflected on afterwards. This answers the open question in [#143](https://github.com/vizier-lab/vizier/issues/143), and leaves only the minutes before the chat goes quiet in which something can be lost.
 - **Instructions, not guarantees**: what a model judges worth saving cannot be tested exactly. FR-001, FR-002, FR-011, FR-012 and FR-021 are met by what the agent is told, and checked with representative conversations.
 - **Access to the journal** is the same as to today's dream journal. No new permission is added.
-- **Design first**: the journal and the new setting are shown as a mockup and approved before any of their UI is built.
+- **Design first**: the Learning page and the new setting are shown as a mockup and approved before any of their UI is built.
 - **Existing features reused**: memory version history, the dream schedule, notifications and usage accounting.
 
 ### Out of Scope
 
 - Approving changes before they are saved.
-- A "Learned…" line in the chat itself, or a notification for each entry.
+- Showing reflections in the chat itself, on any channel, or a notification for each entry.
+- Search and filters in the journal.
 - Making checkpoints in large chats that go quiet, to save cost.
 - Reflecting on scheduled tasks, triggers and consultations.
 - Settings for the quiet period or a separate model for reflection.

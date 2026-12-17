@@ -34,4 +34,4 @@
 - FR-001, FR-002, FR-011, FR-012 and FR-021 say what the agent is told. They are checked with representative conversations, not proven; the spec says so under Assumptions.
 - The exact quiet period and the number of retries are left to planning, within the bounds the spec gives.
 - Prompt caching is mentioned only under Assumptions, as the reason for the length of the quiet period and the choice of model.
-- Chosen without asking, worth confirming in `/speckit-clarify`: which agents get reflection at the upgrade (FR-031), what deleting a chat means (Assumptions, #143), and no "Learned…" line in the chat (Out of Scope).
+- Chosen without asking, worth confirming in `/speckit-clarify`: which agents get reflection at the upgrade (FR-031) and what deleting a chat means (Assumptions, #143).
