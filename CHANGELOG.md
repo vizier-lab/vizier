@@ -2,12 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.18.3] - 2026-12-17
+
+### 🚀 Features
+
+- *(webui)* Draw mermaid diagrams with Pele, with zoom, source and full screen
+- *(webui)* Open side panels beside the page and float form footers
+- *(webui)* Drop the chat indent and draw activity closer to the text
+- *(webui)* Open a bundle on the memory map as a map of its documents
+- *(webui)* Build the settings pages from the agent pages' rows and sections
+
+### 🐛 Bug Fixes
+
+- *(webui)* Outline the Cancel button in the remaining form dialogs
+- *(voice)* Share one Whisper model between agents and live calls
+
+### 📚 Documentation
+
+- Describe the WebUI's design system in DESIGN.md
 ## [0.18.2] - 2026-12-16
 
 ### 🚀 Features
 
 - Switch integrations off and share MCP servers install-wide (#258)
 - *(webui)* Calmer agent pages (#257)
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.18.2
 ## [0.18.1] - 2026-12-15
 
 ### 🐛 Bug Fixes

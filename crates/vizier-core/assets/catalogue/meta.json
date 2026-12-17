@@ -1,7 +1,7 @@
 {
-  "etag": "\"7bc4bde7ac87b8461db25fe85ac9d0ac\"",
-  "fetched_at": "2026-12-16T07:01:31Z",
-  "models": 10178,
+  "etag": "\"66ff6b1aea346b8be530b99a77447a02\"",
+  "fetched_at": "2026-12-17T12:57:48Z",
+  "models": 10180,
   "no_logo": [
     "aion-labs",
     "aisingapore",
@@ -31,7 +31,7 @@
     "inference-net",
     "intfloat",
     "lightonai",
-    "mancer",
+    "magicpath",
     "meituan",
     "microsoft",
     "mindlab",
