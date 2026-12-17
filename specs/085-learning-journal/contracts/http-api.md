@@ -30,6 +30,8 @@ Reflections and dreams, newest first. `limit` is 1 to 50, default 20.
       "started_at": "2026-12-18T03:00:00+07:00",
       "state": "complete",
       "reviewed_entries": 4,
+      "duration_ms": 120000,
+      "report": "Two memories about running tests said almost the same thing…",
       "changes": [],
       "cost_usd": 0.02
     }
@@ -40,7 +42,7 @@ Reflections and dreams, newest first. `limit` is 1 to 50, default 20.
 
 - `chat` is `null` when the reader may not open it or it was deleted. The two cases look the same.
 - `reviewed` is `null` until a dream reviewed the entry.
-- A `dream` item has the fields of today's `DreamCycle`, plus `reviewed_entries`.
+- A `dream` item has the fields of today's `DreamCycle`, plus `reviewed_entries`, `duration_ms` and `report`, the dream's closing text. `changes` also holds the functions it wrote.
 - `next` goes in `before` for the next page, and is `null` at the end.
 
 ### `GET /learning/{entry_id}`

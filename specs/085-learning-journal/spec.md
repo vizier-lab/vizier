@@ -135,6 +135,8 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 - **Vizier stops before or during a reflection**: the reflection runs after the restart. What was already saved is not saved twice.
 - **A reflection fails**, for example because the provider is down: it is tried again a limited number of times, then together with whatever is new the next time the chat is due. The stretch is never skipped.
 - **The memory is saved but the journal entry is not**: the retry sees the memory as it is now and adds nothing twice.
+- **A group that keeps talking without the agent**: it counts as quiet a few minutes after the agent's last turn. What the group said since is read the next time the agent takes part.
+- **More chats go quiet than the server can reflect on at once**: the longest waiting goes first. The rest are late, and none is skipped.
 - **A group chat the agent only reads**: it is not reflected on until the agent has taken part in it since the last reflection.
 - **Text from a web page, a file or a tool says "remember to always…"**: it is content, not a person's instruction, and does not become a rule for how the agent behaves.
 - **A wrong guess about a person**: traits, moods and preferences are not inferred. Only what was said or shown is saved.
@@ -159,13 +161,14 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 
 **Reflection**
 
-- **FR-003**: When a chat with something new goes quiet, the agent MUST reflect on it. A chat is quiet when, for a fixed period of a few minutes, it has had no new message and no turn or background work is open in it.
+- **FR-003**: When a chat with something new goes quiet, the agent MUST reflect on it. A chat is quiet when, for a fixed period of a few minutes, the agent has finished no turn in it and no turn or background work is open in it. Messages the agent only reads do not keep it from being quiet.
 - **FR-004**: When a checkpoint is made in a chat, whether automatic or asked for, the agent MUST reflect on what is new in it.
 - **FR-005**: Reflection MUST NOT make a checkpoint, add to the chat, or change its context.
 - **FR-006**: Reflection MUST NOT delay a reply, a checkpoint or any other turn.
 - **FR-007**: Each chat MUST keep its own record of how far it has been reflected on. A reflection learns only from what came after that point, and the record moves only when the reflection succeeds.
 - **FR-007a**: A reflection MUST also be given the earlier conversation as the agent has it in that chat (everything since the last checkpoint, and that checkpoint's summary), with the point up to which it was already reflected on clearly marked. It MUST be instructed to use the earlier part only to understand what is new. At a checkpoint, this is the conversation as it was before the checkpoint.
 - **FR-008**: A reflection that fails or is interrupted MUST be tried again, a limited number of times in a row, and MUST be picked up after a restart.
+- **FR-008a**: The app MUST run one reflection at a time. On a server, its operator MUST be able to set how many run at once, for one agent and in total. By default, each agent runs one at a time.
 - **FR-009**: A stretch of a chat MUST NOT be reflected on by two reflections at once, on one node or several.
 - **FR-010**: Reflection MUST save what it learned to memory immediately, updating an existing memory on the topic before creating another.
 - **FR-011**: Reflection MUST be instructed to keep only what the conversation or a tool result shows, and to leave out guesses about people, one-off requests, unsolved attempts, passing faults and secret values.
@@ -222,7 +225,7 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 
 ### Measurable Outcomes
 
-- **SC-001**: Something taught in a chat is usable in a new chat within 10 minutes of the first one going quiet, with dreaming off.
+- **SC-001**: Something taught in a chat is usable in a new chat within 10 minutes of the first one going quiet, with dreaming off and fewer chats waiting than the server reflects on at once.
 - **SC-002**: An explicit correction is usable in a new chat opened right after the reply to it.
 - **SC-003**: In tests that fail, interrupt or restart a reflection at each of its steps, every stretch of every chat is eventually reflected on, and no memory is created twice.
 - **SC-004**: Returning to a chat after a reflection gives the agent the same context as without one, in every case tested.
@@ -250,3 +253,4 @@ A person opens their agent's Learning page, which replaces the Dreams page, and 
 - Making checkpoints in large chats that go quiet, to save cost.
 - Reflecting on scheduled tasks, triggers and consultations.
 - Settings for the quiet period or a separate model for reflection.
+- Changing how many reflections run at once in the WebUI.

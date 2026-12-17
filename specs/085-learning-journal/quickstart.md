@@ -36,6 +36,15 @@
 | (T) | a message while a reflection runs | answered at once |
 | (T) | a running script, then a worker, in the chat | no reflection until they end |
 | (T) | an unanswered question in the chat | reflected on; the question stays open |
+| (T) | a group where others keep writing after the agent's last turn | reflected on three minutes after that turn |
+| (T) | 6 chats due at once, with the default limits | one at a time, longest waiting first, each once |
+| (T) | the same with `max_per_agent: 3`, then two agents with `max_per_node: 4` | never more than 3 for one agent, or 4 in all |
+| (T) | a limit of 0 in the config file, then in its variable | Vizier does not start and names the setting or the variable |
+| (T) | 5 in the file and 2 in the variable; then an empty variable | 2; then 5 |
+| (T) | the config the app builds | both limits are 1 |
+| (T) | the provider answers with a rate limit four times, then works | reflected on; no failure counted |
+| (T) | stop right after a turn is finished; start again | the chat is still due |
+| (T) | an agent with nothing due | no query for due chats after startup |
 | (T) | the model fails three times | tried three times, then not until the next turn, which covers both stretches |
 | (T) | stop after the memory is saved and before the entry; start again | one memory and one entry that links to it |
 | (T) | two owners of one agent | the former owner's writes are refused |
@@ -79,4 +88,4 @@ Start from a database of the last release with three agents: one that dreamed, o
 | open the Learning page of the first | its old dreams are there, and nothing is unreviewed |
 | turn dreams off for the first agent | reflection stays on |
 
-Run this once on SQLite and once on PostgreSQL. On a two-node cluster (`examples/fleet`), stop the node that runs a reflection and check that the other one finishes it once.
+Run this once on SQLite and once on PostgreSQL. On a two-node cluster (`examples/fleet`), stop the node that runs a reflection and check that the other one finishes it once. Give the two workers a different `VIZIER_REFLECTION_MAX_PER_NODE` and check that each keeps to its own.

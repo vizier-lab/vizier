@@ -17,10 +17,10 @@ One row per chat. Written by the agent's owner only.
 | `attempts` | integer | Failures in a row |
 | `owner_node`, `owner_token` | text, integer, null | As in every owned row |
 
-Index: `(agent_id, due_at)`.
+Index: `(agent_id, due_at)` where `due_at` is not null, so chats that wait for nothing cost nothing to skip.
 
 ```text
-            turn ends / checkpoint                    tick, due and quiet
+            turn ends / checkpoint                    due and quiet
   (none) ───────────────────────────> due ─────────────────────────────> running
                                        ^                                    │
                                        ├──── failed (attempts < 3) ─────────┤
@@ -32,9 +32,10 @@ Index: `(agent_id, due_at)`.
 
 **Rules**
 - Claiming, finishing, failing and releasing call `check_fence` on the agent's scope in their own transaction, with one test each in `fence_tests.rs`.
+- `due_at` after a turn is written in the same transaction as `finish_turn`.
 - `reflected_seq` moves only in the transaction that finishes a reflection.
 - When an agent process starts, rows of that agent still marked `running` go back to due without counting a failure. A drain or a stop releases its row the same way.
-- A new turn resets `attempts`.
+- A new turn resets `attempts`. A rate limit does not raise it.
 - Deleting a chat deletes its row in `delete_session`. Deleting an agent deletes all of its rows.
 
 ## `learning_entry`

@@ -4,32 +4,70 @@ Findings come from reading the code on `master` at `fc95e144`. Each decision nam
 
 ## R1. Reflection runs in the agent's own process
 
-**Decision**: `agent_process` (`agents/process.rs`) owns reflection. A 30 second tick in its existing loop picks one due chat and runs it as a background task beside the turns, as a side chat runs today. At most one reflection runs per agent.
+**Decision**: `agent_process` (`agents/process.rs`) owns reflection. Its existing loop wakes when the agent's next chat is due and runs the reflection as a background task beside the turns, as a side chat runs today.
 
-**Rationale**:
-- The agent process already has the model, the tools and the knowledge of which chats are busy.
-- Exactly one node owns an agent, so one chat is never reflected on by two nodes (FR-009), with no new message on the bus.
-- One at a time means two chats that teach the same thing are handled one after the other, so the second finds the first one's memory instead of creating a duplicate.
+**Rationale**: the agent process already has the model, the tools and the knowledge of which chats are busy. Exactly one node owns an agent, so one chat is never reflected on by two nodes (FR-009), with no new message on the bus.
+
+**Limits**: how many reflections run at once, and never two on one chat.
+
+| | Per agent | In total |
+|---|---|---|
+| App | 1 | 1 |
+| Server, default | 1 | 10 on each node |
+| Server, set in the config file | `reflection.max_per_agent` | `reflection.max_per_node` |
+| Server, set in the environment, wins over the file | `VIZIER_REFLECTION_MAX_PER_AGENT` | `VIZIER_REFLECTION_MAX_PER_NODE` |
+
+```yaml
+reflection:
+  max_per_agent: 5      # default 1
+  max_per_node: 10      # default 10
+```
+
+A `ReflectionConfig` in `VizierConfig`, like `subagents` and `triggers`. Both must be at least 1, and a wrong value stops the start with a message. The app builds its own config and sets both to 1 (`app/src-tauri/src/engine.rs`), so one machine, perhaps with a local model, does one at a time. The total is a semaphore in `VizierDependencies`.
+
+The binary reads the two variables in `cli/run.rs`, as it does `VIZIER_BASE_URL`, and passes them through `RunOverrides`; core never reads them. An empty one counts as not given, and one that is not a whole number of at least 1 stops the start with a message that names it.
+
+**In a cluster** every node takes the same `vizier.yaml`, so the variables are how one worker differs from another.
+- `max_per_node` depends on the machine, and each worker counts only its own reflections. There is no total for the cluster: workers that share a provider key divide its rate limit between them.
+- `max_per_agent` should be the same on every worker, because agents move between them. A difference breaks nothing, since one worker runs an agent at a time.
+- Nodes that run no agents ignore both.
+
+With one at a time an agent handles about 120 chats an hour, and with 5 about 600, if a reflection takes 30 seconds (assumed, not measured). Beyond that, learning falls behind but nothing is lost: the chat that waited longest goes first, and a chat that continues while it waits still needs one reflection. When a chat has waited longer than 10 minutes, the log says how many wait and names the setting.
+
+With more than one at once, two reflections may save the same lesson twice. The instruction to search first makes that rare, and dreams merge what is left. That is why the default is 1.
 
 **Alternatives considered**:
+- *A fixed number*: either too slow for a busy public agent, or a risk of duplicates for everyone else.
+- *A setting on the agent or in Settings*: it depends on the server and its provider's limits, which its operator knows. It can be added later.
 - *The scheduler dispatches reflections, as it does dreams*: needs a new request kind, a second owner for the same row and a way to tell the scheduler what is busy.
-- *An in-memory timer per chat*: lost at every restart, so a stored due time is needed anyway.
 
-## R2. A stored due time decides when
+## R2. A stored due time, and one wake-up per agent
 
 **Decision**: one `learning_progress` row per chat holds how far it was reflected on and when it is next due.
 
 | Event | Effect on `due_at` |
 |---|---|
-| A turn ends in a chat | now + 3 minutes |
+| A turn the agent took part in ends | now + 3 minutes |
 | A checkpoint is saved (automatic, `/checkpoint`, `/lobotomy`) | now |
 | A reflection starts | cleared |
 | A reflection succeeds | kept if a turn set it meanwhile; now if part of the chat is still left; otherwise empty |
 | A reflection fails | now + 1 minute, then + 5 minutes; empty after the third failure in a row, until the chat is active again |
+| The provider refuses because of a rate limit | now + 5 minutes; not counted as a failure |
 
-Before starting a due chat, the loop checks that no turn runs or waits in it and that no detached script or worker of it is open. If one is, the chat stays due and is looked at again on the next tick. A chat with a checkpoint after its last reflected row skips that check, since the stretch to read is already closed.
+**Saving it**: the due time is written in the transaction that finishes the turn, so a crash cannot come between the two. The caller decides whether the turn counts and passes the time to `finish_turn`. Messages the agent only read do not count, so a group that keeps talking without it does not hold off the reflection on its last turn. They are read the next time it takes part.
 
-**Rationale**: three minutes plus one tick stays under the five minutes after which common providers drop a cached prompt. Writing the row only when a turn ends costs one small write per turn. Finding due chats by grouping the whole history table every 30 seconds would not scale.
+**Waking up**: the loop keeps one `next_due` in memory and sleeps until then. It is read once at startup, moved earlier when a nearer due time is saved, and read again after each check. An idle agent makes no queries. This is safe because only the owner writes these rows.
+
+**The check**: take the due chats, longest waiting first.
+1. Skip a chat with a running or queued turn (`session_is_busy`), or with an open detached script or worker. Look again in 30 seconds. A chat with a checkpoint after its last reflected row is not skipped, since the stretch to read is already closed.
+2. If the agent or the node is at its limit, look again when one of the agent's own reflections ends, or in 10 seconds.
+3. Claim the row under the agent's fence, then start.
+
+**Rationale**: three minutes stays under the five minutes after which common providers drop a cached prompt. The write is one more statement in a transaction that a turn makes anyway.
+
+**Alternatives considered**:
+- *Polling every 30 seconds*: about 33 queries a second for 1,000 agents, nearly all of them finding nothing.
+- *Only in memory*: every restart or move to another node loses the chats that wait. Finding them again means comparing the history of each chat with what was reflected on.
 
 **A change to the spec**: an unanswered question no longer keeps a chat from being quiet. A person may never answer one, and then nothing in that chat would ever be learned. Reading the chat does not disturb the question.
 
@@ -114,11 +152,17 @@ A `learning_since` time per agent says where reflection starts (FR-035). It is s
 
 ## R11. The Learning page
 
-**Decision**: one list endpoint returns reflections and dreams merged, newest first, with a time cursor. The page replaces `/:agentId/dream`, which redirects and keeps its `cycle` parameter. The dream's `nights` strip stays if the mockup keeps it.
+**Decision**: one list endpoint returns reflections and dreams merged, newest first, with a time cursor. The page replaces `/:agentId/dream`, which redirects and keeps its `cycle` parameter.
 
 **Access**: as for dreams today, which the server allows to people who may edit the agent. For each entry the server checks with the existing topic access rules whether the reader may open the chat. If not, or if the chat is gone, the entry is sent with neither title nor link.
 
-**Design first**: the mockup is the first UI task and waits for approval.
+**Design**: [the mockup](../../design/mockups/learning-page.html), approved on 2026-12-17.
+- Sections are days. A row leads with the first lesson, the chat below it, and opens in place. A dream is a row in the same list, marked with a moon.
+- A lesson may take two lines. This is an exception to the one-line rows of `DESIGN.md`, which gets it in the same change.
+- The night strip is gone. Its endpoint stays, since others may use the API.
+- Config has two rows, "Learn from each chat" and "Tidy its memory in dreams". The same two are in agent creation.
+- A version made by a reflection reads "After a chat" in a memory's history, and opens its entry.
+- The mockup marks one change of a dream as "Merged". The server only knows updated, removed and new, so the page says those.
 
 ## R12. Testing without a real model
 
