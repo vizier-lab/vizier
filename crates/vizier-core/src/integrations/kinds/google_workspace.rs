@@ -34,7 +34,7 @@ pub const DRIVE_SCOPES: [&str; 3] = [
 ];
 pub const PUBSUB_SCOPES: [&str; 1] = [SCOPE_PUBSUB];
 /// Basic identity, so `/userinfo` answers and the card can name the account. Not a service scope.
-pub const OPENID_SCOPES: [&str; 2] = ["openid", "email"];
+pub const OPENID_SCOPES: [&str; 2] = ["openid", "https://www.googleapis.com/auth/userinfo.email"];
 
 fn bool_setting(settings: &Value, key: &str, default: bool) -> bool {
     settings.get(key).and_then(Value::as_bool).unwrap_or(default)
@@ -343,7 +343,7 @@ mod tests {
                 "gmail": true,
                 "calendar": false,
                 "drive": false,
-                "granted_scopes": ["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
+                "granted_scopes": ["openid", "https://www.googleapis.com/auth/userinfo.email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
             }),
             enabled: true,
             attention: None,
@@ -379,7 +379,7 @@ mod tests {
         assert!(tools.keys().all(|name| name.starts_with("google_workspace_gmail_")));
         assert_eq!(
             GoogleWorkspaceKind.scopes(&before.settings),
-            vec!["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE]
+            vec!["openid", "https://www.googleapis.com/auth/userinfo.email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE]
         );
 
         let new_settings = json!({
@@ -389,7 +389,7 @@ mod tests {
             "gmail": true,
             "calendar": true,
             "drive": false,
-            "granted_scopes": ["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
+            "granted_scopes": ["openid", "https://www.googleapis.com/auth/userinfo.email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE],
         });
         crate::integrations::service::update(
             &deps,
@@ -431,7 +431,7 @@ mod tests {
         let reconnected = deps.storage.get_integration(&id).await.unwrap().unwrap();
         assert!(reconnected.attention.is_none());
         let old: std::collections::HashSet<_> =
-            ["openid", "email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE].into_iter().collect();
+            ["openid", "https://www.googleapis.com/auth/userinfo.email", SCOPE_GMAIL_READONLY, SCOPE_GMAIL_COMPOSE].into_iter().collect();
         let added: Vec<_> = GoogleWorkspaceKind
             .scopes(&reconnected.settings)
             .into_iter()
