@@ -357,6 +357,7 @@ mod tests {
             body: body.as_bytes().to_vec(),
             path_secret: None,
             received_at: crate::time::now(),
+            base_url: None,
         }
     }
 

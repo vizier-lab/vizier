@@ -222,6 +222,7 @@ fn push(token: &str, body: &str) -> PushRequest {
         body: body.as_bytes().to_vec(),
         path_secret: None,
         received_at: vizier_core::time::now(),
+        base_url: None,
     }
 }
 
@@ -414,7 +415,7 @@ async fn a_monitor_saves_a_baseline_then_fires_once_and_a_failure_fires_nothing(
 
     let first = monitor::check_once(deps, &trigger).await;
     assert_eq!(first.error, None, "{first:?}");
-    assert_eq!(deps.storage.monitor_record(&trigger.id).await.unwrap().state, Some(serde_json::json!(1)));
+    assert_eq!(deps.storage.source_state(&trigger.id).await.unwrap().state, Some(serde_json::json!(1)));
     assert!(deps.storage.list_trigger_events(&trigger.id, None, 10).await.unwrap().is_empty(), "a baseline fires nothing");
 
     let second = monitor::check_once(deps, &trigger).await;
@@ -426,13 +427,13 @@ async fn a_monitor_saves_a_baseline_then_fires_once_and_a_failure_fires_nothing(
     .await;
     let runs = deps.storage.list_trigger_runs(&trigger.id, None, 10).await.unwrap();
     assert_eq!(runs.len(), 1);
-    assert_eq!(deps.storage.monitor_record(&trigger.id).await.unwrap().state, Some(serde_json::json!(2)));
+    assert_eq!(deps.storage.source_state(&trigger.id).await.unwrap().state, Some(serde_json::json!(2)));
 
     let mut broken = trigger.clone();
     broken.settings["script"] = serde_json::json!("1 / 0");
     let failed = monitor::check_once(deps, &broken).await;
     assert!(failed.error.is_some());
-    let record = deps.storage.monitor_record(&trigger.id).await.unwrap();
+    let record = deps.storage.source_state(&trigger.id).await.unwrap();
     assert_eq!(record.failures, 1);
     assert!(record.last_error.is_some());
     assert_eq!(record.state, Some(serde_json::json!(2)), "a failed check keeps the state");
@@ -568,9 +569,9 @@ async fn a_check_on_an_unavailable_agent_is_not_counted() {
     deps.storage.create_trigger(&trigger).await.unwrap();
     let outcome = monitor::check_once(deps, &trigger).await;
     assert!(outcome.unavailable, "{outcome:?}");
-    let record = deps.storage.monitor_record(&trigger.id).await.unwrap();
+    let record = deps.storage.source_state(&trigger.id).await.unwrap();
     assert_eq!((record.failures, record.failed_at), (0, None));
-    assert!(record.last_error.is_some() && record.next_check_at.is_some());
+    assert!(record.last_error.is_some() && record.next_run_at.is_some());
     runtime.shutdown().await.unwrap();
 }
 
@@ -969,7 +970,7 @@ async fn send_waiting_event(deps: &vizier_core::dependencies::VizierDependencies
             status: EventStatus::Waiting,
             reason: None,
             when_full: WhenFull::DropOldest,
-            monitor_state: None,
+            source_state: None,
         })
         .await
         .unwrap();
@@ -997,6 +998,6 @@ async fn a_monitor_check_calls_the_agents_tools_but_never_a_model() {
         let refused = monitor::check_once(deps, &trigger).await;
         assert!(refused.error.is_some(), "{script}: {refused:?}");
     }
-    assert_eq!(deps.storage.monitor_record(&trigger.id).await.unwrap().state, Some(serde_json::json!(1)));
+    assert_eq!(deps.storage.source_state(&trigger.id).await.unwrap().state, Some(serde_json::json!(1)));
     runtime.shutdown().await.unwrap();
 }

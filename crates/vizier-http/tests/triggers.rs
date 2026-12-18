@@ -231,7 +231,8 @@ async fn triage_needs_a_model_and_events_are_for_those_who_may_view() {
 #[tokio::test]
 async fn the_list_says_what_ran_lately_and_what_waits_for_a_person() {
     use vizier_core::schema::{EventStatus, WhenFull};
-    use vizier_core::storage::trigger::{MonitorRecord, NewEvent};
+    use vizier_core::storage::trigger::NewEvent;
+    use vizier_core::schema::trigger::SourceRecord;
     let env = env().await;
     let alice = format!("Bearer {}", env.alice);
     let bob = format!("Bearer {}", env.bob);
@@ -267,14 +268,14 @@ async fn the_list_says_what_ran_lately_and_what_waits_for_a_person() {
             status: EventStatus::Waiting,
             reason: None,
             when_full: WhenFull::DropOldest,
-            monitor_state: None,
+            source_state: None,
         })
         .await
         .unwrap();
     let run = storage.start_trigger_run(&ci, now, "key".into()).await.unwrap().expect("a run").run;
     let disk = storage.get_trigger("agent-a", "disk").await.unwrap().unwrap();
-    let stopped = MonitorRecord { failures: 10, failed_at: Some(now), ..Default::default() };
-    storage.save_monitor_record(&disk.id, &stopped).await.unwrap();
+    let stopped = SourceRecord { failures: 10, failed_at: Some(now), ..Default::default() };
+    storage.save_source_state(&disk.id, &stopped).await.unwrap();
 
     let (_, listed) = call(&env.router, "GET", "/agents/agent-a/triggers", Some(&alice), None).await;
     let items = listed["data"].as_array().expect("a list");
@@ -292,4 +293,381 @@ async fn the_list_says_what_ran_lately_and_what_waits_for_a_person() {
     assert_eq!(updated["data"]["needs_person"], json!(false), "{updated}");
     let (_, counted) = call(&env.router, "GET", summary, Some(&alice), None).await;
     assert_eq!(counted["data"], json!({ "total": 2, "active": 2, "needs_person": 0 }));
+}
+
+#[cfg(feature = "addon-google-workspace")]
+mod google_push {
+    use std::{
+        collections::BTreeMap,
+        sync::Mutex,
+    };
+
+    use axum::{
+        Json, Router,
+        routing::{get, post},
+    };
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+    use serde_json::{Value, json};
+    use vizier_core::{
+        addons::google_workspace::STUB_ENV,
+        config::VizierConfig,
+        runtime::{RuntimeOptions, VizierRuntime},
+        schema::{Integration, IntegrationFamily, OverlapPolicy, Requester, Trigger},
+        server_role::{ServerRole, ServerRoleSet},
+        storage::{
+            agent::AgentStorage, integration::IntegrationStorage, trigger::TriggerStorage,
+            user::UserStorage,
+        },
+    };
+
+    use super::agent;
+
+    static LOCK: Mutex<()> = Mutex::new(());
+
+    const KID: &str = "test-key-1";
+    const N: &str = "sZknVgufZIq2hyVFzQyuBOPNYBu4Zs-qUEBD4agfx5MJ_vXKrmN8-u9VpbCpiPw_b5evpzaH_IVfcGzgZB5CZRiSbt5BNkqnAKj0tWfAq8vX_u6GmcsMGDG4DGrXF4v264CklbqZbUn1ImgbpsrcxtCbEE3y9Y2wDmcinld32HywgHtY9bzPAyJTDhf-5GtwdNjzEJR6zjvaZqDRoZPaiG0J7Pd4GVllnilChHpoFqgBY0yGnY9SGOIsF_ftDPeUJrLILTs0HuhEdNIj2I1Ur0tq3SdeAFBgToLZbDTTqf0FRegC-UlRmlQLBtjo6Z0P3NHTXoRS4HGdJ2rPW-WBxQ";
+    const E: &str = "AQAB";
+    const AUDIENCE: &str = "https://vizier.test/api/v1/hooks/trg_g1";
+    const SERVICE_ACCOUNT: &str = "gmail-api-push@system.gserviceaccount.com";
+    const ACCOUNT: &str = "person@example.com";
+
+    fn pem(name: &str) -> Vec<u8> {
+        std::fs::read(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../vizier-core/tests/fixtures")
+                .join(name),
+        )
+        .unwrap()
+    }
+
+    async fn certs() -> Json<Value> {
+        Json(json!({"keys": [{
+            "kty": "RSA", "kid": KID, "use": "sig", "alg": "RS256",
+            "n": N, "e": E
+        }]}))
+    }
+
+    async fn token() -> Json<Value> {
+        Json(json!({
+            "access_token": "stub-access-token",
+            "refresh_token": "refresh-secret",
+            "expires_in": 3600,
+            "token_type": "Bearer",
+            "scope": "openid https://www.googleapis.com/auth/userinfo.email https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/pubsub"
+        }))
+    }
+
+    async fn userinfo() -> Json<Value> {
+        Json(json!({"email": ACCOUNT}))
+    }
+
+    async fn gmail_profile() -> Json<Value> {
+        Json(json!({"emailAddress": ACCOUNT, "historyId": "100"}))
+    }
+
+    async fn gmail_history() -> Json<Value> {
+        Json(json!({"history": [], "historyId": "100"}))
+    }
+
+    async fn gmail_watch() -> Json<Value> {
+        let expires = vizier_core::time::now().timestamp_millis() + 7 * 24 * 60 * 60 * 1000;
+        Json(json!({"historyId": "100", "expiration": expires.to_string()}))
+    }
+
+    async fn gmail_stop() -> Json<Value> {
+        Json(json!({}))
+    }
+
+    async fn google_stub() -> String {
+        let app = Router::new()
+            .route("/oauth2/v3/certs", get(certs))
+            .route("/token", post(token))
+            .route("/userinfo", get(userinfo))
+            .route("/gmail/v1/users/me/profile", get(gmail_profile))
+            .route("/gmail/v1/users/me/history", get(gmail_history))
+            .route("/gmail/v1/users/me/watch", post(gmail_watch))
+            .route("/gmail/v1/users/me/stop", post(gmail_stop));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        base
+    }
+
+    struct Env {
+        router: Router,
+        runtime: VizierRuntime,
+        trigger_id: String,
+        _dir: tempfile::TempDir,
+    }
+
+    async fn env() -> Env {
+        let base = google_stub().await;
+        unsafe { std::env::set_var(STUB_ENV, &base); }
+        let dir = tempfile::tempdir().unwrap();
+        let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
+        config.base_url = Some("http://127.0.0.1:9999".into());
+        config.catalogue.refresh = false;
+        config.channels.http.as_mut().unwrap().jwt_secret = "google-push-secret".into();
+        let runtime = VizierRuntime::start(RuntimeOptions {
+            config,
+            roles: ServerRoleSet::only(ServerRole::Worker),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let deps = runtime.deps().clone();
+        let http_cfg = deps.config.channels.http.clone().unwrap();
+        let role = deps.storage.create_role("viewers", vec![], false).await.unwrap();
+        let _owner = deps.storage.create_user("owner", "x", &role.role_id).await.unwrap();
+        let agent_config = agent("owner");
+        deps.storage.create_agent("agent-a", &agent_config).await.unwrap();
+        let integration = Integration {
+            id: "g1".into(),
+            kind: "google_workspace".into(),
+            family: IntegrationFamily::Addon,
+            name: "Google Workspace".into(),
+            settings: json!({
+                "client_id": "cid",
+                "client_secret": "client-secret-value",
+                "refresh_token": "refresh-secret-value",
+                "account": ACCOUNT,
+                "gmail": true,
+                "calendar": false,
+                "drive": false,
+                "pubsub_pull": true,
+                "granted_scopes": [
+                    "openid",
+                    "https://www.googleapis.com/auth/userinfo.email",
+                    "https://www.googleapis.com/auth/gmail.readonly",
+                    "https://www.googleapis.com/auth/gmail.compose",
+                    "https://www.googleapis.com/auth/pubsub"
+                ]
+            }),
+            enabled: true,
+            attention: None,
+            creator: None,
+            agents: vec![],
+            created_at: vizier_core::time::now(),
+            updated_at: vizier_core::time::now(),
+        };
+        deps.storage.save_integration(&integration, Some("agent-a"), &[]).await.unwrap();
+        let trigger = Trigger {
+            id: "trg_g1".into(),
+            agent_id: "agent-a".into(),
+            slug: "mail".into(),
+            kind: "google_workspace_gmail".into(),
+            title: "Mail".into(),
+            instruction: "Summarise it".into(),
+            settings: json!({
+                "label_ids": ["INBOX"],
+                "delivery": "push",
+                "pubsub_topic": "projects/p/topics/gmail",
+                "subscription": "projects/p/subscriptions/gmail",
+                "push_service_account": SERVICE_ACCOUNT,
+                "push_audience": AUDIENCE,
+                "poll_interval_secs": 60
+            }),
+            requester: Requester::User("owner".into()),
+            delivers_to: Some("owner".into()),
+            is_active: true,
+            awaiting_approval: false,
+            needs_attention: None,
+            secret_held: false,
+            overlap: OverlapPolicy::Wait,
+            hourly_limit: Some(20),
+            cooldown_secs: 0,
+            triage: None,
+            summary_hours: None,
+            last_summary_at: None,
+            created_at: vizier_core::time::now(),
+            last_fired_at: None,
+        };
+        deps.storage.create_trigger(&trigger).await.unwrap();
+        let router = vizier_http::router(&runtime, &http_cfg);
+        Env { router, runtime, trigger_id: trigger.id, _dir: dir }
+    }
+
+    fn claims(iat: i64, exp: i64, aud: &str, iss: &str, email: &str) -> Value {
+        json!({
+            "iss": iss,
+            "aud": aud,
+            "email": email,
+            "email_verified": true,
+            "iat": iat,
+            "exp": exp,
+            "sub": "1234567890"
+        })
+    }
+
+    fn sign_with(claims: &Value, key: &str) -> String {
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some(KID.into());
+        encode(&header, claims, &EncodingKey::from_rsa_pem(&pem(key)).unwrap()).unwrap()
+    }
+
+    fn fresh_token() -> String {
+        let now = vizier_core::time::now().timestamp();
+        sign_with(
+            &claims(now, now + 3600, AUDIENCE, "https://accounts.google.com", SERVICE_ACCOUNT),
+            "google_test_key.pem",
+        )
+    }
+
+    fn push_body() -> Value {
+        let notification = json!({"emailAddress": ACCOUNT, "historyId": "101"}).to_string();
+        json!({
+            "message": {
+                "data": STANDARD.encode(notification.as_bytes()),
+                "messageId": "1353",
+                "publishTime": "2026-12-12T08:31:02.114Z"
+            },
+            "subscription": "projects/p/subscriptions/gmail"
+        })
+    }
+
+    type FullResponse = (u16, BTreeMap<String, String>, Vec<u8>, Value);
+
+    async fn send(
+        router: &Router,
+        path: &str,
+        auth: Option<&str>,
+        body: Option<Value>,
+    ) -> FullResponse {
+        use axum::{body::Body, http::Request};
+        use tower::ServiceExt;
+        let mut req = Request::builder().method("POST").uri(format!("/api/v1{path}"));
+        if let Some(auth) = auth {
+            req = req.header("authorization", auth.to_string());
+        }
+        let body_bytes = match body {
+            Some(body) => {
+                req = req.header("content-type", "application/json");
+                body.to_string().into_bytes()
+            }
+            None => Vec::new(),
+        };
+        let res = router
+            .clone()
+            .oneshot(req.body(Body::from(body_bytes)).unwrap())
+            .await
+            .unwrap();
+        let status = res.status().as_u16();
+        let headers: BTreeMap<String, String> = res
+            .headers()
+            .iter()
+            .filter_map(|(k, v)| Some((k.as_str().to_string(), v.to_str().ok()?.to_string())))
+            .collect();
+        let bytes = axum::body::to_bytes(res.into_body(), 4 << 20).await.unwrap().to_vec();
+        let parsed = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, headers, bytes, parsed)
+    }
+
+    async fn push(env: &Env, token: &str) -> FullResponse {
+        send(
+            &env.router,
+            &format!("/hooks/{}", env.trigger_id),
+            Some(&format!("Bearer {token}")),
+            Some(push_body()),
+        )
+        .await
+    }
+
+    async fn unknown_hook(env: &Env) -> FullResponse {
+        send(&env.router, "/hooks/trg_nothere", None, Some(push_body())).await
+    }
+
+    async fn events(env: &Env) -> usize {
+        env.runtime
+            .deps()
+            .storage
+            .list_trigger_events(&env.trigger_id, None, 100)
+            .await
+            .unwrap()
+            .len()
+    }
+
+    #[tokio::test]
+    async fn every_bad_claim_is_the_identical_404_as_an_unknown_hook_and_records_nothing() {
+        let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let env = env().await;
+        // Warm the key cache: with no cached keys the first push fails closed.
+        let (first, _, _, _) = push(&env, &fresh_token()).await;
+        assert_eq!(first, 404);
+        let (second, _, _, body) = push(&env, &fresh_token()).await;
+        assert_eq!(second, 202, "{body}");
+        assert_eq!(body["data"]["outcome"], json!("ignored"));
+        let before = events(&env).await;
+        assert_eq!(before, 1);
+
+        let now = vizier_core::time::now().timestamp();
+        let wrong_audience = sign_with(
+            &claims(now, now + 3600, "https://other.test/api/v1/hooks/x", "https://accounts.google.com", SERVICE_ACCOUNT),
+            "google_test_key.pem",
+        );
+        let wrong_issuer = sign_with(
+            &claims(now, now + 3600, AUDIENCE, "https://evil.example", SERVICE_ACCOUNT),
+            "google_test_key.pem",
+        );
+        let wrong_key = sign_with(
+            &claims(now, now + 3600, AUDIENCE, "https://accounts.google.com", SERVICE_ACCOUNT),
+            "google_test_key_2.pem",
+        );
+        let wrong_account = sign_with(
+            &claims(now, now + 3600, AUDIENCE, "https://accounts.google.com", "other@system.gserviceaccount.com"),
+            "google_test_key.pem",
+        );
+        let unknown = unknown_hook(&env).await;
+        assert_eq!(unknown.0, 404);
+        for (name, token) in [
+            ("audience", wrong_audience),
+            ("issuer", wrong_issuer),
+            ("signature", wrong_key),
+            ("service account", wrong_account),
+        ] {
+            let response = push(&env, &token).await;
+            assert_eq!(response.0, 404, "{name}");
+            assert_eq!(response.1, unknown.1, "{name}: headers");
+            assert_eq!(response.2, unknown.2, "{name}: body");
+            assert_eq!(events(&env).await, before, "{name}: no delivery row");
+        }
+        unsafe { std::env::remove_var(STUB_ENV); }
+    }
+
+    #[tokio::test]
+    async fn no_cached_keys_rejects_once_then_accepts_and_expired_or_stale_tokens_are_404() {
+        let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let env = env().await;
+        // Worker role runs no source, so nothing has fetched the keys at boot.
+        let (status, _, _, _) = push(&env, &fresh_token()).await;
+        assert_eq!(status, 404);
+        let (status, _, _, body) = push(&env, &fresh_token()).await;
+        assert_eq!(status, 202, "{body}");
+
+        let now = vizier_core::time::now().timestamp();
+        let expired = sign_with(
+            &claims(now - 7200, now - 3600, AUDIENCE, "https://accounts.google.com", SERVICE_ACCOUNT),
+            "google_test_key.pem",
+        );
+        let stale = sign_with(
+            &claims(now - 61 * 60, now + 3600, AUDIENCE, "https://accounts.google.com", SERVICE_ACCOUNT),
+            "google_test_key.pem",
+        );
+        let fresh_iat = sign_with(
+            &claims(now - 59 * 60, now + 3600, AUDIENCE, "https://accounts.google.com", SERVICE_ACCOUNT),
+            "google_test_key.pem",
+        );
+        let unknown = unknown_hook(&env).await;
+        let before = events(&env).await;
+        let (status, headers, bytes, _) = push(&env, &expired).await;
+        assert_eq!(status, 404);
+        assert_eq!(headers, unknown.1);
+        assert_eq!(bytes, unknown.2);
+        let (status, _, _, _) = push(&env, &stale).await;
+        assert_eq!(status, 404, "61 minutes old iat refused");
+        assert_eq!(events(&env).await, before);
+        let (status, _, _, body) = push(&env, &fresh_iat).await;
+        assert_eq!(status, 202, "59 minutes old iat accepted: {body}");
+        unsafe { std::env::remove_var(STUB_ENV); }
+    }
 }

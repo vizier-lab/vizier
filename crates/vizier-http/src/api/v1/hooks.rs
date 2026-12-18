@@ -127,6 +127,7 @@ async fn handle(
         body,
         path_secret,
         received_at: vizier_core::time::now(),
+        base_url: state.config.base_url.clone(),
     };
     // Over what axum reads at all: only a sender known without the body is told so.
     if unread {
@@ -135,7 +136,7 @@ async fn handle(
         }
         return fail(StatusCode::PAYLOAD_TOO_LARGE, "Too large", serde_json::json!({ "error": "too_large" }));
     }
-    let intake = match kind.receive(&trigger, &request) {
+    let intake = match kind.receive_in(deps, &trigger, &request).await {
         Ok(Intake::Reject) => return miss(),
         Ok(intake) => intake,
         Err(PushRefusal::TooLarge) => {

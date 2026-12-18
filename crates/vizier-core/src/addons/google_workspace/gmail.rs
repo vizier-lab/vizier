@@ -37,6 +37,8 @@ pub struct RawMessage {
     #[serde(default)]
     pub internal_date: Option<String>,
     #[serde(default)]
+    pub history_id: Option<String>,
+    #[serde(default)]
     pub payload: Option<MessagePart>,
 }
 
@@ -260,23 +262,167 @@ fn clamp_body(max_body_bytes: Option<usize>) -> usize {
     max_body_bytes.unwrap_or(DEFAULT_BODY_CAP).clamp(0, DEFAULT_BODY_CAP)
 }
 
-/// Read one message with `format=full` requested once.
-pub async fn message(
+/// Fetch one message with `format=full`, keeping the raw shape for the trigger payload.
+pub async fn raw_message(
     client: &GoogleClient,
     message_id: &str,
-    max_body_bytes: Option<usize>,
-) -> Result<GmailMessage, GoogleError> {
+) -> Result<RawMessage, GoogleError> {
     let value = client
         .get_json(
             &format!("/users/me/messages/{message_id}"),
             &[("format", "full")],
         )
         .await?;
-    let raw: RawMessage = serde_json::from_value(value).map_err(|_| GoogleError::Transient)?;
+    serde_json::from_value(value).map_err(|_| GoogleError::Transient)
+}
+
+/// Read one message with `format=full` requested once.
+pub async fn message(
+    client: &GoogleClient,
+    message_id: &str,
+    max_body_bytes: Option<usize>,
+) -> Result<GmailMessage, GoogleError> {
+    let raw = raw_message(client, message_id).await?;
     Ok(message_from_raw(raw, clamp_body(max_body_bytes)))
 }
 
-/// Read a thread as its messages in order, capped at `MAX_THREAD_MESSAGES`.
+/// The event payload for one Gmail message: no raw MIME, no payload tree and no attachment
+/// bytes. A body is carried only when asked for, and dropped if the whole payload would not fit.
+pub fn event_payload(
+    account: &str,
+    raw: &RawMessage,
+    include_body: bool,
+    resync: Option<&str>,
+) -> Value {
+    build_event_payload(account, raw, include_body, resync, crate::triggers::webhook::MAX_BODY_BYTES)
+}
+
+pub fn build_event_payload(
+    account: &str,
+    raw: &RawMessage,
+    include_body: bool,
+    resync: Option<&str>,
+    limit_bytes: usize,
+) -> Value {
+    let message = message_from_raw(raw.clone(), DEFAULT_BODY_CAP);
+    let mut map = serde_json::Map::new();
+    map.insert("account".into(), Value::String(account.to_string()));
+    map.insert("message_id".into(), Value::String(message.id));
+    map.insert("thread_id".into(), Value::String(message.thread_id));
+    map.insert("from".into(), Value::String(message.from));
+    map.insert("to".into(), Value::String(message.to));
+    map.insert("subject".into(), Value::String(message.subject));
+    map.insert("date".into(), Value::String(message.date));
+    map.insert("labels".into(), json!(message.labels));
+    map.insert(
+        "snippet".into(),
+        Value::String(raw.snippet.clone().unwrap_or_default()),
+    );
+    if include_body {
+        map.insert("body".into(), Value::String(message.body_markdown));
+        if message.body_truncated {
+            map.insert("body_truncated".into(), Value::Bool(true));
+        }
+    }
+    let attachments: Vec<Value> = message
+        .attachments
+        .iter()
+        .map(|attachment| json!({ "name": attachment.name, "size": attachment.size }))
+        .collect();
+    map.insert("attachments".into(), Value::Array(attachments));
+    if let Some(resync) = resync {
+        map.insert("resync".into(), Value::String(resync.to_string()));
+    }
+    let mut value = Value::Object(map);
+    let over = |value: &Value| value.to_string().len() > limit_bytes;
+    if over(&value) {
+        if let Some(object) = value.as_object_mut() {
+            let had_body = object.remove("body").is_some();
+            object.insert("body_truncated".into(), Value::Bool(true));
+            if !had_body {
+                // Pathological headers or snippet: cut the snippet first so the object still fits.
+                let budget = limit_bytes.saturating_sub(512).min(4096);
+                if let Some(Value::String(snippet)) = object.get_mut("snippet") {
+                    let mut end = snippet.len().min(budget);
+                    while end > 0 && !snippet.is_char_boundary(end) {
+                        end -= 1;
+                    }
+                    snippet.truncate(end);
+                }
+                for key in ["from", "to", "subject"] {
+                    if let Some(Value::String(text)) = object.get_mut(key) {
+                        let mut end = text.len().min(512);
+                        while end > 0 && !text.is_char_boundary(end) {
+                            end -= 1;
+                        }
+                        text.truncate(end);
+                    }
+                }
+            }
+        }
+    }
+    value
+}
+
+/// The watch registration's answer: the mailbox's current history position and when the watch
+/// expires (epoch milliseconds).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WatchResult {
+    pub history_id: Option<String>,
+    pub expires_at_ms: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WatchResponse {
+    #[serde(default)]
+    history_id: Option<String>,
+    #[serde(default)]
+    expiration: Option<Value>,
+}
+
+fn epoch_millis(value: &Value) -> Option<i64> {
+    match value {
+        Value::String(text) => text.trim().parse::<i64>().ok(),
+        Value::Number(number) => number.as_i64(),
+        _ => None,
+    }
+}
+
+/// Register the new-message watch on a Pub/Sub topic. Google accepts the topic and label list.
+pub async fn watch(
+    client: &GoogleClient,
+    topic: &str,
+    labels: &[String],
+) -> Result<WatchResult, GoogleError> {
+    let topic = topic.trim();
+    if topic.is_empty() {
+        return Err(GoogleError::Unsupported);
+    }
+    let body = json!({
+        "topicName": topic,
+        "labelIds": labels,
+    });
+    let value = client.post_json("/users/me/watch", &body).await?;
+    let parsed: WatchResponse =
+        serde_json::from_value(value).map_err(|_| GoogleError::Transient)?;
+    let expires_at_ms = parsed
+        .expiration
+        .as_ref()
+        .and_then(epoch_millis)
+        .ok_or(GoogleError::Transient)?;
+    Ok(WatchResult {
+        history_id: parsed.history_id.filter(|id| !id.trim().is_empty()),
+        expires_at_ms,
+    })
+}
+
+/// Stop the mailbox's watch (deactivation, a mode change away from push, or addon removal).
+pub async fn stop(client: &GoogleClient) -> Result<(), GoogleError> {
+    client.post_json("/users/me/stop", &json!({})).await.map(|_| ())
+}
+
+/// Read one thread as its messages in order, capped at `MAX_THREAD_MESSAGES`.
 pub async fn thread(
     client: &GoogleClient,
     thread_id: &str,
@@ -527,4 +673,94 @@ pub fn original_headers(part: &MessagePart) -> Headers {
 /// A part's decoded text, for tests and tools that inspect a raw payload.
 pub fn part_text(part: &MessagePart) -> Option<String> {
     part.body.as_ref().and_then(|b: &PartBody| b.data.as_deref()).and_then(convert::decode_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::addons::google_workspace::convert::Header;
+
+    fn sample_raw(body: &str) -> RawMessage {
+        let encoded = URL_SAFE_NO_PAD.encode(body.as_bytes());
+        RawMessage {
+            id: "m1".into(),
+            thread_id: "t1".into(),
+            label_ids: vec!["INBOX".into(), "UNREAD".into()],
+            snippet: Some("Please find the invoice".into()),
+            internal_date: Some("1797064260000".into()),
+            history_id: Some("101".into()),
+            payload: Some(MessagePart {
+                mime_type: Some("multipart/mixed".into()),
+                headers: vec![
+                    Header { name: "From".into(), value: "Supplier <sales@acme.test>".into() },
+                    Header { name: "To".into(), value: "person@example.com".into() },
+                    Header { name: "Subject".into(), value: "Invoice 4471".into() },
+                    Header { name: "Date".into(), value: "Sat, 12 Dec 2026 08:31:00 +0000".into() },
+                ],
+                parts: vec![
+                    MessagePart {
+                        mime_type: Some("text/plain".into()),
+                        body: Some(PartBody { data: Some(encoded), ..Default::default() }),
+                        ..Default::default()
+                    },
+                    MessagePart {
+                        mime_type: Some("application/pdf".into()),
+                        filename: Some("invoice.pdf".into()),
+                        body: Some(PartBody {
+                            size: Some(48213),
+                            data: Some(URL_SAFE_NO_PAD.encode(b"ATTACHMENT-SECRET-BYTES")),
+                            attachment_id: Some("att-1".into()),
+                        }),
+                        ..Default::default()
+                    },
+                ],
+                ..Default::default()
+            }),
+        }
+    }
+
+    #[test]
+    fn the_payload_has_the_contract_shape_and_no_raw_tree_or_attachment_bytes() {
+        let raw = sample_raw("Please find the invoice attached.");
+        let payload = event_payload("person@example.com", &raw, false, None);
+        assert_eq!(payload["account"], "person@example.com");
+        assert_eq!(payload["message_id"], "m1");
+        assert_eq!(payload["thread_id"], "t1");
+        assert_eq!(payload["from"], "Supplier <sales@acme.test>");
+        assert_eq!(payload["to"], "person@example.com");
+        assert_eq!(payload["subject"], "Invoice 4471");
+        assert_eq!(payload["date"], "2026-12-12T08:31:00Z");
+        assert_eq!(payload["labels"], json!(["INBOX", "UNREAD"]));
+        assert_eq!(payload["snippet"], "Please find the invoice");
+        assert_eq!(payload["attachments"], json!([{"name": "invoice.pdf", "size": 48213}]));
+        assert!(payload.get("body").is_none());
+        assert!(payload.get("resync").is_none());
+        let text = payload.to_string();
+        assert!(!text.contains("\"raw\""), "{text}");
+        assert!(!text.contains("\"payload\""), "{text}");
+        assert!(!text.contains("ATTACHMENT-SECRET-BYTES"), "{text}");
+    }
+
+    #[test]
+    fn the_body_is_only_present_when_requested_and_is_capped() {
+        let raw = sample_raw("Please find the invoice attached.");
+        let with = event_payload("person@example.com", &raw, true, Some("history_expired"));
+        assert_eq!(with["body"], "Please find the invoice attached.");
+        assert!(with.get("body_truncated").is_none());
+        assert_eq!(with["resync"], "history_expired");
+
+        let huge = sample_raw(&"a".repeat(20_000));
+        let capped = event_payload("person@example.com", &huge, true, None);
+        assert_eq!(capped["body_truncated"], true);
+        assert!(capped["body"].as_str().unwrap().len() <= 8192);
+    }
+
+    #[test]
+    fn a_payload_over_the_limit_drops_the_body_and_marks_it() {
+        let raw = sample_raw(&"x".repeat(2000));
+        let payload = build_event_payload("person@example.com", &raw, true, None, 1200);
+        assert!(payload.get("body").is_none(), "{payload}");
+        assert_eq!(payload["body_truncated"], true);
+        assert!(payload.to_string().len() <= 1200, "{}", payload.to_string().len());
+    }
 }

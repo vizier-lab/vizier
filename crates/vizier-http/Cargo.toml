@@ -19,6 +19,10 @@ include = [
   "/webui-dist/**/*",
 ]
 
+[features]
+# Forward the Google Workspace addon for its HTTP tests and hosts that enable it.
+addon-google-workspace = ["vizier-core/addon-google-workspace"]
+
 [dependencies]
 # `subapp` pulls no dependency; apps run only when the host turns them on (spec 072).
 vizier-core = { workspace = true, features = ["utoipa", "subapp"] }

@@ -25,6 +25,8 @@ pub struct PushRequest {
     /// The secret carried in the address, for senders that cannot set a header.
     pub path_secret: Option<String>,
     pub received_at: Timestamp,
+    /// The deployment's public address, when configured, for a trigger's default hook audience.
+    pub base_url: Option<String>,
 }
 
 impl PushRequest {
@@ -52,6 +54,7 @@ pub enum PushRefusal {
     UnsupportedType,
 }
 
+#[async_trait::async_trait]
 pub trait TriggerKind: Send + Sync {
     /// The `trigger.kind` value.
     fn id(&self) -> &'static str;
@@ -61,6 +64,15 @@ pub trait TriggerKind: Send + Sync {
 
     /// A message for the person when the settings cannot be saved.
     fn validate(&self, settings: &Value) -> Result<(), String>;
+
+    /// [`Self::validate`] with the owning addon's settings when there is one.
+    fn validate_with_addon(
+        &self,
+        settings: &Value,
+        _addon_settings: Option<&Value>,
+    ) -> Result<(), String> {
+        self.validate(settings)
+    }
 
     /// Fills in what a new trigger needs, such as a generated secret. Returns what must be shown
     /// once and never again.
@@ -88,6 +100,17 @@ pub trait TriggerKind: Send + Sync {
         Ok(Intake::Reject)
     }
 
+    /// [`Self::receive`] with the runtime handles, for a kind that looks up the account or
+    /// refreshes its signing keys through the shared HTTP client.
+    async fn receive_in(
+        &self,
+        _deps: &crate::dependencies::VizierDependencies,
+        trigger: &Trigger,
+        request: &PushRequest,
+    ) -> Result<Intake, PushRefusal> {
+        self.receive(trigger, request)
+    }
+
     /// Whether a request shows it comes from this trigger's sender, judged without its body:
     /// what may be told about a body too large to read.
     fn authenticates_without_body(&self, _trigger: &Trigger, _request: &PushRequest) -> bool {
@@ -102,6 +125,12 @@ pub trait TriggerKind: Send + Sync {
     /// What a full queue does with a new event.
     fn when_full(&self) -> WhenFull {
         WhenFull::DropOldest
+    }
+
+    /// A background source this kind runs on the control node, or `None` when it only receives
+    /// pushes.
+    fn source(&self) -> Option<Arc<dyn super::source::TriggerSource>> {
+        None
     }
 }
 
@@ -257,6 +286,14 @@ mod tests {
         for sent in [serde_json::json!({ "token": "chosen-by-the-caller" }), serde_json::json!({ "token": null }), serde_json::json!({})] {
             assert_eq!(kind.merge_secrets(&old, sent)["token"], old["token"]);
         }
+    }
+
+    #[test]
+    fn a_kind_without_a_source_is_unchanged() {
+        let kinds = TriggerKinds::builtin();
+        assert_eq!(kinds.all().len(), 2);
+        assert!(kinds.get("webhook").unwrap().source().is_none());
+        assert!(kinds.get("monitor").unwrap().source().is_some());
     }
 
     #[test]
