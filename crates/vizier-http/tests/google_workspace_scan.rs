@@ -407,15 +407,12 @@ async fn no_secret_or_body_text_reaches_a_log_a_notification_or_an_api_response(
     // The three notifications: needs attention, connected, and the trigger that needs a person.
     let notifications: Vec<(String, String)> = {
         let conn = deps.sql.lock().unwrap();
-        let mut stmt = conn
-            .prepare("SELECT agent_id, summary FROM notification ORDER BY id")
-            .unwrap();
-        let rows = stmt
+        conn.prepare("SELECT agent_id, summary FROM notification ORDER BY id")
+            .unwrap()
             .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
             .unwrap()
             .map(|row| row.unwrap())
-            .collect();
-        rows
+            .collect()
     };
     let summaries: Vec<String> = notifications.iter().map(|(_, s)| s.clone()).collect();
     assert!(

@@ -864,7 +864,7 @@ mod tests {
 
     #[tokio::test]
     async fn search_fences_sender_strings_and_caps_at_25() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -894,7 +894,7 @@ mod tests {
 
     #[tokio::test]
     async fn read_message_fences_body_and_lists_a_too_large_attachment() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -930,7 +930,7 @@ mod tests {
 
     #[tokio::test]
     async fn not_found_and_rate_limit_map_to_contract_codes() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -965,7 +965,7 @@ mod tests {
 
     #[tokio::test]
     async fn drafts_never_carry_a_send_field_and_replies_keep_the_thread() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -1032,7 +1032,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_unattended_trigger_run_reaches_read_tools_only_for_every_payload_variant() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;

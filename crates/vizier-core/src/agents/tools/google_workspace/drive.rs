@@ -307,9 +307,11 @@ mod tests {
         storage::integration::IntegrationStorage,
     };
 
+    type QueryLog = Arc<Mutex<Vec<Vec<(String, String)>>>>;
+
     #[derive(Clone, Default)]
     struct Stub {
-        queries: Arc<Mutex<Vec<Vec<(String, String)>>>>,
+        queries: QueryLog,
     }
 
     async fn files(
@@ -484,7 +486,7 @@ mod tests {
 
     #[tokio::test]
     async fn search_fences_names_and_caps_at_twenty_five() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -513,7 +515,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_doc_with_an_embedded_fence_line_stays_in_one_fence() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -549,7 +551,7 @@ mod tests {
 
     #[tokio::test]
     async fn sheets_and_binaries_follow_their_paths_and_errors_map() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -632,7 +634,7 @@ mod tests {
 
     #[tokio::test]
     async fn max_bytes_is_clamped_to_the_contract_cap_and_marks_truncation() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;

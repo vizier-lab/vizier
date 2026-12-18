@@ -206,7 +206,7 @@ mod tests {
     /// lookup, and a guard cannot be held across an `await`.
     #[test]
     fn an_unconfigured_sso_connection_is_not_reported_as_a_missing_key() {
-        let _env = crate::tests_support::env_lock();
+        let _env = crate::tests_support::env_lock_blocking();
         let error = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

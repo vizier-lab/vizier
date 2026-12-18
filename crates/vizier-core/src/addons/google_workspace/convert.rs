@@ -239,18 +239,18 @@ pub fn raw_body_markdown(part: &MessagePart) -> Option<String> {
         if !is_attachment {
             let mime = part.mime_type.as_deref().unwrap_or("");
             if let Some(data) = part.body.as_ref().and_then(|b| b.data.as_deref()) {
-                if mime.eq_ignore_ascii_case("text/plain") && plain.is_none() {
-                    if let Some(text) = decode_text(data) {
-                        if !text.trim().is_empty() {
-                            *plain = Some(text);
-                        }
-                    }
-                } else if mime.eq_ignore_ascii_case("text/html") && html.is_none() {
-                    if let Some(text) = decode_text(data) {
-                        if !text.trim().is_empty() {
-                            *html = Some(text);
-                        }
-                    }
+                if mime.eq_ignore_ascii_case("text/plain")
+                    && plain.is_none()
+                    && let Some(text) = decode_text(data)
+                    && !text.trim().is_empty()
+                {
+                    *plain = Some(text);
+                } else if mime.eq_ignore_ascii_case("text/html")
+                    && html.is_none()
+                    && let Some(text) = decode_text(data)
+                    && !text.trim().is_empty()
+                {
+                    *html = Some(text);
                 }
             }
         }
@@ -288,14 +288,16 @@ mod tests {
 
     #[test]
     fn headers_and_date_convert() {
-        let mut p = MessagePart::default();
-        p.headers = vec![
-            Header { name: "From".into(), value: "A <a@b.test>".into() },
-            Header { name: "To".into(), value: "c@d.test".into() },
-            Header { name: "Cc".into(), value: "e@f.test".into() },
-            Header { name: "Subject".into(), value: "Hello".into() },
-            Header { name: "Date".into(), value: "Sat, 12 Dec 2026 08:31:00 +0000".into() },
-        ];
+        let p = MessagePart {
+            headers: vec![
+                Header { name: "From".into(), value: "A <a@b.test>".into() },
+                Header { name: "To".into(), value: "c@d.test".into() },
+                Header { name: "Cc".into(), value: "e@f.test".into() },
+                Header { name: "Subject".into(), value: "Hello".into() },
+                Header { name: "Date".into(), value: "Sat, 12 Dec 2026 08:31:00 +0000".into() },
+            ],
+            ..Default::default()
+        };
         let h = headers(&p);
         assert_eq!(h.from, "A <a@b.test>");
         assert_eq!(h.to, "c@d.test");

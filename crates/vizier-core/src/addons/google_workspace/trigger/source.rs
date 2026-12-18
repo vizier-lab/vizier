@@ -127,7 +127,6 @@ fn next_run(now: crate::time::Timestamp, interval: u64) -> crate::time::Timestam
 }
 
 fn success_record(
-    record: &SourceRecord,
     state: GmailState,
     now: crate::time::Timestamp,
     interval: u64,
@@ -139,7 +138,6 @@ fn success_record(
         last_error: None,
         failures: 0,
         failed_at: None,
-        ..record.clone()
     }
 }
 
@@ -324,7 +322,7 @@ async fn poll_inner(
         let profile = client.get_json("/users/me/profile", &[]).await?;
         client.check_profile_account(&profile).await?;
         state.history_id = Some(profile_history_id(&profile)?);
-        return Ok(success_record(record, state, now, interval));
+        return Ok(success_record(state, now, interval));
     };
 
     let history_value = match client
@@ -344,7 +342,7 @@ async fn poll_inner(
             client.check_profile_account(&profile).await?;
             state.history_id = Some(profile_history_id(&profile)?);
             state.resync = Some(RESYNC_MARKER.to_string());
-            return Ok(success_record(record, state, now, interval));
+            return Ok(success_record(state, now, interval));
         }
         Err(error) => return Err(error),
     };
@@ -494,7 +492,7 @@ async fn poll_inner(
             state.history_id = Some(cursor);
         }
     }
-    Ok(success_record(record, state, now, interval))
+    Ok(success_record(state, now, interval))
 }
 
 /// Run one poll pass for `trigger`: read its history cursor, admit up to ten added messages,
@@ -741,7 +739,6 @@ pub async fn watch_pass(deps: &VizierDependencies, trigger: &Trigger) -> Result<
                 last_error: None,
                 failures: 0,
                 failed_at: None,
-                ..record
             };
             deps.storage
                 .save_source_state(&trigger.id, &updated)
@@ -1301,7 +1298,7 @@ mod tests {
 
     #[tokio::test]
     async fn first_pass_sets_the_cursor_then_a_message_fires_once() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, trigger, _) = setup(&base).await;
 
@@ -1324,7 +1321,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_stale_cursor_resyncs_and_marks_the_next_payload_once() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, trigger, _) = setup(&base).await;
         let stale = SourceRecord {
@@ -1359,7 +1356,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_filtered_message_is_recorded_as_ignored_and_never_reconsidered() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, mut trigger, _) = setup(&base).await;
         trigger.settings = json!({
@@ -1407,7 +1404,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_inactive_trigger_keeps_its_cursor_and_a_removed_addon_stops_it() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, mut trigger, _) = setup(&base).await;
         deps.storage
@@ -1446,7 +1443,7 @@ mod tests {
 
     #[tokio::test]
     async fn twelve_messages_fire_ten_then_the_rest_and_a_500_counts_as_a_failure() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, trigger, _) = setup(&base).await;
         deps.storage
@@ -1504,7 +1501,7 @@ mod tests {
 
     #[tokio::test]
     async fn watch_is_registered_once_a_day_renewed_under_a_day_and_stopped_on_deactivate() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, mut trigger, _) = setup(&base).await;
         trigger.settings = push_settings();
@@ -1570,7 +1567,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_failed_watch_renewal_is_a_trigger_error_and_never_integration_attention() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, mut trigger, _) = setup(&base).await;
         trigger.settings = push_settings();
@@ -1600,7 +1597,7 @@ mod tests {
 
     #[tokio::test]
     async fn pull_acks_only_after_the_history_read_and_admissions_returned() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, mut trigger, _) = setup(&base).await;
         trigger.settings = json!({
@@ -1652,7 +1649,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_refused_grant_stops_the_trigger_and_reconnect_resumes_from_the_same_cursor() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = start_stub().await;
         let (deps, _dir, trigger, _) = setup(&base).await;
         deps.storage

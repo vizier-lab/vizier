@@ -297,10 +297,7 @@ async fn the_list_says_what_ran_lately_and_what_waits_for_a_person() {
 
 #[cfg(feature = "addon-google-workspace")]
 mod google_push {
-    use std::{
-        collections::BTreeMap,
-        sync::Mutex,
-    };
+    use std::collections::BTreeMap;
 
     use axum::{
         Json, Router,
@@ -323,7 +320,7 @@ mod google_push {
 
     use super::agent;
 
-    static LOCK: Mutex<()> = Mutex::new(());
+    static LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     const KID: &str = "test-key-1";
     const N: &str = "sZknVgufZIq2hyVFzQyuBOPNYBu4Zs-qUEBD4agfx5MJ_vXKrmN8-u9VpbCpiPw_b5evpzaH_IVfcGzgZB5CZRiSbt5BNkqnAKj0tWfAq8vX_u6GmcsMGDG4DGrXF4v264CklbqZbUn1ImgbpsrcxtCbEE3y9Y2wDmcinld32HywgHtY9bzPAyJTDhf-5GtwdNjzEJR6zjvaZqDRoZPaiG0J7Pd4GVllnilChHpoFqgBY0yGnY9SGOIsF_ftDPeUJrLILTs0HuhEdNIj2I1Ur0tq3SdeAFBgToLZbDTTqf0FRegC-UlRmlQLBtjo6Z0P3NHTXoRS4HGdJ2rPW-WBxQ";
@@ -589,7 +586,7 @@ mod google_push {
 
     #[tokio::test]
     async fn every_bad_claim_is_the_identical_404_as_an_unknown_hook_and_records_nothing() {
-        let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let _guard = LOCK.lock().await;
         let env = env().await;
         // Warm the key cache: with no cached keys the first push fails closed.
         let (first, _, _, _) = push(&env, &fresh_token()).await;
@@ -636,7 +633,7 @@ mod google_push {
 
     #[tokio::test]
     async fn no_cached_keys_rejects_once_then_accepts_and_expired_or_stale_tokens_are_404() {
-        let _guard = LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        let _guard = LOCK.lock().await;
         let env = env().await;
         // Worker role runs no source, so nothing has fetched the keys at boot.
         let (status, _, _, _) = push(&env, &fresh_token()).await;

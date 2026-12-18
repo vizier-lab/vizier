@@ -226,7 +226,7 @@ mod credential_tests {
 
     #[test]
     fn aws_names_map_explicitly_and_region_precedes_the_default_region() {
-        let _env = crate::tests_support::env_lock();
+        let _env = crate::tests_support::env_lock_blocking();
         // SAFETY: test-only names no other test reads.
         unsafe {
             std::env::set_var("AWS_ACCESS_KEY_ID", "AKIATEST");

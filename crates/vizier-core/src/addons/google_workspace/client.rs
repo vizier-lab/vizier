@@ -194,7 +194,7 @@ impl GoogleClient {
                     now + chrono::Duration::seconds(expires_in),
                 );
                 if let Some(scope) = grant.scope {
-                    self.update_granted_scopes(&spec.granted_scopes_field, &scope).await;
+                    self.update_granted_scopes(spec.granted_scopes_field, &scope).await;
                 }
                 self.check_refreshed_account(&access_token).await;
                 if self.deps.token_cache.get(&self.integration.id).is_none() {
@@ -592,7 +592,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_401_triggers_one_refresh_and_one_retry() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub(false, false).await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup(&base, Some("refresh-token-secret")).await;
@@ -612,7 +612,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_refused_grant_needs_attention_and_marks_the_integration() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub(true, false).await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup(&base, Some("dead-refresh-token")).await;
@@ -625,7 +625,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_403_quota_is_rate_limited_and_sets_no_attention() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub(false, false).await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup(&base, Some("refresh-token-secret")).await;
@@ -740,18 +740,17 @@ mod tests {
 
     fn notification_summaries(deps: &VizierDependencies) -> Vec<String> {
         let conn = deps.sql.lock().unwrap();
-        let mut stmt = conn.prepare("SELECT summary FROM notification ORDER BY id").unwrap();
-        let rows = stmt
+        conn.prepare("SELECT summary FROM notification ORDER BY id")
+            .unwrap()
             .query_map([], |row| row.get::<_, String>(0))
             .unwrap()
             .map(|row| row.unwrap())
-            .collect();
-        rows
+            .collect()
     }
 
     #[tokio::test]
     async fn the_failure_table_maps_each_status_and_body_without_attention() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (deps, integration, base, stub, _dir) = matrix_setup().await;
         let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
         let cases: Vec<(u16, &str, Option<u64>, GoogleError)> = vec![
@@ -789,7 +788,7 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_grant_and_401_after_refresh_set_attention_and_notify_once() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (deps, integration, base, stub, _dir) = matrix_setup().await;
         let client = GoogleClient::with_api_base(deps.clone(), integration.clone(), format!("{base}/gmail/v1"));
         // A 401 after a successful refresh is a dead grant, not a blip.
@@ -823,7 +822,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_bad_client_and_an_account_mismatch_map_to_their_reasons_with_fixed_text() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (deps, integration, base, stub, _dir) = matrix_setup().await;
         let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
 

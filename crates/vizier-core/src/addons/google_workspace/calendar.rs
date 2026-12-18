@@ -277,9 +277,11 @@ mod tests {
         storage::integration::IntegrationStorage,
     };
 
+    type QueryLog = Arc<Mutex<Vec<Vec<(String, String)>>>>;
+
     #[derive(Clone, Default)]
     struct Stub {
-        event_queries: Arc<Mutex<Vec<Vec<(String, String)>>>>,
+        event_queries: QueryLog,
         free_busy_bodies: Arc<Mutex<Vec<Value>>>,
         forbidden: Arc<Mutex<bool>>,
     }
@@ -417,7 +419,7 @@ mod tests {
 
     #[tokio::test]
     async fn list_events_maps_all_day_and_attendees_and_expands_series() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -454,7 +456,7 @@ mod tests {
 
     #[tokio::test]
     async fn events_are_capped_at_fifty_and_the_range_at_thirty_one_days() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -482,7 +484,7 @@ mod tests {
 
     #[tokio::test]
     async fn free_busy_returns_intervals_only_and_caps_at_five_calendars() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -511,7 +513,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_forbidden_calendar_maps_to_no_permission() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         *stub.forbidden.lock().unwrap() = true;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }

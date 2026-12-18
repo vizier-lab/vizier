@@ -458,9 +458,11 @@ mod tests {
         storage::integration::IntegrationStorage,
     };
 
+    type QueryLog = Arc<Mutex<Vec<Vec<(String, String)>>>>;
+
     #[derive(Clone, Default)]
     struct Stub {
-        queries: Arc<Mutex<Vec<Vec<(String, String)>>>>,
+        queries: QueryLog,
         sheet_ranges: Arc<Mutex<Vec<String>>>,
     }
 
@@ -642,7 +644,7 @@ mod tests {
 
     #[tokio::test]
     async fn search_caps_at_twenty_five_and_builds_the_query() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -669,7 +671,7 @@ mod tests {
 
     #[tokio::test]
     async fn every_mime_path_has_its_own_kind_and_a_403_is_no_permission() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -709,7 +711,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_sheet_is_capped_at_200_rows_and_26_columns_and_says_it_was_cut() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -721,14 +723,14 @@ mod tests {
         assert_eq!(lines.len(), MAX_SHEET_ROWS);
         assert_eq!(lines[0].split(',').count(), MAX_SHEET_COLS);
         assert_eq!(lines[0].split(',').next(), Some("r0c0"));
-        assert_eq!(lines[0].split(',').last(), Some("r0c25"));
+        assert_eq!(lines[0].split(',').next_back(), Some("r0c25"));
         assert_eq!(stub.sheet_ranges.lock().unwrap()[0], "A1:AA205");
         unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
     }
 
     #[tokio::test]
     async fn a_truncated_read_says_so_and_stays_within_max_bytes() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;

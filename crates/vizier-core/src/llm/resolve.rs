@@ -1011,7 +1011,7 @@ mod resolve_tests {
 
     #[test]
     fn bedrock_region_comes_from_the_setting_then_the_environment() {
-        let _env = crate::tests_support::env_lock();
+        let _env = crate::tests_support::env_lock_blocking();
         let _aws = AwsEnv::cleared();
         let c = catalogue();
         let resolve = |creds: Option<ProviderCredentials>| {
@@ -1059,7 +1059,7 @@ mod resolve_tests {
 
     #[test]
     fn bedrock_refuses_a_bearer_token_and_an_incomplete_pair() {
-        let _env = crate::tests_support::env_lock();
+        let _env = crate::tests_support::env_lock_blocking();
         let _aws = AwsEnv::cleared();
         let c = catalogue();
         let resolve = |creds: ProviderCredentials| {

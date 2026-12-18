@@ -283,9 +283,11 @@ mod tests {
         storage::integration::IntegrationStorage,
     };
 
+    type QueryLog = Arc<Mutex<Vec<Vec<(String, String)>>>>;
+
     #[derive(Clone, Default)]
     struct Stub {
-        queries: Arc<Mutex<Vec<Vec<(String, String)>>>>,
+        queries: QueryLog,
         forbidden: Arc<Mutex<bool>>,
     }
 
@@ -440,7 +442,7 @@ mod tests {
 
     #[tokio::test]
     async fn list_events_fences_event_text_and_caps_at_fifty() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -475,7 +477,7 @@ mod tests {
 
     #[tokio::test]
     async fn free_busy_caps_at_five_calendars() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, _stub) = stub().await;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
         let (deps, integration, _dir) = setup().await;
@@ -501,7 +503,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_forbidden_calendar_maps_to_no_permission() {
-        let _guard = crate::tests_support::env_lock();
+        let _guard = crate::tests_support::env_lock().await;
         let (base, stub) = stub().await;
         *stub.forbidden.lock().unwrap() = true;
         unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }

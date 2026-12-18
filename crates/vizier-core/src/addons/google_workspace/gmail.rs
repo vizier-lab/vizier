@@ -335,28 +335,26 @@ pub fn build_event_payload(
     }
     let mut value = Value::Object(map);
     let over = |value: &Value| value.to_string().len() > limit_bytes;
-    if over(&value) {
-        if let Some(object) = value.as_object_mut() {
-            let had_body = object.remove("body").is_some();
-            object.insert("body_truncated".into(), Value::Bool(true));
-            if !had_body {
-                // Pathological headers or snippet: cut the snippet first so the object still fits.
-                let budget = limit_bytes.saturating_sub(512).min(4096);
-                if let Some(Value::String(snippet)) = object.get_mut("snippet") {
-                    let mut end = snippet.len().min(budget);
-                    while end > 0 && !snippet.is_char_boundary(end) {
+    if over(&value) && let Some(object) = value.as_object_mut() {
+        let had_body = object.remove("body").is_some();
+        object.insert("body_truncated".into(), Value::Bool(true));
+        if !had_body {
+            // Pathological headers or snippet: cut the snippet first so the object still fits.
+            let budget = limit_bytes.saturating_sub(512).min(4096);
+            if let Some(Value::String(snippet)) = object.get_mut("snippet") {
+                let mut end = snippet.len().min(budget);
+                while end > 0 && !snippet.is_char_boundary(end) {
+                    end -= 1;
+                }
+                snippet.truncate(end);
+            }
+            for key in ["from", "to", "subject"] {
+                if let Some(Value::String(text)) = object.get_mut(key) {
+                    let mut end = text.len().min(512);
+                    while end > 0 && !text.is_char_boundary(end) {
                         end -= 1;
                     }
-                    snippet.truncate(end);
-                }
-                for key in ["from", "to", "subject"] {
-                    if let Some(Value::String(text)) = object.get_mut(key) {
-                        let mut end = text.len().min(512);
-                        while end > 0 && !text.is_char_boundary(end) {
-                            end -= 1;
-                        }
-                        text.truncate(end);
-                    }
+                    text.truncate(end);
                 }
             }
         }
@@ -631,15 +629,15 @@ pub async fn reply_draft(
     if reply_all {
         let own = account.unwrap_or("").trim().to_ascii_lowercase();
         for address in split_addresses(&original.to).into_iter().chain(split_addresses(&original.cc)) {
-            if own.is_empty() || !address.to_ascii_lowercase().contains(&own) {
-                if !to.iter().any(|existing| existing.eq_ignore_ascii_case(&address)) {
-                    if original.cc.to_lowercase().contains(&address.to_lowercase()) {
-                        if !cc.iter().any(|existing: &String| existing.eq_ignore_ascii_case(&address)) {
-                            cc.push(address);
-                        }
-                    } else {
-                        to.push(address);
+            if (own.is_empty() || !address.to_ascii_lowercase().contains(&own))
+                && !to.iter().any(|existing| existing.eq_ignore_ascii_case(&address))
+            {
+                if original.cc.to_lowercase().contains(&address.to_lowercase()) {
+                    if !cc.iter().any(|existing: &String| existing.eq_ignore_ascii_case(&address)) {
+                        cc.push(address);
                     }
+                } else {
+                    to.push(address);
                 }
             }
         }

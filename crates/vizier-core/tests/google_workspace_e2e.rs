@@ -43,7 +43,7 @@ use vizier_core::{
     triggers,
 };
 
-static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 struct Dummyplug {
     child: Child,
@@ -245,7 +245,7 @@ async fn the_dummyplug_harness_starts() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn connecting_once_survives_a_restart_and_the_refresh_token_is_not_plaintext() {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _guard = ENV_LOCK.lock().await;
     let base = stub().await;
     unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
     let dir = tempfile::tempdir().unwrap();
@@ -359,7 +359,7 @@ async fn ask(runtime: &VizierRuntime, session: &VizierSession, text: &str) -> St
 
 #[tokio::test(flavor = "multi_thread")]
 async fn an_agent_turn_searches_and_reads_mail_fenced_without_attachment_bytes() {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _guard = ENV_LOCK.lock().await;
     let Some(dummyplug) = Dummyplug::start() else { return };
     dummyplug.ready().await;
     let base = stub().await;
@@ -694,14 +694,13 @@ async fn wait_for_runs(deps: &VizierDependencies, trigger_id: &str, expected: us
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_message_starts_one_fenced_run_and_a_restart_does_not_repeat_it() {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _guard = ENV_LOCK.lock().await;
     let Some(dummyplug) = Dummyplug::start() else { return };
     dummyplug.ready().await;
     let (base, stub) = mail_stub().await;
     unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
     let dir = tempfile::tempdir().unwrap();
     let config = config(&dir);
-    let workspace = config.workspace.clone();
     let trigger_id = "trg_gmail".to_string();
 
     {
@@ -917,7 +916,7 @@ fn push_request(packed: String, base_url: &str) -> vizier_core::triggers::PushRe
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_signed_push_runs_within_a_second_replays_duplicate_and_races_a_poll_once() {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _guard = ENV_LOCK.lock().await;
     let Some(dummyplug) = Dummyplug::start() else { return };
     dummyplug.ready().await;
     let (base, stub) = mail_stub().await;
@@ -1087,10 +1086,12 @@ const DRIVE_READ_SCOPE: &str = "https://www.googleapis.com/auth/drive.readonly";
 const DOCUMENTS_READ_SCOPE: &str = "https://www.googleapis.com/auth/documents.readonly";
 const SPREADSHEETS_READ_SCOPE: &str = "https://www.googleapis.com/auth/spreadsheets.readonly";
 
+type QueryLog = std::sync::Arc<std::sync::Mutex<Vec<Vec<(String, String)>>>>;
+
 #[derive(Clone)]
 struct EscalationStub {
     scope: std::sync::Arc<std::sync::Mutex<String>>,
-    calendar_queries: std::sync::Arc<std::sync::Mutex<Vec<Vec<(String, String)>>>>,
+    calendar_queries: QueryLog,
 }
 
 async fn escalation_token(
@@ -1202,7 +1203,7 @@ async fn connect_with_scope(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn scope_escalation_needs_consent_then_adds_only_the_calendar_scope() {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _guard = ENV_LOCK.lock().await;
     let Some(dummyplug) = Dummyplug::start() else { return };
     dummyplug.ready().await;
     let initial_scope = format!("{GMAIL_READ_SCOPE} {GMAIL_COMPOSE_SCOPE}");
@@ -1399,7 +1400,7 @@ async fn scope_escalation_needs_consent_then_adds_only_the_calendar_scope() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn each_service_switch_gates_its_tools_and_authorize_url_scopes() {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let _guard = ENV_LOCK.lock().await;
     let dir = tempfile::tempdir().unwrap();
     let config = config(&dir);
     let deps = VizierDependencies::new(config).await.unwrap();
