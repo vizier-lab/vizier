@@ -15,7 +15,7 @@
 - Q: What are the defaults? → A: Cleanup is off by default, on new and upgraded installs alike. Nothing is deleted until the owner turns it on.
 - Q: When does the first cleanup happen after it is turned on? → A: One full period later. A period of 30 days means cleanup first runs on day 30 after it was turned on, then every 30 days after that. Turning it on never deletes anything right away.
 - Q: Can a person start a cleanup themselves? → A: Yes. A person allowed to change the settings can run a cleanup now, on top of the automatic cycle.
-- Q: What about long-lived channels (Discord, Telegram, scheduled tasks, triggers, agent-to-agent)? → A: Not answered; taken as proposed: trim old messages of scheduled tasks, triggers and agent-to-agent conversations; leave Discord and Telegram alone in this version.
+- Q: What about long-lived channels (Discord, Telegram, other chat platforms, scheduled tasks, triggers, agent-to-agent)? → A: Trim them too: their messages older than the period are removed, the conversation itself stays.
 
 ## Background
 
@@ -124,6 +124,8 @@ On a server install, the operator turns cleanup on and sets the periods in the c
 - **Storage errors:** if a file can't be removed, the failure is logged and retried on the next run; one failure doesn't stop the rest of the run.
 - **Large backlog:** a run works in bounded batches so the install stays responsive. If it hits its time budget it carries on at the next daily check rather than waiting a full period.
 - **Install off at the due time:** a missed run happens shortly after the next start, once; missed cycles are not run several times over.
+- **Trimmed platform channels:** after a trim, the agent no longer sees or recalls the removed messages in that channel; the messages themselves stay on Discord or Telegram, which cleanup never touches. A trimmed channel that is idle longer than the period ends up with no stored messages but is not removed.
+- **A turn running in a long-lived channel:** messages older than the period are still trimmed; only the messages of the running turn are left alone.
 - **Clock jumps:** a run is due once its date has passed, so a clock change shifts a run by at most the size of the jump.
 
 ## Requirements *(mandatory)*
@@ -136,7 +138,7 @@ On a server install, the operator turns cleanup on and sets the periods in the c
 - **FR-004**: Changing the period of a cleanup that is on MUST restart its countdown from the time of the change. Turning a cleanup off MUST discard its countdown.
 - **FR-005**: The countdown MUST survive restarts. On a server, a restart with unchanged settings MUST keep the countdown; a changed setting counts as a change made at that start.
 - **FR-006**: A run of conversation cleanup MUST delete every WebUI or desktop conversation whose last message is older than the period, removing exactly what a manual delete of that conversation removes today.
-- **FR-007**: A run of conversation cleanup MUST also remove messages older than the period from scheduled-task, trigger and agent-to-agent conversations, together with files only those messages use. Discord and Telegram conversations MUST be left untouched in this version.
+- **FR-007**: Conversations that are one long stream rather than separate chats (Discord, Telegram and other chat-platform channels, scheduled tasks, triggers, agent-to-agent) MUST NOT be deleted as a whole; a run of conversation cleanup MUST instead remove their messages older than the period, together with what hangs off those messages (reactions, platform message links, files only those messages use). Newer messages stay and the conversation keeps working.
 - **FR-008**: A run of file cleanup MUST clear the files of every conversation whose last message is older than the period, with the same result as the existing manual "clear files" action, keeping the messages.
 - **FR-009**: A run of file cleanup MUST also remove files no conversation uses that are more than 24 hours old.
 - **FR-010**: Cleanup MUST NEVER remove a file still used by a conversation that is kept.

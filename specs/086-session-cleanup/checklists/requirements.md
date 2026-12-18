@@ -31,4 +31,4 @@
 
 ## Notes
 
-- Clarifications resolved 2026-12-18 (see spec Clarifications). Long-lived channels (FR-007) taken as proposed; the user did not answer that one.
+- Clarifications resolved 2026-12-18 (see spec Clarifications).
