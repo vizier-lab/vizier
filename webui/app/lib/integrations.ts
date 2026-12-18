@@ -12,12 +12,13 @@ export function mcpCategory(name: string): string {
     return TAKEN_CATEGORIES.has(name) ? `${name}_mcp` : name
 }
 
-export type CardState = 'reading' | 'failed' | 'installed' | 'disabled' | 'pairing'
+export type CardState = 'reading' | 'failed' | 'installed' | 'disabled' | 'pairing' | 'needs_attention'
 export type ServerState = 'connected' | 'reconnecting' | 'disabled' | 'failed'
 
 /** A channel or addon card's status. */
 export function cardState(s: IntegrationState, enabled: boolean): CardState {
     if (!enabled || s.state === 'disabled') return 'disabled'
+    if (s.state === 'needs_attention') return 'needs_attention'
     if (s.state === 'failed' || s.state === 'unreachable' || s.state === 'incomplete') return 'failed'
     if (s.state === 'running') return 'reading'
     if (s.state === 'pairing') return 'pairing'
@@ -34,10 +35,35 @@ export function serverState(s: IntegrationState, enabled: boolean): ServerState 
         case 'failed':
         case 'unreachable':
         case 'incomplete':
+        case 'needs_attention':
             return 'failed'
         default:
             return 'reconnecting'
     }
+}
+
+const ATTENTION_SENTENCES: Record<string, string> = {
+    invalid_grant: 'Sign in to Google again to reconnect this account.',
+    consent_required: 'Google consent is needed for the services switched on; connect the account again.',
+    account_mismatch: 'The Google account no longer matches the connected account; connect it again.',
+    client_rejected: 'Google refused the OAuth client id or secret; check them and connect again.',
+}
+
+/** The fixed sentence for an attention reason; the server's four codes are closed. */
+export function attentionMessage(reason: string | null | undefined): string | undefined {
+    if (!reason) return undefined
+    return ATTENTION_SENTENCES[reason] ?? 'This integration needs a person to check it.'
+}
+
+/** The reason an integration needs a person, from either field the API carries. */
+export function attentionReason(item: Pick<IntegrationItem, 'attention' | 'status'>): string | undefined {
+    if (item.attention) return item.attention
+    return item.status.state === 'needs_attention' ? item.status.reason : undefined
+}
+
+/** Whether an OAuth kind's settings hold a grant (the secret is masked, never empty). */
+export function hasGrant(settings: Record<string, unknown>): boolean {
+    return Boolean(settings.refresh_token || settings.account)
 }
 
 /** The line under a status: why it is down, and when it tries again. */
@@ -48,6 +74,7 @@ export function stateDetail(s: IntegrationState, now: number = Date.now()): stri
         return left == null ? s.last_error : `${s.last_error} · retry in ${left}s`
     }
     if (s.state === 'failed' || s.state === 'unreachable') return s.last_error
+    if (s.state === 'needs_attention') return attentionMessage(s.reason)
     return undefined
 }
 

@@ -377,7 +377,7 @@ function Settings({ trigger: t, kind, manages, publishes, onReplaceSecret }: { t
                 </Section>
             )}
             {t.address_path && (
-                <Section title="Address" action={manages && publishes && <Button size="sm" variant="ghost" onClick={onReplaceSecret}>Replace secret</Button>}>
+                <Section title="Address" action={manages && publishes && generatedSecret && <Button size="sm" variant="ghost" onClick={onReplaceSecret}>Replace secret</Button>}>
                     <CodeBlock code={webhookAddress(t.address_path)} />
                     {generatedSecret && <KeyValueList items={[{ label: generatedSecret.label, value: <span className="type-mono-sm">{String(t.settings[generatedSecret.key] ?? '–')}</span> }]} />}
                 </Section>

@@ -10,6 +10,7 @@ export type IntegrationState =
     | { state: 'running'; tools?: number | null }
     | { state: 'reconnecting'; last_error: string; next_retry_at?: string | null }
     | { state: 'failed'; last_error: string }
+    | { state: 'needs_attention'; reason: string }
     | { state: 'unreachable'; last_error: string }
     | { state: 'unknown' }
 
@@ -23,6 +24,8 @@ export type IntegrationItem = {
     settings: Record<string, unknown>
     missing?: string[]
     status: IntegrationState
+    /** The durable attention reason, or null when clear. */
+    attention?: string | null
     can_edit: boolean
     legacy_linked?: { agents: { agent_id: string; name: string }[]; others: number }
 }
@@ -33,7 +36,16 @@ export type IntegrationList = {
     items: IntegrationItem[]
 }
 
-export type KindField = { key: string; label: string; type: string; required?: boolean; default?: unknown; options?: string[] }
+export type KindField = {
+    key: string
+    label: string
+    type: string
+    required?: boolean
+    default?: unknown
+    options?: string[]
+    generated?: boolean
+    advanced?: boolean
+}
 export type Kind = {
     id: string
     family: IntegrationFamily
@@ -45,7 +57,11 @@ export type Kind = {
     required_permission?: string | null
     /** What to read before adding it; blank lines separate paragraphs. */
     warning?: string | null
+    /** The kind declares an OAuth flow the client can start. */
+    oauth?: boolean
 }
+
+export type OAuthStart = { authorize_url: string; expires_at: string }
 
 export type GrantState = { on: boolean; granted_by?: string | null; granted_at?: string | null }
 export type Grants = { can_manage: boolean; grants: Record<IntegrationFamily, GrantState> }
@@ -70,6 +86,8 @@ export const createIntegration = (agentId: string, body: { kind: string; name: s
     api.post<IntegrationItem>(base(agentId), body)
 export const updateIntegration = (id: string, body: { name?: string; settings?: unknown; enabled?: boolean }) =>
     api.put<IntegrationItem>(`/integrations/${encodeURIComponent(id)}`, body)
+export const startOAuth = (agentId: string, integrationId: string, redirect: 'server' | 'loopback' = 'server') =>
+    api.post<OAuthStart>(`${base(agentId)}/${encodeURIComponent(integrationId)}/oauth/start`, { redirect })
 export const removeIntegration = (agentId: string, id: string) =>
     api.delete<{ outcome: 'deleted' | 'unlinked' }>(`${base(agentId)}/${encodeURIComponent(id)}`)
 export const integrationKinds = (family: IntegrationFamily) => api.get<Kind[]>(`/integrations/kinds?family=${family}`)

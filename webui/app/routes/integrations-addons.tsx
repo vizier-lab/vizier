@@ -1,10 +1,12 @@
-import { AddonTile, Button, Callout, EmptyState, PanelHeader, SearchField, Skeleton, Status, Switch } from '@vizier/design'
-import { useEffect, useMemo, useState } from 'react'
+import { AddonTile, Button, Callout, EmptyState, Notice, PanelHeader, SearchField, Skeleton, Status, Switch } from '@vizier/design'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 import {
     createIntegration,
     integrationKinds,
+    listIntegrations,
     removeIntegration,
+    startOAuth,
     updateIntegration,
     type IntegrationItem,
     type Kind,
@@ -12,7 +14,8 @@ import {
 import { isDesktop, transport } from '../api/transport'
 import { mayAddAddon, offeredAddons, usePermissions } from '../lib/access'
 import { setBrowserAddon, WEB_BROWSER_ADDON } from '../lib/clientTools/browser'
-import { cardState, stateDetail } from '../lib/integrations'
+import { attentionMessage, attentionReason, cardState, hasGrant, stateDetail } from '../lib/integrations'
+import { openAuthorizeWindow, pollOAuthIntegration } from '../lib/oauth'
 import { useIntegrationList } from '../lib/useIntegrationList'
 import { ActivityCard } from '../screens/integrations/ActivityCard'
 import { AddonDialog } from '../screens/integrations/AddonForm'
@@ -37,6 +40,15 @@ export default function IntegrationsAddons() {
     const [managing, setManaging] = useState<IntegrationItem | null>(null)
     const [removing, setRemoving] = useState<IntegrationItem | null>(null)
     const [forgetting, setForgetting] = useState(false)
+    const [connecting, setConnecting] = useState<string>()
+    const alive = useRef(true)
+
+    useEffect(() => {
+        alive.current = true
+        return () => {
+            alive.current = false
+        }
+    }, [])
 
     useEffect(() => {
         integrationKinds('addon').then(setKinds, () => setKinds([]))
@@ -64,6 +76,29 @@ export default function IntegrationsAddons() {
         () => offeredAddons(kinds ?? [], (data?.items ?? []).map((i) => i.kind), permissions).filter((k) => matches(k.name, k.description)),
         [kinds, data, permissions, q]
     )
+
+    const connect = async (target: IntegrationItem) => {
+        setConnecting(target.id)
+        try {
+            await openAuthorizeWindow(() => startOAuth(agentId, target.id))
+            const settled = await pollOAuthIntegration(
+                async () => {
+                    const page = await listIntegrations(agentId, 'addon')
+                    return page.items.find((entry) => entry.id === target.id)
+                },
+                { stopped: () => !alive.current }
+            )
+            if (!alive.current) return
+            await reload()
+            if (settled?.status.state === 'running') toast.success('Account connected')
+            else if (settled) toast.error('The addon still needs attention', attentionMessage(attentionReason(settled)))
+            else toast.error('Still waiting for sign-in', 'Finish in the browser window, then press Connect again.')
+        } catch (e) {
+            toast.error('Couldn’t connect the addon', e instanceof Error ? e.message : undefined)
+        } finally {
+            if (alive.current) setConnecting(undefined)
+        }
+    }
 
     const change = async (what: Promise<unknown>, failure: string) => {
         try {
@@ -115,8 +150,12 @@ export default function IntegrationsAddons() {
                                         const kind = kindOf(item.kind)
                                         const state = cardState(item.status, item.enabled)
                                         const detail = stateDetail(item.status)
+                                        const attention = attentionReason(item)
+                                        const account = typeof item.settings.account === 'string' && item.settings.account.trim() ? item.settings.account : undefined
+                                        const connected = hasGrant(item.settings)
                                         // Someone who may not add it can still turn it off or take it away.
                                         const blocked = !mayAddAddon(kind, permissions)
+                                        const canConnect = Boolean(kind?.oauth && item.can_edit && !blocked)
                                         return (
                                             <AddonTile
                                                 key={item.id}
@@ -130,6 +169,18 @@ export default function IntegrationsAddons() {
                                                 }
                                             >
                                                 {state === 'failed' && detail && <p className="mr-auto type-small text-failed-text">{detail}</p>}
+                                                {state === 'needs_attention' && attention && (
+                                                    <div className="w-full">
+                                                        <Notice tone="retrying" icon="alert" title="Needs attention">
+                                                            {attentionMessage(attention)}
+                                                        </Notice>
+                                                    </div>
+                                                )}
+                                                {kind?.oauth && account && (
+                                                    <span className="w-full type-small text-muted">
+                                                        Connected as <span className="type-mono-sm text-soft">{account}</span>
+                                                    </span>
+                                                )}
                                                 <span className="flex items-center gap-8 type-ui text-muted">
                                                     <Switch
                                                         checked={item.enabled}
@@ -139,16 +190,29 @@ export default function IntegrationsAddons() {
                                                     />
                                                     {item.enabled ? 'On' : 'Off'}
                                                 </span>
-                                                {item.can_edit &&
-                                                    (blocked ? (
-                                                        <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoving(item)}>
-                                                            Remove
+                                                <span className="flex items-center gap-8">
+                                                    {canConnect && (attention || !connected || state === 'failed') && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant={attention || !connected ? 'primary' : 'secondary'}
+                                                            icon="link"
+                                                            loading={connecting === item.id}
+                                                            onClick={() => void connect(item)}
+                                                        >
+                                                            Connect
                                                         </Button>
-                                                    ) : (
-                                                        <Button size="sm" variant="ghost" icon="settings" onClick={() => setManaging(item)}>
-                                                            Manage
-                                                        </Button>
-                                                    ))}
+                                                    )}
+                                                    {item.can_edit &&
+                                                        (blocked ? (
+                                                            <Button size="sm" variant="ghost" icon="trash" onClick={() => setRemoving(item)}>
+                                                                Remove
+                                                            </Button>
+                                                        ) : (
+                                                            <Button size="sm" variant="ghost" icon="settings" onClick={() => setManaging(item)}>
+                                                                Manage
+                                                            </Button>
+                                                        ))}
+                                                </span>
                                             </AddonTile>
                                         )
                                     })}
@@ -196,7 +260,9 @@ export default function IntegrationsAddons() {
             <AddonDialog
                 kind={installing}
                 mode="install"
+                agentId={agentId}
                 onClose={() => setInstalling(null)}
+                onRefresh={reload}
                 onSave={async (kind, settings) => {
                     await createIntegration(agentId, { kind: kind.id, name: kind.name, settings })
                     setInstalling(null)
@@ -208,6 +274,8 @@ export default function IntegrationsAddons() {
                 kind={managing ? kindOf(managing.kind) ?? null : null}
                 mode="manage"
                 item={managing ?? undefined}
+                agentId={agentId}
+                onRefresh={reload}
                 onClose={() => setManaging(null)}
                 onRemove={() => {
                     const target = managing

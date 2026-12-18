@@ -40,6 +40,11 @@ export const Agents: Story = {
   ),
 };
 
+/** An integration waiting for a person: a grant refused, or consent for a service switched on. */
+export const NeedsAttention: Story = {
+  args: { state: "needs_attention", font: "sans" },
+};
+
 /** Every state, both fonts. */
 export const All: Story = {
   render: () => (
