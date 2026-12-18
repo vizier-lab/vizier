@@ -29,6 +29,12 @@ describe('Guided abilities', () => {
         expect(d.selfManage).toEqual({ addon: true, channel: true, mcp: true })
     })
 
+    it('starts a new agent learning from its chats, which can be unticked', () => {
+        const d = newDraft('guided')
+        expect([hasAbility(d, 'learn'), hasAbility(d, 'dream')]).toEqual([true, false])
+        expect(setAbility(d, 'learn', false).form.reflectionEnabled).toBe(false)
+    })
+
     it('fills in the usual model of who draws', () => {
         const d = chooseArtist(setAbility(newDraft('guided'), 'draw', true), 'openai')
         expect([d.form.imageGen, d.form.imageGenModel]).toEqual([true, 'dall-e-3'])
@@ -36,15 +42,15 @@ describe('Guided abilities', () => {
 
     it('offers only what the role allows', () => {
         const create = offeredAbilities(kinds, ['agents:create'])
-        expect(create).toEqual(['voice', 'draw', 'dream'])
+        expect(create).toEqual(['voice', 'draw', 'learn', 'dream'])
         expect(guidedStart(newDraft('guided'), create).addons).toEqual([])
         const all = offeredAbilities(kinds, ['agents:create', 'agents:integrations', 'metavizier', 'agents:shell'])
-        expect(all).toEqual(['web', 'docs', 'voice', 'draw', 'dream', 'self', 'agents', 'shell'])
+        expect(all).toEqual(['web', 'docs', 'voice', 'draw', 'learn', 'dream', 'self', 'agents', 'shell'])
         expect(offeredAbilities(kinds, ['agents:integrations'])).not.toContain('shell')
     })
 
     it('offers voice only when the build has local speech', () => {
         expect(offeredAbilities(kinds, ['agents:create'], (c) => c === 'provider/media')).toContain('voice')
-        expect(offeredAbilities(kinds, ['agents:create'], () => false)).toEqual(['draw', 'dream'])
+        expect(offeredAbilities(kinds, ['agents:create'], () => false)).toEqual(['draw', 'learn', 'dream'])
     })
 })

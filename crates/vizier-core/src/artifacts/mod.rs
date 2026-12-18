@@ -51,11 +51,13 @@ fn revision_origin(actor: &Requester) -> crate::schema::RevisionOrigin {
             },
             trigger: RevisionTrigger::Api,
             dream_cycle: None,
+            reflection: None,
         },
         Requester::Agent(agent) => RevisionOrigin {
             actor: RevisionActor::Agent,
             trigger: RevisionTrigger::Conversation,
             dream_cycle: None,
+            reflection: None,
         },
     }
 }

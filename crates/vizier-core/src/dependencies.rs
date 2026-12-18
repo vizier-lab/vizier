@@ -125,6 +125,8 @@ pub struct VizierDependencies {
     /// memory. The local implementation reaches the agent manager over the bus; a networked
     /// one lands in #168/#169 against the same contract.
     pub agents: Arc<dyn crate::agents_client::AgentsClient>,
+    /// What this node's agents share when reflecting on chats.
+    pub(crate) learning: crate::learning::run::NodeLearning,
 }
 
 /// Old (pre-bundle) memory frontmatter shape, kept only so `migrate_memory_to_bundles` can parse
@@ -405,6 +407,7 @@ impl VizierDependencies {
             #[cfg(feature = "subapp")]
             apps: None,
             config: Arc::new(config.clone()),
+            learning: crate::learning::run::NodeLearning::new(&config.reflection),
             storage,
             sql,
             transport,

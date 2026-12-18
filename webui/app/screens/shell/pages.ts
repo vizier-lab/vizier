@@ -11,7 +11,7 @@ export const PAGE_PATH: Record<AgentPage, string> = {
     triggers: '/triggers',
     skills: '/skills',
     functions: '/functions',
-    dreams: '/dream',
+    learning: '/learning',
     channels: '/integrations/channels',
     addons: '/integrations/addons',
     mcp: '/integrations/mcp',

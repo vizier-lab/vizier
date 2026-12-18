@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::{fs, num::NonZeroUsize, path::PathBuf};
 
 use anyhow::{Result, bail};
 use clap::{Args, ValueEnum};
@@ -273,6 +273,22 @@ fn base_url(cli: Option<&str>, env: Option<&str>) -> Result<Option<String>> {
     vizier_core::config::base_url::normalize(raw).map_err(|e| anyhow::anyhow!("{source}: {e}"))
 }
 
+/// A reflection limit from the environment. An empty one is "not given", so the config file's
+/// still applies; anything but a whole number of at least 1 is a startup error.
+fn reflection_limit(name: &str, value: Option<&str>) -> Result<Option<NonZeroUsize>> {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    value
+        .parse()
+        .map(Some)
+        .map_err(|_| anyhow::anyhow!("{name}: '{value}' is not a whole number of at least 1"))
+}
+
+fn reflection_env(name: &str) -> Result<Option<NonZeroUsize>> {
+    reflection_limit(name, std::env::var(name).ok().as_deref())
+}
+
 pub fn run(args: RunArgs) -> Result<()> {
     let shutdown_grace = shutdown_grace(
         args.shutdown_grace,
@@ -312,6 +328,8 @@ pub fn run(args: RunArgs) -> Result<()> {
         }),
         trusted_proxies: None,
         base_url: base_url(args.base_url.as_deref(), std::env::var("VIZIER_BASE_URL").ok().as_deref())?,
+        reflection_max_per_agent: reflection_env("VIZIER_REFLECTION_MAX_PER_AGENT")?,
+        reflection_max_per_node: reflection_env("VIZIER_REFLECTION_MAX_PER_NODE")?,
     };
     config.apply_overrides(&overrides);
 
@@ -444,6 +462,18 @@ mod tests {
         );
         assert!(shutdown_grace(Some(0), None).is_err());
         assert!(shutdown_grace(None, Some("not-a-number")).is_err());
+    }
+
+    #[test]
+    fn learning_limit_from_the_environment_is_a_whole_number_of_at_least_one() {
+        let name = "VIZIER_REFLECTION_MAX_PER_NODE";
+        assert_eq!(reflection_limit(name, Some(" 25 ")).unwrap(), NonZeroUsize::new(25));
+        assert_eq!(reflection_limit(name, None).unwrap(), None);
+        assert_eq!(reflection_limit(name, Some("  ")).unwrap(), None);
+        for wrong in ["0", "-2", "1.5", "many"] {
+            let error = reflection_limit(name, Some(wrong)).unwrap_err().to_string();
+            assert!(error.starts_with(name) && error.contains(wrong), "{error}");
+        }
     }
 
     #[test]

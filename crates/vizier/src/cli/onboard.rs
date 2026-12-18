@@ -115,6 +115,7 @@ pub fn onboard(args: OnboardArgs) -> Result<()> {
         catalogue: Default::default(),
         subagents: Default::default(),
         triggers: Default::default(),
+        reflection: Default::default(),
     };
 
     config.save(config_path.clone(), "".into())?;

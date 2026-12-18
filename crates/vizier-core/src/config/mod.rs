@@ -1,3 +1,4 @@
+use std::num::NonZeroUsize;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -177,6 +178,9 @@ pub struct VizierConfig {
     /// Triggers.
     #[serde(default)]
     pub triggers: TriggersConfig,
+    /// Learning from chats once they are quiet.
+    #[serde(default)]
+    pub reflection: ReflectionConfig,
     /// Trusted reverse proxy addresses or CIDRs for forwarded headers.
     #[serde(default)]
     pub trusted_proxies: Vec<String>,
@@ -207,6 +211,35 @@ impl Default for SubagentsConfig {
     fn default() -> Self {
         Self {
             max_depth: default_subagents_max_depth(),
+        }
+    }
+}
+
+/// How many reflections, the passes that learn from a quiet chat, run at once. A provider with
+/// room for more lets a busy server keep up.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct ReflectionConfig {
+    /// For one agent.
+    #[serde(default = "default_reflections_per_agent")]
+    pub max_per_agent: NonZeroUsize,
+    /// On one node, over all its agents.
+    #[serde(default = "default_reflections_per_node")]
+    pub max_per_node: NonZeroUsize,
+}
+
+fn default_reflections_per_agent() -> NonZeroUsize {
+    NonZeroUsize::MIN
+}
+
+fn default_reflections_per_node() -> NonZeroUsize {
+    NonZeroUsize::MIN.saturating_add(9)
+}
+
+impl Default for ReflectionConfig {
+    fn default() -> Self {
+        Self {
+            max_per_agent: default_reflections_per_agent(),
+            max_per_node: default_reflections_per_node(),
         }
     }
 }
@@ -294,6 +327,8 @@ pub struct RunOverrides {
     /// Already checked by [`base_url::normalize`]; `Some(None)` would mean "unset", which no
     /// caller needs, so a set override is always an address.
     pub base_url: Option<String>,
+    pub reflection_max_per_agent: Option<NonZeroUsize>,
+    pub reflection_max_per_node: Option<NonZeroUsize>,
 }
 
 impl VizierConfig {
@@ -403,6 +438,12 @@ impl VizierConfig {
         if let Some(b) = &overrides.base_url {
             self.base_url = Some(b.clone());
         }
+        if let Some(n) = overrides.reflection_max_per_agent {
+            self.reflection.max_per_agent = n;
+        }
+        if let Some(n) = overrides.reflection_max_per_node {
+            self.reflection.max_per_node = n;
+        }
     }
 }
 
@@ -431,6 +472,7 @@ impl Default for VizierConfig {
             catalogue: CatalogueConfig::default(),
             subagents: SubagentsConfig::default(),
             triggers: TriggersConfig::default(),
+            reflection: ReflectionConfig::default(),
             trusted_proxies: Vec::new(),
             base_url: None,
             fleet: None,
@@ -486,6 +528,42 @@ mod memory_limits_tests {
         // An agent config saved before this existed must load unchanged.
         let limits: MemoryLimits = serde_yaml::from_str("{}").unwrap();
         assert_eq!(limits, MemoryLimits::default());
+    }
+}
+
+#[cfg(test)]
+mod learning_config_tests {
+    use super::*;
+
+    fn limits(config: &ReflectionConfig) -> (usize, usize) {
+        (config.max_per_agent.get(), config.max_per_node.get())
+    }
+
+    #[test]
+    fn learning_limits_default_and_come_from_the_file() {
+        assert_eq!(limits(&VizierConfig::default().reflection), (1, 10));
+        let given: ReflectionConfig = serde_yaml::from_str("{}").unwrap();
+        assert_eq!(limits(&given), (1, 10));
+        let given: ReflectionConfig = serde_yaml::from_str("max_per_agent: 4").unwrap();
+        assert_eq!(limits(&given), (4, 10));
+        for wrong in ["max_per_agent: 0", "max_per_node: -1", "max_per_node: many"] {
+            assert!(serde_yaml::from_str::<ReflectionConfig>(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn learning_limits_given_at_start_win_over_the_file() {
+        let mut config = VizierConfig {
+            reflection: serde_yaml::from_str("{max_per_agent: 2, max_per_node: 3}").unwrap(),
+            ..Default::default()
+        };
+
+        config.apply_overrides(&RunOverrides {
+            reflection_max_per_node: NonZeroUsize::new(40),
+            ..Default::default()
+        });
+
+        assert_eq!(limits(&config.reflection), (2, 40));
     }
 }
 

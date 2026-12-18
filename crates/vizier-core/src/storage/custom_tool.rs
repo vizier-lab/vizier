@@ -20,6 +20,8 @@ pub enum CustomToolActor {
     Agent,
     /// The agent's dream cycle.
     Dream { cycle_id: String },
+    /// The agent, reflecting on a chat.
+    Reflection { reflection_id: String },
     /// A person, from the WebUI or the API.
     Person { user_id: String, name: String },
 }
@@ -34,6 +36,9 @@ impl CustomToolActor {
         match self {
             Self::Agent => ("agent", None, None, None),
             Self::Dream { cycle_id } => ("dream", None, None, Some(cycle_id.clone())),
+            Self::Reflection { reflection_id } => {
+                ("reflection", Some(reflection_id.clone()), None, None)
+            }
             Self::Person { user_id, name } => {
                 ("person", Some(user_id.clone()), Some(name.clone()), None)
             }
@@ -48,6 +53,9 @@ impl CustomToolActor {
     ) -> Self {
         match kind {
             "dream" => Self::Dream { cycle_id: cycle.unwrap_or_default() },
+            "reflection" => Self::Reflection {
+                reflection_id: id.unwrap_or_default(),
+            },
             "person" => Self::Person {
                 user_id: id.unwrap_or_default(),
                 name: name.unwrap_or_default(),
@@ -61,6 +69,7 @@ impl CustomToolActor {
         match self {
             Self::Agent => "you".into(),
             Self::Dream { cycle_id } => format!("a dream ({cycle_id})"),
+            Self::Reflection { .. } => "a reflection".into(),
             Self::Person { name, .. } => name.clone(),
         }
     }

@@ -1,6 +1,7 @@
 //! Accepted work that has not finished: one `session_turn`
 //! row per request from `send_request` until its turn ends, so a restart can pick it up again.
 
+use crate::time::Timestamp;
 use anyhow::Result;
 
 use crate::schema::{VizierRequest, VizierSession};
@@ -42,10 +43,11 @@ pub trait TurnStorage {
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn note_resume(&self, id: i64, steps: usize) -> Result<u32>;
 
-    /// The turn ended in any way: delete its row.
+    /// The turn ended in any way: delete its row. With `reflect_at`, its chat is due for a
+    /// reflection then, written with the deletion so a crash cannot come between the two.
     ///
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
-    async fn finish_turn(&self, id: i64) -> Result<()>;
+    async fn finish_turn(&self, id: i64, reflect_at: Option<Timestamp>) -> Result<()>;
 
     /// Delete every row of a session (an abort).
     ///
@@ -120,8 +122,8 @@ impl TurnStorage for VizierStorage {
         self.0.note_resume(id, steps).await
     }
 
-    async fn finish_turn(&self, id: i64) -> Result<()> {
-        self.0.finish_turn(id).await
+    async fn finish_turn(&self, id: i64, reflect_at: Option<Timestamp>) -> Result<()> {
+        self.0.finish_turn(id, reflect_at).await
     }
 
     async fn cancel_session_turns(&self, session: &VizierSession) -> Result<usize> {

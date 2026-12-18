@@ -58,13 +58,14 @@ A message from a person (WebUI, Discord, Telegram), a scheduled task run and a d
 | `gen_ai.operation.name` | `invoke_agent` |
 | `gen_ai.agent.id` | the agent id |
 | `gen_ai.conversation.id` | the full session slug, e.g. `otel__discord__123456789` |
-| `vizier.channel.type` | `discord`, `telegram`, `http`, `task`, `inter_agent`, `subagent`, `dream`, `system` |
+| `vizier.channel.type` | `discord`, `telegram`, `http`, `task`, `inter_agent`, `subagent`, `dream`, `reflection`, `system` |
 | `vizier.channel.id` | Discord channel id, Telegram chat id, or the WebUI channel id |
 | `vizier.http.user` | WebUI/API user (`http` only) |
 | `vizier.task.slug` | the scheduled task (`task` only) |
 | `vizier.inter_agent.participants` | comma-separated agent ids (`inter_agent` only) |
-| `vizier.dream.stage` | `extraction` or `consolidation` (`dream` only) |
-| `vizier.dream.source` | the conversation being reflected on (`dream` only) |
+| `vizier.reflection.source` | the chat being learned from (`reflection` only) |
+| `vizier.dream.stage` | `review` (`dream` only) |
+| `vizier.dream.source` | the conversation a dream runs for (`dream` only) |
 | `vizier.topic` | the conversation topic, when there is one |
 | `vizier.request.kind` | `chat`, `prompt`, `silent_read`, `unattended`, `command`, `audio_chat`, `audio_prompt`, `background_report`, `btw` |
 | `vizier.background_depth` | how many background hops led to this turn (0 for a person's message) |

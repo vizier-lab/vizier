@@ -29,6 +29,15 @@ pub trait DreamJournalStorage {
         agent_id: AgentId,
         stage: DreamStage,
     ) -> Result<Option<DreamJournalEntry>>;
+
+    /// The name and version of each function version a dream cycle wrote.
+    async fn list_dream_function_versions(
+        &self,
+        _agent_id: AgentId,
+        _cycle_id: &str,
+    ) -> Result<Vec<(String, i64)>> {
+        Ok(vec![])
+    }
     async fn list_dream_entries_by_cycle(
         &self,
         agent_id: AgentId,
@@ -57,6 +66,14 @@ pub trait DreamJournalStorage {
 
 #[async_trait::async_trait]
 impl DreamJournalStorage for VizierStorage {
+    async fn list_dream_function_versions(
+        &self,
+        agent_id: AgentId,
+        cycle_id: &str,
+    ) -> Result<Vec<(String, i64)>> {
+        self.0.list_dream_function_versions(agent_id, cycle_id).await
+    }
+
     async fn save_dream_entry(&self, entry: DreamJournalEntry) -> Result<()> {
         self.0.save_dream_entry(entry).await
     }

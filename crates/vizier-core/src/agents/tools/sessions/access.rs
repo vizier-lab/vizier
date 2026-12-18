@@ -25,7 +25,10 @@ pub fn may_wake(ctx: &ToolContext) -> bool {
     ctx.subagent_depth == 0
         && !matches!(
             ctx.session.1,
-            VizierChannelId::Dream(..) | VizierChannelId::Subagent | VizierChannelId::Workspace(_)
+            VizierChannelId::Dream(..)
+                | VizierChannelId::Reflection(_)
+                | VizierChannelId::Subagent
+                | VizierChannelId::Workspace(_)
         )
         && ctx.session.1.platform().is_none()
 }

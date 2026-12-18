@@ -90,6 +90,8 @@ export type AgentDetail = {
     fetch: boolean
     http_client: boolean
     prompt_timeout: string
+    /** Whether it learns from each chat once the chat is quiet. */
+    reflection_enabled: boolean
     dream_enabled: boolean
     dream_schedule?: string | null
     dream_provider?: string | null
@@ -132,6 +134,7 @@ export type AgentInput = {
     max_tokens?: number | null
     context_window?: number | null
     prompt_timeout?: string
+    reflection_enabled?: boolean
     dream_enabled?: boolean
     dream_schedule?: string | null
     dream_provider?: string | null

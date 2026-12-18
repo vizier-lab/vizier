@@ -6,7 +6,7 @@ import { api } from '../client'
 // agent creates them, so there is no create call.
 
 /** Who made a version or a change. */
-export type FunctionAuthor = { kind: 'agent' } | { kind: 'dream'; dream_cycle_id: string } | { kind: 'person'; name: string }
+export type FunctionAuthor = { kind: 'agent' } | { kind: 'dream'; dream_cycle_id: string } | { kind: 'reflection' } | { kind: 'person'; name: string }
 
 export type FunctionSummary = {
     id: string
@@ -68,6 +68,8 @@ export type FunctionVersion = {
     category: string
     reason?: string
     restored_from?: number
+    /** The journal entry of the reflection that wrote it. */
+    learning_entry_id?: string
 }
 
 export type FunctionDiff = {

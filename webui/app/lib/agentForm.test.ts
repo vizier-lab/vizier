@@ -14,6 +14,7 @@ const detail = (patch: Partial<AgentDetail> = {}): AgentDetail => ({
     fetch: true,
     http_client: false,
     prompt_timeout: '10m',
+    reflection_enabled: true,
     dream_enabled: false,
     tools_timeout: '30m',
     silent_read_initiative_chance: 0,

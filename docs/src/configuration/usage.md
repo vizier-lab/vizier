@@ -3,7 +3,7 @@
 Every agent has a **Usage** page: what it spent on models in a period, where that went, and what
 cost the most. It counts every call vizier makes on the agent's behalf:
 
-- **Text**: every language-model completion. That includes chat turns, scheduled runs, dreams,
+- **Text**: every language-model completion. That includes chat turns, scheduled runs, reflections, dreams,
   checkpoint summaries, image reading and the rounds of turns that later failed.
 - **Images**: every image the agent generates.
 - **Speech**: every piece of speech it synthesizes, whether from the speech tool, a spoken reply or
@@ -13,7 +13,7 @@ cost the most. It counts every call vizier makes on the agent's behalf:
 - **Embeddings**: every embedding request for its memory and skills. That covers writes,
   searches, the automatic recall at the start of a turn, and re-indexing.
 
-The page can be narrowed by **activity** (Chat, Scheduled, Dreams, …) and by **kind** (Text,
+The page can be narrowed by **activity** (Chat, Reflection, Scheduled, Dreams, …) and by **kind** (Text,
 Images, Speech, Transcription, Embeddings), and broken down by activity, kind, model or channel.
 
 ## How media calls are counted

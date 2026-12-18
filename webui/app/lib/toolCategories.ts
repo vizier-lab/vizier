@@ -33,20 +33,20 @@ export type BuiltinCategory =
     | 'consultations'
     | 'sessions'
     | 'triggers'
-    // Not a `ToolCategory`: the sandbox's own lookups and the dream journal.
+    // Not a `ToolCategory`: the sandbox's own lookups.
     | 'lookup'
-    | 'dreams'
 
 export const BUILTIN_TOOLS: Record<string, BuiltinCategory> = {
     memory_search: 'memory',
     memory_read: 'memory',
     memory_write: 'memory',
+    memory_edit: 'memory',
     memory_list: 'memory',
     memory_follow: 'memory',
     memory_graph: 'memory',
     memory_delete: 'memory',
     memory_delete_bundle: 'memory',
-    read_dream_journal: 'memory',
+    read_learning_journal: 'memory',
     schedule_one_time_task: 'scheduling',
     schedule_cron_task: 'scheduling',
     list_task: 'scheduling',
@@ -154,11 +154,10 @@ export const BUILTIN_TOOLS: Record<string, BuiltinCategory> = {
     ui_examples: 'ui',
 }
 
-/** The sandbox's own tools and the journal writer: built in, but in no `ToolCategory`. */
+/** The sandbox's own tools: built in, but in no `ToolCategory`. */
 export const UNCATEGORISED_TOOLS: Record<string, BuiltinCategory> = {
     list_tool_functions: 'lookup',
     describe_tool_function: 'lookup',
-    write_dream_journal: 'dreams',
 }
 
 /** Addon ids: an addon's tools are named `<id>_<tool>`. */

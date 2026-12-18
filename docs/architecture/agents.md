@@ -72,3 +72,9 @@ The document is written once at agent spawn by `BundleMemoryStore::seed_identity
 Memory writes are bounded by `config::MemoryLimits` (8 KiB ceiling / 4 KiB soft limit; the identity document is 4 KiB / 1.5 KiB because it is paid for every turn). Both rules live in `BundleMemoryStore::write_memory_inner`, the single write path every caller funnels through, so a tool write, an HTTP write, a rollback and an import are judged identically. Over the ceiling is a refusal carrying the overage and a split pattern; over the soft limit is a success carrying a separate `warning` field. A document already above the ceiling accepts a shorter write and refuses a longer one, so the limit is not a trap.
 
 The product-facing term is still **Core**; only where it lives changed. `templates/CORE.md` (`constant::CORE_MD`) stays the default identity source. The `/core` HTTP API is kept as a **deprecated projection** over this document — same response shapes, one document behind both — and removal is tracked in issue #82.
+
+## What an agent learns from (`learning/`)
+
+A chat turn marks the chat for reflection (see [scheduler.md](scheduler.md)); a side chat, a silent read the agent took no part in, a task run, a dream and a worker's session do not (`VizierChannelId::reflects`). A reflection and a dream are **learning turns** (`ToolContext::in_learning`): nobody is there, so their scripts reach only `LEARNING_TOOL_NAMES` and the journal reader, and whatever they save is attributed to them in the version history. In a chat, the boot prompt has the agent save a correction or a "remember this" before it answers.
+
+The journal is read through `service::learning`, by people who may edit the agent. An entry names its chat only to someone who may open that chat; a chat they may not open and a deleted one look the same.

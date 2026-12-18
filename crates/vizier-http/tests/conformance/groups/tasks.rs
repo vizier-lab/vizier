@@ -44,6 +44,12 @@ pub fn vectors() -> Vec<Vector> {
         v("GET", "/agents/agent-a/dream/journal", None),
         v("GET", "/agents/agent-a/dream/journal?limit=5&offset=0", None),
         v("GET", "/agents/agent-a/dream/journal/nope", None),
+        // learning
+        v("GET", "/agents/agent-a/learning", None),
+        v("GET", "/agents/agent-a/learning?limit=1&before=2030-01-01T00:00:00Z", None),
+        v("GET", "/agents/agent-b/learning", None),
+        v("GET", "/agents/missing/learning", None),
+        v("GET", "/agents/agent-a/learning/nope", None),
         v("GET", "/agents/agent-a/dream/nights", None),
         v("GET", "/agents/agent-a/dream/nights?days=7&tz=%2B07:00", None),
         v("GET", "/agents/agent-b/dream/nights", None),

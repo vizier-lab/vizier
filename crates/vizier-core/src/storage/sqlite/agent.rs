@@ -37,6 +37,9 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
         "task_run",
         "task",
         "dream_journal",
+        "learning_progress",
+        "learning_entry",
+        "learning_change",
         "memory_passage",
         "memory_edge",
         "memory_node",
@@ -96,11 +99,12 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
         )?;
     }
 
-    // Its keys in `state`: dream bookkeeping, the memory index width, and the active topic of
+    // Its keys in `state`: dream and learning bookkeeping, the memory index width, and the active topic of
     // each chat platform's channel (`{agent}__{discord|telegram|whatsapp}__{id}`, ids without `_`).
     for key in [
         format!("dream_last_time:{agent_id}"),
         format!("dream_status:{agent_id}"),
+        format!("learning_since:{agent_id}"),
         format!("memory.index_dimension.{agent_id}"),
     ] {
         conn.execute("DELETE FROM state WHERE key = ?1", params![key])?;
@@ -611,6 +615,10 @@ mod delete_tests {
             format!("INSERT INTO memory_node (agent_id, bundle, path, slug, title, tags_json, created_at, updated_at) VALUES ('{agent}', 'b', 'p', 'p', 'P', '[]', '', '')"),
             format!("INSERT INTO state (key, value) VALUES ('dream_status:{agent}', '\"Idle\"')"),
             format!("INSERT INTO state (key, value) VALUES ('{agent}__discord__42', '{{}}')"),
+            format!("INSERT INTO state (key, value) VALUES ('learning_since:{agent}', '0')"),
+            format!("INSERT INTO learning_progress (agent_id, channel, session) VALUES ('{agent}', 'c', '{{}}')"),
+            format!("INSERT INTO learning_entry (id, agent_id, session, learned, noticed, created_at) VALUES ('{agent}-e', '{agent}', '{{}}', '[]', '[]', 1)"),
+            format!("INSERT INTO learning_change (reflection_id, agent_id, kind, action, name, at) VALUES ('{agent}-e', '{agent}', 'memory', 'created', 'n', 1)"),
         ];
         for sql in run {
             conn.execute(&sql, ()).unwrap();
@@ -674,6 +682,9 @@ mod delete_tests {
             "task_run",
             "dream_journal",
             "memory_node",
+            "learning_progress",
+            "learning_entry",
+            "learning_change",
         ] {
             assert_eq!(
                 count(&s, &format!("SELECT COUNT(*) FROM {table} WHERE agent_id = 'a'")),
@@ -687,6 +698,8 @@ mod delete_tests {
             );
         }
         assert_eq!(count(&s, "SELECT COUNT(*) FROM message_reaction"), 1);
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key = 'learning_since:a'"), 0);
+        assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key = 'learning_since:b'"), 1);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key IN ('dream_status:a', 'a__discord__42')"), 0);
         assert_eq!(count(&s, "SELECT COUNT(*) FROM state WHERE key IN ('dream_status:b', 'b__discord__42', 'a__discord__discord__7')"), 3);
     }

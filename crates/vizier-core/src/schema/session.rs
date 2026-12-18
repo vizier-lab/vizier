@@ -74,6 +74,7 @@ impl VizierSession {
             VizierChannelId::Trigger(slug, _) => format!("trigger:{slug}"),
             VizierChannelId::Subagent | VizierChannelId::InterAgent(_) => "background".into(),
             VizierChannelId::Dream(..) => "dreams".into(),
+            VizierChannelId::Reflection(..) => "reflections".into(),
             VizierChannelId::System => "system".into(),
         }
     }
@@ -120,6 +121,8 @@ pub enum VizierChannelId {
     App(String, String),
     /// A WhatsApp chat: a person's phone number (digits), or a group's address.
     WhatsApp(String),
+    /// A reflection on a chat: the chat it reads. The topic is the reflection's id.
+    Reflection(Box<VizierSession>),
 }
 
 impl VizierChannelId {
@@ -129,6 +132,28 @@ impl VizierChannelId {
         match app_channel_app_id(channel_id) {
             Some(app_id) => Self::App(username.to_string(), app_id.to_string()),
             None => Self::HTTP(username.to_string(), channel_id.to_string()),
+        }
+    }
+
+    /// Whether the agent learns from this conversation afterwards: the ones a person talks in.
+    /// Exhaustive on purpose, so a new channel has to be placed.
+    pub fn reflects(&self) -> bool {
+        match self {
+            Self::HTTP(..)
+            | Self::App(..)
+            | Self::DiscordChanel(_)
+            | Self::TelegramChannel(_)
+            | Self::WhatsApp(_) => true,
+            Self::Project(..)
+            | Self::Workspace(_)
+            | Self::Consultation(_)
+            | Self::Task(..)
+            | Self::Trigger(..)
+            | Self::InterAgent(_)
+            | Self::System
+            | Self::Subagent
+            | Self::Dream(..)
+            | Self::Reflection(_) => false,
         }
     }
 
@@ -184,6 +209,7 @@ impl VizierChannelId {
             Self::Trigger(..) => UsageActivity::Trigger,
             Self::Subagent | Self::InterAgent(_) => UsageActivity::Background,
             Self::Dream(..) => UsageActivity::Dreams,
+            Self::Reflection(..) => UsageActivity::Reflection,
             Self::System => UsageActivity::Other,
         }
     }
@@ -218,11 +244,13 @@ impl VizierChannelId {
                 let stage_str = match stage {
                     DreamStage::Extraction => "extraction",
                     DreamStage::Consolidation => "consolidation",
+                    DreamStage::Review => "review",
                 };
                 format!("DREAM__{}__{}", session.to_slug(), stage_str)
             }
             Self::Subagent => "SUBAGENT".into(),
             Self::App(user, id) => format!("{APP_CHANNEL_PREFIX}{user}__{id}"),
+            Self::Reflection(session) => format!("REFLECTION__{}", session.to_slug()),
         }
     }
 }
@@ -241,23 +269,22 @@ pub struct VizierSessionDetail {
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum DreamStage {
+    /// Only read: dreams made before there was one stage (#82).
     Extraction,
+    /// Only read, like [`Self::Extraction`].
     Consolidation,
+    Review,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DreamStatus {
     Idle,
-    Extracting {
+    Reviewing {
         started_at: DateTime<Local>,
         cycle_id: String,
-        total_sessions: usize,
-        completed_sessions: usize,
-    },
-    Consolidating {
-        started_at: DateTime<Local>,
-        cycle_id: String,
+        total_entries: usize,
+        reviewed_entries: usize,
     },
 }
 #[cfg(test)]
@@ -365,6 +392,48 @@ mod tests {
     }
 
     #[test]
+    fn learning_happens_only_from_chats_people_talk_in() {
+        let chat = VizierSession("a".into(), VizierChannelId::DiscordChanel(7), None);
+        let learns = [
+            VizierChannelId::HTTP("alice".into(), "webui".into()),
+            VizierChannelId::App("alice".into(), "notes".into()),
+            VizierChannelId::DiscordChanel(7),
+            VizierChannelId::TelegramChannel(-5),
+            VizierChannelId::WhatsApp("628".into()),
+        ];
+        for channel in learns {
+            assert!(channel.reflects(), "{channel:?}");
+        }
+        for channel in [
+            VizierChannelId::Project("alice".into(), "p".into()),
+            VizierChannelId::Workspace("w".into()),
+            VizierChannelId::Consultation("nova".into()),
+            VizierChannelId::Task("brief".into(), at(1)),
+            VizierChannelId::Trigger("mail".into(), at(1)),
+            VizierChannelId::InterAgent(vec!["nova".into()]),
+            VizierChannelId::System,
+            VizierChannelId::Subagent,
+            VizierChannelId::Dream(Box::new(chat.clone()), DreamStage::Extraction),
+            VizierChannelId::Reflection(Box::new(chat.clone())),
+        ] {
+            assert!(!channel.reflects(), "{channel:?}");
+        }
+    }
+
+    #[test]
+    fn learning_a_reflection_has_its_own_conversation_slug() {
+        let chat = VizierSession("a".into(), VizierChannelId::DiscordChanel(7), None);
+        let reflection = VizierChannelId::Reflection(Box::new(chat));
+
+        assert_eq!(reflection.to_slug(), "REFLECTION__a__discord__7__DEFAULT");
+        let json = serde_json::to_string(&reflection).unwrap();
+        assert_eq!(
+            serde_json::from_str::<VizierChannelId>(&json).unwrap(),
+            reflection
+        );
+    }
+
+    #[test]
     fn every_channel_has_a_usage_activity_and_place() {
         use crate::schema::usage::UsageActivity as A;
         let s = |channel, topic: Option<&str>| {
@@ -397,6 +466,14 @@ mod tests {
                 "dreams",
             ),
             (s(VizierChannelId::System, None), A::Other, "system"),
+            (
+                s(
+                    VizierChannelId::Reflection(Box::new(s(VizierChannelId::DiscordChanel(7), None))),
+                    Some("r1"),
+                ),
+                A::Reflection,
+                "reflections",
+            ),
         ];
         for (session, activity, place) in cases {
             assert_eq!(session.1.usage_activity(), activity, "{session:?}");

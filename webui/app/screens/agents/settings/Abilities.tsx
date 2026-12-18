@@ -16,6 +16,7 @@ import {
 } from '../../../lib/agentForm'
 import { useCatalogueProviders } from '../../../lib/catalogue'
 import { dreamSummary, readDreamSchedule, writeDreamSchedule, type DreamWhen } from '../../../lib/dreamSchedule'
+import { ABILITY_LABEL, ABILITY_NOTE, DREAM_WITHOUT_LEARNING } from '../../../lib/guidedAbilities'
 import { LOCAL_NAMES } from '../../../lib/mediaProviders'
 import { useCapability } from '../../../stores/capabilities'
 import { MediaModelSelect } from '../MediaModelSelect'
@@ -148,15 +149,28 @@ export function Abilities({ form, errors, set, open, onOpen }: Props) {
             </AbilityRow>
 
             <AbilityRow
-                label="Learn from the day’s conversations"
+                label={ABILITY_LABEL.learn}
+                checked={form.reflectionEnabled}
+                onChange={(reflectionEnabled) => set({ reflectionEnabled })}
+                note={ABILITY_NOTE.learn}
+            />
+
+            <AbilityRow
+                label={ABILITY_LABEL.dream}
                 checked={form.dreamEnabled}
                 onChange={(dreamEnabled) => set({ dreamEnabled })}
+                note={
+                    form.reflectionEnabled ? (
+                        'It reviews what it learned, merges what overlaps and corrects what is out of date. It uses tokens.'
+                    ) : (
+                        <span className="text-retrying">{DREAM_WITHOUT_LEARNING}</span>
+                    )
+                }
                 summary={dreamSummary(form.dreamSchedule)}
                 expanded={!!open.dream}
                 onExpandedChange={(o) => onOpen('dream', o)}
             >
                 <div className="flex flex-col gap-14">
-                    <p className="max-w-[60ch] type-small text-muted">It rereads what is new and keeps what matters in its memory. Vizier calls this dreaming. It uses tokens.</p>
                     <div className={pair}>
                         <Select
                             label="When"

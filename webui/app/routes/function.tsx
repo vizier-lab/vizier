@@ -1,4 +1,4 @@
-import { Button, CodeBlock, DiffView, EntryRow, KeyValueList, Notice, SettingsFold, Skeleton, Switch } from '@vizier/design'
+import { Button, CodeBlock, DiffView, EntryRow, IconButton, KeyValueList, Notice, SettingsFold, Skeleton, Switch } from '@vizier/design'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/client'
@@ -13,10 +13,11 @@ import {
     type FunctionDiff,
     type FunctionVersion,
 } from '../api/endpoints/functions'
-import { canManageFunctions } from '../lib/access'
+import { canManageFunctions, useAgentAllows } from '../lib/access'
 import { relativeTime } from '../lib/format'
 import { authorLabel, fieldCount, isOutOfDate, missingCalls, nameTaken, problemText, problemsOf, schemaText } from '../lib/functions'
 import { highlightCode } from '../lib/highlight'
+import { journalLink } from '../lib/learning'
 import { useReturnTo } from '../lib/returnTo'
 import { diffLines } from '../lib/revisions'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
@@ -32,6 +33,7 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error && e.mes
 export default function FunctionPage() {
     const { agentId = '', name = '' } = useParams()
     const navigate = useNavigate()
+    const seesLearning = useAgentAllows(agentId, 'edit_config')
     const up = useReturnTo(`/${agentId}/functions`)
     const top = useRef<HTMLDivElement>(null)
     const agent = useAgents((s) => s.agents.find((a) => a.agent_id === agentId))
@@ -211,6 +213,9 @@ export default function FunctionPage() {
                                     items={versions}
                                     render={(v) => {
                                         const current = v.version === fn.current_version
+                                        const why = seesLearning
+                                            ? journalLink(agentId, { entry: v.learning_entry_id, cycle: v.author.kind === 'dream' ? v.author.dream_cycle_id : undefined })
+                                            : undefined
                                         return (
                                             <EntryRow
                                                 key={v.version}
@@ -219,6 +224,7 @@ export default function FunctionPage() {
                                                 fact={current ? 'Current' : relativeTime(v.at)}
                                                 selected={compare === v.version}
                                                 onSelect={current ? undefined : () => pick(v.version)}
+                                                action={why && <IconButton size="sm" variant="ghost" icon="notebook-pen" aria-label={why.label} title={why.label} onClick={() => navigate(why.href)} />}
                                             />
                                         )
                                     }}

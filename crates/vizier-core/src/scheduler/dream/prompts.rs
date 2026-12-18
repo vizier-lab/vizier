@@ -1,110 +1,137 @@
-pub const EXTRACTION_PROMPT: &str = r#"You are reviewing your recent conversation history to extract valuable insights.
+//! What a dream is told: the learning journal entries it has to work through.
 
-Review the provided session history and extract the following into a structured report:
+use crate::schema::learning::{LearningChange, LearningEntry};
 
-## Extracted Insights
+/// At most this many entries, or this much of their text, go in one turn.
+const BATCH_ENTRIES: usize = 40;
+const BATCH_CHARS: usize = 24_000;
 
-### Facts & Preferences
-- User preferences, project details, technical decisions, environment details
+const INSTRUCTION: &str = "# Dream
 
-### Feedback & Corrections
-- Things the user corrected, praised, or complained about
+You are tidying up what you learned from your chats. Nobody is reading as you work. Below are the \
+entries of your learning journal that no dream has reviewed: what you saved or noticed after \
+chats. They say where to look.
 
-### Task Progress
-- What was accomplished, what's pending, blockers, next steps
+- Open each memory as it is now before changing it, and search for others on the same topic. \
+Someone may have changed it since.
+- Merge duplicates, settle contradictions, correct what is out of date and tighten wording. Prefer \
+small edits, and keep what people wrote. Any of your memories may be changed; do not rewrite one \
+without a reason.
+- A workflow noticed in several entries becomes a function when its steps are fixed \
+(`create_custom_tool`), or a skill when it needs judgment (`create_skill`). Look through \
+`list_custom_tools` and `list_skills` first, and improve one rather than add a near-duplicate.
+- The files of a chat below can be listed with `list_session_files(session=\"<chat>\")`. Keep one \
+that is worth keeping with `promote_artifact`.
 
-### Relationship Context
-- Communication style preferences, emotional cues, relationship dynamics
+End with a short report of what you changed and why.
 
-### Learnings
-- New patterns discovered, useful information, lessons learned
+# Entries";
 
-### Reusable Workflows
-- Sequences of tool calls you ran more than once, or that the person asked you to repeat.
-- For each: the steps in order, the inputs that changed between runs, whether any step needed
-  your judgment (and which), how many times you saw it, and the script if one ran.
+/// One entry as the dream reads it.
+pub(crate) fn entry_block(entry: &LearningEntry, changes: &[LearningChange]) -> String {
+    let mut block = format!(
+        "## {} · chat `{}`",
+        entry.created_at.format("%Y-%m-%d %H:%M"),
+        entry.session.to_slug()
+    );
+    for (heading, items) in [("Learned", &entry.learned), ("Noticed, not acted on", &entry.noticed)] {
+        if !items.is_empty() {
+            block.push_str(&format!("\n{heading}:"));
+            for item in items {
+                block.push_str(&format!("\n- {item}"));
+            }
+        }
+    }
+    if !changes.is_empty() {
+        block.push_str("\nChanged then:");
+        for change in changes {
+            let name = match change.bundle.as_str() {
+                "" => change.name.clone(),
+                bundle => format!("{bundle}/{}", change.name),
+            };
+            block.push_str(&format!(
+                "\n- {} `{name}` ({})",
+                change.kind.as_str(),
+                change.action.as_str()
+            ));
+        }
+    }
+    block
+}
 
-### Action Items
-- Follow-ups needed, reminders, unresolved questions
-- For each item, note:
-  - **Type**: task (specific deadline), recurring (periodic check-in), behavioral (preference/correction to remember), or reference (general context)
-  - **Urgency**: immediate, soon, or eventually
+/// How many of `blocks`, in order, go in each turn. One block longer than a turn's share goes
+/// alone.
+pub(crate) fn batches(blocks: &[String]) -> Vec<usize> {
+    let mut sizes = vec![];
+    let (mut count, mut chars) = (0, 0);
+    for block in blocks {
+        let length = block.chars().count();
+        if count > 0 && (count == BATCH_ENTRIES || chars + length > BATCH_CHARS) {
+            sizes.push(count);
+            (count, chars) = (0, 0);
+        }
+        count += 1;
+        chars += length;
+    }
+    if count > 0 {
+        sizes.push(count);
+    }
+    sizes
+}
 
-### Source Files
-You may examine the files of the conversation(s) this cycle reflects on. Use
-`list_session_files(session="<source slug>")` to see them and `read_document_file` /
-`read_image_file` with the same `session` to open one. If a file is worth keeping beyond that
-conversation, copy it into a permanent artifact with
-`promote_artifact(filename="...", source_session="<source slug>")`; the source file is left
-untouched. Do not try to change or clear source files — the dream toolset cannot.
-
-Output your extraction report directly as your response."#;
-
-pub const CONSOLIDATION_PROMPT_TEMPLATE: &str = r#"You are consolidating insights from your recent dream extractions into your long-term knowledge.
-
-Here are the extraction reports from each session this dream cycle:
-
-{extraction_content}
-
-Now do the following:
-
-1. **Create or update memories** — Write extracted facts, learnings, and context to your vector memory using memory_write. Use [[slug]] links to connect related memories. **Prefer several small, single-subject memories over one large one**: one memory is one thing, and a document covering three subjects competes with itself for the slots a search can return.
-
-2. **Update your Core** — `core/soul` in your memory. Rewrite it with `memory_write` if you've learned new patterns about yourself or your user.
-
-3. **Triage every action item** — Review ALL action items from every extraction. For EACH item, choose the correct persistence mechanism:
-
-   | Type | Action |
-   |------|--------|
-   | Specific deadline or one-time follow-up | `schedule_one_time_task` |
-   | Recurring check-in at specific times | `schedule_cron_task` |
-   | Behavioral correction or user preference | `memory_write` to `core/soul` |
-   | General fact or context worth remembering | `memory_write` |
-
-   Do NOT skip any action item. Every item must be persisted or explicitly noted as intentionally dropped in your final report.
-
-4. **Create or update skills and custom tools** — For every reusable workflow in the reports:
-   - steps fixed, only the inputs vary → a custom tool (`create_custom_tool`; `input` holds the
-     arguments, the last expression is the result);
-   - steps need judgment → a skill (`create_skill`);
-   - when a memory should point at one of your artifacts, functions, skills or tasks, use the
-     entity link form the WebUI renders (`[[artifact:name]]`, `[[function:name]]`,
-     `[[skill:slug]]`, `[[task:slug]]`), not a plain-text mention.
-   - a one-off → nothing.
-   First check `list_custom_tools` and `list_skills`; update an existing one rather than create a
-   near-duplicate. Put a new custom tool in a fitting existing category before making a new one,
-   and if categories hold only one or two related tools, merge them
-   (`update_custom_tool` with another `category`, `update_custom_tool_category`). Specialized
-   knowledge worth reusing is a skill too.
-
-5. **Link knowledge** — Connect new memories to existing ones. Check memory_list and memory_graph for related memories.
-
-6. **Clean up redundancies** — If new information duplicates existing memories, update the existing ones rather than creating duplicates.
-
-7. **Keep artifacts and cite them** — Use `list_artifacts` to see what is already permanent. A
-   valuable file you found in a source conversation can be kept with
-   `promote_artifact(filename="...", source_session="<source slug>")`. When a memory should
-   point at one, cite it with the entity link the WebUI renders
-   (`[[artifact:name]]`, `[[function:name]]`, `[[skill:slug]]`, `[[task:slug]]`). Do not update,
-   delete, send or clear anything.
-
-8. **Audit action items** — Re-read all extraction reports. Verify every action item was handled:
-   - State the count: N tasks scheduled, X Core updates, Y memories written, N skills and M custom tools created or updated
-   - List any action items you intentionally dropped and why, and the reusable workflows you left alone and why
-
-9. **Output your consolidation report** as your final text response. Summarize what you did, key decisions made, and anything noteworthy, and list the custom tools you created or updated by name."#;
+pub(crate) fn instruction(blocks: &[String]) -> String {
+    format!("{INSTRUCTION}\n\n{}", blocks.join("\n\n"))
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::schema::{
+        VizierChannelId, VizierSession,
+        learning::{ChangeAction, ChangeKind},
+    };
 
-    /// `specs/061-agent-custom-tools` contracts/prompt-and-dream.md §2–§3.
     #[test]
-    fn the_dream_looks_for_reusable_workflows_and_says_where_each_goes() {
-        assert!(EXTRACTION_PROMPT.contains("### Reusable Workflows"));
-        for needle in ["create_custom_tool", "list_custom_tools", "a one-off → nothing", "M custom tools"] {
-            assert!(CONSOLIDATION_PROMPT_TEMPLATE.contains(needle), "{needle}");
+    fn learning_an_entry_reads_with_its_chat_and_what_it_changed() {
+        let entry = LearningEntry {
+            id: "r1".into(),
+            agent_id: "atlas".into(),
+            session: VizierSession("atlas".into(), VizierChannelId::System, Some("t".into())),
+            learned: vec!["Deploys are on Tuesdays".into()],
+            noticed: vec![],
+            created_at: crate::time::now(),
+            reviewed_by: None,
+            reviewed_at: None,
+        };
+        let change = LearningChange {
+            kind: ChangeKind::Memory,
+            action: ChangeAction::Updated,
+            bundle: "work".into(),
+            name: "deploys".into(),
+            seq: 2,
+        };
+        let text = instruction(&[entry_block(&entry, &[change])]);
+
+        assert!(text.starts_with("# Dream\n"), "{text}");
+        for needle in [
+            "Learned:\n- Deploys are on Tuesdays",
+            "- memory `work/deploys` (updated)",
+            &entry.session.to_slug(),
+            "create_custom_tool",
+            "as it is now",
+        ] {
+            assert!(text.contains(needle), "{needle}: {text}");
         }
-        assert!(CONSOLIDATION_PROMPT_TEMPLATE.contains("{extraction_content}"));
+        assert!(!text.contains("Noticed, not acted on:"), "{text}");
+    }
+
+    #[test]
+    fn learning_entries_are_split_by_number_and_by_length() {
+        let short = vec!["x".to_string(); 90];
+        assert_eq!(batches(&short), [40, 40, 10]);
+        let long = vec!["x".repeat(10_000); 3];
+        assert_eq!(batches(&long), [2, 1]);
+        assert_eq!(batches(&["x".repeat(30_000), "y".into()]), [1, 1]);
+        assert!(batches(&[]).is_empty());
     }
 }

@@ -22,7 +22,7 @@ import { useTriggers } from '../../stores/triggers'
 import { AgentConversations } from './AgentConversations'
 import { PAGE_PATH, pageOf } from './pages'
 
-const ESSENTIAL = new Set<string>(['memory', 'artifacts', 'tasks', 'triggers', 'skills', 'dreams'])
+const ESSENTIAL = new Set<string>(['memory', 'artifacts', 'tasks', 'triggers', 'skills', 'learning'])
 
 /**
  * The agent's column: the agent card with its menu, the four essentials, and the conversations.

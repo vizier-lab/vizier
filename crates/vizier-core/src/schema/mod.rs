@@ -9,6 +9,7 @@ mod global_config;
 mod history;
 pub mod prune;
 pub mod integration;
+pub mod learning;
 pub mod metrics;
 pub mod notification;
 pub mod provider;

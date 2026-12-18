@@ -54,6 +54,7 @@ impl RevisionActor {
 pub enum RevisionTrigger {
     Conversation,
     Dream,
+    Reflection,
     #[serde(rename = "webui")]
     WebUi,
     Api,
@@ -68,6 +69,7 @@ impl RevisionTrigger {
         match self {
             RevisionTrigger::Conversation => ("conversation", None),
             RevisionTrigger::Dream => ("dream", None),
+            RevisionTrigger::Reflection => ("reflection", None),
             RevisionTrigger::WebUi => ("webui", None),
             RevisionTrigger::Api => ("api", None),
             RevisionTrigger::Import => ("import", None),
@@ -79,6 +81,7 @@ impl RevisionTrigger {
     pub fn from_columns(trigger: &str, restored_from: Option<i64>) -> Self {
         match trigger {
             "dream" => RevisionTrigger::Dream,
+            "reflection" => RevisionTrigger::Reflection,
             "webui" => RevisionTrigger::WebUi,
             "api" => RevisionTrigger::Api,
             "import" => RevisionTrigger::Import,
@@ -103,6 +106,10 @@ pub struct RevisionOrigin {
     /// FR-018c). Recorded so a night can say exactly what it wrote.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dream_cycle: Option<String>,
+    /// The reflection that made the change. Not stored on the revision: it is what the
+    /// reflection's own record of its changes is keyed by.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reflection: Option<String>,
 }
 
 impl RevisionOrigin {
@@ -111,6 +118,7 @@ impl RevisionOrigin {
             actor: RevisionActor::System,
             trigger,
             dream_cycle: None,
+            reflection: None,
         }
     }
 
@@ -119,11 +127,12 @@ impl RevisionOrigin {
         self
     }
 
-    /// Agent tools: the agent is the actor; a dream-cycle session maps to `Dream`, every other
-    /// session kind is a `Conversation`.
+    /// Agent tools: the agent is the actor; a dream session maps to `Dream`, a reflection to
+    /// `Reflection`, every other session kind to `Conversation`.
     pub fn from_session(session: &VizierSession) -> Self {
         let trigger = match &session.1 {
             VizierChannelId::Dream(..) => RevisionTrigger::Dream,
+            VizierChannelId::Reflection(_) => RevisionTrigger::Reflection,
             _ => RevisionTrigger::Conversation,
         };
         // A dream session's topic is its cycle id.
@@ -131,10 +140,16 @@ impl RevisionOrigin {
             VizierChannelId::Dream(..) => session.2.clone(),
             _ => None,
         };
+        // And a reflection session's topic is the reflection's id.
+        let reflection = match &session.1 {
+            VizierChannelId::Reflection(_) => session.2.clone(),
+            _ => None,
+        };
         Self {
             actor: RevisionActor::Agent,
             trigger,
             dream_cycle,
+            reflection,
         }
     }
 
@@ -155,6 +170,7 @@ impl RevisionOrigin {
             },
             trigger,
             dream_cycle: None,
+            reflection: None,
         }
     }
 }
@@ -247,6 +263,12 @@ pub struct MemoryRevisionSummary {
     pub created_at: DateTime<Local>,
     pub is_current: bool,
     pub size_bytes: usize,
+    /// The learning journal entry of the reflection that wrote this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning_entry_id: Option<String>,
+    /// The dream cycle that wrote this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dream_cycle_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -263,6 +285,12 @@ pub struct MemoryRevision {
     pub content: Option<String>,
     pub title: Option<String>,
     pub tags: Vec<String>,
+    /// The learning journal entry of the reflection that wrote this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning_entry_id: Option<String>,
+    /// The dream cycle that wrote this version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dream_cycle_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

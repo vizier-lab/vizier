@@ -184,6 +184,10 @@ pub struct RuntimeOptions {
     /// a deployment never sets it, since two processes on one workspace would race.
     #[doc(hidden)]
     pub share_workspace: bool,
+    /// How long a chat stays quiet before it is reflected on. For tests; a deployment keeps
+    /// the default, which is tied to how long providers cache a prompt.
+    #[doc(hidden)]
+    pub quiet_period: Option<std::time::Duration>,
     /// A database already open, shared with other engines in this process. `None` opens the
     /// configured one.
     pub database: Option<crate::storage::sql::SqlStore>,
@@ -311,6 +315,7 @@ impl VizierRuntime {
             placement,
             share_workspace,
             database,
+            quiet_period,
         } = options;
         let node = node_id.unwrap_or_else(|| LOCAL_NODE.to_string());
         // Only a bus the host supplied can carry other nodes.
@@ -338,6 +343,9 @@ impl VizierRuntime {
         )
         .await
         .map_err(err)?;
+        if let Some(quiet_period) = quiet_period {
+            deps.learning.quiet_period = quiet_period;
+        }
         // The apps service exists only when the host asked for it, and everything that offers an
         // app surface looks for it.
         #[cfg(feature = "subapp")]

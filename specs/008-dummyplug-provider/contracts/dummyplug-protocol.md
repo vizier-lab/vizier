@@ -157,6 +157,25 @@ Added by `specs/069-platform-account-linking` (`contracts/agent-sender.md`).
 
 **Behaviour**: when the command text of the incoming user message, trimmed, is exactly `sender` (case-insensitive), the reply is that message's frontmatter block verbatim, the text between its `---` lines, so a test can read who the agent was told sent it. A message without frontmatter gets `(no frontmatter)`.
 
+## 10. Reflections and dreams
+
+A request whose instruction, its last user message, starts with the heading `# Reflection` or `# Dream` is a learning pass. Dummyplug looks before the instruction, in the system prompt and every message, for the newest fenced block named `on_reflection` or `on_dream`, and answers from it:
+
+| The block | The answer |
+|---|---|
+| none | `Nothing to record.` |
+| `{"say": "…"}` | the text of `say` |
+| `{"tool": "…", "arguments": {…}}`, optionally with `say` | the tool call; once it has run, `say`, or `Nothing to record.` without one |
+
+`delay_ms` (§3) delays the first answer, and `say_delay_ms` the one given after the tool ran. A chat message that is *only* such a block runs as a tool request there, so a test writes some text beside it.
+
+````text
+remember how we release
+```on_reflection
+{"tool": "memory_write", "arguments": {"path": "release", "title": "Release", "content": "Tag from develop."}, "say": "Learned:\n- Releases are tagged from develop."}
+```
+````
+
 ## Provider API
 
 | Endpoint | Behavior for `dummyplug` |

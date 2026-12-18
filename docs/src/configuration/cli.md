@@ -19,7 +19,7 @@ Commands:
 
 ## `vizier run`
 
-Start the whole system: storage + migrations, every persisted agent, the scheduler (tasks + dream cycles), the HTTP channel (REST/WS/WebUI), per-agent Discord/Telegram bots, and the command socket.
+Start the whole system: storage + migrations, every persisted agent, the scheduler (tasks + dreams), the HTTP channel (REST/WS/WebUI), per-agent Discord/Telegram bots, and the command socket.
 
 ```sh
 vizier run                                  # ./.vizier.yaml, $VIZIER_CONFIG, or defaults

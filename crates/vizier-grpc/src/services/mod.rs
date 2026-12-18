@@ -13,6 +13,7 @@ mod agent_core;
 mod agent_custom_tools;
 mod agent_dream;
 mod agent_integrations;
+mod agent_learning;
 mod agent_link_targets;
 mod agent_memory;
 mod agent_secrets;
@@ -343,6 +344,9 @@ pub fn add_all(
         ))
         .add_service(limited!(agent_dream_server::AgentDreamServer::new(
             agent_dream::AgentDreamRpcs(api.clone())
+        )))
+        .add_service(limited!(agent_learning_server::AgentLearningServer::new(
+            agent_learning::AgentLearningRpcs(api.clone())
         )))
         .add_service(limited!(
             agent_integrations_server::AgentIntegrationsServer::new(

@@ -2,12 +2,13 @@ use crate::storage::sql::{self, Connection, params};
 use anyhow::Result;
 use crate::storage::fence::Scope;
 use crate::storage::sqlite::fence::check_fence;
+use crate::time::Timestamp;
 
 
 use crate::{
     schema::{VizierRequest, VizierSession},
     storage::{
-        sqlite::SqlStorage,
+        sqlite::{SqlStorage, learning},
         turn::{PendingTurn, SteeredTurn, TurnState, TurnStorage},
     },
 };
@@ -157,10 +158,21 @@ impl TurnStorage for SqlStorage {
         Ok(next as u32)
     }
 
-    async fn finish_turn(&self, id: i64) -> Result<()> {
+    async fn finish_turn(&self, id: i64, reflect_at: Option<Timestamp>) -> Result<()> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
         self.check_turn_fence(&tx, id)?;
+        if let Some(at) = reflect_at {
+            // A row that is gone (the chat was deleted or aborted) leaves nothing to learn from.
+            let rows = tx.query_all("SELECT session FROM session_turn WHERE id = ?1", [id])?;
+            if let Some(row) = rows.first() {
+                let session: String = row.get(0)?;
+                match serde_json::from_str::<VizierSession>(&session) {
+                    Ok(session) => learning::make_due(&tx, &session, at)?,
+                    Err(_) => tracing::warn!(id, "not scheduling a reflection for an unreadable turn"),
+                }
+            }
+        }
         tx.execute("DELETE FROM session_turn WHERE id = ?1", [id])?;
         tx.commit()?;
         Ok(())
@@ -311,6 +323,7 @@ mod tests {
         let store = crate::tests_support::test_store(|| {
             let conn = Connection::open_in_memory().unwrap();
             crate::storage::sqlite::init_turn_schema(&conn).unwrap();
+            crate::storage::sqlite::init_learning_schema(&conn).unwrap();
             SqlStore::sqlite(conn)
         });
         let storage = SqlStorage::new(
@@ -344,8 +357,33 @@ mod tests {
         let rows = storage.pending_turns("a").await.unwrap();
         assert_eq!(rows[0].state, TurnState::Running);
         assert_eq!(rows[0].request_uid.as_deref(), Some("uid"));
-        storage.finish_turn(id).await.unwrap();
+        storage.finish_turn(id, None).await.unwrap();
         assert!(storage.pending_turns("a").await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn learning_a_finished_turn_and_its_due_time_are_written_together() {
+        use crate::storage::learning::LearningStorage;
+
+        let (storage, _dir) = setup();
+        let s = session("a", "t");
+        let at = crate::time::from_millis(1_800_000_000_000);
+        let turn = storage.accept_turn(&s, &VizierRequest::default()).await.unwrap();
+        storage.finish_turn(turn, Some(at)).await.unwrap();
+        assert!(storage.pending_turns("a").await.unwrap().is_empty());
+        let due = storage.learning_progress(&s).await.unwrap().unwrap();
+        assert_eq!((due.due_at, due.attempts), (Some(at), 0));
+
+        // The due time cannot be written, so the turn stays.
+        let turn = storage.accept_turn(&s, &VizierRequest::default()).await.unwrap();
+        storage
+            .conn
+            .lock()
+            .unwrap()
+            .execute("DROP TABLE learning_progress", ())
+            .unwrap();
+        assert!(storage.finish_turn(turn, Some(at)).await.is_err());
+        assert_eq!(storage.pending_turns("a").await.unwrap().len(), 1);
     }
 
     #[tokio::test]

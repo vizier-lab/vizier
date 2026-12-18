@@ -533,7 +533,11 @@ impl VizierRequest {
         {
             return false;
         }
-        !matches!(session.1, crate::schema::VizierChannelId::Dream(..))
+        !matches!(
+            session.1,
+            crate::schema::VizierChannelId::Dream(..)
+                | crate::schema::VizierChannelId::Reflection(_)
+        )
     }
 
     /// Whether this request starts a turn of its own in the record. A delivery saved at a round

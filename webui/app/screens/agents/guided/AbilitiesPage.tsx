@@ -2,7 +2,7 @@ import { AbilityList, AbilityRow, AbilitySubChoices, TextField } from '@vizier/d
 import type { Kind } from '../../../api/endpoints/integrations'
 import { setSelfManage, type AgentDraft } from '../../../lib/agentDraft'
 import { IMAGE_GEN_DEFAULT_MODELS, IMAGE_GEN_PROVIDERS } from '../../../lib/agentForm'
-import { ABILITY_LABEL, ABILITY_NOTE, chooseArtist, hasAbility, setAbility, type Ability } from '../../../lib/guidedAbilities'
+import { ABILITY_LABEL, ABILITY_NOTE, DREAM_WITHOUT_LEARNING, chooseArtist, hasAbility, setAbility, type Ability } from '../../../lib/guidedAbilities'
 import { MediaProviderSelect } from '../MediaProviderSelect'
 
 type Props = {
@@ -18,7 +18,11 @@ export function AbilitiesPage({ draft, onDraft, kinds, offered, errors }: Props)
     const f = draft.form
     const warning = (kind: string) => kinds?.find((k) => k.id === kind)?.warning ?? undefined
     // Metavizier says what it allows in its own words, the same warning it shows everywhere.
-    const note = (a: Ability) => (a === 'agents' ? warning('metavizier') : ABILITY_NOTE[a])
+    const note = (a: Ability) => {
+        if (a === 'agents') return warning('metavizier')
+        if (a === 'dream' && !f.reflectionEnabled) return <span className="text-retrying">{DREAM_WITHOUT_LEARNING}</span>
+        return ABILITY_NOTE[a]
+    }
 
     return (
         <AbilityList label="What can it do?">

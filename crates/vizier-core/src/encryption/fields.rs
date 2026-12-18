@@ -688,6 +688,7 @@ mod tests {
             documents: vec![],
             heartbeat_interval: std::time::Duration::from_secs(60).into(),
             core: Some("core text".into()),
+            reflection_enabled: None,
             dream_enabled: false,
             dream_schedule: None,
             dream_provider: None,

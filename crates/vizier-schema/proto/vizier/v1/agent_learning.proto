@@ -1,0 +1,71 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service AgentLearning {
+  rpc GetLearning(GetLearningRequest) returns (GetLearningResponse);
+  rpc GetLearningEntry(GetLearningEntryRequest) returns (GetLearningEntryResponse);
+}
+
+message GetLearningEntryRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Entry ID
+  string entry_id = 2;
+}
+
+message GetLearningEntryResponse {
+  GetLearningEntryResponseData data = 1;
+}
+
+message GetLearningEntryResponseData {
+  // Which variant this is: `reflection`, `dream`.
+  string type = 1;
+  optional string at = 2;
+  repeated LearningItemChange changes = 3;
+  LearningChat chat = 4;
+  optional double cost_usd = 5;
+  optional string id = 6;
+  repeated string learned = 7;
+  // Seen, but not acted on.
+  repeated string noticed = 8;
+  LearningReview reviewed = 9;
+  optional string cycle_id = 10;
+  optional uint64 duration_ms = 11;
+  optional string ended_at = 12;
+  optional string model = 13;
+  // Changes left out of `changes`.
+  optional uint32 more = 14;
+  // The dream's closing text, or why it stopped.
+  optional string report = 15;
+  // Journal entries it reviewed.
+  optional uint64 reviewed_entries = 16;
+  // Chats a dream from before the journal read.
+  optional uint64 sessions_read = 17;
+  optional string started_at = 18;
+  optional DreamCycleState.Enum state = 19;
+}
+
+message GetLearningRequest {
+  // Agent ID
+  string agent_id = 1;
+  // The `next` of the previous page: an RFC 3339 time; items older than it follow.
+  optional string before = 2;
+  // 1–50; default 20.
+  optional uint64 limit = 3;
+}
+
+message GetLearningResponse {
+  GetLearningResponseData data = 1;
+}
+
+message GetLearningResponseData {
+  // Newest first.
+  repeated LearningItem items = 1;
+  // Pass as `before` for the next page; `null` at the end.
+  optional string next = 2;
+}

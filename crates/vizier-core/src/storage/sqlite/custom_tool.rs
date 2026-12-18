@@ -5,6 +5,7 @@
 use anyhow::Result;
 use uuid::Uuid;
 
+use crate::schema::learning::{ChangeAction, ChangeKind, LearningChange};
 use crate::storage::{
     custom_tool::{
         CategoryOutcome, CustomTool, CustomToolActor, CustomToolCategory, CustomToolDefinition,
@@ -227,6 +228,28 @@ fn event_row(
 }
 
 /// Delete the categories of `agent_id` no tool is in any more.
+/// A reflection's change to a function, written with the change itself.
+fn record_learning_change(
+    conn: &Connection,
+    agent_id: &str,
+    actor: &CustomToolActor,
+    action: ChangeAction,
+    name: &str,
+    seq: i64,
+) -> Result<()> {
+    let CustomToolActor::Reflection { reflection_id } = actor else {
+        return Ok(());
+    };
+    let change = LearningChange {
+        kind: ChangeKind::Function,
+        action,
+        bundle: String::new(),
+        name: name.to_string(),
+        seq,
+    };
+    super::learning::record_change(conn, agent_id, reflection_id, &change)
+}
+
 fn delete_empty_categories(conn: &Connection, agent_id: &str) -> Result<()> {
     conn.execute(
         "DELETE FROM custom_tool_category WHERE agent_id = ?1 AND name NOT IN
@@ -551,6 +574,11 @@ impl CustomToolStorage for SqlStorage {
                 )?;
             }
         }
+        let action = match existing {
+            Some(_) => ChangeAction::Updated,
+            None => ChangeAction::Created,
+        };
+        record_learning_change(&tx, agent_id, actor, action, &definition.name, seq)?;
         // A move may have emptied the old category.
         delete_empty_categories(&tx, agent_id)?;
         let tool = load_tool_by_id(&tx, agent_id, &id)?
@@ -621,6 +649,14 @@ impl CustomToolStorage for SqlStorage {
             serde_json::json!({ "version": tool.current_seq, "category": tool.category }),
             actor,
             now_ms(),
+        )?;
+        record_learning_change(
+            &tx,
+            agent_id,
+            actor,
+            ChangeAction::Deleted,
+            &tool.name,
+            tool.current_seq,
         )?;
         delete_empty_categories(&tx, agent_id)?;
         tx.commit()?;

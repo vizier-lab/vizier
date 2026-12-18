@@ -396,6 +396,9 @@ impl SessionStorage for SqlStorage {
             params![agent_id, channel.to_slug(), topic],
         )?;
 
+        // How far it was reflected on. What was learned from it stays.
+        super::learning::delete_progress(&conn, &agent_id, &channel.to_slug(), &topic)?;
+
         // Its messages go with it: the history rows, and the reactions and platform links
         // keyed by their uid. Deleted explicitly, like the pieces above, since the cascades
         // only fire with `PRAGMA foreign_keys` on. A topic-less session is stored as NULL.
@@ -569,6 +572,44 @@ mod tests {
         assert_eq!(count("SELECT COUNT(*) FROM message_reaction"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM platform_message_link"), 0);
         assert_eq!(count("SELECT COUNT(*) FROM session_detail"), 0);
+    }
+
+    #[tokio::test]
+    async fn learning_deleting_a_session_keeps_what_was_learned_from_it() {
+        use crate::schema::{VizierSession, learning::LearningEntry};
+        use crate::storage::learning::{Finished, LearningStorage};
+
+        let s = SqlStorage::new(crate::tests_support::test_store(|| {
+            let conn = Connection::open_in_memory().unwrap();
+            SqlStorage::init_schema(&conn).unwrap();
+            SqlStore::sqlite(conn)
+        }));
+        let channel = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+        let chat = VizierSession("a".into(), channel.clone(), Some("t1".into()));
+        let kept = VizierSession("a".into(), channel.clone(), Some("t2".into()));
+        let now = crate::time::from_millis(1_800_000_000_000);
+        s.learning_make_due(&chat, now).await.unwrap();
+        s.learning_make_due(&kept, now).await.unwrap();
+        let entry = LearningEntry {
+            id: "r1".into(),
+            agent_id: "a".into(),
+            session: chat.clone(),
+            learned: vec!["Ana works in Jakarta.".into()],
+            noticed: vec![],
+            created_at: now,
+            reviewed_by: None,
+            reviewed_at: None,
+        };
+        let finished = Finished { reflected_seq: 1, entry: Some(entry.clone()), more_left: true };
+        s.learning_finish(&chat, finished, now).await.unwrap();
+
+        s.delete_session("a".into(), channel, "t1".into())
+            .await
+            .unwrap();
+
+        assert_eq!(s.learning_progress(&chat).await.unwrap(), None);
+        assert!(s.learning_progress(&kept).await.unwrap().is_some());
+        assert_eq!(s.learning_entry("a", "r1").await.unwrap(), Some(entry));
     }
 
     #[tokio::test]

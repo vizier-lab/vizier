@@ -1,3 +1,5 @@
+use crate::storage::VizierStorage;
+use crate::schema::learning::{ChangeAction, ChangeKind};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -52,7 +54,13 @@ fn write_resource_files(skill_dir: &Path, resources: &[SkillResource]) -> Result
     Ok(())
 }
 
-pub struct CreateSkill(AgentId, SkillManager, Option<VizierIndexer>, Arc<dyn SkillSource>);
+pub struct CreateSkill(
+    AgentId,
+    SkillManager,
+    Option<VizierIndexer>,
+    Arc<dyn SkillSource>,
+    Arc<VizierStorage>,
+);
 
 impl CreateSkill {
     pub fn new(agent_id: AgentId, deps: VizierDependencies, indexer: Option<VizierIndexer>) -> Self {
@@ -62,6 +70,7 @@ impl CreateSkill {
             crate::skill::source::manager(deps.skills.as_ref(), &scope),
             indexer,
             deps.skills.clone(),
+            deps.storage.clone(),
         )
     }
 }
@@ -114,7 +123,7 @@ impl VizierTool for CreateSkill {
         "create a new skill you have learn, to be reusable".into()
     }
 
-    async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         let slug = slugify::slugify!(&args.name);
 
         let resource_paths: Vec<String> = args.resources.iter().map(|r| r.path.clone()).collect();
@@ -145,6 +154,15 @@ impl VizierTool for CreateSkill {
             let scope = scope_for_agent(&self.0);
             let _ = index_skill(indexer, &scope, &skill).await;
         }
+
+        crate::learning::changes::record(
+            &self.4,
+            ctx,
+            ChangeKind::Skill,
+            ChangeAction::Created,
+            &slug,
+        )
+        .await;
 
         Ok(format!("Skill '{}' created successfully", slug))
     }

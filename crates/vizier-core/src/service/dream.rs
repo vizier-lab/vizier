@@ -12,7 +12,10 @@ use crate::{
         AgentConfig, DreamStatus,
         dream_journal::{self, DreamCycle, DreamJournalEntry, DreamNights},
     },
-    storage::{agent::AgentStorage, dream::DreamStorage, dream_journal::DreamJournalStorage},
+    storage::{
+        agent::AgentStorage, dream::DreamStorage, dream_journal::DreamJournalStorage,
+        learning::LearningStorage,
+    },
     transport::DreamCommand,
 };
 
@@ -20,8 +23,11 @@ use crate::{
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct DreamStatusResponse {
     pub status: String,
-    pub total_sessions: Option<usize>,
-    pub completed_sessions: Option<usize>,
+    /// Journal entries the running dream works through, and how many it has.
+    pub total_entries: Option<usize>,
+    pub reviewed_entries: Option<usize>,
+    /// Journal entries waiting for a dream.
+    pub unreviewed: usize,
     pub last_dream: Option<DateTime<Local>>,
     pub next_dream: Option<String>,
     pub dream_provider: Option<String>,
@@ -41,7 +47,7 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
 }
 
 /// The agent, when it exists and the caller may edit it.
-async fn editable_agent(s: &Services, who: &Principal, agent_id: &str) -> Result<AgentConfig, ServiceError> {
+pub(crate) async fn editable_agent(s: &Services, who: &Principal, agent_id: &str) -> Result<AgentConfig, ServiceError> {
     match s.deps().storage.get_agent(agent_id).await {
         Ok(Some(config)) if allows(who, &config, AgentAction::EditConfig) => Ok(config),
         Ok(Some(_)) => Err(ServiceError::Forbidden("Access denied".into())),
@@ -50,11 +56,18 @@ async fn editable_agent(s: &Services, who: &Principal, agent_id: &str) -> Result
     }
 }
 
+/// Said by "Dream now" and `/dream` instead of starting.
+pub(crate) const NOTHING_TO_REVIEW: &str = "There is nothing new to review";
+
 pub async fn trigger(s: &Services, who: &Principal, agent_id: &str) -> Result<String, ServiceError> {
     let config = editable_agent(s, who, agent_id).await?;
 
     if !config.dream_enabled {
         return Err(ServiceError::invalid("Dreaming is not enabled for this agent"));
+    }
+    let waiting = s.deps().storage.learning_unreviewed_count(agent_id).await;
+    if waiting.map_err(internal)? == 0 {
+        return Err(ServiceError::invalid(NOTHING_TO_REVIEW));
     }
 
     s.deps()
@@ -79,14 +92,24 @@ pub async fn status(s: &Services, who: &Principal, agent_id: &str) -> Result<Dre
         .unwrap_or(None)
         .unwrap_or(DreamStatus::Idle);
 
-    let last_dream = s.deps().storage.get_last_dream_time(agent_id).await.unwrap_or(None);
+    // The schedule's anchor moves even when there was nothing to review, so what ran last is
+    // read from the journal.
+    let anchor = s.deps().storage.get_last_dream_time(agent_id).await.unwrap_or(None);
+    let latest = s
+        .deps()
+        .storage
+        .list_dream_entries(agent_id.to_string(), Some(1), None)
+        .await
+        .unwrap_or_default();
+    let last_dream = latest.first().map(|entry| entry.timestamp);
+    let unreviewed = s.deps().storage.learning_unreviewed_count(agent_id).await;
 
     // Compute next scheduled dream from cron
     let next_dream = if let Some(ref cron_str) = config.dream_schedule {
         use croner::Cron;
         use std::str::FromStr;
         if let Ok(cron) = Cron::from_str(cron_str) {
-            let from = last_dream.unwrap_or(crate::time::now());
+            let from = anchor.unwrap_or(crate::time::now());
             cron.find_next_occurrence(&from, true).ok().map(|dt| dt.to_rfc3339())
         } else {
             None
@@ -95,24 +118,24 @@ pub async fn status(s: &Services, who: &Principal, agent_id: &str) -> Result<Dre
         None
     };
 
-    let (status_str, total_sessions, completed_sessions) = match &status {
+    let (status_str, total_entries, reviewed_entries) = match &status {
         DreamStatus::Idle => ("idle".to_string(), None, None),
-        DreamStatus::Extracting {
-            total_sessions,
-            completed_sessions,
+        DreamStatus::Reviewing {
+            total_entries,
+            reviewed_entries,
             ..
         } => (
-            "extracting".to_string(),
-            Some(*total_sessions),
-            Some(*completed_sessions),
+            "reviewing".to_string(),
+            Some(*total_entries),
+            Some(*reviewed_entries),
         ),
-        DreamStatus::Consolidating { .. } => ("consolidating".to_string(), None, None),
     };
 
     Ok(DreamStatusResponse {
         status: status_str,
-        total_sessions,
-        completed_sessions,
+        total_entries,
+        reviewed_entries,
+        unreviewed: unreviewed.map_err(internal)?,
         last_dream,
         next_dream,
         dream_provider: config.dream_provider.map(|p| p.to_string()),
@@ -159,15 +182,17 @@ pub async fn entry(
 /// The cycle in progress, from the stored status.
 async fn running_cycle(s: &Services, agent_id: &str) -> Option<(String, DateTime<Local>)> {
     match s.deps().storage.get_dream_status(agent_id).await.ok().flatten()? {
-        DreamStatus::Extracting { cycle_id, started_at, .. } | DreamStatus::Consolidating { cycle_id, started_at } => {
-            Some((cycle_id, started_at))
-        }
+        DreamStatus::Reviewing {
+            cycle_id,
+            started_at,
+            ..
+        } => Some((cycle_id, started_at)),
         DreamStatus::Idle => None,
     }
 }
 
 /// What each cycle in `cycles` cost, from the usage rows its conversations wrote.
-async fn price_cycles(s: &Services, agent_id: &str, cycles: &mut [DreamCycle]) {
+pub(crate) async fn price_cycles(s: &Services, agent_id: &str, cycles: &mut [DreamCycle]) {
     use crate::{
         schema::usage::UsageActivity,
         storage::usage::{UsageGrouping, UsageQuery, UsageStorage},
@@ -235,18 +260,9 @@ pub async fn nights(
     })
 }
 
-/// Cycles, newest first, with their changes and cost.
-pub async fn cycles(
-    s: &Services,
-    who: &Principal,
-    agent_id: &str,
-    before: Option<DateTime<Local>>,
-    limit: Option<usize>,
-) -> Result<DreamCycles, ServiceError> {
-    editable_agent(s, who, agent_id).await?;
-    let limit = limit.unwrap_or(20).clamp(1, 50);
+/// Every cycle of the agent, newest first, without costs.
+pub(crate) async fn all_cycles(s: &Services, agent_id: &str) -> Vec<DreamCycle> {
     let since = crate::time::epoch();
-
     let stubs = s
         .deps()
         .storage
@@ -260,8 +276,21 @@ pub async fn cycles(
         .await
         .unwrap_or_default();
     let running = running_cycle(s, agent_id).await;
-    let (mut cycles, _) =
-        dream_journal::assemble_cycles(&stubs, &revisions, running.as_ref().map(|(id, at)| (id.as_str(), *at)));
+    let running = running.as_ref().map(|(id, at)| (id.as_str(), *at));
+    dream_journal::assemble_cycles(&stubs, &revisions, running).0
+}
+
+/// Cycles, newest first, with their changes and cost.
+pub async fn cycles(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    before: Option<DateTime<Local>>,
+    limit: Option<usize>,
+) -> Result<DreamCycles, ServiceError> {
+    editable_agent(s, who, agent_id).await?;
+    let limit = limit.unwrap_or(20).clamp(1, 50);
+    let mut cycles = all_cycles(s, agent_id).await;
 
     if let Some(before) = before {
         cycles.retain(|c| c.started_at < before);

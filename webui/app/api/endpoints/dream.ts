@@ -42,8 +42,11 @@ export interface DreamNight {
 
 export interface DreamStatus {
     status: string
-    total_sessions?: number | null
-    completed_sessions?: number | null
+    /** Journal entries the running dream works through, and how many it has. */
+    total_entries?: number | null
+    reviewed_entries?: number | null
+    /** Journal entries waiting for a dream. */
+    unreviewed: number
     last_dream?: string | null
     next_dream?: string | null
     dream_provider?: string | null

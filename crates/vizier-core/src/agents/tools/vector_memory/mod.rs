@@ -13,14 +13,15 @@ use crate::indexer::VizierIndexer;
 use crate::schema::{AgentId, RevisionOrigin};
 use crate::storage::VizierStorage;
 use crate::storage::memory::MemoryStorage;
-use crate::storage::memory_bundle::WritePolicy;
+use crate::storage::memory_bundle::{WritePolicy, WrittenMemory};
 use crate::storage::session_file::SessionFileStorage;
 use crate::utils::get_mime_type;
 
-/// The eight memory tools, in the order `VizierTools::new` registers them.
+/// The nine memory tools, in the order `VizierTools::new` registers them.
 pub type MemoryToolset = (
     MemorySearch,
     MemoryWrite,
+    MemoryEdit,
     MemoryList,
     MemoryRead,
     MemoryFollow,
@@ -43,7 +44,13 @@ pub fn init_vector_memory(
             indexer.clone(),
             recall.clone(),
         ),
-        MemoryWrite::new(agent_id.clone(), storage.clone(), indexer.clone(), recall),
+        MemoryWrite::new(
+            agent_id.clone(),
+            storage.clone(),
+            indexer.clone(),
+            recall.clone(),
+        ),
+        MemoryEdit::new(agent_id.clone(), storage.clone(), indexer.clone(), recall),
         MemoryList::new(agent_id.clone(), storage.clone()),
         MemoryRead::new(agent_id.clone(), storage.clone(), file_manager.clone()),
         MemoryFollow::new(agent_id.clone(), storage.clone()),
@@ -454,29 +461,112 @@ impl VizierTool for MemoryWrite {
             .await
             .map_err(|err| VizierError(err.to_string()))?;
 
-        let memory = &written.memory;
-        let relations_info = if memory.relations.is_empty() {
-            String::new()
-        } else {
-            format!(" Links: [{}]", memory.relations.join(", "))
-        };
+        Ok(describe_write(&written, "written"))
+    }
+}
 
-        let message = format!(
-            "memory '{}/{}' written{}",
-            memory.bundle, memory.slug, relations_info
-        );
+/// What a write or an edit answers with.
+fn describe_write(written: &WrittenMemory, done: &str) -> String {
+    let memory = &written.memory;
+    let relations_info = if memory.relations.is_empty() {
+        String::new()
+    } else {
+        format!(" Links: [{}]", memory.relations.join(", "))
+    };
 
-        // The warning is a separate field, never concatenated into the message, so an agent
-        // cannot read a successful write as a failure and retry it (FR-020, tool contract 1).
-        // Below the soft limit the output is the plain string it always was (tool contract 2).
-        match &written.warning {
-            None => Ok(message),
-            Some(warning) => Ok(serde_json::json!({
-                "message": message,
-                "warning": warning.describe(),
-            })
-            .to_string()),
-        }
+    let message = format!(
+        "memory '{}/{}' {done}{}",
+        memory.bundle, memory.slug, relations_info
+    );
+
+    // The warning is a separate field, never concatenated into the message, so an agent cannot
+    // read a successful write as a failure and retry it.
+    match &written.warning {
+        None => message,
+        Some(warning) => serde_json::json!({
+            "message": message,
+            "warning": warning.describe(),
+        })
+        .to_string(),
+    }
+}
+
+pub type MemoryEdit = EditVectorMemory;
+pub struct EditVectorMemory(AgentId, Arc<VizierStorage>, VizierIndexer, RecallSettings);
+
+impl MemoryEdit {
+    fn new(
+        agent_id: AgentId,
+        store: Arc<VizierStorage>,
+        indexer: VizierIndexer,
+        recall: RecallSettings,
+    ) -> Self {
+        Self(agent_id, store, indexer, recall)
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize, schemars::JsonSchema, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct MemoryEditArgs {
+    #[schemars(description = "Path of the memory to edit (e.g. 'friends/bred')")]
+    pub path: String,
+
+    #[schemars(description = BUNDLE_FIELD_DESC)]
+    #[serde(default)]
+    pub bundle: Option<String>,
+
+    #[schemars(
+        description = "The exact text to replace, copied from the memory as it is now. It must occur exactly once; include enough of the surrounding text to make it unique."
+    )]
+    pub old_text: String,
+
+    #[schemars(description = "What takes its place. An empty string removes the old text.")]
+    pub new_text: String,
+}
+
+#[async_trait::async_trait]
+impl VizierTool for MemoryEdit {
+    type Input = MemoryEditArgs;
+    type Output = String;
+
+    fn category() -> Option<ToolCategory> {
+        Some(ToolCategory::Memory)
+    }
+
+    fn name() -> String {
+        "memory_edit".to_string()
+    }
+
+    fn description(&self) -> String {
+        "Change one piece of an existing memory and leave the rest as it is: `old_text` is \
+        replaced by `new_text`. Prefer this for a small change; use memory_write for a new \
+        memory or to rewrite a whole one. Title and tags stay. Nothing changes if the memory \
+        is missing or the text does not occur exactly once."
+            .into()
+    }
+
+    async fn call(
+        &self,
+        args: Self::Input,
+        ctx: &ToolContext,
+    ) -> Result<Self::Output, VizierError> {
+        let written = self
+            .1
+            .edit_memory(
+                self.0.clone(),
+                args.bundle,
+                args.path,
+                args.old_text,
+                args.new_text,
+                &RevisionOrigin::from_session(&ctx.session),
+                &self.2,
+                &self.3.chunking,
+                &WritePolicy::new(self.3.limits.clone()),
+            )
+            .await
+            .map_err(|err| VizierError(err.to_string()))?;
+
+        Ok(describe_write(&written, "edited"))
     }
 }
 

@@ -126,47 +126,6 @@ impl HistoryStorage for FileSystemStorage {
         Ok(res)
     }
 
-    async fn list_user_sessions_in_window(
-        &self,
-        agent_id: &str,
-        start: Timestamp,
-        end: Timestamp,
-    ) -> Result<Vec<VizierSession>> {
-        let path_pattern = format!(
-            "{}/agents/{}/{}/*/*/*.json",
-            self.workspace, agent_id, HISTORY_PATH
-        );
-
-        let mut seen = HashSet::new();
-        let mut sessions = vec![];
-
-        for entry in glob::glob(&path_pattern)?
-            .filter_map(|e| e.ok())
-            .filter(|e| e.is_file())
-        {
-            let Some(entry) = read_entry(&entry) else {
-                continue;
-            };
-
-            if entry.timestamp < start || entry.timestamp > end {
-                continue;
-            }
-
-            let channel_slug = entry.vizier_session.1.to_slug();
-
-            if is_non_user_channel(&channel_slug) {
-                continue;
-            }
-
-            let slug = entry.vizier_session.to_slug();
-            if seen.insert(slug) {
-                sessions.push(entry.vizier_session);
-            }
-        }
-
-        Ok(sessions)
-    }
-
     async fn list_session_history_until_checkpoint(
         &self,
         session: VizierSession,

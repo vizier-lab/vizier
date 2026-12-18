@@ -44,6 +44,25 @@ pub trait MemoryStorage {
         policy: &WritePolicy,
     ) -> Result<WrittenMemory>;
 
+    /// Replace the one occurrence of `old_text` in the memory at `(bundle, path)`, keeping its
+    /// title and tags. Refused with an [`EditRefusal`] when the memory is missing or the text
+    /// does not occur exactly once.
+    ///
+    /// [`EditRefusal`]: crate::storage::memory_bundle::EditRefusal
+    #[allow(clippy::too_many_arguments)]
+    async fn edit_memory(
+        &self,
+        agent_id: String,
+        bundle: Option<String>,
+        path: String,
+        old_text: String,
+        new_text: String,
+        origin: &RevisionOrigin,
+        indexer: &VizierIndexer,
+        limits: &ChunkLimits,
+        policy: &WritePolicy,
+    ) -> Result<WrittenMemory>;
+
     /// Seed `core/soul` from `legacy` (the pre-change identity record) or the embedded
     /// template, once, with the cap bypassed.
     /// Idempotent: a document already present means nothing to do. Returns whether it wrote.
@@ -261,6 +280,25 @@ impl MemoryStorage for VizierStorage {
                 indexer,
                 limits,
                 policy,
+            )
+            .await
+    }
+
+    async fn edit_memory(
+        &self,
+        agent_id: String,
+        bundle: Option<String>,
+        path: String,
+        old_text: String,
+        new_text: String,
+        origin: &RevisionOrigin,
+        indexer: &VizierIndexer,
+        limits: &ChunkLimits,
+        policy: &WritePolicy,
+    ) -> Result<WrittenMemory> {
+        self.0
+            .edit_memory(
+                agent_id, bundle, path, old_text, new_text, origin, indexer, limits, policy,
             )
             .await
     }

@@ -2,7 +2,7 @@
 
 An agent can save a Python script that combines its tools as a **function**: a named, versioned tool of its own that it calls like any built-in one. A workflow the agent keeps repeating, such as "pull last week's notes, summarise them, write a digest", becomes one call.
 
-Agents create functions themselves, usually after noticing a repeated sequence, and their [dream cycle](./agents.md#dream-cycle) looks for such sequences too. You do not write them: you read, switch off, edit, roll back and delete them. Functions belong to one agent and are not shared with others.
+Agents create functions themselves, usually after noticing a repeated sequence, and their [dreams](./agents.md#dreams) look for such sequences too. You do not write them: you read, switch off, edit, roll back and delete them. Functions belong to one agent and are not shared with others.
 
 ## Function or skill?
 

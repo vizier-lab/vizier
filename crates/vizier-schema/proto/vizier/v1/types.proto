@@ -495,6 +495,9 @@ message CreateAgentRequest {
   optional string system_prompt = 19;
   optional uint64 thinking_depth = 20;
   CreateAgentTools tools = 21;
+  // Whether it learns from each chat once the chat is quiet. On for a new agent; a save that
+  // leaves it out keeps what it was.
+  optional bool reflection_enabled = 22;
 }
 
 message CreateAgentTools {
@@ -713,6 +716,7 @@ message DreamStage {
     DREAM_STAGE_UNSPECIFIED = 0;
     extraction = 1;
     consolidation = 2;
+    review = 3;
   }
 }
 
@@ -1041,6 +1045,80 @@ message KindRow {
   uint64 tokens = 7;
   Units units = 8;
   UsageKind.Enum kind = 9;
+}
+
+message LearningChangeAction {
+  enum Enum {
+    LEARNING_CHANGE_ACTION_UNSPECIFIED = 0;
+    created = 1;
+    updated = 2;
+    deleted = 3;
+  }
+}
+
+message LearningChangeKind {
+  enum Enum {
+    LEARNING_CHANGE_KIND_UNSPECIFIED = 0;
+    memory = 1;
+    function = 2;
+    skill = 3;
+    task = 4;
+  }
+}
+
+message LearningChat {
+  // `http`, `app`, `discord`, `telegram` or `whatsapp`.
+  string channel = 1;
+  // Where the WebUI opens it.
+  string href = 2;
+  string title = 3;
+}
+
+message LearningItem {
+  // Which variant this is: `reflection`, `dream`.
+  string type = 1;
+  optional string at = 2;
+  repeated LearningItemChange changes = 3;
+  LearningChat chat = 4;
+  optional double cost_usd = 5;
+  optional string id = 6;
+  repeated string learned = 7;
+  // Seen, but not acted on.
+  repeated string noticed = 8;
+  LearningReview reviewed = 9;
+  optional string cycle_id = 10;
+  optional uint64 duration_ms = 11;
+  optional string ended_at = 12;
+  optional string model = 13;
+  // Changes left out of `changes`.
+  optional uint32 more = 14;
+  // The dream's closing text, or why it stopped.
+  optional string report = 15;
+  // Journal entries it reviewed.
+  optional uint64 reviewed_entries = 16;
+  // Chats a dream from before the journal read.
+  optional uint64 sessions_read = 17;
+  optional string started_at = 18;
+  optional DreamCycleState.Enum state = 19;
+}
+
+// One thing that was changed.
+message LearningItemChange {
+  LearningChangeAction.Enum action = 1;
+  // The bundle of a memory; empty otherwise.
+  string bundle = 2;
+  LearningChangeKind.Enum kind = 3;
+  // A memory's path, or a function's, skill's or task's name.
+  string name = 4;
+  // The version of a memory or function; 0 otherwise.
+  int64 seq = 5;
+  // Whether it is still there to open.
+  bool exists = 6;
+}
+
+message LearningReview {
+  optional string at = 1;
+  string cycle_id = 2;
 }
 
 // The other agents a legacy integration is still linked to.
@@ -1900,6 +1978,7 @@ message UsageActivity {
     trigger = 12;
     trigger_triage = 13;
     app = 14;
+    reflection = 15;
   }
 }
 

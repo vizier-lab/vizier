@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (spec 085, learning journal)
+
+- X118 JournalEntryRow: one reflection or dream on the Learning page, the lesson as its headline. Replaces X56 DreamJournalEntry.
+- Removed NightStrip (X69) with the Dreams page.
+
 ## Unreleased (spec 024, WebUI rewrite)
 
 - Motion: a timing and easing scale (`--vz-duration-fast|base|slow`, `--vz-ease-standard|arrive`), one-shot keyframes (rise-in, fade-in, pop-in, slide-in-right, slide-down-in) and `motion/react` for the parts CSS cannot express (presence exits, shared-layout indicators, springs, height auto). `MotionProvider` honours prefers-reduced-motion.

@@ -166,7 +166,7 @@ async fn a_turn_is_claimed_once_on_receipt() {
     claim(&deps, &Scope::Agent("x".into())).await;
     assert!(deps.storage.claim_turn_on_receipt(id).await.unwrap());
     // A turn that finished meanwhile has nothing left to run.
-    deps.storage.finish_turn(id).await.unwrap();
+    deps.storage.finish_turn(id, None).await.unwrap();
     assert!(!deps.storage.claim_turn_on_receipt(id).await.unwrap());
 }
 
@@ -495,7 +495,7 @@ async fn single_node_never_refused() {
         .open_task_run("x".into(), "r".into(), crate::time::now(), "k".into())
         .await
         .unwrap();
-    deps.storage.finish_turn(id).await.unwrap();
+    deps.storage.finish_turn(id, None).await.unwrap();
     assert!(!*deps.storage.ownership_lost(&Scope::Agent("x".into())).borrow());
 }
 

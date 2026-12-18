@@ -65,7 +65,9 @@ Links to concepts that don't exist are kept as **broken edges** in the graph and
 
 ## How agents use memory
 
-Whenever an agent has an embedding model configured (the default), it can write, search, read, list and delete concepts, follow links and look at the graph, in any bundle except that `core` only ever holds `soul`. An agent searches by meaning, so it finds a passage even when the wording differs.
+Whenever an agent has an embedding model configured (the default), it can write, edit, search, read, list and delete concepts, follow links and look at the graph, in any bundle except that `core` only ever holds `soul`. `memory_edit` replaces one piece of text in a concept and is refused when that text is no longer there, or is there more than once, so a small change never rewrites the rest.
+
+It saves a correction or a "remember this" right away, and [learns from a chat](./agents.md#learning-from-chats) once it is quiet. An agent searches by meaning, so it finds a passage even when the wording differs.
 
 Before each reply, Vizier also searches memory with your message and shows the best passages to the model automatically, so it often has the right context without asking. This is the agent's **auto context** setting: by default up to 5 passages in a chat, with a similarity threshold of 0.45. Messages the agent only reads silently in group channels use no automatic context unless you raise it.
 

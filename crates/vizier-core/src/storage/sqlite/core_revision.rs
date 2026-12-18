@@ -194,6 +194,7 @@ mod tests {
             actor: RevisionActor::Agent,
             trigger: RevisionTrigger::Conversation,
             dream_cycle: None,
+            reflection: None,
         }
     }
 
@@ -274,6 +275,7 @@ mod tests {
             },
             trigger: RevisionTrigger::Rollback { restored_from: 1 },
             dream_cycle: None,
+            reflection: None,
         };
         record(&c, "a", "v2", &origin, Some("v1")).unwrap();
         let row = get(&c, "a", 2).unwrap().unwrap();

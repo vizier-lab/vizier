@@ -57,6 +57,8 @@ message GetDreamEntryResponseData {
   repeated string source_sessions = 9;
   DreamStage.Enum stage = 10;
   string timestamp = 11;
+  // The dream stopped here: `content` says why.
+  optional bool failed = 12;
 }
 
 message GetDreamStatusRequest {
@@ -69,13 +71,18 @@ message GetDreamStatusResponse {
 }
 
 message GetDreamStatusResponseData {
-  optional uint64 completed_sessions = 1;
   optional string dream_model = 2;
   optional string dream_provider = 3;
   optional string last_dream = 4;
   optional string next_dream = 5;
   string status = 6;
-  optional uint64 total_sessions = 7;
+  optional uint64 reviewed_entries = 8;
+  // Journal entries the running dream works through, and how many it has.
+  optional uint64 total_entries = 9;
+  // Journal entries waiting for a dream.
+  uint64 unreviewed = 10;
+  reserved 1, 7;
+  reserved "completed_sessions", "total_sessions";
 }
 
 message ListDreamJournalRequest {
@@ -103,6 +110,8 @@ message ListDreamJournalResponseData {
   repeated string source_sessions = 9;
   DreamStage.Enum stage = 10;
   string timestamp = 11;
+  // The dream stopped here: `content` says why.
+  optional bool failed = 12;
 }
 
 message ListDreamNightsRequest {

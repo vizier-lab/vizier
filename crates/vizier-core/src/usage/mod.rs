@@ -970,6 +970,7 @@ enum SlugKind<'a> {
     WhatsApp(&'a str),
     Task(&'a str),
     Dream(&'a str),
+    Reflection,
     Background,
     System,
 }
@@ -995,6 +996,8 @@ fn slug_kind(channel: &str) -> SlugKind<'_> {
         SlugKind::Task(rest.rsplit_once("__").map_or(rest, |(slug, _)| slug))
     } else if let Some(rest) = channel.strip_prefix("DREAM__") {
         SlugKind::Dream(rest.rsplit_once("__").map_or("", |(_, stage)| stage))
+    } else if channel.starts_with("REFLECTION__") {
+        SlugKind::Reflection
     } else if channel == "SUBAGENT" || channel.starts_with("inter_agent__") {
         SlugKind::Background
     } else {
@@ -1143,8 +1146,8 @@ fn with_topic(base: String, title: Option<String>, topic: Option<&str>) -> Strin
     }
 }
 
-/// Whether a conversation is still there to open. Dream turns keep no session history (the
-/// dream journal is their record), so a dream conversation always exists; a WebUI topic exists
+/// Whether a conversation is still there to open. Dreams and reflections keep no session history
+/// (their journals are their record), so theirs always exists; a WebUI topic exists
 /// while its `session_detail` row does, which is what deleting the topic removes.
 async fn conversation_exists(
     storage: &VizierStorage,
@@ -1153,7 +1156,7 @@ async fn conversation_exists(
     topic: Option<&str>,
 ) -> bool {
     let found = match slug_kind(channel) {
-        SlugKind::Dream(_) => return true,
+        SlugKind::Dream(_) | SlugKind::Reflection => return true,
         SlugKind::Http | SlugKind::App(_) => {
             storage
                 .session_detail_exists(agent_id, channel, topic)
@@ -1223,6 +1226,7 @@ async fn place_label(
             Some("Scheduled task".into()),
         ),
         "dreams" => ("Dream cycle".into(), Some("Unattended reflection".into())),
+        "reflections" => ("Reflections".into(), Some("Learning from chats".into())),
         "background" => (
             "Subagents".into(),
             Some("Sub-agent work, inline or in the background".into()),
@@ -1286,6 +1290,7 @@ async fn conversation_label(
             format!("Dream {}", if stage.is_empty() { "cycle" } else { stage }),
             Some("Unattended reflection".into()),
         ),
+        SlugKind::Reflection => ("Learning from a chat".into(), Some("Reflection".into())),
         // A piece's session title is its fresh topic id: say what it is instead.
         SlugKind::Background if channel == "SUBAGENT" => {
             ("Subtask".into(), Some("Subagent".into()))
@@ -1327,7 +1332,15 @@ async fn conversation_link(
             UsageLinkKind::TaskRun,
             format!("/{agent_id}/tasks?task={slug}"),
         ),
-        SlugKind::Dream(_) => link(UsageLinkKind::Dream, format!("/{agent_id}/dream")),
+        SlugKind::Dream(_) => link(UsageLinkKind::Dream, format!("/{agent_id}/learning")),
+        // The topic is the journal entry's id; a reflection that wrote none lands on the page.
+        SlugKind::Reflection => link(
+            UsageLinkKind::Dream,
+            match topic {
+                Some(entry) => format!("/{agent_id}/learning?entry={entry}"),
+                None => format!("/{agent_id}/learning"),
+            },
+        ),
         // A subagent's conversation has no page of its own, and since spec 058 no row names
         // the conversation that started it.
         SlugKind::Background => none(NoLinkReason::NoWebPage),

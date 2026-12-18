@@ -145,6 +145,7 @@ fn agent_config() -> AgentConfig {
         documents: vec![],
         heartbeat_interval: Duration::from_secs(30 * 60).into(),
         core: None,
+        reflection_enabled: None,
         dream_enabled: false,
         dream_schedule: None,
         dream_provider: None,

@@ -11,6 +11,8 @@ export function authorLabel(author: FunctionAuthor | null | undefined, agentName
             return agentName
         case 'dream':
             return 'a dream'
+        case 'reflection':
+            return `${agentName}, after a chat`
         case 'person':
             return author.name
     }

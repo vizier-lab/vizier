@@ -159,6 +159,13 @@ vizier:
       reader_ttl: 30s
 ```
 
+A node's [reflection limits](../configuration/main-config.md#reflection) are its own: set them in
+its file, or with `VIZIER_REFLECTION_MAX_PER_AGENT` and `VIZIER_REFLECTION_MAX_PER_NODE`. There is
+no total for the cluster, so the most that run at once is the sum over its workers.
+
+When upgrading to a version with the learning journal, upgrade every node before the next dream is
+due.
+
 A lease's TTL sets how long work waits after a node dies before another node takes it over. A
 holder renews every third of a TTL and the lease expires one TTL after the last renewal; a
 waiting node tries again every third of a TTL. A takeover therefore comes between two thirds of

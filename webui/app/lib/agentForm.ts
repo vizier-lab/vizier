@@ -21,6 +21,8 @@ export type AgentForm = {
     toolsTimeout: string
     /** 0 to 100 (%). */
     checkpointPercent: string
+    /** It learns from each chat once the chat is quiet. */
+    reflectionEnabled: boolean
     dreamEnabled: boolean
     dreamSchedule: string
     dreamProvider: string
@@ -191,6 +193,7 @@ export const emptyForm = (): AgentForm => ({
     promptTimeout: '60m',
     toolsTimeout: '30m',
     checkpointPercent: '80',
+    reflectionEnabled: true,
     dreamEnabled: false,
     dreamSchedule: '0 3 * * *',
     dreamProvider: '',
@@ -314,6 +317,7 @@ export function toInput(f: AgentForm, base?: AgentDetail): AgentInput {
         max_tokens: num(f.maxTokens),
         context_window: num(f.contextWindow),
         prompt_timeout: f.promptTimeout.trim() || '60m',
+        reflection_enabled: f.reflectionEnabled,
         dream_enabled: f.dreamEnabled,
         dream_schedule: f.dreamEnabled ? f.dreamSchedule.trim() || null : (base?.dream_schedule ?? null),
         // The dream model is kept even while dreams are off, so choosing one in Models sticks. One
@@ -394,6 +398,7 @@ export function fromDetail(d: AgentDetail): AgentForm {
         promptTimeout: d.prompt_timeout,
         toolsTimeout: d.tools_timeout,
         checkpointPercent: String(Math.round(d.checkpoint_threshold * 100)),
+        reflectionEnabled: d.reflection_enabled,
         dreamEnabled: d.dream_enabled,
         dreamSchedule: d.dream_schedule ?? emptyForm().dreamSchedule,
         dreamProvider: d.dream_provider ?? '',

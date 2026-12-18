@@ -16,17 +16,21 @@ use std::{
 };
 
 use vizier_core::{
+    auth::Principal,
     config::{VizierConfig, provider::ProviderId},
     runtime::{RuntimeEvent, RuntimeExit, RuntimeOptions, SubsystemState, VizierRuntime},
     schema::{
         AgentCommand, AgentConfig, AgentToolsConfig, AgentCommandResult, RequestSender, SessionHistoryContent, VizierChannelId, VizierRequest,
-        VizierRequestContent, VizierResponseContent, VizierSession,
+        DreamStatus, VizierRequestContent, VizierResponseContent, VizierSession,
         provider::{ProviderCredentials, ProviderEntry},
     },
     storage::{
-        history::HistoryStorage, provider::ProviderStorage,
+        dream::DreamStorage, dream_journal::DreamJournalStorage, history::HistoryStorage,
+        provider::ProviderStorage,
+        state::StateStorage as _,
         user::UserStorage,
     },
+    service::Services,
     transport::VizierTransport,
 };
 
@@ -135,6 +139,7 @@ fn agent_config(id: &str) -> AgentConfig {
         documents: vec![],
         heartbeat_interval: Duration::from_secs(30 * 60).into(),
         core: None,
+        reflection_enabled: None,
         dream_enabled: false,
         dream_schedule: None,
         dream_provider: None,
@@ -552,6 +557,22 @@ async fn a_runtime_needs_an_explicit_workspace() {
 
 // ---- Spec 058: detached scripts (quickstart steps 2 to 5, 9 and 11) ----------------------------
 
+/// The Shell addon, as a person adds it on the agent's Addons page.
+async fn add_shell(runtime: &VizierRuntime) {
+    vizier_core::integrations::service::seed_with_settings(
+        runtime.deps(),
+        "plug",
+        None,
+        vizier_core::integrations::kinds::shell::ID,
+        vizier_core::integrations::kinds::shell::DEFAULT_NAME,
+        serde_json::json!({}),
+    )
+    .await
+    .unwrap();
+    // The agent recomposes its tools for its next turn once it hears of the change.
+    tokio::time::sleep(Duration::from_millis(500)).await;
+}
+
 /// A running runtime with one dummyplug agent `plug` that has a local shell.
 async fn detached_harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempDir)> {
     let dummyplug = Dummyplug::start()?;
@@ -589,19 +610,7 @@ async fn detached_harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempD
         AgentCommandResult::Ok(_) => {}
         AgentCommandResult::Error(e) => panic!("create failed: {e}"),
     }
-    // The Shell addon, as a person adds it on the agent's Addons page.
-    vizier_core::integrations::service::seed_with_settings(
-        runtime.deps(),
-        "plug",
-        None,
-        vizier_core::integrations::kinds::shell::ID,
-        vizier_core::integrations::kinds::shell::DEFAULT_NAME,
-        serde_json::json!({}),
-    )
-    .await
-    .unwrap();
-    // The agent recomposes its tools for its next turn once it hears of the change.
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    add_shell(&runtime).await;
     Some((dummyplug, runtime, dir))
 }
 
@@ -2187,13 +2196,13 @@ async fn a_wake_of_a_conversation_it_may_not_reach_is_refused_as_data() {
 }
 
 
-/// One dream extraction turn over `source`, carrying `text` as the dream's prompt.
+/// One dream turn beside `source`, carrying `text` as the dream's prompt.
 async fn dream(transport: &VizierTransport, source: &VizierSession, text: &str) -> String {
     let session = VizierSession(
         source.0.clone(),
         VizierChannelId::Dream(
             Box::new(source.clone()),
-            vizier_core::schema::DreamStage::Extraction,
+            vizier_core::schema::DreamStage::Review,
         ),
         None,
     );
@@ -2246,14 +2255,14 @@ async fn a_dream_calls_its_tools_from_python() {
     let allowed = dream(
         transport,
         &source,
-        &run_python("print(current_time()['status'])\nprint(len(read_dream_journal()['entries']))", false, None),
+        &run_python("print(current_time()['status'])\nprint(len(read_learning_journal()['entries']))", false, None),
     )
     .await;
     assert!(allowed.starts_with("**Tool result** (`execute_python`)"), "{allowed}");
     assert!(allowed.contains(r#""ok":true"#), "{allowed}");
-    // The earlier `tools` dream already wrote one journal entry.
-    assert!(allowed.contains(r#""stdout":"ok\n1\n""#), "{allowed}");
-    assert!(allowed.contains(r#""name":"read_dream_journal","ok":true"#), "{allowed}");
+    // Nothing was learned from a chat yet.
+    assert!(allowed.contains(r#""stdout":"ok\n0\n""#), "{allowed}");
+    assert!(allowed.contains(r#""name":"read_learning_journal","ok":true"#), "{allowed}");
 
     // The agent has a shell, but a dream's scripts cannot reach it.
     let refused = dream(transport, &source, &run_python("print(shell_exec(command='echo dreamt'))", false, None)).await;
@@ -2395,7 +2404,7 @@ async fn connect_code_links_once_and_agents_read_the_vizier_username() {
 use vizier_core::{
     dependencies::VizierDependencies,
     sql_params,
-    storage::memory::MemoryStorage as _,
+    storage::{learning::LearningStorage as _, memory::MemoryStorage as _},
 };
 
 /// An agent with the offline embedder, so the memory tools are offered.
@@ -4105,6 +4114,8 @@ mod metavizier {
         let mut research = storage.get_agent("research").await.unwrap().unwrap();
         research.limits.content_cap = 12_345;
         research.chunking.target_size = 777;
+        // Set, as any save leaves it: an edit writes down what an agent without it was doing.
+        research.reflection_enabled = Some(false);
         research.avatar_url = Some("/face.png".into());
         research.shared_to = vec![Share::new(harness.alice.clone(), Preset::Chat)];
         research.tools.shell = Some(
@@ -4917,4 +4928,594 @@ print(app_save())
         assert!(storage.list_agent_integrations("plug").await.unwrap().is_empty());
         runtime.shutdown().await.unwrap();
     }
+}
+
+/// A dummyplug agent with its memory tools, in a fresh workspace.
+async fn learning_harness() -> Option<(Dummyplug, VizierRuntime, tempfile::TempDir)> {
+    let dummyplug = Dummyplug::start()?;
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = memory_runtime(dir.path()).await;
+    runtime
+        .deps()
+        .storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials {
+                base_url: Some(dummyplug.base_url()),
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+    let (resp, created) = tokio::sync::oneshot::channel();
+    runtime
+        .transport()
+        .send_agent_command(AgentCommand::Create {
+            agent_id: "plug".into(),
+            config: memory_agent("plug"),
+            resp,
+        })
+        .await
+        .unwrap();
+    match tokio::time::timeout(TURN_TIMEOUT, created).await.unwrap().unwrap() {
+        AgentCommandResult::Ok(_) => {}
+        AgentCommandResult::Error(e) => panic!("create failed: {e}"),
+    }
+    Some((dummyplug, runtime, dir))
+}
+
+/// One memory edited in place: only the given text changes, and an edit whose text is not there
+/// is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_memory_edit_changes_one_piece_of_a_memory() {
+    let Some((_dummyplug, runtime, _dir)) = learning_harness().await else { return };
+    let session = web_session("edit");
+
+    call_tool(
+        &runtime,
+        &session,
+        "memory_write",
+        serde_json::json!({"title": "Trip", "path": "trip", "content": "Flies on Monday. Stays in Kyoto."}),
+    )
+    .await;
+    let edited = call_tool(
+        &runtime,
+        &session,
+        "memory_edit",
+        serde_json::json!({"path": "trip", "old_text": "Monday", "new_text": "Friday"}),
+    )
+    .await;
+    assert!(edited.contains("memory 'default/trip' edited"), "{edited}");
+
+    let refused = call_tool(
+        &runtime,
+        &session,
+        "memory_edit",
+        serde_json::json!({"path": "trip", "old_text": "Monday", "new_text": "Sunday"}),
+    )
+    .await;
+    assert!(refused.contains("old_text is not in"), "{refused}");
+
+    let memory = document(&runtime, "default", "trip")
+        .await
+        .expect("the memory is there");
+    assert_eq!(memory.content, "Flies on Friday. Stays in Kyoto.");
+    assert_eq!(memory.title, "Trip");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// [`learning_harness`] whose agents learn from a chat once it has been quiet for `quiet`.
+async fn reflecting_runtime(
+    dir: &std::path::Path,
+    dummyplug: &Dummyplug,
+    quiet: Duration,
+    max_per_agent: usize,
+) -> VizierRuntime {
+    let mut config = VizierConfig::with_workspace(dir.to_path_buf());
+    config.reflection.max_per_agent = std::num::NonZeroUsize::new(max_per_agent).unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config,
+        quiet_period: Some(quiet),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    runtime
+        .deps()
+        .storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials {
+                base_url: Some(dummyplug.base_url()),
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+    runtime
+}
+
+async fn create_reflecting_agent(runtime: &VizierRuntime) {
+    create_learning_agent(runtime, false).await
+}
+
+async fn create_learning_agent(runtime: &VizierRuntime, dreams: bool) {
+    let mut config = memory_agent("plug");
+    config.reflection_enabled = Some(true);
+    config.dream_enabled = dreams;
+    let (resp, created) = tokio::sync::oneshot::channel();
+    runtime
+        .transport()
+        .send_agent_command(AgentCommand::Create {
+            agent_id: "plug".into(),
+            config,
+            resp,
+        })
+        .await
+        .unwrap();
+    match tokio::time::timeout(TURN_TIMEOUT, created).await.unwrap().unwrap() {
+        AgentCommandResult::Ok(_) => {}
+        AgentCommandResult::Error(e) => panic!("create failed: {e}"),
+    }
+}
+
+/// A message that also scripts what the agent does when it later reflects on the chat.
+fn on_reflection(prose: &str, block: serde_json::Value) -> String {
+    format!("{prose}\n```on_reflection\n{block}\n```")
+}
+
+fn run_in_reflection(code: &str, say: &str) -> serde_json::Value {
+    serde_json::json!({
+        "tool": "execute_python",
+        "arguments": { "intent": "keep what was learned", "code": code },
+        "say": say,
+    })
+}
+
+async fn entries(runtime: &VizierRuntime) -> Vec<vizier_core::schema::learning::LearningEntry> {
+    runtime.deps().storage.learning_entries("plug", None, 50).await.unwrap()
+}
+
+async fn progress(
+    runtime: &VizierRuntime,
+    session: &VizierSession,
+) -> Option<vizier_core::schema::learning::LearningProgress> {
+    runtime.deps().storage.learning_progress(session).await.unwrap()
+}
+
+/// Waits until the chat has been reflected on and nothing more is due.
+async fn reflected(runtime: &VizierRuntime, session: &VizierSession) {
+    eventually(30, || async {
+        progress(runtime, session)
+            .await
+            .is_some_and(|p| p.reflected_seq.is_some() && p.due_at.is_none() && !p.running)
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_a_quiet_chat_is_reflected_on_and_the_chat_stays_as_it_was() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(1), 1).await;
+    create_reflecting_agent(&runtime).await;
+    let session = web_session("release");
+
+    let block = run_in_reflection(
+        "memory_write(title='Release', path='release', content='Tag from develop.')",
+        "Learned:\n- Releases are tagged from develop.",
+    );
+    chat(runtime.transport(), &session, &on_reflection("remember how we release", block)).await;
+    let before = history_of(&runtime, &session).await;
+    reflected(&runtime, &session).await;
+
+    let learned = entries(&runtime).await;
+    assert_eq!(learned.len(), 1, "{learned:?}");
+    assert_eq!(learned[0].learned, ["Releases are tagged from develop."]);
+    assert_eq!(learned[0].session, session);
+    let changes = runtime.deps().storage.learning_changes("plug", &learned[0].id).await.unwrap();
+    assert_eq!(changes.len(), 1, "{changes:?}");
+    assert_eq!((changes[0].bundle.as_str(), changes[0].name.as_str()), ("default", "release"));
+    let memory = document(&runtime, "default", "release").await.expect("the memory is there");
+    assert_eq!(memory.content, "Tag from develop.");
+
+    // Nothing was added to the chat, or taken from it.
+    let after = history_of(&runtime, &session).await;
+    assert_eq!(
+        before.iter().map(|h| h.uid.clone()).collect::<Vec<_>>(),
+        after.iter().map(|h| h.uid.clone()).collect::<Vec<_>>()
+    );
+
+    // One more turn: only it is new, and it gets an entry of its own.
+    let block = serde_json::json!({ "say": "Noticed:\n- A checklist would help." });
+    chat(runtime.transport(), &session, &on_reflection("and one more thing", block)).await;
+    eventually(30, || async { entries(&runtime).await.len() == 2 }).await;
+    let newest = &entries(&runtime).await[0];
+    assert_eq!(newest.noticed, ["A checklist would help."]);
+
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_nothing_to_keep_writes_no_entry_and_silent_reads_are_left_alone() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_millis(500), 1).await;
+    create_reflecting_agent(&runtime).await;
+
+    let read_only = web_session("group");
+    let request = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "e2e".into(),
+        content: VizierRequestContent::SilentRead("chatter".into()),
+        metadata: serde_json::json!({}),
+        ..Default::default()
+    };
+    runtime
+        .transport()
+        .send_request(read_only.clone(), request, None)
+        .await
+        .unwrap();
+
+    let session = web_session("small-talk");
+    chat(runtime.transport(), &session, "hello there").await;
+    reflected(&runtime, &session).await;
+    assert!(entries(&runtime).await.is_empty());
+    assert!(progress(&runtime, &read_only).await.is_none(), "the agent took no part");
+
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_a_checkpoint_is_reflected_on_without_waiting_for_quiet() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(3600), 1).await;
+    create_reflecting_agent(&runtime).await;
+    let session = web_session("checkpoint");
+
+    let block = serde_json::json!({ "say": "Noticed:\n- Before the checkpoint." });
+    chat(runtime.transport(), &session, &on_reflection("note this", block)).await;
+    // Written when the turn ends, a moment after its reply.
+    eventually(10, || async { progress(&runtime, &session).await.is_some_and(|p| p.due_at.is_some()) })
+        .await;
+    assert!(entries(&runtime).await.is_empty());
+
+    let request = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "e2e".into(),
+        content: VizierRequestContent::Command("checkpoint".into()),
+        metadata: serde_json::json!({}),
+        ..Default::default()
+    };
+    runtime
+        .transport()
+        .send_request(session.clone(), request, None)
+        .await
+        .unwrap();
+    eventually(30, || async { entries(&runtime).await.len() == 1 }).await;
+    reflected(&runtime, &session).await;
+
+    let checkpoints = history_of(&runtime, &session)
+        .await
+        .iter()
+        .filter(|h| matches!(h.content, SessionHistoryContent::Checkpoint(_)))
+        .count();
+    assert_eq!(checkpoints, 1, "only the one asked for");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// A message is answered while the chat is being reflected on.
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_does_not_make_a_message_wait() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_millis(500), 1).await;
+    create_reflecting_agent(&runtime).await;
+    let session = web_session("busy");
+
+    let block = serde_json::json!({ "say": "Noticed:\n- slow", "delay_ms": 8000 });
+    chat(runtime.transport(), &session, &on_reflection("note this", block)).await;
+    eventually(20, || async { progress(&runtime, &session).await.is_some_and(|p| p.running) }).await;
+
+    let started = std::time::Instant::now();
+    chat(runtime.transport(), &session, "are you there?").await;
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+    assert!(entries(&runtime).await.is_empty(), "the reflection is still running");
+
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_waits_for_a_running_script_to_report_back() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(2), 1).await;
+    create_reflecting_agent(&runtime).await;
+    add_shell(&runtime).await;
+    let session = web_session("script");
+
+    let block = serde_json::json!({ "say": "Noticed:\n- the script" });
+    chat(runtime.transport(), &session, &on_reflection("note this", block)).await;
+    let reply = chat(
+        runtime.transport(),
+        &session,
+        &run_python("shell_exec(commands='sleep 8')\n'done'", true, Some(30)),
+    )
+    .await;
+    let id = handle_id(&reply);
+
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert!(entries(&runtime).await.is_empty(), "the script is still running");
+    eventually(30, || async { script(&runtime, &id).await.delivered_at.is_some() }).await;
+    eventually(30, || async { !entries(&runtime).await.is_empty() }).await;
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// Never more at once than the limit allows, and every chat in the end.
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_runs_no_more_at_once_than_the_limit() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    for limit in [1, 3] {
+        let dir = tempfile::tempdir().unwrap();
+        let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(2), limit).await;
+        create_reflecting_agent(&runtime).await;
+
+        let sessions: Vec<_> = (0..5).map(|n| web_session(&format!("chat{n}"))).collect();
+        for session in &sessions {
+            let block = serde_json::json!({ "say": "Noticed:\n- one", "delay_ms": 1000 });
+            chat(runtime.transport(), session, &on_reflection("note this", block)).await;
+        }
+        let mut most = 0;
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        while entries(&runtime).await.len() < sessions.len() {
+            assert!(std::time::Instant::now() < deadline, "not every chat was reflected on");
+            let mut running = 0;
+            for session in &sessions {
+                running += usize::from(progress(&runtime, session).await.is_some_and(|p| p.running));
+            }
+            most = most.max(running);
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(most, limit);
+        runtime.shutdown().await.unwrap();
+    }
+}
+
+/// A chat still due at a restart is reflected on after it, and a reflection stopped half way
+/// runs again as the same one: what it saved is not saved twice.
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_survives_restarts() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let quiet = Duration::from_secs(3);
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, quiet, 1).await;
+    create_reflecting_agent(&runtime).await;
+    let session = web_session("restart");
+    // Set when the agent is made: given at the restart below, it would leave the chat out.
+    let since = runtime.deps().storage.get_state("learning_since:plug".into()).await.unwrap();
+    assert!(since.is_some(), "a new agent learns from its first chat on");
+
+    let mut block = run_in_reflection(
+        "memory_write(title='Kept', path='kept', content='Once.')",
+        "Learned:\n- Once.",
+    );
+    // Time to stop the node between the save and the entry.
+    block["say_delay_ms"] = 6000.into();
+    chat(runtime.transport(), &session, &on_reflection("note this", block)).await;
+    runtime.shutdown().await.unwrap();
+
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, quiet, 1).await;
+    eventually(30, || async { document(&runtime, "default", "kept").await.is_some() }).await;
+    assert!(entries(&runtime).await.is_empty(), "stopped before its entry");
+    let first = progress(&runtime, &session).await.unwrap();
+    assert!(first.running, "{first:?}");
+    runtime.shutdown().await.unwrap();
+
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, quiet, 1).await;
+    reflected(&runtime, &session).await;
+    let learned = entries(&runtime).await;
+    assert_eq!(learned.len(), 1, "{learned:?}");
+    assert_eq!(Some(&learned[0].id), first.reflection_id.as_ref());
+    let changes = runtime.deps().storage.learning_changes("plug", &learned[0].id).await.unwrap();
+    assert_eq!(changes.len(), 1, "one memory, linked once: {changes:?}");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// Everything a reflection changes is linked to its journal entry, deletions too.
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_links_every_kind_of_change_to_its_entry() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(2), 1).await;
+    create_reflecting_agent(&runtime).await;
+    let seed = web_session("seed");
+    for path in ["old", "gone"] {
+        call_tool(
+            &runtime,
+            &seed,
+            "memory_write",
+            serde_json::json!({ "title": path, "path": path, "content": "one" }),
+        )
+        .await;
+    }
+
+    let code = [
+        "memory_edit(path='old', old_text='one', new_text='two')",
+        "memory_delete(path='gone')",
+        "memory_write(title='New', path='new', content='x')",
+        "schedule_one_time_task(title='Follow up', instruction='check', on_own_initiative=True, schedule='2031-01-01T09:00:00')",
+        "delete_task(slug='follow-up')",
+        "create_skill(name='releasing', description='how', instruction='tag', keywords=['release'])",
+        "update_skill(slug='releasing', content='tag from develop')",
+        "create_custom_tool(name='add_one', description='Add one', input_schema={'type':'object','properties':{'a':{'type':'integer'}}}, script=\"input['a'] + 1\")",
+    ]
+    .join("\n");
+    let session = web_session("all");
+    let block = run_in_reflection(&code, "Nothing to record.");
+    chat(runtime.transport(), &session, &on_reflection("note this", block)).await;
+    reflected(&runtime, &session).await;
+
+    let learned = entries(&runtime).await;
+    assert_eq!(learned.len(), 1, "{learned:?}");
+    let changes = runtime.deps().storage.learning_changes("plug", &learned[0].id).await.unwrap();
+    let mut got: Vec<String> = changes
+        .iter()
+        .map(|c| format!("{} {} {}", c.kind.as_str(), c.action.as_str(), c.name))
+        .collect();
+    got.sort();
+    assert_eq!(
+        got,
+        [
+            "function created add_one",
+            "memory created new",
+            "memory deleted gone",
+            "memory updated old",
+            "skill created releasing",
+            "skill updated releasing",
+            "task created follow-up",
+            "task deleted follow-up",
+        ]
+    );
+    // Without a word from the agent, the entry still says that something changed.
+    assert_eq!(learned[0].learned, ["Changed 6 things"]);
+
+    // The version the reflection wrote says which entry it belongs to; the earlier one does not.
+    let history = vizier_core::service::memory::history(
+        &Services::new(runtime.deps().clone()),
+        &manager(),
+        "plug",
+        "default".into(),
+        "old",
+        serde_json::from_value(serde_json::json!({})).unwrap(),
+    )
+    .await
+    .unwrap();
+    let history = serde_json::to_value(history).unwrap();
+    assert_eq!(history["revisions"][0]["learning_entry_id"], learned[0].id, "{history}");
+    assert!(history["revisions"][1].get("learning_entry_id").is_none(), "{history}");
+
+    runtime.shutdown().await.unwrap();
+}
+
+/// Someone who may read every agent of the instance.
+fn manager() -> Principal {
+    let permissions = vec![vizier_core::access::perm::MANAGE_ALL.to_string()];
+    let role = vizier_core::storage::user::Role {
+        role_id: "r".into(),
+        name: "r".into(),
+        permissions: permissions.clone(),
+        is_system: false,
+        created_at: vizier_core::time::now(),
+    };
+    Principal {
+        user_id: "mo".into(),
+        username: "mo".into(),
+        permissions,
+        role,
+        method: vizier_core::auth::AuthMethod::Jwt,
+    }
+}
+
+/// `/dream` in `session`.
+async fn dream_command(runtime: &VizierRuntime, session: &VizierSession) -> String {
+    let request = VizierRequest {
+        timestamp: vizier_core::time::now(),
+        user: "e2e".into(),
+        content: VizierRequestContent::Command("dream".into()),
+        ..Default::default()
+    };
+    send(runtime.transport(), session, request).await
+}
+
+/// One dream tidies what two chats taught, and a change a person made in between is kept.
+#[tokio::test(flavor = "multi_thread")]
+async fn learning_is_tidied_up_by_one_dream() {
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = reflecting_runtime(dir.path(), &dummyplug, Duration::from_secs(1), 1).await;
+    create_learning_agent(&runtime, true).await;
+    let seed = web_session("seed");
+    let nothing = dream_command(&runtime, &seed).await;
+    assert_eq!(nothing, "There is nothing new to review");
+
+    // What the dream will do, where every prompt of the agent carries it.
+    let tidy = run_in_reflection(
+        "memory_edit(path='deploys', old_text='checked by hand', new_text='checked by hand, tidied')\n\
+         memory_delete(path='deploys-again')",
+        "Merged the two notes.",
+    );
+    call_tool(
+        &runtime,
+        &seed,
+        "memory_write",
+        serde_json::json!({
+            "title": "soul", "path": "soul", "bundle": "core",
+            "content": format!("I tidy.\n```on_dream\n{tidy}\n```"),
+        }),
+    )
+    .await;
+
+    let chats = [web_session("one"), web_session("two")];
+    for (chat_session, path) in chats.iter().zip(["deploys", "deploys-again"]) {
+        let code = format!("memory_write(title='{path}', path='{path}', content='Tuesdays')");
+        let block = run_in_reflection(&code, &format!("Learned:\n- {path}"));
+        chat(runtime.transport(), chat_session, &on_reflection("note this", block)).await;
+        reflected(&runtime, chat_session).await;
+    }
+    call_tool(
+        &runtime,
+        &seed,
+        "memory_write",
+        serde_json::json!({ "title": "deploys", "path": "deploys", "content": "Tuesdays, checked by hand" }),
+    )
+    .await;
+    assert_eq!(entries(&runtime).await.len(), 2);
+
+    assert_eq!(dream_command(&runtime, &seed).await, "Dream cycle started.");
+    let storage = &runtime.deps().storage;
+    eventually(60, || async {
+        let waiting = storage.learning_unreviewed_count("plug").await.unwrap();
+        let status = storage.get_dream_status("plug").await.unwrap();
+        waiting == 0 && matches!(status, Some(DreamStatus::Idle))
+    })
+    .await;
+
+    let journal = storage.list_dream_entries("plug".into(), None, None).await.unwrap();
+    assert_eq!(journal.len(), 1, "one stage: {journal:?}");
+    assert_eq!(journal[0].content, "Merged the two notes.");
+    assert!(!journal[0].failed);
+    assert_eq!(journal[0].source_sessions.len(), 2);
+    for entry in entries(&runtime).await {
+        assert_eq!(entry.reviewed_by.as_deref(), Some(journal[0].dream_cycle_id.as_str()));
+    }
+    let merged = call_tool(&runtime, &seed, "memory_read", serde_json::json!({ "path": "deploys" })).await;
+    assert!(merged.contains("checked by hand, tidied"), "{merged}");
+    let gone = call_tool(&runtime, &seed, "memory_read", serde_json::json!({ "path": "deploys-again" })).await;
+    assert!(!gone.contains("Tuesdays"), "{gone}");
+
+    for chat_session in &chats {
+        let history = history_of(&runtime, chat_session).await;
+        assert!(
+            !history.iter().any(|h| matches!(h.content, SessionHistoryContent::Checkpoint(_))),
+            "a dream makes no checkpoint"
+        );
+    }
+    assert_eq!(dream_command(&runtime, &seed).await, "There is nothing new to review");
+
+    runtime.shutdown().await.unwrap();
 }

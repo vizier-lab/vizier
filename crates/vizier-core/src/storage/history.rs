@@ -7,12 +7,14 @@ use crate::{
     storage::VizierStorage,
 };
 
-/// Channels no person talks on: the system, subagents, dreams, tasks and agent-to-agent. The one
+/// Channels no person talks on: the system, subagents, dreams, reflections, tasks and
+/// agent-to-agent. The one
 /// copy every backend and the conversation listing use.
 pub(crate) fn is_non_user_channel(channel_slug: &str) -> bool {
     channel_slug == "SYSTEM"
         || channel_slug == "SUBAGENT"
         || channel_slug.starts_with("DREAM__")
+        || channel_slug.starts_with("REFLECTION__")
         || channel_slug.starts_with("task__")
         || channel_slug.starts_with("trigger__")
         || channel_slug.starts_with("inter_agent__")
@@ -97,18 +99,23 @@ pub trait HistoryStorage {
         end_datetime: Option<Timestamp>,
     ) -> Result<Vec<SessionHistory>>;
 
-    async fn list_user_sessions_in_window(
-        &self,
-        agent_id: &str,
-        start: Timestamp,
-        end: Timestamp,
-    ) -> Result<Vec<VizierSession>>;
-
     async fn list_session_history_until_checkpoint(
         &self,
         session: VizierSession,
         before: Option<Timestamp>,
     ) -> Result<(Vec<SessionHistory>, Option<String>)>;
+
+    /// For a reflection: the point it has read to, and every entry from the last checkpoint at
+    /// or before that point, in `seq` order. The point is the later of `after_seq` and the last
+    /// entry written up to `since`.
+    async fn list_session_history_for_learning(
+        &self,
+        _session: &VizierSession,
+        _after_seq: Option<i64>,
+        _since: Option<Timestamp>,
+    ) -> Result<(i64, Vec<SessionHistory>)> {
+        Ok((0, vec![]))
+    }
 
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn save_checkpoint(
@@ -220,14 +227,14 @@ impl HistoryStorage for VizierStorage {
             .await
     }
 
-    async fn list_user_sessions_in_window(
+    async fn list_session_history_for_learning(
         &self,
-        agent_id: &str,
-        start: Timestamp,
-        end: Timestamp,
-    ) -> Result<Vec<VizierSession>> {
+        session: &VizierSession,
+        after_seq: Option<i64>,
+        since: Option<Timestamp>,
+    ) -> Result<(i64, Vec<SessionHistory>)> {
         self.0
-            .list_user_sessions_in_window(agent_id, start, end)
+            .list_session_history_for_learning(session, after_seq, since)
             .await
     }
 
@@ -263,5 +270,6 @@ mod channel_kind_tests {
         assert!(!is_non_user_channel("http__alice__vizier-webui"));
         assert!(is_non_user_channel("task__brief__1700000000000"));
         assert!(is_non_user_channel("SUBAGENT"));
+        assert!(is_non_user_channel("REFLECTION__a__discord__1__DEFAULT"));
     }
 }

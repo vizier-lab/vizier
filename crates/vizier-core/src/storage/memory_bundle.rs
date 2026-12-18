@@ -100,6 +100,100 @@ pub struct WrittenMemory {
     pub warning: Option<WriteWarning>,
 }
 
+/// What one write puts in a document.
+enum MemoryBody {
+    /// The whole document, as given.
+    Whole {
+        title: String,
+        content: String,
+        tags: Vec<String>,
+    },
+    /// One piece of the stored text replaced. Title and tags stay.
+    Replace { old_text: String, new_text: String },
+}
+
+impl MemoryBody {
+    /// The title, content and tags to store, judged against the document as it is now.
+    fn resolve(
+        self,
+        existing: Option<&Memory>,
+        bundle: &str,
+        path: &str,
+    ) -> Result<(String, String, Vec<String>)> {
+        match self {
+            Self::Whole {
+                title,
+                content,
+                tags,
+            } => Ok((title, content, tags)),
+            Self::Replace { old_text, new_text } => {
+                let address = format!("{bundle}/{path}");
+                let Some(memory) = existing else {
+                    return Err(EditRefusal::Missing { address }.into());
+                };
+                if old_text.is_empty() {
+                    return Err(EditRefusal::EmptyText.into());
+                }
+                match occurrences(&memory.content, &old_text) {
+                    0 => Err(EditRefusal::NotFound { address }.into()),
+                    1 => Ok((
+                        memory.title.clone(),
+                        memory.content.replacen(&old_text, &new_text, 1),
+                        memory.tags.clone(),
+                    )),
+                    times => Err(EditRefusal::Ambiguous { address, times }.into()),
+                }
+            }
+        }
+    }
+}
+
+/// How many places `needle` starts at in `text`, overlapping ones included: any second place
+/// makes an edit ambiguous.
+fn occurrences(text: &str, needle: &str) -> usize {
+    let mut count = 0;
+    let mut from = 0;
+    while let Some(found) = text[from..].find(needle) {
+        count += 1;
+        let start = from + found;
+        from = start + text[start..].chars().next().map_or(1, char::len_utf8);
+    }
+    count
+}
+
+/// Why an edit was refused. A refused edit changes nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditRefusal {
+    Missing { address: String },
+    EmptyText,
+    NotFound { address: String },
+    Ambiguous { address: String, times: usize },
+}
+
+impl std::fmt::Display for EditRefusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Missing { address } => write!(
+                f,
+                "there is no memory at '{address}' — use memory_write to create it"
+            ),
+            Self::EmptyText => write!(f, "give the text to replace in old_text"),
+            Self::NotFound { address } => write!(
+                f,
+                "old_text is not in '{address}' — the memory may have changed; read it again \
+                 with memory_read and copy the text exactly"
+            ),
+            Self::Ambiguous { address, times } => write!(
+                f,
+                "old_text occurs {times} times in '{address}' — include more of the surrounding \
+                 text so it matches exactly once"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for EditRefusal {}
+
 /// The shared implementation behind `impl MemoryStorage for SqlStorage`: bundle/concept
 /// document read+write, link resolution, and the memory graph. A document is one `memory_node`
 /// row (its body in `content`), its links are `memory_edge` rows.
@@ -1165,9 +1259,41 @@ impl BundleMemoryStore {
             bundle,
             path,
             create_only,
-            title,
-            content,
-            tags,
+            MemoryBody::Whole {
+                title,
+                content,
+                tags,
+            },
+            origin,
+            indexer,
+            limits,
+            policy,
+        )
+        .await
+    }
+
+    /// Replace the one occurrence of `old_text` in an existing document. The text is matched
+    /// against what is stored at the moment of the write, so a change made since the caller read
+    /// it is never overwritten.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn edit_memory(
+        &self,
+        agent_id: String,
+        bundle: Option<String>,
+        path: String,
+        old_text: String,
+        new_text: String,
+        origin: &RevisionOrigin,
+        indexer: &VizierIndexer,
+        limits: &ChunkLimits,
+        policy: &WritePolicy,
+    ) -> Result<WrittenMemory> {
+        self.write_memory_inner(
+            agent_id,
+            bundle,
+            Some(path),
+            false,
+            MemoryBody::Replace { old_text, new_text },
             origin,
             indexer,
             limits,
@@ -1184,16 +1310,17 @@ impl BundleMemoryStore {
         bundle: Option<String>,
         path: Option<String>,
         create_only: bool,
-        title: String,
-        content: String,
-        tags: Vec<String>,
+        body: MemoryBody,
         origin: &RevisionOrigin,
         indexer: &VizierIndexer,
         limits: &ChunkLimits,
         policy: &WritePolicy,
     ) -> Result<WrittenMemory> {
         let bundle = bundle.unwrap_or_else(default_bundle);
-        let path = normalize_path(&path.unwrap_or_else(|| slugify!(&title)));
+        let path = normalize_path(&path.unwrap_or_else(|| match &body {
+            MemoryBody::Whole { title, .. } => slugify!(title),
+            MemoryBody::Replace { .. } => String::new(),
+        }));
         if path.is_empty() {
             return Err(anyhow!("resolved memory path is empty"));
         }
@@ -1204,7 +1331,7 @@ impl BundleMemoryStore {
 
         // The document, its revision, its links and the broken-link flags change together or not
         // at all. Nothing is awaited while the transaction is open.
-        let (frontmatter, warning) = {
+        let (frontmatter, content, warning) = {
             let conn = self.conn.lock()?;
             let tx = conn.transaction()?;
             Self::lock_agent(&tx, &agent_id)?;
@@ -1233,6 +1360,8 @@ impl BundleMemoryStore {
                     "a memory already exists at bundle '{bundle}' path '{path}'"
                 ));
             }
+
+            let (title, content, tags) = body.resolve(existing.as_ref(), &bundle, &path)?;
 
             // The ceiling applies before anything is written, so a refusal cannot leave a partial
             // document, replaced passages or a revision (contract rule 7, SC-009).
@@ -1294,7 +1423,7 @@ impl BundleMemoryStore {
             Self::rewrite_edges(&tx, &agent_id, &bundle, &path, &relations)?;
             Self::recompute_broken(&tx, &agent_id)?;
             tx.commit()?;
-            (frontmatter, warning)
+            (frontmatter, content, warning)
         };
 
         // Passages replace the whole-document index entry entirely: the old
@@ -1302,7 +1431,14 @@ impl BundleMemoryStore {
         // embedding call. It runs after the commit, and a failure here is logged and swallowed —
         // the document is saved and must stay readable.
         self.write_passages_lenient(
-            &agent_id, &bundle, &path, &title, &tags, &content, limits, indexer,
+            &agent_id,
+            &bundle,
+            &path,
+            &frontmatter.title,
+            &frontmatter.tags,
+            &content,
+            limits,
+            indexer,
         )
         .await;
 
@@ -2306,6 +2442,8 @@ impl BundleMemoryStore {
                 .unwrap_or_else(crate::time::now),
             is_current: row.seq == latest_seq,
             size_bytes: row.content.as_ref().map(|c| c.len()).unwrap_or(0),
+            learning_entry_id: None,
+            dream_cycle_id: row.dream_cycle_id.clone(),
         }
     }
 
@@ -2372,6 +2510,8 @@ impl BundleMemoryStore {
             content: row.content,
             title,
             tags,
+            learning_entry_id: None,
+            dream_cycle_id: s.dream_cycle_id,
         }))
     }
 
@@ -2450,9 +2590,11 @@ impl BundleMemoryStore {
             Some(bundle.clone()),
             Some(path.clone()),
             false,
-            fm.title,
-            body,
-            fm.tags,
+            MemoryBody::Whole {
+                title: fm.title,
+                content: body,
+                tags: fm.tags,
+            },
             &origin,
             indexer,
             limits,
@@ -3275,6 +3417,7 @@ mod tests {
             actor: crate::schema::RevisionActor::Agent,
             trigger: RevisionTrigger::Conversation,
             dream_cycle: None,
+            reflection: None,
         };
         let user = RevisionOrigin {
             actor: crate::schema::RevisionActor::User {
@@ -3283,6 +3426,7 @@ mod tests {
             },
             trigger: RevisionTrigger::WebUi,
             dream_cycle: None,
+            reflection: None,
         };
 
         write_note(&store, &indexer, "Note", "v1", vec![], &agent).await;
@@ -3313,6 +3457,7 @@ mod tests {
             actor: crate::schema::RevisionActor::Agent,
             trigger: RevisionTrigger::Conversation,
             dream_cycle: None,
+            reflection: None,
         };
 
         // A document that pre-dates history: a row with no revision.
@@ -3897,6 +4042,230 @@ mod tests {
                 policy,
             )
             .await
+    }
+
+    async fn edit(
+        store: &BundleMemoryStore,
+        indexer: &VizierIndexer,
+        bundle: Option<&str>,
+        path: &str,
+        old_text: &str,
+        new_text: &str,
+        policy: &WritePolicy,
+    ) -> Result<WrittenMemory> {
+        store
+            .edit_memory(
+                "a1".into(),
+                bundle.map(str::to_string),
+                path.into(),
+                old_text.into(),
+                new_text.into(),
+                &origin(),
+                indexer,
+                &limits(),
+                policy,
+            )
+            .await
+    }
+
+    async fn versions(store: &BundleMemoryStore, path: &str) -> usize {
+        store
+            .list_memory_revisions("a1".into(), None, path.into(), 0, 50)
+            .await
+            .unwrap()
+            .total
+    }
+
+    #[tokio::test]
+    async fn learning_an_edit_replaces_one_piece_and_keeps_title_and_tags() {
+        let (store, indexer) = setup();
+        store
+            .write_memory(
+                "a1".into(),
+                None,
+                Some("trip".into()),
+                false,
+                "Trip".into(),
+                "Flies on Monday.\nStays in Kyoto.".into(),
+                vec!["travel".into()],
+                &origin(),
+                &indexer,
+                &limits(),
+            )
+            .await
+            .unwrap();
+
+        let written = edit(
+            &store, &indexer, None, "trip", "Monday", "Friday", &policy(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(written.memory.content, "Flies on Friday.\nStays in Kyoto.");
+        assert_eq!(written.memory.title, "Trip");
+        assert_eq!(written.memory.tags, vec!["travel".to_string()]);
+        assert_eq!(versions(&store, "trip").await, 2);
+    }
+
+    #[tokio::test]
+    async fn learning_a_refused_edit_changes_nothing() {
+        let (store, indexer) = setup();
+        write_with(&store, &indexer, None, Some("note"), "aaa and aaa", &policy())
+            .await
+            .unwrap();
+
+        for (path, old_text, expected) in [
+            (
+                "nowhere",
+                "aaa",
+                EditRefusal::Missing {
+                    address: "default/nowhere".into(),
+                },
+            ),
+            ("note", "", EditRefusal::EmptyText),
+            (
+                "note",
+                "bbb",
+                EditRefusal::NotFound {
+                    address: "default/note".into(),
+                },
+            ),
+            (
+                "note",
+                "aaa",
+                EditRefusal::Ambiguous {
+                    address: "default/note".into(),
+                    times: 2,
+                },
+            ),
+            // Two places that overlap are still two places.
+            (
+                "note",
+                "aa",
+                EditRefusal::Ambiguous {
+                    address: "default/note".into(),
+                    times: 4,
+                },
+            ),
+        ] {
+            let err = edit(&store, &indexer, None, path, old_text, "c", &policy())
+                .await
+                .unwrap_err();
+            assert_eq!(err.downcast_ref::<EditRefusal>(), Some(&expected));
+        }
+
+        let detail = store
+            .get_memory_detail("a1".into(), None, "note".into())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(detail.content, "aaa and aaa");
+        assert_eq!(versions(&store, "note").await, 1);
+        assert!(
+            store
+                .get_memory_detail("a1".into(), None, "nowhere".into())
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn learning_an_edit_is_held_to_the_size_limit_of_the_address() {
+        let (store, indexer) = setup();
+        write_with(&store, &indexer, None, Some("note"), "short", &policy())
+            .await
+            .unwrap();
+
+        let too_much = "x".repeat(MemoryLimits::default().content_cap + 1);
+        let err = edit(
+            &store, &indexer, None, "note", "short", &too_much, &policy(),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(err.to_string().contains("memory too large"), "{err}");
+        assert_eq!(versions(&store, "note").await, 1);
+    }
+
+    #[tokio::test]
+    async fn learning_an_edit_moves_links_as_a_write_does() {
+        let (store, indexer) = setup();
+        write_with(
+            &store,
+            &indexer,
+            None,
+            Some("note"),
+            "see [the plan](plan.md)",
+            &policy(),
+        )
+        .await
+        .unwrap();
+
+        let written = edit(
+            &store,
+            &indexer,
+            None,
+            "note",
+            "[the plan](plan.md)",
+            "[the budget](budget.md)",
+            &policy(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(written.memory.relations, vec!["budget.md".to_string()]);
+    }
+
+    #[tokio::test]
+    async fn learning_an_edit_of_text_that_has_since_changed_is_refused() {
+        let (store, indexer) = setup();
+        write_with(&store, &indexer, None, Some("note"), "lives in Jakarta", &policy())
+            .await
+            .unwrap();
+        write_with(&store, &indexer, None, Some("note"), "lives in Bandung", &policy())
+            .await
+            .unwrap();
+
+        let err = edit(
+            &store, &indexer, None, "note", "Jakarta", "Bogor", &policy(),
+        )
+        .await
+        .unwrap_err();
+
+        assert!(matches!(
+            err.downcast_ref::<EditRefusal>(),
+            Some(EditRefusal::NotFound { .. })
+        ));
+    }
+
+    #[tokio::test]
+    async fn learning_the_identity_document_can_be_edited() {
+        let (store, indexer) = setup();
+        write_with(
+            &store,
+            &indexer,
+            Some(CORE_BUNDLE),
+            Some(SOUL_PATH),
+            "I am Oz. I am formal.",
+            &policy(),
+        )
+        .await
+        .unwrap();
+
+        let written = edit(
+            &store,
+            &indexer,
+            Some(CORE_BUNDLE),
+            SOUL_PATH,
+            "formal",
+            "plain",
+            &policy(),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(written.memory.content, "I am Oz. I am plain.");
     }
 
     #[tokio::test]
@@ -4820,6 +5189,12 @@ mod tests {
         the_identity_document_is_judged_against_the_tighter_pair,
         the_identity_document_warns_at_its_own_soft_limit,
         a_read_writes_nothing,
+        learning_an_edit_replaces_one_piece_and_keeps_title_and_tags,
+        learning_a_refused_edit_changes_nothing,
+        learning_an_edit_is_held_to_the_size_limit_of_the_address,
+        learning_an_edit_moves_links_as_a_write_does,
+        learning_an_edit_of_text_that_has_since_changed_is_refused,
+        learning_the_identity_document_can_be_edited,
         an_unsafe_address_is_refused,
         a_row_without_a_body_is_absent_until_written,
         export_round_trips_through_import,

@@ -99,6 +99,9 @@ message CreateAgentRpcRequest {
   optional string system_prompt = 19;
   optional uint64 thinking_depth = 20;
   CreateAgentTools tools = 21;
+  // Whether it learns from each chat once the chat is quiet. On for a new agent; a save that
+  // leaves it out keeps what it was.
+  optional bool reflection_enabled = 22;
 }
 
 message DeleteAgentRequest {
@@ -201,6 +204,7 @@ message GetAgentResponseData {
   string tools_timeout = 34;
   bool tts = 35;
   TtsToolSettings tts_settings = 36;
+  bool reflection_enabled = 37;
 }
 
 message GetAgentSharingRequest {

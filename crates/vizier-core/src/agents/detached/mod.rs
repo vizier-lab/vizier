@@ -87,11 +87,11 @@ pub fn check_depth(ctx: &ToolContext) -> crate::Result<()> {
 pub fn check_launch(ctx: &ToolContext) -> crate::Result<()> {
     if ctx.session.is_scheduled_task()
         || ctx.session.is_trigger_run()
-        || matches!(ctx.session.1, VizierChannelId::Dream(..))
+        || ctx.in_learning()
     {
         return Err(VizierError(
-            "cannot detach here: nobody is waiting to be told. A scheduled run, a trigger run or \
-             a dream cycle ends with its turn, so run the script inline."
+            "cannot detach here: nobody is waiting to be told. A scheduled run, a trigger run, a \
+             dream or a reflection ends with its turn, so run the script inline."
                 .into(),
         ));
     }

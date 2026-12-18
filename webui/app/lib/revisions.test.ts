@@ -5,6 +5,7 @@ it('names who made a save', () => {
     const user = { type: 'user', user_id: 'u', username: 'ganesha' } as const
     expect(authorLabel(user, { type: 'webui' })).toBe('ganesha · WebUI')
     expect(authorLabel({ type: 'agent' }, { type: 'dream' })).toBe('Dream cycle')
+    expect(authorLabel({ type: 'agent' }, { type: 'reflection' }, 'Archivist')).toBe('Archivist · after a chat')
     expect(authorLabel({ type: 'agent' }, { type: 'conversation' }, 'Archivist')).toBe('Archivist · in a conversation')
     expect(authorLabel(user, { type: 'rollback', restored_from: 3 })).toBe('Restored from rev 3')
     expect(authorLabel({ type: 'system' }, { type: 'baseline' })).toBe('First version')

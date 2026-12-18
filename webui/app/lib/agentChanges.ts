@@ -7,6 +7,7 @@ const SETTING: Record<string, string> = {
     system_prompt: 'system prompt',
     max_tokens: 'max output',
     silent_read_initiative_chance: 'silent read chance',
+    reflection_enabled: 'learning from chats',
     dream_enabled: 'dreams',
     'tools.timeout': 'tool timeout',
     'tools.tts': 'text-to-speech',

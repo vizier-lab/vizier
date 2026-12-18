@@ -332,6 +332,8 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 ### Named Rules
 **The Aligned Text Rule.** Text lines up, not boxes. A row's hover reaches 8px past the column so its words stay in line with the text around it.
 
+**The Lesson Exception.** An entry of the learning journal is not cut to one line: what was learned is its name, so it takes up to two, and all of it once opened.
+
 **The No Card Stack Rule.** A page is sections and rows on the panel. Don't wrap each section in a card, and never put a card inside a card.
 
 ## Elevation & Depth

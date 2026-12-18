@@ -2,6 +2,8 @@
 //! history. Operations go through the agent's memory-op channel on the
 //! transport, as the HTTP handlers did.
 
+use std::collections::HashMap;
+
 use super::page::{Listing, SortKey, SortOrder};
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -14,10 +16,13 @@ use crate::{
         AgentConfig, BundleSummary, ImportReport, Memory, MemoryGraph, MemoryOpRequest,
         MemoryOpResponse, MemoryPassageResult, MemoryQueryParams, MemoryRevision,
         PaginatedMemoryRevisions, RevisionDiff, RevisionOrigin, RevisionTrigger, RollbackResponse,
-        VizierAttachment, default_bundle,
+        VizierAttachment, default_bundle, learning::ChangeKind,
     },
     service::{ServiceError, Services},
-    storage::{agent::AgentStorage, artifact::ArtifactStorage, memory::MemoryStorage},
+    storage::{
+        agent::AgentStorage, artifact::ArtifactStorage, learning::LearningStorage,
+        memory::MemoryStorage,
+    },
 };
 
 #[derive(Debug, Deserialize)]
@@ -300,6 +305,23 @@ fn clean_graph_search(params: GraphQueryParams) -> Option<String> {
 
 fn history_path(raw: &str) -> String {
     raw.trim_end_matches(".md").to_string()
+}
+
+/// The learning journal entry of each version of a memory that a reflection wrote.
+async fn learned_versions(
+    s: &Services,
+    agent_id: &str,
+    bundle: &str,
+    path: &str,
+) -> Result<HashMap<i64, String>, ServiceError> {
+    let path = crate::storage::memory_bundle::normalize_path(path);
+    let versions = s
+        .deps()
+        .storage
+        .learning_versions(agent_id, ChangeKind::Memory, bundle, &path)
+        .await
+        .map_err(|e| ServiceError::Internal(e.to_string()))?;
+    Ok(versions.into_iter().collect())
 }
 
 // ---- list / search / graph ----
@@ -633,6 +655,7 @@ pub async fn history(
 ) -> Result<MemoryHistoryResponse, ServiceError> {
     require_agent(s, who, agent_id, AgentAction::ReadMemory).await?;
     let path = history_path(path);
+    let learned = learned_versions(s, agent_id, &bundle, &path).await?;
     let bundle = Some(bundle);
 
     let request = if let Some(seq) = q.seq {
@@ -652,8 +675,16 @@ pub async fn history(
         Ok(MemoryOpResponse::Revisions(page)) if page.total == 0 => {
             Err(ServiceError::NotFound("memory has no history".into()))
         }
-        Ok(MemoryOpResponse::Revisions(page)) => Ok(MemoryHistoryResponse::List(page)),
-        Ok(MemoryOpResponse::Revision(Some(rev))) => Ok(MemoryHistoryResponse::Revision(rev)),
+        Ok(MemoryOpResponse::Revisions(mut page)) => {
+            for revision in &mut page.revisions {
+                revision.learning_entry_id = learned.get(&revision.seq).cloned();
+            }
+            Ok(MemoryHistoryResponse::List(page))
+        }
+        Ok(MemoryOpResponse::Revision(Some(mut rev))) => {
+            rev.learning_entry_id = learned.get(&rev.seq).cloned();
+            Ok(MemoryHistoryResponse::Revision(rev))
+        }
         Ok(MemoryOpResponse::Revision(None)) => Err(ServiceError::NotFound("unknown version".into())),
         Ok(MemoryOpResponse::Diff(diff)) => Ok(MemoryHistoryResponse::Diff(diff)),
         Ok(_) => Err(unexpected()),

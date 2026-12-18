@@ -44,6 +44,7 @@ fn read_entry_from_path(path: PathBuf) -> Result<DreamJournalEntry> {
         duration_ms: fm.duration_ms,
         provider_used: fm.provider_used,
         model_used: fm.model_used,
+        failed: fm.failed,
     })
 }
 

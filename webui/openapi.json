@@ -3496,6 +3496,16 @@
               }
             }
           },
+          "400": {
+            "description": "Dreaming is off, or there is nothing new to review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Access denied",
             "content": {
@@ -4031,6 +4041,143 @@
           },
           "410": {
             "description": "attach_removed: integrations belong to one agent"
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/learning": {
+      "get": {
+        "tags": [
+          "agent_learning"
+        ],
+        "operationId": "get_learning",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "path",
+            "description": "The `next` of the previous page: an RFC 3339 time; items older than it follow.",
+            "required": true,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "path",
+            "description": "1–50; default 20.",
+            "required": true,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the agent learned from chats and its dreams, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_LearningPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agent not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/learning/{entry_id}": {
+      "get": {
+        "tags": [
+          "agent_learning"
+        ],
+        "operationId": "get_learning_entry",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entry_id",
+            "in": "path",
+            "description": "Entry ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What was learned from one chat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_LearningItem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Entry not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_String"
+                }
+              }
+            }
           }
         }
       }
@@ -11380,6 +11527,7 @@
               "fetch",
               "http_client",
               "prompt_timeout",
+              "reflection_enabled",
               "dream_enabled",
               "tools_timeout",
               "silent_read_initiative_chance",
@@ -11553,6 +11701,9 @@
                     "type": "null"
                   }
                 ]
+              },
+              "reflection_enabled": {
+                "type": "boolean"
               },
               "shell": {
                 "oneOf": [
@@ -13751,6 +13902,10 @@
                 "format": "int64",
                 "minimum": 0
               },
+              "failed": {
+                "type": "boolean",
+                "description": "The dream stopped here: `content` says why."
+              },
               "id": {
                 "type": "string"
               },
@@ -13850,16 +14005,10 @@
           "data": {
             "type": "object",
             "required": [
-              "status"
+              "status",
+              "unreviewed"
             ],
             "properties": {
-              "completed_sessions": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 0
-              },
               "dream_model": {
                 "type": [
                   "string",
@@ -13885,14 +14034,27 @@
                   "null"
                 ]
               },
-              "status": {
-                "type": "string"
-              },
-              "total_sessions": {
+              "reviewed_entries": {
                 "type": [
                   "integer",
                   "null"
                 ],
+                "minimum": 0
+              },
+              "status": {
+                "type": "string"
+              },
+              "total_entries": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "description": "Journal entries the running dream works through, and how many it has.",
+                "minimum": 0
+              },
+              "unreviewed": {
+                "type": "integer",
+                "description": "Journal entries waiting for a dream.",
                 "minimum": 0
               }
             }
@@ -14479,6 +14641,113 @@
                 }
               }
             ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_LearningItem": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReflectionItem"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "reflection"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/DreamItem"
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "type"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "dream"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_LearningPage": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LearningItem"
+                },
+                "description": "Newest first."
+              },
+              "next": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Pass as `before` for the next page; `null` at the end."
+              }
+            }
           },
           "message": {
             "type": [
@@ -17640,6 +17909,10 @@
                   "format": "int64",
                   "minimum": 0
                 },
+                "failed": {
+                  "type": "boolean",
+                  "description": "The dream stopped here: `content` says why."
+                },
                 "id": {
                   "type": "string"
                 },
@@ -20108,6 +20381,7 @@
           "fetch",
           "http_client",
           "prompt_timeout",
+          "reflection_enabled",
           "dream_enabled",
           "tools_timeout",
           "silent_read_initiative_chance",
@@ -20281,6 +20555,9 @@
                 "type": "null"
               }
             ]
+          },
+          "reflection_enabled": {
+            "type": "boolean"
           },
           "shell": {
             "oneOf": [
@@ -23330,6 +23607,13 @@
           "provider": {
             "$ref": "#/components/schemas/ProviderId"
           },
+          "reflection_enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether it learns from each chat once the chat is quiet. On for a new agent; a save that\nleaves it out keeps what it was."
+          },
           "silent_read_initiative_chance": {
             "type": [
               "number",
@@ -24022,7 +24306,8 @@
                 "indexing",
                 "trigger",
                 "trigger_triage",
-                "app"
+                "app",
+                "reflection"
               ]
             }
           },
@@ -24560,6 +24845,88 @@
           }
         }
       },
+      "DreamItem": {
+        "type": "object",
+        "description": "One dream.",
+        "required": [
+          "cycle_id",
+          "started_at",
+          "state",
+          "reviewed_entries",
+          "sessions_read",
+          "changes",
+          "more"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningItemChange"
+            }
+          },
+          "cost_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "cycle_id": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "more": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Changes left out of `changes`.",
+            "minimum": 0
+          },
+          "report": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The dream's closing text, or why it stopped."
+          },
+          "reviewed_entries": {
+            "type": "integer",
+            "description": "Journal entries it reviewed.",
+            "minimum": 0
+          },
+          "sessions_read": {
+            "type": "integer",
+            "description": "Chats a dream from before the journal read.",
+            "minimum": 0
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DreamCycleState"
+          }
+        }
+      },
       "DreamJournalEntry": {
         "type": "object",
         "required": [
@@ -24588,6 +24955,10 @@
             ],
             "format": "int64",
             "minimum": 0
+          },
+          "failed": {
+            "type": "boolean",
+            "description": "The dream stopped here: `content` says why."
           },
           "id": {
             "type": "string"
@@ -24697,22 +25068,17 @@
         "type": "string",
         "enum": [
           "extraction",
-          "consolidation"
+          "consolidation",
+          "review"
         ]
       },
       "DreamStatusResponse": {
         "type": "object",
         "required": [
-          "status"
+          "status",
+          "unreviewed"
         ],
         "properties": {
-          "completed_sessions": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": 0
-          },
           "dream_model": {
             "type": [
               "string",
@@ -24738,14 +25104,27 @@
               "null"
             ]
           },
-          "status": {
-            "type": "string"
-          },
-          "total_sessions": {
+          "reviewed_entries": {
             "type": [
               "integer",
               "null"
             ],
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          },
+          "total_entries": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Journal entries the running dream works through, and how many it has.",
+            "minimum": 0
+          },
+          "unreviewed": {
+            "type": "integer",
+            "description": "Journal entries waiting for a dream.",
             "minimum": 0
           }
         }
@@ -26165,6 +26544,183 @@
           }
         }
       },
+      "LearningChange": {
+        "type": "object",
+        "description": "One thing a reflection changed, recorded where the change was made.",
+        "required": [
+          "kind",
+          "action",
+          "bundle",
+          "name",
+          "seq"
+        ],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/LearningChangeAction"
+          },
+          "bundle": {
+            "type": "string",
+            "description": "The bundle of a memory; empty otherwise."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/LearningChangeKind"
+          },
+          "name": {
+            "type": "string",
+            "description": "A memory's path, or a function's, skill's or task's name."
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The version of a memory or function; 0 otherwise."
+          }
+        }
+      },
+      "LearningChangeAction": {
+        "type": "string",
+        "enum": [
+          "created",
+          "updated",
+          "deleted"
+        ]
+      },
+      "LearningChangeKind": {
+        "type": "string",
+        "enum": [
+          "memory",
+          "function",
+          "skill",
+          "task"
+        ]
+      },
+      "LearningChat": {
+        "type": "object",
+        "required": [
+          "title",
+          "channel",
+          "href"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "`http`, `app`, `discord`, `telegram` or `whatsapp`."
+          },
+          "href": {
+            "type": "string",
+            "description": "Where the WebUI opens it."
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "LearningItem": {
+        "oneOf": [
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReflectionItem"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "reflection"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DreamItem"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "dream"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "LearningItemChange": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LearningChange"
+          },
+          {
+            "type": "object",
+            "required": [
+              "exists"
+            ],
+            "properties": {
+              "exists": {
+                "type": "boolean",
+                "description": "Whether it is still there to open."
+              }
+            }
+          }
+        ],
+        "description": "One thing that was changed."
+      },
+      "LearningPage": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningItem"
+            },
+            "description": "Newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Pass as `before` for the next page; `null` at the end."
+          }
+        }
+      },
+      "LearningReview": {
+        "type": "object",
+        "required": [
+          "cycle_id"
+        ],
+        "properties": {
+          "at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "cycle_id": {
+            "type": "string"
+          }
+        }
+      },
       "LegacyLinked": {
         "type": "object",
         "description": "The other agents a legacy integration is still linked to.",
@@ -26713,8 +27269,22 @@
           "deleted": {
             "type": "boolean"
           },
+          "dream_cycle_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The dream cycle that wrote this version."
+          },
           "is_current": {
             "type": "boolean"
+          },
+          "learning_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The learning journal entry of the reflection that wrote this version."
           },
           "seq": {
             "type": "integer",
@@ -26763,8 +27333,22 @@
           "deleted": {
             "type": "boolean"
           },
+          "dream_cycle_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The dream cycle that wrote this version."
+          },
           "is_current": {
             "type": "boolean"
+          },
+          "learning_entry_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The learning journal entry of the reflection that wrote this version."
           },
           "seq": {
             "type": "integer",
@@ -28571,6 +29155,74 @@
         ],
         "description": "One conversation on Home's Recent list: the agent's conversation item, with the agent."
       },
+      "ReflectionItem": {
+        "type": "object",
+        "description": "What the agent saved or noticed after one chat.",
+        "required": [
+          "id",
+          "at",
+          "learned",
+          "noticed",
+          "changes"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LearningItemChange"
+            }
+          },
+          "chat": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LearningChat",
+                "description": "`null` when you may not open the chat, or it was deleted."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost_usd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "id": {
+            "type": "string"
+          },
+          "learned": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "noticed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Seen, but not acted on."
+          },
+          "reviewed": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/LearningReview",
+                "description": "`null` until a dream reviewed the entry."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
       "RefreshStatus": {
         "type": "object",
         "required": [
@@ -28829,6 +29481,20 @@
                 "type": "string",
                 "enum": [
                   "dream"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reflection"
                 ]
               }
             }
@@ -32164,7 +32830,8 @@
           "indexing",
           "trigger",
           "trigger_triage",
-          "app"
+          "app",
+          "reflection"
         ]
       },
       "UsageKind": {

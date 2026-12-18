@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: the Learning page</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.16,1,.3,1); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --ink-hover:#2e2e33; --live:#059669; --live-text:#046c4e; --failed:#b4321c; --wait:#8a5508; --str:#046c4e; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --ink-hover:#d6d6dc; --live:#10b981; --live-text:#10b981; --failed:#f0a394; --wait:#e2b04a; --str:#10b981; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.45 var(--sans); background: var(--shell); color: var(--text); }
+button, input, select { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; } ::selection { background: #047857; color: #fff; } ::placeholder { color: var(--faint); opacity: 1; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The review bar and the notes. Not part of the design. */
+.review { flex: none; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review > div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); } .review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.notes { width: 290px; flex: none; padding: 20px; overflow: auto; background: var(--ground); border-left: 1px solid var(--border); font-size: 13px; line-height: 20px; color: var(--soft); } .notes h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); } .notes ul { margin-bottom: 24px; } .notes li { margin-bottom: 10px; } .notes b { font-weight: 600; color: var(--text); }
+.stage { flex: 1; min-height: 0; display: flex; }
+
+/* The shell, as shipped. */
+.app { flex: 1; min-width: 0; display: flex; background: var(--shell); }
+.rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 14px; color: var(--muted); } .rail > span { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; } .rail .tile { border: 1px solid var(--border-strong); } .rail .on { background: var(--ink); color: var(--ground); } .rail hr { width: 22px; height: 1px; border: 0; margin: 0; background: var(--border-hover); opacity: .6; }
+.side { width: 244px; flex: none; display: flex; flex-direction: column; padding: 12px 12px 14px 0; overflow: auto; } .side h2 { height: 52px; flex: none; display: flex; align-items: center; padding: 0 14px; font-size: 20px; font-weight: 600; } .side h3 { font: 500 11px/16px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); padding: 14px 10px 6px; }
+.side a { display: flex; align-items: center; gap: 10px; height: 31px; flex: none; margin-bottom: 2px; padding: 0 10px; border-radius: 8px; color: var(--muted); cursor: pointer; } .side a:hover { background: var(--surface); color: var(--soft); } .side a[aria-current] { background: var(--raised); color: var(--text); font-weight: 500; } .side a.keep { opacity: .55; cursor: default; }
+.sigil { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; width: 26px; height: 26px; flex: none; } .sigil.sm { width: 24px; height: 24px; gap: .5px; } .sigil i { border-radius: 9px; } .sigil i.on { background: var(--ink); } .gone .sigil { opacity: .45; }
+.frame { flex: 1; min-width: 0; display: flex; gap: 8px; padding: 8px 8px 8px 0; }
+.panel { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--ground); overflow: hidden; position: relative; container-type: inline-size; display: flex; flex-direction: column; }
+.panel.inset { flex: none; width: 360px; animation: side .28s var(--ease); } @keyframes side { from { opacity: 0; transform: translateX(12px); } }
+.inset > header { display: flex; align-items: center; min-height: 64px; padding: 0 12px 0 20px; } .inset h2 { flex: 1; font-size: 15px; font-weight: 600; } .inset > div { flex: 1; overflow: auto; padding: 0 20px 20px; }
+
+/* Page */
+.head { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 12px 0 24px; background: linear-gradient(var(--ground) 72%, transparent); pointer-events: none; } .head > * { pointer-events: auto; }
+.head h1 { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .head .back { margin: 0 -8px 0 -8px; }
+.box { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ground) 95%, white); box-shadow: var(--lift); } .bare { padding: 4px; }
+.body { flex: 1; min-height: 0; overflow: auto; padding-top: 76px; }
+.col { max-width: 768px; min-height: 100%; margin: 0 auto; padding: 24px 24px 0; display: flex; flex-direction: column; } .col::after { content: ""; height: 48px; flex: none; } .col.barred::after { display: none; }
+.sec { display: grid; grid-template-columns: 148px minmax(0,1fr); gap: 8px 32px; padding: 24px 0; border-bottom: 1px solid var(--border); } .sec:first-child, .lead-in + .sec { padding-top: 8px; } .sec:last-of-type { border-bottom: 0; }
+.sec > header { min-width: 0; } .sec.long > header { position: sticky; top: 8px; align-self: start; } .sec h2 { font-size: 13px; line-height: 20px; font-weight: 600; } .sec header p { margin-top: 4px; font-size: 12.5px; line-height: 18px; color: var(--faint); } .sec > div { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong); font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; transition: background .12s; } .b:hover { background: var(--raised); } .b svg { width: 15px; margin-left: -2px; }
+.b.p { background: var(--ink); border-color: var(--ink); color: var(--ground); font-weight: 600; } .b.p:hover { background: var(--ink-hover); } .b.sm { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; } .b:disabled { opacity: .4; pointer-events: none; } .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .acts .grow { flex: 1; }
+.ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); flex: none; } .ib:hover { background: var(--raised); color: var(--text); } .row .ib { width: 28px; height: 28px; border-radius: 6px; }
+.del { align-self: flex-start; font-size: 13px; font-weight: 500; color: var(--failed); border-radius: 4px; } .del:hover { text-decoration: underline; text-underline-offset: 2px; } .col > .del { margin-top: 24px; } .lnk { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 2px; border-radius: 2px; }
+.seg { display: inline-flex; align-self: flex-start; padding: 2px; border-radius: 8px; border: 1px solid var(--border-strong); flex: none; } .seg button { height: 28px; padding: 0 11px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--muted); } .seg button[aria-pressed=true] { background: var(--raised); color: var(--text); } .seg button:hover { color: var(--text); }
+.sw { width: 32px; height: 18px; border-radius: 99px; padding: 2px; background: var(--border-strong); flex: none; transition: background .15s; } .sw::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 99px; background: var(--muted); transition: transform .18s var(--ease), background .15s; } .sw[aria-checked=true] { background: var(--ink); } .sw[aria-checked=true]::after { transform: translateX(14px); background: var(--ground); }
+
+/* The one row, as on the agent pages: a name, one fact, at most one control. */
+.rows { margin: -10px -8px; } .col > .rows, .inset .rows { margin: 0 -8px; } .fold .rows { margin: 0 -8px; }
+.row { display: flex; align-items: center; gap: 4px; min-height: 42px; padding-right: 8px; border-radius: 8px; } .row:hover { background: var(--surface); } .row.sel { background: var(--raised); }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px; border-radius: 8px; } .main:focus-visible { outline-offset: -2px; }
+.nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .nm.wrap { white-space: normal; } .nm.mono, .mono { font: 500 12.5px/18px var(--mono); } .nm em { font-style: normal; font-weight: 400; color: var(--faint); } .sub { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sub .mono { font-weight: 400; font-size: 12px; }
+.ft { margin-left: auto; flex: none; font-size: 12.5px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; } .ft.wait { color: var(--wait); } .off .nm, .off .sub { color: var(--faint); } svg.chev { width: 14px; color: var(--faint); transition: transform .18s var(--ease); } [aria-expanded=true] > .chev { transform: rotate(90deg); }
+.inner { padding: 10px 8px 18px 44px; display: flex; flex-direction: column; gap: 14px; } .fresh { animation: in .18s var(--ease); } @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+.logo { width: 24px; height: 24px; flex: none; } .pl { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); display: grid; place-items: center; font-size: 10.5px; font-weight: 600; color: var(--soft); background: var(--surface); flex: none; } .face { width: 24px; height: 24px; border-radius: 7px; flex: none; } .face.lg { width: 44px; height: 44px; border-radius: 12px; }
+.foot { font-size: 12.5px; line-height: 18px; color: var(--faint); } .col > .foot { margin-top: 16px; }
+.lead-in { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; } .find { position: relative; flex: 1; min-width: 180px; } .find svg { position: absolute; left: 10px; top: 10px; color: var(--faint); } .find input { width: 100%; height: 36px; padding: 0 12px 0 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; }
+.pick { height: 36px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); font-size: 13px; color: var(--soft); } .box .pick { height: 34px; }
+.fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--soft); min-width: 0; } .fld input, .fld select { width: 100%; height: 38px; padding: 0 12px; font-weight: 400; font-size: 14px; color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); } .fld input.mono { font: 400 12.5px var(--mono); } .fld small { font-weight: 400; font-size: 12.5px; color: var(--muted); } .inline { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; } .inline .b { height: 38px; } .under { margin-top: 10px; } .under .foot { margin-top: 8px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 12px; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; } .ib:disabled { opacity: .35; pointer-events: none; }
+.dock { position: sticky; bottom: 0; z-index: 4; margin-top: auto; padding: 24px 0 16px; display: flex; justify-content: flex-end; background: linear-gradient(transparent, var(--ground) 60%); } .dock .box { max-width: 100%; } .dock .box span { padding: 0 8px 0 12px; font-size: 12.5px; color: var(--muted); }
+.reveal { margin-bottom: 20px; padding: 14px 16px; border-radius: 10px; background: var(--surface); } .reveal p { font-size: 13px; margin-bottom: 8px; } .reveal b { font-weight: 600; } .reveal div { display: flex; align-items: center; gap: 8px; } .reveal code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12.5px var(--mono); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 48px 24px; } .empty > svg { width: 22px; height: 22px; color: var(--faint); } .empty h2 { font-size: 15px; font-weight: 600; } .empty p { max-width: 46ch; font-size: 13px; line-height: 20px; color: var(--muted); margin-bottom: 12px; }
+.me { display: flex; align-items: center; gap: 14px; } .me b { display: block; font-weight: 600; font-size: 15px; }
+
+.fold > button { display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); margin: -8px -8px 0; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); } .fold > button:hover { background: var(--surface); color: var(--text); } .fold > button span { margin-left: auto; font-weight: 400; font-size: 12.5px; color: var(--faint); } .fold > div { padding: 10px 0 4px 23px; } .fold h3 { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 14px 0 8px; } .fold h3:first-child { margin-top: 0; }
+.menu { position: fixed; z-index: 20; min-width: 190px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--ground); box-shadow: var(--shadow); animation: in .16s var(--ease); } .menu button { display: flex; width: 100%; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; } .menu button:hover { background: var(--raised); } .menu .bad { color: var(--failed); } .menu hr { border: 0; height: 1px; background: var(--border); margin: 6px 0; }
+#toast { position: fixed; z-index: 30; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--ground); font-size: 13px; }
+.mtop { display: none; }
+
+/* Phone */
+.phone.app { flex: none; width: 390px; max-width: 100%; margin: 0 auto; } .phone .rail, .phone .side { display: none; } .phone .frame { padding: 0; position: relative; } .phone .panel { border-radius: 0; border-width: 0 1px; }
+.phone .mtop { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 12px; flex: none; } .phone .mtop .pick { flex: 1; font-weight: 500; font-size: 14px; color: var(--text); height: 40px; }
+.phone .head { position: static; height: auto; min-height: 52px; padding: 0 16px; gap: 8px 12px; flex-wrap: wrap; background: none; } .phone .box { box-shadow: none; background: none; padding: 0; } .phone .head .bell { display: none; } .phone .body { padding-top: 0; } .phone .col { padding: 12px 16px 0; }
+.phone .panel.inset { position: absolute; inset: 0; width: auto; z-index: 9; }
+.phone .dock .box { width: 100%; flex-wrap: wrap; padding: 4px; box-shadow: var(--lift); background: color-mix(in srgb, var(--ground) 95%, white); } .phone .dock .box span { width: 100%; padding: 6px 12px 0; } .phone .dock .b { flex: 1; height: 40px; } .phone .row .ib { width: 40px; height: 40px; }
+@container (max-width: 620px) { .sec { grid-template-columns: minmax(0,1fr); gap: 14px; } .sec.long > header { position: static; } .main { flex-wrap: wrap; gap: 2px 12px; } .main .nm { flex: 1; } .sub:not(:empty) { order: 9; flex-basis: 100%; } .sub:empty { display: none; } .inner { padding-left: 8px; } .demo > div:first-child { display: none; } .demo > div:last-child { margin: 8px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* The agent's sidebar, as shipped, with Learning in the place of Dreams. */
+.side { width: 256px; overflow: hidden; } .card { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 14px 8px 12px; border: 1px solid var(--border); border-radius: 10px; } .card strong { display: block; font-weight: 600; line-height: 18px; } .card small { font: 10.5px var(--mono); color: var(--live-text); } .nav { padding-top: 10px; } .talks { margin-top: 12px; padding: 0 10px; font-size: 13px; color: var(--faint); } .talks p { height: 30px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rail .tile { position: relative; } .rail .tile.here::before { content: ""; position: absolute; left: -9px; width: 2px; height: 22px; border-radius: 9px; background: var(--ink); }
+
+/* NEW: one entry of the journal. What was learned is the name, so it may take two lines. */
+.es { margin: -10px -8px; display: flex; flex-direction: column; }
+.en { display: grid; grid-template-columns: 40px minmax(0,1fr) 14px; column-gap: 12px; width: 100%; padding: 10px 8px; border-radius: 8px; } button.en:hover { background: var(--surface); } .en:focus-visible { outline-offset: -2px; }
+.en time { font: 400 11.5px/20px var(--mono); color: var(--faint); } .en .chev { margin-top: 3px; }
+.en b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; line-height: 20px; font-weight: 500; } .en[aria-expanded=true] b { display: block; } .en b.soft { font-weight: 400; color: var(--muted); } .en b.bad { color: var(--failed); }
+.en small { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12.5px; line-height: 18px; color: var(--faint); } .en small svg { width: 13px; height: 13px; } .en small span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .dot { width: 7px; height: 7px; border-radius: 9px; background: var(--live); flex: none; animation: pulse 1.6s infinite; } @keyframes pulse { 50% { opacity: .35; } }
+.en.hit { background: var(--raised); }
+.more { padding: 2px 8px 18px 60px; display: flex; flex-direction: column; gap: 14px; } .more h3 { font-size: 12.5px; line-height: 18px; font-weight: 500; color: var(--muted); margin-bottom: 4px; } .more li, .more p.t { font-size: 13px; line-height: 20px; } .more li + li { margin-top: 6px; } .more .soft li { color: var(--muted); }
+.more .rows { margin: 0 -8px; } .more .row, .more .main { min-height: 36px; } .more .main { padding: 6px 8px; } .wait-line { margin-bottom: 16px; }
+.all { align-self: flex-start; margin: 4px 0 0 60px; }
+.nights { display: flex; } .nights button { flex: 1; min-width: 0; height: 32px; display: grid; place-items: center; border-radius: 4px; } .nights button:hover { background: var(--raised); } .nights i { border-radius: 99px; background: var(--ink); } .nights i.no { background: var(--border-hover); opacity: .6; } .cap { display: flex; justify-content: space-between; margin: 8px 0 24px; font-size: 12.5px; color: var(--faint); }
+
+/* Config, as shipped */
+.ab { display: flex; align-items: flex-start; gap: 12px; flex: 1; min-width: 0; padding: 8px; border-radius: 8px; } .ab > i { margin-top: 2px; width: 16px; height: 16px; flex: none; border: 1px solid var(--border-strong); border-radius: 4px; display: grid; place-items: center; } .ab[aria-checked=true] > i { background: var(--ink); border-color: var(--ink); color: var(--ground); } .ab > i svg { width: 12px; height: 12px; stroke-width: 2.6; } .ab[aria-checked=false] > i svg { display: none; } .ab b { display: block; font-size: 13px; line-height: 20px; font-weight: 500; } .ab small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 18px; color: var(--muted); }
+.abr { display: flex; align-items: flex-start; border-radius: 8px; } .abr:hover { background: var(--surface); } .abr > .sum { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 12.5px; color: var(--faint); flex: none; } .abr > .sum:hover { color: var(--text); } .abx { padding: 4px 8px 14px 36px; display: flex; flex-direction: column; gap: 14px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.ab small.warn { color: var(--wait); }
+
+/* A memory, as shipped */
+.prose { max-width: 68ch; font-size: 15px; line-height: 24px; color: var(--soft); } .prose p + p { margin-top: 12px; }
+.diff { padding: 10px 0; border-radius: 10px; background: var(--surface); font: 12.5px/20px var(--mono); overflow-x: auto; } .diff p { padding: 0 14px; white-space: pre-wrap; color: var(--muted); } .diff .d { color: var(--failed); } .diff .a { color: var(--live-text); }
+.phone .mtop .ib { width: 44px; height: 44px; } .phone .abr > .sum { min-height: 44px; } .phone .head .b { height: 40px; }
+@container (max-width: 620px) { .two { grid-template-columns: 1fr; } .more { padding-left: 8px; } .all { margin-left: 0; } .abx { padding-left: 8px; } .abr { flex-wrap: wrap; } .abr > .ab { flex-basis: 100%; } .abr > .sum { margin-left: 28px; } .more .main { flex-wrap: nowrap; } .more .main .sub:not(:empty) { order: 0; flex: 1 1 0; } .more .main .nm { flex: 0 1 auto; } }
+</style>
+</head>
+<body>
+<div class="review">
+  <div data-set="page">Page <button data-v="learning">Learning</button><button data-v="memory">A memory</button><button data-v="config">Config</button></div>
+  <div data-set="state">State <button data-v="usual">Usual</button><button data-v="running">Dreaming</button><button data-v="failed">Failed dream</button><button data-v="off">Learning off</button><button data-v="empty">Empty</button><button data-v="lots">Lots</button></div>
+  <div data-set="strip">Night dots <button data-v="off">Off</button><button data-v="on">On</button></div>
+  <div data-set="win">Window <button data-v="wide">Desktop</button><button data-v="phone">Phone</button></div>
+  <div data-set="theme">Theme <button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  <div data-set="notes">Notes <button data-v="on">Show</button><button data-v="off">Hide</button></div>
+</div>
+<div class="stage"><div class="app" id="app"></div><aside class="notes" id="notes"></aside></div>
+<div id="toast" role="status" hidden></div>
+<script>
+const I = {"bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\"/><path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\"/>", "calendar": "<path d=\"M8 2v3\"/><path d=\"M16 2v3\"/><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 9h18\"/><path d=\"M8 13h.01\"/><path d=\"M12 13h.01\"/><path d=\"M16 13h.01\"/><path d=\"M8 17h.01\"/><path d=\"M12 17h.01\"/><path d=\"M16 17h.01\"/>", "chatplus": "<path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path d=\"M12 8v6\"/><path d=\"M9 11h6\"/>", "check": "<path d=\"M20 6 9 17l-5-5\"/>", "dreams": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\"/>", "functions": "<path d=\"M11.38 10 5 20\"/><path d=\"M19 18a2 2 0 01-2 2c-4.87-.003-5.052-16-10-16a2 2 0 00-2 2\"/>", "home": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/><path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "left": "<path d=\"m15 18-6-6 6-6\"/>", "memory": "<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>", "menu": "<path d=\"M4 5h16\"/><path d=\"M4 12h16\"/><path d=\"M4 19h16\"/>", "notebook": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/><path d=\"M2 6h4\"/><path d=\"M2 10h4\"/><path d=\"M2 14h4\"/><path d=\"M2 18h4\"/><path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>", "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>", "plus": "<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>", "right": "<path d=\"m9 18 6-6-6-6\"/>", "settings": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>", "skills": "<path d=\"m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72\"/><path d=\"m14 7 3 3\"/><path d=\"M5 6v4\"/><path d=\"M19 14v4\"/><path d=\"M10 2v2\"/><path d=\"M7 8H3\"/><path d=\"M21 16h-4\"/><path d=\"M11 3H9\"/>", "zap": "<path d=\"M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z\"/>"}
+const $ = (q, r = document) => r.querySelector(q), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+const Q = new URLSearchParams(location.search)
+const st = { page: Q.get('page') ?? 'learning', state: Q.get('state') ?? 'usual', strip: Q.get('strip') ?? 'off', win: Q.get('win') ?? 'wide', theme: Q.get('theme') ?? 'light', notes: Q.get('notes') ?? 'on', open: new Set(Q.get('open')?.split(',').filter(Boolean) ?? []), hit: null, reflect: true, dream: true, dirty: false, all: false }
+
+/* What the page shows. `chat: null` is a chat the reader can't open, or one that was deleted. */
+const mem = (name, fact, o = {}) => ({ name, sub: 'Memory', fact, ...o })
+const DAYS = [
+  ['today', 'Today', [
+    { id: 'e1', at: '14:05', chat: 'Release prep', learned: ['Releases are tagged from develop, after the changelog is generated.', 'The desktop app is built last, because it needs the tag.'], noticed: ['Ran the same five changelog steps by hand again.'], changed: [mem('vizier/releasing', 'Updated'), mem('vizier/desktop-builds', 'New')], cost: '$0.004' },
+    { id: 'e2', at: '11:32', chat: 'Standup notes', learned: ['Standup moved to 09:30 on Mondays.'], changed: [mem('people/ada', 'Updated'), { name: 'Standup summary', sub: 'Schedule', fact: 'Updated' }], cost: '$0.002' },
+    { id: 'e3', at: '09:48', chat: 'Changelog for 0.19', learned: [], noticed: ['Collected merged pull requests and grouped them by type, step by step. Third time this week.'], changed: [], cost: '$0.003' },
+    { id: 'd1', at: '03:00', dream: 1, text: 'Reviewed 4 entries and tidied 3 memories', report: 'Two memories about running tests said almost the same thing, so they are one now. An older one named a command that no longer exists.', changed: [mem('vizier/testing', 'Merged'), mem('vizier/test-commands', 'Removed', { gone: 1 }), mem('vizier/ci', 'Updated'), { name: 'group_changelog', sub: 'Function', fact: 'New' }], cost: '$0.02', took: '2 minutes' }]],
+  ['yesterday', 'Yesterday', [
+    { id: 'e4', at: '17:20', chat: 'Flaky tests', learned: ['Run just test-focus here, never cargo test: the full suite takes 20 minutes.'], changed: [mem('vizier/testing', 'Updated')], by: 'today at 03:00', byId: 'd1', cost: '$0.003' },
+    { id: 'e5', at: '15:02', chat: null, learned: ['The staging database is reset every Sunday night.'], changed: [mem('vizier/staging', 'New')], by: 'today at 03:00', byId: 'd1', cost: '$0.002' },
+    { id: 'e7', at: '13:10', chat: 'Flaky tests', learned: ['The flaky upload test passes when the blob store is local.'], changed: [mem('vizier/test-commands', 'Updated', { gone: 1 })], by: 'today at 03:00', byId: 'd1', cost: '$0.002' },
+    { id: 'e6', at: '10:41', chat: 'Telegram, Ada', learned: ['Ada prefers short answers, with the command first and the reason after it.'], changed: [mem('people/ada', 'Updated')], by: 'today at 03:00', byId: 'd1', cost: '$0.002' }]],
+  ['mon14', 'Mon 14 Dec', [
+    { id: 'd2', at: '03:00', dream: 1, text: 'Reread 5 chats and changed 2 memories', report: 'From before Talos kept a learning journal.', changed: [mem('vizier/roadmap', 'Updated'), mem('core/soul', 'Updated')], cost: '$0.04', took: '4 minutes' }]],
+]
+const LOTS = ['Invoices go out on the 1st, or the next working day.', 'The key for staging is kept in Secrets, under STAGING_KEY.', 'Tables in reports are sorted by cost, highest first.', 'Screenshots for the docs are taken in the light theme, at 1280 pixels wide, with the sidebar open and the sample agents from the demo database, never with real ones.', 'A pull request needs one review, two if it touches storage.', 'Weekly reports are written in Indonesian, code comments in English.']
+const lots = () => Array.from({ length: 20 }, (_, i) => ({
+  id: 'x' + i,
+  at: `${20 - Math.floor(i / 4)}:${52 - (i % 4) * 13}`,
+  chat: ['Invoices', 'Weekly report', 'Docs refresh', 'Code review with a long title that does not fit on one line of the page'][i % 4],
+  learned: i % 5 ? [LOTS[i % 6]] : [LOTS[i % 6], LOTS[(i + 1) % 6], LOTS[(i + 2) % 6]],
+  changed: [mem('work/' + ['invoices', 'secrets', 'reports', 'docs', 'reviews', 'language'][i % 6], i % 3 ? 'Updated' : 'New')],
+  cost: '$0.003',
+}))
+const days = () => {
+  if (st.state === 'empty') return []
+  const D = DAYS.map(([a, b, c]) => [a, b, [...c]])
+  if (st.state === 'running') D[0][2].unshift({ id: 'now', at: '14:31', dream: 1, live: 1, text: 'Reviewing 3 entries', changed: [] })
+  if (st.state === 'failed') {
+    const bad = { bad: 1, text: 'Stopped before it finished', report: 'The model provider did not answer. What it had changed is kept. The next dream reviews the rest.', changed: [mem('vizier/ci', 'Updated')], took: '1 minute' }
+    D[0][2] = D[0][2].map((e) => (e.id === 'd1' ? { ...e, ...bad } : e))
+    D[1][2] = D[1][2].map((e) => ({ ...e, by: null }))
+  }
+  if (st.state === 'off') D.shift()
+  if (st.state === 'lots') D[0][2] = [...lots(), ...D[0][2]]
+  return D
+}
+const waiting = () => days().flatMap((d) => d[2]).filter((e) => !e.dream && !e.by).length
+const NIGHTS = [0, 2, 0, 1, 3, 0, 0, 4, 1, 0, 2, 5, 0, 0, 1, 2, 0, 3, 0, 0, 6, 1, 0, 2, 0, 1, 0, 2, 0, 3]
+
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] ?? ''}</svg>`
+const btn = (t, o = {}) => `<button class="b ${o.v ?? ''}" ${o.d ?? ''} ${o.off ? 'disabled' : ''}>${o.icon ? ic(o.icon) : ''}${t}</button>`
+const sigil = (id) => {
+  let h = 7, s = ''
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0
+  const on = []
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; h >>>= 0; on[y * 8 + x] = on[y * 8 + 7 - x] = h % 9 < 4 }
+  for (let i = 0; i < 64; i++) s += `<i class="${on[i] ? 'on' : ''}"></i>`
+  return `<span class="sigil">${s}</span>`
+}
+const sec = (id, t, d, b) => `<section class="sec" id="${id}"><header><h2>${t}</h2>${d ? `<p>${d}</p>` : ''}</header><div>${b}</div></section>`
+
+const line = (c) => {
+  const inside = `<span class="nm ${c.sub === 'Schedule' ? '' : 'mono'}">${c.name}</span><span class="sub">${c.sub}</span><span class="ft">${c.fact}</span>`
+  const to = c.name === 'vizier/releasing' ? 'data-go="memory"' : `data-act="Opens ${esc(c.name)}"`
+  return `<div class="row ${c.gone ? 'off' : ''}">${c.gone ? `<div class="main" title="It no longer exists">${inside}</div>` : `<button class="main" ${to}>${inside}</button>`}</div>`
+}
+const part = (t, b) => `<div>${t ? `<h3>${t}</h3>` : ''}${b}</div>`
+const entry = (e) => {
+  const open = st.open.has(e.id), n = e.learned?.length ?? 0, only = !e.dream && !n
+  const head = e.dream ? e.text : only ? `Noticed: ${e.noticed[0]}` : e.learned[0]
+  const under = e.dream
+    ? `${e.live ? '<i class="dot"></i>' : ic('dreams')}<span>${e.live ? 'Dreaming now' : 'Dream'}</span>`
+    : `<span>${e.chat ? esc(e.chat) : 'Chat not available'}${n > 1 && !open ? ` · ${n - 1} more` : ''}</span>`
+  const body = () => {
+    const out = []
+    if (n > 1) out.push(part('', `<ul>${e.learned.slice(1).map((l) => `<li>${l}</li>`).join('')}</ul>`))
+    if (e.report) out.push(`<p class="t">${e.report}</p>`)
+    if (e.noticed && n) out.push(part('Noticed, not acted on', `<ul class="soft">${e.noticed.map((l) => `<li>${l}</li>`).join('')}</ul>`))
+    if (e.changed.length) out.push(part('Changed', `<div class="rows">${e.changed.map(line).join('')}</div>`))
+    const facts = e.dream
+      ? [`Took ${e.took}`, e.cost]
+      : [e.chat ? '<button class="lnk" data-act="Opens the chat">Open the chat</button>' : '', e.by ? `Reviewed by the dream <button class="lnk" data-show="${e.byId}">${e.by}</button>` : 'Waiting for the next dream', e.cost]
+    out.push(`<p class="foot">${facts.filter(Boolean).join(' · ')}</p>`)
+    return `<div class="more fresh" id="b-${e.id}">${out.join('')}</div>`
+  }
+  const inside = `<time>${e.at}</time><span><b class="${e.bad ? 'bad' : only ? 'soft' : ''}">${head}</b><small>${under}</small></span>`
+  return `<div id="${e.id}">${e.live ? `<div class="en" role="status">${inside}</div>` : `<button class="en ${st.hit === e.id ? 'hit' : ''}" aria-expanded="${open}" aria-controls="b-${e.id}" data-x="${e.id}">${inside}${ic('right', 'chev')}</button>`}${open && !e.live ? body() : ''}</div>`
+}
+const count = (l) => {
+  const r = new Set(l.filter((e) => e.learned?.length).map((e) => e.chat)).size
+  if (r) return `Learned from ${r} chat${r > 1 ? 's' : ''}`
+  return l.some((e) => e.dream) ? 'Only a dream' : ''
+}
+const strip = () => `<div><div class="nights">${NIGHTS.map((n) => {
+  const s = n ? 5 + n * 1.6 : 3
+  return `<button title="${n ? n + ' memories changed' : 'No dream'}" aria-label="${n} memories"><i class="${n ? '' : 'no'}" style="width:${s}px;height:${s}px"></i></button>`
+}).join('')}</div><p class="cap"><span>18 Nov</span><span>Last night</span></p></div>`
+
+const P = {
+  learning: () => {
+    const D = days(), w = waiting(), off = st.state === 'off' || !st.reflect
+    if (!D.length) return { title: 'Learning', body: `<div class="empty">${ic('notebook')}<h2>Nothing learned yet</h2><p>A few minutes after a chat goes quiet, Talos saves what it learned and writes it down here.</p>${btn('Start a chat', { v: 'p', icon: 'chatplus', d: 'data-act="Opens a new chat"' })}</div>` }
+    const now = st.state === 'running' ? btn('Dreaming…', { icon: 'dreams', off: 1 }) : btn('Dream now', { icon: 'dreams', d: 'data-dream' })
+    const next = st.dream ? 'The next dream runs tonight at 03:00.' : 'Dreaming is off.'
+    const lead = [
+      off && 'Talos doesn’t learn from its chats. <button class="lnk" data-go="config">Turn it on in Config</button>',
+      !off && (w ? `${w} ${w > 1 ? 'entries are' : 'entry is'} waiting to be reviewed. ${next}` : `Everything here has been reviewed. ${next}`),
+    ].filter(Boolean).join(' ')
+    const day = ([id, t, l]) => {
+      const cut = l.length > 12 && !st.all
+      return sec(id, t, count(l), `<div class="es">${(cut ? l.slice(0, 10) : l).map(entry).join('')}${cut ? `<button class="b sm all" data-all>Show all ${l.length}</button>` : ''}</div>`)
+    }
+    return { title: 'Learning', actions: now, body: (st.strip === 'on' ? strip() : '') + (st.state === 'running' ? '' : `<p class="foot wait-line">${lead}</p>`) + D.map(day).join('') + `<div style="padding-top:8px">${btn('Show older', { d: 'data-act="Loads the days before these"' })}</div>` }
+  },
+  memory: () => {
+    const H = [['h1', 'Talos', 'After a chat', 'Today, 14:05'], ['h2', 'ada', 'WebUI', 'Yesterday'], ['h3', 'Talos', 'In a dream', '14 Dec'], ['h4', 'Talos', 'In a chat', '2 Dec']]
+    const why = { h1: btn('See what it learned', { icon: 'notebook', d: 'data-show="e1"' }), h3: btn('See the dream', { icon: 'dreams', d: 'data-show="d2"' }) }
+    const rev = ([id, n, s, f]) => `<div class="row"><button class="main" aria-expanded="${st.open.has(id)}" data-x="${id}"><span class="nm">${n}</span><span class="sub">${s}</span><span class="ft">${f}</span>${ic('right', 'chev')}</button></div>`
+      + (st.open.has(id) ? `<div class="inner" style="padding-left:8px"><div class="diff"><p class="d">- Releases are tagged from master.</p><p class="a">+ Releases are tagged from develop, after the changelog is generated with git-cliff.</p></div><div class="acts">${why[id] ?? ''}${btn('Restore', { d: 'data-act="Asks first"' })}</div></div>` : '')
+    return { title: 'Releasing', back: 1, actions: btn('Edit', { icon: 'pencil', d: 'data-act="As today"' }), body: '<div class="prose"><p>Releases are tagged from <span class="mono">develop</span>, after the changelog is generated with git-cliff.</p><p>The desktop app is built last, because it needs the tag.</p></div><div style="height:24px"></div>' + sec('hist', 'History', 'Pick one to compare or restore.', `<div class="rows">${H.map(rev).join('')}</div>`) }
+  },
+  config: () => {
+    const ab = (k, on, t, note, sum, body) => `<li><div class="abr"><button class="ab" role="checkbox" aria-checked="${on}" ${k ? `data-ab="${k}"` : 'data-act="Not part of this change"'}><i>${ic('check')}</i><span><b>${t}</b>${on && note ? `<small class="${note[0] === '!' ? 'warn' : ''}">${note.replace('!', '')}</small>` : ''}</span></button>${on && sum ? `<button class="sum" ${body ? `aria-expanded="${st.open.has(k)}" data-x="${k}"` : 'data-act="As today"'}>${sum}${ic('right', 'chev')}</button>` : ''}</div>${on && body && st.open.has(k) ? `<div class="abx">${body}</div>` : ''}</li>`
+    const sel = (l, ...o) => `<label class="fld">${l}<select>${o.map((x) => `<option>${x}</option>`).join('')}</select></label>`
+    const when = `<div class="two">${sel('When', 'Every night', 'Once a week', 'Own schedule')}<label class="fld">At<input type="time" value="03:00"></label>${sel('With', 'The same model', 'Another model')}</div>`
+    const dreamNote = st.reflect ? 'It reviews what it learned, merges what overlaps and corrects what is out of date. It uses tokens.' : '!It has nothing new to review while it doesn’t learn from its chats.'
+    return {
+      title: 'Config',
+      body: sec('model', 'Model', '', `<div class="two">${sel('Provider', 'Anthropic')}${sel('Model', 'claude-sonnet-5-5')}</div>`)
+        + sec('can', 'What it can do', 'It always remembers, can keep a schedule and learns skills.', `<ul style="margin:-8px">${ab('', true, 'Listen and speak', '', 'OpenAI')}${ab('', false, 'Draw pictures')}${ab('reflect', st.reflect, 'Learn from each chat', 'A few minutes after a chat goes quiet, it saves what it learned to its memory. It uses tokens.')}${ab('dream', st.dream, 'Tidy its memory in dreams', dreamNote, 'Every night at 03:00', when)}</ul>`)
+        + (st.dirty ? `<div class="dock"><div class="box"><span>Talos restarts with the new settings.</span>${btn('Discard', { d: 'data-clean' })}${btn('Save', { v: 'p', d: 'data-save' })}</div></div>` : ''),
+    }
+  },
+}
+const NOTES = {
+  learning: ['<b>The lesson is the headline.</b> You read what it learned without opening anything. It may take two lines, an exception to one-line rows.', '<b>A moon marks a dream.</b> Everything else was learned from a chat, named under the lesson.', '<b>Open an entry</b> for what it noticed, what it changed and whether a dream reviewed it. Each change leads to where you can correct it.', '<b>Yesterday, 15:02</b> is from a chat you can’t open, or one that was deleted. The page doesn’t say which.', '<b>The night dots are gone.</b> They showed only dreams, and the page goes by day now. Turn “Night dots” on to compare.', '<b>Dream now</b> with nothing waiting says so and does nothing. Try it with “Learning off”.', 'Dreams from before the upgrade stay, such as 14 Dec.'],
+  memory: ['Only the History rows change. “After a chat” is new beside “In a chat” and “In a dream”.', 'Open the first one: <b>See what it learned</b> leads to its journal entry.'],
+  config: ['One tick becomes two: <b>Learn from each chat</b> and <b>Tidy its memory in dreams</b>. The schedule and model of dreams stay as they are.', 'Untick the first: the second says it has nothing new to review.', 'New agents start with the first one on. The same two rows appear when creating an agent.'],
+}
+const NAV = [['New', 'plus'], ['Memory', 'memory'], ['Artifacts', 'folder'], ['Schedule', 'calendar'], ['Triggers', 'zap'], ['Skills', 'skills'], ['Functions', 'functions'], ['Learning', 'notebook']]
+const draw = (keep) => {
+  const y = keep ? $('.body')?.scrollTop ?? 0 : 0, p = P[st.page](), here = { learning: 'Learning', memory: 'Memory' }[st.page]
+  document.documentElement.dataset.theme = st.theme
+  const bell = `<button class="ib bell" aria-label="Notifications">${ic('bell')}</button>`
+  $('#app').className = 'app' + (st.win === 'phone' ? ' phone' : '')
+  $('#app').innerHTML = `<aside class="rail"><span>${ic('home')}</span><hr><span class="tile here">${sigil('talos')}</span><span class="tile">${sigil('mira')}</span><span class="tile">${sigil('steward')}</span><span style="margin-top:auto">${ic('settings')}</span></aside>
+  <nav class="side" aria-label="Agent"><div class="card">${sigil('talos')}<span style="flex:1"><strong>Talos</strong><small>running</small></span></div><div class="nav">${NAV.map(([t, i]) => `<a ${t === 'Learning' ? 'tabindex="0" role="link" data-go="learning"' : ''} ${t === here ? 'aria-current="page"' : ''}>${ic(i)}${t}</a>`).join('')}</div><div class="talks"><p>Release prep</p><p>Standup notes</p><p>Changelog for 0.19</p><p>Flaky tests</p></div></nav>
+  <div class="frame"><main class="panel"><div class="mtop"><button class="ib" aria-label="Menu">${ic('menu')}</button>${sigil('talos')}<strong style="flex:1;font-weight:600">Talos</strong><button class="ib" aria-label="Notifications">${ic('bell')}</button></div>
+  <div class="head">${p.back ? `<button class="ib back" data-go="learning" aria-label="Back">${ic('left')}</button>` : ''}<h1>${p.title}</h1><div class="${p.actions ? 'box' : 'bare'}">${p.actions ?? ''}${bell}</div></div><div class="body"><div class="col ${st.dirty && st.page === 'config' ? 'barred' : ''}">${p.body}</div></div></main></div>`
+  $('#notes').hidden = st.notes === 'off'
+  $('#notes').innerHTML = `<h2>What to look at</h2><ul>${NOTES[st.page].map((n) => `<li>${n}</li>`).join('')}</ul>`
+  for (const g of document.querySelectorAll('[data-set]')) for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', st[g.dataset.set] === b.dataset.v)
+  $('.body').scrollTop = y
+}
+let tt
+const toast = (t) => { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true }, 2400) }
+const redraw = (attr, v) => { draw(true); [...document.querySelectorAll(`[data-${attr}]`)].find((b) => b.dataset[attr] === v)?.focus({ preventScroll: true }) }
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, a')
+  if (!t) return
+  const d = t.dataset, set = t.parentNode.dataset.set
+  if (set) {
+    st[set] = d.v
+    if (set === 'state') { st.page = 'learning'; st.all = false; st.reflect = true }
+    if (set === 'page') st.open = new Set()
+    return draw(set !== 'page')
+  }
+  if (d.go) { st.page = d.go; st.open = new Set(d.go === 'memory' ? ['h1'] : []); st.hit = null; return draw() }
+  if (d.show) { st.page = 'learning'; if (st.state !== 'failed') st.state = 'usual'; st.open.add(d.show); st.hit = d.show; draw(); return document.getElementById(d.show)?.scrollIntoView({ block: 'center' }) }
+  if (d.x) { if (st.open.has(d.x)) st.open.delete(d.x); else st.open.add(d.x); st.hit = null; return redraw('x', d.x) }
+  if (d.ab) { st[d.ab] = !st[d.ab]; st.dirty = true; return redraw('ab', d.ab) }
+  if ('all' in d) { st.all = true; return draw(true) }
+  if ('clean' in d) { Object.assign(st, { reflect: true, dream: true, dirty: false }); return draw(true) }
+  if ('save' in d) { st.dirty = false; draw(true); return toast('Saved') }
+  if ('dream' in d) { if (!waiting()) return toast('There is nothing new to review'); st.state = 'running'; return draw() }
+  if (d.act) toast(d.act)
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.side a')) e.target.click() })
+draw()
+</script>
+</body>
+</html>

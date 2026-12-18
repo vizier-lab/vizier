@@ -63,12 +63,14 @@ pub fn task_run(title: &str, state: TaskRunState) -> Option<(String, Notificatio
     Some((format!("Task “{title}” {what}."), tone))
 }
 
-pub fn dream(entries: u64) -> String {
-    match entries {
-        1 => "Dreamed: 1 journal entry.".to_string(),
-        n => format!("Dreamed: {n} journal entries."),
+pub fn dream(reviewed: u64) -> String {
+    match reviewed {
+        1 => "Dreamed: reviewed 1 journal entry.".to_string(),
+        n => format!("Dreamed: reviewed {n} journal entries."),
     }
 }
+
+pub const DREAM_FAILED: &str = "A dream stopped before it finished.";
 
 /// A detached script reached a final state. A cancelled one says nothing: the agent
 /// cancelled it and is told so in its own turn.
@@ -141,7 +143,7 @@ pub fn task_href(agent_id: &str, slug: &str, run_id: i64) -> String {
 }
 
 pub fn dream_href(agent_id: &str, cycle_id: &str) -> String {
-    format!("/{agent_id}/dream?cycle={cycle_id}")
+    format!("/{agent_id}/learning?cycle={cycle_id}")
 }
 
 pub fn chat_href(agent_id: &str) -> String {
@@ -209,8 +211,8 @@ mod tests {
 
     #[test]
     fn dreams_are_singular_or_plural() {
-        assert_eq!(dream(1), "Dreamed: 1 journal entry.");
-        assert_eq!(dream(4), "Dreamed: 4 journal entries.");
+        assert_eq!(dream(1), "Dreamed: reviewed 1 journal entry.");
+        assert_eq!(dream(4), "Dreamed: reviewed 4 journal entries.");
     }
 
     #[test]
@@ -256,7 +258,7 @@ mod tests {
     #[test]
     fn hrefs_point_at_their_destinations() {
         assert_eq!(task_href("a", "brief", 812), "/a/tasks?task=brief&run=812");
-        assert_eq!(dream_href("a", "c1"), "/a/dream?cycle=c1");
+        assert_eq!(dream_href("a", "c1"), "/a/learning?cycle=c1");
         assert_eq!(integrations_href("a", IntegrationFamily::Addon), "/a/integrations/addons");
         assert_eq!(config_href("a"), "/a/config");
     }

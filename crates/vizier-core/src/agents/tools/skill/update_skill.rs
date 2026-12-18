@@ -1,3 +1,5 @@
+use crate::storage::VizierStorage;
+use crate::schema::learning::{ChangeAction, ChangeKind};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -20,6 +22,7 @@ pub struct UpdateSkill {
     global_manager: SkillManager,
     skills: Arc<dyn SkillSource>,
     indexer: Option<VizierIndexer>,
+    storage: Arc<VizierStorage>,
 }
 
 impl UpdateSkill {
@@ -28,6 +31,7 @@ impl UpdateSkill {
             agent_manager: crate::skill::source::manager(deps.skills.as_ref(), &SkillScope::Agent(agent_id.clone())),
             global_manager: crate::skill::source::manager(deps.skills.as_ref(), &SkillScope::Global),
             skills: deps.skills.clone(),
+            storage: deps.storage.clone(),
             agent_id,
             indexer,
         }
@@ -69,7 +73,7 @@ impl VizierTool for UpdateSkill {
         "update an existing skill's content, description, keywords, or resource files".into()
     }
 
-    async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // The agent's own skill first, as `create_skill` writes there; then a global one.
         let (manager, scope, store_scope, mut skill) = match self
             .agent_manager
@@ -117,6 +121,15 @@ impl VizierTool for UpdateSkill {
         if let Some(indexer) = &self.indexer {
             let _ = index_skill(indexer, &scope, &skill).await;
         }
+
+        crate::learning::changes::record(
+            &self.storage,
+            ctx,
+            ChangeKind::Skill,
+            ChangeAction::Updated,
+            &args.slug,
+        )
+        .await;
 
         Ok(format!("Skill '{}' updated to version {}", skill.name, skill.version))
     }

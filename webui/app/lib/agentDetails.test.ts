@@ -7,7 +7,7 @@ describe('detailsHref', () => {
 
     it('sends every other row to its page', () => {
         expect(detailsHref('archivist', 'tasks')).toBe('/archivist/tasks')
-        expect(detailsHref('archivist', 'dreams')).toBe('/archivist/dream')
+        expect(detailsHref('archivist', 'learning')).toBe('/archivist/learning')
         expect(detailsHref('archivist', 'mcp')).toBe('/archivist/integrations/mcp')
     })
 

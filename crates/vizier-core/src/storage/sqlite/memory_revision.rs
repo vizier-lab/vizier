@@ -18,7 +18,10 @@ use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    schema::{RevisionActor, RevisionOrigin, RevisionTrigger},
+    schema::{
+        RevisionActor, RevisionOrigin, RevisionTrigger,
+        learning::{ChangeAction, ChangeKind, LearningChange},
+    },
     storage::memory_bundle::{parse_markdown_bytes, serialize_markdown},
 };
 
@@ -35,6 +38,7 @@ pub struct MemoryRevisionRow {
     pub trigger: RevisionTrigger,
     pub restored_from: Option<i64>,
     pub created_at: i64,
+    pub dream_cycle_id: Option<String>,
 }
 
 /// The user-authored subset of `MemoryFrontMatter` that a snapshot preserves.
@@ -63,7 +67,7 @@ fn clamp_limit(limit: usize) -> usize {
 }
 
 const SELECT_COLUMNS: &str =
-    "seq, content, deleted, actor_kind, actor_id, actor_name, trigger, restored_from, created_at";
+    "seq, content, deleted, actor_kind, actor_id, actor_name, trigger, restored_from, created_at, dream_cycle_id";
 
 fn map_row(row: &Row) -> sql::Result<MemoryRevisionRow> {
     let deleted: i64 = row.get(2)?;
@@ -78,6 +82,7 @@ fn map_row(row: &Row) -> sql::Result<MemoryRevisionRow> {
         trigger: RevisionTrigger::from_columns(&trigger, restored_from),
         restored_from,
         created_at: row.get(8)?,
+        dream_cycle_id: row.get(9)?,
     })
 }
 
@@ -156,7 +161,7 @@ pub(crate) fn list_bundle(
     ))?;
     let rows = stmt
         .query_map(params![agent_id, bundle], |row| {
-            Ok((row.get::<_, String>(9)?, map_row(row)?))
+            Ok((row.get::<_, String>(10)?, map_row(row)?))
         })?
         .collect::<sql::Result<Vec<_>>>()?;
     Ok(rows)
@@ -258,6 +263,21 @@ pub(crate) fn record(
     };
     if let Some(seq) = next_seq {
         insert(&tx, agent_id, bundle, path, seq, content, origin)?;
+        if let Some(reflection_id) = &origin.reflection {
+            let action = match (content, current_before_save) {
+                (None, _) => ChangeAction::Deleted,
+                (Some(_), None) => ChangeAction::Created,
+                (Some(_), Some(_)) => ChangeAction::Updated,
+            };
+            let change = LearningChange {
+                kind: ChangeKind::Memory,
+                action,
+                bundle: bundle.to_string(),
+                name: path.to_string(),
+                seq,
+            };
+            super::learning::record_change(&tx, agent_id, reflection_id, &change)?;
+        }
     }
     // Commit even for a no-op: `ensure_baseline` may have just written the baseline.
     tx.commit()?;
@@ -293,6 +313,7 @@ mod tests {
             actor: RevisionActor::Agent,
             trigger: RevisionTrigger::Conversation,
             dream_cycle: None,
+            reflection: None,
         }
     }
 

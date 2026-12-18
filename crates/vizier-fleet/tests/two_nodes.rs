@@ -135,7 +135,7 @@ async fn a_worker_that_loses_its_lease_mid_turn_hands_the_turn_on_and_its_late_w
     // A's late writes for the closed turn find no row and change nothing: the turn is not
     // brought back, so no step of it can run twice.
     let _ = on_a.start_turn(turn).await;
-    let _ = on_a.finish_turn(turn).await;
+    let _ = on_a.finish_turn(turn, None).await;
     assert!(on_b.pending_turns("alpha").await.expect("rows").is_empty(), "the closed turn stays closed");
 
     // A turn row that still exists is refused to A outright: the fence B took is newer.
@@ -143,12 +143,12 @@ async fn a_worker_that_loses_its_lease_mid_turn_hands_the_turn_on_and_its_late_w
     for (what, result) in [
         ("start", on_a.start_turn(queued).await),
         ("resume", on_a.note_resume(queued, 1).await.map(|_| ())),
-        ("finish", on_a.finish_turn(queued).await),
+        ("finish", on_a.finish_turn(queued, None).await),
     ] {
         let error = result.expect_err(what);
         assert!(vizier_core::storage::fence::is_ownership_lost(&error), "{what}: {error}");
     }
-    on_b.finish_turn(queued).await.expect("b, the owner, may close it");
+    on_b.finish_turn(queued, None).await.expect("b, the owner, may close it");
 
     a.shutdown().await.expect("shutdown a");
     b.shutdown().await.expect("shutdown b");

@@ -876,6 +876,11 @@ impl AgentHost {
         if let Err(e) = self.claim(&agent_id, None).await {
             return AgentCommandResult::Error(format!("{e:#}"));
         }
+        // Without a starting point now, the next restart would give it one after its chats.
+        let now = crate::time::now();
+        if let Err(e) = crate::learning::run::start_from(&self.deps.storage, &agent_id, now).await {
+            tracing::warn!(%agent_id, "could not record when the agent started learning: {e}");
+        }
         let summary = self.summary(&agent_id, &config).await;
         self.start(agent_id.clone(), config, recv, Some(built));
         // Reads the integrations left behind by an earlier agent of the same id: the process
