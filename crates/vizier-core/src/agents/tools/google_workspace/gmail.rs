@@ -14,6 +14,7 @@ use crate::{
     },
     agents::tools::{
         ToolCategory, ToolContext, VizierTool,
+        google_workspace::{error_code, sanitize_filename},
         untrusted::{FENCE_SENTENCE, fence},
     },
     dependencies::VizierDependencies,
@@ -24,55 +25,6 @@ use crate::{
 
 fn fenced(value: &str) -> String {
     fence(value)
-}
-
-fn error_code(err: &GoogleError) -> (&'static str, &'static str, Option<u64>) {
-    match err {
-        GoogleError::NotFound => (
-            "not_found",
-            "The message or thread was not found.",
-            None,
-        ),
-        GoogleError::NoPermission => (
-            "no_permission",
-            "The connected account does not have permission for this.",
-            None,
-        ),
-        GoogleError::RateLimited { retry_after_secs } => (
-            "rate_limited",
-            "Google rate-limited the request; wait and try again.",
-            Some(*retry_after_secs),
-        ),
-        GoogleError::NeedsAttention => (
-            "needs_attention",
-            "The Google connection needs attention; connect it again.",
-            None,
-        ),
-        GoogleError::Transient => (
-            "transient",
-            "Google could not be reached; try again later.",
-            None,
-        ),
-        GoogleError::Unsupported => (
-            "unsupported_type",
-            "This item type is not supported.",
-            None,
-        ),
-    }
-}
-
-fn sanitize_filename(name: &str) -> String {
-    let flattened: String = name
-        .chars()
-        .map(|c| match c {
-            '/' | '\\' | '\0' => '_',
-            c if c.is_control() => '_',
-            c => c,
-        })
-        .collect();
-    let trimmed = flattened.trim().trim_start_matches('.');
-    let candidate = if trimmed.is_empty() { "attachment" } else { trimmed };
-    candidate.chars().take(120).collect()
 }
 
 async fn save_one(

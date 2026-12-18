@@ -448,7 +448,16 @@ mod tests {
         off.settings["gmail"] = json!(false);
         off.settings["calendar"] = json!(true);
         off.settings["granted_scopes"] = json!([SCOPE_CALENDAR_READONLY]);
-        assert!(GoogleWorkspaceKind.contribute(&off, &ctx).native.tools.is_empty());
+        let tools = crate::integrations::kinds::google_workspace::GoogleWorkspaceKind
+            .contribute(&off, &ctx)
+            .native
+            .tools;
+        assert_eq!(tools.len(), 2, "{:?}", tools.keys().collect::<Vec<_>>());
+        assert!(
+            tools
+                .keys()
+                .all(|name| name.starts_with("google_workspace_calendar_"))
+        );
         assert!(
             !GoogleWorkspaceKind
                 .scopes(&off.settings)

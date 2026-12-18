@@ -29,6 +29,7 @@ pub enum GoogleError {
     NeedsAttention,
     Transient,
     Unsupported,
+    TooLarge,
 }
 
 impl std::fmt::Display for GoogleError {
@@ -40,6 +41,7 @@ impl std::fmt::Display for GoogleError {
             Self::NeedsAttention => "The Google connection needs attention; connect it again.",
             Self::Transient => "Google could not be reached; try again later.",
             Self::Unsupported => "This item type is not supported.",
+            Self::TooLarge => "The file is too large to read.",
         };
         f.write_str(sentence)
     }
@@ -281,6 +283,26 @@ impl GoogleClient {
         request.send().await.map_err(|_| GoogleError::Transient)
     }
 
+    fn map_error(status: StatusCode, retry_after: u64, body: &str) -> GoogleError {
+        match status {
+            StatusCode::NOT_FOUND | StatusCode::GONE => GoogleError::NotFound,
+            StatusCode::UNAUTHORIZED => GoogleError::NeedsAttention,
+            StatusCode::TOO_MANY_REQUESTS => {
+                GoogleError::RateLimited { retry_after_secs: retry_after }
+            }
+            StatusCode::FORBIDDEN => {
+                if is_rate_limit_body(body) {
+                    GoogleError::RateLimited { retry_after_secs: retry_after }
+                } else {
+                    GoogleError::NoPermission
+                }
+            }
+            other if other.is_server_error() => GoogleError::Transient,
+            StatusCode::BAD_REQUEST => GoogleError::Unsupported,
+            _ => GoogleError::NoPermission,
+        }
+    }
+
     async fn map_response(response: reqwest::Response) -> Result<Value, GoogleError> {
         let status = response.status();
         let retry_after = parse_retry_after(response.headers());
@@ -291,39 +313,23 @@ impl GoogleClient {
             }
             return serde_json::from_str(&body).map_err(|_| GoogleError::Transient);
         }
-        Err(match status {
-            StatusCode::NOT_FOUND | StatusCode::GONE => GoogleError::NotFound,
-            StatusCode::UNAUTHORIZED => GoogleError::NeedsAttention,
-            StatusCode::TOO_MANY_REQUESTS => {
-                GoogleError::RateLimited { retry_after_secs: retry_after }
-            }
-            StatusCode::FORBIDDEN => {
-                if is_rate_limit_body(&body) {
-                    GoogleError::RateLimited { retry_after_secs: retry_after }
-                } else {
-                    GoogleError::NoPermission
-                }
-            }
-            other if other.is_server_error() => GoogleError::Transient,
-            StatusCode::BAD_REQUEST => GoogleError::Unsupported,
-            _ => GoogleError::NoPermission,
-        })
+        Err(Self::map_error(status, retry_after, &body))
     }
 
-    async fn request_at(
+    async fn send_with_retry(
         &self,
         base: &str,
         method: reqwest::Method,
         path: &str,
         query: &[(&str, &str)],
         body: Option<&Value>,
-    ) -> Result<Value, GoogleError> {
+    ) -> Result<reqwest::Response, GoogleError> {
         let token = self.access_token().await?;
         let response = self
             .send_once(base, method.clone(), path, query, body, &token)
             .await?;
         if response.status() != StatusCode::UNAUTHORIZED {
-            return Self::map_response(response).await;
+            return Ok(response);
         }
         // One refresh and one retry; a 401 after a successful refresh means the grant is gone.
         self.deps.token_cache.drop(&self.integration.id);
@@ -335,7 +341,50 @@ impl GoogleClient {
             self.mark(AttentionReason::InvalidGrant).await;
             return Err(GoogleError::NeedsAttention);
         }
+        Ok(response)
+    }
+
+    async fn request_at(
+        &self,
+        base: &str,
+        method: reqwest::Method,
+        path: &str,
+        query: &[(&str, &str)],
+        body: Option<&Value>,
+    ) -> Result<Value, GoogleError> {
+        let response = self
+            .send_with_retry(base, method, path, query, body)
+            .await?;
         Self::map_response(response).await
+    }
+
+    async fn request_bytes_at(
+        &self,
+        base: &str,
+        path: &str,
+        query: &[(&str, &str)],
+        max_bytes: usize,
+    ) -> Result<Vec<u8>, GoogleError> {
+        let response = self
+            .send_with_retry(base, reqwest::Method::GET, path, query, None)
+            .await?;
+        let status = response.status();
+        if !status.is_success() {
+            let retry_after = parse_retry_after(response.headers());
+            let body = response.text().await.unwrap_or_default();
+            return Err(Self::map_error(status, retry_after, &body));
+        }
+        if response
+            .content_length()
+            .is_some_and(|length| length > max_bytes as u64)
+        {
+            return Err(GoogleError::TooLarge);
+        }
+        let bytes = response.bytes().await.map_err(|_| GoogleError::Transient)?;
+        if bytes.len() > max_bytes {
+            return Err(GoogleError::TooLarge);
+        }
+        Ok(bytes.to_vec())
     }
 
     async fn request(
@@ -359,6 +408,39 @@ impl GoogleClient {
 
     pub async fn post_json(&self, path: &str, body: &Value) -> Result<Value, GoogleError> {
         self.request(reqwest::Method::POST, path, &[], Some(body)).await
+    }
+
+    /// JSON GET against one of Google's other API roots (Calendar, Drive, Sheets).
+    pub async fn get_json_at(
+        &self,
+        base: &str,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<Value, GoogleError> {
+        self.request_at(base, reqwest::Method::GET, path, query, None)
+            .await
+    }
+
+    /// JSON POST against one of Google's other API roots.
+    pub async fn post_json_at(
+        &self,
+        base: &str,
+        path: &str,
+        body: &Value,
+    ) -> Result<Value, GoogleError> {
+        self.request_at(base, reqwest::Method::POST, path, &[], Some(body))
+            .await
+    }
+
+    /// Raw bytes GET (exports and downloads), bounded before the body is kept.
+    pub async fn get_bytes_at(
+        &self,
+        base: &str,
+        path: &str,
+        query: &[(&str, &str)],
+        max_bytes: usize,
+    ) -> Result<Vec<u8>, GoogleError> {
+        self.request_bytes_at(base, path, query, max_bytes).await
     }
 
     async fn pubsub_post(&self, path: &str, body: &Value) -> Result<Value, GoogleError> {
