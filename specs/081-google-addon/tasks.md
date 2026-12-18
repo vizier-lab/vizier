@@ -158,12 +158,12 @@ that goes with an unattended trigger.
 
 **Independent test**: quickstart §4 step 9.
 
-- [ ] T061 [P] [US6] Write `crates/vizier-core/src/addons/google_workspace/calendar.rs`: `list_events` (range ≤ 31 days, `singleEvents=true`, ≤50) and `free_busy` (≤5 calendars, ≤31 days). Test against the stub: an all-day event's dates; an attendee list; free/busy returns no event details.
-- [ ] T062 [P] [US6] Write `crates/vizier-core/src/addons/google_workspace/drive.rs`: `search` (name/full-text, ≤25), `read` (Doc→markdown export, Sheet→CSV for a range capped 200×26, Slides→text, other→session file ≤20 MiB), `no_permission` on a 403. Test: each MIME path; a truncated read says so.
-- [ ] T063 [US6] Implement the four tools in `crates/vizier-core/src/agents/tools/google_workspace/{calendar,drive}.rs`, fenced and capped per `contracts/tools.md`. Test: names, category `None`, the fence, the caps.
-- [ ] T064 [US6] Scope escalation end to end: Gmail-only connect → switch Calendar on → `consent_required`, no calendar tool, Gmail tools intact → reconnect asks for `calendar.readonly` and nothing else new → calendar tools appear and their call works. This is the required escalation check.
-- [ ] T065 [US6] Service-off check for the two new groups: with `drive = false`, zero Drive tools and none of the three read scopes in the authorize URL; with `calendar = false`, likewise. Assert on the URL the engine builds, not on a stub.
-- [ ] T066 [US6] Fencing test for Drive: a Doc whose text contains an `~~~~untrusted-` line still arrives inside one fence, and the tool description carries the sentence.
+- [x] T061 [P] [US6] Write `crates/vizier-core/src/addons/google_workspace/calendar.rs`: `list_events` (range ≤ 31 days, `singleEvents=true`, ≤50) and `free_busy` (≤5 calendars, ≤31 days). Test against the stub: an all-day event's dates; an attendee list; free/busy returns no event details.
+- [x] T062 [P] [US6] Write `crates/vizier-core/src/addons/google_workspace/drive.rs`: `search` (name/full-text, ≤25), `read` (Doc→markdown export, Sheet→CSV for a range capped 200×26, Slides→text, other→session file ≤20 MiB), `no_permission` on a 403. Test: each MIME path; a truncated read says so.
+- [x] T063 [US6] Implement the four tools in `crates/vizier-core/src/agents/tools/google_workspace/{calendar,drive}.rs`, fenced and capped per `contracts/tools.md`. Test: names, category `None`, the fence, the caps.
+- [x] T064 [US6] Scope escalation end to end: Gmail-only connect → switch Calendar on → `consent_required`, no calendar tool, Gmail tools intact → reconnect asks for `calendar.readonly` and nothing else new → calendar tools appear and their call works. This is the required escalation check.
+- [x] T065 [US6] Service-off check for the two new groups: with `drive = false`, zero Drive tools and none of the three read scopes in the authorize URL; with `calendar = false`, likewise. Assert on the URL the engine builds, not on a stub.
+- [x] T066 [US6] Fencing test for Drive: a Doc whose text contains an `~~~~untrusted-` line still arrives inside one fence, and the tool description carries the sentence.
 
 **Checkpoint**: all three services read, and each switch controls both its tools and its scopes.
 
