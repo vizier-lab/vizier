@@ -1079,3 +1079,420 @@ async fn a_signed_push_runs_within_a_second_replays_duplicate_and_races_a_poll_o
     runtime.shutdown().await.unwrap();
     unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
 }
+
+const GMAIL_READ_SCOPE: &str = "https://www.googleapis.com/auth/gmail.readonly";
+const GMAIL_COMPOSE_SCOPE: &str = "https://www.googleapis.com/auth/gmail.compose";
+const CALENDAR_READ_SCOPE: &str = "https://www.googleapis.com/auth/calendar.readonly";
+const DRIVE_READ_SCOPE: &str = "https://www.googleapis.com/auth/drive.readonly";
+const DOCUMENTS_READ_SCOPE: &str = "https://www.googleapis.com/auth/documents.readonly";
+const SPREADSHEETS_READ_SCOPE: &str = "https://www.googleapis.com/auth/spreadsheets.readonly";
+
+#[derive(Clone)]
+struct EscalationStub {
+    scope: std::sync::Arc<std::sync::Mutex<String>>,
+    calendar_queries: std::sync::Arc<std::sync::Mutex<Vec<Vec<(String, String)>>>>,
+}
+
+async fn escalation_token(
+    State(stub): State<EscalationStub>,
+) -> impl IntoResponse {
+    let scope = stub.scope.lock().unwrap().clone();
+    Json(json!({
+        "access_token": "stub-access-token",
+        "refresh_token": "refresh-stub-secret",
+        "expires_in": 3600,
+        "scope": scope,
+        "token_type": "Bearer"
+    }))
+}
+
+async fn escalation_calendar_events(
+    State(stub): State<EscalationStub>,
+    axum::extract::Path(calendar_id): axum::extract::Path<String>,
+    axum::extract::Query(query): axum::extract::Query<std::collections::HashMap<String, String>>,
+) -> impl IntoResponse {
+    let mut pairs: Vec<(String, String)> = query.into_iter().collect();
+    pairs.push(("calendarId".into(), calendar_id));
+    pairs.sort();
+    stub.calendar_queries.lock().unwrap().push(pairs);
+    Json(json!({
+        "items": [{
+            "id": "ev1",
+            "summary": "Design review",
+            "start": {"dateTime": "2026-12-18T09:00:00+07:00"},
+            "end": {"dateTime": "2026-12-18T10:00:00+07:00"},
+            "location": "Room A",
+            "attendees": [{"email": "a@example.com", "responseStatus": "accepted"}],
+            "organizer": {"email": "person@example.com"},
+            "htmlLink": "https://calendar.google.com/event?eid=1"
+        }]
+    }))
+}
+
+async fn escalation_free_busy(
+    Json(body): Json<serde_json::Value>,
+) -> impl IntoResponse {
+    let items = body["items"].as_array().cloned().unwrap_or_default();
+    let mut calendars = serde_json::Map::new();
+    for item in items {
+        let id = item["id"].as_str().unwrap_or_default().to_string();
+        calendars.insert(
+            id,
+            json!({"busy": [{"start": "2026-12-18T09:00:00+07:00", "end": "2026-12-18T10:00:00+07:00"}]}),
+        );
+    }
+    Json(json!({"calendars": calendars}))
+}
+
+async fn escalation_stub(initial_scope: &str) -> (String, EscalationStub) {
+    let stub = EscalationStub {
+        scope: std::sync::Arc::new(std::sync::Mutex::new(initial_scope.to_string())),
+        calendar_queries: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
+    };
+    let app = Router::new()
+        .route("/token", post(escalation_token))
+        .route("/userinfo", get(userinfo))
+        .route(
+            "/calendar/v3/calendars/{id}/events",
+            get(escalation_calendar_events),
+        )
+        .route("/calendar/v3/freeBusy", post(escalation_free_busy))
+        .with_state(stub.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (base, stub)
+}
+
+fn scope_list(authorize_url: &str) -> Vec<String> {
+    let url = url::Url::parse(authorize_url).unwrap();
+    url.query_pairs()
+        .find(|(key, _)| key == "scope")
+        .map(|(_, value)| value.split_whitespace().map(str::to_string).collect())
+        .unwrap_or_default()
+}
+
+async fn connect_with_scope(
+    deps: &VizierDependencies,
+    agent_id: &str,
+    integration_id: &str,
+) -> Vec<String> {
+    let caller = Caller { user_id: "owner", is_system: true, permissions: &[] };
+    let started = oauth_service::start(
+        deps,
+        caller,
+        agent_id,
+        integration_id,
+        Some("server"),
+        Some("http://127.0.0.1:9999"),
+    )
+    .await
+    .unwrap();
+    let scopes = scope_list(&started.authorize_url);
+    let url = url::Url::parse(&started.authorize_url).unwrap();
+    let state = url
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+    let outcome = oauth_service::complete(deps, Some(&state), Some("code"), None).await;
+    assert_eq!(outcome, oauth_service::OAuthOutcome::Done { agent_id: agent_id.into() });
+    scopes
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn scope_escalation_needs_consent_then_adds_only_the_calendar_scope() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let Some(dummyplug) = Dummyplug::start() else { return };
+    dummyplug.ready().await;
+    let initial_scope = format!("{GMAIL_READ_SCOPE} {GMAIL_COMPOSE_SCOPE}");
+    let (base, stub) = escalation_stub(&initial_scope).await;
+    unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(&dir);
+    let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() })
+        .await
+        .unwrap();
+    let deps = runtime.deps().clone();
+    deps.storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials {
+                base_url: Some(format!("http://127.0.0.1:{}/v1", dummyplug.port)),
+                ..Default::default()
+            },
+        })
+        .await
+        .unwrap();
+    let role = deps
+        .storage
+        .create_role("viewers", vec!["agents:view_all".into()], false)
+        .await
+        .unwrap();
+    let owner = deps.storage.create_user("owner", "x", &role.role_id).await.unwrap();
+    let (resp, created) = tokio::sync::oneshot::channel();
+    runtime
+        .transport()
+        .send_agent_command(AgentCommand::Create {
+            agent_id: "plug".into(),
+            config: agent_config(&owner.user_id),
+            resp,
+        })
+        .await
+        .unwrap();
+    match tokio::time::timeout(Duration::from_secs(60), created).await.unwrap().unwrap() {
+        AgentCommandResult::Ok(_) => {}
+        AgentCommandResult::Error(e) => panic!("create failed: {e}"),
+    }
+    let actor = Actor::Person(Caller { user_id: "owner", is_system: true, permissions: &[] });
+    let agent = deps.storage.get_agent("plug").await.unwrap().unwrap();
+    let created = integrations::service::create(
+        &deps,
+        &actor,
+        "plug",
+        &agent,
+        NewIntegration {
+            kind: "google_workspace".into(),
+            name: "Google Workspace".into(),
+            settings: json!({
+                "client_id": "cid.apps.googleusercontent.com",
+                "client_secret": "client-secret-stub",
+                "gmail": true,
+                "calendar": false,
+                "drive": false
+            }),
+            enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    let initial_scopes = connect_with_scope(&deps, "plug", &created.id).await;
+    assert!(initial_scopes.contains(&GMAIL_READ_SCOPE.to_string()));
+    assert!(!initial_scopes.contains(&CALENDAR_READ_SCOPE.to_string()));
+    let stored = deps.storage.get_integration(&created.id).await.unwrap().unwrap();
+    assert!(stored.attention.is_none());
+    let kind = deps.integration_kinds.get("google_workspace").unwrap();
+    let before_tools = kind.contribute(&stored, &tool_ctx(&deps)).native.tools;
+    assert_eq!(before_tools.len(), 5, "{:?}", before_tools.keys().collect::<Vec<_>>());
+    assert!(before_tools.keys().all(|name| !name.contains("calendar")));
+
+    // Switch Calendar on without a new consent: the mark appears, Gmail tools stay, no calendar.
+    let mut escalated_settings = stored.settings.clone();
+    escalated_settings["calendar"] = json!(true);
+    let can_view = |_: &AgentConfig| true;
+    integrations::service::update(
+        &deps,
+        &actor,
+        &created.id,
+        integrations::service::IntegrationPatch {
+            settings: Some(escalated_settings),
+            ..Default::default()
+        },
+        &can_view,
+    )
+    .await
+    .unwrap();
+    let escalated = deps.storage.get_integration(&created.id).await.unwrap().unwrap();
+    assert_eq!(escalated.attention.as_deref(), Some("consent_required"));
+    let escalated_tools = kind.contribute(&escalated, &tool_ctx(&deps)).native.tools;
+    assert_eq!(escalated_tools.len(), 5, "{:?}", escalated_tools.keys().collect::<Vec<_>>());
+    assert!(escalated_tools.keys().all(|name| !name.contains("calendar")));
+    for gmail in [
+        "google_workspace_gmail_search",
+        "google_workspace_gmail_read_message",
+        "google_workspace_gmail_read_thread",
+        "google_workspace_gmail_create_draft",
+        "google_workspace_gmail_reply_draft",
+    ] {
+        assert!(escalated_tools.contains_key(gmail), "{gmail} stays: {:?}", escalated_tools.keys().collect::<Vec<_>>());
+    }
+
+    // Reconnect: the stub now grants the calendar scope too.
+    stub.scope
+        .lock()
+        .unwrap()
+        .clone_from(&format!("{GMAIL_READ_SCOPE} {GMAIL_COMPOSE_SCOPE} {CALENDAR_READ_SCOPE}"));
+    let reconnect_scopes = connect_with_scope(&deps, "plug", &created.id).await;
+    let added: Vec<String> = reconnect_scopes
+        .iter()
+        .filter(|scope| !initial_scopes.contains(scope))
+        .cloned()
+        .collect();
+    assert_eq!(added, vec![CALENDAR_READ_SCOPE.to_string()]);
+    for absent in [DRIVE_READ_SCOPE, DOCUMENTS_READ_SCOPE, SPREADSHEETS_READ_SCOPE] {
+        assert!(!reconnect_scopes.contains(&absent.to_string()), "{absent}");
+    }
+    let reconnected = deps.storage.get_integration(&created.id).await.unwrap().unwrap();
+    assert!(reconnected.attention.is_none());
+    assert_eq!(
+        reconnected.settings["granted_scopes"],
+        json!([GMAIL_READ_SCOPE, GMAIL_COMPOSE_SCOPE, CALENDAR_READ_SCOPE])
+    );
+    let tools = kind.contribute(&reconnected, &tool_ctx(&deps)).native.tools;
+    assert_eq!(tools.len(), 7, "{:?}", tools.keys().collect::<Vec<_>>());
+    for name in [
+        "google_workspace_calendar_list_events",
+        "google_workspace_calendar_free_busy",
+        "google_workspace_gmail_search",
+    ] {
+        assert!(tools.contains_key(name), "{name} missing: {:?}", tools.keys().collect::<Vec<_>>());
+    }
+    assert!(tools.keys().all(|name| !name.contains("drive")));
+
+    // The newly granted calendar tool works through an agent turn.
+    let session = VizierSession(
+        "plug".into(),
+        VizierChannelId::HTTP("owner".into(), "t1".into()),
+        None,
+    );
+    let list_request = json!({
+        "tool": "list_tool_functions",
+        "arguments": {"category": "google_workspace"}
+    })
+    .to_string();
+    let mut listed = String::new();
+    for _ in 0..20 {
+        listed = ask(&runtime, &session, &list_request).await;
+        if listed.contains("google_workspace_calendar_list_events") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    assert!(listed.contains("google_workspace_calendar_list_events"), "{listed}");
+    assert!(listed.contains("google_workspace_calendar_free_busy"), "{listed}");
+    assert!(listed.contains("google_workspace_gmail_search"), "{listed}");
+    assert!(!listed.contains("google_workspace_drive"), "{listed}");
+
+    let python = |code: &str| {
+        json!({
+            "tool": "execute_python",
+            "arguments": {"intent": "calendar", "code": code}
+        })
+        .to_string()
+    };
+    let mut reply = String::new();
+    for _ in 0..20 {
+        reply = ask(
+            &runtime,
+            &session,
+            &python("google_workspace_calendar_list_events(time_min='2026-12-18T00:00:00+07:00', time_max='2026-12-19T00:00:00+07:00')"),
+        )
+        .await;
+        if !reply.contains("is not defined") {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    assert!(!reply.contains("is not defined"), "{reply}");
+    assert!(reply.contains("Design review"), "{reply}");
+    assert!(reply.contains("~~~~untrusted-"), "{reply}");
+    assert!(reply.contains("a@example.com"), "{reply}");
+    let queries = stub.calendar_queries.lock().unwrap().clone();
+    assert!(!queries.is_empty(), "the calendar tool called the stub");
+    let query: std::collections::HashMap<_, _> = queries[0].iter().cloned().collect();
+    assert_eq!(query.get("singleEvents").map(String::as_str), Some("true"));
+    assert_eq!(query.get("maxResults").map(String::as_str), Some("50"));
+    assert_eq!(query.get("calendarId").map(String::as_str), Some("primary"));
+    runtime.shutdown().await.unwrap();
+    unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn each_service_switch_gates_its_tools_and_authorize_url_scopes() {
+    let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let config = config(&dir);
+    let deps = VizierDependencies::new(config).await.unwrap();
+    deps.storage
+        .create_agent("gate", &agent_config("owner"))
+        .await
+        .unwrap();
+    let actor = Actor::Person(Caller { user_id: "owner", is_system: true, permissions: &[] });
+    let agent = deps.storage.get_agent("gate").await.unwrap().unwrap();
+    let created = integrations::service::create(
+        &deps,
+        &actor,
+        "gate",
+        &agent,
+        NewIntegration {
+            kind: "google_workspace".into(),
+            name: "Google Workspace".into(),
+            settings: json!({
+                "client_id": "cid.apps.googleusercontent.com",
+                "client_secret": "client-secret-stub",
+                "gmail": true,
+                "calendar": true,
+                "drive": false
+            }),
+            enabled: true,
+        },
+    )
+    .await
+    .unwrap();
+    let caller = Caller { user_id: "owner", is_system: true, permissions: &[] };
+    let kind = deps.integration_kinds.get("google_workspace").unwrap();
+
+    // Drive off: no Drive tools and none of the three Drive read scopes in the engine's URL.
+    let url = oauth_service::start(
+        &deps,
+        caller,
+        "gate",
+        &created.id,
+        Some("server"),
+        Some("http://127.0.0.1:9999"),
+    )
+    .await
+    .unwrap()
+    .authorize_url;
+    let scopes = scope_list(&url);
+    assert!(scopes.contains(&CALENDAR_READ_SCOPE.to_string()), "{scopes:?}");
+    for absent in [DRIVE_READ_SCOPE, DOCUMENTS_READ_SCOPE, SPREADSHEETS_READ_SCOPE] {
+        assert!(!scopes.contains(&absent.to_string()), "{absent} in {scopes:?}");
+    }
+    let stored = deps.storage.get_integration(&created.id).await.unwrap().unwrap();
+    let tools = kind.contribute(&stored, &tool_ctx(&deps)).native.tools;
+    assert_eq!(tools.len(), 7, "{:?}", tools.keys().collect::<Vec<_>>());
+    assert!(tools.keys().all(|name| !name.contains("drive")), "{:?}", tools.keys().collect::<Vec<_>>());
+    assert!(tools.contains_key("google_workspace_calendar_list_events"));
+    assert!(tools.contains_key("google_workspace_calendar_free_busy"));
+
+    // Calendar off, Drive on: no calendar tools and no calendar scope.
+    let mut switched = stored.settings.clone();
+    switched["calendar"] = json!(false);
+    switched["drive"] = json!(true);
+    let can_view = |_: &AgentConfig| true;
+    integrations::service::update(
+        &deps,
+        &actor,
+        &created.id,
+        integrations::service::IntegrationPatch {
+            settings: Some(switched),
+            ..Default::default()
+        },
+        &can_view,
+    )
+    .await
+    .unwrap();
+    let url = oauth_service::start(
+        &deps,
+        caller,
+        "gate",
+        &created.id,
+        Some("server"),
+        Some("http://127.0.0.1:9999"),
+    )
+    .await
+    .unwrap()
+    .authorize_url;
+    let scopes = scope_list(&url);
+    assert!(!scopes.contains(&CALENDAR_READ_SCOPE.to_string()), "{scopes:?}");
+    for present in [DRIVE_READ_SCOPE, DOCUMENTS_READ_SCOPE, SPREADSHEETS_READ_SCOPE] {
+        assert!(scopes.contains(&present.to_string()), "{present} missing from {scopes:?}");
+    }
+    let stored = deps.storage.get_integration(&created.id).await.unwrap().unwrap();
+    let tools = kind.contribute(&stored, &tool_ctx(&deps)).native.tools;
+    assert_eq!(tools.len(), 7, "{:?}", tools.keys().collect::<Vec<_>>());
+    assert!(tools.keys().all(|name| !name.contains("calendar")), "{:?}", tools.keys().collect::<Vec<_>>());
+    assert!(tools.contains_key("google_workspace_drive_search"));
+    assert!(tools.contains_key("google_workspace_drive_read"));
+}
