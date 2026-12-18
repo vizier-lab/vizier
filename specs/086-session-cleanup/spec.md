@@ -14,7 +14,8 @@
 
 - Q: What are the defaults? → A: Cleanup is off by default, on new and upgraded installs alike. Nothing is deleted until the owner turns it on.
 - Q: When does the first cleanup happen after it is turned on? → A: One full period later. A period of 30 days means cleanup first runs on day 30 after it was turned on, then every 30 days after that. Turning it on never deletes anything right away.
-- Q: Can a person start a cleanup themselves? → A: Yes. A person allowed to change the settings can run a cleanup now, on top of the automatic cycle.
+- Q: Can a person start a cleanup themselves? → A: Yes, on top of the automatic cycle: from WebUI Settings ("Clean up now") on both editions, and from a `vizier cleanup` command on a server.
+- Q: Who may use cleanup in the WebUI? → A: Only people whose role has a new install-wide cleanup permission. It deletes other people's conversations, so it is not given to anyone by default except the administrator role.
 - Q: What about long-lived channels (Discord, Telegram, other chat platforms, scheduled tasks, triggers, agent-to-agent)? → A: Trim them too: their messages older than the period are removed, the conversation itself stays.
 
 ## Background
@@ -60,6 +61,9 @@ The owner doesn't want to wait for the next cycle. In Settings they press "Clean
 4. **Given** a cleanup is already running, **When** the owner presses "Clean up now", **Then** they are told one is in progress and no second run starts.
 
 ---
+5. **Given** a person whose role lacks the cleanup permission, **When** they open Settings, **Then** they don't see the cleanup section, and a request to run a cleanup is refused.
+
+---
 
 ### User Story 3 - Files expire sooner than the chat they belong to (Priority: P2)
 
@@ -97,7 +101,7 @@ On the desktop app, the owner opens Settings and finds a cleanup section: a swit
 
 ### User Story 5 - Server operator sets it in the config file (Priority: P2)
 
-On a server install, the operator turns cleanup on and sets the periods in the config file. In the WebUI, administrators see the settings read-only with a note that the server's configuration sets them, see the next run dates and the last result, and can use "Clean up now".
+On a server install, the operator turns cleanup on and sets the periods in the config file. In the WebUI, people with the cleanup permission see the settings read-only with a note that the server's configuration sets them, see the next run dates and the last result, and can use "Clean up now".
 
 **Why this priority**: Same need as Story 4 for server installs; config-as-file is how servers are already managed.
 
@@ -109,7 +113,25 @@ On a server install, the operator turns cleanup on and sets the periods in the c
 2. **Given** the operator turns cleanup on in the config and restarts, **When** the server starts, **Then** the countdown starts then, and the first run is one period later.
 3. **Given** the operator restarts without changing the cleanup settings, **When** the server starts, **Then** the countdown continues where it was; it is not reset.
 4. **Given** an invalid value (zero or negative days, unknown unit), **When** the server starts, **Then** it refuses to start with a message naming the setting.
-5. **Given** a server install, **When** an administrator opens the cleanup section in the WebUI, **Then** the values are shown but cannot be edited there, and "Clean up now" is available.
+5. **Given** a server install, **When** a person with the cleanup permission opens the cleanup section in the WebUI, **Then** the values are shown but cannot be edited there, and "Clean up now" is available.
+
+---
+
+### User Story 6 - Operator runs cleanup from the command line (Priority: P3)
+
+On a server, an operator with shell access to the machine runs `vizier cleanup` against the running server. With `--dry-run` it prints what a run would remove (conversations, messages, files, space) and deletes nothing. Without it, it runs the cleanup straight away, like "Clean up now", and prints the result.
+
+**Why this priority**: Lets operators who don't use the WebUI, or who script maintenance, run and inspect cleanup. The WebUI button already covers everyone else.
+
+**Independent Test**: Start a server with periods set, run `vizier cleanup --dry-run` and check the counts match what `vizier cleanup` then removes.
+
+**Acceptance Scenarios**:
+
+1. **Given** a running server with periods set, **When** the operator runs `vizier cleanup --dry-run`, **Then** it prints what would be removed and nothing is deleted.
+2. **Given** the same, **When** they run `vizier cleanup`, **Then** the cleanup runs now, the result is printed, and the next automatic run is unchanged.
+3. **Given** no period is set for either cleanup in the config, **When** they run `vizier cleanup`, **Then** it says there is nothing to clean up and deletes nothing.
+4. **Given** no server is running, **When** they run `vizier cleanup`, **Then** it says so and exits with an error.
+5. **Given** a cleanup is already running, **When** they run `vizier cleanup`, **Then** it says one is in progress and starts no second run.
 
 ---
 
@@ -145,21 +167,23 @@ On a server install, the operator turns cleanup on and sets the periods in the c
 - **FR-011**: Cleanup MUST skip, and retry on the next run, any conversation with a running or queued turn, running detached script or running subagent.
 - **FR-012**: Cleanup MUST NOT delete a conversation whose after-chat learning is still pending for an agent with learning on.
 - **FR-013**: Cleanup MUST NOT touch artifacts, agent memory, app files, learning journal entries or usage records.
-- **FR-014**: A person allowed to see the cleanup settings MUST be able to start a cleanup now. Before it runs they MUST see how many conversations, messages and files it would remove and the space it would free, and confirm. It uses the current periods for whichever kinds are set, whether or not the automatic cycle is on, and does not move the next automatic run.
+- **FR-014**: A person with the cleanup permission MUST be able to start a cleanup now. Before it runs they MUST see how many conversations, messages and files it would remove and the space it would free, and confirm. It uses the current periods for whichever kinds are set, whether or not the automatic cycle is on, and does not move the next automatic run.
 - **FR-015**: Only one cleanup run MUST happen at a time across the whole install, whether started automatically or by hand.
-- **FR-016**: On the desktop app, the owner MUST be able to view and change both cleanups from WebUI Settings; changes take effect without a restart.
-- **FR-017**: On a server, both cleanups MUST be set in the config file; the WebUI MUST show them read-only to administrators, with a note that the server's configuration sets them.
+- **FR-016**: On the desktop app, a person with the cleanup permission MUST be able to view and change both cleanups from WebUI Settings; changes take effect without a restart.
+- **FR-017**: On a server, both cleanups MUST be set in the config file; the WebUI MUST show them read-only to people with the cleanup permission, with a note that the server's configuration sets them.
 - **FR-018**: An invalid value in the server config MUST stop startup with a message naming the setting.
 - **FR-019**: Settings MUST show, for each cleanup, whether it is on and the date of its next run, and the result of the latest run: when, whether it was automatic or manual, conversations deleted, conversations whose files were cleared, messages trimmed, files removed, space freed, items skipped and why, errors.
 - **FR-020**: A run MUST work in bounded batches within a time budget; unfinished work continues at the next daily check.
 - **FR-021**: A run due while the install was off MUST happen once, shortly after the next start.
 - **FR-022**: Every deletion MUST be logged with the agent and conversation it belonged to.
+- **FR-023**: There MUST be a new install-wide role permission for cleanup. Only holders may see the cleanup section, preview or start a run from the WebUI, and (desktop) change the settings; everyone else is refused. New installs and upgrades give it to the administrator role only; other roles get it only when an administrator adds it.
+- **FR-024**: A server MUST offer a `vizier cleanup` command that talks to the running server on the same machine: `--dry-run` prints what a run would remove and deletes nothing; without it, it runs a cleanup now with the same rules and result as "Clean up now" and prints the result. It is available to whoever can already control the local server from the command line (as with stopping it), and exits with an error when no server is running or a run is already in progress.
 
 ### Key Entities
 
 - **Cleanup settings**: install-wide; for conversations and for files, an on/off switch and a period in days. Desktop: the app's settings. Server: the config file.
 - **Cleanup schedule**: for each cleanup that is on, when it was turned on or last changed and when its next run is due. Stored with the install so it survives restarts.
-- **Cleanup run**: one execution; automatic or manual, who started it if manual, start and end time, what was removed, skipped and failed, space freed.
+- **Cleanup run**: one execution; automatic, from the WebUI or from the command line, who started it if from the WebUI, start and end time, what was removed, skipped and failed, space freed.
 - **Conversation**: a chat of one agent; its age is the time of its last message.
 - **Conversation file**: a file linked to one or more conversations; removed only when no kept conversation still uses it.
 - **Orphan file**: a stored upload or recording no conversation uses.
@@ -181,7 +205,8 @@ On a server install, the operator turns cleanup on and sets the periods in the c
 - Periods are whole days; the automatic runs are checked once a day, so a run happens on its due day, not at an exact hour.
 - Settings are install-wide, not per agent or per person.
 - There is no "keep this conversation forever" pin and no trash or undo in this version; the preview before "Clean up now" and the full-period delay after turning cleanup on are the safeguards.
-- On the desktop, the person running the app is the owner; on a server, administrators can see the settings and run a cleanup now, and only the config file changes them.
+- On the desktop, the person running the app is the administrator and holds the cleanup permission; on a server, holders can see the settings and run a cleanup now, and only the config file changes them.
+- The command line exists for servers only; the desktop app uses its Settings page.
 - Cleanup reuses the manual delete and "clear files" rules, so there is one definition of deleting a conversation or its files.
 - The existing fixed purges (notifications after 30 days, trigger payloads after 3 days, expired connect codes) are unchanged.
 - Server log files, app snapshots and other workspace files outside conversations are out of scope.
