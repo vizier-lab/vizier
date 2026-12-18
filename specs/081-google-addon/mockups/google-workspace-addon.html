@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup: Google Workspace addon and Gmail trigger</title>
+<style>
+  :root {
+    --sans: "Schibsted Grotesk Variable", "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  .light { --ground:#ffffff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dedee2; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --ink:#111114; --on-ink:#ffffff; --ink-hover:#2a2a30; --text:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78; --live:#059669; --live-bg:#e8f7f1; --live-text:#047857; --failed:#dc2626; --failed-bg:#fdecec; --failed-line:#f5b5b5; --failed-text:#b91c1c; --retrying:#a86a12; --retrying-bg:#fbf1df; --retrying-line:#eed3a4; --shadow: 0 12px 32px -8px rgb(0 0 0 / .22); }
+  .dark  { --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#25252b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --ink:#f2f2f5; --on-ink:#0b0b0c; --ink-hover:#dedee5; --text:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96; --live:#10b981; --live-bg:#0f2a22; --live-text:#6ee7b7; --failed:#f87171; --failed-bg:#2c1214; --failed-line:#62272a; --failed-text:#fca5a5; --retrying:#e2b04a; --retrying-bg:#2a2110; --retrying-line:#5c4820; --shadow: 0 12px 32px -8px rgb(0 0 0 / .6); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); background: var(--ground); color: var(--text); font-size: 14px; line-height: 1.5; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 24px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .bar h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+  .bar p { margin: 0; flex: 1; min-width: 260px; font-size: 13px; color: var(--muted); }
+  .switch { font-size: 12px; color: var(--soft); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+  .switch[aria-pressed=true] { background: var(--text); color: var(--ground); border-color: var(--text); }
+  .rules { margin: 0; padding: 16px 28px 18px 44px; font-size: 13px; color: var(--soft); border-bottom: 1px solid var(--border); columns: 2 420px; column-gap: 40px; }
+  .rules li { margin: 0 0 4px; break-inside: avoid; }
+  .rules b { font-weight: 600; color: var(--text); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr)); }
+  .cell { padding: 22px 24px 30px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); min-width: 0; }
+  .cell h2 { margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+  .cell .why { margin: 0 0 16px; font-size: 12px; color: var(--muted); max-width: 56ch; min-height: 36px; }
+
+  /* Shared design shapes, matched to the WebUI tokens. */
+  .tile { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 16px; display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+  .tile-head { display: flex; align-items: flex-start; gap: 12px; }
+  .logo { width: 52px; height: 52px; border-radius: 12px; background: var(--raised); border: 1px solid var(--border); display: grid; place-items: center; font: 600 20px var(--sans); color: var(--soft); flex: none; }
+  .tile-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .tile-head .desc { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .head-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tile-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+  .account { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+  .account b { font-weight: 500; color: var(--soft); }
+  .dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; background: var(--faint); flex: none; }
+  .dot.live { background: var(--live); box-shadow: 0 0 0 4px color-mix(in srgb, var(--live) 18%, transparent); }
+  .dot.retrying { background: var(--retrying); }
+  .dot.hollow { border: 1px solid var(--faint); background: transparent; }
+  .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .status.live { color: var(--live-text); }
+  .status.retrying { color: var(--retrying); }
+
+  .btn { height: 28px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font-size: 12px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:hover { background: var(--raised); }
+  .btn.primary { background: var(--ink); color: var(--on-ink); border-color: var(--ink); font-weight: 600; }
+  .btn.primary:hover { background: var(--ink-hover); }
+  .btn.ghost { border-color: transparent; color: var(--muted); }
+  .btn.ghost:hover { background: var(--raised); color: var(--text); }
+  .btn.danger { border-color: var(--failed-line); color: var(--failed-text); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+
+  .flip { display: inline-flex; width: 30px; height: 18px; border-radius: 99px; background: var(--ink); position: relative; flex: none; }
+  .flip::after { content: ""; position: absolute; top: 2px; right: 2px; width: 14px; height: 14px; border-radius: 99px; background: var(--ground); }
+  .flip.off { background: var(--border-strong); }
+  .flip.off::after { right: auto; left: 2px; }
+  .switch-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .switch-row .label { font-size: 13px; font-weight: 500; color: var(--text); }
+  .switch-row .helper { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .notice { display: flex; align-items: flex-start; gap: 12px; border: 1px solid var(--retrying-line); background: var(--retrying-bg); border-radius: 10px; padding: 12px 14px; }
+  .notice .title { font-size: 13px; font-weight: 600; color: var(--retrying); }
+  .notice .body { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .notice .icon { width: 16px; height: 16px; border-radius: 99px; border: 1.5px solid var(--retrying); color: var(--retrying); display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; margin-top: 1px; }
+
+  .panel { border: 1px solid var(--border-strong); border-radius: 14px; background: var(--ground); padding: 20px 22px; box-shadow: var(--shadow); max-width: 520px; display: flex; flex-direction: column; gap: 14px; }
+  .panel h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .panel .sub { margin: -8px 0 0; font-size: 12px; color: var(--muted); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; font-weight: 500; color: var(--soft); }
+  .input { height: 38px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); display: flex; align-items: center; padding: 0 12px; font: 12.5px var(--mono); color: var(--text); }
+  .input.placeholder { color: var(--faint); }
+  .textarea { border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); padding: 9px 12px; font: 12.5px/1.5 var(--mono); color: var(--text); min-height: 62px; }
+  .select { height: 38px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 13px; }
+  .helper { font-size: 11.5px; color: var(--muted); }
+  .readonly { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; background: var(--surface); font-size: 12px; color: var(--muted); }
+  .readonly b { font: 500 12px var(--mono); color: var(--text); }
+  .advanced-toggle { align-self: flex-start; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; padding: 2px 0; cursor: pointer; }
+  .advanced-toggle:hover { color: var(--text); }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; border-top: 1px solid var(--border); margin-top: 2px; padding-top: 14px; }
+  .foot .remove { margin-right: auto; }
+  .waiting { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .waiting i { width: 8px; height: 8px; border-radius: 99px; border: 1.5px dashed var(--retrying); display: inline-block; }
+
+  .states { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
+  .state-row { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--surface); }
+  .state-row span:last-child { font-size: 12px; color: var(--muted); }
+  .trigger-panel { max-width: 560px; }
+  .hint { border: 1px dashed var(--border-strong); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body class="light">
+
+<div class="bar">
+  <h1>Google Workspace addon &amp; Gmail trigger</h1>
+  <p>Mockup for the addon card, settings dialog, <code>needs_attention</code> status and trigger form. Matches the existing Addons tile, Dialog, Notice and Status shapes; no new colour tokens.</p>
+  <button class="switch" id="theme" aria-pressed="false">Dark</button>
+</div>
+
+<ul class="rules">
+  <li><b>Connect is generic.</b> It appears when a kind listing says <code>oauth: true</code>; the dialog calls <code>POST …/integrations/{id}/oauth/start</code> and opens <code>authorize_url</code> in a new browser window/tab. It polls the integration until <code>running</code> or <code>needs_attention</code>.</li>
+  <li><b>Generated fields are never editable.</b> <code>account</code>, <code>granted_scopes</code>, <code>refresh_token</code> are shown as read-only state or not at all; the form only lights up the kind's own fields.</li>
+  <li><b>Advanced switches fold away</b> under “Optional checks”, as on the trigger form, so the everyday card stays: client id, secret, Gmail / Calendar / Drive, Connect, account.</li>
+  <li><b>Attention is a durable state</b>, not a toast: <code>needs_attention</code> draws amber with the fixed sentence for the reason and keeps Connect available; the addon's tools stay off until it is fixed.</li>
+  <li><b>The trigger form is still listing-driven.</b> Labels (string list), query, include body, delivery select, and the Pub/Sub fields under “Optional checks”. No Gmail-specific branch in the form.</li>
+  <li><b>Public Gmail trigger:</b> the address is shown for the Pub/Sub push endpoint, but “Replace secret” is only offered where a generated secret exists (webhooks).</li>
+</ul>
+
+<div class="grid">
+  <div class="cell">
+    <h2>1 · Installed addon card — healthy</h2>
+    <p class="why">On the agent’s Addons page after a successful connect. The account is read-only; Manage opens the settings dialog.</p>
+    <div class="tile">
+      <div class="tile-head">
+        <div class="logo">G</div>
+        <div style="flex:1;min-width:0">
+          <div class="head-row">
+            <h3>Google Workspace</h3>
+            <span class="status live" style="margin-left:auto"><span class="dot live"></span>Active</span>
+          </div>
+          <p class="desc">Read and draft Gmail messages from a connected Google account</p>
+        </div>
+      </div>
+      <span class="account"><b>Connected as</b> person@example.com</span>
+      <div class="tile-foot">
+        <span class="status"><span class="flip"></span>On</span>
+        <button class="btn ghost">Manage</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cell">
+    <h2>2 · Installed addon card — needs attention</h2>
+    <p class="why">A revoked grant or a service switched on without its scope consent. Connect is the one action; the reason is the fixed sentence, never Google’s response text.</p>
+    <div class="tile">
+      <div class="tile-head">
+        <div class="logo">G</div>
+        <div style="flex:1;min-width:0">
+          <div class="head-row">
+            <h3>Google Workspace</h3>
+            <span class="status retrying" style="margin-left:auto"><span class="dot retrying"></span>Needs attention</span>
+          </div>
+          <p class="desc">Read and draft Gmail messages from a connected Google account</p>
+        </div>
+      </div>
+      <div class="notice">
+        <span class="icon">!</span>
+        <div>
+          <div class="title">Needs attention</div>
+          <div class="body">Google consent is needed for the services switched on; connect the account again.</div>
+        </div>
+      </div>
+      <span class="account"><b>Last connected</b> person@example.com</span>
+      <div class="tile-foot">
+        <span class="status"><span class="flip"></span>On</span>
+        <span style="display:flex;gap:6px">
+          <button class="btn primary">Connect</button>
+          <button class="btn ghost">Manage</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <div class="cell">
+    <h2>3 · Addon settings dialog — not connected yet</h2>
+    <p class="why">Fields come from the kind listing: client id, secret, three service switches; Pub/Sub pull and Allow sending are advanced. Save first, then Connect — Connect is disabled while the form has unsaved edits.</p>
+    <div class="panel">
+      <h3>Google Workspace settings</h3>
+      <p class="sub">Add a Google OAuth client first, then connect one account for this agent.</p>
+      <div class="field">
+        <label>OAuth client id</label>
+        <div class="input">1234…apps.googleusercontent.com</div>
+      </div>
+      <div class="field">
+        <label>OAuth client secret</label>
+        <div class="input placeholder">•••••••••••••••• (stored, leave empty to keep)</div>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Gmail: read and draft mail</div><div class="helper">gmail.readonly, gmail.compose</div></div>
+        <span class="flip"></span>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Calendar: read events</div><div class="helper">calendar.readonly</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Drive, Docs and Sheets: read files</div><div class="helper">drive.readonly, documents.readonly, spreadsheets.readonly</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="advanced-toggle">› Optional checks</div>
+      <div class="hint">Account and granted scopes are server-filled and shown read-only once connected; they never appear as inputs.</div>
+      <div class="foot">
+        <button class="btn danger remove">Remove</button>
+        <button class="btn ghost">Cancel</button>
+        <button class="btn primary">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cell">
+    <h2>4 · Addon settings dialog — connected, attention banner</h2>
+    <p class="why">After connection: account is read-only, Connect says Reconnect in practice (still labelled Connect for the generic action), advanced fields expanded here to show them. Waiting text appears while the OAuth window is open.</p>
+    <div class="panel">
+      <h3>Google Workspace settings</h3>
+      <div class="readonly"><span>Connected account</span><b>person@example.com</b></div>
+      <div class="notice">
+        <span class="icon">!</span>
+        <div>
+          <div class="title">Needs attention</div>
+          <div class="body">Google consent is needed for the services switched on; connect the account again.</div>
+        </div>
+      </div>
+      <div class="field">
+        <label>OAuth client id</label>
+        <div class="input">1234…apps.googleusercontent.com</div>
+      </div>
+      <div class="field">
+        <label>OAuth client secret</label>
+        <div class="input placeholder">••••••••••••••••</div>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Gmail: read and draft mail</div><div class="helper">gmail.readonly, gmail.compose</div></div>
+        <span class="flip"></span>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Calendar: read events</div><div class="helper">calendar.readonly</div></div>
+        <span class="flip"></span>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Drive, Docs and Sheets: read files</div><div class="helper">drive.readonly, documents.readonly, spreadsheets.readonly</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="advanced-toggle">⌄ Optional checks</div>
+      <div class="switch-row">
+        <div><div class="label">Pull a Pub/Sub subscription (advanced; the only user of the Pub/Sub scope)</div><div class="helper">Adds the pubsub scope</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Allow sending mail (does nothing yet; this version has no send tool)</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="waiting"><i></i>Waiting for Google sign-in…</div>
+      <div class="foot">
+        <button class="btn danger remove">Remove</button>
+        <button class="btn ghost">Cancel</button>
+        <button class="btn primary">Connect</button>
+        <button class="btn primary" disabled>Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="cell">
+    <h2>5 · Integration status states</h2>
+    <p class="why">The status renderer gains <code>needs_attention</code> (amber, same as “Needs attention” on a trigger). <code>failed</code> stays red for a fatal reader error; <code>incomplete</code> stays “needs setup”.</p>
+    <div class="states">
+      <div class="state-row"><span class="status live"><span class="dot live"></span>Active</span><span>running</span></div>
+      <div class="state-row"><span class="status retrying"><span class="dot retrying"></span>Needs attention</span><span>needs_attention · reason</span></div>
+      <div class="state-row"><span class="status" style="color:var(--failed-text)"><span class="dot" style="background:var(--failed)"></span>Failed</span><span>failed · last_error</span></div>
+      <div class="state-row"><span class="status"><span class="dot hollow"></span>Disabled</span><span>disabled / switch off</span></div>
+      <div class="state-row"><span class="status"><span class="dot" style="background:var(--ink)"></span>Installed</span><span>installed / connecting</span></div>
+    </div>
+  </div>
+
+  <div class="cell">
+    <h2>6 · Trigger form — New Gmail message</h2>
+    <p class="why">The existing trigger form draws these from the kind listing: string list, string, bool, select; Pub/Sub fields in “Optional checks”; the address section shows the hook URL without “Replace secret” because this kind has no generated secret.</p>
+    <div class="panel trigger-panel">
+      <h3>New Gmail message settings</h3>
+      <div class="field">
+        <label>Labels to watch</label>
+        <div class="textarea">INBOX</div>
+        <div class="helper">One per line. Ids or names Gmail accepts.</div>
+      </div>
+      <div class="field">
+        <label>Gmail query filter</label>
+        <div class="input">from:acme has:attachment</div>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Include the body (capped at 8 KiB)</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="switch-row">
+        <div><div class="label">Mark messages read (not available in this version)</div><div class="helper">No extra permission is requested, so this cannot be saved on.</div></div>
+        <span class="flip off"></span>
+      </div>
+      <div class="field">
+        <label>Delivery</label>
+        <div class="select"><span>auto</span><span>⌄</span></div>
+        <div class="helper">auto → push when a public address, topic, subscription and service account are set; else pull when the addon’s Pub/Sub pull switch and scope are granted; else poll.</div>
+      </div>
+      <div class="advanced-toggle">⌄ Optional checks</div>
+      <div class="field">
+        <label>Pub/Sub topic</label>
+        <div class="input placeholder">projects/my-project/topics/gmail-push</div>
+      </div>
+      <div class="field">
+        <label>Pub/Sub subscription</label>
+        <div class="input placeholder">projects/my-project/subscriptions/gmail-push-sub</div>
+      </div>
+      <div class="field">
+        <label>Push audience</label>
+        <div class="input placeholder">Defaults to https://vizier.example/api/v1/hooks/&lt;trigger id&gt;</div>
+      </div>
+      <div class="field">
+        <label>Push service account</label>
+        <div class="input placeholder">push-sa@my-project.iam.gserviceaccount.com</div>
+      </div>
+      <div class="field">
+        <label>Seconds between polls</label>
+        <div class="input">300</div>
+      </div>
+      <div class="readonly"><span>Address</span><b>https://vizier.example/api/v1/hooks/trigger_…</b></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const btn = document.getElementById('theme');
+  btn.addEventListener('click', () => {
+    const dark = document.body.classList.toggle('dark');
+    document.body.classList.toggle('light', !dark);
+    btn.setAttribute('aria-pressed', String(dark));
+    btn.textContent = dark ? 'Light' : 'Dark';
+  });
+</script>
+</body>
+</html>
