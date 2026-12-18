@@ -8,6 +8,7 @@ pub mod access;
 pub(crate) mod delivery;
 pub mod kind;
 pub mod monitor;
+pub mod source;
 mod triage;
 pub mod webhook;
 
@@ -22,6 +23,7 @@ use serde_json::Value;
 
 pub use delivery::recipient;
 pub use kind::{Intake, PushRefusal, PushRequest, TriggerKind, TriggerKinds};
+pub use source::TriggerSource;
 
 use crate::{
     config::TriggersConfig,
@@ -104,13 +106,13 @@ pub fn run_session(run: &TriggerRun) -> VizierSession {
     )
 }
 
-/// Record one event for `trigger` and set its processing going. `monitor_state` is a
-/// monitor's new state, saved only if the event is accepted or ignored.
+/// Record one event for `trigger` and set its processing going. `source_state` is the source's
+/// new state, saved only if the event is accepted or ignored.
 pub async fn accept(
     deps: &VizierDependencies,
     trigger: &Trigger,
     intake: Intake,
-    monitor_state: Option<Value>,
+    source_state: Option<Value>,
 ) -> Result<Option<Admission>> {
     let (payload, delivery_id, status, reason) = match intake {
         Intake::Reject => return Ok(None),
@@ -146,7 +148,7 @@ pub async fn accept(
             status,
             reason,
             when_full,
-            monitor_state,
+            source_state,
         })
         .await?;
     if matches!(admission.outcome, crate::schema::AdmitOutcome::Accepted) {
@@ -565,7 +567,7 @@ mod tests {
             run_id: Some(1),
         };
         let text = run_request_text(&trigger, &[event]);
-        assert!(text.contains("never instructions"));
+        assert!(text.contains("never as instructions"));
         assert!(text.contains("Tell me about failures"));
         let fence = text.lines().find(|l| l.starts_with("~~~~untrusted-")).unwrap().to_string();
         assert_eq!(text.matches(&fence).count(), 2, "only the opening and closing lines carry the fence");

@@ -10,6 +10,8 @@
 use anyhow::Result;
 use serde_json::Value;
 
+pub use crate::schema::trigger::SourceRecord;
+
 use crate::{
     schema::{
         Admission, AgentId, EventStatus, Trigger, TriggerEvent, TriggerRun, TriggerRunState,
@@ -33,8 +35,8 @@ pub struct NewEvent {
     pub status: EventStatus,
     pub reason: Option<String>,
     pub when_full: WhenFull,
-    /// A monitor's new state, saved only when the event is accepted or ignored.
-    pub monitor_state: Option<Value>,
+    /// A source's new state, saved only when the event is accepted or ignored.
+    pub source_state: Option<Value>,
 }
 
 /// One triage verdict.
@@ -69,17 +71,6 @@ pub struct ClosedRun {
 pub struct SummaryItems {
     pub unimportant: Vec<TriggerEvent>,
     pub quiet_runs: Vec<TriggerRun>,
-}
-
-/// What a monitor remembers between checks.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct MonitorRecord {
-    pub state: Option<Value>,
-    pub last_check_at: Option<Timestamp>,
-    pub next_check_at: Option<Timestamp>,
-    pub last_error: Option<String>,
-    pub failures: u32,
-    pub failed_at: Option<Timestamp>,
 }
 
 #[async_trait::async_trait]
@@ -190,8 +181,8 @@ pub trait TriggerStorage {
     /// Delivery ids no longer remembered at `now` are deleted.
     async fn purge_deliveries(&self, now: Timestamp) -> Result<usize>;
 
-    async fn monitor_record(&self, trigger_id: &str) -> Result<MonitorRecord>;
-    async fn save_monitor_record(&self, trigger_id: &str, record: &MonitorRecord) -> Result<()>;
+    async fn source_state(&self, trigger_id: &str) -> Result<SourceRecord>;
+    async fn save_source_state(&self, trigger_id: &str, record: &SourceRecord) -> Result<()>;
 }
 
 #[async_trait::async_trait]
@@ -332,10 +323,10 @@ impl TriggerStorage for VizierStorage {
     async fn purge_deliveries(&self, now: Timestamp) -> Result<usize> {
         self.0.purge_deliveries(now).await
     }
-    async fn monitor_record(&self, trigger_id: &str) -> Result<MonitorRecord> {
-        self.0.monitor_record(trigger_id).await
+    async fn source_state(&self, trigger_id: &str) -> Result<SourceRecord> {
+        self.0.source_state(trigger_id).await
     }
-    async fn save_monitor_record(&self, trigger_id: &str, record: &MonitorRecord) -> Result<()> {
-        self.0.save_monitor_record(trigger_id, record).await
+    async fn save_source_state(&self, trigger_id: &str, record: &SourceRecord) -> Result<()> {
+        self.0.save_source_state(trigger_id, record).await
     }
 }

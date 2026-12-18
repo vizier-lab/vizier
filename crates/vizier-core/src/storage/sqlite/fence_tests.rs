@@ -766,7 +766,8 @@ async fn stale_ui_page_write_refused() {
 #[tokio::test]
 async fn stale_trigger_write_refused() {
     use crate::schema::{EventStatus, OverlapPolicy, Requester, Trigger, TriggerRunState, WhenFull};
-    use crate::storage::trigger::{MonitorRecord, NewEvent, TriggerStorage, Verdict};
+    use crate::storage::trigger::{NewEvent, TriggerStorage, Verdict};
+    use crate::schema::trigger::SourceRecord;
 
     let n = nodes();
     let scope = Scope::Control;
@@ -805,7 +806,7 @@ async fn stale_trigger_write_refused() {
         status,
         reason: None,
         when_full: WhenFull::DropOldest,
-        monitor_state: None,
+        source_state: None,
     };
     n.a.admit_event(event(EventStatus::Waiting)).await.unwrap();
     let judged = n.a.admit_event(event(EventStatus::TriagePending)).await.unwrap().event_id;
@@ -824,7 +825,7 @@ async fn stale_trigger_write_refused() {
     n.assert_refused(&scope, n.a.note_trigger_fired("t", now).await);
     n.assert_refused(&scope, n.a.note_trigger_summarised("t", now).await);
     n.assert_refused(&scope, n.a.set_trigger_attention("t", Some("gone".into())).await);
-    n.assert_refused(&scope, n.a.save_monitor_record("t", &MonitorRecord::default()).await);
+    n.assert_refused(&scope, n.a.save_source_state("t", &SourceRecord::default()).await);
 
     let stored = n.b.get_trigger_by_id("t").await.unwrap().unwrap();
     assert_eq!((stored.last_fired_at, stored.needs_attention), (None, None));
@@ -836,7 +837,7 @@ async fn stale_trigger_write_refused() {
     assert!(n.b.close_trigger_run(run, TriggerRunState::Answered, now, None).await.unwrap().is_some());
     n.b.note_trigger_fired("t", now).await.unwrap();
     assert!(n.b.set_trigger_attention("t", Some("gone".into())).await.unwrap());
-    n.b.save_monitor_record("t", &MonitorRecord::default()).await.unwrap();
+    n.b.save_source_state("t", &SourceRecord::default()).await.unwrap();
 }
 
 crate::postgres_tests!(

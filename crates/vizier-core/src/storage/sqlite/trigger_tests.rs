@@ -53,7 +53,7 @@ fn event(trigger: &Trigger, status: EventStatus) -> NewEvent {
         status,
         reason: None,
         when_full: WhenFull::DropOldest,
-        monitor_state: None,
+        source_state: None,
     }
 }
 
@@ -157,25 +157,25 @@ async fn a_full_webhook_queue_drops_its_oldest_and_a_monitor_refuses() {
     }
     let mut refused = event(&m, EventStatus::Waiting);
     refused.when_full = WhenFull::RefuseNew;
-    refused.monitor_state = Some(json!({"seen": 2}));
+    refused.source_state = Some(json!({"seen": 2}));
     let a = storage.admit_event(refused.clone()).await.unwrap();
     assert_eq!(a.outcome, AdmitOutcome::Refused);
-    assert_eq!(storage.monitor_record(&m.id).await.unwrap().state, None, "a refusal keeps the old state");
+    assert_eq!(storage.source_state(&m.id).await.unwrap().state, None, "a refusal keeps the old state");
     // Refusals collapse into one record.
     let b = storage.admit_event(refused).await.unwrap();
     assert_eq!(a.event_id, b.event_id);
 }
 
 #[tokio::test]
-async fn a_monitor_state_is_saved_only_when_its_event_is_accepted() {
+async fn a_source_state_is_saved_only_when_its_event_is_accepted() {
     let storage = setup();
     let mut m = trigger("watch");
     m.kind = "monitor".into();
     storage.create_trigger(&m).await.unwrap();
     let mut e = event(&m, EventStatus::Waiting);
-    e.monitor_state = Some(json!({"seen": 1}));
+    e.source_state = Some(json!({"seen": 1}));
     storage.admit_event(e).await.unwrap();
-    assert_eq!(storage.monitor_record(&m.id).await.unwrap().state, Some(json!({"seen": 1})));
+    assert_eq!(storage.source_state(&m.id).await.unwrap().state, Some(json!({"seen": 1})));
 }
 
 #[tokio::test]
@@ -363,6 +363,41 @@ async fn runs_are_counted_from_a_moment() {
     assert_eq!(storage.trigger_runs_since("other", before).await.unwrap(), 0);
 }
 
+#[tokio::test]
+async fn an_old_monitor_row_is_readable_after_the_migration() {
+    let now_ms = 1_767_000_000_000i64;
+    let store = crate::tests_support::test_store(|| {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE trigger_monitor (
+                trigger_id TEXT PRIMARY KEY,
+                state TEXT,
+                last_check_at INTEGER,
+                next_check_at INTEGER,
+                last_error TEXT,
+                failures INTEGER NOT NULL DEFAULT 0,
+                failed_at INTEGER
+            );
+            INSERT INTO trigger_monitor
+                (trigger_id, state, last_check_at, next_check_at, last_error, failures, failed_at)
+            VALUES ('t-old', '{\"seen\":1}', 1767000000000, 1767000300000, 'boom', 2, NULL);",
+        )
+        .unwrap();
+        init_trigger_schema(&conn).unwrap();
+        crate::storage::sql::SqlStore::sqlite(conn)
+    });
+    let storage = SqlStorage::new(store);
+    let record = storage.source_state("t-old").await.unwrap();
+    assert_eq!(record.state, Some(json!({"seen": 1})));
+    assert_eq!(record.last_run_at.unwrap().timestamp_millis(), now_ms);
+    assert_eq!(
+        record.next_run_at.unwrap().timestamp_millis(),
+        now_ms + 300_000
+    );
+    assert_eq!(record.failures, 2);
+    assert_eq!(record.last_error.as_deref(), Some("boom"));
+}
+
 crate::postgres_tests!(
     runs_are_counted_from_a_moment,
     a_trigger_round_trips_and_its_slug_is_unique,
@@ -370,7 +405,7 @@ crate::postgres_tests!(
     runs_never_overlap_and_take_up_to_twenty_events,
     the_hourly_limit_holds_and_events_keep_waiting,
     a_full_webhook_queue_drops_its_oldest_and_a_monitor_refuses,
-    a_monitor_state_is_saved_only_when_its_event_is_accepted,
+    a_source_state_is_saved_only_when_its_event_is_accepted,
     a_failed_run_retries_its_events_once_then_fails_them,
     a_closed_run_stays_closed_and_delivers_once,
     verdicts_split_events_and_unimportant_ones_reach_the_summary,

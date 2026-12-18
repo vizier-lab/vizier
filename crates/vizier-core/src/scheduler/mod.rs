@@ -1,9 +1,11 @@
 use crate::time::Timestamp;
+use std::panic::AssertUnwindSafe;
 use std::{collections::HashMap, str::FromStr, sync::Arc, time::Duration};
 
 use anyhow::Result;
 use chrono::{TimeZone, Local};
 use croner::Cron;
+use futures::FutureExt;
 
 use crate::{
     dependencies::VizierDependencies,
@@ -99,8 +101,8 @@ impl VizierScheduler {
             // Trigger runs a resumed turn carries on, then whatever waits.
             crate::triggers::resume(&self.deps).await;
         }
-        // Every monitor's checks: one source, asking the same gate.
-        tokio::spawn(crate::triggers::monitor::run_source(self.deps.clone(), self.gate.clone()));
+        // One background source per trigger kind that declares one, asking the same gate.
+        spawn_sources(&self.deps, self.gate.clone());
         let mut schedules: HashMap<(Timestamp, String), Task> = HashMap::new();
         let mut interval = tokio::time::interval(Duration::from_mins(1));
         // Startup already purged, so the first daily purge is a day from now.
@@ -461,6 +463,24 @@ impl VizierScheduler {
     }
 }
 
+/// Spawn one task per trigger kind that declares a background source. Each task is caught so a
+/// panicking source is logged with its id and never takes the scheduler down.
+pub(crate) fn spawn_sources(deps: &VizierDependencies, gate: Arc<dyn Gate>) {
+    for kind in deps.triggers.kinds.all() {
+        let Some(source) = kind.source() else {
+            continue;
+        };
+        let deps = deps.clone();
+        let gate = gate.clone();
+        let id = source.id();
+        tokio::spawn(async move {
+            if AssertUnwindSafe(source.run(deps, gate)).catch_unwind().await.is_err() {
+                tracing::error!(source = id, "a trigger source panicked and stopped");
+            }
+        });
+    }
+}
+
 /// Where a cron task's next occurrence is counted from: its last run, or, for a task that has
 /// never run, the moment it was saved. A task created or edited over HTTP has no last run, and
 /// counting from the tick itself would never come due: the next occurrence after "now" is
@@ -671,5 +691,166 @@ mod tests {
             normalize_task_instruction("first line\\nsecond line".to_string()),
             "first line\nsecond line"
         );
+    }
+
+    struct ToggleGate(std::sync::atomic::AtomicBool);
+
+    impl Gate for ToggleGate {
+        fn may_run(&self) -> bool {
+            self.0.load(std::sync::atomic::Ordering::SeqCst)
+        }
+    }
+
+    struct TestSource {
+        started: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        ticks: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        id: &'static str,
+    }
+
+    #[async_trait::async_trait]
+    impl crate::triggers::TriggerSource for TestSource {
+        fn id(&self) -> &'static str {
+            self.id
+        }
+        async fn run(&self, _deps: VizierDependencies, gate: Arc<dyn Gate>) {
+            self.started.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut tick = tokio::time::interval(Duration::from_millis(10));
+            loop {
+                tick.tick().await;
+                if gate.may_run() {
+                    self.ticks.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                }
+            }
+        }
+    }
+
+    struct TestKind {
+        source: Arc<TestSource>,
+    }
+
+    impl crate::triggers::TriggerKind for TestKind {
+        fn id(&self) -> &'static str {
+            self.source.id
+        }
+        fn listing(&self) -> crate::integrations::kind::KindListing {
+            crate::integrations::kind::KindListing {
+                oauth: false,
+                name: "Test source",
+                description: "",
+                icon: "activity",
+                fields: vec![],
+            }
+        }
+        fn validate(&self, _settings: &serde_json::Value) -> Result<(), String> {
+            Ok(())
+        }
+        fn source(&self) -> Option<Arc<dyn crate::triggers::TriggerSource>> {
+            Some(self.source.clone() as Arc<dyn crate::triggers::TriggerSource>)
+        }
+    }
+
+    struct TestAddon {
+        source: Arc<TestSource>,
+    }
+
+    impl crate::integrations::kind::IntegrationKind for TestAddon {
+        fn id(&self) -> &'static str {
+            "testsource"
+        }
+        fn family(&self) -> crate::schema::IntegrationFamily {
+            crate::schema::IntegrationFamily::Addon
+        }
+        fn listing(&self) -> crate::integrations::kind::KindListing {
+            crate::integrations::kind::KindListing {
+                oauth: false,
+                name: "Test source",
+                description: "",
+                icon: "activity",
+                fields: vec![],
+            }
+        }
+        fn validate(&self, _name: &str, _settings: &serde_json::Value) -> Result<(), String> {
+            Ok(())
+        }
+        fn contribute(
+            &self,
+            _integration: &crate::schema::Integration,
+            _ctx: &crate::integrations::kind::AgentToolContext,
+        ) -> crate::integrations::kind::Contribution {
+            Default::default()
+        }
+        fn trigger_kinds(&self) -> Vec<Arc<dyn crate::triggers::TriggerKind>> {
+            vec![Arc::new(TestKind { source: self.source.clone() })]
+        }
+    }
+
+    #[tokio::test]
+    async fn a_source_is_spawned_once_and_serves_while_the_gate_is_open() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut deps = VizierDependencies::new(VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let started = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let ticks = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let source = Arc::new(TestSource {
+            started: started.clone(),
+            ticks: ticks.clone(),
+            id: "testsource_ping",
+        });
+        deps.triggers = Arc::new(crate::triggers::TriggerHub::new(
+            crate::triggers::TriggerKinds::new(vec![Arc::new(TestKind { source })]),
+            crate::config::TriggersConfig::default(),
+        ));
+        let gate = Arc::new(ToggleGate(std::sync::atomic::AtomicBool::new(false)));
+        spawn_sources(&deps, gate.clone());
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert_eq!(started.load(std::sync::atomic::Ordering::SeqCst), 1, "one source per kind");
+        assert_eq!(ticks.load(std::sync::atomic::Ordering::SeqCst), 0, "gate is shut");
+
+        gate.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        let mut waited = 0;
+        while ticks.load(std::sync::atomic::Ordering::SeqCst) == 0 && waited < 100 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            waited += 1;
+        }
+        assert!(ticks.load(std::sync::atomic::Ordering::SeqCst) > 0, "runs while open");
+
+        gate.0.store(false, std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        let stopped_at = ticks.load(std::sync::atomic::Ordering::SeqCst);
+        tokio::time::sleep(Duration::from_millis(80)).await;
+        assert_eq!(ticks.load(std::sync::atomic::Ordering::SeqCst), stopped_at, "stops when shut");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_non_control_node_spawns_no_trigger_source() {
+        use crate::server_role::{ServerRole, ServerRoleSet};
+        let dir = tempfile::tempdir().unwrap();
+        let started = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let source = Arc::new(TestSource {
+            started: started.clone(),
+            ticks: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
+            id: "testsource_ping",
+        });
+        let config = VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        let runtime = crate::runtime::VizierRuntime::start(crate::runtime::RuntimeOptions {
+            config,
+            roles: ServerRoleSet::only(ServerRole::Worker),
+            addons: vec![Arc::new(TestAddon { source })],
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(150)).await;
+        assert_eq!(started.load(std::sync::atomic::Ordering::SeqCst), 0);
+        let health = runtime.health().await;
+        assert!(health.subsystems.iter().all(|(name, _)| *name != "scheduler"));
+        runtime.shutdown().await.unwrap();
     }
 }

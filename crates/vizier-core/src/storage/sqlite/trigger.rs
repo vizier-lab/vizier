@@ -12,7 +12,8 @@ use crate::{
         AdmitOutcome, Admission, EventStatus, Trigger, TriggerEvent, TriggerRun, TriggerRunState,
         WhenFull,
         trigger::{
-            MAX_EVENT_ATTEMPTS, RETRY_WAIT_SECS, MAX_EVENTS_PER_RUN, MAX_PENDING_TRIAGE, MAX_WAITING_EVENTS,
+            MAX_EVENT_ATTEMPTS, RETRY_WAIT_SECS, MAX_EVENTS_PER_RUN, MAX_PENDING_TRIAGE,
+            MAX_WAITING_EVENTS, SourceRecord,
         },
     },
     storage::{
@@ -20,7 +21,7 @@ use crate::{
         sql::{self, Connection, Row, ToSql, params, params_from_iter},
         sqlite::{SqlStorage, fence::check_fence},
         trigger::{
-            ClosedRun, MonitorRecord, NewEvent, StartedRun, SummaryItems, TriggerStorage, Verdict,
+            ClosedRun, NewEvent, StartedRun, SummaryItems, TriggerStorage, Verdict,
         },
     },
     time::Timestamp,
@@ -253,9 +254,9 @@ fn make_room(
     }
 }
 
-fn save_monitor_state(conn: &Connection, trigger_id: &str, state: &Value) -> Result<()> {
+fn save_admitted_source_state(conn: &Connection, trigger_id: &str, state: &Value) -> Result<()> {
     conn.execute(
-        "INSERT INTO trigger_monitor (trigger_id, state, failures) VALUES (?1, ?2, 0) \
+        "INSERT INTO trigger_source_state (trigger_id, state, failures) VALUES (?1, ?2, 0) \
          ON CONFLICT (trigger_id) DO UPDATE SET state = excluded.state",
         params![trigger_id, serde_json::to_string(state)?],
     )?;
@@ -399,7 +400,7 @@ impl TriggerStorage for SqlStorage {
     async fn delete_trigger(&self, id: &str) -> Result<()> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
-        for table in ["trigger_event", "trigger_run", "trigger_delivery", "trigger_triage_call", "trigger_monitor"] {
+        for table in ["trigger_event", "trigger_run", "trigger_delivery", "trigger_triage_call", "trigger_source_state", "trigger_monitor"] {
             tx.execute(&format!("DELETE FROM {table} WHERE trigger_id = ?1"), params![id])?;
         }
         tx.execute("DELETE FROM agent_trigger WHERE id = ?1", params![id])?;
@@ -483,10 +484,10 @@ impl TriggerStorage for SqlStorage {
                 params![event.trigger_id, delivery_id, event_id, now + DELIVERY_MEMORY_MS],
             )?;
         }
-        if let Some(state) = &event.monitor_state
+        if let Some(state) = &event.source_state
             && matches!(outcome, AdmitOutcome::Accepted | AdmitOutcome::Ignored)
         {
-            save_monitor_state(&tx, &event.trigger_id, state)?;
+            save_admitted_source_state(&tx, &event.trigger_id, state)?;
         }
         tx.commit()?;
         Ok(Admission { event_id, outcome })
@@ -926,44 +927,44 @@ impl TriggerStorage for SqlStorage {
         )?)
     }
 
-    async fn monitor_record(&self, trigger_id: &str) -> Result<MonitorRecord> {
+    async fn source_state(&self, trigger_id: &str) -> Result<SourceRecord> {
         let conn = self.conn.lock()?;
         let rows = conn.query_all(
-            "SELECT state, last_check_at, next_check_at, last_error, failures, failed_at \
-             FROM trigger_monitor WHERE trigger_id = ?1",
+            "SELECT state, last_run_at, next_run_at, last_error, failures, failed_at \
+             FROM trigger_source_state WHERE trigger_id = ?1",
             params![trigger_id],
         )?;
         let Some(row) = rows.first() else {
-            return Ok(MonitorRecord::default());
+            return Ok(SourceRecord::default());
         };
         let state: Option<String> = row.get(0)?;
         let failures: i64 = row.get(4)?;
-        Ok(MonitorRecord {
+        Ok(SourceRecord {
             state: state.and_then(|s| serde_json::from_str(&s).ok()),
-            last_check_at: row.get::<_, Option<i64>>(1)?.and_then(at),
-            next_check_at: row.get::<_, Option<i64>>(2)?.and_then(at),
+            last_run_at: row.get::<_, Option<i64>>(1)?.and_then(at),
+            next_run_at: row.get::<_, Option<i64>>(2)?.and_then(at),
             last_error: row.get(3)?,
             failures: failures.max(0) as u32,
             failed_at: row.get::<_, Option<i64>>(5)?.and_then(at),
         })
     }
 
-    async fn save_monitor_record(&self, trigger_id: &str, record: &MonitorRecord) -> Result<()> {
+    async fn save_source_state(&self, trigger_id: &str, record: &SourceRecord) -> Result<()> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
         check_fence(&tx, &self.fences, &Scope::Control)?;
         let state = record.state.as_ref().map(serde_json::to_string).transpose()?;
         tx.execute(
-            "INSERT INTO trigger_monitor (trigger_id, state, last_check_at, next_check_at, last_error, \
+            "INSERT INTO trigger_source_state (trigger_id, state, last_run_at, next_run_at, last_error, \
              failures, failed_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (trigger_id) DO UPDATE \
-             SET state = excluded.state, last_check_at = excluded.last_check_at, \
-             next_check_at = excluded.next_check_at, last_error = excluded.last_error, \
+             SET state = excluded.state, last_run_at = excluded.last_run_at, \
+             next_run_at = excluded.next_run_at, last_error = excluded.last_error, \
              failures = excluded.failures, failed_at = excluded.failed_at",
             params![
                 trigger_id,
                 state,
-                record.last_check_at.map(|t| t.timestamp_millis()),
-                record.next_check_at.map(|t| t.timestamp_millis()),
+                record.last_run_at.map(|t| t.timestamp_millis()),
+                record.next_run_at.map(|t| t.timestamp_millis()),
                 record.last_error,
                 record.failures as i64,
                 record.failed_at.map(|t| t.timestamp_millis())

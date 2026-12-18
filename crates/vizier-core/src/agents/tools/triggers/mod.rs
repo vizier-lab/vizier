@@ -328,7 +328,8 @@ impl CreateTrigger {
             created_at: crate::time::now(),
             last_fired_at: None,
         };
-        if let Err(e) = crate::service::triggers::check(kind.as_ref(), &trigger) {
+        let addon = crate::service::triggers::addon_settings(&self.deps, &ctx.session.0, kind.id()).await;
+        if let Err(e) = crate::service::triggers::check_with_addon(kind.as_ref(), &trigger, addon.as_ref()) {
             return Err(refusal("invalid", e.message().to_string()));
         }
         self.deps.storage.create_trigger(&trigger).await.map_err(|e| refusal("error", e.to_string()))?;
@@ -395,7 +396,8 @@ impl UpdateTrigger {
         }
         trigger.is_active = false;
         trigger.awaiting_approval = true;
-        if let Err(e) = crate::service::triggers::check(kind.as_ref(), &trigger) {
+        let addon = crate::service::triggers::addon_settings(&self.deps, &ctx.session.0, &trigger.kind).await;
+        if let Err(e) = crate::service::triggers::check_with_addon(kind.as_ref(), &trigger, addon.as_ref()) {
             return Err(refusal("invalid", e.message().to_string()));
         }
         self.deps.storage.save_trigger(&trigger).await.map_err(|e| refusal("error", e.to_string()))?;

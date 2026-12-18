@@ -13,7 +13,10 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::kind::{Intake, TriggerKind};
+use super::{
+    kind::{Intake, TriggerKind},
+    source::TriggerSource,
+};
 use crate::{
     config::TriggersConfig,
     dependencies::VizierDependencies,
@@ -21,9 +24,9 @@ use crate::{
     runtime::Gate,
     schema::{
         NotificationTone, Trigger, WhenFull,
-        trigger::{CheckOutcome, MonitorCheck},
+        trigger::{CheckOutcome, MonitorCheck, SourceRecord},
     },
-    storage::trigger::{MonitorRecord, TriggerStorage},
+    storage::trigger::TriggerStorage,
 };
 
 /// The longest a check may run, whatever the interval.
@@ -89,6 +92,10 @@ impl TriggerKind for MonitorKind {
     fn when_full(&self) -> WhenFull {
         WhenFull::RefuseNew
     }
+
+    fn source(&self) -> Option<Arc<dyn TriggerSource>> {
+        Some(Arc::new(MonitorSource { limits: self.limits.clone() }))
+    }
 }
 
 /// The check limit: the shorter of the interval and 30 seconds.
@@ -147,7 +154,7 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
     let Some(script) = script(&trigger.settings) else {
         return CheckOutcome::failed("the monitor has no script");
     };
-    let record = deps.storage.monitor_record(&trigger.id).await.unwrap_or_default();
+    let record = deps.storage.source_state(&trigger.id).await.unwrap_or_default();
     let limits = &deps.triggers.limits;
     let interval = interval_secs(&trigger.settings, limits);
     let check = MonitorCheck {
@@ -162,13 +169,13 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
     // counts towards no limit.
     if outcome.unavailable {
         let wait = interval.max(60) as i64;
-        let saved = MonitorRecord {
-            last_check_at: Some(now),
-            next_check_at: Some(now + chrono::Duration::seconds(wait)),
+        let saved = SourceRecord {
+            last_run_at: Some(now),
+            next_run_at: Some(now + chrono::Duration::seconds(wait)),
             last_error: outcome.error.clone(),
             ..record
         };
-        if let Err(e) = deps.storage.save_monitor_record(&trigger.id, &saved).await {
+        if let Err(e) = deps.storage.save_source_state(&trigger.id, &saved).await {
             tracing::warn!(trigger = %trigger.slug, "could not record a missed check: {e}");
         }
         return outcome;
@@ -182,15 +189,15 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
             let failures = record.failures + 1;
             let failed = failures >= limits.monitor_max_failures.max(1);
             let next = now + chrono::Duration::from_std(backoff(interval, failures)).unwrap_or_default();
-            let saved = MonitorRecord {
-                last_check_at: Some(now),
-                next_check_at: Some(next),
+            let saved = SourceRecord {
+                last_run_at: Some(now),
+                next_run_at: Some(next),
                 last_error: Some(error.chars().take(500).collect()),
                 failures,
                 failed_at: failed.then_some(now),
                 ..record
             };
-            if let Err(e) = deps.storage.save_monitor_record(&trigger.id, &saved).await {
+            if let Err(e) = deps.storage.save_source_state(&trigger.id, &saved).await {
                 tracing::warn!(trigger = %trigger.slug, "could not record a failed check: {e}");
             }
             if failed {
@@ -209,9 +216,9 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
             match finding {
                 Finding::Nothing => {}
                 Finding::Remember(state) => {
-                    let mut current = deps.storage.monitor_record(&trigger.id).await.unwrap_or_default();
+                    let mut current = deps.storage.source_state(&trigger.id).await.unwrap_or_default();
                     current.state = Some(state);
-                    let _ = deps.storage.save_monitor_record(&trigger.id, &current).await;
+                    let _ = deps.storage.save_source_state(&trigger.id, &current).await;
                 }
                 Finding::Fire { payload, state } => {
                     let intake = Intake::Fire { payload, delivery_id: None };
@@ -222,16 +229,16 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
                     }
                 }
             }
-            let current = deps.storage.monitor_record(&trigger.id).await.unwrap_or_default();
-            let saved = MonitorRecord {
-                last_check_at: Some(now),
-                next_check_at: Some(now + chrono::Duration::seconds(interval as i64)),
+            let current = deps.storage.source_state(&trigger.id).await.unwrap_or_default();
+            let saved = SourceRecord {
+                last_run_at: Some(now),
+                next_run_at: Some(now + chrono::Duration::seconds(interval as i64)),
                 last_error: None,
                 failures: 0,
                 failed_at: None,
                 ..current
             };
-            if let Err(e) = deps.storage.save_monitor_record(&trigger.id, &saved).await {
+            if let Err(e) = deps.storage.save_source_state(&trigger.id, &saved).await {
                 tracing::warn!(trigger = %trigger.slug, "could not record a check: {e}");
             }
         }
@@ -241,60 +248,78 @@ pub async fn check_once(deps: &VizierDependencies, trigger: &Trigger) -> CheckOu
 
 /// Clear a monitor's failure, as editing or reactivating it does.
 pub async fn reset(deps: &VizierDependencies, trigger_id: &str) {
-    if let Ok(mut record) = deps.storage.monitor_record(trigger_id).await {
+    if let Ok(mut record) = deps.storage.source_state(trigger_id).await {
         record.failures = 0;
         record.failed_at = None;
         record.last_error = None;
-        record.next_check_at = None;
-        let _ = deps.storage.save_monitor_record(trigger_id, &record).await;
+        record.next_run_at = None;
+        let _ = deps.storage.save_source_state(trigger_id, &record).await;
     }
 }
 
 /// The one source for every monitor: each second, start the checks that are due,
 /// only while this node owns control. Never returns.
-pub async fn run_source(deps: VizierDependencies, gate: Arc<dyn Gate>) {
-    let running = Arc::new(Running::default());
-    let mut triggers: Vec<Trigger> = vec![];
-    let mut listed_at = std::time::Instant::now() - Duration::from_secs(60);
-    let mut tick = tokio::time::interval(Duration::from_secs(1));
-    loop {
-        tick.tick().await;
-        if !gate.may_run() {
-            continue;
-        }
-        // The list is re-read every few seconds, so an edit needs no restart.
-        if listed_at.elapsed() >= Duration::from_secs(5) {
-            listed_at = std::time::Instant::now();
-            triggers = match deps.storage.list_triggers(None).await {
-                Ok(all) => all.into_iter().filter(|t| t.kind == "monitor" && t.accepts_events()).collect(),
-                Err(e) => {
-                    tracing::warn!("could not list monitors: {e}");
+pub struct MonitorSource {
+    pub limits: TriggersConfig,
+}
+
+impl MonitorSource {
+    async fn run_loop(&self, deps: VizierDependencies, gate: Arc<dyn Gate>) {
+        let running = Arc::new(Running::default());
+        let mut triggers: Vec<Trigger> = vec![];
+        let mut listed_at = std::time::Instant::now() - Duration::from_secs(60);
+        let mut tick = tokio::time::interval(Duration::from_secs(1));
+        let id = self.id();
+        loop {
+            tick.tick().await;
+            if !gate.may_run() {
+                continue;
+            }
+            // The list is re-read every few seconds, so an edit needs no restart.
+            if listed_at.elapsed() >= Duration::from_secs(5) {
+                listed_at = std::time::Instant::now();
+                triggers = match deps.storage.list_triggers(None).await {
+                    Ok(all) => all.into_iter().filter(|t| t.kind == id && t.accepts_events()).collect(),
+                    Err(e) => {
+                        tracing::warn!("could not list monitors: {e}");
+                        continue;
+                    }
+                };
+            }
+            let now = crate::time::now();
+            let mut due: HashMap<String, Trigger> = HashMap::new();
+            for trigger in &triggers {
+                let record = deps.storage.source_state(&trigger.id).await.unwrap_or_default();
+                if record.failed_at.is_some() {
                     continue;
                 }
-            };
-        }
-        let now = crate::time::now();
-        let mut due: HashMap<String, Trigger> = HashMap::new();
-        for trigger in &triggers {
-            let record = deps.storage.monitor_record(&trigger.id).await.unwrap_or_default();
-            if record.failed_at.is_some() {
-                continue;
+                if record.next_run_at.is_none_or(|next| next <= now) {
+                    due.insert(trigger.id.clone(), trigger.clone());
+                }
             }
-            if record.next_check_at.is_none_or(|next| next <= now) {
-                due.insert(trigger.id.clone(), trigger.clone());
+            for (id, trigger) in due {
+                if !running.0.lock().unwrap_or_else(|p| p.into_inner()).insert(id.clone()) {
+                    continue;
+                }
+                let deps = deps.clone();
+                let running = running.clone();
+                tokio::spawn(async move {
+                    check_once(&deps, &trigger).await;
+                    running.0.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                });
             }
         }
-        for (id, trigger) in due {
-            if !running.0.lock().unwrap_or_else(|p| p.into_inner()).insert(id.clone()) {
-                continue;
-            }
-            let deps = deps.clone();
-            let running = running.clone();
-            tokio::spawn(async move {
-                check_once(&deps, &trigger).await;
-                running.0.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
-            });
-        }
+    }
+}
+
+#[async_trait::async_trait]
+impl TriggerSource for MonitorSource {
+    fn id(&self) -> &'static str {
+        "monitor"
+    }
+
+    async fn run(&self, deps: VizierDependencies, gate: Arc<dyn Gate>) {
+        self.run_loop(deps, gate).await
     }
 }
 

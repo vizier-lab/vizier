@@ -162,6 +162,10 @@ impl IntegrationKind for GoogleWorkspaceKind {
             .is_some_and(|token| !token.trim().is_empty())
     }
 
+    fn trigger_kinds(&self) -> Vec<std::sync::Arc<dyn crate::triggers::TriggerKind>> {
+        google_workspace::trigger::kinds()
+    }
+
     fn account_url(&self) -> Option<&'static str> {
         Some(google_workspace::account_url())
     }

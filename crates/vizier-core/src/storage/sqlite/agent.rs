@@ -48,7 +48,7 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
         )?;
     }
     // Its triggers and everything they recorded.
-    for table in ["trigger_delivery", "trigger_triage_call", "trigger_monitor"] {
+    for table in ["trigger_delivery", "trigger_triage_call", "trigger_source_state", "trigger_monitor"] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE trigger_id IN (SELECT id FROM agent_trigger WHERE agent_id = ?1)"),
             params![agent_id],

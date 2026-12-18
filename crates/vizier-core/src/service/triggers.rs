@@ -15,7 +15,10 @@ use crate::{
         TriggerRun,
         trigger::{DEFAULT_HOURLY_LIMIT, DEFAULT_SUMMARY_HOURS},
     },
-    storage::{agent::AgentStorage, history::HistoryStorage, trigger::TriggerStorage},
+    storage::{
+        agent::AgentStorage, history::HistoryStorage, integration::IntegrationStorage,
+        trigger::TriggerStorage,
+    },
     triggers::{TriggerKind, access, run_session},
 };
 
@@ -36,7 +39,7 @@ pub struct TriggerResponse {
     /// The address a webhook receives requests at, relative to the server.
     pub address_path: Option<String>,
     /// A monitor's last check, last error and next check, so a quiet monitor is told apart from a
-    /// broken one.
+    /// broken one. Filled for any kind whose source keeps state.
     pub monitor: Option<MonitorHealth>,
     /// The newest run, if it ever ran.
     pub latest_run: Option<TriggerRun>,
@@ -148,7 +151,11 @@ pub(crate) fn respond(deps: &VizierDependencies, trigger: Trigger) -> TriggerRes
 
 /// [`respond`], with what happened lately and a monitor's health read in.
 pub(crate) async fn respond_full(deps: &VizierDependencies, trigger: Trigger) -> TriggerResponse {
-    let is_monitor = trigger.kind == "monitor";
+    let has_source = deps
+        .triggers
+        .kinds
+        .get(&trigger.kind)
+        .is_some_and(|kind| kind.source().is_some());
     let id = trigger.id.clone();
     let mut response = respond(deps, trigger);
     match deps.storage.list_trigger_runs(&id, None, 1).await {
@@ -160,12 +167,12 @@ pub(crate) async fn respond_full(deps: &VizierDependencies, trigger: Trigger) ->
         Ok(n) => response.runs_last_hour = n,
         Err(e) => tracing::warn!(trigger = %id, "could not count a trigger's runs: {e}"),
     }
-    if is_monitor && let Ok(record) = deps.storage.monitor_record(&id).await {
-        // A monitor someone switched off is not waiting for anyone.
+    if has_source && let Ok(record) = deps.storage.source_state(&id).await {
+        // A source someone switched off is not waiting for anyone.
         response.needs_person |= response.trigger.is_active && record.failed_at.is_some();
         response.monitor = Some(MonitorHealth {
-            last_check_at: record.last_check_at,
-            next_check_at: record.next_check_at,
+            last_check_at: record.last_run_at,
+            next_check_at: record.next_run_at,
             last_error: record.last_error,
             failures: record.failures,
             failed_at: record.failed_at,
@@ -240,8 +247,32 @@ fn valid_slug(slug: &str) -> bool {
         && slug.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
 }
 
+/// The settings of the addon that owns `kind_id` on `agent_id`, when it came from one.
+pub(crate) async fn addon_settings(
+    deps: &VizierDependencies,
+    agent_id: &str,
+    kind_id: &str,
+) -> Option<Value> {
+    let addon = deps.triggers.kinds.addon_of(kind_id)?;
+    deps.storage
+        .list_agent_integrations(agent_id)
+        .await
+        .ok()?
+        .into_iter()
+        .find(|integration| integration.kind == addon)
+        .map(|integration| integration.settings)
+}
+
 /// Checks every rule a saved trigger must meet, whoever saves it.
 pub(crate) fn check(kind: &dyn TriggerKind, trigger: &Trigger) -> Result<(), ServiceError> {
+    check_with_addon(kind, trigger, None)
+}
+
+pub(crate) fn check_with_addon(
+    kind: &dyn TriggerKind,
+    trigger: &Trigger,
+    addon_settings: Option<&Value>,
+) -> Result<(), ServiceError> {
     if !valid_slug(&trigger.slug) {
         return Err(ServiceError::invalid("the name may use lowercase letters, digits, - and _ (at most 64), and not be 'new'"));
     }
@@ -251,7 +282,8 @@ pub(crate) fn check(kind: &dyn TriggerKind, trigger: &Trigger) -> Result<(), Ser
     if trigger.instruction.trim().is_empty() {
         return Err(ServiceError::invalid("a trigger needs an instruction"));
     }
-    kind.validate(&trigger.settings).map_err(ServiceError::invalid)?;
+    kind.validate_with_addon(&trigger.settings, addon_settings)
+        .map_err(ServiceError::invalid)?;
     if trigger.hourly_limit == Some(0) {
         return Err(ServiceError::invalid("the run limit must be at least 1 an hour, or switched off"));
     }
@@ -294,8 +326,13 @@ pub async fn summary(s: &Services, who: &Principal, agent_id: &str) -> Result<Tr
     let triggers = deps.storage.list_triggers(Some(agent_id)).await.map_err(internal)?;
     let mut summary = TriggerSummary { total: triggers.len(), ..Default::default() };
     for trigger in triggers {
-        let stopped = trigger.kind == "monitor"
-            && deps.storage.monitor_record(&trigger.id).await.map_err(internal)?.failed_at.is_some();
+        let has_source = deps
+            .triggers
+            .kinds
+            .get(&trigger.kind)
+            .is_some_and(|kind| kind.source().is_some());
+        let stopped = has_source
+            && deps.storage.source_state(&trigger.id).await.map_err(internal)?.failed_at.is_some();
         if trigger.accepts_events() && !stopped {
             summary.active += 1;
         }
@@ -371,7 +408,8 @@ pub async fn create(
         created_at: crate::time::now(),
         last_fired_at: None,
     };
-    check(kind.as_ref(), &trigger)?;
+    let addon = addon_settings(deps, agent_id, kind.id()).await;
+    check_with_addon(kind.as_ref(), &trigger, addon.as_ref())?;
     require_triage_model(&trigger)?;
     if existing.iter().any(|t| t.slug == trigger.slug) {
         return Err(ServiceError::Conflict {
@@ -446,7 +484,8 @@ pub async fn update(
     if let Some(hours) = input.summary_hours {
         trigger.summary_hours = hours;
     }
-    check(kind.as_ref(), &trigger)?;
+    let addon = addon_settings(deps, agent_id, kind.id()).await;
+    check_with_addon(kind.as_ref(), &trigger, addon.as_ref())?;
     if triage_changed {
         require_triage_model(&trigger)?;
     }
@@ -485,7 +524,7 @@ pub(crate) async fn test_trigger(
     let Some(script) = monitor::script(&trigger.settings) else {
         return Err(ServiceError::invalid("only a monitor can be tested"));
     };
-    let record = deps.storage.monitor_record(&trigger.id).await.map_err(internal)?;
+    let record = deps.storage.source_state(&trigger.id).await.map_err(internal)?;
     let check = crate::schema::trigger::MonitorCheck {
         trigger_slug: trigger.slug.clone(),
         script: script.to_string(),
@@ -659,4 +698,108 @@ pub async fn run_detail(
         .await
         .map_err(internal)?;
     Ok(RunDetail { run, events, history })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::{
+        integrations::kind::KindListing,
+        schema::WhenFull,
+        triggers::{TriggerKinds, TriggerSource},
+    };
+
+    struct TestSource;
+
+    #[async_trait::async_trait]
+    impl TriggerSource for TestSource {
+        fn id(&self) -> &'static str {
+            "test_source"
+        }
+        async fn run(&self, _deps: VizierDependencies, _gate: Arc<dyn crate::runtime::Gate>) {
+            std::future::pending::<()>().await;
+        }
+    }
+
+    struct TestKind;
+
+    impl TriggerKind for TestKind {
+        fn id(&self) -> &'static str {
+            "test_source"
+        }
+        fn listing(&self) -> KindListing {
+            KindListing { oauth: false, name: "Test", description: "", icon: "activity", fields: vec![] }
+        }
+        fn validate(&self, _settings: &Value) -> Result<(), String> {
+            Ok(())
+        }
+        fn when_full(&self) -> WhenFull {
+            WhenFull::RefuseNew
+        }
+        fn source(&self) -> Option<Arc<dyn TriggerSource>> {
+            Some(Arc::new(TestSource) as Arc<dyn TriggerSource>)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_non_monitor_source_gets_the_same_health_treatment() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut deps = VizierDependencies::new(crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        deps.triggers = Arc::new(crate::triggers::TriggerHub::new(
+            TriggerKinds::new(vec![Arc::new(TestKind)]),
+            crate::config::TriggersConfig::default(),
+        ));
+        let now = crate::triggers::now_ms();
+        let trigger = Trigger {
+            id: "trg_test".into(),
+            agent_id: "a".into(),
+            slug: "test".into(),
+            kind: "test_source".into(),
+            title: "Test".into(),
+            instruction: "go".into(),
+            settings: Value::Null,
+            requester: Requester::User("u".into()),
+            delivers_to: None,
+            is_active: true,
+            awaiting_approval: false,
+            needs_attention: None,
+            secret_held: false,
+            overlap: OverlapPolicy::Wait,
+            hourly_limit: Some(20),
+            cooldown_secs: 0,
+            triage: None,
+            summary_hours: None,
+            last_summary_at: None,
+            created_at: now,
+            last_fired_at: None,
+        };
+        deps.storage.create_trigger(&trigger).await.unwrap();
+        let record = crate::schema::trigger::SourceRecord {
+            last_run_at: Some(now),
+            next_run_at: Some(now + chrono::Duration::seconds(300)),
+            failures: 2,
+            last_error: Some("transient".into()),
+            failed_at: Some(now),
+            ..Default::default()
+        };
+        deps.storage.save_source_state(&trigger.id, &record).await.unwrap();
+        let response = respond_full(&deps, trigger).await;
+        let health = response.monitor.expect("a source kind has health");
+        assert_eq!(health.failures, 2);
+        assert_eq!(health.last_check_at, Some(now));
+        assert_eq!(health.next_check_at, record.next_run_at);
+        assert!(response.needs_person);
+    }
+
+    #[test]
+    fn no_monitor_kind_literal_remains() {
+        assert!(!include_str!("triggers.rs").contains("\"monitor\""));
+    }
 }

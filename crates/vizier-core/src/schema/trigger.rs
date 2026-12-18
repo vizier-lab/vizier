@@ -10,6 +10,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::schema::{AgentId, Requester};
+use crate::time::Timestamp;
 
 /// How many waiting events one run takes, and how many one triage call judges.
 pub const MAX_EVENTS_PER_RUN: usize = 20;
@@ -285,6 +286,18 @@ pub enum AdmitOutcome {
 pub struct Admission {
     pub event_id: i64,
     pub outcome: AdmitOutcome,
+}
+
+/// What a trigger source remembers between passes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SourceRecord {
+    /// Kind-owned state, such as the monitor's script value or Gmail's history cursor.
+    pub state: Option<serde_json::Value>,
+    pub last_run_at: Option<Timestamp>,
+    pub next_run_at: Option<Timestamp>,
+    pub last_error: Option<String>,
+    pub failures: u32,
+    pub failed_at: Option<Timestamp>,
 }
 
 /// One monitor check, run inside the agent's instance.
