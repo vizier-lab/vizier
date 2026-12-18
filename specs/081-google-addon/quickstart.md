@@ -6,7 +6,7 @@ against a stub Google. The second is what a reviewer does to see the feature.
 ## 1. Build
 
 ```bash
-cargo build -p vizier --features addon-google-workspace
+cargo build -p vizier
 # the binary gets every addon through `full`; the flag alone is for the lean-build check
 cargo build -p vizier-core --features addon-google-workspace
 ```
@@ -18,20 +18,21 @@ the storage matrix.
 
 ```bash
 # OAuth: state single use, expiry, loopback, scope set per switch
-cargo test -p vizier-core oauth
-cargo test -p vizier-http integrations_oauth
+cargo test -p vizier-core --features addon-google-workspace oauth
+cargo test -p vizier-http --features addon-google-workspace --test integrations_oauth
 
 # Tools: presence per service, caps, fencing, no send tool
-cargo test -p vizier-core google_workspace_tools
+cargo test -p vizier-core --features addon-google-workspace agents::tools::google_workspace
 
 # Source hook and the monitor's move onto it
-cargo test -p vizier-core trigger_source monitor
+cargo test -p vizier-core --features addon-google-workspace trigger_source
+cargo test -p vizier-core --features addon-google-workspace monitor
 
 # Push verification and dedup
-cargo test -p vizier-core gmail_push
+cargo test -p vizier-core --features addon-google-workspace google_workspace::trigger
 
 # The end-to-end file
-cargo test -p vizier-core --test google_workspace_e2e -- --test-threads=1
+cargo test -p vizier-core --features addon-google-workspace --test google_workspace_e2e -- --test-threads=1
 ```
 
 ## 3. The fake Google (in `tests/google_workspace_e2e.rs`)
