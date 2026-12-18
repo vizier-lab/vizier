@@ -122,11 +122,18 @@ impl<'a> Env<'a> {
             Some(router) => Some(router_names(router, ctx).await),
             None => None,
         };
-        let actor = match &ctx.custom.dream_cycle {
-            Some(cycle_id) => CustomToolActor::Dream { cycle_id: cycle_id.clone() },
-            None => CustomToolActor::Agent,
+        let reflection = match ctx.session.1 {
+            crate::schema::VizierChannelId::Reflection(_) => ctx.session.2.clone(),
+            _ => None,
         };
-        let runner = match (&ctx.custom.dream_cycle, router) {
+        let actor = match (&ctx.custom.dream_cycle, &reflection) {
+            (Some(cycle_id), _) => CustomToolActor::Dream { cycle_id: cycle_id.clone() },
+            (None, Some(reflection_id)) => CustomToolActor::Reflection {
+                reflection_id: reflection_id.clone(),
+            },
+            (None, None) => CustomToolActor::Agent,
+        };
+        let runner = match (ctx.custom.dream_cycle.as_ref().or(reflection.as_ref()), router) {
             (None, Some(router)) => Some((router, ctx)),
             _ => None,
         };

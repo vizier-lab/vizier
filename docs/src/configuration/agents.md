@@ -59,8 +59,9 @@ Shell, HTTP and search are **addons**: install one for the agent with `POST /api
 | `tools` | object | all off | Media tools and timeouts. Shell, HTTP, search, Office and MCP are addons. See [Voice, Images & Embeddings](./tools-embedding.md) |
 | `embedding` | object | local `all_mini_lml6_v2` | Per-agent embedding model |
 | `indexer` | object | `{ "kind": "sqlite" }` | Vector index |
-| `dream_enabled` | bool | `false` | Enable the dream cycle |
-| `dream_schedule` | cron string | `null` | When to dream, e.g. `"0 3 * * *"` (required for the cycle to run) |
+| `reflection_enabled` | bool | `true` for a new agent | [Learn from each chat](#learning-from-chats) once it goes quiet. An agent from before this setting has it on if it dreamed |
+| `dream_enabled` | bool | `false` | Enable [dreams](#dreams) |
+| `dream_schedule` | cron string | `null` | When to dream, e.g. `"0 3 * * *"` (required for a dream to run) |
 | `dream_provider` / `dream_model` | enum / string | `null` (same as main) | Use a different (cheaper) model for dreaming |
 | `auto_context` | object | `chat_passages` 5, `silent_read_passages` 0, `threshold` 0.45 | Memory passages shown to the model automatically before each reply, with a size cap and a per-document limit. Group messages the agent only reads silently use none by default, because their cost scales with channel traffic. See [Memory](./memory.md) |
 | `chunking` | object | `target_size` 1200, `min_size` 400, `max_size` 2400 (bytes) | How memory documents are split into searchable passages |
@@ -156,24 +157,37 @@ For work with independent parts, an agent can hire **workers**: temporary copies
 - A **Subagents** pill, separate from Background work, counts the workers the agent is not finished with; its ring is hollow while one waits for an answer. Open it to read each worker as a short chat: its task, its steps and what it said. A finished worker is opened from its row in the conversation's activity trail. It is read-only.
 - Only the main agent hires workers by default. The [`subagents.max_depth`](./main-config.md#subagents) server setting raises the limit.
 
-## Dream cycle
+## Learning from chats
 
-An optional, scheduled reflection pass. When `dream_enabled` is true and `dream_schedule` is a valid cron expression, the scheduler runs (per agent, never concurrently):
+An agent learns in three steps.
 
-1. **Extraction** — for every user session with activity since the last dream, the agent (using `dream_provider`/`dream_model` if set) writes a structured *extraction report*: facts & preferences, feedback, task progress, relationship context, learnings, action items
-2. **Consolidation** — with a restricted set of tools, the agent writes durable facts into memory, updates its Core at `core/soul`, schedules follow-up tasks, and may create or update skills
-3. Each stage's output is saved as a **dream journal** entry
+**In the chat.** When you correct it, state a lasting preference ("always", "never", "from now on") or ask it to remember something, it saves that before it answers.
 
-Endpoints (all under `/api/v1/agents/{id}/dream`):
+**After the chat.** With `reflection_enabled`, the agent looks back at a chat three minutes after its last turn there, and also when the chat is checkpointed. It reads only what is new since the last time, saves what it learned to its memory, fixes a skill or function it used if that was wrong, and writes a **learning journal** entry: what it learned, what it noticed and did not act on, and what it changed. When there is nothing to learn it writes no entry. Nothing is added to the chat, and a message you send meanwhile does not wait. This uses the agent's own model, or the dream model when one is set.
+
+A chat from while the setting was off is not read later. Messages the agent only reads silently in a group are not learned from unless it took part.
+
+<a id="dreams"></a>
+
+## Dreams
+
+With `dream_enabled` and a valid `dream_schedule`, the agent (using `dream_provider`/`dream_model` if set) reviews the journal entries no dream has reviewed yet. It opens the memories they changed, merges what overlaps, settles contradictions, corrects what is out of date, and turns a workflow noticed several times into a function or a skill. With nothing new to review, no dream runs.
+
+What a reflection or a dream may change is the same: memory, skills, functions and scheduled tasks. Neither can message anyone, ask a question, or use the shell, addons or MCP servers.
+
+The WebUI shows both on the agent's **Learning** page, newest first, to people who may edit the agent. From there you can open what was changed, and from a memory's or function's history you can return to the entry that explains it.
+
+Endpoints (all under `/api/v1/agents/{id}`):
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/trigger` | Run a dream cycle now |
-| `GET` | `/status` | `idle` / `extracting` / `consolidating` with progress |
-| `GET` | `/journal` | List journal entries |
-| `GET` | `/journal/{entry_id}` | One entry |
+| `GET` | `/learning` | Reflections and dreams together. Query: `before`, `limit` |
+| `GET` | `/learning/{entry_id}` | One journal entry |
+| `POST` | `/dream/trigger` | Dream now. `400` when there is nothing to review |
+| `GET` | `/dream/status` | Whether a dream is running, and how many entries wait |
+| `GET` | `/dream/journal`, `/dream/journal/{entry_id}`, `/dream/cycles`, `/dream/nights` | Dreams only, including those from before the learning journal |
 
-The WebUI exposes this on the agent's **Dreams** page.
+How many reflections run at once is a [server setting](./main-config.md#reflection).
 
 ## Tasks
 
@@ -191,7 +205,7 @@ A task's prompt runs as the agent in a dedicated `Task` session; the agent can r
 
 ## Usage
 
-Every model call an agent makes is recorded as it is answered, whether or not a reply is delivered: chat turns (each tool round on its own), scheduled runs, sub-agent work (inline or in a detached script), dream cycles, checkpoint summaries, and image reads on a vision model. Rounds of a turn that failed, timed out or was aborted still count, and are marked as spent on a failed turn. Each call records its provider, the model requested and the model version the provider says it served.
+Every model call an agent makes is recorded as it is answered, whether or not a reply is delivered: chat turns (each tool round on its own), scheduled runs, sub-agent work (inline or in a detached script), reflections, dreams, checkpoint summaries, and image reads on a vision model. Rounds of a turn that failed, timed out or was aborted still count, and are marked as spent on a failed turn. Each call records its provider, the model requested and the model version the provider says it served.
 
 Each call has one **activity**:
 
@@ -200,7 +214,8 @@ Each call has one **activity**:
 | Chat | Turns answering a person on Discord, Telegram, the WebUI or the HTTP API, including the turn a finished detached script wakes |
 | Subagents | Worker turns (`spawn_subagents`), counted for the agent that hired them |
 | Scheduled | Scheduled task runs |
-| Dreams | Dream extraction and consolidation |
+| Reflection | Learning from a chat once it is quiet or checkpointed |
+| Dreams | Reviewing the learning journal |
 | Compaction | Checkpoint summaries, automatic and `/checkpoint` |
 | Vision | `read_image_file` on the configured vision model |
 | Other | Anything else (none today) |
@@ -270,6 +285,7 @@ Each addon runs under its own category in code mode (`shell`, `http`, `brave_sea
   },
   "embedding": { "provider": "local", "model": "bge_small_env15" },
   "indexer": { "kind": "sqlite" },
+  "reflection_enabled": true,
   "dream_enabled": true,
   "dream_schedule": "0 4 * * *",
   "dream_provider": "openrouter",

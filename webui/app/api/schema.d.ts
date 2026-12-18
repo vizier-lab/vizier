@@ -825,6 +825,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_learning"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/learning/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_learning_entry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/link-targets": {
         parameters: {
             query?: never;
@@ -2755,6 +2787,7 @@ export interface components {
                 provider: components["schemas"]["ProviderId"];
                 read_image: boolean;
                 read_image_settings?: components["schemas"]["ReadImageToolSettings"] | null;
+                reflection_enabled: boolean;
                 shell?: components["schemas"]["ShellConfig"] | null;
                 /** Format: float */
                 silent_read_initiative_chance: number;
@@ -3349,6 +3382,8 @@ export interface components {
                 dream_cycle_id: string;
                 /** Format: int64 */
                 duration_ms?: number | null;
+                /** @description The dream stopped here: `content` says why. */
+                failed?: boolean;
                 id: string;
                 model_used?: string | null;
                 provider_used?: string | null;
@@ -3379,14 +3414,17 @@ export interface components {
         };
         APIResponse_DreamStatusResponse: {
             data?: {
-                completed_sessions?: number | null;
                 dream_model?: string | null;
                 dream_provider?: string | null;
                 /** Format: date-time */
                 last_dream?: string | null;
                 next_dream?: string | null;
+                reviewed_entries?: number | null;
                 status: string;
-                total_sessions?: number | null;
+                /** @description Journal entries the running dream works through, and how many it has. */
+                total_entries?: number | null;
+                /** @description Journal entries waiting for a dream. */
+                unreviewed: number;
             };
             message?: string | null;
             /** Format: int32 */
@@ -3535,6 +3573,32 @@ export interface components {
         APIResponse_IntegrationSaved: {
             data?: components["schemas"]["IntegrationView"] & {
                 affected_agents: components["schemas"]["String"][];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_LearningItem: {
+            data?: (components["schemas"]["ReflectionItem"] & {
+                /** @enum {string} */
+                type: "reflection";
+            }) | (components["schemas"]["DreamItem"] & {
+                /** @enum {string} */
+                type: "dream";
+            });
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_LearningPage: {
+            data?: {
+                /** @description Newest first. */
+                items: components["schemas"]["LearningItem"][];
+                /**
+                 * Format: date-time
+                 * @description Pass as `before` for the next page; `null` at the end.
+                 */
+                next?: string | null;
             };
             message?: string | null;
             /** Format: int32 */
@@ -4403,6 +4467,8 @@ export interface components {
                 dream_cycle_id: string;
                 /** Format: int64 */
                 duration_ms?: number | null;
+                /** @description The dream stopped here: `content` says why. */
+                failed?: boolean;
                 id: string;
                 model_used?: string | null;
                 provider_used?: string | null;
@@ -5127,6 +5193,7 @@ export interface components {
             provider: components["schemas"]["ProviderId"];
             read_image: boolean;
             read_image_settings?: components["schemas"]["ReadImageToolSettings"] | null;
+            reflection_enabled: boolean;
             shell?: components["schemas"]["ShellConfig"] | null;
             /** Format: float */
             silent_read_initiative_chance: number;
@@ -6029,6 +6096,11 @@ export interface components {
             profile?: components["schemas"]["AgentProfile"] | null;
             prompt_timeout?: string | null;
             provider: components["schemas"]["ProviderId"];
+            /**
+             * @description Whether it learns from each chat once the chat is quiet. On for a new agent; a save that
+             *     leaves it out keeps what it was.
+             */
+            reflection_enabled?: boolean | null;
             /** Format: float */
             silent_read_initiative_chance?: number | null;
             system_prompt?: string | null;
@@ -6387,12 +6459,40 @@ export interface components {
              */
             next?: string | null;
         };
+        /** @description One dream. */
+        DreamItem: {
+            changes: components["schemas"]["LearningItemChange"][];
+            /** Format: double */
+            cost_usd?: number | null;
+            cycle_id: string;
+            /** Format: int64 */
+            duration_ms?: number | null;
+            /** Format: date-time */
+            ended_at?: string | null;
+            model?: string | null;
+            /**
+             * Format: int32
+             * @description Changes left out of `changes`.
+             */
+            more: number;
+            /** @description The dream's closing text, or why it stopped. */
+            report?: string | null;
+            /** @description Journal entries it reviewed. */
+            reviewed_entries: number;
+            /** @description Chats a dream from before the journal read. */
+            sessions_read: number;
+            /** Format: date-time */
+            started_at: string;
+            state: components["schemas"]["DreamCycleState"];
+        };
         DreamJournalEntry: {
             agent_id: components["schemas"]["String"];
             content: string;
             dream_cycle_id: string;
             /** Format: int64 */
             duration_ms?: number | null;
+            /** @description The dream stopped here: `content` says why. */
+            failed?: boolean;
             id: string;
             model_used?: string | null;
             provider_used?: string | null;
@@ -6428,16 +6528,19 @@ export interface components {
             unattributed: number;
         };
         /** @enum {string} */
-        DreamStage: "extraction" | "consolidation";
+        DreamStage: "extraction" | "consolidation" | "review";
         DreamStatusResponse: {
-            completed_sessions?: number | null;
             dream_model?: string | null;
             dream_provider?: string | null;
             /** Format: date-time */
             last_dream?: string | null;
             next_dream?: string | null;
+            reviewed_entries?: number | null;
             status: string;
-            total_sessions?: number | null;
+            /** @description Journal entries the running dream works through, and how many it has. */
+            total_entries?: number | null;
+            /** @description Journal entries waiting for a dream. */
+            unreviewed: number;
         };
         /** @description An agent the owner may make the driver, held against what the app needs. */
         DriverOption: {
@@ -6838,6 +6941,57 @@ export interface components {
             /** @description What to tell a person before they add it. */
             warning?: string | null;
         };
+        /** @description One thing a reflection changed, recorded where the change was made. */
+        LearningChange: {
+            action: components["schemas"]["LearningChangeAction"];
+            /** @description The bundle of a memory; empty otherwise. */
+            bundle: string;
+            kind: components["schemas"]["LearningChangeKind"];
+            /** @description A memory's path, or a function's, skill's or task's name. */
+            name: string;
+            /**
+             * Format: int64
+             * @description The version of a memory or function; 0 otherwise.
+             */
+            seq: number;
+        };
+        /** @enum {string} */
+        LearningChangeAction: "created" | "updated" | "deleted";
+        /** @enum {string} */
+        LearningChangeKind: "memory" | "function" | "skill" | "task";
+        LearningChat: {
+            /** @description `http`, `app`, `discord`, `telegram` or `whatsapp`. */
+            channel: string;
+            /** @description Where the WebUI opens it. */
+            href: string;
+            title: string;
+        };
+        LearningItem: (components["schemas"]["ReflectionItem"] & {
+            /** @enum {string} */
+            type: "reflection";
+        }) | (components["schemas"]["DreamItem"] & {
+            /** @enum {string} */
+            type: "dream";
+        });
+        /** @description One thing that was changed. */
+        LearningItemChange: components["schemas"]["LearningChange"] & {
+            /** @description Whether it is still there to open. */
+            exists: boolean;
+        };
+        LearningPage: {
+            /** @description Newest first. */
+            items: components["schemas"]["LearningItem"][];
+            /**
+             * Format: date-time
+             * @description Pass as `before` for the next page; `null` at the end.
+             */
+            next?: string | null;
+        };
+        LearningReview: {
+            /** Format: date-time */
+            at?: string | null;
+            cycle_id: string;
+        };
         /** @description The other agents a legacy integration is still linked to. */
         LegacyLinked: {
             /** @description Those the caller can see. */
@@ -7022,7 +7176,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             deleted: boolean;
+            /** @description The dream cycle that wrote this version. */
+            dream_cycle_id?: string | null;
             is_current: boolean;
+            /** @description The learning journal entry of the reflection that wrote this version. */
+            learning_entry_id?: string | null;
             /** Format: int64 */
             seq: number;
             size_bytes: number;
@@ -7035,7 +7193,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
             deleted: boolean;
+            /** @description The dream cycle that wrote this version. */
+            dream_cycle_id?: string | null;
             is_current: boolean;
+            /** @description The learning journal entry of the reflection that wrote this version. */
+            learning_entry_id?: string | null;
             /** Format: int64 */
             seq: number;
             size_bytes: number;
@@ -7593,6 +7755,20 @@ export interface components {
             /** @description A turn is running in this conversation now. */
             working: boolean;
         };
+        /** @description What the agent saved or noticed after one chat. */
+        ReflectionItem: {
+            /** Format: date-time */
+            at: string;
+            changes: components["schemas"]["LearningItemChange"][];
+            chat?: components["schemas"]["LearningChat"] | null;
+            /** Format: double */
+            cost_usd?: number | null;
+            id: string;
+            learned: string[];
+            /** @description Seen, but not acted on. */
+            noticed: string[];
+            reviewed?: components["schemas"]["LearningReview"] | null;
+        };
         RefreshStatus: {
             enabled: boolean;
             /** Format: date-time */
@@ -7671,6 +7847,9 @@ export interface components {
         } | {
             /** @enum {string} */
             type: "dream";
+        } | {
+            /** @enum {string} */
+            type: "reflection";
         } | {
             /** @enum {string} */
             type: "webui";
@@ -8735,7 +8914,7 @@ export interface components {
          * @description What a model call was for. Decided once, when the call is recorded.
          * @enum {string}
          */
-        UsageActivity: "chat" | "project" | "workspace" | "background" | "scheduled" | "dreams" | "compaction" | "vision" | "other" | "consultation" | "indexing" | "trigger" | "trigger_triage" | "app";
+        UsageActivity: "chat" | "project" | "workspace" | "background" | "scheduled" | "dreams" | "compaction" | "vision" | "other" | "consultation" | "indexing" | "trigger" | "trigger_triage" | "app" | "reflection";
         /**
          * @description What kind of model call a usage record is (`specs/065-media-usage-accounting` data-model §1).
          *     Every completion is `Text`. Display order; append only.
@@ -11378,6 +11557,15 @@ export interface operations {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
             };
+            /** @description Dreaming is off, or there is nothing new to review */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
             /** @description Access denied */
             403: {
                 headers: {
@@ -11751,6 +11939,94 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_learning: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description The `next` of the previous page: an RFC 3339 time; items older than it follow. */
+                before: string | null;
+                /** @description 1–50; default 20. */
+                limit: number | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the agent learned from chats and its dreams, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_LearningPage"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Agent not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+        };
+    };
+    get_learning_entry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+                /** @description Entry ID */
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What was learned from one chat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_LearningItem"];
+                };
+            };
+            /** @description Access denied */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
+            };
+            /** @description Entry not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_String"];
+                };
             };
         };
     };

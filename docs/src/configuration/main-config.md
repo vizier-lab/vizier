@@ -51,9 +51,27 @@ vizier:
 | `ttl` | duration | `24h` | How often such a check may happen. |
 | `url` | string | `https://models.dev/api.json` | Where the catalogue is fetched from. |
 
-Agents, tasks and dreams never trigger a check, and startup never does. See [Providers](./providers.md#the-model-catalogue).
+Agents, tasks, reflections and dreams never trigger a check, and startup never does. See [Providers](./providers.md#the-model-catalogue).
 
 > **No `providers` section.** Provider credentials are no longer set here: use **Settings → Providers** or the provider's environment variable (e.g. `ANTHROPIC_API_KEY`). A leftover `providers:` section is ignored, with a warning at startup naming the variable to set. See [Providers](./providers.md).
+
+### `reflection`
+
+How many [reflections](./agents.md#learning-from-chats), the passes that learn from a chat, run at once. Raise them when a busy server falls behind and the model provider has room. Read on every start.
+
+| Field | Type | Default | Environment variable | Description |
+|-------|------|---------|----------------------|-------------|
+| `max_per_agent` | number, at least 1 | `1` | `VIZIER_REFLECTION_MAX_PER_AGENT` | For one agent. |
+| `max_per_node` | number, at least 1 | `10` | `VIZIER_REFLECTION_MAX_PER_NODE` | On one node, over all its agents. |
+
+```yaml
+vizier:
+  reflection:
+    max_per_agent: 1
+    max_per_node: 10
+```
+
+An environment variable wins over the file. A value that is not a whole number of at least 1 stops the server at start. The desktop app keeps the defaults. In a [cluster](../fleet/guide.md) each node has its own limits.
 
 ### `subagents`
 

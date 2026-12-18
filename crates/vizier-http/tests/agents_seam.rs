@@ -150,6 +150,7 @@ async fn a_create_goes_through_the_seam() {
             context_window: None,
             tools: None,
             prompt_timeout: None,
+            reflection_enabled: None,
             dream_enabled: None,
             dream_schedule: None,
             dream_provider: None,

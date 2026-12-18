@@ -10,56 +10,14 @@ use crate::{
     dependencies::VizierDependencies,
     schema::{
         DreamStage, DreamStatus, VizierChannelId, VizierRequest, VizierRequestContent,
-        VizierResponse, VizierResponseContent, VizierSession,
+        VizierResponseContent, VizierSession, dream_journal::DreamJournalEntry,
+        learning::LearningEntry,
     },
     storage::{
         agent::AgentStorage, dream::DreamStorage, dream_journal::DreamJournalStorage,
-        history::HistoryStorage,
+        learning::LearningStorage,
     },
 };
-
-pub use prompts::{CONSOLIDATION_PROMPT_TEMPLATE, EXTRACTION_PROMPT};
-
-/// The extraction request's metadata key holding the start of the cycle's window.
-pub(crate) const DREAM_SINCE_KEY: &str = "dream_since";
-
-/// What one extraction reflects on: the conversation recorded in `(since, end]`, and the
-/// handover of the last checkpoint before `since` as a preface, so the dream knows what came
-/// before without reading it again. `None` when the window holds no conversation (only
-/// checkpoint or command rows, such as the pre-dream checkpoint itself), so the session is
-/// skipped.
-///
-/// It used to read the session from its very first entry every cycle, so a long-lived
-/// conversation was paid for in full each night however little of it was new.
-pub(crate) async fn extraction_source(
-    storage: &crate::storage::VizierStorage,
-    session: &VizierSession,
-    since: crate::time::Timestamp,
-    end: crate::time::Timestamp,
-) -> Result<Option<(Vec<crate::schema::SessionHistory>, Option<String>)>> {
-    let history = storage
-        .list_session_by_time_window(session.clone(), Some(since), Some(end))
-        .await?;
-    if !has_conversation(&history) {
-        return Ok(None);
-    }
-    let (_, handover) = storage
-        .list_session_history_until_checkpoint(session.clone(), Some(since))
-        .await?;
-    Ok(Some((history, handover)))
-}
-
-/// Whether `history` holds anything a dream could learn from: a checkpoint or a command row
-/// alone does not count.
-fn has_conversation(history: &[crate::schema::SessionHistory]) -> bool {
-    use crate::schema::SessionHistoryContent;
-    history.iter().any(|entry| {
-        !matches!(
-            entry.content,
-            SessionHistoryContent::Checkpoint(_) | SessionHistoryContent::Command(_)
-        )
-    })
-}
 
 pub struct DreamScheduler {
     deps: VizierDependencies,
@@ -82,12 +40,25 @@ impl DreamScheduler {
             }
         };
         for (agent_id, _) in agents {
-            if let Ok(Some(status)) = self.deps.storage.get_dream_status(&agent_id).await
-                && !matches!(status, DreamStatus::Idle)
-            {
-                tracing::info!("resetting the interrupted dream status of agent '{}'", agent_id);
-                let _ = self.deps.storage.set_dream_status(&agent_id, DreamStatus::Idle).await;
+            let Ok(Some(status)) = self.deps.storage.get_dream_status(&agent_id).await else {
+                continue;
+            };
+            if matches!(status, DreamStatus::Idle) {
+                continue;
             }
+            tracing::info!("resetting the interrupted dream status of agent '{}'", agent_id);
+            if let DreamStatus::Reviewing {
+                cycle_id,
+                total_entries,
+                reviewed_entries,
+                ..
+            } = status
+                && reviewed_entries < total_entries
+            {
+                let reason = "Vizier stopped while this dream was running.";
+                Self::save_failure(&self.deps, &agent_id, &cycle_id, &[], reason).await;
+            }
+            let _ = self.deps.storage.set_dream_status(&agent_id, DreamStatus::Idle).await;
         }
     }
 
@@ -156,27 +127,6 @@ impl DreamScheduler {
         Ok(())
     }
 
-    /// Whether a frame ends a dream turn: the shared predicate, so a failed extraction is over
-    /// like an answered one and the cycle never waits on a channel that stays open.
-    fn is_final_response(response: &VizierResponse) -> bool {
-        response.ends_turn()
-    }
-
-    /// The ended-session explanation a dream turn failed with, when that is what ended it.
-    /// Every extraction of one cycle uses the same session, so the first one
-    /// that names it is the cycle's answer: continuing would be one failing turn per session and
-    /// a consolidation that cannot work either.
-    fn session_failure(response: &VizierResponse) -> Option<&str> {
-        match &response.content {
-            VizierResponseContent::Error { message, .. }
-                if crate::llm::sso::is_session_failure_message(message) =>
-            {
-                Some(message)
-            }
-            _ => None,
-        }
-    }
-
     /// Trigger a dream cycle for a specific agent.
     /// Returns immediately — the actual dream runs in a background task.
     pub async fn trigger_dream(&self, agent_id: &str) -> Result<()> {
@@ -200,290 +150,195 @@ impl DreamScheduler {
 
         let cycle_id = uuid::Uuid::new_v4().to_string();
         let now = crate::time::now();
-        let last_dream = self
-            .deps
-            .storage
-            .get_last_dream_time(agent_id)
-            .await?
-            .unwrap_or(now - Duration::hours(24));
-
-        // Collect user-interaction sessions in window
-        let sessions = self
-            .deps
-            .storage
-            .list_user_sessions_in_window(agent_id, last_dream, now)
-            .await?;
-
-        if sessions.is_empty() {
-            tracing::info!("No sessions to dream about for agent '{}'", agent_id);
+        // What is written from here on is left for the next dream.
+        let entries = self.deps.storage.learning_unreviewed(agent_id, now).await?;
+        // The schedule counts from here even with nothing to review, so a dream skipped at its
+        // time does not start as soon as an entry appears.
+        self.deps.storage.set_last_dream_time(agent_id, now).await?;
+        if entries.is_empty() {
+            tracing::debug!("Nothing to dream about for agent '{}'", agent_id);
             return Ok(());
         }
 
-        let total = sessions.len();
-
-        // Set status → Extracting before anything slow, so the cycle reads as running (and
-        // cannot be triggered twice) from the moment it is accepted, checkpoints included.
+        // Set before anything slow, so the cycle reads as running (and cannot be triggered
+        // twice) from the moment it is accepted.
         self.deps
             .storage
             .set_dream_status(
                 agent_id,
-                DreamStatus::Extracting {
+                DreamStatus::Reviewing {
                     started_at: now,
                     cycle_id: cycle_id.clone(),
-                    total_sessions: total,
-                    completed_sessions: 0,
+                    total_entries: entries.len(),
+                    reviewed_entries: 0,
                 },
             )
             .await?;
 
-        // Update last dream time
-        self.deps.storage.set_last_dream_time(agent_id, now).await?;
-
-        // Spawn background task for the full dream cycle
         let deps = self.deps.clone();
         let agent_id = agent_id.to_string();
-        let source_sessions: Vec<VizierSession> = sessions.clone();
-        let source_session_slugs: Vec<String> = sessions.iter().map(|s| s.to_slug()).collect();
-
         tokio::spawn(async move {
-            // Pre-dream checkpoint: delegate to the agent's checkpoint command for each
-            // source session so extraction sees a Checkpoint row as the prior context. It runs
-            // here, off the scheduler loop, because it is one model call per session.
-            if let Err(e) = Self::pre_check_sessions(&deps, &agent_id, &sessions).await {
-                tracing::warn!(
-                    "Pre-dream checkpoint phase failed for agent '{}': {}",
-                    agent_id,
-                    e
-                );
-            }
-
-            // Send all extraction requests, collect response channels
-            let mut response_rxs = vec![];
-            for session in &sessions {
-                let Ok((resp_tx, resp_rx)) = deps.transport.reply_channel().await else {
-                    continue;
-                };
-
-                if let Err(e) = deps
-                    .transport
-                    .send_request(
-                        VizierSession(
-                            agent_id.clone(),
-                            VizierChannelId::Dream(
-                                Box::new(session.clone()),
-                                DreamStage::Extraction,
-                            ),
-                            Some(cycle_id.clone()),
-                        ),
-                        VizierRequest {
-                            timestamp: crate::time::now(),
-                            user: agent_id.clone(),
-                            content: VizierRequestContent::Unattended(
-                                EXTRACTION_PROMPT.to_string(),
-                            ),
-                            metadata: serde_json::json!({
-                                "dream_cycle_id": cycle_id,
-                                // Where this cycle's window starts: extraction reads only the
-                                // conversation since then (see `extraction_source`).
-                                DREAM_SINCE_KEY: last_dream,
-                            }),
-                            ..Default::default()
-                        },
-                        Some(resp_tx),
-                    )
-                    .await
-                {
-                    tracing::error!(
-                        "Failed to send extraction request for '{}': {}",
-                        session.to_slug(),
-                        e
-                    );
-                    continue;
-                }
-                response_rxs.push(resp_rx);
-            }
-
-            // Await ALL extraction responses, updating progress as each completes — unless one
-            // says the session ended, which fails every remaining extraction the same way.
-            let mut ended_session: Option<String> = None;
-            for (i, rx) in response_rxs.iter().enumerate() {
-                while let Ok(response) = rx.recv_async().await {
-                    if let Some(message) = Self::session_failure(&response) {
-                        ended_session = Some(message.to_string());
-                    }
-                    if Self::is_final_response(&response) {
-                        break;
-                    }
-                }
-
-                if ended_session.is_some() {
-                    break;
-                }
-
-                // Update progress
-                let _ = deps
-                    .storage
-                    .set_dream_status(
-                        &agent_id,
-                        DreamStatus::Extracting {
-                            started_at: now,
-                            cycle_id: cycle_id.clone(),
-                            total_sessions: total,
-                            completed_sessions: i + 1,
-                        },
-                    )
-                    .await;
-            }
-
-            // A cycle whose session ended stops here: nothing it could consolidate was
-            // extracted, and the people who need to know are the ones the connection's health
-            // reports it to.
-            if let Some(message) = ended_session {
-                tracing::warn!(
-                    agent_id,
-                    "the dream cycle for '{agent_id}' stopped: {message}"
-                );
-                let _ = deps
-                    .storage
-                    .set_dream_status(&agent_id, DreamStatus::Idle)
-                    .await;
-                return;
-            }
-
-            // Set status → Consolidating
-            let _ = deps
-                .storage
-                .set_dream_status(
-                    &agent_id,
-                    DreamStatus::Consolidating {
-                        started_at: crate::time::now(),
-                        cycle_id: cycle_id.clone(),
-                    },
-                )
-                .await;
-
-            // Trigger consolidation
-            match Self::do_consolidation(&deps, &agent_id, &cycle_id, &source_sessions).await {
-                Ok(resp_rx) => {
-                    // Await consolidation response
-                    while let Ok(response) = resp_rx.recv_async().await {
-                        if Self::is_final_response(&response) {
-                            break;
-                        }
-                    }
-                }
-                Err(e) => {
-                    tracing::error!("Consolidation failed for '{}': {}", agent_id, e);
-                }
-            }
-
-            // A cycle that journaled something is news; a cycle that wrote nothing is not.
-            let entries = deps
-                .storage
-                .list_dream_entries_by_cycle(agent_id.clone(), &cycle_id, None)
-                .await
-                .map(|entries| entries.len() as u64)
-                .unwrap_or(0);
-            deps.notifications
-                .dream_ended(&agent_id, &cycle_id, entries, crate::time::now())
-                .await;
-
-            // Set status → Idle
-            let _ = deps
-                .storage
-                .set_dream_status(&agent_id, DreamStatus::Idle)
-                .await;
+            Self::run_cycle(deps, agent_id, cycle_id, now, entries).await;
         });
 
         Ok(())
     }
 
-    /// Send consolidation request and return the response channel receiver.
-    async fn do_consolidation(
+    /// One turn per batch of entries. A batch is marked reviewed once its turn answers, and the
+    /// first that does not ends the cycle.
+    async fn run_cycle(
+        deps: VizierDependencies,
+        agent_id: String,
+        cycle_id: String,
+        started_at: crate::time::Timestamp,
+        entries: Vec<LearningEntry>,
+    ) {
+        let mut blocks = vec![];
+        for entry in &entries {
+            let changes = deps.storage.learning_changes(&agent_id, &entry.id).await;
+            let changes = changes.unwrap_or_else(|e| {
+                tracing::warn!(agent_id, "could not read what an entry changed: {e}");
+                vec![]
+            });
+            blocks.push(prompts::entry_block(entry, &changes));
+        }
+
+        let mut reviewed = 0;
+        let mut failed = false;
+        for size in prompts::batches(&blocks) {
+            let batch = &entries[reviewed..reviewed + size];
+            let mut chats: Vec<VizierSession> = vec![];
+            for entry in batch {
+                if !chats.contains(&entry.session) {
+                    chats.push(entry.session.clone());
+                }
+            }
+            let instruction = prompts::instruction(&blocks[reviewed..reviewed + size]);
+
+            if let Err(reason) =
+                Self::review(&deps, &agent_id, &cycle_id, &chats, instruction).await
+            {
+                tracing::warn!(agent_id, "the dream cycle for '{agent_id}' stopped: {reason}");
+                Self::save_failure(&deps, &agent_id, &cycle_id, &chats, &reason).await;
+                failed = true;
+                break;
+            }
+
+            let ids: Vec<String> = batch.iter().map(|e| e.id.clone()).collect();
+            let marked = deps
+                .storage
+                .learning_mark_reviewed(&agent_id, &ids, &cycle_id, crate::time::now())
+                .await;
+            if let Err(e) = marked {
+                tracing::warn!(agent_id, "could not mark journal entries reviewed: {e}");
+                break;
+            }
+            reviewed += size;
+            let _ = deps
+                .storage
+                .set_dream_status(
+                    &agent_id,
+                    DreamStatus::Reviewing {
+                        started_at,
+                        cycle_id: cycle_id.clone(),
+                        total_entries: entries.len(),
+                        reviewed_entries: reviewed,
+                    },
+                )
+                .await;
+        }
+
+        deps.notifications
+            .dream_ended(&agent_id, &cycle_id, reviewed as u64, failed, crate::time::now())
+            .await;
+        let _ = deps
+            .storage
+            .set_dream_status(&agent_id, DreamStatus::Idle)
+            .await;
+    }
+
+    /// One dream turn. `Err` says why it did not answer.
+    async fn review(
         deps: &VizierDependencies,
         agent_id: &str,
         cycle_id: &str,
-        source_sessions: &[VizierSession],
-    ) -> Result<crate::transport::ResponseStream> {
-        let source_session_slugs: Vec<String> =
-            source_sessions.iter().map(|s| s.to_slug()).collect();
-        // Read all extraction entries for this cycle
-        let extractions = deps
-            .storage
-            .list_dream_entries_by_cycle(
-                agent_id.to_string(),
-                cycle_id,
-                Some(DreamStage::Extraction),
-            )
-            .await?;
-
-        if extractions.is_empty() {
-            tracing::warn!(
-                "No extraction entries found for cycle '{}', skipping consolidation",
-                cycle_id
-            );
-            // Return a channel that immediately gets an empty response
-            let (tx, rx) = deps.transport.reply_channel().await?;
-            let _ = tx
-                .send_async(VizierResponse {
-                    timestamp: crate::time::now(),
-                    content: VizierResponseContent::Empty,
-                    attachments: vec![],
-                    ..Default::default()
-                })
-                .await;
-            return Ok(rx);
-        }
-
-        // Aggregate extraction content
-        let aggregated = extractions
-            .iter()
-            .map(|e| {
-                let session = e.session_context.as_deref().unwrap_or("unknown");
-                format!("---\nSession: {}\n{}\n", session, e.content)
-            })
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        // Build consolidation prompt
-        let prompt = CONSOLIDATION_PROMPT_TEMPLATE.replace("{extraction_content}", &aggregated);
-
-        // Send consolidation request with response channel
-        let now = crate::time::now();
-        let (resp_tx, resp_rx) = deps.transport.reply_channel().await?;
-
+        chats: &[VizierSession],
+        instruction: String,
+    ) -> Result<(), String> {
+        let (tx, rx) = deps
+            .transport
+            .reply_channel()
+            .await
+            .map_err(|e| e.to_string())?;
+        let own = VizierSession(
+            agent_id.to_string(),
+            VizierChannelId::System,
+            Some("dream-review".to_string()),
+        );
         deps.transport
             .send_request(
                 VizierSession(
                     agent_id.to_string(),
-                    VizierChannelId::Dream(
-                        Box::new(VizierSession(
-                            agent_id.to_string(),
-                            VizierChannelId::System,
-                            Some("dream-consolidation".to_string()),
-                        )),
-                        DreamStage::Consolidation,
-                    ),
+                    VizierChannelId::Dream(Box::new(own), DreamStage::Review),
                     Some(cycle_id.to_string()),
                 ),
                 VizierRequest {
-                    timestamp: now,
+                    timestamp: crate::time::now(),
                     user: agent_id.to_string(),
-                    content: VizierRequestContent::Unattended(prompt),
+                    content: VizierRequestContent::Unattended(instruction),
                     metadata: serde_json::json!({
                         "dream_cycle_id": cycle_id,
-                        "source_sessions": source_session_slugs,
-                        // The actual sessions, so a dream turn can read/promote from exactly
-                        // the conversations this cycle reflects on.
-                        "source_session_data": source_sessions,
+                        "source_sessions": chats.iter().map(|s| s.to_slug()).collect::<Vec<_>>(),
+                        // The chats themselves, whose files this turn may read and keep.
+                        "source_session_data": chats,
                     }),
                     ..Default::default()
                 },
-                Some(resp_tx),
+                Some(tx),
             )
-            .await?;
+            .await
+            .map_err(|e| e.to_string())?;
 
-        Ok(resp_rx)
+        while let Ok(response) = rx.recv_async().await {
+            if !response.ends_turn() {
+                continue;
+            }
+            return match response.content {
+                VizierResponseContent::Message { .. } | VizierResponseContent::AudioReply(..) => {
+                    Ok(())
+                }
+                VizierResponseContent::Error { message, .. } => Err(message),
+                _ => Err("The dream was stopped before it answered.".to_string()),
+            };
+        }
+        Err("The dream ended without an answer.".to_string())
+    }
+
+    /// The journal entry of a cycle that stopped, so it shows and says why.
+    async fn save_failure(
+        deps: &VizierDependencies,
+        agent_id: &str,
+        cycle_id: &str,
+        chats: &[VizierSession],
+        reason: &str,
+    ) {
+        let entry = DreamJournalEntry {
+            id: uuid::Uuid::new_v4().to_string(),
+            dream_cycle_id: cycle_id.to_string(),
+            agent_id: agent_id.to_string(),
+            timestamp: crate::time::now(),
+            stage: DreamStage::Review,
+            source_sessions: chats.iter().map(|s| s.to_slug()).collect(),
+            session_context: None,
+            content: reason.to_string(),
+            duration_ms: None,
+            provider_used: None,
+            model_used: None,
+            failed: true,
+        };
+        if let Err(e) = deps.storage.save_dream_entry(entry).await {
+            tracing::error!("Failed to save dream journal entry for '{}': {}", agent_id, e);
+        }
     }
 
     /// Get dream status for an agent
@@ -495,214 +350,154 @@ impl DreamScheduler {
             .await?
             .unwrap_or(DreamStatus::Idle))
     }
-
-    /// Delegate checkpointing to the agent's existing `Command("checkpoint")`
-    /// handler for each source session. The agent's handler aborts the session,
-    /// generates a handover, persists a `Checkpoint` row, and replies with a
-    /// `VizierResponseContent::Checkpoint` we wait for.
-    ///
-    /// Sessions with no new history since the last checkpoint are skipped so
-    /// we don't redundantly regenerate the same handover.
-    async fn pre_check_sessions(
-        deps: &VizierDependencies,
-        agent_id: &str,
-        sessions: &[VizierSession],
-    ) -> Result<()> {
-        if sessions.is_empty() {
-            return Ok(());
-        }
-
-        for session in sessions {
-            let slug = session.to_slug();
-
-            let (history, _prior_handover) = deps
-                .storage
-                .list_session_history_until_checkpoint(session.clone(), None)
-                .await?;
-
-            if history.is_empty() {
-                tracing::debug!(
-                    "Pre-dream checkpoint skipped for '{}': no new history",
-                    slug
-                );
-                continue;
-            }
-
-            let (resp_tx, resp_rx) = deps.transport.reply_channel().await?;
-            if let Err(e) = deps
-                .transport
-                .send_request(
-                    session.clone(),
-                    VizierRequest {
-                        timestamp: crate::time::now(),
-                        user: agent_id.to_string(),
-                        content: VizierRequestContent::Command("checkpoint".to_string()),
-                        ..Default::default()
-                    },
-                    Some(resp_tx),
-                )
-                .await
-            {
-                tracing::warn!("Pre-dream checkpoint dispatch failed for '{}': {}", slug, e);
-                continue;
-            }
-
-            while let Ok(response) = resp_rx.recv_async().await {
-                if matches!(response.content, VizierResponseContent::Checkpoint { .. }) {
-                    break;
-                }
-            }
-        }
-
-        Ok(())
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
-    use crate::llm::sso::SsoError;
     use crate::schema::ErrorKind;
+    use crate::storage::learning::Finished;
+    use crate::transport::Inbox;
 
-    fn frame(content: VizierResponseContent) -> VizierResponse {
-        VizierResponse {
+    async fn setup() -> (VizierDependencies, Inbox, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let deps = VizierDependencies::new(crate::config::VizierConfig::with_workspace(
+            dir.path().to_path_buf(),
+        ))
+        .await
+        .unwrap();
+        let mut config = crate::tests_support::agent_config("plug");
+        config.dream_enabled = true;
+        deps.storage.create_agent("plug", &config).await.unwrap();
+        let inbox = deps.transport.register_agent("plug".into()).await;
+        (deps, inbox, dir)
+    }
+
+    async fn write_entry(deps: &VizierDependencies, n: usize) {
+        let session = VizierSession(
+            "plug".into(),
+            VizierChannelId::System,
+            Some(format!("chat-{n}")),
+        );
+        let entry = LearningEntry {
+            id: format!("r{n}"),
+            agent_id: "plug".into(),
+            session: session.clone(),
+            learned: vec![format!("fact {n}")],
+            noticed: vec![],
+            created_at: crate::time::now(),
+            reviewed_by: None,
+            reviewed_at: None,
+        };
+        let now = crate::time::now();
+        deps.storage.learning_make_due(&session, now).await.unwrap();
+        deps.storage.learning_claim(&session, now).await.unwrap().unwrap();
+        let finished = Finished {
+            reflected_seq: 1,
+            entry: Some(entry),
+            more_left: false,
+        };
+        deps.storage.learning_finish(&session, finished, now).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(2)).await;
+    }
+
+    /// Takes the next dream turn and answers it, returning the instruction it carried.
+    async fn answer(inbox: &Inbox, content: VizierResponseContent) -> String {
+        let got = tokio::time::timeout(std::time::Duration::from_secs(5), inbox.recv_request())
+            .await
+            .expect("a dream turn")
+            .unwrap();
+        let VizierRequestContent::Unattended(text) = got.request.content else {
+            panic!("not a dream turn");
+        };
+        let response = crate::schema::VizierResponse {
             content,
             ..Default::default()
+        };
+        got.response_tx.unwrap().send_async(response).await.unwrap();
+        text
+    }
+
+    fn done() -> VizierResponseContent {
+        VizierResponseContent::Message {
+            content: "tidied".into(),
+            stats: None,
         }
     }
 
-    /// FR-017: the first extraction that names the ended session is the cycle's answer, and the
-    /// frame ends the turn like any other. A dream therefore fails once, promptly, instead of
-    /// one failing turn per source session.
-    #[tokio::test]
-    async fn an_ended_session_stops_a_dream_cycle_promptly() {
-        let (tx, rx) = flume::unbounded::<VizierResponse>();
-        tx.send(frame(VizierResponseContent::Error {
-            kind: ErrorKind::Completion,
-            message: SsoError::SessionExpired.to_string(),
-        }))
-        .unwrap();
-
-        let stopped = tokio::time::timeout(Duration::from_secs(1), async {
-            while let Ok(response) = rx.recv_async().await {
-                if let Some(message) = DreamScheduler::session_failure(&response) {
-                    return Some(message.to_string());
-                }
-                if DreamScheduler::is_final_response(&response) {
-                    return None;
-                }
+    async fn until_idle(deps: &VizierDependencies) {
+        for _ in 0..500 {
+            let status = deps.storage.get_dream_status("plug").await.unwrap();
+            if matches!(status, Some(DreamStatus::Idle)) {
+                return;
             }
-            None
-        })
-        .await
-        .expect("the cycle must not wait on the channel");
-
-        let message = stopped.expect("the frame names the ended session");
-        assert!(message.contains("AWS SSO session has ended"), "{message}");
-        assert!(message.contains("sign in again"), "{message}");
-        drop(tx);
-    }
-
-    fn chat(text: &str) -> crate::schema::SessionHistoryContent {
-        crate::schema::SessionHistoryContent::Request(VizierRequest {
-            content: VizierRequestContent::Chat(text.into()),
-            ..Default::default()
-        })
-    }
-
-    fn texts(history: &[crate::schema::SessionHistory]) -> Vec<String> {
-        history
-            .iter()
-            .filter_map(|entry| match &entry.content {
-                crate::schema::SessionHistoryContent::Request(req) => match &req.content {
-                    VizierRequestContent::Chat(text) => Some(text.clone()),
-                    _ => None,
-                },
-                _ => None,
-            })
-            .collect()
-    }
-
-    /// Extraction reads only the conversation since the last dream, with the handover of the
-    /// checkpoint before it as a preface — never the session from its first entry.
-    #[tokio::test]
-    async fn extraction_reads_only_the_window_with_the_earlier_handover() {
-        let storage = crate::agents::client::test_storage();
-        let session = VizierSession("agent".into(), VizierChannelId::System, Some("t".into()));
-        let tick = || tokio::time::sleep(Duration::from_millis(5));
-
-        storage.save_session_history(session.clone(), chat("dreamed already")).await.unwrap();
-        tick().await;
-        storage
-            .save_checkpoint(session.clone(), Some("earlier summary".into()))
-            .await
-            .unwrap();
-        tick().await;
-        let since = crate::time::now();
-        tick().await;
-        storage.save_session_history(session.clone(), chat("new today")).await.unwrap();
-        tick().await;
-        // The pre-dream checkpoint lands inside the window; it is skipped, not a stopping point.
-        storage
-            .save_checkpoint(session.clone(), Some("pre-dream summary".into()))
-            .await
-            .unwrap();
-        tick().await;
-        let end = crate::time::now();
-
-        let (history, handover) = extraction_source(&storage, &session, since, end)
-            .await
-            .unwrap()
-            .expect("the window holds a message");
-        assert_eq!(texts(&history), vec!["new today".to_string()]);
-        assert_eq!(handover.as_deref(), Some("earlier summary"));
-    }
-
-    /// A window holding only the pre-dream checkpoint has nothing to extract.
-    #[tokio::test]
-    async fn a_window_with_only_a_checkpoint_is_skipped() {
-        let storage = crate::agents::client::test_storage();
-        let session = VizierSession("agent".into(), VizierChannelId::System, Some("t".into()));
-        storage.save_session_history(session.clone(), chat("old")).await.unwrap();
-        tokio::time::sleep(Duration::from_millis(5)).await;
-        let since = crate::time::now();
-        tokio::time::sleep(Duration::from_millis(5)).await;
-        storage.save_checkpoint(session.clone(), None).await.unwrap();
-        tokio::time::sleep(Duration::from_millis(5)).await;
-
-        let source = extraction_source(&storage, &session, since, crate::time::now())
-            .await
-            .unwrap();
-        assert!(source.is_none());
-    }
-
-    /// A dream turn that failed for any other reason is not a session failure: the cycle carries
-    /// on with the other sessions rather than blaming the connection.
-    #[test]
-    fn only_a_session_failure_stops_the_cycle() {
-        for other in [
-            SsoError::Throttled,
-            SsoError::ModelAccessNotEnabled {
-                model: "anthropic.claude-sonnet-4-5".into(),
-            },
-            SsoError::RegionMismatch {
-                arn_region: "us-east-1".into(),
-                connection_region: "eu-west-1".into(),
-            },
-        ] {
-            let frame = frame(VizierResponseContent::Error {
-                kind: ErrorKind::Completion,
-                message: other.to_string(),
-            });
-            assert!(DreamScheduler::session_failure(&frame).is_none(), "{other:?}");
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
         }
-        assert!(
-            DreamScheduler::session_failure(&frame(VizierResponseContent::Message {
-                content: "done".into(),
-                stats: None,
-            }))
-            .is_none()
-        );
+        panic!("the dream did not end");
+    }
+
+    #[tokio::test]
+    async fn learning_a_dream_that_fails_keeps_what_it_finished() {
+        let (deps, inbox, _dir) = setup().await;
+        for n in 0..41 {
+            write_entry(&deps, n).await;
+        }
+        DreamScheduler::new(deps.clone()).trigger_dream("plug").await.unwrap();
+
+        let first = answer(&inbox, done()).await;
+        assert!(first.contains("fact 0") && !first.contains("fact 40"), "{first}");
+        // Written while the dream runs: left for the next one.
+        write_entry(&deps, 100).await;
+        let second = answer(
+            &inbox,
+            VizierResponseContent::Error {
+                kind: ErrorKind::Completion,
+                message: "the provider is down".into(),
+            },
+        )
+        .await;
+        assert!(second.contains("fact 40") && !second.contains("fact 100"), "{second}");
+        until_idle(&deps).await;
+
+        let later = crate::time::now();
+        let left = deps.storage.learning_unreviewed("plug", later).await.unwrap();
+        let left: Vec<_> = left.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(left, ["r40", "r100"]);
+        let journal = deps.storage.list_dream_entries("plug".into(), None, None).await.unwrap();
+        assert_eq!(journal.len(), 1);
+        assert!(journal[0].failed);
+        assert_eq!(journal[0].content, "the provider is down");
+    }
+
+    #[tokio::test]
+    async fn learning_nothing_to_review_moves_the_schedule_and_asks_nobody() {
+        let (deps, inbox, _dir) = setup().await;
+        let scheduler = DreamScheduler::new(deps.clone());
+        scheduler.trigger_dream("plug").await.unwrap();
+
+        assert!(deps.storage.get_last_dream_time("plug").await.unwrap().is_some());
+        assert!(deps.storage.get_dream_status("plug").await.unwrap().is_none());
+        let asked =
+            tokio::time::timeout(std::time::Duration::from_millis(100), inbox.recv_request()).await;
+        assert!(asked.is_err(), "nothing was sent to the agent");
+    }
+
+    #[tokio::test]
+    async fn learning_a_dream_interrupted_by_a_stop_shows_as_failed() {
+        let (deps, _inbox, _dir) = setup().await;
+        let running = DreamStatus::Reviewing {
+            started_at: crate::time::now(),
+            cycle_id: "c1".into(),
+            total_entries: 2,
+            reviewed_entries: 0,
+        };
+        deps.storage.set_dream_status("plug", running).await.unwrap();
+
+        DreamScheduler::new(deps.clone()).recover().await;
+
+        let status = deps.storage.get_dream_status("plug").await.unwrap();
+        assert!(matches!(status, Some(DreamStatus::Idle)));
+        let journal = deps.storage.list_dream_entries("plug".into(), None, None).await.unwrap();
+        assert!(journal[0].failed);
     }
 }

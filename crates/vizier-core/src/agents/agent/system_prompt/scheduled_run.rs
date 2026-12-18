@@ -11,8 +11,8 @@
 /// warm report.
 ///
 /// **Selected on the session's channel**, never on the request content kind: the dream
-/// cycle sends `VizierRequestContent::Unattended` too, while carrying its own framing in
-/// `EXTRACTION_PROMPT`. See `VizierSession::is_scheduled_task()`.
+/// cycle sends `VizierRequestContent::Unattended` too, while carrying its own framing in its
+/// instruction. See `VizierSession::is_scheduled_task()`.
 pub fn scheduled_run_md() -> String {
     SCHEDULED_RUN_MD.to_string()
 }
@@ -61,7 +61,7 @@ mod tests {
 
     /// **The trap this whole module exists to avoid.** The dream cycle dispatches its work
     /// as `VizierRequestContent::Unattended`, exactly as the scheduler does, while carrying
-    /// its own framing in `EXTRACTION_PROMPT`. Selecting the framing on the request content
+    /// its own framing in the instruction. Selecting the framing on the request content
     /// kind would therefore double-frame every dream, handing the agent two briefs that
     /// disagree. The channel is what distinguishes them; the content kind does not.
     #[test]

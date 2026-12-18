@@ -36,10 +36,12 @@ pub enum UsageActivity {
     TriggerTriage,
     /// A turn in an agent app's conversation, or the app's background work.
     App,
+    /// Learning from a chat after it went quiet.
+    Reflection,
 }
 
 impl UsageActivity {
-    pub const ALL: [UsageActivity; 14] = [
+    pub const ALL: [UsageActivity; 15] = [
         Self::Chat,
         Self::Project,
         Self::Workspace,
@@ -54,6 +56,7 @@ impl UsageActivity {
         Self::Trigger,
         Self::TriggerTriage,
         Self::App,
+        Self::Reflection,
     ];
 
     pub fn as_str(&self) -> &'static str {
@@ -72,6 +75,7 @@ impl UsageActivity {
             Self::Trigger => "trigger",
             Self::TriggerTriage => "trigger_triage",
             Self::App => "app",
+            Self::Reflection => "reflection",
         }
     }
 
@@ -91,6 +95,7 @@ impl UsageActivity {
             Self::Trigger => "Triggers",
             Self::TriggerTriage => "Trigger triage",
             Self::App => "Apps",
+            Self::Reflection => "Reflection",
         }
     }
 

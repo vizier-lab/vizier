@@ -160,7 +160,7 @@ The older `/agents/{id}/core/history` (list, one version, diff, rollback) still 
 | `GET` | `…/history` | `?to=B` or `?from=A&to=B` | Line diff — the changes `to` introduced relative to `from` (`from` defaults to `to - 1`): `{ from_seq, to_seq, additions, deletions, hunks: [ { old_start, old_lines, new_start, new_lines, lines: [ { op: "equal"\|"insert"\|"delete", old_line, new_line, text } ] } ] }` |
 | `POST` | `…/history` | `{ "seq": N }` | Restore version `N` as a **new** revision → `{ no_change, new_seq, restored_from }`. `no_change: true` when `N` is already identical to the current content. Restoring a content version of a deleted memory recreates it |
 
-`actor` is `{ "type": "agent" }`, `{ "type": "user", "user_id", "username" }` or `{ "type": "system" }`; `trigger` is `{ "type": "conversation" | "dream" | "webui" | "api" | "import" | "baseline" }` or `{ "type": "rollback", "restored_from": N }`. A document that pre-dates the feature gets a `system` / `baseline` `seq: 1` the first time it is saved or listed. Unchanged saves add no revision. Restoring a deletion entry is `400`; an unknown `seq` is `404`. History is removed with the agent and is **not** part of bundle export/import; edits made directly to the markdown files on disk are not versioned.
+`actor` is `{ "type": "agent" }`, `{ "type": "user", "user_id", "username" }` or `{ "type": "system" }`; `trigger` is `{ "type": "conversation" | "reflection" | "dream" | "webui" | "api" | "import" | "baseline" }` or `{ "type": "rollback", "restored_from": N }`. A version a reflection wrote also has `learning_entry_id`, its [learning journal](../configuration/agents.md#learning-from-chats) entry, and one a dream wrote has `dream_cycle_id`. A document that pre-dates the feature gets a `system` / `baseline` `seq: 1` the first time it is saved or listed. Unchanged saves add no revision. Restoring a deletion entry is `400`; an unknown `seq` is `404`. History is removed with the agent and is **not** part of bundle export/import; edits made directly to the markdown files on disk are not versioned.
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" "$BASE/agents/$AGENT/core/history?to=3"          # what v3 changed
@@ -181,14 +181,15 @@ Under `/agents/{id}/channel/{channel_id}`. The WebUI uses `channel_id = "vizier-
 | `DELETE` | `/topic/{topic_id}` | Delete the session and its history |
 | `ANY` | `/topic/{topic_id}/chat` | **WebSocket** upgrade |
 
-### Memory, tasks, skills, dream
+### Memory, tasks, skills, learning
 
 | Prefix | Docs |
 |--------|------|
 | `/agents/{id}/memory/*` | [Memory → HTTP API](../configuration/memory.md#http-api) |
 | `/agents/{id}/tasks[/ {slug}]` | [Agents → Tasks](../configuration/agents.md#tasks) |
 | `/agents/{id}/skills[/ {slug}]` | [Skills → HTTP API](../configuration/skills.md#http-api) |
-| `/agents/{id}/dream/{trigger,status,journal,journal/{entry_id},cycles,nights}` | [Agents → Dream cycle](../configuration/agents.md#dream-cycle) |
+| `/agents/{id}/learning`, `/agents/{id}/learning/{entry_id}` | [Agents → Learning from chats](../configuration/agents.md#learning-from-chats) |
+| `/agents/{id}/dream/{trigger,status,journal,journal/{entry_id},cycles,nights}` | [Agents → Dreams](../configuration/agents.md#dreams) |
 
 ## Integrations (channels, addons, MCP)
 

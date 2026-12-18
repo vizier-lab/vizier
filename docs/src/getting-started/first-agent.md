@@ -25,7 +25,7 @@ Step 2 asks how you want to set it up. Later agents start the same way, from **N
 
 Nothing is saved until you choose **Create agent**. Its chat opens as soon as it is ready.
 
-The agent starts immediately. Its page has the pages you will use most: **Memory**, **Artifacts**, **Schedule**, **Skills**, **Functions** and **Dreams**, and a list of its conversations.
+The agent starts immediately. Its page has the pages you will use most: **Memory**, **Artifacts**, **Schedule**, **Skills**, **Functions** and **Learning**, and a list of its conversations.
 
 ## 3. Talk to it
 
@@ -44,7 +44,7 @@ Behind the scenes every agent has:
 - **Core**, its identity document, kept as a memory at `core/soul` and read on every turn.
 - **Memory**, a graph of markdown documents it reads and writes, which you can browse and edit. See [Memory](../configuration/memory.md).
 - **Skills** and **Functions**, reusable instructions and saved scripts. See [Skills](../configuration/skills.md) and [Custom Tools](../configuration/custom-tools.md).
-- **Dreams**, an optional scheduled reflection pass.
+- **Learning**, what it saved from each chat, and **dreams**, an optional nightly tidy-up of it.
 
 ## 5. Give it tools
 
@@ -75,7 +75,7 @@ Create more users and decide what they may do under **Settings → Users** and *
 
 ## Next steps
 
-- [Agents](../configuration/agents.md): every field, the dream cycle, checkpoints, tasks
+- [Agents](../configuration/agents.md): every field, learning and dreams, checkpoints, tasks
 - [Memory](../configuration/memory.md), [Skills](../configuration/skills.md), [Tools & Embedding](../configuration/tools-embedding.md)
 - [Color Themes](../configuration/themes.md) and the rest of **Settings**
 - [REST API](../api-integration/rest-api.md) to drive Vizier from your own code

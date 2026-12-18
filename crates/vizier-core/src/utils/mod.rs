@@ -99,7 +99,7 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
     let title = match &*name.clone() {
         "think" => "is thinking:".to_string(),
         "memory_read" => "memory:".to_string(),
-        "memory_write" => "memory:".to_string(),
+        "memory_write" | "memory_edit" => "memory:".to_string(),
         "memory_list" => "📚 Listing memories:".to_string(),
         "memory_detail" => "🔎 Memory detail:".to_string(),
         "memory_follow" => "🔗 Following links:".to_string(),
@@ -145,8 +145,7 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "stt_transcribe" => "🎤 Transcribing:".to_string(),
         "image_generate" => "🎨 Generating image:".to_string(),
         "read_image_file" => "🖼️ Reading image:".to_string(),
-        "write_dream_journal" => "💤 Writing dream journal:".to_string(),
-        "read_dream_journal" => "💤 Reading dream journal:".to_string(),
+        "read_learning_journal" => "💤 Reading learning journal:".to_string(),
         "schedule_one_time_task" => "⏰ Scheduling task:".to_string(),
         "schedule_cron_task" => "🔄 Setting up recurring task:".to_string(),
         "consult_agent" => "🤝 Consulting:".to_string(),
@@ -186,6 +185,7 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "shell_exec" => format!("```bash\n{}\n```", args["commands"].as_str().unwrap()),
         "memory_read" => format!("searching for '{}'", args["query"].as_str().unwrap()),
         "memory_write" => format!("writing '{}'", args["title"].as_str().unwrap()),
+        "memory_edit" => format!("editing '{}'", args["path"].as_str().unwrap_or("?")),
         "memory_list" => {
             let limit = args["limit"].as_u64().unwrap_or(50);
             let offset = args["offset"].as_u64().unwrap_or(0);
@@ -290,20 +290,10 @@ pub fn format_thinking(name: &String, args: &serde_json::Value) -> String {
         "read_image_file" => {
             format!("'{}'", args["filename"].as_str().unwrap_or("?"))
         }
-        "write_dream_journal" => {
-            format!("'{}'", args["stage"].as_str().unwrap_or("?"))
-        }
-        "read_dream_journal" => {
-            let parts = vec![
-                args["stage"].as_str().map(|s| format!("stage: {}", s)),
-                args["cycle_id"].as_str().map(|s| format!("cycle: {}", s)),
-                args["limit"].as_u64().map(|l| format!("limit: {}", l)),
-            ];
-            let filters: Vec<String> = parts.into_iter().flatten().collect();
-            if filters.is_empty() {
-                "recent entries".to_string()
-            } else {
-                filters.join(", ")
+        "read_learning_journal" => {
+            match args["unreviewed_only"].as_bool() {
+                Some(true) => "unreviewed entries".to_string(),
+                _ => "recent entries".to_string(),
             }
         }
         "schedule_one_time_task" | "schedule_cron_task" => {

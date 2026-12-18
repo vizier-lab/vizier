@@ -24,6 +24,9 @@ pub struct DreamJournalEntry {
     pub provider_used: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_used: Option<String>,
+    /// The dream stopped here: `content` says why.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub failed: bool,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -177,12 +180,17 @@ pub fn night_of(at: DateTime<Local>) -> NaiveDate {
     at.date_naive()
 }
 
-/// `running` while the cycle is the one in progress; `failed` when it has extraction work but
-/// never consolidated; otherwise `complete`.
-pub fn cycle_state(running: bool, has_extraction: bool, has_consolidation: bool) -> DreamCycleState {
+/// `running` while the cycle is the one in progress; `failed` when an entry says so, or when an
+/// older cycle extracted and never consolidated; otherwise `complete`.
+pub fn cycle_state(
+    running: bool,
+    failed: bool,
+    has_extraction: bool,
+    has_consolidation: bool,
+) -> DreamCycleState {
     if running {
         DreamCycleState::Running
-    } else if has_extraction && !has_consolidation {
+    } else if failed || (has_extraction && !has_consolidation) {
         DreamCycleState::Failed
     } else {
         DreamCycleState::Complete
@@ -340,10 +348,12 @@ mod tests {
 
     #[test]
     fn cycle_states() {
-        assert_eq!(cycle_state(true, true, false), DreamCycleState::Running);
-        assert_eq!(cycle_state(false, true, false), DreamCycleState::Failed);
-        assert_eq!(cycle_state(false, true, true), DreamCycleState::Complete);
-        assert_eq!(cycle_state(false, false, false), DreamCycleState::Complete);
+        assert_eq!(cycle_state(true, false, true, false), DreamCycleState::Running);
+        // An older cycle that never consolidated, and a newer one that stopped.
+        assert_eq!(cycle_state(false, false, true, false), DreamCycleState::Failed);
+        assert_eq!(cycle_state(false, true, false, false), DreamCycleState::Failed);
+        assert_eq!(cycle_state(false, false, true, true), DreamCycleState::Complete);
+        assert_eq!(cycle_state(false, false, false, false), DreamCycleState::Complete);
     }
 
     fn change(kind: ChangeKind, minute: u32) -> DreamChange {
@@ -418,6 +428,7 @@ pub struct DreamEntryStub {
     pub source_sessions: Vec<String>,
     pub provider: Option<String>,
     pub model: Option<String>,
+    pub failed: bool,
 }
 
 /// Every cycle seen in `stubs` and `revisions`, newest first, and how many dream revisions
@@ -503,6 +514,7 @@ pub fn assemble_cycles(
             DreamCycle {
                 state: cycle_state(
                     is_running,
+                    entries.iter().any(|e| e.failed),
                     entries.iter().any(|e| e.stage == DreamStage::Extraction),
                     entries.iter().any(|e| e.stage == DreamStage::Consolidation),
                 ),
@@ -536,6 +548,30 @@ mod assemble_tests {
         Local.with_ymd_and_hms(2026, 10, 20, h, m, 0).unwrap()
     }
 
+    #[test]
+    fn learning_reviews_sit_beside_cycles_from_before_the_upgrade() {
+        let stopped = DreamEntryStub {
+            failed: true,
+            ..stub("new", DreamStage::Review, at(3, 0))
+        };
+        let stubs = [
+            stub("old", DreamStage::Extraction, at(1, 0)),
+            stub("old", DreamStage::Consolidation, at(1, 10)),
+            stub("ok", DreamStage::Review, at(2, 0)),
+            stopped,
+        ];
+        let (cycles, _) = assemble_cycles(&stubs, &[], None);
+        let states: Vec<_> = cycles.iter().map(|c| (c.cycle_id.as_str(), c.state)).collect();
+        assert_eq!(
+            states,
+            [
+                ("new", DreamCycleState::Failed),
+                ("ok", DreamCycleState::Complete),
+                ("old", DreamCycleState::Complete),
+            ]
+        );
+    }
+
     fn stub(cycle: &str, stage: DreamStage, t: DateTime<Local>) -> DreamEntryStub {
         DreamEntryStub {
             cycle_id: cycle.into(),
@@ -544,6 +580,7 @@ mod assemble_tests {
             source_sessions: vec![format!("s-{cycle}")],
             provider: Some("anthropic".into()),
             model: Some("haiku".into()),
+            failed: false,
         }
     }
 

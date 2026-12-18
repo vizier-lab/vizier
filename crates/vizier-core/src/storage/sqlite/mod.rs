@@ -25,6 +25,7 @@ mod global_config;
 mod history;
 mod install_integration;
 mod integration;
+mod learning;
 mod media_catalogue;
 mod catalogue_source;
 mod memory;
@@ -475,6 +476,7 @@ impl SqlStorage {
         init_sensitive_ask_schema(conn)?;
         init_scratch_schema(conn)?;
         init_turn_schema(conn)?;
+        init_learning_schema(conn)?;
         init_secret_schema(conn)?;
         init_media_catalogue_schema(conn)?;
         init_catalogue_source_schema(conn)?;
@@ -1108,6 +1110,61 @@ pub fn init_catalogue_source_schema(conn: &Connection) -> Result<()> {
 }
 
 /// Accepted work that has not finished.
+/// What agents learn from their chats. Rows of `learning_progress` are written by the agent's
+/// owner only.
+pub fn init_learning_schema(conn: &Connection) -> Result<()> {
+    conn.execute_batch(
+        "
+        CREATE TABLE IF NOT EXISTS learning_progress (
+            agent_id      TEXT    NOT NULL,
+            channel       TEXT    NOT NULL,
+            topic         TEXT    NOT NULL DEFAULT '',
+            session       TEXT    NOT NULL,
+            reflected_seq INTEGER,
+            due_at        INTEGER,
+            running       INTEGER NOT NULL DEFAULT 0,
+            reflection_id TEXT,
+            attempts      INTEGER NOT NULL DEFAULT 0,
+            owner_node    TEXT,
+            owner_token   INTEGER,
+            PRIMARY KEY (agent_id, channel, topic)
+        );
+        CREATE INDEX IF NOT EXISTS idx_learning_progress_due
+            ON learning_progress (agent_id, due_at) WHERE due_at IS NOT NULL;
+
+        CREATE TABLE IF NOT EXISTS learning_entry (
+            id          TEXT    PRIMARY KEY,
+            agent_id    TEXT    NOT NULL,
+            session     TEXT    NOT NULL,
+            learned     TEXT    NOT NULL,
+            noticed     TEXT    NOT NULL,
+            created_at  INTEGER NOT NULL,
+            reviewed_by TEXT,
+            reviewed_at INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_learning_entry_agent
+            ON learning_entry (agent_id, created_at);
+        CREATE INDEX IF NOT EXISTS idx_learning_entry_unreviewed
+            ON learning_entry (agent_id, created_at) WHERE reviewed_by IS NULL;
+
+        CREATE TABLE IF NOT EXISTS learning_change (
+            reflection_id TEXT    NOT NULL,
+            agent_id      TEXT    NOT NULL,
+            kind          TEXT    NOT NULL,
+            action        TEXT    NOT NULL,
+            bundle        TEXT    NOT NULL DEFAULT '',
+            name          TEXT    NOT NULL,
+            seq           INTEGER NOT NULL DEFAULT 0,
+            at            INTEGER NOT NULL,
+            PRIMARY KEY (reflection_id, kind, bundle, name, seq, action)
+        );
+        CREATE INDEX IF NOT EXISTS idx_learning_change_version
+            ON learning_change (agent_id, kind, bundle, name, seq);
+        ",
+    )?;
+    Ok(())
+}
+
 pub fn init_turn_schema(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "

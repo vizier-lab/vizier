@@ -7,7 +7,7 @@ import { mayOfferAddon, maySelfManage } from './access'
  * Guided's fixed list of what an agent can do, in plain words. It does not grow with the addon
  * catalogue: anything past these is in Custom.
  */
-export const ABILITIES = ['web', 'docs', 'voice', 'draw', 'dream', 'self', 'agents', 'shell'] as const
+export const ABILITIES = ['web', 'docs', 'voice', 'draw', 'learn', 'dream', 'self', 'agents', 'shell'] as const
 export type Ability = (typeof ABILITIES)[number]
 
 export const ABILITY_LABEL: Record<Ability, string> = {
@@ -15,7 +15,8 @@ export const ABILITY_LABEL: Record<Ability, string> = {
     docs: 'Work with documents',
     voice: 'Listen and speak',
     draw: 'Draw pictures',
-    dream: 'Learn from the day’s conversations',
+    learn: 'Learn from each chat',
+    dream: 'Tidy its memory in dreams',
     self: 'Change its own connections',
     agents: 'Look after your other agents',
     shell: 'Run commands',
@@ -24,9 +25,13 @@ export const ABILITY_LABEL: Record<Ability, string> = {
 /** What is worth knowing once it is ticked. Metavizier's own warning is read from its kind. */
 export const ABILITY_NOTE: Partial<Record<Ability, string>> = {
     voice: 'Runs on this machine for free. Downloads about 800 MB once.',
-    dream: 'Every night at 03:00 it rereads what is new and keeps what matters in its memory. Vizier calls this dreaming. It uses tokens.',
+    learn: 'A few minutes after a chat goes quiet, it saves what it learned to its memory. It uses tokens.',
+    dream: 'Every night at 03:00 it reviews what it learned, merges what overlaps and corrects what is out of date. It uses tokens.',
     shell: 'It gets full access to the machine Vizier runs on.',
 }
+
+/** Said under dreams while there is nothing for them to review. */
+export const DREAM_WITHOUT_LEARNING = 'It has nothing new to review while it doesn’t learn from its chats.'
 
 /** The abilities that are an addon, by the addon's kind. */
 export const ABILITY_ADDON: Partial<Record<Ability, string>> = { web: 'http', docs: 'office', agents: 'metavizier', shell: 'shell' }
@@ -42,6 +47,8 @@ export function hasAbility(d: AgentDraft, a: Ability): boolean {
             return d.form.tts && d.form.stt
         case 'draw':
             return d.form.imageGen
+        case 'learn':
+            return d.form.reflectionEnabled
         case 'dream':
             return d.form.dreamEnabled
         case 'self':
@@ -66,6 +73,8 @@ export function setAbility(d: AgentDraft, a: Ability, on: boolean, kinds: Pick<K
             return { ...d, form: { ...form, tts: on, stt: on, ttsProvider: form.ttsProvider || 'kokoro', sttProvider: form.sttProvider || 'whisper' } }
         case 'draw':
             return { ...d, form: { ...form, imageGen: on } }
+        case 'learn':
+            return { ...d, form: { ...form, reflectionEnabled: on } }
         case 'dream':
             return { ...d, form: { ...form, dreamEnabled: on } }
         case 'self':

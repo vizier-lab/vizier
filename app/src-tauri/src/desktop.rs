@@ -149,7 +149,7 @@ pub mod parity {
         "/{agent}/triggers",
         "/{agent}/skills",
         "/{agent}/functions",
-        "/{agent}/dream",
+        "/{agent}/learning",
         "/{agent}/usage",
         "/{agent}/secrets",
         "/{agent}/config",

@@ -53,7 +53,7 @@ describe('Config as one page', () => {
 
     it('lists what belongs to the agent itself under What it can do', () => {
         const html = page()
-        for (const row of ['Listen and speak', 'Draw pictures', 'Learn from the day’s conversations', 'Change its own connections']) expect(html).toContain(row)
+        for (const row of ['Listen and speak', 'Draw pictures', 'Learn from each chat', 'Tidy its memory in dreams', 'Change its own connections']) expect(html).toContain(row)
         expect(html).toContain('Web, documents, commands and more are addons')
         // The old Models tab, with its one-choice indexer menu, is gone.
         expect(html).not.toContain('Indexer')

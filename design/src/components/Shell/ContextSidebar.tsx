@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { NavItem } from "../NavItem/NavItem";
 
 /** The agent's essentials (Artifacts shows only to people who may view them), always one click away; everything else lives in the agent card's menu. */
-export type EssentialPage = "memory" | "artifacts" | "tasks" | "triggers" | "skills" | "functions" | "dreams";
+export type EssentialPage = "memory" | "artifacts" | "tasks" | "triggers" | "skills" | "functions" | "learning";
 
 /** The pages behind the agent card, in the menu's groups. */
 export type MenuPage = "channels" | "addons" | "mcp" | "usage" | "secrets" | "config";
@@ -16,7 +16,7 @@ export const ESSENTIALS: { page: EssentialPage; label: string; icon: IconName }[
   { page: "triggers", label: "Triggers", icon: "zap" },
   { page: "skills", label: "Skills", icon: "skills" },
   { page: "functions", label: "Functions", icon: "functions" },
-  { page: "dreams", label: "Dreams", icon: "dreams" },
+  { page: "learning", label: "Learning", icon: "notebook-pen" },
 ];
 
 export const MENU_GROUPS: { label: string; pages: { page: MenuPage; label: string; icon: IconName }[] }[] = [

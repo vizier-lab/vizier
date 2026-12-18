@@ -11,6 +11,7 @@ use crate::dependencies::VizierDependencies;
 use crate::schema::AgentId;
 use crate::storage::client_call::ClientCallStorage;
 use crate::storage::fence::{Fence, is_ownership_lost};
+use crate::storage::learning::LearningStorage;
 use crate::storage::question::SensitiveAskStorage;
 use crate::storage::scratch::ScratchStorage;
 use crate::storage::session::SessionStorage;
@@ -66,6 +67,20 @@ pub async fn recover_agent(
             "abandoned {count} sensitive ask(s) left open by a previous owner"
         ),
         Err(e) => failed("sensitive asks", &scope, &e, &mut recovered),
+    }
+
+    // 2a. A reflection runs in its owner's process: its chat is due again.
+    if let Err(e) = storage
+        .learning_release_running(agent_id, crate::time::now())
+        .await
+    {
+        failed("reflections", &scope, &e, &mut recovered);
+    }
+
+    // An agent from before reflection gets its starting point. Never blocks the agent: a
+    // failure is tried again the next time it is taken.
+    if let Err(e) = crate::learning::run::begin(storage, agent_id).await {
+        tracing::warn!(scope, "could not record where reflection starts: {e}");
     }
 
     // 2b. A page check is awaited by the tool call that drew the version, so one still

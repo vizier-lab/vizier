@@ -38,6 +38,10 @@ pub struct AgentConfig {
     pub heartbeat_interval: DurationString,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core: Option<String>,
+    /// Whether it learns from each chat once the chat is quiet. `None` in a config saved before
+    /// there was such a setting; read it through [`Self::reflects`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reflection_enabled: Option<bool>,
     #[serde(default)]
     pub dream_enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,6 +72,13 @@ pub struct AgentConfig {
     /// How a failed completion call is retried, and how long one attempt may take (#41).
     #[serde(default)]
     pub completion_retry: CompletionRetryConfig,
+}
+
+impl AgentConfig {
+    /// Whether it learns from its chats. A config without the setting follows dreaming.
+    pub fn reflects(&self) -> bool {
+        self.reflection_enabled.unwrap_or(self.dream_enabled)
+    }
 }
 
 fn default_checkpoint_threshold() -> f64 {

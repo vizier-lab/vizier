@@ -111,6 +111,7 @@ export function hasAnswers(draft: AgentDraft, kinds: TurnedOff[] = []): boolean 
         f.tts !== blank.tts ||
         f.stt !== blank.stt ||
         f.imageGen !== blank.imageGen ||
+        f.reflectionEnabled !== blank.reflectionEnabled ||
         f.dreamEnabled !== blank.dreamEnabled ||
         !startingAddons(draft.addons, kinds) ||
         selfManageOn(draft.selfManage)

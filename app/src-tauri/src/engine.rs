@@ -1,5 +1,6 @@
 //! The embedded engine and the state machine around it (data-model.md, "Desktop app state").
 
+use std::num::NonZeroUsize;
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, Mutex as StdMutex},
@@ -10,7 +11,7 @@ use tokio::{sync::{Mutex, broadcast}, task::JoinHandle};
 use vizier_core::{
     storage::integration::IntegrationStorage,
     config::{
-        VizierConfig,
+        ReflectionConfig, VizierConfig,
         storage::{ObjectsConfig, StorageConfig},
     },
     runtime::{RuntimeEvent, RuntimeOptions, VizierRuntime},
@@ -199,11 +200,7 @@ impl Engine {
             self.set_state(DesktopState::Failed { error: format!("cannot create {}: {e}", workspace.display()) });
             return;
         }
-        let mut config = VizierConfig::with_workspace(workspace.to_path_buf());
-        // Desktop is an embedded host: server-only environment variables must never select a
-        // managed database or object store here.
-        config.storage = StorageConfig::Sqlite;
-        config.objects = ObjectsConfig::Local;
+        let mut config = desktop_config(workspace);
         // Checked when saved; a hand-edited desktop.json may still hold a bad one.
         if let Some(raw) = self.settings().base_url {
             match vizier_core::config::base_url::normalize(&raw) {
@@ -513,4 +510,31 @@ pub struct SettingsPatch {
     /// Empty or missing clears it.
     #[serde(default)]
     pub base_url: Option<String>,
+}
+
+/// The engine's config on this computer, before the person's own settings.
+fn desktop_config(workspace: &Path) -> VizierConfig {
+    let mut config = VizierConfig::with_workspace(workspace.to_path_buf());
+    // Desktop is an embedded host: server-only environment variables must never select a
+    // managed database or object store here.
+    config.storage = StorageConfig::Sqlite;
+    config.objects = ObjectsConfig::Local;
+    // One person uses it, so it learns from one chat at a time.
+    config.reflection = ReflectionConfig {
+        max_per_agent: NonZeroUsize::MIN,
+        max_per_node: NonZeroUsize::MIN,
+    };
+    config
+}
+
+#[cfg(test)]
+mod learning_tests {
+    use super::*;
+
+    #[test]
+    fn learning_runs_one_chat_at_a_time_on_this_computer() {
+        let dir = std::env::temp_dir().join("vizier-desktop-config");
+        let limits = desktop_config(&dir).reflection;
+        assert_eq!((limits.max_per_agent.get(), limits.max_per_node.get()), (1, 1));
+    }
 }

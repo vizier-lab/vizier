@@ -1,3 +1,5 @@
+use crate::storage::VizierStorage;
+use crate::schema::learning::{ChangeAction, ChangeKind};
 use std::sync::Arc;
 
 use anyhow::Result;
@@ -16,12 +18,14 @@ pub struct DeleteSkill {
     agent_id: AgentId,
     skills: Arc<dyn SkillSource>,
     indexer: Option<VizierIndexer>,
+    storage: Arc<VizierStorage>,
 }
 
 impl DeleteSkill {
     pub fn new(agent_id: AgentId, deps: VizierDependencies, indexer: Option<VizierIndexer>) -> Self {
         Self {
             skills: deps.skills.clone(),
+            storage: deps.storage.clone(),
             agent_id,
             indexer,
         }
@@ -51,7 +55,7 @@ impl VizierTool for DeleteSkill {
         "delete a skill and all its resources".into()
     }
 
-    async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         // The agent's own skill first, as `create_skill` writes there; then a global one.
         let scope = if self
             .skills
@@ -68,6 +72,15 @@ impl VizierTool for DeleteSkill {
         if let Some(indexer) = &self.indexer {
             let _ = deindex_skill(indexer, &scope, &args.slug).await;
         }
+        crate::learning::changes::record(
+            &self.storage,
+            ctx,
+            ChangeKind::Skill,
+            ChangeAction::Deleted,
+            &args.slug,
+        )
+        .await;
+
         Ok(format!("Skill '{}' deleted", args.slug))
     }
 }

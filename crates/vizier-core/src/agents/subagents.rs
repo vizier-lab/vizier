@@ -73,9 +73,9 @@ pub fn validate_text(what: &str, text: &str, max_bytes: usize) -> crate::Result<
 }
 
 /// Whether the main agent may manage workers from this context: below the configured
-/// depth, and not in the dream cycle.
+/// depth, and not in a dream or a reflection.
 pub fn may_hire(ctx: &ToolContext, max_depth: u8) -> bool {
-    ctx.subagent_depth < max_depth && !matches!(ctx.session.1, VizierChannelId::Dream(..))
+    ctx.subagent_depth < max_depth && !ctx.in_learning()
 }
 
 /// Whether this turn is a worker's own (it is offered `ask_main_agent`, FR-014).

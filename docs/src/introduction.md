@@ -20,7 +20,7 @@ Not sure which? See [Choose an Edition](./getting-started/editions.md).
 - **Any model.** Providers come from the models.dev catalogue (OpenAI, Anthropic, Google, OpenRouter, Ollama, Bedrock and many more), plus any OpenAI- or Anthropic-compatible endpoint. See [Providers](./configuration/providers.md).
 - **Where you already talk.** The WebUI, Discord and Telegram. Each agent has its own bot. See [Channels](./configuration/channels.md).
 - **Tools you choose.** Shell, HTTP, web search, Office files and any [MCP server](./configuration/mcp.md), added per agent. Reusable [skills](./configuration/skills.md) and saved [functions](./configuration/custom-tools.md).
-- **Initiative.** Scheduled tasks, background work, subagents, [consulting other agents](./configuration/consultations.md), and a nightly **dream cycle** that turns the day's conversations into durable memory.
+- **Initiative.** Scheduled tasks, background work, subagents, [consulting other agents](./configuration/consultations.md), and [learning from each chat](./configuration/agents.md#learning-from-chats), tidied up by a nightly **dream**.
 - **Long conversations.** Automatic checkpoints hand a conversation over to a fresh context before it overflows.
 - **Voice.** Speech in and out, and live voice calls. See [Live Voice](./configuration/live-voice.md).
 - **Control.** Users, roles and permissions, sharing, API keys, encryption of secrets at rest, and a usage page showing what each agent spends.

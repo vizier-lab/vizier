@@ -279,7 +279,8 @@ pub async fn activity(
                 // A trigger run is unattended work like a scheduled one.
                 Scheduled | Trigger => kinds.scheduled += n,
                 Dreams => kinds.dream_stages += n,
-                Background | Consultation => kinds.background += n,
+                // Learning from a chat is work beside it, not a turn of it.
+                Background | Consultation | Reflection => kinds.background += n,
                 Compaction | Vision | Other | Indexing | TriggerTriage => {}
             }
         }

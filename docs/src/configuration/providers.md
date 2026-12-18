@@ -1,6 +1,6 @@
 # Providers
 
-A provider is an LLM backend. Providers are shared across all agents; each agent picks one `provider` + `model` (and optionally a different `dream_provider`/`dream_model` for its dream cycle, and a vision model for read-image).
+A provider is an LLM backend. Providers are shared across all agents; each agent picks one `provider` + `model` (and optionally a different `dream_provider`/`dream_model` for its reflections and dreams, and a vision model for read-image).
 
 ![Settings → Providers](../images/providers.png)
 

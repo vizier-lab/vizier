@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>;
 /** What it can do, as Config shows it: summaries open the settings behind them. */
 export const Playground: Story = {
   render: function Render() {
-    const [on, setOn] = useState({ speech: true, draw: false, dream: true, self: false });
+    const [on, setOn] = useState({ speech: true, draw: false, reflect: true, dream: true, self: false });
     const [open, setOpen] = useState<string | null>(null);
     const [self, setSelf] = useState<Record<SelfManageFamily, boolean>>({ addon: false, channel: false, mcp: false });
     const tick = (k: keyof typeof on) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
@@ -37,8 +37,9 @@ export const Playground: Story = {
           <AbilityRow label="Draw pictures" checked={on.draw} onChange={tick("draw")} note="Uses tokens with the provider that draws." summary="OpenAI · dall-e-3" expanded={open === "draw"} onExpandedChange={(e) => setOpen(e ? "draw" : null)}>
             <p className="type-small text-muted">Who draws, and with which model.</p>
           </AbilityRow>
-          <AbilityRow label="Learn from the day’s conversations" checked={on.dream} onChange={tick("dream")} summary="Every night at 03:00" expanded={open === "dream"} onExpandedChange={(e) => setOpen(e ? "dream" : null)}>
-            <p className="type-small text-muted">When it looks back over the day, and with which model.</p>
+          <AbilityRow label="Learn from each chat" checked={on.reflect} onChange={tick("reflect")} note="A few minutes after a chat goes quiet, it saves what it learned to its memory. It uses tokens." />
+          <AbilityRow label="Tidy its memory in dreams" checked={on.dream} onChange={tick("dream")} summary="Every night at 03:00" expanded={open === "dream"} onExpandedChange={(e) => setOpen(e ? "dream" : null)}>
+            <p className="type-small text-muted">When it reviews what it learned, and with which model.</p>
           </AbilityRow>
           <AbilityRow
             label="Change its own connections"

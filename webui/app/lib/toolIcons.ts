@@ -64,7 +64,6 @@ const BUILTIN: Record<BuiltinCategory, Described> = {
     sessions: { label: 'Conversations', icon: 'activity', phrase: 'worked in a conversation' },
     triggers: { label: 'Triggers', icon: 'bell', phrase: 'worked with triggers' },
     lookup: { label: 'Tool lookup', icon: 'list-tree', phrase: 'looked up its tools' },
-    dreams: { label: 'Dream journal', icon: 'dreams', phrase: 'wrote in its journal' },
 }
 
 /** Discord and Telegram draw their own logos rather than the generic glyphs above. */

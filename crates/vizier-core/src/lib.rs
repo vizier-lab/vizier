@@ -105,6 +105,8 @@ pub mod custom_tools;
 pub mod dependencies;
 #[doc(hidden)]
 pub mod integrations;
+/// Learning from chats once they are quiet.
+pub mod learning;
 #[doc(hidden)]
 pub mod llm;
 /// Live voice: a spoken conversation with an agent. Always compiled; the

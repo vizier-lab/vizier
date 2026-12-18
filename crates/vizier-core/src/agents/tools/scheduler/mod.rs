@@ -1,3 +1,4 @@
+use crate::schema::learning::{ChangeAction, ChangeKind};
 use crate::time::Timestamp;
 use std::{str::FromStr, sync::Arc};
 
@@ -89,7 +90,7 @@ impl VizierTool for ScheduleOneTimeTask {
         "Schedule a new one-time task at a specific date and time, in the instance's local time. The result repeats the weekday, date, time and zone it scheduled, so check them against what the person asked for".into()
     }
 
-    async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         let utc_datetime = crate::time::parse_schedule(&args.schedule)
             .map_err(|e| VizierError(format!("Invalid datetime: {e}")))?;
 
@@ -104,9 +105,10 @@ impl VizierTool for ScheduleOneTimeTask {
             resolve_requester(&self.agent_id, args.on_own_initiative, args.requested_by)?;
 
         let title = args.title.clone();
+        let slug = args.slug.clone().unwrap_or_else(|| slugify!(&args.title.clone()));
         self.storage
             .save_task(Task {
-                slug: args.slug.clone().unwrap_or_else(|| slugify!(&args.title.clone())),
+                slug: slug.clone(),
                 requester,
                 agent_id: self.agent_id.clone(),
                 title: args.title,
@@ -118,6 +120,15 @@ impl VizierTool for ScheduleOneTimeTask {
             })
             .await
             .map_err(|err| VizierError(err.to_string()))?;
+
+        crate::learning::changes::record(
+            &self.storage,
+            ctx,
+            ChangeKind::Task,
+            ChangeAction::Created,
+            &slug,
+        )
+        .await;
 
         Ok(format!(
             "Task '{}' scheduled for {} {}",
@@ -179,7 +190,7 @@ impl VizierTool for ScheduleCronTask {
         "Schedule a new recurring task using a cron expression".into()
     }
 
-    async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         if args.cron.trim().is_empty() {
             return Err(VizierError("Cron expression cannot be empty".to_string()));
         }
@@ -195,10 +206,11 @@ impl VizierTool for ScheduleCronTask {
             resolve_requester(&self.agent_id, args.on_own_initiative, args.requested_by)?;
 
         let title = args.title.clone();
+        let slug = args.slug.clone().unwrap_or_else(|| slugify!(&args.title.clone()));
         let cron = args.cron.clone();
         self.db
             .save_task(Task {
-                slug: args.slug.clone().unwrap_or_else(|| slugify!(&args.title.clone())),
+                slug: slug.clone(),
                 requester,
                 agent_id: self.agent_id.clone(),
                 title: args.title,
@@ -210,6 +222,15 @@ impl VizierTool for ScheduleCronTask {
             })
             .await
             .map_err(|err| VizierError(err.to_string()))?;
+
+        crate::learning::changes::record(
+            &self.db,
+            ctx,
+            ChangeKind::Task,
+            ChangeAction::Created,
+            &slug,
+        )
+        .await;
 
         Ok(format!("Task '{}' scheduled with cron '{}'", title, cron))
     }
@@ -282,12 +303,21 @@ impl VizierTool for DeleteTask {
         "Delete a task by its slug".into()
     }
 
-    async fn call(&self, args: Self::Input, _ctx: &ToolContext) -> Result<Self::Output, VizierError> {
+    async fn call(&self, args: Self::Input, ctx: &ToolContext) -> Result<Self::Output, VizierError> {
         let slug = args.slug.clone();
         self.storage
             .delete_task(self.agent_id.clone(), args.slug)
             .await
             .map_err(|e| VizierError(e.to_string()))?;
+
+        crate::learning::changes::record(
+            &self.storage,
+            ctx,
+            ChangeKind::Task,
+            ChangeAction::Deleted,
+            &slug,
+        )
+        .await;
 
         Ok(format!("Task '{}' deleted", slug))
     }

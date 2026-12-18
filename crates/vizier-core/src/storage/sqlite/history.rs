@@ -688,41 +688,49 @@ impl HistoryStorage for SqlStorage {
         Ok(list)
     }
 
-    async fn list_user_sessions_in_window(
+    async fn list_session_history_for_learning(
         &self,
-        agent_id: &str,
-        start: Timestamp,
-        end: Timestamp,
-    ) -> Result<Vec<VizierSession>> {
+        session: &VizierSession,
+        after_seq: Option<i64>,
+        since: Option<Timestamp>,
+    ) -> Result<(i64, Vec<SessionHistory>)> {
         let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare(
-            "SELECT data, seq FROM session_history WHERE agent_id = ?1 AND timestamp >= ?2 AND timestamp <= ?3 ORDER BY timestamp DESC, seq DESC",
+        // A conversation without a topic is stored with a NULL one.
+        let of_session = "agent_id = ?1 AND channel = ?2 AND topic IS NOT DISTINCT FROM ?3";
+        let (agent_id, channel) = (session.0.clone(), session.1.to_slug());
+        // Reflection turned off and on again starts from when it was turned on.
+        let written_before: i64 = match since {
+            Some(since) => conn.query_row(
+                &format!(
+                    "SELECT COALESCE(MAX(seq), 0) FROM session_history \
+                     WHERE {of_session} AND timestamp <= ?4"
+                ),
+                params![agent_id, channel, session.2, since.timestamp_millis()],
+                |row| row.get(0),
+            )?,
+            None => 0,
+        };
+        let after = after_seq.unwrap_or(0).max(written_before);
+        let from: i64 = conn.query_row(
+            &format!(
+                "SELECT COALESCE(MAX(seq), 0) FROM session_history \
+                 WHERE {of_session} AND content_type = 'Checkpoint' AND seq <= ?4"
+            ),
+            params![agent_id, channel, session.2, after],
+            |row| row.get(0),
         )?;
-
-        let entries: Vec<SessionHistory> = stmt
-            .query_map(
-                params![agent_id, start.timestamp_millis(), end.timestamp_millis()],
-                history_row,
-            )?
+        // Entries older than `seq` itself have none; they sort first, as they were written first.
+        let mut stmt = conn.prepare(&format!(
+            "SELECT data, seq FROM session_history \
+             WHERE {of_session} AND COALESCE(seq, 0) >= ?4 \
+             ORDER BY COALESCE(seq, 0), timestamp"
+        ))?;
+        let rows = stmt
+            .query_map(params![agent_id, channel, session.2, from], history_row)?
             .filter_map(|r| r.ok())
             .filter_map(parse_history_row)
             .collect();
-
-        let mut seen = HashSet::new();
-        let mut sessions = vec![];
-
-        for history in entries {
-            let channel_slug = history.vizier_session.1.to_slug();
-            if is_non_user_channel(&channel_slug) {
-                continue;
-            }
-            let slug = history.vizier_session.to_slug();
-            if seen.insert(slug) {
-                sessions.push(history.vizier_session);
-            }
-        }
-
-        Ok(sessions)
+        Ok((after, rows))
     }
 
     async fn list_session_history_until_checkpoint(

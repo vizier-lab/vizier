@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { alternativesTitle, audioLength, dailyBars, formatUnits, isFree, mediaCallLine, partName, priceNote, rangeDates, shareOf, unpricedMedia, versusPrevious } from './usage'
+import { ACTIVITY_LABEL, alternativesTitle, audioLength, dailyBars, formatUnits, isFree, mediaCallLine, partName, priceNote, rangeDates, shareOf, unpricedMedia, versusPrevious } from './usage'
 
 it('says a media amount in its own unit', () => {
     expect(formatUnits({ images: 233 })).toBe('233 images')
@@ -77,4 +77,8 @@ it('shares and comparisons', () => {
     expect(versusPrevious(101, 100, '30')).toBe('About the same as the 30 days before.')
     expect(versusPrevious(310, 100, '30')).toBe('About 3 times the 30 days before.')
     expect(versusPrevious(5, 0, '30')).toBeUndefined()
+})
+
+it('names learning from chats apart from chats and dreams', () => {
+    expect([ACTIVITY_LABEL.reflection, ACTIVITY_LABEL.chat, ACTIVITY_LABEL.dreams]).toEqual(['Reflection', 'Chat', 'Dreams'])
 })

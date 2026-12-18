@@ -60,6 +60,10 @@ export interface MemoryRevisionSummary {
     created_at: string
     is_current: boolean
     size_bytes: number
+    /** The journal entry of the reflection that wrote it. */
+    learning_entry_id?: string
+    /** The dream cycle that wrote it. */
+    dream_cycle_id?: string
 }
 
 const base = (agentId: string) => `/agents/${agentId}/memory`

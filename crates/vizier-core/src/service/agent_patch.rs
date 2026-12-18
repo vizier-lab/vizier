@@ -73,7 +73,10 @@ pub struct AgentPatch {
     /// How likely it is to answer unasked in a group chat, 0 to 1.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub silent_read_initiative_chance: Option<f32>,
-    /// Whether it reflects on its conversations on a schedule. Needs `dream_schedule`.
+    /// Whether it learns from each chat once the chat is quiet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reflection_enabled: Option<bool>,
+    /// Whether it tidies its memory on a schedule. Needs `dream_schedule`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dream_enabled: Option<bool>,
     /// When it dreams, as a cron expression. `null` clears it.
@@ -185,6 +188,7 @@ impl AgentPatch {
             context_window: Some(config.context_window),
             prompt_timeout: Some(config.prompt_timeout.to_string()),
             silent_read_initiative_chance: Some(config.silent_read_initiative_chance),
+            reflection_enabled: Some(config.reflects()),
             dream_enabled: Some(config.dream_enabled),
             dream_schedule: Some(config.dream_schedule.clone()),
             dream_provider: Some(config.dream_provider.clone()),
@@ -247,6 +251,15 @@ impl AgentPatch {
         put(&mut config.max_tokens, self.max_tokens);
         put(&mut config.context_window, self.context_window);
         put(&mut config.silent_read_initiative_chance, self.silent_read_initiative_chance);
+        // Written only when it changes something, so an agent patched with what it already has
+        // stays as it was.
+        if let Some(on) = self.reflection_enabled.filter(|on| *on != config.reflects()) {
+            config.reflection_enabled = Some(on);
+        }
+        // Resolved before dreaming changes, which a config without the setting still follows.
+        if self.dream_enabled.is_some_and(|on| on != config.dream_enabled) {
+            config.reflection_enabled.get_or_insert(config.dream_enabled);
+        }
         put(&mut config.dream_enabled, self.dream_enabled);
         put(&mut config.dream_schedule, self.dream_schedule);
         put(&mut config.dream_provider, self.dream_provider);
@@ -355,6 +368,7 @@ mod tests {
     fn stored() -> AgentConfig {
         let mut config = crate::tests_support::agent_config("a");
         config.owner_id = Some("alice".into());
+        config.reflection_enabled = Some(false);
         config.shared_to = vec![crate::schema::Share::new("dave", crate::schema::Preset::Chat)];
         config.limits.content_cap = 12_345;
         config.completion_retry.max_attempts = 9;
@@ -375,6 +389,20 @@ mod tests {
     }
 
     #[test]
+    fn learning_stays_on_when_dreaming_is_patched_off() {
+        // Saved before there was such a setting: it follows dreaming.
+        let mut config = stored();
+        config.reflection_enabled = None;
+        config.dream_enabled = true;
+        config.dream_schedule = Some("0 3 * * *".into());
+        let patch: AgentPatch = serde_json::from_value(json!({ "dream_enabled": false })).unwrap();
+
+        patch.apply(&mut config).unwrap();
+
+        assert_eq!((config.dream_enabled, config.reflects()), (false, true));
+    }
+
+    #[test]
     fn a_field_changes_itself_and_nothing_else() {
         for (change, name) in [
             (json!({ "name": "New" }), "name"),
@@ -389,6 +417,7 @@ mod tests {
             (json!({ "context_window": 9000 }), "context_window"),
             (json!({ "prompt_timeout": "7m" }), "prompt_timeout"),
             (json!({ "silent_read_initiative_chance": 0.5 }), "silent_read_initiative_chance"),
+            (json!({ "reflection_enabled": true }), "reflection_enabled"),
             (json!({ "dream_enabled": true }), "dream_enabled"),
             (json!({ "dream_schedule": "0 3 * * *" }), "dream_schedule"),
             (json!({ "dream_provider": "openai" }), "dream_provider"),

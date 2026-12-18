@@ -351,7 +351,10 @@ pub struct CreateAgentArgs {
     /// How likely it is to answer unasked in a group chat, 0 to 1 (default 0).
     #[serde(default)]
     pub silent_read_initiative_chance: Option<f32>,
-    /// Whether it reflects on its conversations on a schedule. Needs `dream_schedule`.
+    /// Whether it learns from each chat once the chat is quiet (default true).
+    #[serde(default)]
+    pub reflection_enabled: Option<bool>,
+    /// Whether it tidies its memory on a schedule. Needs `dream_schedule`.
     #[serde(default)]
     pub dream_enabled: Option<bool>,
     /// When it dreams, as a cron expression.
@@ -443,6 +446,7 @@ impl CreateAgentArgs {
                 image_gen_settings: tools.image_gen_settings,
             }),
             prompt_timeout: self.prompt_timeout,
+            reflection_enabled: self.reflection_enabled,
             dream_enabled: self.dream_enabled,
             dream_schedule: self.dream_schedule,
             dream_provider: self.dream_provider,

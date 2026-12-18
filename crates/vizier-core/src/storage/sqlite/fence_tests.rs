@@ -139,7 +139,7 @@ async fn stale_turn_transition_refused() {
     n.assert_refused(&scope, n.a.start_turn(id).await);
     n.assert_refused(&scope, n.a.set_turn_request_uid(id, "uid").await);
     n.assert_refused(&scope, n.a.note_resume(id, 1).await);
-    n.assert_refused(&scope, n.a.finish_turn(id).await);
+    n.assert_refused(&scope, n.a.finish_turn(id, None).await);
     n.assert_refused(&scope, n.a.cancel_session_turns(&session("x")).await);
     n.assert_refused(&scope, n.a.release_turn_claim(id).await);
     let rows = n.b.pending_turns("x").await.unwrap();
@@ -156,7 +156,7 @@ async fn stale_turn_transition_refused() {
     assert!(n.b.claim_turn_on_receipt(id).await.unwrap(), "the handed-on turn is taken");
     n.b.set_turn_request_uid(id, "uid").await.unwrap();
     assert_eq!(n.b.note_resume(id, 1).await.unwrap(), 1);
-    n.b.finish_turn(id).await.unwrap();
+    n.b.finish_turn(id, None).await.unwrap();
     assert!(n.b.pending_turns("x").await.unwrap().is_empty());
 }
 
@@ -839,7 +839,58 @@ async fn stale_trigger_write_refused() {
     n.b.save_monitor_record("t", &MonitorRecord::default()).await.unwrap();
 }
 
+#[tokio::test]
+async fn stale_learning_write_refused() {
+    use crate::learning::Failure;
+    use crate::storage::learning::{Finished, LearningStorage};
+
+    let n = nodes();
+    let scope = Scope::Agent("x".into());
+    n.a_then_b(&scope).await;
+    let chat = session("x");
+    let now = crate::time::now();
+    n.a.learning_make_due(&chat, now).await.unwrap();
+    n.a.learning_claim(&chat, now).await.unwrap().unwrap();
+    n.b_takes_over(&scope).await;
+
+    let finished = Finished {
+        reflected_seq: 9,
+        entry: None,
+        more_left: false,
+    };
+    n.assert_refused(&scope, n.a.learning_make_due(&chat, now).await);
+    n.assert_refused(&scope, n.a.learning_claim(&chat, now).await);
+    n.assert_refused(&scope, n.a.learning_finish(&chat, finished.clone(), now).await);
+    n.assert_refused(&scope, n.a.learning_fail(&chat, Failure::Error, now).await);
+    n.assert_refused(&scope, n.a.learning_release(&chat, now).await);
+    n.assert_refused(&scope, n.a.learning_release_running("x", now).await);
+
+    let left = n.b.learning_progress(&chat).await.unwrap().unwrap();
+    assert!(left.running && left.reflected_seq.is_none(), "{left:?}");
+
+    assert_eq!(n.b.learning_release_running("x", now).await.unwrap(), 1);
+    n.b.learning_claim(&chat, now).await.unwrap().unwrap();
+    n.b.learning_finish(&chat, finished, now).await.unwrap();
+}
+
+#[tokio::test]
+async fn stale_learning_review_refused() {
+    use crate::storage::learning::LearningStorage;
+
+    let n = nodes();
+    let scope = Scope::Control;
+    n.a_then_b(&scope).await;
+    n.b_takes_over(&scope).await;
+    let ids = ["r1".to_string()];
+    let now = crate::time::now();
+
+    n.assert_refused(&scope, n.a.learning_mark_reviewed("x", &ids, "c", now).await);
+    n.b.learning_mark_reviewed("x", &ids, "c", now).await.unwrap();
+}
+
 crate::postgres_tests!(
+    stale_learning_write_refused,
+    stale_learning_review_refused,
     stale_trigger_write_refused,
     stale_history_save_refused,
     stale_turn_transition_refused,

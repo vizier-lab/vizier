@@ -1,5 +1,5 @@
 use crate::time::Timestamp;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{Mutex, RwLock};
@@ -23,6 +23,7 @@ use crate::{
     },
     dependencies::VizierDependencies,
     indexer::VizierIndexer,
+    learning::run::Reflections,
     schema::{
         AgentConfig, AgentId, DreamStage, ErrorKind, SessionHistoryContent, VizierChannelId,
         VizierRequest, VizierRequestContent, VizierResponse, VizierResponseContent, VizierSession,
@@ -33,6 +34,7 @@ use crate::{
         VizierStorage,
         dream_journal::DreamJournalStorage,
         history::{HistoryStorage, save_with_busy_retry},
+        learning::LearningStorage,
         memory::MemoryStorage,
         scratch::ScratchStorage,
         session::SessionStorage,
@@ -140,6 +142,8 @@ pub async fn agent_process(
     let mut thinking_handles = HashMap::<VizierSession, Arc<JoinHandle<()>>>::new();
     let mut detail_tasks = JoinSet::new();
     let mut side_chats = JoinSet::new();
+    let mut reflections = Reflections::new(agent.clone(), deps.clone());
+    let quiet_period = deps.learning.quiet_period;
 
     let mut session_queues = HashMap::<VizierSession, SessionQueue>::new();
     let titling = TitlingSessions::default();
@@ -155,7 +159,16 @@ pub async fn agent_process(
     loop {
         // What a drain waits on: it ends when this reaches zero.
         stop_mode.set_running(turns.len());
+        let wake = reflections.wake_at();
         tokio::select! {
+            // A draining agent starts nothing new; the next owner looks when it takes over.
+            _ = tokio::time::sleep_until(wake.unwrap_or_else(tokio::time::Instant::now)),
+                if wake.is_some() && !stop_mode.is_draining() =>
+            {
+                reflections.check(&busy_sessions(&turns, &session_queues)).await;
+            }
+            _ = agent.checkpointed.notified() => reflections.wake_in(Duration::ZERO),
+            _ = reflections.join_next(), if !reflections.is_empty() => {}
             changed = shutdown_rx.changed() => {
                 // A dropped sender means the supervisor is gone: stop as well, rather than
                 // spin on a `changed()` that now returns at once.
@@ -219,7 +232,7 @@ pub async fn agent_process(
                             .await;
                     }
                     if let Some(id) = turn.id
-                        && let Err(e) = deps.storage.finish_turn(id).await
+                        && let Err(e) = deps.storage.finish_turn(id, None).await
                     {
                         tracing::warn!(agent_id = %agent_id, "could not close a usage-only turn's row: {e}");
                     }
@@ -299,13 +312,19 @@ pub async fn agent_process(
                 // Handle dream command
                 if let VizierRequestContent::Command(ref cmd) = request.content
                     && cmd == "dream" {
-                        // Send "Dream cycle started" response
+                        let waiting = deps.storage.learning_unreviewed_count(&agent_id).await;
+                        // On a read error, try anyway: the cycle looks again.
+                        let nothing = matches!(waiting, Ok(0));
+                        let reply = match nothing {
+                            true => crate::service::dream::NOTHING_TO_REVIEW,
+                            false => "Dream cycle started.",
+                        };
                         if let Some(ref tx) = response_tx {
                             let _ = tx
                                 .send_async(VizierResponse {
                                     timestamp: crate::time::now(),
                                     content: VizierResponseContent::Message {
-                                        content: "Dream cycle started.".to_string(),
+                                        content: reply.to_string(),
                                         stats: None,
                                     },
                                     attachments: vec![],
@@ -313,14 +332,15 @@ pub async fn agent_process(
                                 })
                                 .await;
                         }
-                        // Trigger dream via transport channel
-                        let _ = deps
-                            .transport
-                            .send_dream_command(DreamCommand {
-                                agent_id: agent_id.clone(),
-                                cycle_id: None,
-                            })
-                            .await;
+                        if !nothing {
+                            let _ = deps
+                                .transport
+                                .send_dream_command(DreamCommand {
+                                    agent_id: agent_id.clone(),
+                                    cycle_id: None,
+                                })
+                                .await;
+                        }
                         continue;
                     }
 
@@ -356,13 +376,27 @@ pub async fn agent_process(
             // A turn ended — returned, panicked or was aborted. Learned from the task itself
             // ending, so a turn that never reaches its last line still releases its session.
             Some(finished) = turns.join_next(), if !turns.is_empty() => {
-                // Done or panicked, the turn is over and its row goes. An aborted one was
-                // cancelled by the `/abort` that stopped it.
-                if finished.outcome != TurnOutcome::Cancelled
-                    && let Some(id) = finished.turn.id
-                    && let Err(e) = deps.storage.finish_turn(id).await
-                {
-                    tracing::warn!(agent_id = %agent_id, "could not close a turn's row: {e}");
+                // Its chat is reflected on once it has stayed quiet.
+                let reflect_at = (finished.learns
+                    && agent_config.reflects()
+                    && finished.session.1.reflects())
+                .then(|| crate::time::now() + quiet_period);
+                if reflect_at.is_some() {
+                    reflections.wake_in(quiet_period);
+                }
+                // Done or panicked, the turn is over and its row goes, in one write with the
+                // due time. An aborted one was cancelled by the `/abort` that stopped it.
+                let closed = match finished.turn.id {
+                    Some(id) if finished.outcome != TurnOutcome::Cancelled => {
+                        deps.storage.finish_turn(id, reflect_at).await
+                    }
+                    _ => match reflect_at {
+                        Some(at) => deps.storage.learning_make_due(&finished.session, at).await,
+                        None => Ok(()),
+                    },
+                };
+                if let Err(e) = closed {
+                    tracing::warn!(agent_id = %agent_id, "could not close a turn: {e}");
                 }
                 // An aborted turn, or one a newer turn has replaced: `/abort` already reset
                 // the session, and the queue belongs to whatever runs there now.
@@ -431,6 +465,9 @@ pub async fn agent_process(
             Some(_) = side_chats.join_next(), if !side_chats.is_empty() => {}
         }
     }
+
+    // Nobody waits for a reflection: they stop at once, and their chats stay due.
+    reflections.stop().await;
 
     // This instance's turns stop with it, so none outlives an update or delete and carries
     // on with the old config, tools and MCP clients (#52).
@@ -843,6 +880,8 @@ struct FinishedTurn {
     session: VizierSession,
     response_tx: Option<crate::transport::ResponseSender>,
     turn: TurnRef,
+    /// Whether the agent took part, so the chat may hold something to learn.
+    learns: bool,
     outcome: TurnOutcome,
     /// Still the session's running turn when it ended. False when `/abort` stopped it, or
     /// a newer turn was started in its place: the session is no longer this turn's to hand on.
@@ -862,6 +901,7 @@ struct SessionTurns {
             VizierSession,
             Option<crate::transport::ResponseSender>,
             TurnRef,
+            bool,
         ),
     >,
 }
@@ -872,6 +912,7 @@ impl SessionTurns {
         session: VizierSession,
         response_tx: Option<crate::transport::ResponseSender>,
         turn_ref: TurnRef,
+        learns: bool,
         turn: F,
     ) where
         F: std::future::Future<Output = ()> + Send + 'static,
@@ -884,7 +925,7 @@ impl SessionTurns {
             .spawn(crate::agents::agent::model::usage::MEDIA_SCOPE.scope(scope, turn));
         let id = handle.id();
         self.spawned
-            .insert(id, (session.clone(), response_tx, turn_ref));
+            .insert(id, (session.clone(), response_tx, turn_ref, learns));
         self.running.insert(session, (id, handle));
     }
 
@@ -926,7 +967,7 @@ impl SessionTurns {
                 Err(err) if err.is_panic() => (err.id(), TurnOutcome::Panicked),
                 Err(err) => (err.id(), TurnOutcome::Cancelled),
             };
-            let Some((session, response_tx, turn)) = self.spawned.remove(&id) else {
+            let Some((session, response_tx, turn, learns)) = self.spawned.remove(&id) else {
                 continue;
             };
             let current = self
@@ -940,6 +981,7 @@ impl SessionTurns {
                 session,
                 response_tx,
                 turn,
+                learns,
                 outcome,
                 current,
             });
@@ -961,6 +1003,7 @@ impl SessionTurns {
             .running
             .drain()
             .filter_map(|(_, (id, _))| self.spawned.remove(&id))
+            .map(|(session, response_tx, turn, _)| (session, response_tx, turn))
             .collect();
         self.spawned.clear();
         self.tasks.abort_all();
@@ -1025,6 +1068,30 @@ fn is_handover_command(request: &VizierRequest) -> bool {
 /// kind is an on-the-record turn. One predicate, so both gates and the tests read one rule.
 fn records_session_activity(content: &VizierRequestContent) -> bool {
     !matches!(content, VizierRequestContent::Btw(_))
+}
+
+/// Whether the agent answers this, rather than only reading it or obeying a command.
+fn takes_part(content: &VizierRequestContent) -> bool {
+    !matches!(
+        content,
+        VizierRequestContent::SilentRead(_)
+            | VizierRequestContent::Command(_)
+            | VizierRequestContent::Btw(_)
+    )
+}
+
+/// The chats with a turn running or waiting.
+fn busy_sessions(
+    turns: &SessionTurns,
+    session_queues: &HashMap<VizierSession, SessionQueue>,
+) -> HashSet<VizierSession> {
+    turns
+        .running
+        .keys()
+        .chain(session_queues.keys())
+        .filter(|session| session_is_busy(turns, session_queues, session))
+        .cloned()
+        .collect()
 }
 
 /// A job is running, or one has finished and the queue it leaves behind has not been
@@ -1095,7 +1162,8 @@ fn start_session_job(
     let indexer = jobs.indexer.clone();
     let turn_session = session.clone();
     let turn_response_tx = response_tx.clone();
-    turns.spawn(turn_session, turn_response_tx, turn, async move {
+    let learns = takes_part(&request.content);
+    turns.spawn(turn_session, turn_response_tx, turn, learns, async move {
         if let Some(id) = turn.id
             && let Err(e) = storage.start_turn(id).await
         {
@@ -1122,6 +1190,7 @@ fn start_session_job(
             }
             VizierRequestContent::Command(cmd) if cmd == "lobotomy" => {
                 run_lobotomy(&storage, &deps.transport, &session, &response_tx).await;
+                agent.learn_from_checkpoint(&session).await;
                 Ok(())
             }
             // A side chat is answered by `run_btw`, which never saves anything: no history,
@@ -1304,6 +1373,7 @@ async fn run_checkpoint(
         return;
     }
 
+    agent.learn_from_checkpoint(session).await;
     send_checkpoint(response_tx, handover).await;
     tracing::info!("Manual checkpoint created for session {:?}", session);
 }
@@ -1845,121 +1915,30 @@ pub async fn handle_request(
         | VizierRequestContent::AudioPrompt(_, _)
         | VizierRequestContent::Unattended(_) => {
             let res = match &session.1 {
-                VizierChannelId::Dream(dream_session, stage) => {
+                VizierChannelId::Dream(..) => {
                     let dream_start = crate::time::now();
-                    match stage {
-                        DreamStage::Extraction => {
-                            let end = request.timestamp;
-                            // The scheduler always sends the window start; without one, read the
-                            // scheduler's first-cycle default.
-                            let since = request
-                                .metadata
-                                .get(crate::scheduler::DREAM_SINCE_KEY)
-                                .cloned()
-                                .and_then(|v| serde_json::from_value(v).ok())
-                                .unwrap_or(end - chrono::Duration::hours(24));
-                            let source = crate::scheduler::extraction_source(
-                                &storage,
-                                dream_session,
-                                since,
-                                end,
-                            )
-                            .await?;
+                    let text = |key: &str| request.metadata.get(key).cloned().unwrap_or_default();
+                    let cycle_id = text("dream_cycle_id");
+                    let cycle_id = cycle_id.as_str().unwrap_or("unknown").to_string();
+                    let source_sessions: Vec<String> =
+                        serde_json::from_value(text("source_sessions")).unwrap_or_default();
 
-                            // Nothing new in the window — send Abort
-                            let Some((session_history, handover)) = source else {
-                                if let Some(ref tx) = response_tx {
-                                    let _ = tx
-                                        .send_async(VizierResponse {
-                                            timestamp: end,
-                                            content: VizierResponseContent::Abort,
-                                            attachments: vec![],
-                                            ..Default::default()
-                                        })
-                                        .await;
-                                }
-                                return Ok(());
-                            };
+                    let response = agent
+                        .dream_chat(request, session.clone(), Some(hooks.clone()), deps)
+                        .await?;
 
-                            let cycle_id = request
-                                .metadata
-                                .get("dream_cycle_id")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("unknown")
-                                .to_string();
-                            let session_context = dream_session.to_slug();
+                    save_dream_entry(
+                        &deps.storage,
+                        &session.0,
+                        &cycle_id,
+                        source_sessions,
+                        &agent_config,
+                        dream_start,
+                        &response,
+                    )
+                    .await;
 
-                            let response = agent
-                                .dream_chat(
-                                    request,
-                                    session.clone(),
-                                    session_history,
-                                    handover,
-                                    Some(hooks.clone()),
-                                    deps,
-                                )
-                                .await?;
-
-                            // Save extraction as dream journal entry
-                            save_dream_entry(
-                                &deps.storage,
-                                &session.0,
-                                &cycle_id,
-                                vec![session_context.clone()],
-                                Some(session_context),
-                                &agent_config,
-                                dream_start,
-                                DreamStage::Extraction,
-                                &response,
-                            )
-                            .await;
-
-                            response
-                        }
-                        DreamStage::Consolidation => {
-                            let cycle_id = request
-                                .metadata
-                                .get("dream_cycle_id")
-                                .and_then(|v| v.as_str())
-                                .unwrap_or("unknown")
-                                .to_string();
-                            let source_sessions: Vec<String> = serde_json::from_value(
-                                request
-                                    .metadata
-                                    .get("source_sessions")
-                                    .cloned()
-                                    .unwrap_or(serde_json::json!([])),
-                            )
-                            .unwrap_or_default();
-
-                            let response = agent
-                                .dream_chat(
-                                    request,
-                                    session.clone(),
-                                    vec![],
-                                    None,
-                                    Some(hooks.clone()),
-                                    deps,
-                                )
-                                .await?;
-
-                            // Save consolidation as dream journal entry
-                            save_dream_entry(
-                                &deps.storage,
-                                &session.0,
-                                &cycle_id,
-                                source_sessions,
-                                None,
-                                &agent_config,
-                                dream_start,
-                                DreamStage::Consolidation,
-                                &response,
-                            )
-                            .await;
-
-                            response
-                        }
-                    }
+                    response
                 }
                 _ => {
                     agent
@@ -2107,36 +2086,40 @@ async fn save_dream_entry(
     agent_id: &str,
     cycle_id: &str,
     source_sessions: Vec<String>,
-    session_context: Option<String>,
     agent_config: &AgentConfig,
     start_time: Timestamp,
-    stage: DreamStage,
     response: &VizierResponse,
 ) {
     let content = match &response.content {
+        // Still written, so the cycle that reviewed the entries shows.
+        VizierResponseContent::Message { content, .. } if content.is_empty() => {
+            "The dream ended without a report.".to_string()
+        }
         VizierResponseContent::Message { content, .. } => content.clone(),
         _ => return,
     };
 
-    if content.is_empty() {
-        return;
-    }
-
     let now = crate::time::now();
     let duration_ms = (now - start_time).num_milliseconds().max(0) as u64;
+    // What `dream_chat` really ran on: the dream's own model only when both are set.
+    let (provider, model) = match (&agent_config.dream_provider, &agent_config.dream_model) {
+        (Some(provider), Some(model)) => (provider, model),
+        _ => (&agent_config.provider, &agent_config.model),
+    };
 
     let entry = DreamJournalEntry {
         id: uuid::Uuid::new_v4().to_string(),
         dream_cycle_id: cycle_id.to_string(),
         agent_id: agent_id.to_string(),
         timestamp: now,
-        stage,
+        stage: DreamStage::Review,
         source_sessions,
-        session_context,
+        session_context: None,
         content,
         duration_ms: Some(duration_ms),
-        provider_used: Some(format!("{:?}", agent_config.provider)),
-        model_used: Some(agent_config.model.clone()),
+        provider_used: Some(provider.to_string()),
+        model_used: Some(model.clone()),
+        failed: false,
     };
 
     if let Err(e) = storage.save_dream_entry(entry).await {
@@ -2386,7 +2369,7 @@ mod session_turns_tests {
     #[tokio::test]
     async fn a_turn_that_returns_frees_its_session() {
         let mut turns = SessionTurns::default();
-        turns.spawn(session("a"), None, TurnRef::default(), async {});
+        turns.spawn(session("a"), None, TurnRef::default(), true, async {});
         assert!(turns.is_running(&session("a")));
 
         let finished = next(&mut turns).await;
@@ -2402,7 +2385,7 @@ mod session_turns_tests {
     async fn a_panicking_turn_still_frees_its_session_and_returns_its_sender() {
         let mut turns = SessionTurns::default();
         let (tx, _rx) = crate::transport::standalone_reply_channel().await;
-        turns.spawn(session("a"), Some(tx), TurnRef::default(), async {
+        turns.spawn(session("a"), Some(tx), TurnRef::default(), true, async {
             panic!("turn blew up")
         });
 
@@ -2421,6 +2404,23 @@ mod session_turns_tests {
         );
     }
 
+    #[test]
+    fn learning_counts_only_what_the_agent_answered() {
+        for content in [
+            VizierRequestContent::Chat("hi".into()),
+            VizierRequestContent::Woken("go on".into()),
+            VizierRequestContent::DetachedDelivery("done".into()),
+        ] {
+            assert!(takes_part(&content), "{content:?}");
+        }
+        for content in [
+            VizierRequestContent::SilentRead("chatter".into()),
+            VizierRequestContent::Command("lobotomy".into()),
+        ] {
+            assert!(!takes_part(&content), "{content:?}");
+        }
+    }
+
     #[tokio::test]
     async fn an_aborted_turn_frees_its_session_at_once_and_ends_as_not_current() {
         let mut turns = SessionTurns::default();
@@ -2428,6 +2428,7 @@ mod session_turns_tests {
             session("a"),
             None,
             TurnRef::default(),
+            true,
             std::future::pending(),
         );
 
@@ -2449,7 +2450,7 @@ mod session_turns_tests {
     async fn a_stale_turn_ending_leaves_the_newer_turn_running() {
         let mut turns = SessionTurns::default();
         let (release_old, old_released) = oneshot::channel::<()>();
-        turns.spawn(session("a"), None, TurnRef::default(), async {
+        turns.spawn(session("a"), None, TurnRef::default(), true, async {
             let _ = old_released.await;
             panic!("old turn");
         });
@@ -2459,6 +2460,7 @@ mod session_turns_tests {
             session("a"),
             None,
             TurnRef::default(),
+            true,
             std::future::pending(),
         );
         drop(release_old);
@@ -2478,7 +2480,7 @@ mod session_turns_tests {
         let mut turns = SessionTurns::default();
         let (tx, _rx) = crate::transport::standalone_reply_channel().await;
         let (dropped_tx, dropped) = oneshot::channel::<()>();
-        turns.spawn(session("a"), Some(tx), TurnRef::default(), async move {
+        turns.spawn(session("a"), Some(tx), TurnRef::default(), true, async move {
             let _keep = dropped_tx;
             std::future::pending::<()>().await
         });
@@ -2486,6 +2488,7 @@ mod session_turns_tests {
             session("b"),
             None,
             TurnRef::default(),
+            true,
             std::future::pending(),
         );
         turns.abort(&session("b"));
@@ -2504,13 +2507,14 @@ mod session_turns_tests {
     #[tokio::test]
     async fn sessions_are_tracked_independently() {
         let mut turns = SessionTurns::default();
-        turns.spawn(session("a"), None, TurnRef::default(), async {
+        turns.spawn(session("a"), None, TurnRef::default(), true, async {
             panic!("a fails")
         });
         turns.spawn(
             session("b"),
             None,
             TurnRef::default(),
+            true,
             std::future::pending(),
         );
 

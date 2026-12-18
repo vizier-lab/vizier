@@ -5,7 +5,7 @@ import type { DiffLine } from '@vizier/design'
 export type RevisionActor = { type: 'agent' } | { type: 'user'; user_id: string; username: string } | { type: 'system' }
 
 export type RevisionTrigger =
-    | { type: 'conversation' | 'dream' | 'webui' | 'api' | 'import' | 'baseline' }
+    | { type: 'conversation' | 'dream' | 'reflection' | 'webui' | 'api' | 'import' | 'baseline' }
     | { type: 'rollback'; restored_from: number }
 
 export interface DiffHunk {
@@ -27,6 +27,7 @@ export interface RevisionDiff {
 const VIA: Record<string, string> = {
     conversation: 'in a conversation',
     dream: 'dream cycle',
+    reflection: 'after a chat',
     webui: 'WebUI',
     api: 'API',
     import: 'import',

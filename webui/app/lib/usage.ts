@@ -13,6 +13,7 @@ export const ACTIVITY_LABEL: Record<Activity, string> = {
     consultation: 'Consultations',
     indexing: 'Indexing',
     app: 'Apps',
+    reflection: 'Reflection',
 }
 
 export const KIND_LABEL: Record<UsageKind, string> = {

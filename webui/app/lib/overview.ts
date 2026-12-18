@@ -53,7 +53,7 @@ export function summaryLine(a: Activity): string | undefined {
     const row = a.rows[0]
     const kinds = a.today_by_kind
     if (a.agent_total !== 1 || !row || !kinds) return undefined
-    const parts = [plural(kinds.chat, 'chat turn'), plural(kinds.scheduled, 'scheduled task'), plural(kinds.dream_stages, 'dream stage')]
+    const parts = [plural(kinds.chat, 'chat turn'), plural(kinds.scheduled, 'scheduled task'), plural(kinds.dream_stages, 'dream')]
     if (kinds.background) parts.push(plural(kinds.background, 'background turn'))
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]
     return `${row.label} is ${row.live ? 'running now' : 'live'}. ${list} today.`

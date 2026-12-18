@@ -49,6 +49,26 @@ impl MemoryStorage for SqlStorage {
             .await
     }
 
+    #[allow(clippy::too_many_arguments)]
+    async fn edit_memory(
+        &self,
+        agent_id: String,
+        bundle: Option<String>,
+        path: String,
+        old_text: String,
+        new_text: String,
+        origin: &RevisionOrigin,
+        indexer: &VizierIndexer,
+        limits: &ChunkLimits,
+        policy: &WritePolicy,
+    ) -> Result<WrittenMemory> {
+        self.bundle_store()
+            .edit_memory(
+                agent_id, bundle, path, old_text, new_text, origin, indexer, limits, policy,
+            )
+            .await
+    }
+
     async fn seed_identity(
         &self,
         agent_id: &str,

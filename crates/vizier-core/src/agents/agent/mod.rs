@@ -73,6 +73,7 @@ use crate::{
 };
 
 pub mod model;
+mod reflect;
 pub mod side_chat;
 pub mod system_prompt;
 
@@ -96,6 +97,8 @@ pub struct VizierAgent {
     refresh_lock: Arc<Mutex<()>>,
     skills: VizierSkills,
     config: AgentConfig,
+    /// Wakes the agent's loop when a checkpoint made a chat due for a reflection mid-turn.
+    pub(crate) checkpointed: Arc<tokio::sync::Notify>,
     stt: Option<Arc<VizierStt>>,
     tts: Option<Arc<VizierTts>>,
     image_gen: Option<Arc<VizierImageGen>>,
@@ -209,6 +212,7 @@ impl VizierAgent {
             refresh_lock: Arc::new(Mutex::new(())),
             skills,
             config: agent_config.clone(),
+            checkpointed: Default::default(),
             stt,
             tts,
             image_gen,
@@ -253,7 +257,10 @@ impl VizierAgent {
         &self.deps
     }
 
-    #[cfg(feature = "subapp")]
+    pub(crate) fn config(&self) -> &AgentConfig {
+        &self.config
+    }
+
     pub(crate) fn agent_id(&self) -> &str {
         &self.agent_id
     }
@@ -730,6 +737,7 @@ impl VizierAgent {
             vizier.inter_agent.participants = tracing::field::Empty,
             vizier.dream.stage = tracing::field::Empty,
             vizier.dream.source = tracing::field::Empty,
+            vizier.reflection.source = tracing::field::Empty,
             vizier.request.kind = req.content.kind(),
             vizier.background_depth = req.background_depth,
             vizier.queue.wait_ms = req.trace.queue_wait_ms(),
@@ -2161,7 +2169,10 @@ impl VizierAgent {
         session: VizierSession,
         handover: Option<String>,
     ) -> Result<()> {
-        self.storage.save_checkpoint(session, handover).await?;
+        self.storage
+            .save_checkpoint(session.clone(), handover)
+            .await?;
+        self.learn_from_checkpoint(&session).await;
         Ok(())
     }
 
@@ -2189,13 +2200,11 @@ impl VizierAgent {
         &self,
         req: VizierRequest,
         session: VizierSession,
-        session_history: Vec<SessionHistory>,
-        handover: Option<String>,
         hooks: Option<Arc<VizierSessionHooks>>,
         deps: &VizierDependencies,
     ) -> Result<VizierResponse> {
         let span = self.invoke_agent_span(&req, &session, true);
-        self.dream_turn(req, session, session_history, handover, hooks, deps)
+        self.dream_turn(req, session, hooks, deps)
             .instrument(span)
             .await
     }
@@ -2204,8 +2213,6 @@ impl VizierAgent {
         &self,
         req: VizierRequest,
         session: VizierSession,
-        session_history: Vec<SessionHistory>,
-        handover: Option<String>,
         hooks: Option<Arc<VizierSessionHooks>>,
         deps: &VizierDependencies,
     ) -> Result<VizierResponse> {
@@ -2235,23 +2242,14 @@ impl VizierAgent {
             req = hooks.on_request(req).await?;
         }
 
-        // The only sessions this dream may read session files from or promote from:
-        // extraction's inner source, consolidation's list.
-        let dream_sources: Vec<VizierSession> = match &session.1 {
-            crate::schema::VizierChannelId::Dream(
-                source,
-                crate::schema::DreamStage::Extraction,
-            ) => {
-                vec![(**source).clone()]
-            }
-            crate::schema::VizierChannelId::Dream(..) => req
-                .metadata
-                .get("source_session_data")
-                .cloned()
-                .and_then(|value| serde_json::from_value::<Vec<VizierSession>>(value).ok())
-                .unwrap_or_default(),
-            _ => vec![],
-        };
+        // The chats whose entries this turn reviews: the only sessions it may read files from or
+        // promote from.
+        let dream_sources: Vec<VizierSession> = req
+            .metadata
+            .get("source_session_data")
+            .cloned()
+            .and_then(|value| serde_json::from_value(value).ok())
+            .unwrap_or_default();
 
         // The cycle a dream-made custom tool is authored by.
         let dream_cycle = Some(
@@ -2297,30 +2295,20 @@ impl VizierAgent {
             )
             .await;
 
-        // What came before the window, as chat replays it after a checkpoint, then the window.
-        if let Some(handover) = handover {
-            history.push(checkpoint_context(handover));
-        }
-        history.extend(history_entries_to_messages(&session_history));
-
         let (output, stats) = self
-            .dream_prompt(
+            .unattended_prompt(
                 &snapshot,
                 &dream_model,
                 with_context(
                     req.to_message(self.deps.artifacts.as_ref()).await?,
-                    context_md(
-                        &[],
-                        &[],
-                        None,
-                        reaction_digest(&session_history, 1).as_deref(),
-                    ),
+                    context_md(&[], &[], None, None),
                 ),
                 history,
                 tools,
                 hooks.clone(),
                 deps,
                 &ctx,
+                false,
             )
             .await?;
 
@@ -2341,8 +2329,10 @@ impl VizierAgent {
         Ok(response)
     }
 
+    /// The tool loop of a turn nobody is waiting on: a dream's, or a reflection's. `pruned`
+    /// prunes old tool outputs as the chat's turns do.
     #[allow(clippy::too_many_arguments)]
-    async fn dream_prompt(
+    async fn unattended_prompt(
         &self,
         snapshot: &VizierTools,
         model: &VizierModel,
@@ -2352,8 +2342,9 @@ impl VizierAgent {
         hooks: Option<Arc<VizierSessionHooks>>,
         deps: &VizierDependencies,
         ctx: &ToolContext,
+        pruned: bool,
     ) -> Result<(String, VizierResponseStats)> {
-        // As in `prompt_with`: a dream that errors or times out leaves its rounds failed.
+        // As in `prompt_with`: a pass that errors or times out leaves its rounds failed.
         let guard = model.guard();
         let turn = guard.turn().clone();
         let outcome = timeout(*self.config.prompt_timeout, async {
@@ -2380,7 +2371,7 @@ impl VizierAgent {
 
             loop {
                 turn_depth += 1;
-                // As in `prompt`: the dream answers with what it has rather than failing (#48).
+                // As in `prompt`: it answers with what it has rather than failing (#48).
                 let wrapping_up = max_turn_depth > 0 && turn_depth > max_turn_depth;
                 if wrapping_up {
                     message = with_wrap_up_note(message, max_turn_depth);
@@ -2388,7 +2379,11 @@ impl VizierAgent {
 
                 let response = model
                     .complete(
-                        completion_request(&history, &message, &tools, wrapping_up),
+                        if pruned {
+                            pruned_completion_request(&history, &message, &tools, wrapping_up).0
+                        } else {
+                            completion_request(&history, &message, &tools, wrapping_up)
+                        },
                         &UsageScope::turn(Some(ctx.session.clone()), &turn, turn_depth as u32),
                     )
                     .await?;
@@ -2458,7 +2453,7 @@ impl VizierAgent {
                         (function_name, args) = hooks.on_tool_call(function_name, args).await?;
                     }
 
-                    // The sandbox tools, as in chat; scripts reach the dream toolset only.
+                    // The sandbox tools, as in chat; scripts reach the pass's own toolset only.
                     let mut ctx_clone = ctx.clone();
                     ctx_clone.deadline =
                         Some(tokio::time::Instant::now() + *self.config.tools.timeout);
@@ -3038,12 +3033,17 @@ fn record_channel(span: &tracing::Span, channel: &crate::schema::VizierChannelId
         }
         VizierChannelId::System => "system",
         VizierChannelId::Subagent => "subagent",
+        VizierChannelId::Reflection(source) => {
+            span.record("vizier.reflection.source", source.to_slug());
+            "reflection"
+        }
         VizierChannelId::Dream(source, stage) => {
             span.record(
                 "vizier.dream.stage",
                 match stage {
                     DreamStage::Extraction => "extraction",
                     DreamStage::Consolidation => "consolidation",
+                    DreamStage::Review => "review",
                 },
             );
             span.record("vizier.dream.source", source.to_slug());
@@ -3276,6 +3276,64 @@ mod attachment_note_tests {
 
     /// The bug: the request is emptied of its attachments before the message is built, so the
     /// prompt's own `# Attached Files` block never reached the turn that received the file.
+    #[tokio::test]
+    async fn learning_a_checkpoint_saved_mid_turn_makes_its_chat_due_at_once() {
+        use crate::storage::learning::LearningStorage;
+
+        let (mut agent, storage, session, _dir) = setup(RecordingModel::new(vec![])).await;
+        agent.save_checkpoint(session.clone(), None).await.unwrap();
+        assert!(storage.learning_progress(&session).await.unwrap().is_none(), "reflection is off");
+
+        agent.config.reflection_enabled = Some(true);
+        agent.save_checkpoint(session.clone(), None).await.unwrap();
+        let progress = storage.learning_progress(&session).await.unwrap().unwrap();
+        assert!(progress.due_at.is_some_and(|at| at <= crate::time::now()));
+        // And its loop is told, rather than waiting for the turn to end.
+        let woken = tokio::time::timeout(std::time::Duration::from_secs(1), agent.checkpointed.notified());
+        woken.await.unwrap();
+    }
+
+    /// Up to its instruction a reflection sends what a side chat beside the same conversation
+    /// does, which is what the next turn sends, so the provider's cache is reused.
+    #[tokio::test]
+    async fn learning_reads_the_chat_with_the_prompt_a_side_chat_has() {
+        use crate::schema::{SessionHistoryContent, SideChat};
+
+        let model = RecordingModel::new(vec![
+            AssistantPart::Text("aside".into()),
+            AssistantPart::Text("Nothing to record.".into()),
+        ]);
+        let (agent, storage, session, _dir) = setup(model.clone()).await;
+        for text in ["we deploy on tuesdays", "noted"] {
+            storage
+                .save_session_history(session.clone(), SessionHistoryContent::AssistantMessage(text.into()))
+                .await
+                .unwrap();
+        }
+        let history = storage
+            .list_session_history(session.clone(), None, None, None)
+            .await
+            .unwrap();
+        let (_, stretch) = crate::learning::stretch::next_stretch(history.clone(), 0);
+
+        let aside = VizierRequest {
+            content: VizierRequestContent::Btw(SideChat {
+                question: "when?".into(),
+                turns: vec![],
+            }),
+            ..Default::default()
+        };
+        agent.side_chat(aside, session.clone(), history, None).await.unwrap();
+        agent
+            .reflect(&session, "r1", &stretch.unwrap(), "# Reflection".into())
+            .await
+            .unwrap();
+
+        let (aside, reflection) = (model.seen(0), model.seen(1));
+        let prefix = |messages: &[Message]| format!("{:?}", &messages[..messages.len() - 1]);
+        assert_eq!(prefix(&aside), prefix(&reflection));
+    }
+
     #[tokio::test]
     async fn the_turns_own_message_names_the_files_it_moved_into_the_session_files() {
         let model = RecordingModel::new(vec![AssistantPart::Text("done".into())]);

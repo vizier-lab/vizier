@@ -67,6 +67,7 @@ pub mod global_config;
 pub mod history;
 pub mod install_integration;
 pub mod integration;
+pub mod learning;
 pub mod media_catalogue;
 pub mod catalogue_source;
 pub mod memory;
@@ -171,6 +172,7 @@ where
         + RailStorage
         + AgentChangeStorage
         + InstallIntegrationStorage
+        + learning::LearningStorage
         + whatsapp::WhatsAppStorage
         + share::ShareStorage
         + app::AppStorage

@@ -445,6 +445,7 @@ mod tests {
             documents: vec![],
             heartbeat_interval: Default::default(),
             core: None,
+            reflection_enabled: None,
             dream_enabled: false,
             dream_schedule: None,
             dream_provider: None,

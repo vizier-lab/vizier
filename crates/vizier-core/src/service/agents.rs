@@ -64,6 +64,7 @@ pub struct AgentDetail {
     pub fetch: bool,
     pub http_client: bool,
     pub prompt_timeout: String,
+    pub reflection_enabled: bool,
     pub dream_enabled: bool,
     pub dream_schedule: Option<String>,
     pub dream_provider: Option<crate::config::provider::ProviderId>,
@@ -130,6 +131,10 @@ pub struct CreateAgentRequest {
     pub tools: Option<CreateAgentTools>,
     #[serde(default)]
     pub prompt_timeout: Option<String>,
+    /// Whether it learns from each chat once the chat is quiet. On for a new agent; a save that
+    /// leaves it out keeps what it was.
+    #[serde(default)]
+    pub reflection_enabled: Option<bool>,
     #[serde(default)]
     pub dream_enabled: Option<bool>,
     #[serde(default)]
@@ -290,6 +295,7 @@ impl CreateAgentRequest {
             documents: vec![],
             heartbeat_interval: duration_string::DurationString::from_string("30m".into()).unwrap(),
             core: None,
+            reflection_enabled: self.reflection_enabled,
             dream_enabled: self.dream_enabled.unwrap_or(false),
             dream_schedule: self.dream_schedule,
             dream_provider: self.dream_provider,
@@ -702,6 +708,7 @@ pub async fn detail(
     let missing = live_voice_missing(&config);
     let access = crate::access::access_of(crate::access::Caller::from(who), &config);
 
+    let reflection_enabled = config.reflects();
     Ok(AgentDetail {
         access,
         agent_id: agent_id.to_string(),
@@ -718,6 +725,7 @@ pub async fn detail(
         fetch: config.tools.fetch.enabled,
         http_client: config.tools.http_client.enabled,
         prompt_timeout: config.prompt_timeout.to_string(),
+        reflection_enabled,
         dream_enabled: config.dream_enabled,
         dream_schedule: config.dream_schedule,
         dream_provider: config.dream_provider,
@@ -865,6 +873,7 @@ pub async fn create(
     }
     check_capabilities(&config, None)?;
     config.owner_id = Some(who.user_id.clone());
+    config.reflection_enabled.get_or_insert(true);
     let saved = config.clone();
 
     let summary = s
@@ -927,8 +936,19 @@ pub(super) async fn save(
     check_capabilities(&config, Some(existing))?;
     config.owner_id = existing.owner_id.clone();
     config.shared_to = existing.shared_to.clone();
+    // Stored once resolved, so turning dreams off later leaves it as it is.
+    config.reflection_enabled.get_or_insert(existing.reflects());
     let saved = config.clone();
     let speech_changed = speech_of(existing) != speech_of(&saved);
+
+    // Turned on: what was said while it was off stays unread. Written before the agent
+    // restarts with the setting, and not worth failing the save.
+    if !existing.reflects()
+        && config.reflects()
+        && let Err(e) = crate::learning::run::start_from(&s.deps().storage, agent_id, crate::time::now()).await
+    {
+        tracing::warn!(agent_id = %agent_id, "could not record where reflection starts: {e}");
+    }
 
     let agent_id = agent_id.to_string();
     let summary = s
@@ -1712,5 +1732,110 @@ mod capability_tests {
         assert_eq!(refused_flag(check_capabilities(&config, None)), expected);
         config.tools.stt.settings.provider = SttProvider::Openai;
         assert_eq!(refused_flag(check_capabilities(&config, None)), None, "hosted speech needs no flag");
+    }
+}
+
+#[cfg(test)]
+mod reflection_setting_tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::agents_client::{FakeAgentsClient, FakeCall};
+
+    async fn setup() -> (Services, FakeAgentsClient, Principal, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let mut deps = crate::dependencies::VizierDependencies::new(crate::config::VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+        let fake = FakeAgentsClient::new();
+        deps.agents = Arc::new(fake.clone());
+        let role = crate::storage::user::Role {
+            role_id: "r".into(),
+            name: "r".into(),
+            permissions: vec![crate::access::perm::CREATE.into()],
+            is_system: false,
+            created_at: crate::time::now(),
+        };
+        let who = Principal {
+            user_id: "ana".into(),
+            username: "ana".into(),
+            permissions: role.permissions.clone(),
+            role,
+            method: crate::auth::AuthMethod::Jwt,
+        };
+        (Services::new(deps), fake, who, dir)
+    }
+
+    fn body(extra: serde_json::Value) -> CreateAgentRequest {
+        let mut body = serde_json::json!({
+            "agent_id": "helper", "name": "Helper", "provider": "dummyplug", "model": "dummyplug"
+        });
+        body.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        serde_json::from_value(body).unwrap()
+    }
+
+    /// What the agent host was last asked to store.
+    fn stored(fake: &FakeAgentsClient) -> Option<bool> {
+        match fake.last_call() {
+            Some(FakeCall::Create { config, .. } | FakeCall::Update { config, .. }) => {
+                config.reflection_enabled
+            }
+            other => panic!("nothing was saved: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn learning_turned_on_again_starts_from_then() {
+        use crate::storage::state::StateStorage;
+
+        let (s, _fake, who, _dir) = setup().await;
+        let storage = &s.deps().storage;
+        let since = || async {
+            let key = crate::learning::run::since_key("helper");
+            storage.get_state(key).await.unwrap()
+        };
+        let existing = body(serde_json::json!({ "reflection_enabled": false })).into_config();
+
+        save(&s, "helper", &existing, existing.clone()).await.unwrap();
+        assert!(since().await.is_none(), "still off");
+
+        let mut on = existing.clone();
+        on.reflection_enabled = Some(true);
+        save(&s, "helper", &existing, on).await.unwrap();
+        assert!(since().await.is_some());
+    }
+
+    #[tokio::test]
+    async fn learning_is_on_for_a_new_agent_unless_turned_off() {
+        let (s, fake, who, _dir) = setup().await;
+
+        create(&s, &who, body(serde_json::json!({}))).await.unwrap();
+        assert_eq!(stored(&fake), Some(true));
+
+        create(&s, &who, body(serde_json::json!({ "reflection_enabled": false })))
+            .await
+            .unwrap();
+        assert_eq!(stored(&fake), Some(false));
+    }
+
+    #[tokio::test]
+    async fn learning_stays_on_when_dreaming_is_turned_off_by_a_save() {
+        let (s, fake, who, _dir) = setup().await;
+        // Saved before there was such a setting: it follows dreaming.
+        let mut old = crate::tests_support::agent_config("helper");
+        old.owner_id = Some("ana".into());
+        old.dream_enabled = true;
+        old.dream_schedule = Some("0 3 * * *".into());
+        s.deps().storage.create_agent("helper", &old).await.unwrap();
+
+        update(&s, &who, "helper", body(serde_json::json!({ "dream_enabled": false })))
+            .await
+            .unwrap();
+        assert_eq!(stored(&fake), Some(true));
     }
 }

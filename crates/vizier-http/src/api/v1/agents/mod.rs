@@ -29,6 +29,7 @@ pub mod conversations;
 pub mod core;
 pub mod custom_tools;
 pub mod dream;
+pub mod learning;
 pub mod global_servers;
 pub mod integrations;
 pub mod link_targets;
@@ -46,6 +47,7 @@ use vizier_core::storage::session::SessionStorage;
 use channel::channel;
 use core::core;
 use dream::dream;
+use learning::learning;
 use detached::detached_scripts;
 use ui_pages::ui_page_routes;
 use subagents::subagent_routes;
@@ -134,6 +136,7 @@ pub fn agents() -> Router<HTTPState> {
         // Beside the nest, not inside it: a trigger may be named anything.
         .route("/{agent_id}/trigger-summary", axum::routing::get(triggers::summary))
         .nest("/{agent_id}/dream", dream())
+        .nest("/{agent_id}/learning", learning())
         .nest("/{agent_id}/integrations", integrations::integrations())
         .nest("/{agent_id}/global-servers", global_servers::global_servers())
         .nest("/{agent_id}/conversations", conversations::conversations())

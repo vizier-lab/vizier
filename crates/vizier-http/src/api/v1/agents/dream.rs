@@ -52,6 +52,7 @@ fn fail<T: serde::Serialize + Clone>(e: ServiceError) -> models::response::Respo
     ),
     responses(
         (status = 200, description = "Dream cycle started", body = APIResponse<String>),
+        (status = 400, description = "Dreaming is off, or there is nothing new to review", body = APIResponse<String>),
         (status = 403, description = "Access denied", body = APIResponse<String>),
         (status = 404, description = "Agent not found", body = APIResponse<String>)
     )

@@ -550,7 +550,7 @@ impl VizierTransport {
         if sent.is_err()
             && let (Some(journal), Some(id)) = (&self.journal, turn_id)
         {
-            let _ = journal.finish_turn(id).await;
+            let _ = journal.finish_turn(id, None).await;
         }
         sent
     }

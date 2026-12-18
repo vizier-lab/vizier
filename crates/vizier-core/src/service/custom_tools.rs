@@ -15,10 +15,11 @@ use crate::{
     access::{Caller, can_view_agent},
     auth::Principal,
     custom_tools::{Env, ToolNames, UpdateInput, naming, validate},
-    schema::AgentConfig,
+    schema::{AgentConfig, learning::ChangeKind},
     storage::{
         agent::AgentStorage,
         custom_tool::{CustomTool, CustomToolActor, CustomToolStorage},
+        learning::LearningStorage,
     },
 };
 
@@ -148,6 +149,7 @@ fn author(actor: &CustomToolActor) -> Value {
     match actor {
         CustomToolActor::Agent => json!({ "kind": "agent" }),
         CustomToolActor::Dream { cycle_id } => json!({ "kind": "dream", "dream_cycle_id": cycle_id }),
+        CustomToolActor::Reflection { .. } => json!({ "kind": "reflection" }),
         CustomToolActor::Person { name, .. } => json!({ "kind": "person", "name": name }),
     }
 }
@@ -301,6 +303,18 @@ pub async fn versions(
         .await
         .map_err(internal)?;
     let next = (versions.len() == limit).then(|| versions.last().map(|v| v.seq)).flatten();
+    // A function can be renamed, and reflections are recorded under the name of the time.
+    let mut learned = BTreeMap::new();
+    let names: HashSet<&str> = versions.iter().map(|v| v.definition.name.as_str()).collect();
+    for name in names {
+        let written = s
+            .deps()
+            .storage
+            .learning_versions(agent_id, ChangeKind::Function, "", name)
+            .await
+            .map_err(internal)?;
+        learned.extend(written.into_iter().map(|(seq, id)| ((name.to_string(), seq), id)));
+    }
     let rows: Vec<Value> = versions
         .iter()
         .map(|version| {
@@ -308,6 +322,9 @@ pub async fn versions(
             row["author"] = author(&version.actor);
             row["name"] = json!(version.definition.name);
             row["category"] = json!(version.definition.category);
+            if let Some(id) = learned.get(&(version.definition.name.clone(), version.seq)) {
+                row["learning_entry_id"] = json!(id);
+            }
             row
         })
         .collect();

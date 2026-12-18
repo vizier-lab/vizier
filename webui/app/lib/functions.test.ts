@@ -7,6 +7,7 @@ describe('functions', () => {
         expect(authorLabel({ kind: 'agent' }, 'Archivist')).toBe('Archivist')
         expect(authorLabel({ kind: 'dream', dream_cycle_id: 'c1' })).toBe('a dream')
         expect(authorLabel({ kind: 'person', name: 'alice' })).toBe('alice')
+        expect(authorLabel({ kind: 'reflection' }, 'Archivist')).toBe('Archivist, after a chat')
     })
 
     it('says in a few words why a function can’t be called', () => {

@@ -10,6 +10,22 @@ use crate::storage::{dream_journal::DreamJournalStorage, sqlite::SqlStorage};
 
 #[async_trait::async_trait]
 impl DreamJournalStorage for SqlStorage {
+    async fn list_dream_function_versions(
+        &self,
+        agent_id: AgentId,
+        cycle_id: &str,
+    ) -> Result<Vec<(String, i64)>> {
+        let rows = self.conn.lock()?.query_all(
+            "SELECT name, seq FROM custom_tool_version \
+             WHERE agent_id = ?1 AND actor_kind = 'dream' AND dream_cycle_id = ?2 \
+             ORDER BY created_at, seq",
+            params![agent_id, cycle_id],
+        )?;
+        rows.iter()
+            .map(|row| Ok((row.get(0)?, row.get(1)?)))
+            .collect()
+    }
+
     async fn save_dream_entry(&self, entry: DreamJournalEntry) -> Result<()> {
         let data = serde_json::to_string(&entry)?;
         let conn = self.conn.lock()?;
@@ -148,8 +164,13 @@ impl DreamJournalStorage for SqlStorage {
     ) -> Result<Vec<DreamEntryStub>> {
         let conn = self.conn.lock()?;
         let json = conn.dialect();
+        // `failed` is only stored when true. Read as text on both backends.
+        let failed = format!(
+            "CASE WHEN {} IS NULL THEN '' ELSE 'failed' END",
+            json.json_text("data", &["failed"])
+        );
         let mut stmt = conn.prepare(&format!(
-            "SELECT dream_cycle_id, stage, timestamp, {}, {}, {}
+            "SELECT dream_cycle_id, stage, timestamp, {}, {}, {}, {failed}
              FROM dream_journal
              WHERE agent_id = ?1 AND dream_cycle_id IS NOT NULL AND timestamp >= ?2
              ORDER BY timestamp ASC",
@@ -166,10 +187,11 @@ impl DreamJournalStorage for SqlStorage {
                     row.get::<_, Option<String>>(3)?,
                     row.get::<_, Option<String>>(4)?,
                     row.get::<_, Option<String>>(5)?,
+                    row.get::<_, String>(6)?,
                 ))
             })?
             .filter_map(|r| r.ok())
-            .filter_map(|(cycle_id, stage, ts, sources, provider, model)| {
+            .filter_map(|(cycle_id, stage, ts, sources, provider, model, failed)| {
                 Some(DreamEntryStub {
                     cycle_id,
                     stage: serde_json::from_value(serde_json::Value::String(stage)).ok()?,
@@ -179,6 +201,7 @@ impl DreamJournalStorage for SqlStorage {
                         .unwrap_or_default(),
                     provider,
                     model,
+                    failed: !failed.is_empty(),
                 })
             })
             .collect();

@@ -218,18 +218,23 @@ impl Notifications {
         &self,
         agent_id: &str,
         cycle_id: &str,
-        entries: u64,
+        reviewed: u64,
+        failed: bool,
         at: Timestamp,
     ) {
-        if entries == 0 {
+        if reviewed == 0 && !failed {
             return;
         }
+        let (tone, body) = match failed {
+            true => (NotificationTone::Failed, text::DREAM_FAILED.to_string()),
+            false => (NotificationTone::Default, text::dream(reviewed)),
+        };
         self.record(draft(
             format!("dream:{cycle_id}"),
             agent_id,
             NotificationCategory::DreamCycle,
-            NotificationTone::Default,
-            text::dream(entries),
+            tone,
+            body,
             text::dream_href(agent_id, cycle_id),
             at,
         ))
@@ -604,6 +609,7 @@ mod tests {
             documents: vec![],
             heartbeat_interval: Default::default(),
             core: None,
+            reflection_enabled: None,
             dream_enabled: false,
             dream_schedule: None,
             dream_provider: None,

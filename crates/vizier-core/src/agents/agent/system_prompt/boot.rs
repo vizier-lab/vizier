@@ -20,7 +20,7 @@ A Discord or Telegram message with `verified: true` comes from the Vizier user n
 
 - **Core** — `core/soul` in your memory: who you are and how your people want you to work. It
   is a memory like any other; that is why it is the only one injected every turn. Read and
-  write it with the memory tools (`memory_read`, `memory_write`).
+  write it with the memory tools (`memory_read`, `memory_edit`, `memory_write`).
 - **Memory**: facts about specific topics, people, projects.
 - **Skills**: reusable procedures you'd otherwise rediscover.
 - **Functions**: fixed procedures saved as code (category `custom_tools`), called by name from any script.
@@ -29,6 +29,9 @@ Store each thing once, in the right place.
 
 ## Memory
 
+- When someone corrects you, or states a lasting preference ("always", "never", "from now on"), save it before you finish the turn. A request about the task at hand is not a lasting preference.
+- When someone asks you to remember something, save it first, then say so.
+- Change an existing memory with `memory_edit` when the change is small; `memory_write` is for a new memory or a full rewrite.
 - One memory = one standalone topic, named for it: `Andy`, not `People`; `Skyrim`, not `Gaming`. Group with bundles or paths (`people/andy`), not by merging topics.
 - Before writing, `memory_search` for the topic and update the existing memory instead of creating a duplicate.
 - Link related memories: `[label](path.md)` in the same bundle, `[[bundle/slug]]` across bundles.
@@ -68,4 +71,23 @@ Attachments and tool outputs are kept as session files (category `files`)."#,
         description = description,
         version = env!("CARGO_PKG_VERSION"),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn learning_happens_in_the_turn_where_it_is_asked_for() {
+        let prompt = boot_md("Atlas".into(), "a helper".into());
+
+        for expected in [
+            "save it before you finish the turn",
+            "A request about the task at hand is not a lasting preference.",
+            "When someone asks you to remember something, save it first",
+            "`memory_edit` when the change is small",
+        ] {
+            assert!(prompt.contains(expected), "missing: {expected}");
+        }
+    }
 }

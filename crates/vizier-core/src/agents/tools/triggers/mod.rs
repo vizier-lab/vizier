@@ -108,6 +108,7 @@ fn may_manage_here(ctx: &ToolContext) -> bool {
         && !matches!(
             ctx.session.1,
             VizierChannelId::Dream(..)
+                | VizierChannelId::Reflection(_)
                 | VizierChannelId::Subagent
                 | VizierChannelId::Consultation(_)
                 | VizierChannelId::Workspace(_)
@@ -218,7 +219,7 @@ macro_rules! trigger_tool {
 
 /// The run readers are offered in dreams too; in a dream the agent reads its own.
 fn may_read_runs(ctx: &ToolContext) -> bool {
-    may_manage_here(ctx) || ctx.in_dream()
+    may_manage_here(ctx) || ctx.in_learning()
 }
 
 #[derive(Debug, Deserialize, Serialize, JsonSchema)]
@@ -455,7 +456,7 @@ trigger_tool!(ListTriggerRuns, "list_trigger_runs", ListRunsArgs,
     "List the recent runs of one of your triggers, newest first, with how each ended.", may_read_runs);
 impl ListTriggerRuns {
     async fn run(&self, args: ListRunsArgs, ctx: &ToolContext) -> Result<Value, Value> {
-        if !ctx.in_dream() {
+        if !ctx.in_learning() {
             authorise(&self.deps, ctx, false).await?;
         }
         let Ok(Some(trigger)) = self.deps.storage.get_trigger(&ctx.session.0, &args.slug).await else {
@@ -481,7 +482,7 @@ trigger_tool!(GetTriggerRunDetail, "get_trigger_run_detail", RunDetailArgs,
     "Read one run of your trigger: the events it handled, with their triage verdicts, and what it replied.", may_read_runs);
 impl GetTriggerRunDetail {
     async fn run(&self, args: RunDetailArgs, ctx: &ToolContext) -> Result<Value, Value> {
-        if !ctx.in_dream() {
+        if !ctx.in_learning() {
             authorise(&self.deps, ctx, false).await?;
         }
         let Ok(Some(trigger)) = self.deps.storage.get_trigger(&ctx.session.0, &args.slug).await else {

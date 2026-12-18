@@ -18,7 +18,7 @@ The pages in this section marked **Server edition** (Main Configuration, CLI, St
 | Providers and API keys | **Settings → Providers**, or the provider's environment variable. See [Providers](./providers.md) |
 | Users, roles, API keys *(server; web access in the app)* | **Settings → Users / Roles / API keys** |
 | Color theme | **Settings → Appearance**. See [Color Themes](./themes.md) |
-| Everything about an agent (model, prompt, sharing, dreams, voice, embedding) | The agent's **Config** page. See [Agents](./agents.md) and [Voice, Images & Embeddings](./tools-embedding.md) |
+| Everything about an agent (model, prompt, sharing, learning, dreams, voice, embedding) | The agent's **Config** page. See [Agents](./agents.md) and [Voice, Images & Embeddings](./tools-embedding.md) |
 | Shell, HTTP, Brave Search, Office | The agent's **Addons** (agent menu → Connections) page ([Agents](./agents.md#addons), [Storage & Shell](./storage-shell.md#shell)) |
 | MCP servers | **MCP** (agent menu → Connections). See [MCP Servers](./mcp.md) |
 | Discord and Telegram bots | **Channels** (agent menu → Connections). See [Channels](./channels.md) |

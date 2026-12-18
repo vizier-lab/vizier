@@ -13,7 +13,7 @@ use crate::{
     agents::mcp::McpServer,
     agents::tools::{
         detached::{CancelDetachedScript, GetDetachedScript, ListDetachedScripts},
-        dream_journal::ReadDreamJournal,
+        learning_journal::ReadLearningJournal,
         fetch::FetchWebpage,
         http_client::HttpClient,
         image_gen::ImageGenerate,
@@ -68,11 +68,11 @@ mod detached;
 pub mod brave_search;
 #[cfg(feature = "channel-discord")]
 pub mod discord;
-mod dream_journal;
 pub mod fetch;
 mod history;
 pub mod http_client;
 mod image_gen;
+mod learning_journal;
 #[cfg(feature = "addon-metavizier")]
 pub mod metavizier;
 #[cfg(feature = "addon-documents")]
@@ -299,6 +299,8 @@ const BACKGROUND_REPLACED: &str = "background_subagents was replaced: run execut
 const FAN_OUT_REPLACED: &str = "parallel_subagents was retired: call spawn_subagents(tasks=[...]), then wait_subagents(ids=[...], until='all') (category subagents). Workers can ask you questions; answer with reply_subagent.";
 
 pub const RETIRED_TOOL_NAMES: &[(&str, &str)] = &[
+    ("read_dream_journal", "use read_learning_journal"),
+    ("write_dream_journal", "journal entries are saved automatically"),
     ("paralel_subtasks", FAN_OUT_REPLACED),
     ("parallel_subagents", FAN_OUT_REPLACED),
     (
@@ -466,10 +468,19 @@ impl ToolContext {
         self.detached && self.session.is_trigger_run()
     }
 
-    /// Whether this is a dream cycle's turn: its scripts reach only
-    /// [`VizierTools::DREAM_TOOL_NAMES`] and the journal reader.
+    /// Whether this is a dream cycle's turn.
     pub fn in_dream(&self) -> bool {
         matches!(self.session.1, crate::schema::VizierChannelId::Dream(..))
+    }
+
+    /// Whether this is a turn where the agent learns, a dream or a reflection: nobody is there,
+    /// and its scripts reach only [`VizierTools::LEARNING_TOOL_NAMES`] and the journal reader.
+    pub fn in_learning(&self) -> bool {
+        matches!(
+            self.session.1,
+            crate::schema::VizierChannelId::Dream(..)
+                | crate::schema::VizierChannelId::Reflection(_)
+        )
     }
 }
 
@@ -933,7 +944,7 @@ pub trait VizierTool {
     fn name() -> String;
 
     /// The category a script lists this tool under; `None` only for the tools the model
-    /// calls directly and `write_dream_journal`, which no script can reach.
+    /// calls directly.
     fn category() -> Option<ToolCategory>;
 
     /// Whether a successful call is the turn's final answer, with no further model round.
@@ -1041,8 +1052,8 @@ pub async fn turn_catalogue(router: &ToolRouter, ctx: &ToolContext) -> Vec<Catal
     }
     // A dream's scripts reach its own toolset only: a guessed name (`delete_custom_tool`, a
     // custom tool, `set_secret`) is not in the catalogue, so it is never dispatched.
-    if ctx.in_dream() {
-        entries.retain(|entry| VizierTools::dream_may_call(&entry.name));
+    if ctx.in_learning() {
+        entries.retain(|entry| VizierTools::learning_may_call(&entry.name));
     }
     entries
 }
@@ -1072,7 +1083,7 @@ pub fn turn_categories(
         .native_tools()
         .chain(router.addon_tools().map(|(_, tool)| tool))
         .filter(|tool| tool.available(ctx))
-        .filter(|tool| !ctx.in_dream() || VizierTools::dream_may_call(&tool.tool_name()))
+        .filter(|tool| !ctx.in_learning() || VizierTools::learning_may_call(&tool.tool_name()))
         .filter_map(|tool| tool.category())
         .collect();
     let mut categories: Vec<CategorySummary> = base
@@ -1084,7 +1095,7 @@ pub fn turn_categories(
             {
                 Some(built_in) => offered.contains(built_in),
                 // A dream reaches no addon or MCP tool, so it lists none of their categories.
-                None => !ctx.in_dream(),
+                None => !ctx.in_learning(),
             }
         })
         .cloned()
@@ -1415,10 +1426,11 @@ impl VizierTools {
         tool_output_to_response(&output)
     }
 
-    const DREAM_TOOL_NAMES: &'static [&'static str] = &[
-        // Memory (8)
+    const LEARNING_TOOL_NAMES: &'static [&'static str] = &[
+        // Memory (9)
         "memory_read",
         "memory_write",
+        "memory_edit",
         "memory_list",
         "memory_search",
         "memory_follow",
@@ -1476,11 +1488,12 @@ impl VizierTools {
         "update_custom_tool_category",
     ];
 
-    /// Whether a dream's scripts may call `name`: its toolset plus the journal reader. Applied
+    /// Whether the scripts of a dream or a reflection may call `name`: the learning toolset plus
+    /// the journal reader. Applied
     /// to the script catalogue by [`turn_catalogue`] and to the category lines by
     /// [`turn_categories`]; a dream is offered the sandbox tools like any other turn.
-    pub fn dream_may_call(name: &str) -> bool {
-        name == "read_dream_journal" || Self::DREAM_TOOL_NAMES.contains(&name)
+    pub fn learning_may_call(name: &str) -> bool {
+        name == "read_learning_journal" || Self::LEARNING_TOOL_NAMES.contains(&name)
     }
 }
 
@@ -1545,7 +1558,7 @@ impl BaseTools {
                 storage: deps.storage.clone(),
             })
             // Offered in a dream's scripts only (`available`).
-            .tool(ReadDreamJournal {
+            .tool(ReadLearningJournal {
                 agent_id: agent_id.clone(),
                 storage: deps.storage.clone(),
             })
@@ -1750,6 +1763,7 @@ impl BaseTools {
             let (
                 search_memory,
                 write_memory,
+                edit_memory,
                 list_memory,
                 read_memory,
                 follow_memory,
@@ -1773,6 +1787,7 @@ impl BaseTools {
             default_toolset = default_toolset
                 .tool(search_memory)
                 .tool(write_memory)
+                .tool(edit_memory)
                 .tool(list_memory)
                 .tool(read_memory)
                 .tool(follow_memory)
@@ -1993,10 +2008,10 @@ mod tests {
             DeleteArtifact, ListArtifacts, LoadArtifactAsSessionFile, PromoteArtifact, UpdateArtifact,
         },
         brave_search::{BraveSearch, NewsOnlySearch, WebOnlySearch},
-        dream_journal::WriteDreamJournal,
+        
         vector_memory::{
-            MemoryDelete, MemoryDeleteBundle, MemoryFollow, MemoryGraphTool, MemoryList,
-            MemoryRead, MemorySearch, MemoryWrite,
+            MemoryDelete, MemoryDeleteBundle, MemoryEdit, MemoryFollow, MemoryGraphTool,
+            MemoryList, MemoryRead, MemorySearch, MemoryWrite,
         },
     };
 
@@ -2028,6 +2043,7 @@ mod tests {
             entry::<MemorySearch>(),
             entry::<MemoryRead>(),
             entry::<MemoryWrite>(),
+            entry::<MemoryEdit>(),
             entry::<MemoryList>(),
             entry::<MemoryFollow>(),
             entry::<MemoryGraphTool>(),
@@ -2199,8 +2215,7 @@ mod tests {
             entry::<ExecutePython>(),
             entry::<ListToolFunctions>(),
             entry::<DescribeToolFunction>(),
-            entry::<ReadDreamJournal>(),
-            entry::<WriteDreamJournal>(),
+            entry::<ReadLearningJournal>(),
         ]
     }
 
@@ -2212,12 +2227,13 @@ mod tests {
             ("memory_search", Memory),
             ("memory_read", Memory),
             ("memory_write", Memory),
+            ("memory_edit", Memory),
             ("memory_list", Memory),
             ("memory_follow", Memory),
             ("memory_graph", Memory),
             ("memory_delete", Memory),
             ("memory_delete_bundle", Memory),
-            ("read_dream_journal", Memory),
+            ("read_learning_journal", Memory),
             ("schedule_one_time_task", Scheduling),
             ("schedule_cron_task", Scheduling),
             ("list_task", Scheduling),
@@ -2438,7 +2454,6 @@ mod tests {
             "execute_python",
             "list_tool_functions",
             "describe_tool_function",
-            "write_dream_journal",
         ];
 
         let tools = every_tool();
@@ -2553,7 +2568,7 @@ mod tests {
             "cancel_detached_script",
         ] {
             assert!(
-                !VizierTools::DREAM_TOOL_NAMES.contains(&name),
+                !VizierTools::LEARNING_TOOL_NAMES.contains(&name),
                 "{name} is a dream tool"
             );
         }
@@ -2570,7 +2585,7 @@ mod tests {
             "connect_global_server",
         ] {
             assert!(
-                !VizierTools::DREAM_TOOL_NAMES.contains(&name),
+                !VizierTools::LEARNING_TOOL_NAMES.contains(&name),
                 "{name} is a dream tool"
             );
         }
@@ -2580,30 +2595,30 @@ mod tests {
     fn secrets_tools_never_reach_the_dream_cycle() {
         for name in [SetSecret::name(), GetSecret::name()] {
             assert!(
-                !VizierTools::DREAM_TOOL_NAMES.contains(&name.as_str()),
+                !VizierTools::LEARNING_TOOL_NAMES.contains(&name.as_str()),
                 "{name} is a dream tool"
             );
         }
         // Nor does the list grow a name the dream cycle would not find in the toolset.
-        assert!(!VizierTools::DREAM_TOOL_NAMES.contains(&"set_secret"));
-        assert!(!VizierTools::DREAM_TOOL_NAMES.contains(&"get_secret"));
+        assert!(!VizierTools::LEARNING_TOOL_NAMES.contains(&"set_secret"));
+        assert!(!VizierTools::LEARNING_TOOL_NAMES.contains(&"get_secret"));
     }
 
     /// A dream writes and tidies custom tools; it never deletes, switches off or calls one.
     #[test]
     fn custom_tool_authoring_reaches_the_dream_cycle_but_not_delete_toggle_or_calls() {
         for name in ["create_custom_tool", "update_custom_tool", "list_custom_tools", "update_custom_tool_category"] {
-            assert!(VizierTools::DREAM_TOOL_NAMES.contains(&name), "{name}");
+            assert!(VizierTools::LEARNING_TOOL_NAMES.contains(&name), "{name}");
         }
         for name in ["delete_custom_tool", "set_custom_tool_enabled"] {
-            assert!(!VizierTools::DREAM_TOOL_NAMES.contains(&name), "{name} is a dream tool");
+            assert!(!VizierTools::LEARNING_TOOL_NAMES.contains(&name), "{name} is a dream tool");
         }
         // A guessed name is refused at dispatch, not only left out of the offer.
         for name in ["delete_custom_tool", "set_custom_tool_enabled", "echo_sum", "set_secret"] {
-            assert!(!VizierTools::dream_may_call(name), "{name}");
+            assert!(!VizierTools::learning_may_call(name), "{name}");
         }
-        assert!(VizierTools::dream_may_call("create_custom_tool"));
-        assert!(VizierTools::dream_may_call("read_dream_journal"));
+        assert!(VizierTools::learning_may_call("create_custom_tool"));
+        assert!(VizierTools::learning_may_call("read_learning_journal"));
     }
 
     /// A new category is appended, never slotted in among the categories older prompts and
@@ -2710,7 +2725,7 @@ mod tests {
     fn scratchpad_tools_reach_the_dream_cycle() {
         for name in [WriteTmp::name(), AppendTmp::name(), ReadTmp::name()] {
             assert!(
-                VizierTools::DREAM_TOOL_NAMES.contains(&name.as_str()),
+                VizierTools::LEARNING_TOOL_NAMES.contains(&name.as_str()),
                 "{name} is not a dream tool"
             );
         }
@@ -2734,7 +2749,7 @@ mod tests {
     #[test]
     fn every_dream_tool_name_is_a_real_tool() {
         let names: Vec<String> = every_tool().into_iter().map(|(name, _)| name).collect();
-        for name in VizierTools::DREAM_TOOL_NAMES {
+        for name in VizierTools::LEARNING_TOOL_NAMES {
             assert!(names.iter().any(|n| n == name), "{name} is not a tool");
         }
     }
@@ -3001,6 +3016,19 @@ mod tests {
         assert!(dream.in_dream());
         assert_eq!(names(turn_catalogue(&router, &dream).await), ["current_time"]);
         assert_eq!(lines(&dream), ["time"]);
+
+        // A reflection's scripts reach the same list, and nothing beside it.
+        let reflection = ToolContext {
+            session: VizierSession(
+                "a".into(),
+                crate::schema::VizierChannelId::Reflection(Box::new(chat.session.clone())),
+                Some("r1".into()),
+            ),
+            ..ctx(None)
+        };
+        assert!(reflection.in_learning() && !reflection.in_dream());
+        assert_eq!(names(turn_catalogue(&router, &reflection).await), ["current_time"]);
+        assert_eq!(lines(&reflection), ["time"]);
     }
 
     /// A tool whose offer depends on the turn, for the test above.

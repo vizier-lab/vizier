@@ -18,15 +18,15 @@ use crate::storage::artifact::ArtifactStorage;
 use crate::storage::session_file::SessionFileStorage;
 
 /// Resolve the conversation a tool reads a session file from: the current one in an ordinary
-/// turn, or one of `ToolContext.dream_sources` in a dream.
+/// turn, or one of `ToolContext.dream_sources` in a dream or a reflection.
 pub fn resolve_source_session(
     ctx: &ToolContext,
     source_session: Option<&str>,
 ) -> Result<VizierSession, VizierError> {
-    if matches!(ctx.session.1, VizierChannelId::Dream(..)) {
+    if ctx.in_learning() {
         if ctx.dream_sources.is_empty() {
             return Err(VizierError(
-                "this dream cycle has no source conversations to read files from".into(),
+                "there is no source conversation to read files from".into(),
             ));
         }
         match source_session {
@@ -39,12 +39,12 @@ pub fn resolve_source_session(
                 .cloned()
                 .ok_or_else(|| {
                     VizierError(format!(
-                        "session '{slug}' is not one of this dream cycle's source conversations; it may only read its own sources"
+                        "session '{slug}' is not one of this turn's source conversations; it may only read its own sources"
                     ))
                 }),
             None if ctx.dream_sources.len() == 1 => Ok(ctx.dream_sources[0].clone()),
             None => Err(VizierError(
-                "this dream cycle has several source conversations; name one with source_session"
+                "there are several source conversations; name one with source_session"
                     .into(),
             )),
         }

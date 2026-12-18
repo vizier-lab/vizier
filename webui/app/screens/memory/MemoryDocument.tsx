@@ -17,6 +17,7 @@ import {
 } from '../../api/endpoints/memory'
 import { absoluteTime, relativeTime } from '../../lib/format'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
+import { journalLink } from '../../lib/learning'
 import { linkWikiLinks, relationLink } from '../../lib/memoryLinks'
 import { bundleHref, bundleMapHref, chatFrom, docFrom, docHref, mapFrom } from '../../lib/memoryTree'
 import { authorLabel, diffLines, type RevisionDiff } from '../../lib/revisions'
@@ -165,6 +166,8 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     const from = chat ?? mapFrom(agentId, bundle, params.get('from'))
     const back = { href: from ?? bundleHref(agentId, bundle), label: chat ? 'the conversation' : bundle }
     const at = history.find((r) => r.seq === shown)
+    const seesLearning = useAgentAllows(agentId, 'edit_config')
+    const why = seesLearning && at ? journalLink(agentId, { entry: at.learning_entry_id, cycle: at.dream_cycle_id }) : undefined
     const text = rev !== null ? (old?.seq === rev ? old.content : null) : (doc?.content ?? null)
 
     // Entity wiki links in the document: settled against the agent's index the
@@ -252,6 +255,11 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
                             { value: 'changes', label: 'Changes' },
                         ]}
                     />
+                    {why && (
+                        <Button variant="ghost" icon="notebook-pen" onClick={go(why.href).onSelect}>
+                            {why.label}
+                        </Button>
+                    )}
                     <Button variant="ghost" onClick={() => choose(null, 'text')}>
                         Close
                     </Button>
