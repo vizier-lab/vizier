@@ -1,6 +1,7 @@
 pub mod agent;
 pub mod agent_change;
 pub mod artifact;
+pub mod cleanup;
 mod commands;
 pub mod detached;
 pub mod dream_journal;
@@ -94,7 +95,7 @@ pub use secret::{AgentSecretEvent, SecretAction};
 pub use sso::{SsoSession, SsoSessionSecret, SsoSessionState};
 pub use session::{
     APP_CHANNEL_PREFIX, APP_ID_PREFIX, AgentId, DreamStage, DreamStatus, NEW_SESSION_TITLE,
-    TOPIC_ID_LEN, TopicId, VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
+    Retention, TOPIC_ID_LEN, TopicId, VizierChannelId, VizierSession, VizierSessionDetail, app_channel_app_id,
 };
 pub use session_file::SessionFileRecord;
 pub use storage::{

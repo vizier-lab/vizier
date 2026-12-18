@@ -298,6 +298,8 @@ pub enum MemoryOpReply {
 // --- dreams and the command socket -----------------------------------------------------------
 
 pub const KIND_DREAM_COMMAND: &str = "dream_command";
+pub const KIND_CLEANUP_COMMAND: &str = "cleanup_command";
+pub const KIND_CLEANUP_REPLY: &str = "cleanup_reply";
 pub const KIND_COMMAND_REQUEST: &str = "command_request";
 pub const KIND_COMMAND_RESPONSE: &str = "command_response";
 

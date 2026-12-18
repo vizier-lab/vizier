@@ -496,35 +496,15 @@ pub async fn delete(
         VizierChannelId::from_web(&who.username, channel_id),
         Some(topic_id.clone()),
     );
-    let files = &s.deps().session_files;
-    if files.has_active_turn(&session).await {
-        return Err(conflict(TURN_ACTIVE));
-    }
-    // Its detached scripts stop and go. A script another process runs stops at its
-    // next progress write, when it finds its row gone.
-    s.deps().detached.delete_session(&session).await;
-    // Its interactive pages go, with their HTML.
-    s.deps().ui_pages.delete_session(&session).await;
-    // Its workers stop and go, with their own conversations.
-    let workers = s.deps().subagents.delete_session(&session).await;
-    crate::agents::subagents::delete_worker_conversations(files, workers).await;
-    match files.delete_conversation(&session).await {
-        Ok(_) => {
-            // Its notifications went with it: this person's clients drop them.
-            s.deps().transport.publish_inbox_event(crate::transport::InboxEvent::Stale {
-                user: Some(who.user_id.clone()),
-                agent_id: None,
-            });
-            // Cascading revoke for any active shared chat links of this topic.
-            let now = crate::time::now().timestamp_millis();
-            let _ = s
-                .deps()
-                .storage
-                .revoke_shares_by_topic(agent_id, &topic_id, &who.user_id, now)
-                .await;
-
-            Ok("Topic deleted".into())
-        }
+    match crate::session_files::delete_conversation_fully(
+        s.deps(),
+        &session,
+        &who.user_id,
+        Some(who.user_id.clone()),
+    )
+    .await
+    {
+        Ok(_) => Ok("Topic deleted".into()),
         Err(ClearError::TurnActive) => Err(conflict(TURN_ACTIVE)),
         Err(ClearError::AgentNotFound) => Err(ServiceError::NotFound("Topic not found".into())),
         Err(ClearError::Storage(e)) => Err(ServiceError::Internal(e)),

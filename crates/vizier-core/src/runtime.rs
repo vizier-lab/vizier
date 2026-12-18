@@ -191,6 +191,9 @@ pub struct RuntimeOptions {
     /// A database already open, shared with other engines in this process. `None` opens the
     /// configured one.
     pub database: Option<crate::storage::sql::SqlStore>,
+    /// Where the cleanup periods come from. A server reads its config file; the desktop app
+    /// keeps them in the database and edits them from Settings.
+    pub cleanup_source: crate::cleanup::CleanupSource,
 }
 
 /// The node id of a node that is the whole deployment.
@@ -316,6 +319,7 @@ impl VizierRuntime {
             share_workspace,
             database,
             quiet_period,
+            cleanup_source,
         } = options;
         let node = node_id.unwrap_or_else(|| LOCAL_NODE.to_string());
         // Only a bus the host supplied can carry other nodes.
@@ -346,6 +350,7 @@ impl VizierRuntime {
         if let Some(quiet_period) = quiet_period {
             deps.learning.quiet_period = quiet_period;
         }
+        deps.cleanup_source = cleanup_source;
         // The apps service exists only when the host asked for it, and everything that offers an
         // app surface looks for it.
         #[cfg(feature = "subapp")]

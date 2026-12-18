@@ -5519,3 +5519,44 @@ async fn learning_is_tidied_up_by_one_dream() {
 
     runtime.shutdown().await.unwrap();
 }
+
+/// Cleanup deletes a conversation that has been quiet longer than its period, and nothing else:
+/// the recent one still answers, and with cleanup off nothing goes at all.
+#[tokio::test(flavor = "multi_thread")]
+async fn cleanup_deletes_only_the_quiet_conversation() {
+    use vizier_core::schema::cleanup::{CleanupSettings, CleanupTrigger};
+    let Some((_dummyplug, runtime, _dir)) = detached_harness().await else {
+        return;
+    };
+    let transport = runtime.transport();
+    let old = web_session("old");
+    let recent = web_session("recent");
+    assert!(!chat(transport, &old, "hello").await.is_empty());
+    assert!(!chat(transport, &recent, "hello").await.is_empty());
+    // The old chat went quiet forty days ago.
+    {
+        let at = chrono::Local::now().timestamp_millis() - 40 * 24 * 3600 * 1000;
+        let conn = runtime.deps().sql.lock().unwrap();
+        conn.execute(
+            "UPDATE session_history SET timestamp = ?1 WHERE topic = 'old'",
+            vizier_core::storage::sql::params![at],
+        )
+        .unwrap();
+    }
+
+    let off = vizier_core::cleanup::run(runtime.deps(), CleanupSettings::default(), CleanupTrigger::Cli, None).await;
+    assert_eq!(off.conversations_deleted, 0);
+    assert!(!history_of(&runtime, &old).await.is_empty());
+
+    let run = vizier_core::cleanup::run(
+        runtime.deps(),
+        CleanupSettings { conversations: Some(30), files: None },
+        CleanupTrigger::Cli,
+        None,
+    )
+    .await;
+    assert_eq!(run.conversations_deleted, 1, "{run:?}");
+    assert!(history_of(&runtime, &old).await.is_empty());
+    assert!(!history_of(&runtime, &recent).await.is_empty());
+    assert!(!chat(transport, &recent, "hello").await.is_empty());
+}

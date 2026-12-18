@@ -89,6 +89,18 @@ impl VizierSession {
     }
 }
 
+/// What cleanup does with an old conversation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Retention {
+    /// One bounded chat: deleted whole once its last message is older than the period.
+    Whole,
+    /// One conversation that never ends: messages older than the period are trimmed, and the
+    /// conversation stays.
+    Stream,
+    /// A subagent worker's: it goes with the conversation that hired it.
+    WithParent,
+}
+
 #[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub enum VizierChannelId {
@@ -154,6 +166,28 @@ impl VizierChannelId {
             | Self::Subagent
             | Self::Dream(..)
             | Self::Reflection(_) => false,
+        }
+    }
+
+    /// How cleanup treats this conversation once it is old. Exhaustive on purpose, so a new
+    /// channel has to be placed.
+    pub fn retention(&self) -> Retention {
+        match self {
+            Self::HTTP(..)
+            | Self::App(..)
+            | Self::Consultation(_)
+            | Self::Task(..)
+            | Self::Trigger(..)
+            | Self::Dream(..)
+            | Self::Reflection(_)
+            | Self::Project(..)
+            | Self::Workspace(_) => Retention::Whole,
+            Self::DiscordChanel(_)
+            | Self::TelegramChannel(_)
+            | Self::WhatsApp(_)
+            | Self::InterAgent(_)
+            | Self::System => Retention::Stream,
+            Self::Subagent => Retention::WithParent,
         }
     }
 
@@ -303,6 +337,17 @@ mod tests {
             VizierChannelId::Task(slug.to_string(), at(seconds)),
             None,
         )
+    }
+
+    #[test]
+    fn cleanup_deletes_chats_trims_streams_and_leaves_workers_to_their_parent() {
+        let web = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+        assert_eq!(web.retention(), Retention::Whole);
+        assert_eq!(task_session("tick", 1).1.retention(), Retention::Whole);
+        assert_eq!(VizierChannelId::TelegramChannel(7).retention(), Retention::Stream);
+        assert_eq!(VizierChannelId::DiscordChanel(7).retention(), Retention::Stream);
+        assert_eq!(VizierChannelId::InterAgent(vec!["a".into(), "b".into()]).retention(), Retention::Stream);
+        assert_eq!(VizierChannelId::Subagent.retention(), Retention::WithParent);
     }
 
     /// **The highest-leverage line in the feature.** The slug used to render

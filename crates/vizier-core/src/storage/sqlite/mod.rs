@@ -15,6 +15,7 @@ mod detached_script;
 mod ui_page;
 mod subagent;
 mod catalogue;
+pub(crate) mod cleanup;
 mod client_call;
 pub(crate) mod core_revision;
 mod dream_journal;

@@ -228,6 +228,8 @@ impl Engine {
             apps: true,
             // The browser is this app's, so only here is it listed as an addon.
             addons: vec![Arc::new(WebBrowserKind)],
+            // Cleanup is set from Settings here, not from a config file.
+            cleanup_source: vizier_core::cleanup::CleanupSource::Stored,
             ..Default::default()
         })
         .await

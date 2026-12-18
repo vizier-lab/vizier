@@ -748,6 +748,30 @@ impl VizierTransport {
         Ok(())
     }
 
+    /// Ask the node running the scheduler for a cleanup run and wait for its result. Only the
+    /// node holding the control gate answers; a standby ignores the request.
+    pub async fn send_cleanup_command(
+        &self,
+        cmd: crate::schema::cleanup::CleanupCommand,
+    ) -> std::result::Result<crate::schema::cleanup::CleanupReply, CleanupCommandError> {
+        let envelope = Envelope::json(wire::KIND_CLEANUP_COMMAND, &cmd)
+            .map_err(|e| CleanupCommandError::Failed(e.to_string()))?;
+        match self.ask(&Subject::cleanup_cmd(), envelope, CLEANUP_COMMAND_TIMEOUT).await {
+            Ok(reply) => reply.decode().map_err(|e| CleanupCommandError::Failed(e.to_string())),
+            Err(vizier_schema::BusError::NoResponders | vizier_schema::BusError::Timeout) => {
+                Err(CleanupCommandError::NoScheduler)
+            }
+            Err(e) => Err(CleanupCommandError::Failed(e.to_string())),
+        }
+    }
+
+    #[doc(hidden)]
+    /// Start taking cleanup requests off the bus; the subscription exists when this returns.
+    pub async fn serve_cleanup_commands(&self) -> Result<CleanupCommands> {
+        let sub = self.bus.messaging.subscribe(SubjectPattern::from(&Subject::cleanup_cmd())).await?;
+        Ok(CleanupCommands { sub, messaging: self.bus.messaging.clone() })
+    }
+
     #[doc(hidden)]
     /// Start taking dream commands off the bus; the subscription exists when this returns.
     pub async fn serve_dream_commands(&self) -> Result<DreamCommands> {
@@ -1128,6 +1152,59 @@ impl DreamCommands {
             match envelope.decode::<DreamCommand>() {
                 Ok(cmd) => return Some(cmd),
                 Err(e) => tracing::warn!("dropping an undecodable dream command: {e}"),
+            }
+        }
+    }
+}
+
+/// A run stops at its five-minute budget; this leaves room for the reply to come back.
+const CLEANUP_COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(6 * 60);
+
+/// Why a cleanup request got no result.
+#[derive(Debug)]
+pub enum CleanupCommandError {
+    /// No node runs the scheduler, or it didn't answer in time.
+    NoScheduler,
+    Failed(String),
+}
+
+/// Cleanup requests taken off the bus, each with what is needed to answer it.
+pub struct CleanupCommands {
+    sub: vizier_schema::Subscription,
+    messaging: Arc<dyn vizier_schema::Messaging>,
+}
+
+/// One cleanup request; answer it with [`CleanupRequest::answer`].
+pub struct CleanupRequest {
+    pub command: crate::schema::cleanup::CleanupCommand,
+    envelope: Envelope,
+    messaging: Arc<dyn vizier_schema::Messaging>,
+}
+
+impl CleanupRequest {
+    pub async fn answer(self, reply: &crate::schema::cleanup::CleanupReply) {
+        let response = match Envelope::json(wire::KIND_CLEANUP_REPLY, reply) {
+            Ok(response) => response,
+            Err(e) => {
+                tracing::warn!("could not encode a cleanup reply: {e}");
+                return;
+            }
+        };
+        if let Err(e) = vizier_schema::reply(self.messaging.as_ref(), &self.envelope, response).await {
+            tracing::warn!("could not answer a cleanup request: {e}");
+        }
+    }
+}
+
+impl CleanupCommands {
+    pub async fn recv(&mut self) -> Option<CleanupRequest> {
+        loop {
+            let (_, envelope) = self.sub.recv().await?;
+            match envelope.decode::<crate::schema::cleanup::CleanupCommand>() {
+                Ok(command) => {
+                    return Some(CleanupRequest { command, envelope, messaging: self.messaging.clone() });
+                }
+                Err(e) => tracing::warn!("dropping an undecodable cleanup request: {e}"),
             }
         }
     }

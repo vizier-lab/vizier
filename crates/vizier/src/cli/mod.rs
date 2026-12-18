@@ -12,6 +12,7 @@ mod roles;
 mod run;
 mod server;
 mod shutdown;
+mod cleanup;
 mod skill;
 mod storage;
 pub mod telemetry_init;
@@ -30,6 +31,8 @@ enum Commands {
     Run(run::RunArgs),
     /// Stops vizier agents, servers and channels
     Shutdown(shutdown::ShutdownArgs),
+    /// Delete old conversations and files now, with the periods in the config file
+    Cleanup(cleanup::CleanupArgs),
     /// Onboard new user, and generate configurations
     Onboard(onboard::OnboardArgs),
     /// Manage skills (install, list, uninstall, update)
@@ -49,6 +52,7 @@ pub fn start() -> Result<()> {
         Commands::Onboard(args) => onboard::onboard(args.clone())?,
         Commands::Run(args) => run::run(args.clone())?,
         Commands::Shutdown(args) => shutdown::shutdown(args.clone())?,
+        Commands::Cleanup(args) => cleanup::cleanup(args.clone())?,
         Commands::Skill(args) => skill::skill(args.clone())?,
         Commands::Agent(args) => agent::agent(args.clone())?,
         Commands::Storage(args) => storage::storage(args.clone())?,

@@ -7,6 +7,8 @@ use crate::config::shell::ShellConfig;
 #[serde(tag = "type", content = "data")]
 pub enum GlobalConfigValue {
     Shell(ShellConfig),
+    /// The cleanup periods, where the host keeps them in the database (the desktop app).
+    Cleanup(crate::schema::cleanup::CleanupSettings),
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

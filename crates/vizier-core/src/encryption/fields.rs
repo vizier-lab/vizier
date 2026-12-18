@@ -404,7 +404,10 @@ pub fn protect_global_config(
 ) -> Result<(GlobalConfigEntry, bool)> {
     let mut out = entry.clone();
     let record = entry.key.as_str();
-    let GlobalConfigValue::Shell(shell) = &mut out.value;
+    // Only the shell's environment holds secrets.
+    let GlobalConfigValue::Shell(shell) = &mut out.value else {
+        return Ok((out, false));
+    };
     let changed = protect_shell_env(
         cipher,
         "global_config",
@@ -422,7 +425,9 @@ pub fn decrypt_global_config(
 ) -> Result<GlobalConfigEntry> {
     let mut out = entry.clone();
     let record = entry.key.as_str();
-    let GlobalConfigValue::Shell(shell) = &mut out.value;
+    let GlobalConfigValue::Shell(shell) = &mut out.value else {
+        return Ok(out);
+    };
     decrypt_shell_env(cipher, "global_config", record, "value.data.env.", shell)?;
     Ok(out)
 }

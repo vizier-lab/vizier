@@ -181,6 +181,9 @@ pub struct VizierConfig {
     /// Learning from chats once they are quiet.
     #[serde(default)]
     pub reflection: ReflectionConfig,
+    /// Deleting old conversations and files. Off unless set; the desktop app keeps its own.
+    #[serde(default)]
+    pub cleanup: crate::schema::cleanup::CleanupConfig,
     /// Trusted reverse proxy addresses or CIDRs for forwarded headers.
     #[serde(default)]
     pub trusted_proxies: Vec<String>,
@@ -473,6 +476,7 @@ impl Default for VizierConfig {
             subagents: SubagentsConfig::default(),
             triggers: TriggersConfig::default(),
             reflection: ReflectionConfig::default(),
+            cleanup: Default::default(),
             trusted_proxies: Vec::new(),
             base_url: None,
             fleet: None,
@@ -537,6 +541,25 @@ mod learning_config_tests {
 
     fn limits(config: &ReflectionConfig) -> (usize, usize) {
         (config.max_per_agent.get(), config.max_per_node.get())
+    }
+
+    #[test]
+    fn a_bad_cleanup_period_stops_startup_naming_the_field() {
+        // A complete config file with one cleanup section, read as `from_path` reads it.
+        let read = |cleanup: &str| {
+            let mut vizier = serde_yaml::to_value(VizierConfig::default()).unwrap();
+            vizier["cleanup"] = serde_yaml::from_str(cleanup).unwrap();
+            let mut file = serde_yaml::Mapping::new();
+            file.insert("vizier".into(), vizier);
+            serde_yaml::from_str::<super::AllConfig>(&serde_yaml::to_string(&file).unwrap()).map(|c| c.vizier)
+        };
+
+        let error = read("{conversations: {after_days: 0}}").unwrap_err().to_string();
+        assert!(error.contains("vizier.cleanup.conversations"), "{error}");
+
+        let config = read("{files: {after_days: 30}}").unwrap();
+        assert_eq!(config.cleanup.settings().files, Some(30));
+        assert_eq!(config.cleanup.settings().conversations, None);
     }
 
     #[test]

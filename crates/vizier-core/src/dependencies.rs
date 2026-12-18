@@ -127,6 +127,10 @@ pub struct VizierDependencies {
     pub agents: Arc<dyn crate::agents_client::AgentsClient>,
     /// What this node's agents share when reflecting on chats.
     pub(crate) learning: crate::learning::run::NodeLearning,
+    /// Where the cleanup periods come from: the config file, or the database (the desktop app).
+    pub cleanup_source: crate::cleanup::CleanupSource,
+    /// Held while a cleanup runs on this node.
+    pub cleanup_lock: crate::cleanup::CleanupLock,
 }
 
 /// Old (pre-bundle) memory frontmatter shape, kept only so `migrate_memory_to_bundles` can parse
@@ -408,6 +412,8 @@ impl VizierDependencies {
             apps: None,
             config: Arc::new(config.clone()),
             learning: crate::learning::run::NodeLearning::new(&config.reflection),
+            cleanup_source: crate::cleanup::CleanupSource::default(),
+            cleanup_lock: crate::cleanup::CleanupLock::default(),
             storage,
             sql,
             transport,
@@ -2557,15 +2563,13 @@ mod role_upgrade_tests {
     use super::VizierDependencies;
 
     /// An upgrade brings a new permission to the administrators and to nobody else.
-    #[tokio::test]
-    async fn install_integrations_permission_reaches_only_the_system_role() {
-        const NEW: &str = crate::access::perm::SETTINGS_INTEGRATIONS;
+    async fn reaches_only_the_system_role(new: &str) {
         let dir = tempfile::tempdir().unwrap();
         let config = VizierConfig { workspace: dir.path().to_string_lossy().to_string(), ..Default::default() };
         let deps = VizierDependencies::new(config).await.unwrap();
         let storage = &deps.storage;
         let before: Vec<String> =
-            AVAILABLE_PERMISSIONS.iter().filter(|p| **p != NEW).map(|p| p.to_string()).collect();
+            AVAILABLE_PERMISSIONS.iter().filter(|p| **p != new).map(|p| p.to_string()).collect();
         let system = storage.get_system_role().await.unwrap().unwrap();
         storage.update_role(&system.role_id, &system.name, before.clone()).await.unwrap();
         let operator = storage.create_role("operator", before.clone(), false).await.unwrap();
@@ -2573,8 +2577,18 @@ mod role_upgrade_tests {
         VizierDependencies::migrate_users(storage).await.unwrap();
 
         let system = storage.get_system_role().await.unwrap().unwrap();
-        assert!(system.permissions.iter().any(|p| p == NEW));
+        assert!(system.permissions.iter().any(|p| p == new));
         let operator = storage.get_role(&operator.role_id).await.unwrap().unwrap();
         assert_eq!(operator.permissions, before);
+    }
+
+    #[tokio::test]
+    async fn install_integrations_permission_reaches_only_the_system_role() {
+        reaches_only_the_system_role(crate::access::perm::SETTINGS_INTEGRATIONS).await;
+    }
+
+    #[tokio::test]
+    async fn cleanup_permission_reaches_only_the_system_role() {
+        reaches_only_the_system_role(crate::access::perm::SETTINGS_CLEANUP).await;
     }
 }
