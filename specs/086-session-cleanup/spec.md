@@ -59,8 +59,6 @@ The owner doesn't want to wait for the next cycle. In Settings they press "Clean
 2. **Given** the owner confirms, **When** the run finishes, **Then** they see what was removed and what was skipped, and the date of the next automatic run is unchanged.
 3. **Given** cleanup is off, **When** the owner runs it now, **Then** it uses the periods shown on the page, and the automatic cycle stays off.
 4. **Given** a cleanup is already running, **When** the owner presses "Clean up now", **Then** they are told one is in progress and no second run starts.
-
----
 5. **Given** a person whose role lacks the cleanup permission, **When** they open Settings, **Then** they don't see the cleanup section, and a request to run a cleanup is refused.
 
 ---
