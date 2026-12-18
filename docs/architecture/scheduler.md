@@ -24,3 +24,17 @@ Cron (`croner`, evaluated in the instance's local time, see **Time** below) and 
 - **`learning_since`** (a state key) is the point before which nothing is read: set when an agent is created, when reflection is turned on, and at the upgrade from the last dream.
 
 **A dream** has one stage, `Review`: one turn per batch of unreviewed entries (at most 40, or 24,000 characters), each batch marked reviewed only when its turn answers. With nothing unreviewed no model is called, and the schedule still moves. `DreamStage::Extraction` and `Consolidation` remain only to read old journals.
+
+## Cleanup (`crates/vizier-core/src/cleanup/`)
+
+Deletes old conversations and files. The scheduler calls `cleanup::tick` on every tick; requests from the WebUI and `vizier cleanup` reach the node that runs the scheduler over the `cleanup.cmd` bus subject, so only that node ever cleans up.
+
+- **Settings come from one place.** A server reads `vizier.cleanup` (`CleanupSource::ConfigFile`); the desktop app keeps them in `global_config` under `cleanup` (`Stored`). `PUT /cleanup` is refused (409 `managed_by_config`) on a server.
+- **The schedule** (`schedule.rs`) is stored state, `cleanup.schedule`: per kind, its period, when it was armed and when it is next due. `reconcile` compares it with the settings: a new or changed period arms it again one full period out; so nothing is deleted on the day it is turned on. A run that hits its budget (`RUN_BUDGET`, 5 minutes) leaves a `cleanup.backlog` and the next tick carries on, without waiting a period.
+- **What a conversation gets** is decided by its channel's `Retention` (`VizierChannelId::retention()`): `Whole` (chats, tasks) is deleted through `session_files::delete_conversation_fully`, the same path as deleting a chat by hand; `Stream` (Discord, Telegram, WhatsApp, agent-to-agent, system) is trimmed by `trim_history`, never past `learned_up_to`; `WithParent` (workers) goes only with its parent.
+- **Skips are not failures.** A chat with an active turn, learning pending, or a worker running is counted in `skipped` and tried next run.
+- **Uploads** nothing references are swept by `orphans.rs` after a 24-hour grace. `is_upload_referenced` is the one place that knows every column a file id can sit in; `every_place_that_keeps_an_upload_is_checked` fails when a new one appears.
+- **One run at a time**: `CleanupLock` on the node. A second request answers `InProgress` (409 `in_progress`).
+- **Preview equals run**: `preview` walks the same candidates and counts what `run_at` would do; a test pins that the two agree.
+- The last run is kept in state `cleanup.last_run`, for Settings › Cleanup. There is no history of runs.
+

@@ -62,6 +62,7 @@ export default [
                 route('settings/appearance/:schemeId', 'routes/settings-appearance-edit.tsx'),
                 route('settings/password', 'routes/redirect-password.tsx'),
                 route('settings/desktop', 'routes/settings-desktop.tsx'),
+                route('settings/cleanup', 'routes/settings-cleanup.tsx'),
                 route('settings/api-keys', 'routes/settings-api-keys.tsx'),
                 route('settings/agent-changes', 'routes/settings-agent-changes.tsx'),
                 route('settings/shares', 'routes/settings-shares.tsx'),

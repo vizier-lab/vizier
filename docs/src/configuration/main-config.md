@@ -17,6 +17,13 @@ vizier:
   subagents:
     max_depth: 1                      # default 1: only the main agent hires workers
 
+  # ── Cleanup (read every start; off when missing) ──
+  cleanup:
+    conversations:
+      after_days: 90                  # delete chats quiet this long; trim channels
+    files:
+      after_days: 30                  # remove files from chats quiet this long
+
   # ── Triggers (read every start) ──
   triggers:
     monitor_interval_secs: 60         # when a monitor names no interval
@@ -80,6 +87,30 @@ An environment variable wins over the file. A value that is not a whole number o
 | `max_depth` | number | `1` | How deep workers may hire workers. At `1` only the main agent can hire workers. Raise it to let workers hire their own. |
 
 See [Agents](./agents.md#subagents).
+
+### `cleanup`
+
+Deletes old conversations and files on a schedule. Off unless this section is present; each kind is on when it has an `after_days`.
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `conversations.after_days` | number, 1 to 3650 | Deletes a conversation once nobody has written in it for this many days, with its files, reactions and task runs. A Discord, Telegram or WhatsApp channel, or a conversation between agents, is never deleted: it loses its messages older than this instead. A worker's conversation goes with its parent's. |
+| `files.after_days` | number, 1 to 3650 | Removes the files of a conversation quiet this long, keeping its messages. In a channel, only files older than this go. |
+
+```yaml
+vizier:
+  cleanup:
+    conversations:
+      after_days: 90
+```
+
+- **When it runs.** Each kind runs every `after_days`, the first time one full period after it is turned on, never at once. Changing a period starts its countdown again; restarting does not.
+- **What it leaves.** A chat with a reply running, or one whose learning hasn't run yet, is skipped and tried again next run. A channel is never trimmed past what learning has read. Uploads nothing uses are removed after a day.
+- **Errors.** A period out of range, or a kind with no `after_days`, stops the server at start, naming the field.
+- **Running it now.** `vizier cleanup` runs it once with these periods, and **Settings › Cleanup** shows the next runs and the last one. See [CLI](./cli.md#vizier-cleanup).
+- **The desktop app** ignores this section: it is set in **Settings › Cleanup**.
+
+Who may open Settings › Cleanup, or run it from there, is the `settings:cleanup` permission: only the built-in administrator role has it.
 
 ### `triggers`
 

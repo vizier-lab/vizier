@@ -112,6 +112,7 @@ identifier is written as one token by percent-encoding every byte outside `[A-Za
 | `agents.cmd` | the fleet-wide agent commands, the create among them | request and reply |
 | `files.cmd` | a file upload or read | request and reply (bytes are staged in the blob store) |
 | `dream.cmd` | a dream trigger | fire and forget |
+| `cleanup.cmd` | a cleanup run or preview | request and reply, to the scheduler |
 | `process.{node}.cmd` | a command from that node's command socket | request and reply, to that node only |
 | `session.{id}.events` | a session event | fan-out; subscribers use `session.>` |
 | `integration.changed` | an integration write | fan-out |
@@ -186,11 +187,11 @@ each role on a recording bus and fails on any subject outside its contract, and
 
 | Role | Needs from the bus | Subscribes | Publishes | Leases |
 |---|---|---|---|---|
-| `gateway-http` | messaging, leases, shared state | `session.>`, `inbox.events`, `gateway.*.client` | `agent.*.req`, `agent.*.cmd`, `agents.cmd`, `integration.changed`, `skill.changed`, `files.cmd`, `dream.cmd` | none |
+| `gateway-http` | messaging, leases, shared state | `session.>`, `inbox.events`, `gateway.*.client` | `agent.*.req`, `agent.*.cmd`, `agents.cmd`, `integration.changed`, `skill.changed`, `files.cmd`, `dream.cmd`, `cleanup.cmd` | none |
 | `gateway-grpc` | messaging, leases, shared state | as `gateway-http` | as `gateway-http` | none |
 | `worker` | messaging, leases, shared state | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `integration.changed`, `skill.changed`, `files.cmd` | `session.*.events`, `inbox.events`, `gateway.*.client` | `lease.agent.*` |
 | `channels` | messaging, leases, shared state | `session.>`, `integration.changed` | `agent.*.req`, `agent.*.cmd` | `lease.reader.*` |
-| `control` | messaging, leases, shared state | `agents.cmd`, `dream.cmd` | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `inbox.events` | `lease.leader` |
+| `control` | messaging, leases, shared state | `agents.cmd`, `dream.cmd`, `cleanup.cmd` | `agent.*.req`, `agent.*.cmd`, `dream.cmd`, `cleanup.cmd`, `inbox.events` | `lease.leader` |
 
 ## Cluster keys in shared state
 

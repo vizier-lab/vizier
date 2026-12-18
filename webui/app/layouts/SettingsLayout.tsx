@@ -62,6 +62,7 @@ export default function SettingsLayout() {
                             ...ACCOUNT,
                             ...(canShare ? [{ value: 'shares' as SettingsPage, label: 'Shared conversations' }] : []),
                             ...(admin ? ADMIN : []),
+                            ...(can('settings:cleanup') ? [{ value: 'cleanup' as SettingsPage, label: 'Cleanup' }] : []),
                             ...(can('settings:integrations') ? INTEGRATIONS : []),
                             ...(transport.authMode === 'desktop' ? [{ value: 'desktop' as SettingsPage, label: 'Desktop' }] : []),
                         ]}

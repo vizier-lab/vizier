@@ -11,6 +11,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
             { permission: 'roles:manage', label: 'Manage roles' },
             { permission: 'settings:providers', label: 'Set up model providers' },
             { permission: 'settings:integrations', label: 'Set up what every agent may use', detail: 'Can run commands on the server' },
+            { permission: 'settings:cleanup', label: 'Clean up old conversations and files', detail: 'Deletes everyone’s conversations' },
             { permission: 'agents:view_all', label: 'See every agent' },
             { permission: 'agents:manage_all', label: 'Manage every agent as its owner' },
         ],
