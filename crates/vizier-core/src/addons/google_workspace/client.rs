@@ -69,6 +69,7 @@ fn is_rate_limit_body(body: &str) -> bool {
         "ratelimitexceeded",
         "userratelimitexceeded",
         "quotaexceeded",
+        "quota exceeded",
         "rate limit exceeded",
         "too many requests",
     ]
@@ -101,6 +102,55 @@ impl GoogleClient {
         &self.integration
     }
 
+    pub fn stored_account(&self) -> Option<&str> {
+        self.integration
+            .settings
+            .get("account")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|account| !account.is_empty())
+    }
+
+    /// The profile's mailbox address differs from the stored one: the grant belongs elsewhere.
+    pub async fn check_profile_account(&self, profile: &Value) -> Result<(), GoogleError> {
+        let Some(email) = profile
+            .get("emailAddress")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|email| !email.is_empty())
+        else {
+            return Ok(());
+        };
+        let Some(stored) = self.stored_account() else {
+            return Ok(());
+        };
+        if stored.eq_ignore_ascii_case(email) {
+            return Ok(());
+        }
+        self.mark(AttentionReason::AccountMismatch).await;
+        Err(GoogleError::NeedsAttention)
+    }
+
+    async fn check_refreshed_account(&self, access_token: &str) {
+        let Some(stored) = self.stored_account() else {
+            return;
+        };
+        let Ok(kind) = self.kind() else {
+            return;
+        };
+        let Some(account_url) = kind.account_url() else {
+            return;
+        };
+        let Ok(Some(email)) =
+            oauth::fetch_account(&self.deps.http, account_url, access_token).await
+        else {
+            return;
+        };
+        if !stored.eq_ignore_ascii_case(email.trim()) {
+            self.mark(AttentionReason::AccountMismatch).await;
+        }
+    }
+
     fn kind(&self) -> Result<std::sync::Arc<dyn IntegrationKind>, GoogleError> {
         self.deps
             .integration_kinds
@@ -119,13 +169,16 @@ impl GoogleClient {
         }
         let kind = self.kind()?;
         let spec = kind.oauth().ok_or(GoogleError::Unsupported)?;
-        let refresh_token = self
+        let Some(refresh_token) = self
             .integration
             .settings
             .get(spec.refresh_token_field)
             .and_then(Value::as_str)
             .filter(|token| !token.trim().is_empty())
-            .ok_or(GoogleError::NeedsAttention)?;
+        else {
+            self.mark(AttentionReason::InvalidGrant).await;
+            return Err(GoogleError::NeedsAttention);
+        };
         match oauth::refresh(&self.deps.http, &spec, &self.integration.settings, refresh_token).await
         {
             Ok(grant) => {
@@ -140,6 +193,10 @@ impl GoogleClient {
                 );
                 if let Some(scope) = grant.scope {
                     self.update_granted_scopes(&spec.granted_scopes_field, &scope).await;
+                }
+                self.check_refreshed_account(&access_token).await;
+                if self.deps.token_cache.get(&self.integration.id).is_none() {
+                    return Err(GoogleError::NeedsAttention);
                 }
                 Ok(access_token)
             }
@@ -157,7 +214,10 @@ impl GoogleClient {
                 Err(GoogleError::NeedsAttention)
             }
             Err(OAuthError::Transient) => Err(GoogleError::Transient),
-            Err(OAuthError::Unusable) => Err(GoogleError::NeedsAttention),
+            Err(OAuthError::Unusable) => {
+                self.mark(AttentionReason::InvalidGrant).await;
+                Err(GoogleError::NeedsAttention)
+            }
         }
     }
 
@@ -198,13 +258,14 @@ impl GoogleClient {
 
     async fn send_once(
         &self,
+        base: &str,
         method: reqwest::Method,
         path: &str,
         query: &[(&str, &str)],
         body: Option<&Value>,
         token: &str,
     ) -> Result<reqwest::Response, GoogleError> {
-        let url = format!("{}{}", self.api_base.trim_end_matches('/'), path);
+        let url = format!("{}{}", base.trim_end_matches('/'), path);
         let mut request = self
             .deps
             .http
@@ -249,8 +310,9 @@ impl GoogleClient {
         })
     }
 
-    async fn request(
+    async fn request_at(
         &self,
+        base: &str,
         method: reqwest::Method,
         path: &str,
         query: &[(&str, &str)],
@@ -258,7 +320,7 @@ impl GoogleClient {
     ) -> Result<Value, GoogleError> {
         let token = self.access_token().await?;
         let response = self
-            .send_once(method.clone(), path, query, body, &token)
+            .send_once(base, method.clone(), path, query, body, &token)
             .await?;
         if response.status() != StatusCode::UNAUTHORIZED {
             return Self::map_response(response).await;
@@ -267,13 +329,24 @@ impl GoogleClient {
         self.deps.token_cache.drop(&self.integration.id);
         let token = self.access_token().await?;
         let response = self
-            .send_once(method, path, query, body, &token)
+            .send_once(base, method, path, query, body, &token)
             .await?;
         if response.status() == StatusCode::UNAUTHORIZED {
             self.mark(AttentionReason::InvalidGrant).await;
             return Err(GoogleError::NeedsAttention);
         }
         Self::map_response(response).await
+    }
+
+    async fn request(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        query: &[(&str, &str)],
+        body: Option<&Value>,
+    ) -> Result<Value, GoogleError> {
+        let base = self.api_base.clone();
+        self.request_at(&base, method, path, query, body).await
     }
 
     pub async fn get_json(
@@ -286,6 +359,35 @@ impl GoogleClient {
 
     pub async fn post_json(&self, path: &str, body: &Value) -> Result<Value, GoogleError> {
         self.request(reqwest::Method::POST, path, &[], Some(body)).await
+    }
+
+    async fn pubsub_post(&self, path: &str, body: &Value) -> Result<Value, GoogleError> {
+        let base = google_workspace::pubsub_base();
+        self.request_at(&base, reqwest::Method::POST, path, &[], Some(body))
+            .await
+    }
+
+    /// Pull up to ten Pub/Sub messages from a subscription.
+    pub async fn pubsub_pull(&self, subscription: &str) -> Result<Value, GoogleError> {
+        let subscription = subscription.trim().trim_start_matches('/');
+        let path = format!("/{subscription}:pull");
+        self.pubsub_post(&path, &serde_json::json!({ "maxMessages": 10 })).await
+    }
+
+    /// Acknowledge delivered messages after their admissions returned.
+    pub async fn pubsub_acknowledge(
+        &self,
+        subscription: &str,
+        ack_ids: &[String],
+    ) -> Result<(), GoogleError> {
+        if ack_ids.is_empty() {
+            return Ok(());
+        }
+        let subscription = subscription.trim().trim_start_matches('/');
+        let path = format!("/{subscription}:acknowledge");
+        self.pubsub_post(&path, &serde_json::json!({ "ackIds": ack_ids }))
+            .await
+            .map(|_| ())
     }
 }
 
@@ -306,6 +408,7 @@ mod tests {
     use crate::{
         config::VizierConfig,
         schema::{EventAction, EventDraft, IntegrationFamily, Requester},
+        storage::agent::AgentStorage,
     };
 
     #[derive(Clone, Default)]
@@ -452,6 +555,218 @@ mod tests {
         );
         let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
         assert!(stored.attention.is_none());
+        unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+    }
+
+    #[derive(Clone, Default)]
+    struct MatrixStub {
+        status: Arc<Mutex<u16>>,
+        body: Arc<Mutex<String>>,
+        retry_after: Arc<Mutex<Option<String>>>,
+        email: Arc<Mutex<Option<String>>>,
+        token_error: Arc<Mutex<Option<String>>>,
+    }
+
+    async fn matrix_token(State(stub): State<MatrixStub>) -> impl IntoResponse {
+        if let Some(code) = stub.token_error.lock().unwrap().clone() {
+            return (
+                StatusCode::BAD_REQUEST,
+                axum::Json(json!({"error": code, "error_description": "provider text that must not be echoed"})),
+            )
+                .into_response();
+        }
+        axum::Json(json!({
+            "access_token": "matrix-fresh-token",
+            "expires_in": 3600,
+            "token_type": "Bearer"
+        }))
+        .into_response()
+    }
+
+    async fn matrix_userinfo(State(stub): State<MatrixStub>) -> impl IntoResponse {
+        match stub.email.lock().unwrap().clone() {
+            Some(email) => axum::Json(json!({"email": email})).into_response(),
+            None => StatusCode::NOT_FOUND.into_response(),
+        }
+    }
+
+    async fn matrix_api(State(stub): State<MatrixStub>) -> axum::response::Response {
+        let code = *stub.status.lock().unwrap();
+        let body = stub.body.lock().unwrap().clone();
+        let mut builder = axum::response::Response::builder()
+            .status(StatusCode::from_u16(code).unwrap())
+            .header("content-type", "application/json");
+        if let Some(retry) = stub.retry_after.lock().unwrap().clone() {
+            builder = builder.header("retry-after", retry);
+        }
+        builder.body(axum::body::Body::from(body)).unwrap()
+    }
+
+    async fn matrix_setup() -> (VizierDependencies, Integration, String, MatrixStub, tempfile::TempDir) {
+        let stub = MatrixStub {
+            status: Arc::new(Mutex::new(200)),
+            body: Arc::new(Mutex::new("{}".into())),
+            ..Default::default()
+        };
+        let app = Router::new()
+            .route("/token", post(matrix_token))
+            .route("/userinfo", get(matrix_userinfo))
+            .route("/gmail/v1/status", get(matrix_api))
+            .with_state(stub.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        unsafe { std::env::set_var(google_workspace::STUB_ENV, &base); }
+        let dir = tempfile::tempdir().unwrap();
+        let config = VizierConfig {
+            workspace: dir.path().to_string_lossy().to_string(),
+            ..Default::default()
+        };
+        let deps = VizierDependencies::new(config).await.unwrap();
+        deps.storage
+            .create_agent("a1", &crate::tests_support::agent_config("a1"))
+            .await
+            .unwrap();
+        let integration = Integration {
+            id: "g1".into(),
+            kind: "google_workspace".into(),
+            family: IntegrationFamily::Addon,
+            name: "Google Workspace".into(),
+            settings: json!({
+                "client_id": "cid",
+                "client_secret": "csecret",
+                "refresh_token": "refresh-secret",
+                "account": "person@example.com",
+                "gmail": true,
+                "calendar": false,
+                "drive": false
+            }),
+            enabled: true,
+            attention: None,
+            creator: None,
+            agents: vec![],
+            created_at: crate::time::now(),
+            updated_at: crate::time::now(),
+        };
+        deps.storage
+            .save_integration(&integration, Some("a1"), &[])
+            .await
+            .unwrap();
+        deps.token_cache.put("g1", "tok", crate::time::now() + chrono::Duration::seconds(300));
+        (deps, integration, base, stub, dir)
+    }
+
+    fn notification_summaries(deps: &VizierDependencies) -> Vec<String> {
+        let conn = deps.sql.lock().unwrap();
+        let mut stmt = conn.prepare("SELECT summary FROM notification ORDER BY id").unwrap();
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect();
+        rows
+    }
+
+    #[tokio::test]
+    async fn the_failure_table_maps_each_status_and_body_without_attention() {
+        let _guard = crate::tests_support::env_lock();
+        let (deps, integration, base, stub, _dir) = matrix_setup().await;
+        let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
+        let cases: Vec<(u16, &str, Option<u64>, GoogleError)> = vec![
+            (403, r#"{"error":{"message":"User rate limit exceeded"}}"#, None, GoogleError::RateLimited { retry_after_secs: 60 }),
+            (403, r#"{"error":{"message":"Quota exceeded for quota metric"}}"#, None, GoogleError::RateLimited { retry_after_secs: 60 }),
+            (403, r#"{"error":{"message":"Forbidden"}}"#, None, GoogleError::NoPermission),
+            (429, r#"{}"#, Some(42), GoogleError::RateLimited { retry_after_secs: 42 }),
+            (500, r#"{}"#, None, GoogleError::Transient),
+            (503, r#"{"error":"unavailable"}"#, None, GoogleError::Transient),
+            (400, r#"{"error":"badRequest"}"#, None, GoogleError::Unsupported),
+            (404, r#"{}"#, None, GoogleError::NotFound),
+        ];
+        for (status, body, retry, expected) in cases {
+            *stub.status.lock().unwrap() = status;
+            *stub.body.lock().unwrap() = body.to_string();
+            *stub.retry_after.lock().unwrap() = retry.map(|n| n.to_string());
+            assert_eq!(
+                client.get_json("/status", &[]).await,
+                Err(expected.clone()),
+                "{status} {body}"
+            );
+            let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+            assert!(stored.attention.is_none(), "{status} {body} is transient, not attention");
+        }
+        // A refused connection/timeout maps to transient without attention.
+        let offline = GoogleClient::with_api_base(
+            deps.clone(),
+            deps.storage.get_integration("g1").await.unwrap().unwrap(),
+            "http://127.0.0.1:1/gmail/v1",
+        );
+        assert_eq!(offline.get_json("/status", &[]).await, Err(GoogleError::Transient));
+        assert!(deps.storage.get_integration("g1").await.unwrap().unwrap().attention.is_none());
+        unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+    }
+
+    #[tokio::test]
+    async fn invalid_grant_and_401_after_refresh_set_attention_and_notify_once() {
+        let _guard = crate::tests_support::env_lock();
+        let (deps, integration, base, stub, _dir) = matrix_setup().await;
+        let client = GoogleClient::with_api_base(deps.clone(), integration.clone(), format!("{base}/gmail/v1"));
+        // A 401 after a successful refresh is a dead grant, not a blip.
+        *stub.status.lock().unwrap() = 401;
+        for _ in 0..2 {
+            deps.token_cache.put("g1", "tok", crate::time::now() + chrono::Duration::seconds(300));
+            assert_eq!(client.get_json("/status", &[]).await, Err(GoogleError::NeedsAttention));
+        }
+        let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+        assert_eq!(stored.attention.as_deref(), Some("invalid_grant"));
+        let summaries = notification_summaries(&deps);
+        assert_eq!(summaries.len(), 1, "{summaries:?}");
+        assert!(summaries[0].contains("Google Workspace"), "{summaries:?}");
+        assert!(summaries[0].contains("Sign in to Google again"), "{summaries:?}");
+
+        // invalid_grant on refresh, called again: still one notification.
+        crate::integrations::attention::clear(&deps, "g1").await.unwrap();
+        let before_second = notification_summaries(&deps).len();
+        *stub.status.lock().unwrap() = 200;
+        *stub.token_error.lock().unwrap() = Some("invalid_grant".into());
+        deps.token_cache.drop("g1");
+        for _ in 0..2 {
+            assert_eq!(client.get_json("/status", &[]).await, Err(GoogleError::NeedsAttention));
+        }
+        let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+        assert_eq!(stored.attention.as_deref(), Some("invalid_grant"));
+        let summaries = notification_summaries(&deps);
+        assert_eq!(summaries.len(), before_second + 1, "{summaries:?}");
+        unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
+    }
+
+    #[tokio::test]
+    async fn a_bad_client_and_an_account_mismatch_map_to_their_reasons_with_fixed_text() {
+        let _guard = crate::tests_support::env_lock();
+        let (deps, integration, base, stub, _dir) = matrix_setup().await;
+        let client = GoogleClient::with_api_base(deps.clone(), integration, format!("{base}/gmail/v1"));
+
+        *stub.token_error.lock().unwrap() = Some("invalid_client".into());
+        deps.token_cache.drop("g1");
+        assert_eq!(client.get_json("/status", &[]).await, Err(GoogleError::NeedsAttention));
+        let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+        assert_eq!(stored.attention.as_deref(), Some("client_rejected"));
+        let summaries = notification_summaries(&deps);
+        assert_eq!(summaries.len(), 1);
+        assert!(summaries[0].contains("Google refused the OAuth client id or secret"), "{summaries:?}");
+        assert!(!summaries[0].contains("invalid_client"), "{summaries:?}");
+        assert!(!summaries[0].contains("provider text that must not be echoed"), "{summaries:?}");
+
+        // Reconnect-like state, then a profile address that differs from the stored one.
+        crate::integrations::attention::clear(&deps, "g1").await.unwrap();
+        *stub.token_error.lock().unwrap() = None;
+        *stub.email.lock().unwrap() = Some("other@example.com".into());
+        deps.token_cache.drop("g1");
+        assert_eq!(client.get_json("/status", &[]).await, Err(GoogleError::NeedsAttention));
+        let stored = deps.storage.get_integration("g1").await.unwrap().unwrap();
+        assert_eq!(stored.attention.as_deref(), Some("account_mismatch"));
+        let summaries = notification_summaries(&deps);
+        assert!(summaries.iter().any(|s| s.contains("The Google account no longer matches the connected account")), "{summaries:?}");
+        assert!(summaries.iter().all(|s| !s.contains("other@example.com")), "{summaries:?}");
         unsafe { std::env::remove_var(google_workspace::STUB_ENV); }
     }
 }

@@ -713,6 +713,7 @@ mod tests {
     use crate::{
         addons::google_workspace as endpoints,
         config::VizierConfig,
+        integrations::kind::IntegrationKind,
         schema::{
             EventAction, EventDraft, IntegrationFamily, Requester, VizierChannelId, VizierSession,
         },
@@ -1075,5 +1076,124 @@ mod tests {
         assert_eq!(<GmailReadThread as VizierTool>::name(), "google_workspace_gmail_read_thread");
         assert!(thread.description().ends_with(FENCE_SENTENCE));
         let _ = ctx;
+    }
+
+    #[tokio::test]
+    async fn an_unattended_trigger_run_reaches_read_tools_only_for_every_payload_variant() {
+        let _guard = crate::tests_support::env_lock();
+        let (base, _stub) = stub().await;
+        unsafe { std::env::set_var(endpoints::STUB_ENV, &base); }
+        let (deps, integration, _dir) = setup().await;
+
+        // The tool set an unattended trigger run is offered: the five Gmail read/draft tools,
+        // and no send, modify, archive, delete or label action.
+        let tool_ctx = crate::integrations::kind::AgentToolContext {
+            agent_id: "a".into(),
+            storage: deps.storage.clone(),
+            health: Default::default(),
+            file_manager: deps.file_manager.clone(),
+            deps: deps.clone(),
+        };
+        let contributed = crate::integrations::kinds::google_workspace::GoogleWorkspaceKind
+            .contribute(&integration, &tool_ctx)
+            .native
+            .tools;
+        let mut names: Vec<String> = contributed.keys().cloned().collect();
+        names.sort();
+        assert_eq!(
+            names,
+            vec![
+                "google_workspace_gmail_create_draft",
+                "google_workspace_gmail_read_message",
+                "google_workspace_gmail_read_thread",
+                "google_workspace_gmail_reply_draft",
+                "google_workspace_gmail_search",
+            ]
+        );
+        for name in &names {
+            for forbidden in ["send", "modify", "insert", "trash", "archive", "delete", "label"] {
+                assert!(!name.contains(forbidden), "{name} is a mutating action");
+            }
+        }
+
+        // Every payload shape the trigger can produce (snippet, body, attachments, several
+        // messages) runs with a trigger session, can call the read tools, and stays fenced.
+        let raw = |body: &str, attachment: bool| {
+            serde_json::from_value::<crate::addons::google_workspace::gmail::RawMessage>(json!({
+                "id": "m1",
+                "threadId": "t1",
+                "labelIds": ["INBOX"],
+                "snippet": "Please find the invoice",
+                "internalDate": "1797064260000",
+                "payload": {
+                    "mimeType": "multipart/mixed",
+                    "headers": [
+                        {"name": "From", "value": "Supplier <sales@acme.test>"},
+                        {"name": "To", "value": "person@example.com"},
+                        {"name": "Subject", "value": "Invoice 4471"},
+                        {"name": "Date", "value": "Sat, 12 Dec 2026 08:31:00 +0000"}
+                    ],
+                    "parts": [{
+                        "mimeType": "text/plain",
+                        "body": {"data": b64(body)}
+                    }, {
+                        "mimeType": "application/pdf",
+                        "filename": if attachment { "invoice.pdf" } else { "" },
+                        "body": {"size": 48213, "attachmentId": if attachment { "att-1" } else { "" }}
+                    }]
+                }
+            }))
+            .unwrap()
+        };
+        let snippet = gmail::build_event_payload("person@example.com", &raw("", false), false, None, 512 * 1024);
+        let body = gmail::build_event_payload("person@example.com", &raw("Please find the invoice", false), true, None, 512 * 1024);
+        let attachments = gmail::build_event_payload("person@example.com", &raw("Please find the invoice", true), false, None, 512 * 1024);
+        let several = vec![snippet.clone(), body.clone(), attachments.clone()];
+        for (variant, payloads) in [
+            ("snippet", vec![snippet]),
+            ("body", vec![body]),
+            ("attachments", vec![attachments]),
+            ("several", several),
+        ] {
+            for payload in &payloads {
+                let text = payload.to_string();
+                assert!(!text.contains("\"raw\""), "{variant}: {text}");
+                assert!(!text.contains("\"payload\""), "{variant}: {text}");
+                assert_eq!(payload["message_id"], "m1", "{variant}");
+            }
+            let session = VizierSession(
+                "a".into(),
+                VizierChannelId::Trigger("mail".into(), crate::time::now()),
+                None,
+            );
+            let search = GmailSearch { deps: deps.clone(), integration: integration.clone() };
+            let out = search
+                .call(
+                    SearchInput {
+                        query: "from:acme".into(),
+                        max_results: Some(5),
+                        include_spam_trash: None,
+                    },
+                    &ctx(session.clone()),
+                )
+                .await
+                .unwrap();
+            let messages = out.messages.unwrap();
+            assert!(messages[0].subject.starts_with("~~~~untrusted-"), "{variant}");
+            let read = GmailReadMessage { deps: deps.clone(), integration: integration.clone() };
+            let message = read
+                .call(
+                    MessageInput {
+                        message_id: "m1".into(),
+                        save_attachments: None,
+                        max_body_bytes: None,
+                    },
+                    &ctx(session),
+                )
+                .await
+                .unwrap();
+            assert!(message.body_markdown.unwrap().contains("~~~~untrusted-"), "{variant}");
+        }
+        unsafe { std::env::remove_var(endpoints::STUB_ENV); }
     }
 }

@@ -205,6 +205,9 @@ pub async fn complete(
     {
         Ok(grant) => grant,
         Err(err) => {
+            if matches!(&err, OAuthError::Rejected(code) if code == "invalid_client") {
+                let _ = attention::set(deps, &integration.id, AttentionReason::ClientRejected).await;
+            }
             tracing::debug!("OAuth code exchange refused: {err}");
             return OAuthOutcome::Retry;
         }
@@ -213,6 +216,20 @@ pub async fn complete(
         && let Ok(account) = client.fetch_account(account_url, access_token).await
     {
         grant.account = account;
+    }
+    if let (Some(stored), Some(fresh)) = (
+        integration
+            .settings
+            .get("account")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|account| !account.is_empty()),
+        grant.account.as_deref().map(str::trim).filter(|account| !account.is_empty()),
+    )
+        && !stored.eq_ignore_ascii_case(fresh)
+    {
+        let _ = attention::set(deps, &integration.id, AttentionReason::AccountMismatch).await;
+        return OAuthOutcome::Retry;
     }
     let settings = match kind.merge_oauth_grant(&integration.settings, &grant) {
         Ok(settings) => settings,
