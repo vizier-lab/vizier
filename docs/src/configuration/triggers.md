@@ -7,7 +7,9 @@ Two kinds ship:
 - **Webhook**: another system sends a request to the trigger's own address.
 - **Monitor**: a short Python script checks something on an interval, without calling a model, and reports an event only when it finds one.
 
-Addons can add their own kinds later; they work the same way.
+Addons can add their own kinds; they work the same way. The Google Workspace addon adds **New Gmail
+message** (`google_workspace_gmail`), with polling by default and optional Pub/Sub push or pull — see
+[Google Workspace addon](./google-workspace-addon.md#7-the-new-gmail-message-trigger).
 
 ## The Triggers page
 

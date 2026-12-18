@@ -19,6 +19,7 @@ never changes the API shape, it only adds or removes a capability.
 | `addon-documents` | The Office addon (PDF, Word, Excel) | `pdf-extract`, `docx-rs`, `calamine`, `rust_xlsxwriter`, `ironcalc` | `addon/documents` |
 | `addon-searxng` | The SearXNG addon | none | `addon/searxng` |
 | `addon-metavizier` | The Metavizier addon (an agent that manages other agents) | none | `addon/metavizier` |
+| `addon-google-workspace` | The Google Workspace addon (Gmail, Calendar, Drive/Docs/Sheets and the Gmail trigger) | none | `addon/google-workspace` |
 | `utoipa` | OpenAPI schemas on the API types | `utoipa` | `utoipa` |
 | `telemetry` | OpenTelemetry trace export | `opentelemetry`, `tracing-opentelemetry` | `telemetry` |
 | `subapp` | Agent apps, in the desktop app only | none | `subapp` |

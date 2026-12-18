@@ -19,7 +19,7 @@ The pages in this section marked **Server edition** (Main Configuration, CLI, St
 | Users, roles, API keys *(server; web access in the app)* | **Settings → Users / Roles / API keys** |
 | Color theme | **Settings → Appearance**. See [Color Themes](./themes.md) |
 | Everything about an agent (model, prompt, sharing, dreams, voice, embedding) | The agent's **Config** page. See [Agents](./agents.md) and [Voice, Images & Embeddings](./tools-embedding.md) |
-| Shell, HTTP, Brave Search, Office | The agent's **Addons** (agent menu → Connections) page ([Agents](./agents.md#addons), [Storage & Shell](./storage-shell.md#shell)) |
+| Shell, HTTP, Brave Search, Office, Google Workspace | The agent's **Addons** (agent menu → Connections) page ([Agents](./agents.md#addons), [Storage & Shell](./storage-shell.md#shell), [Google Workspace Addon](./google-workspace-addon.md)) |
 | MCP servers | **MCP** (agent menu → Connections). See [MCP Servers](./mcp.md) |
 | Discord and Telegram bots | **Channels** (agent menu → Connections). See [Channels](./channels.md) |
 | Memory and Core | The agent's **Memory** page. See [Memory](./memory.md) |
@@ -89,5 +89,5 @@ Variables used by the defaults and the Docker entrypoint:
 - **Server edition:** [Main Configuration](./main-config.md), [CLI](./cli.md), [Storage & Shell](./storage-shell.md), [Observability](./observability.md), [Build Flavours](./build-flavours.md), [Encryption at Rest](./encryption.md)
 - **Desktop app:** [Install](../app/installation.md), [Web Access](../app/web-access.md)
 - **Using agents:** [Providers](./providers.md), [Agents](./agents.md), [Channels](./channels.md), [Voice, Images & Embeddings](./tools-embedding.md), [MCP Servers](./mcp.md), [Skills](./skills.md), [Memory](./memory.md)
-- **More:** [Agent Secrets](./secrets.md), [Artifacts](./artifacts.md), [Office addon](./office-addon.md), [Consultations](./consultations.md), [Live Voice](./live-voice.md), [Functions](./custom-tools.md), [Questions](./questions.md), [Time](./time.md), [Color Themes](./themes.md), [Arranging the Rail](./rail.md)
+- **More:** [Agent Secrets](./secrets.md), [Artifacts](./artifacts.md), [Office addon](./office-addon.md), [Google Workspace addon](./google-workspace-addon.md), [Consultations](./consultations.md), [Live Voice](./live-voice.md), [Functions](./custom-tools.md), [Questions](./questions.md), [Time](./time.md), [Color Themes](./themes.md), [Arranging the Rail](./rail.md)
 - **Experimental:** [Fleet](../fleet/bus-contract.md)
