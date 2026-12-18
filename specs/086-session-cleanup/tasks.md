@@ -354,7 +354,7 @@ Rules that apply to every task: no `Utc::now` (use `time::now()` and `Timestamp`
   - a new holder of upload keys must join `UploadReferences`.
 - [X] T058 Show "older runs were cleaned up" at the end of a task's run list in `webui/app/routes/task.tsx` when its oldest kept run is newer than the conversations period, as in the approved mockup. A trigger's run list gets the same note if it has one. — *Shown to people who can see Settings › Cleanup (others can't read the period). Trigger pages have no run list, so they get no note.*
 - [X] T059 Run `cargo clippy --workspace --all-targets` (zero warnings), `cargo test --workspace`, `cargo test -p vizier-core --no-default-features`, and `cargo test -p vizier-core --no-default-features --features channel-telegram` for the stream trim. Then run `cd app && cargo clippy` and `just web-check` (typecheck, token lint, vitest). — *Run per package on Windows (a disk-full build had damaged the cache); it found `cleanup.cmd` missing from the bus contracts, now added.*
-- [ ] T060 Walk [quickstart.md](quickstart.md) §1–§10 on a dummyplug agent with `just run`, and §8 with `just app-dev`. Note in the PR any step that could not be run, for example §5 without a Telegram test bot. — *Not walked: see the completion report.*
+- [ ] T060 Walk [quickstart.md](quickstart.md) §1–§10 on a dummyplug agent with `just run`, and §8 with `just app-dev`. Note in the PR any step that could not be run, for example §5 without a Telegram test bot. — *Walked on 2026-12-18 on a scratch workspace: §1–§7, §9 and §10 pass (§5 by inserting rows, with no test bot; the upgrade case of §9 is left to its unit test). §8 not yet: the dev desktop app uses the real desktop workspace.*
 
 ---
 
