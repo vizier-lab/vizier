@@ -1,0 +1,118 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Cleanup {
+  rpc GetCleanup(GetCleanupRequest) returns (GetCleanupResponse);
+  rpc PreviewCleanup(PreviewCleanupRequest) returns (PreviewCleanupResponse);
+  rpc PutCleanup(PutCleanupRequest) returns (PutCleanupResponse);
+  rpc RunCleanup(RunCleanupRequest) returns (RunCleanupResponse);
+}
+
+message GetCleanupRequest {
+}
+
+message GetCleanupResponse {
+  // Everything the Settings page shows.
+  GetCleanupResponseData data = 1;
+}
+
+// Everything the Settings page shows.
+message GetCleanupResponseData {
+  CleanupRun last_run = 1;
+  CleanupNextRuns next_runs = 2;
+  // A run is going on now.
+  bool running = 3;
+  CleanupSettings settings = 4;
+  CleanupSource.Enum source = 5;
+}
+
+message PreviewCleanupRequest {
+  // Delete conversations, and trim channels, quiet for longer than this many days.
+  optional uint32 conversations = 1;
+  // Clear the files of conversations quiet for longer than this many days, and remove
+  // uploads no conversation uses.
+  optional uint32 files = 2;
+}
+
+message PreviewCleanupResponse {
+  // What a run with some periods would remove, counted without removing anything.
+  PreviewCleanupResponseData data = 1;
+}
+
+// What a run with some periods would remove, counted without removing anything.
+message PreviewCleanupResponseData {
+  uint64 bytes_to_free = 1;
+  // How many channels those messages come from.
+  uint64 channels_to_trim = 2;
+  uint64 conversations_files_to_clear = 3;
+  uint64 conversations_to_delete = 4;
+  uint64 files_to_remove = 5;
+  // Messages trimmed from channels that keep going (Discord, Telegram and the like).
+  uint64 messages_to_trim = 6;
+  CleanupSettings settings = 7;
+  // Of `files_to_remove`, uploads no conversation uses.
+  uint64 unused_files = 8;
+}
+
+message PutCleanupRequest {
+  // Delete conversations, and trim channels, quiet for longer than this many days.
+  optional uint32 conversations = 1;
+  // Clear the files of conversations quiet for longer than this many days, and remove
+  // uploads no conversation uses.
+  optional uint32 files = 2;
+}
+
+message PutCleanupResponse {
+  // Everything the Settings page shows.
+  PutCleanupResponseData data = 1;
+}
+
+// Everything the Settings page shows.
+message PutCleanupResponseData {
+  CleanupRun last_run = 1;
+  CleanupNextRuns next_runs = 2;
+  // A run is going on now.
+  bool running = 3;
+  CleanupSettings settings = 4;
+  CleanupSource.Enum source = 5;
+}
+
+message RunCleanupRequest {
+  // Delete conversations, and trim channels, quiet for longer than this many days.
+  optional uint32 conversations = 1;
+  // Clear the files of conversations quiet for longer than this many days, and remove
+  // uploads no conversation uses.
+  optional uint32 files = 2;
+}
+
+message RunCleanupResponse {
+  // One cleanup run: what it removed, what it left and why.
+  RunCleanupResponseData data = 1;
+}
+
+// One cleanup run: what it removed, what it left and why.
+message RunCleanupResponseData {
+  uint64 bytes_freed = 1;
+  // False when the run stopped at its time limit; the rest carries on at the next check.
+  bool complete = 2;
+  uint64 conversations_deleted = 3;
+  uint64 conversations_files_cleared = 4;
+  // The first few error messages.
+  repeated string error_messages = 5;
+  uint64 errors = 6;
+  // Conversation files, unused uploads and reply recordings together.
+  uint64 files_removed = 7;
+  string finished_at = 8;
+  uint64 messages_trimmed = 9;
+  CleanupSettings settings = 10;
+  repeated SkippedCount skipped = 11;
+  string started_at = 12;
+  // Who pressed "Clean up now", for a run started from the WebUI.
+  optional string started_by = 13;
+  CleanupTrigger.Enum trigger = 14;
+}

@@ -376,6 +376,62 @@ message ChatServerFrame {
   google.protobuf.Value json = 1;
 }
 
+// When each cleanup runs next; `None` for one that is off.
+message CleanupNextRuns {
+  optional string conversations = 1;
+  optional string files = 2;
+}
+
+// One cleanup run: what it removed, what it left and why.
+message CleanupRun {
+  uint64 bytes_freed = 1;
+  // False when the run stopped at its time limit; the rest carries on at the next check.
+  bool complete = 2;
+  uint64 conversations_deleted = 3;
+  uint64 conversations_files_cleared = 4;
+  // The first few error messages.
+  repeated string error_messages = 5;
+  uint64 errors = 6;
+  // Conversation files, unused uploads and reply recordings together.
+  uint64 files_removed = 7;
+  string finished_at = 8;
+  uint64 messages_trimmed = 9;
+  CleanupSettings settings = 10;
+  repeated SkippedCount skipped = 11;
+  string started_at = 12;
+  // Who pressed "Clean up now", for a run started from the WebUI.
+  optional string started_by = 13;
+  CleanupTrigger.Enum trigger = 14;
+}
+
+// The two cleanups, each off (`None`) or a period in days.
+message CleanupSettings {
+  // Delete conversations, and trim channels, quiet for longer than this many days.
+  optional uint32 conversations = 1;
+  // Clear the files of conversations quiet for longer than this many days, and remove
+  // uploads no conversation uses.
+  optional uint32 files = 2;
+}
+
+// Where the periods come from, chosen by the host.
+message CleanupSource {
+  enum Enum {
+    CLEANUP_SOURCE_UNSPECIFIED = 0;
+    config_file = 1;
+    settings = 2;
+  }
+}
+
+// What started a run.
+message CleanupTrigger {
+  enum Enum {
+    CLEANUP_TRIGGER_UNSPECIFIED = 0;
+    automatic = 1;
+    webui = 2;
+    cli = 3;
+  }
+}
+
 message ConnectedAccount {
   string linked_at = 1;
   ChannelPlatform.Enum platform = 2;
@@ -1658,6 +1714,21 @@ message SkillTarget {
   // `agent` or `global` — the workspace scopes only.
   string scope = 1;
   string slug = 2;
+}
+
+// Why a conversation was left for the next run.
+message SkipReason {
+  enum Enum {
+    SKIP_REASON_UNSPECIFIED = 0;
+    turn_active = 1;
+    learning_pending = 2;
+    worker_running = 3;
+  }
+}
+
+message SkippedCount {
+  uint64 count = 1;
+  SkipReason.Enum reason = 2;
 }
 
 message SortOrder {

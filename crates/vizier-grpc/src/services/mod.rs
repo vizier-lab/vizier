@@ -24,6 +24,7 @@ mod auth;
 mod blob;
 mod catalogue;
 mod chat;
+mod cleanup;
 mod custom_providers;
 mod files;
 mod inbox;
@@ -382,6 +383,9 @@ pub fn add_all(
         .add_service(limited!(chat_server::ChatServer::new(chat::ChatRpcs(
             api.clone()
         ))))
+        .add_service(limited!(cleanup_server::CleanupServer::new(
+            cleanup::CleanupRpcs(api.clone())
+        )))
         .add_service(limited!(
             custom_providers_server::CustomProvidersServer::new(
                 custom_providers::CustomProvidersRpcs(api.clone())
