@@ -3,7 +3,8 @@
 //! Clear, conversation deletion and agent deletion all share these rules: refuse while a turn is
 //! active, delete records before blobs, and remove an upload directory only when no other
 //! session-file record references its `file_id`. Artifacts live elsewhere and are never touched.
-//! There is deliberately no timer, retention setting or automatic collection.
+//! Cleanup (`crate::cleanup`) calls the same methods on a schedule, so a conversation is deleted
+//! and its files cleared one way, by hand or not.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use crate::schema::{SessionFileRecord, VizierSession};
 use crate::storage::VizierStorage;
 use crate::storage::session::SessionStorage;
 use crate::storage::session_file::SessionFileStorage;
+use crate::storage::share::ShareStorage;
 use crate::storage::turn::TurnStorage;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
@@ -141,6 +143,44 @@ impl SessionFiles {
         Ok(result)
     }
 
+    /// Remove the conversation's files that arrived before `cutoff`, keeping the newer ones and
+    /// every upload another record still uses. A running turn doesn't stop it: its files are
+    /// newer than any cutoff cleanup uses.
+    pub async fn clear_before(
+        &self,
+        session: &VizierSession,
+        cutoff: crate::time::Timestamp,
+    ) -> Result<ClearResult, ClearError> {
+        let old: Vec<SessionFileRecord> = self
+            .storage
+            .list_session_files(session)
+            .await?
+            .into_iter()
+            .filter(|r| r.added_at < cutoff)
+            .collect();
+        for record in &old {
+            self.storage.delete_session_file(session, &record.filename).await?;
+        }
+        self.delete_blobs(&old).await;
+        Ok(ClearResult { removed: old.len(), bytes: old.iter().map(|r| r.size).sum() })
+    }
+
+    /// Remove uploads by id that no record uses any more, best effort. Returns how many went.
+    pub async fn delete_unused_uploads(&self, file_ids: &[String]) -> usize {
+        let mut removed = 0;
+        for file_id in file_ids.iter().collect::<BTreeSet<_>>() {
+            match crate::storage::cleanup::CleanupStorage::is_upload_referenced(self.storage.as_ref(), file_id).await {
+                Ok(false) => match self.file_manager.delete_upload(file_id).await {
+                    Ok(()) => removed += 1,
+                    Err(e) => tracing::warn!(file_id, "failed to remove an upload: {e}"),
+                },
+                Ok(true) => {}
+                Err(e) => tracing::warn!(file_id, "failed to check whether an upload is used: {e}"),
+            }
+        }
+        removed
+    }
+
     /// Remove the upload blobs of records collected before an agent's storage delete. A blob
     /// still referenced by another agent's record is kept. Best effort; returns how many blobs
     /// were removed.
@@ -172,6 +212,45 @@ impl SessionFiles {
         }
         removed
     }
+}
+
+/// Delete a conversation and everything hanging off it: its detached scripts, pages, workers
+/// and their conversations, files, messages, and the share links to it. The one way a
+/// conversation is deleted, by a person or by cleanup.
+///
+/// `revoked_by` is recorded on the share links it revokes. `notify` limits the reload it asks
+/// clients for to one person; `None` asks everyone's.
+pub async fn delete_conversation_fully(
+    deps: &crate::dependencies::VizierDependencies,
+    session: &VizierSession,
+    revoked_by: &str,
+    notify: Option<String>,
+) -> Result<ClearResult, ClearError> {
+    let files = &deps.session_files;
+    if files.has_active_turn(session).await {
+        return Err(ClearError::TurnActive);
+    }
+    // Its detached scripts stop and go. A script another process runs stops at its next
+    // progress write, when it finds its row gone.
+    deps.detached.delete_session(session).await;
+    // Its interactive pages go, with their HTML.
+    deps.ui_pages.delete_session(session).await;
+    // Its workers stop and go, with their own conversations.
+    let workers = deps.subagents.delete_session(session).await;
+    crate::agents::subagents::delete_worker_conversations(files, workers).await;
+    let result = files.delete_conversation(session).await?;
+    // Its notifications went with it: the clients concerned drop them.
+    deps.transport.publish_inbox_event(crate::transport::InboxEvent::Stale {
+        user: notify,
+        agent_id: None,
+    });
+    if let Some(topic) = &session.2 {
+        let now = crate::time::now().timestamp_millis();
+        if let Err(e) = deps.storage.revoke_shares_by_topic(&session.0, topic, revoked_by, now).await {
+            tracing::warn!(agent_id = %session.0, topic, "could not revoke a deleted conversation's share links: {e}");
+        }
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

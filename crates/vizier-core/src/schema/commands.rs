@@ -128,6 +128,10 @@ pub enum CommandRequest {
     /// runs. A single node, or an older daemon, answers with an error, and the CLI prints as
     /// before.
     Cluster,
+    /// Clean up old conversations and files now, with the configured periods, or with
+    /// `dry_run` only count what would go. Answered with a [`crate::schema::cleanup::CleanupAnswer`]
+    /// as JSON. An older daemon answers "unsupported command".
+    Cleanup { dry_run: bool },
 }
 
 #[derive(Debug, Deserialize, Serialize)]

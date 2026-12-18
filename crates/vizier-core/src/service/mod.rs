@@ -38,6 +38,7 @@ pub mod custom_providers;
 pub mod custom_tools;
 pub mod usage;
 pub mod catalogue;
+pub mod cleanup;
 pub mod embedding;
 pub mod inbox;
 pub mod learning;

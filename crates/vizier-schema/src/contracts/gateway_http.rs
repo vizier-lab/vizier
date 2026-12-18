@@ -6,8 +6,9 @@
 //! no owner yet, so it travels on the fleet-wide `agents.cmd`.
 //!
 //! It follows sessions and the inbox for its clients, announces integration and skill changes,
-//! and asks a worker for files. `gateway.*.client` stands for `gateway.{self}.client`: client
-//! tool calls for sockets this node holds; the permission template narrows it to the node's id.
+//! asks a worker for files, and asks the scheduler to dream or clean up. `gateway.*.client`
+//! stands for `gateway.{self}.client`: client tool calls for sockets this node holds; the
+//! permission template narrows it to the node's id.
 //!
 //! The gateway takes no lease: it owns no agent and starts no work.
 
@@ -24,6 +25,7 @@ pub const CONTRACT: RoleContract = RoleContract {
         "skill.changed",
         "files.cmd",
         "dream.cmd",
+        "cleanup.cmd",
     ],
     leases: &[],
 };

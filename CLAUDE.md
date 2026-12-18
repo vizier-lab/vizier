@@ -98,5 +98,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/085-learning-journal/plan.md`.
+`specs/086-session-cleanup/plan.md`.
 <!-- SPECKIT END -->

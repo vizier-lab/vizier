@@ -56,6 +56,7 @@ pub mod detached_script;
 pub mod subagent;
 pub mod blob;
 pub mod catalogue;
+pub mod cleanup;
 pub mod chunk;
 pub mod client_call;
 pub mod diff;
@@ -175,6 +176,7 @@ where
         + learning::LearningStorage
         + whatsapp::WhatsAppStorage
         + share::ShareStorage
+        + cleanup::CleanupStorage
         + app::AppStorage
         + QuestionStorage
         + SensitiveAskStorage

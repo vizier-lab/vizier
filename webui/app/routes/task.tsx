@@ -14,6 +14,9 @@ import { Markdown } from '../screens/shared/Markdown'
 import { PageFrame } from '../screens/shared/PageFrame'
 import { toast } from '../stores/toasts'
 import { useAgentAllows } from '../lib/access'
+import { getCleanup } from '../api/endpoints/cleanup'
+import { runsWereCleaned } from '../lib/cleanup'
+import { useSession } from '../stores/session'
 
 /** One task: what its last run answered, the runs before it, what it asks and when. */
 export default function TaskPage() {
@@ -30,6 +33,13 @@ export default function TaskPage() {
     const [loading, setLoading] = useState(true)
     const [deleting, setDeleting] = useState(false)
     const [answer, setAnswer] = useState<string | null | undefined>(undefined)
+    const seesCleanup = useSession((st) => st.can('settings:cleanup'))
+    const [keepDays, setKeepDays] = useState<number | null>()
+
+    // Only people who see the cleanup settings can learn the period; others get no note.
+    useEffect(() => {
+        if (seesCleanup) getCleanup().then((c) => setKeepDays(c.settings.conversations), () => setKeepDays(null))
+    }, [seesCleanup])
 
     useEffect(() => {
         getTask(agentId, slug).then(setTask, (e) => {
@@ -166,6 +176,7 @@ export default function TaskPage() {
                                     })}
                                 </EntryList>
                                 {more && <LoadMore label="Show older" loading={loading} onLoad={() => void load(runs[runs.length - 1])} className="justify-start! pb-0!" />}
+                                {!more && task && runsWereCleaned(task.timestamp, runs[runs.length - 1].ran_at, keepDays) && <p className="type-small text-faint">Older runs were cleaned up</p>}
                             </Section>
                         )}
                         <Section title="What it does">

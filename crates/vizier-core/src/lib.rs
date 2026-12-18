@@ -95,6 +95,8 @@ pub mod apps;
 pub mod artifacts;
 #[doc(hidden)]
 pub mod catalogue;
+/// Deleting old conversations and files.
+pub mod cleanup;
 #[doc(hidden)]
 pub mod channels;
 #[doc(hidden)]

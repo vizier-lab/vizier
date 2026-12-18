@@ -17,4 +17,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /** For people who can't administer. */
-export const AccountOnly: Story = { args: { active: "profile", showAdministration: false, showIntegrations: false } };
+export const AccountOnly: Story = { args: { active: "profile", showAdministration: false, showIntegrations: false, showCleanup: false } };
+
+/** Someone whose role has only the cleanup permission sees that one page under Administration. */
+export const CleanupOnly: Story = { args: { active: "cleanup", showAdministration: false, showIntegrations: false, showCleanup: true } };

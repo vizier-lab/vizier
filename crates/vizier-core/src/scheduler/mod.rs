@@ -30,6 +30,8 @@ fn normalize_task_instruction(instruction: String) -> String {
 pub struct VizierScheduler {
     /// Dream triggers from the bus, subscribed in `new` so none sent after startup is missed.
     dream_commands: crate::transport::DreamCommands,
+    /// "Clean up now" requests from any node, answered only while the gate is open.
+    cleanup_commands: crate::transport::CleanupCommands,
     deps: VizierDependencies,
     dream_scheduler: DreamScheduler,
     /// Whether this node owns control. `vizier run --role all` asks [`AlwaysYes`], so nothing
@@ -43,8 +45,10 @@ impl VizierScheduler {
     pub async fn new(deps: VizierDependencies, gate: Arc<dyn Gate>) -> Result<VizierScheduler> {
         let dream_scheduler = DreamScheduler::new(deps.clone());
         let dream_commands = deps.transport.serve_dream_commands().await?;
+        let cleanup_commands = deps.transport.serve_cleanup_commands().await?;
         Ok(VizierScheduler {
             dream_commands,
+            cleanup_commands,
             deps,
             dream_scheduler,
             gate,
@@ -139,6 +143,8 @@ impl VizierScheduler {
                     }
                     // The apps' schedules; each run is its own task.
                     crate::apps::tick(&self.deps, crate::time::now()).await;
+                    // Old conversations and files; a run is its own task.
+                    crate::cleanup::tick(&self.deps).await;
                     // Notification retention: once a day from this tick.
                     if crate::time::now() - last_purge >= chrono::Duration::days(1) {
                         last_purge = crate::time::now();
@@ -156,6 +162,21 @@ impl VizierScheduler {
                             tracing::warn!("failed to purge expired connect codes: {}", e);
                         }
                     }
+                }
+                request = self.cleanup_commands.recv() => {
+                    let Some(request) = request else {
+                        return Err(anyhow::anyhow!("the cleanup command subscription closed"));
+                    };
+                    // A standby stays silent, so the leader's answer is the one the asker gets.
+                    if !self.gate.may_run() {
+                        tracing::debug!("the control gate is closed; ignoring a cleanup request");
+                        continue;
+                    }
+                    let deps = self.deps.clone();
+                    tokio::spawn(async move {
+                        let reply = crate::cleanup::serve(&deps, request.command.clone()).await;
+                        request.answer(&reply).await;
+                    });
                 }
                 cmd = self.dream_commands.recv() => {
                     if !self.gate.may_run() {

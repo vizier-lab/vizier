@@ -16,6 +16,9 @@ use anyhow::{Context, Result};
 /// How long one command over the socket may take, start to finish.
 const COMMAND_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// A cleanup run stops at five minutes; its answer may take a little longer to come back.
+const CLEANUP_TIMEOUT: Duration = Duration::from_secs(7 * 60);
+
 /// The largest command or answer either side accepts.
 const MAX_MESSAGE: usize = 1024 * 1024;
 
@@ -122,9 +125,35 @@ impl VizierCommandServer {
                     continue;
                 }
             };
+            let mut stream = stream;
+            let request = match tokio::time::timeout(COMMAND_TIMEOUT, read_message::<CommandRequest>(&mut stream)).await {
+                Ok(request) => request,
+                Err(_) => {
+                    tracing::warn!("command socket: a command timed out");
+                    continue;
+                }
+            };
+            // A cleanup takes minutes and has its own reply on the bus, so it runs beside the
+            // other commands rather than holding them up.
+            if let Ok(Some(CommandRequest::Cleanup { dry_run })) = request {
+                let deps = self.deps.clone();
+                tokio::spawn(async move {
+                    let answered = tokio::time::timeout(CLEANUP_TIMEOUT, async {
+                        let response = vizier_core::cleanup::answer_command(&deps, dry_run).await;
+                        respond(&mut stream, &response).await
+                    })
+                    .await;
+                    match answered {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => tracing::warn!("command socket: {e:#}"),
+                        Err(_) => tracing::warn!("command socket: a cleanup timed out"),
+                    }
+                });
+                continue;
+            }
             // One connection at a time: responses come back on one shared channel, so two
             // commands in flight could be handed each other's answers.
-            match tokio::time::timeout(COMMAND_TIMEOUT, self.serve(stream)).await {
+            match tokio::time::timeout(COMMAND_TIMEOUT, self.serve(stream, request)).await {
                 Ok(Ok(())) => {}
                 Ok(Err(e)) => tracing::warn!("command socket: {e:#}"),
                 Err(_) => tracing::warn!("command socket: a command timed out"),
@@ -132,9 +161,9 @@ impl VizierCommandServer {
         }
     }
 
-    /// Read one command, answer it, and close.
-    async fn serve(&self, mut stream: Stream) -> Result<()> {
-        let response = match read_message::<CommandRequest>(&mut stream).await {
+    /// Answer one command, and close.
+    async fn serve(&self, mut stream: Stream, request: Result<Option<CommandRequest>>) -> Result<()> {
+        let response = match request {
             Ok(None) => return Ok(()),
             // The process's own roles, which nothing in the engine has to be asked about.
             Ok(Some(CommandRequest::Roles)) => CommandResponse::Ok(self.roles.clone()),
@@ -145,11 +174,14 @@ impl VizierCommandServer {
             Ok(Some(request)) => self.deps.transport.send_command(request).await?,
             Err(e) => CommandResponse::Error(format!("not a command: {e}")),
         };
-
-        stream.write_all(&serde_json::to_vec(&response)?).await?;
-        stream.flush().await?;
-        Ok(())
+        respond(&mut stream, &response).await
     }
+}
+
+async fn respond(stream: &mut Stream, response: &CommandResponse) -> Result<()> {
+    stream.write_all(&serde_json::to_vec(response)?).await?;
+    stream.flush().await?;
+    Ok(())
 }
 
 /// No process is listening on the workspace's command socket.

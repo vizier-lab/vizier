@@ -88,6 +88,30 @@ vizier shutdown [-c <PATH>]
 
 Loads the same config to find the workspace, then sends `Exit` over the command socket: the Unix socket `<workspace>/.runtime/.vizier.sock`, or on Windows a named pipe `\\.\pipe\vizier-<hash of the workspace path>`. Errors if no instance is running there. Works for both foreground and detached instances.
 
+## `vizier cleanup`
+
+```sh
+vizier cleanup [--dry-run] [-c <PATH>]
+```
+
+| Flag | Description |
+|------|-------------|
+| `--dry-run` | Says what would be removed, and removes nothing. |
+| `-c, --config <PATH>` | The config of the running instance, to find its command socket. |
+
+Asks the running instance to clean up once, straight away, with the periods under [`vizier.cleanup`](./main-config.md#cleanup). The automatic schedule doesn't move. It prints what was removed:
+
+```text
+conversations deleted: 12
+messages trimmed: 3,402
+conversations with files cleared: 40
+files removed: 118 (2.3 GB)
+```
+
+With `--dry-run` the same counts follow `Would remove (nothing was deleted):`. Chats skipped, and why, are listed after the counts; errors go to stderr and make the command fail.
+
+It fails when no instance is running, when `vizier.cleanup` is not set, or when a cleanup is already running. A run stops after five minutes; what is left carries on at the next run.
+
 ## `vizier onboard`
 
 ```sh

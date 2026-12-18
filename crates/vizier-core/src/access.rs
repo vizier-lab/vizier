@@ -26,6 +26,8 @@ pub mod perm {
     pub const SHARE_CONVERSATIONS: &str = "agents:share_conversations";
     /// Decide what every agent on the install may use, and set up global MCP servers.
     pub const SETTINGS_INTEGRATIONS: &str = "settings:integrations";
+    /// Set the cleanup of old conversations and files, and run it now. It deletes everyone's.
+    pub const SETTINGS_CLEANUP: &str = "settings:cleanup";
     /// Add the Metavizier addon, and have an agent that has it manage agents for you.
     pub const METAVIZIER: &str = "metavizier";
 }

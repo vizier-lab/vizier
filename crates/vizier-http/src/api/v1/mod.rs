@@ -25,6 +25,7 @@ pub mod embedding;
 pub mod files;
 pub mod hooks;
 pub mod install_integrations;
+pub mod cleanup;
 pub mod integrations;
 pub mod notifications;
 pub mod overview;
@@ -315,6 +316,7 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
         )
         .nest("/integrations", integrations::integrations(state.clone()))
         .nest("/install-integrations", install_integrations::install_integrations(state.clone()))
+        .nest("/cleanup", cleanup::cleanup(state.clone()))
         .nest(
             "/notifications",
             notifications::notifications()

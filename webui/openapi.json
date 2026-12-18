@@ -8808,6 +8808,158 @@
         }
       }
     },
+    "/cleanup": {
+      "get": {
+        "tags": [
+          "cleanup"
+        ],
+        "operationId": "get_cleanup",
+        "responses": {
+          "200": {
+            "description": "The periods, where they are set, when each cleanup runs next, and the last run",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CleanupStatus"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs settings:cleanup"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "cleanup"
+        ],
+        "operationId": "put_cleanup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CleanupSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved. A cleanup turned on, or given a new period, runs one period from now",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CleanupStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A period outside 1 to 3650 days"
+          },
+          "403": {
+            "description": "Needs settings:cleanup"
+          },
+          "409": {
+            "description": "`managed_by_config`: the server's configuration file sets cleanup"
+          }
+        }
+      }
+    },
+    "/cleanup/preview": {
+      "post": {
+        "tags": [
+          "cleanup"
+        ],
+        "operationId": "preview_cleanup",
+        "requestBody": {
+          "description": "Periods to count with; the current ones when absent",
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CleanupSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What a run would remove. Nothing is removed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CleanupPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A period outside 1 to 3650 days"
+          },
+          "403": {
+            "description": "Needs settings:cleanup"
+          }
+        }
+      }
+    },
+    "/cleanup/run": {
+      "post": {
+        "tags": [
+          "cleanup"
+        ],
+        "operationId": "run_cleanup",
+        "requestBody": {
+          "description": "Periods to run with; the current ones when absent",
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CleanupSettings"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The run, once it has finished. The next automatic runs don't move",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_CleanupRun"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`nothing_to_clean`: both cleanups are off, or a period is out of range"
+          },
+          "403": {
+            "description": "Needs settings:cleanup"
+          },
+          "409": {
+            "description": "`in_progress`: a cleanup is already running"
+          },
+          "503": {
+            "description": "No node runs the scheduler"
+          }
+        }
+      }
+    },
     "/embedding-models/local": {
       "get": {
         "tags": [
@@ -13021,6 +13173,234 @@
                 "description": "The check never ran because the agent could not be reached, which is no failure of the\nscript's."
               },
               "value": {}
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CleanupPreview": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What a run with some periods would remove, counted without removing anything.",
+            "required": [
+              "settings",
+              "conversations_to_delete",
+              "messages_to_trim",
+              "channels_to_trim",
+              "conversations_files_to_clear",
+              "files_to_remove",
+              "unused_files",
+              "bytes_to_free"
+            ],
+            "properties": {
+              "bytes_to_free": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "channels_to_trim": {
+                "type": "integer",
+                "description": "How many channels those messages come from.",
+                "minimum": 0
+              },
+              "conversations_files_to_clear": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "conversations_to_delete": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "files_to_remove": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "messages_to_trim": {
+                "type": "integer",
+                "description": "Messages trimmed from channels that keep going (Discord, Telegram and the like).",
+                "minimum": 0
+              },
+              "settings": {
+                "$ref": "#/components/schemas/CleanupSettings"
+              },
+              "unused_files": {
+                "type": "integer",
+                "description": "Of `files_to_remove`, uploads no conversation uses.",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CleanupRun": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "One cleanup run: what it removed, what it left and why.",
+            "required": [
+              "trigger",
+              "started_at",
+              "finished_at",
+              "settings",
+              "conversations_deleted",
+              "messages_trimmed",
+              "conversations_files_cleared",
+              "files_removed",
+              "bytes_freed",
+              "skipped",
+              "errors",
+              "complete"
+            ],
+            "properties": {
+              "bytes_freed": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "complete": {
+                "type": "boolean",
+                "description": "False when the run stopped at its time limit; the rest carries on at the next check."
+              },
+              "conversations_deleted": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "conversations_files_cleared": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "error_messages": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "The first few error messages."
+              },
+              "errors": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "files_removed": {
+                "type": "integer",
+                "description": "Conversation files, unused uploads and reply recordings together.",
+                "minimum": 0
+              },
+              "finished_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "messages_trimmed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "settings": {
+                "$ref": "#/components/schemas/CleanupSettings",
+                "description": "The periods the run used."
+              },
+              "skipped": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SkippedCount"
+                }
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "started_by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Who pressed \"Clean up now\", for a run started from the WebUI."
+              },
+              "trigger": {
+                "$ref": "#/components/schemas/CleanupTrigger"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_CleanupStatus": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Everything the Settings page shows.",
+            "required": [
+              "source",
+              "settings",
+              "next_runs",
+              "running"
+            ],
+            "properties": {
+              "last_run": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CleanupRun"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "next_runs": {
+                "$ref": "#/components/schemas/CleanupNextRuns"
+              },
+              "running": {
+                "type": "boolean",
+                "description": "A run is going on now."
+              },
+              "settings": {
+                "$ref": "#/components/schemas/CleanupSettings"
+              },
+              "source": {
+                "$ref": "#/components/schemas/CleanupSource"
+              }
             }
           },
           "message": {
@@ -22672,6 +23052,239 @@
           }
         }
       },
+      "CleanupNextRuns": {
+        "type": "object",
+        "description": "When each cleanup runs next; `None` for one that is off.",
+        "properties": {
+          "conversations": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "files": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CleanupPreview": {
+        "type": "object",
+        "description": "What a run with some periods would remove, counted without removing anything.",
+        "required": [
+          "settings",
+          "conversations_to_delete",
+          "messages_to_trim",
+          "channels_to_trim",
+          "conversations_files_to_clear",
+          "files_to_remove",
+          "unused_files",
+          "bytes_to_free"
+        ],
+        "properties": {
+          "bytes_to_free": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "channels_to_trim": {
+            "type": "integer",
+            "description": "How many channels those messages come from.",
+            "minimum": 0
+          },
+          "conversations_files_to_clear": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conversations_to_delete": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files_to_remove": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "messages_to_trim": {
+            "type": "integer",
+            "description": "Messages trimmed from channels that keep going (Discord, Telegram and the like).",
+            "minimum": 0
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CleanupSettings"
+          },
+          "unused_files": {
+            "type": "integer",
+            "description": "Of `files_to_remove`, uploads no conversation uses.",
+            "minimum": 0
+          }
+        }
+      },
+      "CleanupRun": {
+        "type": "object",
+        "description": "One cleanup run: what it removed, what it left and why.",
+        "required": [
+          "trigger",
+          "started_at",
+          "finished_at",
+          "settings",
+          "conversations_deleted",
+          "messages_trimmed",
+          "conversations_files_cleared",
+          "files_removed",
+          "bytes_freed",
+          "skipped",
+          "errors",
+          "complete"
+        ],
+        "properties": {
+          "bytes_freed": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "False when the run stopped at its time limit; the rest carries on at the next check."
+          },
+          "conversations_deleted": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "conversations_files_cleared": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "error_messages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The first few error messages."
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "files_removed": {
+            "type": "integer",
+            "description": "Conversation files, unused uploads and reply recordings together.",
+            "minimum": 0
+          },
+          "finished_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "messages_trimmed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CleanupSettings",
+            "description": "The periods the run used."
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedCount"
+            }
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "started_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who pressed \"Clean up now\", for a run started from the WebUI."
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/CleanupTrigger"
+          }
+        }
+      },
+      "CleanupSettings": {
+        "type": "object",
+        "description": "The two cleanups, each off (`None`) or a period in days.",
+        "properties": {
+          "conversations": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Delete conversations, and trim channels, quiet for longer than this many days.",
+            "minimum": 0
+          },
+          "files": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Clear the files of conversations quiet for longer than this many days, and remove\nuploads no conversation uses.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "CleanupSource": {
+        "type": "string",
+        "description": "Where the periods come from, chosen by the host.",
+        "enum": [
+          "config_file",
+          "settings"
+        ]
+      },
+      "CleanupStatus": {
+        "type": "object",
+        "description": "Everything the Settings page shows.",
+        "required": [
+          "source",
+          "settings",
+          "next_runs",
+          "running"
+        ],
+        "properties": {
+          "last_run": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CleanupRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_runs": {
+            "$ref": "#/components/schemas/CleanupNextRuns"
+          },
+          "running": {
+            "type": "boolean",
+            "description": "A run is going on now."
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CleanupSettings"
+          },
+          "source": {
+            "$ref": "#/components/schemas/CleanupSource"
+          }
+        }
+      },
+      "CleanupTrigger": {
+        "type": "string",
+        "description": "What started a run.",
+        "enum": [
+          "automatic",
+          "webui",
+          "cli"
+        ]
+      },
       "ClearResult": {
         "type": "object",
         "required": [
@@ -31039,6 +31652,31 @@
           },
           "slug": {
             "type": "string"
+          }
+        }
+      },
+      "SkipReason": {
+        "type": "string",
+        "description": "Why a conversation was left for the next run.",
+        "enum": [
+          "turn_active",
+          "learning_pending",
+          "worker_running"
+        ]
+      },
+      "SkippedCount": {
+        "type": "object",
+        "required": [
+          "reason",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "$ref": "#/components/schemas/SkipReason"
           }
         }
       },

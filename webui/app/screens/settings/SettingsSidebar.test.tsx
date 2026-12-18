@@ -30,4 +30,11 @@ describe('the Settings rail', () => {
         const hidden = render(['agents:integrations', 'agents:manage_all'])
         for (const page of pages) expect(hidden).not.toContain(page)
     })
+
+    it('shows Cleanup only to someone whose role has it, even with no other admin page', () => {
+        const shown = render(['settings:cleanup'])
+        expect(shown).toContain('/settings/cleanup')
+        expect(shown).not.toContain('/settings/users')
+        expect(render(['users:manage'])).not.toContain('/settings/cleanup')
+    })
 })

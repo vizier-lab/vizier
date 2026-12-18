@@ -15,6 +15,8 @@ pub const AGENTS_CMD: &str = "agents.cmd";
 pub const FILES_CMD: &str = "files.cmd";
 /// Subject for dream triggers.
 pub const DREAM_CMD: &str = "dream.cmd";
+/// Subject for cleanup runs, answered by the node that runs the scheduler.
+pub const CLEANUP_CMD: &str = "cleanup.cmd";
 /// Subject for the process command socket.
 pub const PROCESS_CMD: &str = "process.cmd";
 /// Subject for integration change fan-out.
@@ -162,6 +164,10 @@ impl Subject {
 
     pub fn dream_cmd() -> Self {
         Self(DREAM_CMD.into())
+    }
+
+    pub fn cleanup_cmd() -> Self {
+        Self(CLEANUP_CMD.into())
     }
 
     pub fn process_cmd() -> Self {
@@ -315,6 +321,14 @@ mod tests {
             assert!(valid_token(&t), "{t}");
             assert_eq!(Subject::decode_token(&t).unwrap(), id);
         }
+    }
+
+    #[test]
+    fn the_cleanup_subject_is_fixed_and_apart_from_dreams() {
+        let subject = Subject::cleanup_cmd();
+        assert_eq!(subject.as_str(), "cleanup.cmd");
+        assert_eq!(Subject::parse("cleanup.cmd").unwrap(), subject);
+        assert!(!p("dream.>").matches(&subject));
     }
 
     #[test]

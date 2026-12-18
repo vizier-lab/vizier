@@ -1917,6 +1917,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_cleanup"];
+        put: operations["put_cleanup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_cleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cleanup/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["run_cleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/embedding-models/local": {
         parameters: {
             query?: never;
@@ -3147,6 +3195,70 @@ export interface components {
                  */
                 unavailable?: boolean;
                 value?: unknown;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CleanupPreview: {
+            /** @description What a run with some periods would remove, counted without removing anything. */
+            data?: {
+                /** Format: int64 */
+                bytes_to_free: number;
+                /** @description How many channels those messages come from. */
+                channels_to_trim: number;
+                conversations_files_to_clear: number;
+                conversations_to_delete: number;
+                files_to_remove: number;
+                /** @description Messages trimmed from channels that keep going (Discord, Telegram and the like). */
+                messages_to_trim: number;
+                settings: components["schemas"]["CleanupSettings"];
+                /** @description Of `files_to_remove`, uploads no conversation uses. */
+                unused_files: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CleanupRun: {
+            /** @description One cleanup run: what it removed, what it left and why. */
+            data?: {
+                /** Format: int64 */
+                bytes_freed: number;
+                /** @description False when the run stopped at its time limit; the rest carries on at the next check. */
+                complete: boolean;
+                conversations_deleted: number;
+                conversations_files_cleared: number;
+                /** @description The first few error messages. */
+                error_messages?: string[];
+                errors: number;
+                /** @description Conversation files, unused uploads and reply recordings together. */
+                files_removed: number;
+                /** Format: date-time */
+                finished_at: string;
+                messages_trimmed: number;
+                /** @description The periods the run used. */
+                settings: components["schemas"]["CleanupSettings"];
+                skipped: components["schemas"]["SkippedCount"][];
+                /** Format: date-time */
+                started_at: string;
+                /** @description Who pressed "Clean up now", for a run started from the WebUI. */
+                started_by?: string | null;
+                trigger: components["schemas"]["CleanupTrigger"];
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_CleanupStatus: {
+            /** @description Everything the Settings page shows. */
+            data?: {
+                last_run?: components["schemas"]["CleanupRun"] | null;
+                next_runs: components["schemas"]["CleanupNextRuns"];
+                /** @description A run is going on now. */
+                running: boolean;
+                settings: components["schemas"]["CleanupSettings"];
+                source: components["schemas"]["CleanupSource"];
             };
             message?: string | null;
             /** Format: int32 */
@@ -5840,6 +5952,86 @@ export interface components {
             /** @description What the agent receives when this option is chosen. Never travels inside a control id. */
             value: string;
         };
+        /** @description When each cleanup runs next; `None` for one that is off. */
+        CleanupNextRuns: {
+            /** Format: date-time */
+            conversations?: string | null;
+            /** Format: date-time */
+            files?: string | null;
+        };
+        /** @description What a run with some periods would remove, counted without removing anything. */
+        CleanupPreview: {
+            /** Format: int64 */
+            bytes_to_free: number;
+            /** @description How many channels those messages come from. */
+            channels_to_trim: number;
+            conversations_files_to_clear: number;
+            conversations_to_delete: number;
+            files_to_remove: number;
+            /** @description Messages trimmed from channels that keep going (Discord, Telegram and the like). */
+            messages_to_trim: number;
+            settings: components["schemas"]["CleanupSettings"];
+            /** @description Of `files_to_remove`, uploads no conversation uses. */
+            unused_files: number;
+        };
+        /** @description One cleanup run: what it removed, what it left and why. */
+        CleanupRun: {
+            /** Format: int64 */
+            bytes_freed: number;
+            /** @description False when the run stopped at its time limit; the rest carries on at the next check. */
+            complete: boolean;
+            conversations_deleted: number;
+            conversations_files_cleared: number;
+            /** @description The first few error messages. */
+            error_messages?: string[];
+            errors: number;
+            /** @description Conversation files, unused uploads and reply recordings together. */
+            files_removed: number;
+            /** Format: date-time */
+            finished_at: string;
+            messages_trimmed: number;
+            /** @description The periods the run used. */
+            settings: components["schemas"]["CleanupSettings"];
+            skipped: components["schemas"]["SkippedCount"][];
+            /** Format: date-time */
+            started_at: string;
+            /** @description Who pressed "Clean up now", for a run started from the WebUI. */
+            started_by?: string | null;
+            trigger: components["schemas"]["CleanupTrigger"];
+        };
+        /** @description The two cleanups, each off (`None`) or a period in days. */
+        CleanupSettings: {
+            /**
+             * Format: int32
+             * @description Delete conversations, and trim channels, quiet for longer than this many days.
+             */
+            conversations?: number | null;
+            /**
+             * Format: int32
+             * @description Clear the files of conversations quiet for longer than this many days, and remove
+             *     uploads no conversation uses.
+             */
+            files?: number | null;
+        };
+        /**
+         * @description Where the periods come from, chosen by the host.
+         * @enum {string}
+         */
+        CleanupSource: "config_file" | "settings";
+        /** @description Everything the Settings page shows. */
+        CleanupStatus: {
+            last_run?: components["schemas"]["CleanupRun"] | null;
+            next_runs: components["schemas"]["CleanupNextRuns"];
+            /** @description A run is going on now. */
+            running: boolean;
+            settings: components["schemas"]["CleanupSettings"];
+            source: components["schemas"]["CleanupSource"];
+        };
+        /**
+         * @description What started a run.
+         * @enum {string}
+         */
+        CleanupTrigger: "automatic" | "webui" | "cli";
         ClearResult: {
             /** Format: int64 */
             bytes: number;
@@ -8324,6 +8516,15 @@ export interface components {
             /** @description `agent` or `global` — the workspace scopes only. */
             scope: string;
             slug: string;
+        };
+        /**
+         * @description Why a conversation was left for the next run.
+         * @enum {string}
+         */
+        SkipReason: "turn_active" | "learning_pending" | "worker_running";
+        SkippedCount: {
+            count: number;
+            reason: components["schemas"]["SkipReason"];
         };
         /** @enum {string} */
         SortOrder: "asc" | "desc";
@@ -15259,6 +15460,170 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    get_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The periods, where they are set, when each cleanup runs next, and the last run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CleanupStatus"];
+                };
+            };
+            /** @description Needs settings:cleanup */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    put_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanupSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved. A cleanup turned on, or given a new period, runs one period from now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CleanupStatus"];
+                };
+            };
+            /** @description A period outside 1 to 3650 days */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs settings:cleanup */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `managed_by_config`: the server's configuration file sets cleanup */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    preview_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Periods to count with; the current ones when absent */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CleanupSettings"] | null;
+            };
+        };
+        responses: {
+            /** @description What a run would remove. Nothing is removed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CleanupPreview"];
+                };
+            };
+            /** @description A period outside 1 to 3650 days */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs settings:cleanup */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    run_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Periods to run with; the current ones when absent */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CleanupSettings"] | null;
+            };
+        };
+        responses: {
+            /** @description The run, once it has finished. The next automatic runs don't move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_CleanupRun"];
+                };
+            };
+            /** @description `nothing_to_clean`: both cleanups are off, or a period is out of range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Needs settings:cleanup */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `in_progress`: a cleanup is already running */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No node runs the scheduler */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
