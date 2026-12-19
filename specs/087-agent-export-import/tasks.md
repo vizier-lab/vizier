@@ -194,7 +194,7 @@ Each appears in the story it proves. No other tests are listed.
   - `perm::CREATE` is required.
   - The agent request goes through the same checks as `service::agents::create` (embedding, profile, capabilities, shell); reuse them rather than copying.
   - The in-process reservation set lives on `Services`, and `service::agents::create` refuses a reserved ID (`id_taken`).
-- [ ] T030 [US2] Purge tests in `crates/vizier-core/src/agent_file/import.rs` (tests module): inject a failure in staging (the artifact blob write), at create (the build refused) and at activation. After each, assert no row of the ID remains in any table `delete_agent_data` covers, that no blob prefix remains, and that no agent is listed.
+- [X] T030 [US2] Purge tests in `crates/vizier-core/src/agent_file/import.rs` (tests module): inject a failure in staging (the artifact blob write), at create (the build refused) and at activation. After each, assert no row of the ID remains in any table `delete_agent_data` covers, that no blob prefix remains, and that no agent is listed.
 
 ### HTTP
 
@@ -240,9 +240,9 @@ Each appears in the story it proves. No other tests are listed.
 
 - [X] T037 [US3] Stage integrations in `crates/vizier-core/src/agent_file/import.rs`: create each kept one through `integrations/service.rs` on the new ID, with the file's settings, the person's overrides and the given `needs` values. Stage each kept secret through `SecretStorage`. A requirement marked removed is skipped.
 - [X] T038 [US3] Validate requirements in `crates/vizier-core/src/service/agent_file.rs`: each needed requirement that isn't left out has every `needs` path filled, every needed secret has a value, and the model's provider is connected. Otherwise answer `requirement_unmet`, with `field` set to `requirements.<name>[.<path>]` for the first problem.
-- [ ] T039 [P] [US3] Build `RequirementRow` (icon, name, purpose, a state of "Needs its API key", "Needs its token", "Needs a value" or "Ready", a Set up or Change button, and the danger state used on refusal) in `design/src/components/RequirementRow/`, with `index.ts` and stories in both themes.
-- [ ] T040 [US3] Add draft mode to the existing add-integration form and set-secret form in webui. The form is filled in from the requirement, the `needs` fields are left empty, it saves to the import draft instead of the server, and "Remove from this import" is offered. Find the forms with `grep -rl "Add addon" webui/app` and change them there.
-- [ ] T041 [US3] In `webui/app/screens/agents/NewAgent.tsx` import mode:
+- [X] T039 [P] [US3] Build `RequirementRow` (icon, name, purpose, a state of "Needs its API key", "Needs its token", "Needs a value" or "Ready", a Set up or Change button, and the danger state used on refusal) in `design/src/components/RequirementRow/`, with `index.ts` and stories in both themes.
+- [X] T040 [US3] Add draft mode to the existing add-integration form and set-secret form in webui. The form is filled in from the requirement, the `needs` fields are left empty, it saves to the import draft instead of the server, and "Remove from this import" is offered. Find the forms with `grep -rl "Add addon" webui/app` and change them there.
+- [X] T041 [US3] In `webui/app/screens/agents/NewAgent.tsx` import mode:
   - Render the file's addons in the existing Addons section.
   - Add Channels, MCP servers and Secrets sections after Addons using `RequirementRow`.
   - Mark the model "not connected" until another is picked.
@@ -262,13 +262,13 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: quickstart §6. A refused provider key leaves no rows, no blobs and no rail tile, and the page comes back with "Pele wasn't imported".
 
-- [ ] T043 [US6] Add `activate_imported(agent_id, task_slugs, trigger_slugs)` (one transaction per backend through `Dialect`) in `crates/vizier-core/src/storage/task.rs` and `crates/vizier-core/src/storage/trigger.rs`, with their SQL implementations under `crates/vizier-core/src/storage/sqlite/`. Call it as the activation step in `crates/vizier-core/src/agent_file/import.rs`.
-- [ ] T044 [US6] Make the WebUI show progress and failure correctly in `webui/app/lib/createAgent.ts` and `NewAgent.tsx`:
+- [X] T043 [US6] Add `activate_imported(agent_id, task_slugs, trigger_slugs)` (one transaction per backend through `Dialect`) in `crates/vizier-core/src/storage/task.rs` and `crates/vizier-core/src/storage/trigger.rs`, with their SQL implementations under `crates/vizier-core/src/storage/sqlite/`. Call it as the activation step in `crates/vizier-core/src/agent_file/import.rs`.
+- [X] T044 [US6] Make the WebUI show progress and failure correctly in `webui/app/lib/createAgent.ts` and `NewAgent.tsx`:
   - The Create button says "Importing…" and can't be pressed again.
   - The pending tile is removed on any failure.
   - An `import_failed` answer restores the page with every choice and the reason.
   - Leaving the page during an import still ends in the toast.
-- [ ] T045 [US6] Extend the purge tests (T030) with a provider refusal through the real build path on dummyplug: configure a custom provider whose key check fails. Assert the quickstart §6 query returns 0 and that `artifacts/<id>/` doesn't exist.
+- [X] T045 [US6] Extend the purge tests (T030) with a provider refusal through the real build path on dummyplug: configure a custom provider whose key check fails. Assert the quickstart §6 query returns 0 and that `artifacts/<id>/` doesn't exist.
 
 **Checkpoint**: Every P1 story is done.
 
@@ -280,8 +280,8 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: Import a `.vz` holding all four parts with two of them switched off, and check the new agent has only the other two.
 
-- [ ] T046 [US4] Honor `choices.parts` in `crates/vizier-core/src/agent_file/import.rs`, so a part left out is never read beyond its checksum. In `crates/vizier-core/src/service/agent_file.rs`, refuse a part the file doesn't hold.
-- [ ] T047 [US4] Bind the part switches of `ImportFileSection` to the draft in `webui/app/screens/agents/NewAgent.tsx`, and show the "newer Vizier" note from `plan.notes`.
+- [X] T046 [US4] Honor `choices.parts` in `crates/vizier-core/src/agent_file/import.rs`, so a part left out is never read beyond its checksum. In `crates/vizier-core/src/service/agent_file.rs`, refuse a part the file doesn't hold.
+- [X] T047 [US4] Bind the part switches of `ImportFileSection` to the draft in `webui/app/screens/agents/NewAgent.tsx`, and show the "newer Vizier" note from `plan.notes`.
 - [ ] T048 [US4] Add an `agent_file_parts` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: import with `history` and `journal` off, and assert there are no `Imported` sessions or journal entries while the memories and artifacts are present. Check that the importer can read imported conversations (with authors shown as their names) when `history` is on.
 
 ---
@@ -292,11 +292,11 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: Export one schedule on, one off and a webhook trigger that's on. Import, and check the states, that the webhook address is new, and that `delivers_to` is the importer.
 
-- [ ] T049 [US5] Stage schedules and triggers inactive in `crates/vizier-core/src/agent_file/import.rs`:
+- [X] T049 [US5] Stage schedules and triggers inactive in `crates/vizier-core/src/agent_file/import.rs`:
   - Tasks get `requester` set to the importer. A one-time schedule in the past is imported off.
   - Triggers get `delivers_to: None` (the owner), a new webhook address and secret, and their settings with secret fields re-asked through the requirements.
   - Only the slugs in `choices.schedules` and `choices.triggers` are imported. Activation turns on those marked `true`.
-- [ ] T050 [P] [US5] Add the "Schedules and triggers" section (a switch per item, set to its exported state) to `NewAgent.tsx` import mode, using the existing `SwitchRow`.
+- [X] T050 [P] [US5] Add the "Schedules and triggers" section (a switch per item, set to its exported state) to `NewAgent.tsx` import mode, using the existing `SwitchRow`.
 - [ ] T051 [US5] Add an `agent_file_schedules` case in `crates/vizier-core/tests/dummyplug_e2e.rs`:
   - The states are kept.
   - The old webhook path answers 404 on the new install, and the new one accepts a POST.
@@ -310,7 +310,7 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: quickstart §7, as a Chat preset user.
 
-- [ ] T052 [US7] Compute `left_out` in `crates/vizier-core/src/agent_file/inspect.rs`. It takes the caller's permissions and the effective kinds as arguments, so the format module stays free of access logic:
+- [X] T052 [US7] Compute `left_out` in `crates/vizier-core/src/agent_file/inspect.rs`. It takes the caller's permissions and the effective kinds as arguments, so the format module stays free of access logic:
   - shell needs `agents:shell`;
   - functions need `agents:functions`;
   - secrets need `agents:secrets`;
@@ -319,10 +319,10 @@ Each appears in the story it proves. No other tests are listed.
   - a kind unavailable in this build or turned off is `kind_unavailable` or `kind_turned_off`.
 
   Drop each requirement whose `used_by` is entirely left out, and remove left-out items from the prefilled request.
-- [ ] T053 [US7] In `crates/vizier-core/src/service/agent_file.rs`, pass the caller's permissions to inspect. In `import`, refuse with `not_allowed` and the item's `field` any kept item that inspect would leave out.
-- [ ] T054 [P] [US7] Build `LeftOutNote` on `Notice` (it lists each item with its reason) in `design/src/components/LeftOutNote/`, with `index.ts` and stories in both themes.
-- [ ] T055 [US7] Render `LeftOutNote` at the top of `NewAgent.tsx` import mode, and keep left-out items off the page.
-- [ ] T056 [US7] Add service tests for a Chat preset caller in `crates/vizier-core/src/service/agent_file.rs` (tests module): shell, a function, a webhook trigger and a function-only secret are left out or not asked for, and a hand-made request that keeps the trigger answers `not_allowed`.
+- [X] T053 [US7] In `crates/vizier-core/src/service/agent_file.rs`, pass the caller's permissions to inspect. In `import`, refuse with `not_allowed` and the item's `field` any kept item that inspect would leave out.
+- [X] T054 [P] [US7] Build `LeftOutNote` on `Notice` (it lists each item with its reason) in `design/src/components/LeftOutNote/`, with `index.ts` and stories in both themes.
+- [X] T055 [US7] Render `LeftOutNote` at the top of `NewAgent.tsx` import mode, and keep left-out items off the page.
+- [X] T056 [US7] Add service tests for a Chat preset caller in `crates/vizier-core/src/service/agent_file.rs` (tests module): shell, a function, a webhook trigger and a function-only secret are left out or not asked for, and a hand-made request that keeps the trigger answers `not_allowed`.
 
 ---
 

@@ -61,7 +61,9 @@ export async function importFromFile(file: File, choices: ImportChoices): Promis
         try {
             await importAgent(file, choices)
         } catch (e) {
-            throw new Error(messageOf(e, 'The agent could not be imported.'))
+            // The field says which row of the page to point at.
+            const field = e instanceof ApiError ? (e.data as { field?: string } | undefined)?.field : undefined
+            throw Object.assign(new Error(messageOf(e, 'The agent could not be imported.')), { field })
         }
         await useAgents.getState().refresh()
         return { agentId, failures: [] }

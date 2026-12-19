@@ -162,17 +162,26 @@ fn decide(
 ) -> Result<Decided, ServiceError> {
     let vf = &file.vizierfile;
     let held = file.parts();
+    if let Some(missing) = choices.parts.iter().find(|p| !held.get(p).is_some_and(|size| size.count > 0)) {
+        return Err(refused("invalid", "parts".into(), format!("The file holds no {}", missing.as_str())));
+    }
     let mut decided = Decided {
-        parts: choices.parts.iter().copied().filter(|p| held.get(p).is_some_and(|size| size.count > 0)).collect(),
+        parts: choices.parts.clone(),
         skills: vf.skills.clone(),
         functions: if limits.functions() { vf.functions.clone() } else { vec![] },
         ..Default::default()
     };
 
+    let kept_functions: HashSet<String> = decided.functions.iter().map(|f| f.definition.name.clone()).collect();
+    let allowed_triggers: HashSet<&str> =
+        vf.triggers.iter().flatten().filter(|t| limits.trigger_blocked(deps, &t.kind).is_none()).map(|t| t.slug.as_str()).collect();
+    // A requirement used only by what can't come along isn't asked for, as inspect shows it.
+    let used = |used_by: &[String]| used_by.is_empty() || used_by.iter().any(|u| kept_functions.contains(u) || allowed_triggers.contains(u.as_str()));
+
     for requirement in &vf.requires.integrations {
         let field = format!("requirements.{}", requirement.name);
         let choice = choices.integrations.get(&requirement.name);
-        if matches!(choice, Some(IntegrationChoice::Removed)) {
+        if matches!(choice, Some(IntegrationChoice::Removed)) || !used(&requirement.used_by) {
             continue;
         }
         if let Some(reason) = limits.integration_blocked(deps, requirement) {
@@ -204,7 +213,6 @@ fn decide(
         decided.integrations.push((requirement.clone(), settings));
     }
 
-    let kept_functions: HashSet<&str> = decided.functions.iter().map(|f| f.definition.name.as_str()).collect();
     for requirement in &vf.requires.secrets {
         let field = format!("requirements.{}", requirement.name);
         match choices.secrets.get(&requirement.name) {
@@ -217,7 +225,7 @@ fn decide(
             }
             _ => {
                 // Asked for only when something that comes along reads it.
-                let read = requirement.used_by.is_empty() || requirement.used_by.iter().any(|f| kept_functions.contains(f.as_str()));
+                let read = used(&requirement.used_by);
                 if requirement.needed && read && limits.secrets() {
                     return Err(refused("requirement_unmet", field, format!("{} needs a value", requirement.name)));
                 }

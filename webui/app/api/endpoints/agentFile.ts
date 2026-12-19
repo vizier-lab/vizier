@@ -51,7 +51,7 @@ export const saveExport = (agentId: string, agentName: string, choice: ExportCho
 
 export type RequirementState =
     | { state: 'met' }
-    | { state: 'needs_key'; needs: string[] }
+    | { state: 'needs_key'; missing: string[] }
     | { state: 'needs_value' }
     | { state: 'provider_not_connected' }
 

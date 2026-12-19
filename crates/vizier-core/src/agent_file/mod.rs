@@ -167,8 +167,12 @@ pub enum FileForm {
 #[serde(rename_all = "snake_case", tag = "state")]
 pub enum RequirementState {
     Met,
-    /// An integration whose keys must be given; `needs` names the settings.
-    NeedsKey { needs: Vec<String> },
+    /// An integration whose keys must be given, named by their paths in its settings. Sent as
+    /// `missing`, apart from the requirement's own `needs` beside it.
+    NeedsKey {
+        #[serde(rename = "missing")]
+        needs: Vec<String>,
+    },
     /// A secret with no value yet.
     NeedsValue,
     /// The model's provider is not connected here.

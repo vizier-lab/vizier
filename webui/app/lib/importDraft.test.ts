@@ -8,6 +8,10 @@ import {
     heldImport,
     heldParts,
     holdImport,
+    importSectionOf,
+    leftOutItems,
+    requirementProblems,
+    startingDecisions,
     unreadableReason,
 } from './importDraft'
 
@@ -98,5 +102,35 @@ describe('importDraft', () => {
         expect(
             unreadableReason(new ApiError(403, 'forbidden', 'Not allowed'))
         ).toBe('Not allowed')
+    })
+
+    it('asks for each missing key and secret, by the server’s field names', () => {
+        const needy: ImportPlan = {
+            ...plan,
+            model: { state: 'provider_not_connected' },
+            integrations: [
+                { name: 'brave', kind: 'brave_search', family: 'addon', needed: true, enabled: true, settings: {}, needs: ['api_key'], used_by: [], state: 'needs_key', missing: ['api_key'] },
+                { name: 'docs', kind: 'mcp_stdio', family: 'mcp', needed: false, enabled: true, settings: {}, needs: ['env.TOKEN'], used_by: [], state: 'needs_key', missing: ['env.TOKEN'] },
+            ],
+            secrets: [{ name: 'OPENWEATHER_KEY', needed: true, used_by: ['weather'], state: 'needs_value' }],
+        }
+        const draft = draftOf(needy)
+        const decisions = startingDecisions(needy)
+        expect(Object.keys(requirementProblems(needy, draft, decisions))).toEqual(['provider', 'requirements.brave.api_key', 'requirements.OPENWEATHER_KEY'])
+
+        draft.form.provider = 'openai'
+        decisions.integrations.brave = { action: 'keep', keys: { api_key: 'k' } }
+        decisions.secrets.OPENWEATHER_KEY = { action: 'set', value: 'v' }
+        expect(requirementProblems(needy, draft, decisions)).toEqual({})
+        expect(importSectionOf(needy, 'requirements.brave.api_key')).toBe('import-addon')
+        expect(importSectionOf(needy, 'requirements.OPENWEATHER_KEY')).toBe('import-secrets')
+    })
+
+    it('says what is left out and why', () => {
+        const items = leftOutItems({ ...plan, left_out: [{ what: 'shell', name: 'shell', reason: 'role_shell' }, { what: 'function', name: 'weather', reason: 'role_functions' }] })
+        expect(items).toEqual([
+            { name: 'Run commands', reason: 'your role can’t let an agent run commands' },
+            { name: 'weather (function)', reason: 'your role can’t add functions' },
+        ])
     })
 })

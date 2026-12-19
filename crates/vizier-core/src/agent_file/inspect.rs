@@ -29,19 +29,23 @@ pub async fn plan(deps: &VizierDependencies, who: &Principal, file: &AgentFile) 
         tools.shell = None;
     }
     let out = |what: &str, name: &str| left_out.iter().any(|l| l.what == what && l.name == name);
+    // A requirement used only by what is left out isn't asked for.
+    let unused = |used_by: &[String]| {
+        !used_by.is_empty() && used_by.iter().all(|u| out("function", u) || out("trigger", u))
+    };
 
     let integrations = vf
         .requires
         .integrations
         .iter()
-        .filter(|r| !out("integration", &r.name))
+        .filter(|r| !out("integration", &r.name) && !unused(&r.used_by))
         .map(|r| PlannedIntegration { requirement: r.clone(), state: integration_state(deps, r) })
         .collect();
     let secrets = vf
         .requires
         .secrets
         .iter()
-        .filter(|r| !out("secret", &r.name))
+        .filter(|r| !out("secret", &r.name) && !unused(&r.used_by))
         .map(|r| PlannedSecret { requirement: r.clone(), state: RequirementState::NeedsValue })
         .collect();
     let schedules = vf.schedules.clone().unwrap_or_default();

@@ -1,10 +1,6 @@
 import { ApiError } from '../api/client'
 import type { AgentDetail, AgentInput } from '../api/endpoints/agents'
-import type {
-    ExportPart,
-    ImportChoices,
-    ImportPlan,
-} from '../api/endpoints/agentFile'
+import type { ExportPart, ImportChoices, ImportPlan, IntegrationChoice, SecretChoice } from '../api/endpoints/agentFile'
 import { emptyForm, fromDetail, toInput } from './agentForm'
 import { newDraft, type AgentDraft } from './agentDraft'
 
@@ -85,32 +81,107 @@ export const heldParts = (plan: ImportPlan): ExportPart[] =>
         (p) => (plan.parts[p]?.count ?? 0) > 0
     )
 
-/**
- * What Create sends: the page's settings over the file's, so settings the page doesn't show
- * travel unchanged, the parts kept, and each schedule and trigger with its on or off.
- */
-export function choicesOf(
-    plan: ImportPlan,
-    draft: AgentDraft,
-    parts: ExportPart[]
-): ImportChoices {
-    const input = toInput(draft.form)
+/** What the person decided on the page beyond the settings: keys, secret values, and what is on. */
+export type ImportDecisions = {
+    integrations: Record<string, IntegrationChoice>
+    secrets: Record<string, SecretChoice>
+    schedules: Record<string, boolean>
+    triggers: Record<string, boolean>
+}
+
+/** Every schedule and trigger as it was exported, and nothing set up yet. */
+export function startingDecisions(plan: ImportPlan): ImportDecisions {
     return {
-        agent: {
-            ...plan.agent,
-            ...input,
-            tools: { ...plan.agent.tools, ...input.tools },
-        },
-        parts,
-        schedules: Object.fromEntries(
-            plan.schedules.map((s) => [s.slug, s.active])
-        ),
-        triggers: Object.fromEntries(
-            plan.triggers.map((t) => [t.slug, t.active])
-        ),
         integrations: {},
         secrets: {},
+        schedules: Object.fromEntries(plan.schedules.map((s) => [s.slug, s.active])),
+        triggers: Object.fromEntries(plan.triggers.map((t) => [t.slug, t.active])),
     }
+}
+
+/**
+ * What Create sends: the page's settings over the file's, so settings the page doesn't show
+ * travel unchanged, the parts kept, and every decision.
+ */
+export function choicesOf(plan: ImportPlan, draft: AgentDraft, parts: ExportPart[], decisions: ImportDecisions = startingDecisions(plan)): ImportChoices {
+    const input = toInput(draft.form)
+    return {
+        agent: { ...plan.agent, ...input, tools: { ...plan.agent.tools, ...input.tools } },
+        parts,
+        ...decisions,
+    }
+}
+
+/** The keys an integration still needs here, by path in its settings. */
+export const missingKeys = (r: ImportPlan['integrations'][number]): string[] => (r.state === 'needs_key' ? r.missing : [])
+
+/** Whether a requirement still needs something before Create, given what the person entered. */
+export function integrationReady(r: ImportPlan['integrations'][number], choice: IntegrationChoice | undefined): boolean {
+    if (choice?.action === 'removed') return true
+    const keys = choice?.action === 'keep' ? (choice.keys ?? {}) : {}
+    return missingKeys(r).every((path) => !!keys[path])
+}
+
+export const secretReady = (r: ImportPlan['secrets'][number], choice: SecretChoice | undefined): boolean =>
+    r.state !== 'needs_value' || choice?.action === 'removed' || (choice?.action === 'set' && choice.value !== '')
+
+/**
+ * What stops Create, keyed as the server names it (`requirements.<name>[.<path>]`, `provider`), so a
+ * refusal from either lands on the same row.
+ */
+export function requirementProblems(plan: ImportPlan, draft: AgentDraft, decisions: ImportDecisions): Record<string, string> {
+    const problems: Record<string, string> = {}
+    if (plan.model.state === 'provider_not_connected' && draft.form.provider === plan.agent.provider)
+        problems.provider = `${plan.agent.provider} isn’t connected here. Pick another, or connect it in Settings.`
+    for (const r of plan.integrations) {
+        if (!r.needed || integrationReady(r, decisions.integrations[r.name])) continue
+        const keys = decisions.integrations[r.name]?.action === 'keep' ? ((decisions.integrations[r.name] as { keys?: Record<string, string> }).keys ?? {}) : {}
+        const path = missingKeys(r).find((p) => !keys[p])
+        problems[`requirements.${r.name}.${path}`] = `${r.name} needs ${path}.`
+    }
+    for (const r of plan.secrets) {
+        if (r.needed && !secretReady(r, decisions.secrets[r.name])) problems[`requirements.${r.name}`] = `${r.name} needs a value.`
+    }
+    return problems
+}
+
+/** The section of the import page a problem's row is in. */
+export function importSectionOf(plan: ImportPlan, field: string): string | undefined {
+    if (!field.startsWith('requirements.')) return undefined
+    const name = field.slice('requirements.'.length)
+    const integration = plan.integrations.find((r) => name === r.name || name.startsWith(`${r.name}.`))
+    if (integration) return `import-${integration.family}`
+    return plan.secrets.some((r) => r.name === name) ? 'import-secrets' : undefined
+}
+
+/** Whether a problem's field is about this requirement. */
+export const isAbout = (field: string, name: string) => field === `requirements.${name}` || field.startsWith(`requirements.${name}.`)
+
+const LEFT_OUT_WHAT: Record<string, string> = {
+    shell: 'Run commands',
+    function: 'function',
+    secret: 'secret',
+    integration: 'integration',
+    trigger: 'trigger',
+    schedule: 'schedule',
+}
+
+const LEFT_OUT_WHY: Record<string, string> = {
+    role_shell: 'your role can’t let an agent run commands',
+    role_functions: 'your role can’t add functions',
+    role_secrets: 'your role can’t set secrets',
+    role_integrations: 'your role can’t add integrations',
+    role_public_webhooks: 'your role can’t open public webhooks',
+    kind_unavailable: 'this install doesn’t have it',
+    kind_turned_off: 'turned off on this install',
+}
+
+/** What the import leaves out, in the person's words, for the note at the top of the page. */
+export function leftOutItems(plan: ImportPlan): { name: string; reason: string }[] {
+    return plan.left_out.map((l) => ({
+        name: l.what === 'shell' ? LEFT_OUT_WHAT.shell : `${l.name} (${LEFT_OUT_WHAT[l.what] ?? l.what})`,
+        reason: LEFT_OUT_WHY[l.reason] ?? l.reason,
+    }))
 }
 
 const UNREADABLE: Record<string, string> = {

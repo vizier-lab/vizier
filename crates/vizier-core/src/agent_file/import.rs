@@ -265,8 +265,10 @@ impl Stage<'_> {
                 last_executed_at: None,
                 timestamp: now,
             };
+            // A one-time schedule whose time has gone would fire at once: it comes in off.
+            let passed = matches!(&task.schedule, TaskSchedule::OneTimeTask(at) if *at <= now);
             self.deps.storage.save_task(task.clone()).await?;
-            staged.tasks.push((task, *on));
+            staged.tasks.push((task, *on && !passed));
         }
         Ok(())
     }
@@ -292,7 +294,8 @@ impl Stage<'_> {
                 instruction: definition.instruction.clone(),
                 settings,
                 requester: Requester::User(self.who.username.clone()),
-                delivers_to: Some(self.who.user_id.clone()),
+                // The owner, who is the importer.
+                delivers_to: None,
                 is_active: false,
                 awaiting_approval: false,
                 needs_attention: None,
@@ -316,18 +319,12 @@ impl Stage<'_> {
 
 /// Switches on the schedules and triggers that were on, now that the agent runs.
 pub async fn activate(deps: &VizierDependencies, staged: &Staged) -> Result<()> {
-    for (task, on) in &staged.tasks {
-        if *on {
-            deps.storage.save_task(Task { is_active: true, ..task.clone() }).await?;
-        }
+    let tasks: Vec<Task> = staged.tasks.iter().filter(|(_, on)| *on).map(|(t, _)| t.clone()).collect();
+    let triggers: Vec<_> = staged.triggers.iter().filter(|(_, on)| *on).map(|(t, _)| t.clone()).collect();
+    if tasks.is_empty() && triggers.is_empty() {
+        return Ok(());
     }
-    for (trigger, on) in &staged.triggers {
-        if *on {
-            let mut trigger = trigger.clone();
-            trigger.is_active = true;
-            deps.storage.save_trigger(&trigger).await?;
-        }
-    }
+    deps.storage.activate_imported(&tasks, &triggers).await?;
     Ok(())
 }
 

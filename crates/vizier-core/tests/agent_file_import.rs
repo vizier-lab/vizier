@@ -5,6 +5,11 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use vizier_core::{
+    agents_client::{AgentTurn, AgentsClient},
+    schema::{
+        AgentHealthStatus, AgentSummary, AppCall, AppCallOutcome, IntegrationStatus, VizierRequest, VizierSession,
+        trigger::{CheckOutcome, MonitorCheck},
+    },
     agent_file::{ExportChoice, ImportChoices, Part, SecretChoice},
     auth::{AuthMethod, Principal},
     config::{VizierConfig, provider::ProviderId},
@@ -276,3 +281,171 @@ async fn assert_nothing_of(runtime: &VizierRuntime, agent_id: &str) {
 }
 
 
+/// Where the fake agents client breaks the import.
+#[derive(Clone, Copy, PartialEq)]
+enum BreakAt {
+    /// The agent is refused when built, after every row is staged.
+    Create,
+    /// The agent is created, then turning its schedules on fails.
+    Activate,
+}
+
+/// The real agents client, with one step made to fail.
+struct Breaks {
+    inner: std::sync::Arc<dyn AgentsClient>,
+    storage: std::sync::Arc<vizier_core::storage::VizierStorage>,
+    at: BreakAt,
+}
+
+#[async_trait::async_trait]
+impl AgentsClient for Breaks {
+    async fn request(&self, a: &str, s: &VizierSession, r: VizierRequest) -> vizier_core::Result<AgentTurn> {
+        self.inner.request(a, s, r).await
+    }
+    async fn abort(&self, a: &str, s: &VizierSession) -> vizier_core::Result<()> {
+        self.inner.abort(a, s).await
+    }
+    async fn create(&self, agent_id: &str, config: AgentConfig) -> vizier_core::Result<AgentSummary> {
+        if self.at == BreakAt::Create {
+            return vizier_core::error::throw_vizier_error("create", std::io::Error::other("the provider refused the key"));
+        }
+        let summary = self.inner.create(agent_id, config).await?;
+        // Takes away a staged schedule, so turning it on fails.
+        self.storage.delete_task(agent_id.into(), "weekly-digest".into()).await.unwrap();
+        Ok(summary)
+    }
+    async fn update(&self, a: &str, c: AgentConfig) -> vizier_core::Result<AgentSummary> {
+        self.inner.update(a, c).await
+    }
+    async fn delete(&self, a: &str, w: bool) -> vizier_core::Result<AgentSummary> {
+        self.inner.delete(a, w).await
+    }
+    async fn restart(&self, a: &str) -> vizier_core::Result<AgentSummary> {
+        self.inner.restart(a).await
+    }
+    async fn health(&self, a: &str) -> vizier_core::Result<AgentHealthStatus> {
+        self.inner.health(a).await
+    }
+    async fn integration_status(&self, a: &str) -> vizier_core::Result<std::collections::HashMap<String, IntegrationStatus>> {
+        self.inner.integration_status(a).await
+    }
+    async fn refresh_integrations(&self, a: &str) -> vizier_core::Result<()> {
+        self.inner.refresh_integrations(a).await
+    }
+    async fn run_check(&self, a: &str, c: MonitorCheck) -> CheckOutcome {
+        self.inner.run_check(a, c).await
+    }
+    async fn app_function(&self, a: &str, c: AppCall) -> vizier_core::Result<AppCallOutcome> {
+        self.inner.app_function(a, c).await
+    }
+}
+
+/// Every place an agent's files could be left: no folder named after it under the workspace.
+fn no_folder_named(root: &std::path::Path, agent_id: &str) {
+    for entry in walk(root) {
+        assert!(entry.file_name().and_then(|n| n.to_str()) != Some(agent_id) || !entry.is_dir(), "left behind: {}", entry.display());
+    }
+}
+
+fn walk(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = vec![];
+    for entry in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            out.extend(walk(&path));
+        }
+        out.push(path);
+    }
+    out
+}
+
+#[tokio::test]
+async fn an_import_that_fails_at_create_or_activation_leaves_nothing_behind() {
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let file = exported(&from).await;
+
+    for at in [BreakAt::Create, BreakAt::Activate] {
+        let (to, dir) = install().await;
+        let mut deps = to.deps().clone();
+        deps.agents = std::sync::Arc::new(Breaks { inner: deps.agents.clone(), storage: deps.storage.clone(), at });
+        let s = vizier_core::service::Services::new(deps);
+        let who = importer();
+        let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+        match agent_file::import(&s, &who, file.path(), choices(&plan)).await {
+            Err(ServiceError::Invalid { code, .. }) => assert_eq!(code.as_deref(), Some("import_failed")),
+            other => panic!("expected import_failed, got {other:?}"),
+        }
+        assert_nothing_of(&to, "pele").await;
+        assert!(to.deps().agents.health("pele").await.is_err(), "no agent is running");
+        no_folder_named(dir.path(), "pele");
+    }
+}
+
+#[tokio::test]
+async fn a_role_that_cant_give_everything_imports_what_it_can() {
+    use vizier_core::{schema::trigger::Trigger, storage::trigger::TriggerStorage};
+    let (from, _a) = install().await;
+    pele(&from).await;
+    from.deps()
+        .storage
+        .create_trigger(&Trigger {
+            id: "trg-1".into(),
+            agent_id: "pele".into(),
+            slug: "new-booking".into(),
+            kind: "webhook".into(),
+            title: "New booking".into(),
+            instruction: "File it".into(),
+            settings: serde_json::json!({ "token": "t", "signing_secret": "s" }),
+            requester: Requester::User(OWNER.into()),
+            delivers_to: Some(OWNER.into()),
+            is_active: true,
+            awaiting_approval: false,
+            needs_attention: None,
+            secret_held: true,
+            overlap: Default::default(),
+            hourly_limit: None,
+            cooldown_secs: 0,
+            triage: None,
+            summary_hours: None,
+            last_summary_at: None,
+            created_at: vizier_core::time::now(),
+            last_fired_at: None,
+        })
+        .await
+        .unwrap();
+    let choice = ExportChoice { parts: vec![Part::Memories], schedules: true, triggers: true };
+    let file = agent_file::export(&from.services(), &person(OWNER, &[]), "pele", &choice).await.unwrap().file;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    // A Chat preset role: it may create agents, nothing more.
+    let who = person("chatter", &[vizier_core::access::perm::CREATE]);
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    let left: Vec<(&str, &str)> = plan.left_out.iter().map(|l| (l.what.as_str(), l.name.as_str())).collect();
+    assert!(left.contains(&("function", "weather")), "{left:?}");
+    assert!(left.contains(&("trigger", "new-booking")), "{left:?}");
+    assert!(plan.secrets.is_empty(), "a secret only the function reads isn't asked for");
+    assert!(plan.triggers.is_empty());
+
+    // A hand-made request that keeps the trigger is refused, naming it.
+    let mut kept = choices(&plan);
+    kept.secrets.clear();
+    kept.triggers.insert("new-booking".into(), true);
+    match agent_file::import(&s, &who, file.path(), kept).await {
+        Err(ServiceError::Unprocessable { code, data, .. }) => {
+            assert_eq!(code, "not_allowed");
+            assert_eq!(data["field"], "triggers.new-booking");
+        }
+        other => panic!("expected not_allowed, got {other:?}"),
+    }
+
+    // What it may give comes along; the rest doesn't.
+    let mut given = choices(&plan);
+    given.secrets.clear();
+    agent_file::import(&s, &who, file.path(), given).await.unwrap();
+    let storage = &to.deps().storage;
+    assert!(storage.list_custom_tools("pele", true).await.unwrap().is_empty(), "no function");
+    assert!(storage.list_agent_secrets("pele").await.unwrap().is_empty(), "no secret");
+    assert!(storage.list_triggers(Some("pele")).await.unwrap().is_empty(), "no trigger");
+}

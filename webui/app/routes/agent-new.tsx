@@ -1,10 +1,12 @@
-import { ActionBar, Button, ImportFileSection, Notice } from '@vizier/design'
+import { ActionBar, Button, ImportFileSection, LeftOutNote, Notice } from '@vizier/design'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router'
 import type { ExportPart } from '../api/endpoints/agentFile'
 import { importFromFile } from '../lib/createAgent'
 import { bytes } from '../lib/format'
-import { choicesOf, draftOf, dropImport, heldImport, heldParts } from '../lib/importDraft'
+import { integrationKinds, type Kind } from '../api/endpoints/integrations'
+import { choicesOf, draftOf, dropImport, heldImport, heldParts, importSectionOf, leftOutItems, requirementProblems, startingDecisions, type ImportDecisions } from '../lib/importDraft'
+import { ImportSections } from '../screens/agents/ImportSections'
 import { maySelfManage, usePermissions } from '../lib/access'
 import { draftProblems, hasAnswers, newDraft, withoutTurnedOff, type AgentDraft } from '../lib/agentDraft'
 import { AgentSettings, foldOf, sectionOf } from '../screens/agents/settings/AgentSettings'
@@ -32,6 +34,17 @@ export default function AgentNew() {
     const [imported] = useState(() => (params.get('import') === '1' ? heldImport() : undefined))
     const [parts, setParts] = useState<ExportPart[]>(() => (imported ? heldParts(imported.plan) : []))
     const [draft, setDraft] = useState<AgentDraft>(() => (imported ? draftOf(imported.plan) : (handed ?? newDraft('custom'))))
+    const [decisions, setDecisions] = useState<ImportDecisions | undefined>(() => (imported ? startingDecisions(imported.plan) : undefined))
+    // The field a refused import named, until the person changes something.
+    const [refusedField, setRefusedField] = useState<string>()
+    // An import is one request that can take a while: the button waits with it.
+    const [importing, setImporting] = useState(false)
+    // Channels' and MCP servers' kinds too: the file's integrations can be of any family.
+    const [allKinds, setAllKinds] = useState<Kind[]>()
+    useEffect(() => {
+        if (!imported) return
+        Promise.all((['addon', 'channel', 'mcp'] as const).map((f) => integrationKinds(f).catch(() => [] as Kind[]))).then((lists) => setAllKinds(lists.flat()))
+    }, [imported])
     const [tried, setTried] = useState(false)
     const [refused, setRefused] = useState<string>()
     const [reveal, setReveal] = useState<{ fold: string; at: number }>()
@@ -43,8 +56,11 @@ export default function AgentNew() {
 
     useEffect(() => dropImport, [])
 
-    const problems = useMemo(() => customProblems(draft, kinds), [draft, kinds])
-    const shown = tried ? problems : {}
+    const problems = useMemo(
+        () => ({ ...customProblems(draft, kinds), ...(imported && decisions ? requirementProblems(imported.plan, draft, decisions) : {}) }),
+        [draft, kinds, imported, decisions]
+    )
+    const shown = tried ? { ...problems, ...(refusedField && refused ? { [refusedField]: refused } : {}) } : {}
 
     // An import always asks: the file would have to be picked again.
     const unsaved = () => (!!imported || hasAnswers(draft, kinds)) && !leaving.current
@@ -57,29 +73,44 @@ export default function AgentNew() {
         return () => window.removeEventListener('beforeunload', warn)
     }, [draft, kinds]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const create = useCreate((back, reason) => {
+    const create = useCreate((back, reason, field) => {
         setDraft(back)
         setRefused(reason)
+        setImporting(false)
+        if (field) {
+            setRefusedField(field)
+            setTried(true)
+            reach(field)
+        }
         leaving.current = false
     })
+
+    // Scroll to the section a problem is in and focus its first field.
+    const reach = (field: string) => {
+        const section = (imported && importSectionOf(imported.plan, field)) || sectionOf(field)
+        const fold = foldOf(field)
+        if (fold) setReveal({ fold, at: Date.now() })
+        requestAnimationFrame(() => {
+            const el = document.getElementById(section)
+            el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+            el?.querySelector<HTMLElement>('[aria-invalid=true], input, button')?.focus({ preventScroll: true })
+        })
+    }
 
     const submit = () => {
         const first = Object.keys(problems)[0]
         if (first) {
             setTried(true)
-            const section = sectionOf(first)
-            const fold = foldOf(first)
-            if (fold) setReveal({ fold, at: Date.now() })
-            requestAnimationFrame(() => {
-                const el = document.getElementById(section)
-                el?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-                el?.querySelector<HTMLElement>('[aria-invalid=true], input, button')?.focus({ preventScroll: true })
-            })
+            reach(first)
             return
         }
         setRefused(undefined)
         leaving.current = true
-        if (imported) create(draft, (d) => importFromFile(imported.file, choicesOf(imported.plan, d, parts)))
+        setRefusedField(undefined)
+        if (imported) {
+            setImporting(true)
+            create(draft, (d) => importFromFile(imported.file, choicesOf(imported.plan, d, parts, decisions)))
+        }
         else create(draft)
     }
 
@@ -103,6 +134,7 @@ export default function AgentNew() {
                     {refused}
                 </Notice>
             )}
+            {imported && plan && <LeftOutNote agentName={draft.form.name || plan.agent.name} items={leftOutItems(plan)} />}
             {imported && plan && (
                 <ImportFileSection
                     id="from-file"
@@ -128,16 +160,33 @@ export default function AgentNew() {
                 kinds={kinds}
                 permissions={permissions}
                 reveal={reveal}
+                modelNote={
+                    plan?.model.state === 'provider_not_connected' && draft.form.provider === plan.agent.provider
+                        ? `From the file. ${plan.agent.provider} isn’t connected here.`
+                        : undefined
+                }
+                importing={
+                    plan && decisions ? (
+                        <ImportSections
+                            agentName={draft.form.name || plan.agent.name}
+                            plan={plan}
+                            decisions={decisions}
+                            onDecisions={setDecisions}
+                            kinds={allKinds}
+                            errors={shown}
+                        />
+                    ) : undefined
+                }
             />
             <ActionBar
                 className="-mb-20 sm:-mb-24"
                 end={
                     <>
-                        <Button onClick={() => navigate(-1)}>
+                        <Button onClick={() => navigate(-1)} disabled={importing}>
                             Cancel
                         </Button>
-                        <Button variant="primary" icon="plus" onClick={submit}>
-                            Create agent
+                        <Button variant="primary" icon={importing ? undefined : 'plus'} onClick={submit} disabled={importing}>
+                            {importing ? 'Importing…' : 'Create agent'}
                         </Button>
                     </>
                 }

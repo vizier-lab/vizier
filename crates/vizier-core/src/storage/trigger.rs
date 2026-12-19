@@ -87,6 +87,9 @@ pub trait TriggerStorage {
     /// Refused when the slug is taken on the agent.
     async fn create_trigger(&self, trigger: &Trigger) -> Result<()>;
     async fn save_trigger(&self, trigger: &Trigger) -> Result<()>;
+    /// Turns on an imported agent's schedules and triggers together, in one transaction: either
+    /// every one that was on in the file runs, or none does.
+    async fn activate_imported(&self, tasks: &[crate::schema::Task], triggers: &[Trigger]) -> Result<()>;
     async fn get_trigger(&self, agent_id: &str, slug: &str) -> Result<Option<Trigger>>;
     async fn get_trigger_by_id(&self, id: &str) -> Result<Option<Trigger>>;
     /// One agent's, or every agent's when `agent_id` is `None`.
@@ -201,6 +204,9 @@ impl TriggerStorage for VizierStorage {
     }
     async fn save_trigger(&self, trigger: &Trigger) -> Result<()> {
         self.0.save_trigger(trigger).await
+    }
+    async fn activate_imported(&self, tasks: &[crate::schema::Task], triggers: &[Trigger]) -> Result<()> {
+        self.0.activate_imported(tasks, triggers).await
     }
     async fn get_trigger(&self, agent_id: &str, slug: &str) -> Result<Option<Trigger>> {
         self.0.get_trigger(agent_id, slug).await

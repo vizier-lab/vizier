@@ -42,7 +42,7 @@ export function useAddonKinds(enabled = true): Kind[] | undefined {
  * first run) is let go of at once, since a model download can take minutes; a refusal hands the
  * draft back with the server's reason. `run` is how it is made: a create, or an import.
  */
-export function useCreate(onRefused: (draft: AgentDraft, reason: string) => void) {
+export function useCreate(onRefused: (draft: AgentDraft, reason: string, field?: string) => void) {
     const navigate = useNavigate()
     const location = useLocation()
     const where = useRef(location.pathname)
@@ -56,7 +56,12 @@ export function useCreate(onRefused: (draft: AgentDraft, reason: string) => void
                 // Only when the person is still where they pressed Create: never pull them off other work.
                 if (where.current === from) navigate(`/${agentId}/chat`)
             },
-            (e) => onRefused(draft, e instanceof Error ? e.message : 'The agent could not be created.')
+            (e) => {
+                const reason = e instanceof Error ? e.message : 'The agent could not be created.'
+                // Someone who has moved on hears of it here; the page they left can't show it.
+                if (where.current !== from) toast.error(`${draft.form.name} wasn’t created`, reason)
+                onRefused(draft, reason, (e as { field?: string } | null)?.field)
+            }
         )
     }
 }
