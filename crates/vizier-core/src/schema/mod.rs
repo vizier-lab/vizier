@@ -47,6 +47,7 @@ pub use detached::{
     DetachedScriptState, new_detached_id,
 };
 pub use commands::{
+    AgentExportAnswer, AgentExportCommand, AgentImportAnswer, AgentImportCommand,
     AppCall, AppCallOutcome, AppCaller,
     AgentCommand, AgentCommandResult, AgentHealthStatus, AgentModelInfo, AgentRunState,
     AgentSummary, ChannelHealth, ChannelPlatform, ChannelState, CommandRequest, CommandResponse,

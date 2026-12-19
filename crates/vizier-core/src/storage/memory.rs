@@ -202,6 +202,15 @@ pub trait MemoryStorage {
         limits: &ChunkLimits,
     ) -> Result<ImportReport>;
 
+    /// An imported agent's documents, every bundle `core` included, written before the agent
+    /// exists and without passages: `(bundle, path, markdown)`.
+    async fn import_agent_documents(
+        &self,
+        agent_id: &str,
+        documents: Vec<(String, String, Vec<u8>)>,
+        origin: &RevisionOrigin,
+    ) -> Result<usize>;
+
     // ---- version history ----
 
     /// Newest-first. Lazily seeds the baseline revision when the document exists but has no
@@ -457,6 +466,15 @@ impl MemoryStorage for VizierStorage {
         self.0
             .import_bundle(agent_id, bundle, zip_bytes, origin, indexer, limits)
             .await
+    }
+
+    async fn import_agent_documents(
+        &self,
+        agent_id: &str,
+        documents: Vec<(String, String, Vec<u8>)>,
+        origin: &RevisionOrigin,
+    ) -> Result<usize> {
+        self.0.import_agent_documents(agent_id, documents, origin).await
     }
 
     async fn list_memory_revisions(

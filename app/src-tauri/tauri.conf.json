@@ -45,7 +45,23 @@
         "installMode": "currentUser"
       }
     },
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": ["vz"],
+        "name": "Vizier agent",
+        "description": "An agent saved from Vizier",
+        "mimeType": "application/x-vizier-agent",
+        "role": "Viewer"
+      },
+      {
+        "ext": ["Vizierfile"],
+        "name": "Vizierfile",
+        "description": "An agent's settings, saved from Vizier",
+        "mimeType": "application/x-vizierfile",
+        "role": "Viewer"
+      }
+    ]
   },
   "plugins": {
     "deep-link": {

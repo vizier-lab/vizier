@@ -78,3 +78,16 @@ The product-facing term is still **Core**; only where it lives changed. `templat
 A chat turn marks the chat for reflection (see [scheduler.md](scheduler.md)); a side chat, a silent read the agent took no part in, a task run, a dream and a worker's session do not (`VizierChannelId::reflects`). A reflection and a dream are **learning turns** (`ToolContext::in_learning`): nobody is there, so their scripts reach only `LEARNING_TOOL_NAMES` and the journal reader, and whatever they save is attributed to them in the version history. In a chat, the boot prompt has the agent save a correction or a "remember this" before it answers.
 
 The journal is read through `service::learning`, by people who may edit the agent. An entry names its chat only to someone who may open that chat; a chat they may not open and a deleted one look the same.
+
+## Export and import (`crates/vizier-core/src/agent_file/`, `service/agent_file.rs`)
+
+An agent travels as a **Vizierfile** (YAML: its settings, skills, functions, schedules, triggers and *requirements*) or a **`.vz`** zip that holds the Vizierfile, a `manifest.json` of checksums, and the parts chosen at export: `memory/`, `journal/entries.jsonl`, `artifacts/` and `history/`. Integrations and secrets are written as requirements, never as values: `strip.rs` removes every key, and an import asks for them again. Who may export, and whether conversations may go, is decided in `service::agent_file`, not in the handlers.
+
+An import is two calls. **Inspect** reads the file and writes nothing: it returns an `ImportPlan` with each requirement's state on this install, the parts, and what the importer's role leaves out (`inspect::Limits`). **Import** checks the person's choices against the same rules, then:
+
+1. reserves the ID in process (`deps.agent_imports`), so a create or a second import of the same ID waits for it; two processes sharing one database are not covered, and the later one fails at create and purges;
+2. stages every row with the agent inactive: memories, journal, artifacts, history, skills, functions, integrations, secrets, and schedules and triggers **switched off**, so nothing runs before the agent exists;
+3. creates the agent through `AgentsClient`, like any create;
+4. activates the schedules and triggers the person kept on, in one transaction (`activate_imported`).
+
+A failure before step 3 removes what was staged with `storage.purge_agent`, which needs no agent row, plus its artifacts, pages and skills; a failure after it deletes the agent as an ordinary delete would. Either way nothing is left, and `tests/agent_file_import.rs` checks that table by table. Imported conversations become the importer's own chats (`HTTP(importer, "vizier-webui")`), with the original times and author names; learning starts after the agent exists, so reflection never reads them.

@@ -34,13 +34,13 @@ flume.workspace = true
 tokio.workspace = true
 bytes.workspace = true
 anyhow.workspace = true
+tempfile.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
 vizier-fleet.workspace = true
 axum.workspace = true
 tower = { version = "0.5", features = ["util"] }
-tempfile.workspace = true
 
 [build-dependencies]
 protox.workspace = true

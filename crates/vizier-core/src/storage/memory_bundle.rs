@@ -2430,6 +2430,41 @@ impl BundleMemoryStore {
         Ok(report)
     }
 
+    /// Writes an imported agent's documents, every bundle `core` included, before the agent
+    /// exists. Each document arrives with its revision and links in one transaction; passages
+    /// are left to the reconcile the agent runs when it starts. `documents` is
+    /// `(bundle, path, markdown with frontmatter)`. Returns how many were written.
+    pub async fn import_agent_documents(
+        &self,
+        agent_id: &str,
+        documents: Vec<(String, String, Vec<u8>)>,
+        origin: &RevisionOrigin,
+    ) -> Result<usize> {
+        let mut written = 0;
+        for (bundle, path, bytes) in documents {
+            let path = normalize_path(&path);
+            check_address(agent_id, &bundle, &path)?;
+            let (mut fm, content) = parse_markdown_bytes::<MemoryFrontMatter>(&bytes)
+                .map_err(|e| anyhow!("memory/{bundle}/{path}.md is not a memory document: {e}"))?;
+            fm.bundle = bundle.clone();
+            fm.agent_id = agent_id.to_string();
+            fm.slug = path.clone();
+            fm.relations = parse_relations(&content);
+            let conn = self.conn.lock()?;
+            let tx = conn.transaction()?;
+            Self::lock_agent(&tx, agent_id)?;
+            Self::store_document(&tx, agent_id, &bundle, &path, &fm, &content)?;
+            let canonical = memory_canonical(&fm.title, &fm.tags, &content)?;
+            memory_revision::record(&tx, agent_id, &bundle, &path, Some(&canonical), origin, None)?;
+            Self::rewrite_edges(&tx, agent_id, &bundle, &path, &fm.relations)?;
+            tx.commit()?;
+            written += 1;
+        }
+        let conn = self.conn.lock()?;
+        Self::recompute_broken(&conn, agent_id)?;
+        Ok(written)
+    }
+
     // ---- version history ----
 
     fn revision_summary(row: &MemoryRevisionRow, latest_seq: i64) -> MemoryRevisionSummary {

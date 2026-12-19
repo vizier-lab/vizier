@@ -887,6 +887,25 @@ message FieldType {
   }
 }
 
+// What a file holds, shown at the top of the import page.
+message FileFacts {
+  uint64 bytes = 1;
+  FileForm.Enum form = 2;
+  // The Vizier version that wrote it.
+  string vizier_version = 3;
+  // When it was written, for a `.vz`.
+  optional string written_at = 4;
+}
+
+message FileForm {
+  enum Enum {
+    FILE_FORM_UNSPECIFIED = 0;
+    archive = 1;
+    vizierfile = 2;
+    folder = 3;
+  }
+}
+
 message Fix {
   string agent_id = 1;
   FixKind.Enum kind = 2;
@@ -1177,6 +1196,17 @@ message LearningReview {
   string cycle_id = 2;
 }
 
+// Something in the file the import leaves out, and why.
+message LeftOut {
+  // Its name in the file.
+  string name = 1;
+  // `role_shell`, `role_functions`, `role_secrets`, `role_integrations`,
+  // `role_public_webhooks`, `kind_unavailable` or `kind_turned_off`.
+  string reason = 2;
+  // `shell`, `function`, `secret`, `integration`, `trigger` or `schedule`.
+  string what = 3;
+}
+
 // The other agents a legacy integration is still linked to.
 message LegacyLinked {
   // Those the caller can see.
@@ -1396,10 +1426,30 @@ message OverlapPolicy {
   }
 }
 
+// How many of a part there are, and how many bytes they take.
+message PartSize {
+  uint64 bytes = 1;
+  uint64 count = 2;
+}
+
 message PeriodTotals {
   uint64 calls = 1;
   optional double cost_usd = 2;
   uint64 tokens = 3;
+}
+
+// A note about the file as a whole.
+message PlanNote {
+  PlanNoteKind.Enum kind = 1;
+  repeated string unknown_keys = 2;
+  string version = 3;
+}
+
+message PlanNoteKind {
+  enum Enum {
+    PLAN_NOTE_KIND_UNSPECIFIED = 0;
+    newer_vizier = 1;
+  }
 }
 
 // A named set of grants. Shares store grants; the preset is read back from them.
@@ -1584,6 +1634,13 @@ message Requester {
   }
 }
 
+// Whether a requirement is met on this install, and if not, what it is missing.
+message RequirementState {
+  // Which variant this is: `met`, `needs_key`, `needs_value`, `provider_not_connected`.
+  string state = 1;
+  repeated string missing = 2;
+}
+
 // One link to settle exactly, keyed by its `kind:name` token in the response.
 message ResolveLink {
   string kind = 1;
@@ -1594,6 +1651,14 @@ message ResolveLink {
 message RoleView {
   string account_id = 1;
   string role_name = 2;
+}
+
+message ScheduleDefinition {
+  bool active = 1;
+  string instruction = 2;
+  ScheduleSpec schedule = 3;
+  string slug = 4;
+  string title = 5;
 }
 
 // A streak of failures not yet followed by a success.
@@ -1618,6 +1683,15 @@ message ScheduleRun {
   int64 started_at = 2;
   // `running`, `ok`, `failed` or `skipped`.
   string state = 3;
+}
+
+message ScheduleSpec {
+  oneof variant {
+    // A cron expression, in the install's local time.
+    string cron = 1;
+    // Once, at this RFC 3339 time.
+    string at = 2;
+  }
 }
 
 message SecretAction {
@@ -1864,6 +1938,22 @@ message TriageConfig {
   // The provider and model that judge. `None` until a person approves an agent-made trigger,
   // which is when the model is chosen.
   optional string provider = 4;
+}
+
+message TriggerDefinition {
+  bool active = 1;
+  optional uint32 cooldown_secs = 2;
+  optional uint32 hourly_limit = 3;
+  string instruction = 4;
+  // `webhook` or `monitor`.
+  string kind = 5;
+  optional OverlapPolicy.Enum overlap = 6;
+  // Its settings with every secret taken out. A webhook gets a new address and secret.
+  google.protobuf.Struct settings = 7;
+  string slug = 8;
+  optional uint32 summary_hours = 9;
+  string title = 10;
+  TriageConfig triage = 11;
 }
 
 message TriggerEvent {

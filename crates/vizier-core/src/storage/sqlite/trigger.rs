@@ -354,6 +354,39 @@ impl TriggerStorage for SqlStorage {
         Ok(())
     }
 
+    async fn activate_imported(&self, tasks: &[crate::schema::Task], triggers: &[Trigger]) -> Result<()> {
+        let mut rows = Vec::with_capacity(triggers.len());
+        for trigger in triggers {
+            let mut on = trigger.clone();
+            on.is_active = true;
+            let (settings, data) = self.trigger_columns(&on)?;
+            rows.push((on, settings, data));
+        }
+        let conn = self.conn.lock()?;
+        let tx = conn.transaction()?;
+        for task in tasks {
+            let on = crate::schema::Task { is_active: true, ..task.clone() };
+            let changed = tx.execute(
+                "UPDATE task SET is_active = 1, data = ?2 WHERE id = ?1",
+                params![format!("{}/{}", on.agent_id, on.slug), serde_json::to_string(&on)?],
+            )?;
+            if changed == 0 {
+                return Err(anyhow!("schedule '{}' was not staged", on.slug));
+            }
+        }
+        for (trigger, settings, data) in &rows {
+            let changed = tx.execute(
+                "UPDATE agent_trigger SET is_active = ?2, settings = ?3, data = ?4 WHERE id = ?1",
+                params![trigger.id, trigger.accepts_events() as i64, settings, data],
+            )?;
+            if changed == 0 {
+                return Err(anyhow!("trigger '{}' was not staged", trigger.slug));
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     async fn save_trigger(&self, trigger: &Trigger) -> Result<()> {
         let (settings, data) = self.trigger_columns(trigger)?;
         let conn = self.conn.lock()?;

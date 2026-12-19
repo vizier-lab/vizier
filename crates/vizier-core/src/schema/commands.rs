@@ -117,6 +117,7 @@ pub enum AgentRunState {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)]
 pub enum CommandRequest {
     Exit,
     Status,
@@ -132,6 +133,55 @@ pub enum CommandRequest {
     /// `dry_run` only count what would go. Answered with a [`crate::schema::cleanup::CleanupAnswer`]
     /// as JSON. An older daemon answers "unsupported command".
     Cleanup { dry_run: bool },
+    /// Save an agent to `output`, a path on the daemon's machine. Answered with an
+    /// [`AgentExportAnswer`] as JSON.
+    AgentExport(AgentExportCommand),
+    /// Create an agent from a file, or with `dry_run` only say what it would take. Answered with
+    /// an [`crate::agent_file::ImportPlan`] for a dry run and an [`AgentImportAnswer`] otherwise.
+    AgentImport(AgentImportCommand),
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AgentExportCommand {
+    pub agent_id: String,
+    pub choice: crate::agent_file::ExportChoice,
+    /// An absolute path: the daemon's working folder is not the caller's.
+    pub output: std::path::PathBuf,
+    /// Write the archive's tree into `output` as a folder.
+    pub unpacked: bool,
+    /// Checked as this username instead of the install's administrator.
+    pub as_user: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AgentExportAnswer {
+    pub output: std::path::PathBuf,
+    pub bytes: u64,
+    pub parts: std::collections::BTreeMap<crate::agent_file::Part, crate::agent_file::PartSize>,
+}
+
+/// Carries key and secret values, so its `Debug` names only the file.
+#[derive(Clone, Deserialize, Serialize)]
+pub struct AgentImportCommand {
+    /// An absolute path to a `.vz`, a Vizierfile or an unpacked folder.
+    pub path: std::path::PathBuf,
+    pub options: crate::agent_file::ImportOptions,
+    pub dry_run: bool,
+    /// The new agent's owner and whose role is checked, instead of the administrator.
+    pub as_user: Option<String>,
+}
+
+impl std::fmt::Debug for AgentImportCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("AgentImportCommand").field("path", &self.path).field("dry_run", &self.dry_run).finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct AgentImportAnswer {
+    pub agent_id: String,
+    pub name: String,
+    pub warnings: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

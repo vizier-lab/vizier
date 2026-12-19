@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { integrationKinds, type Kind } from '../../api/endpoints/integrations'
 import { usePermissions } from '../../lib/access'
 import { hasAnswers, newDraft, type AgentDraft } from '../../lib/agentDraft'
-import { createFromDraft } from '../../lib/createAgent'
+import { createFromDraft, type Created } from '../../lib/createAgent'
 import { guidedStart, offeredAbilities } from '../../lib/guidedAbilities'
 import { hasCapability, useCapabilities } from '../../stores/capabilities'
 import { toast } from '../../stores/toasts'
@@ -40,23 +40,28 @@ export function useAddonKinds(enabled = true): Kind[] | undefined {
 /**
  * Create a draft as Guided: the agent, then its chat opens once it is ready. The dialog (or the
  * first run) is let go of at once, since a model download can take minutes; a refusal hands the
- * draft back with the server's reason.
+ * draft back with the server's reason. `run` is how it is made: a create, or an import.
  */
-export function useCreate(onRefused: (draft: AgentDraft, reason: string) => void) {
+export function useCreate(onRefused: (draft: AgentDraft, reason: string, field?: string) => void) {
     const navigate = useNavigate()
     const location = useLocation()
     const where = useRef(location.pathname)
     where.current = location.pathname
-    return (draft: AgentDraft) => {
+    return (draft: AgentDraft, run: (draft: AgentDraft) => Promise<Created> = createFromDraft) => {
         const from = where.current
-        void createFromDraft(draft).then(
+        void run(draft).then(
             ({ agentId, failures }) => {
                 for (const f of failures) toast.error(`Couldn’t set up ${f.step}`, `${f.message} You can set it on the agent’s Addons page.`)
                 toast.success(`${draft.form.name} is ready`)
                 // Only when the person is still where they pressed Create: never pull them off other work.
                 if (where.current === from) navigate(`/${agentId}/chat`)
             },
-            (e) => onRefused(draft, e instanceof Error ? e.message : 'The agent could not be created.')
+            (e) => {
+                const reason = e instanceof Error ? e.message : 'The agent could not be created.'
+                // Someone who has moved on hears of it here; the page they left can't show it.
+                if (where.current !== from) toast.error(`${draft.form.name} wasn’t created`, reason)
+                onRefused(draft, reason, (e as { field?: string } | null)?.field)
+            }
         )
     }
 }

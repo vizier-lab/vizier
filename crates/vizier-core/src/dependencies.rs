@@ -75,6 +75,8 @@ pub struct VizierDependencies {
     pub custom_tools: crate::custom_tools::CustomTools,
     /// Interactive pages: versions' HTML in `blobs`, metadata in storage.
     pub ui_pages: crate::ui_pages::UiPages,
+    /// Agent IDs an import is creating right now on this install.
+    pub agent_imports: crate::agent_file::Imports,
     /// Agent apps, only when the host turned them on (the desktop app).
     #[cfg(feature = "subapp")]
     pub apps: Option<crate::apps::Apps>,
@@ -408,6 +410,7 @@ impl VizierDependencies {
         let deps = Self {
             custom_tools,
             ui_pages,
+            agent_imports: Default::default(),
             #[cfg(feature = "subapp")]
             apps: None,
             config: Arc::new(config.clone()),

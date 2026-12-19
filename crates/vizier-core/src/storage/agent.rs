@@ -13,6 +13,10 @@ pub trait AgentStorage {
     async fn update_agent(&self, agent_id: &str, config: &AgentConfig) -> Result<()>;
     async fn delete_agent(&self, agent_id: &str) -> Result<()>;
 
+    /// What a failed import staged for an agent that was never created: every row
+    /// `delete_agent` removes, with no config row required.
+    async fn purge_agent(&self, agent_id: &str) -> Result<()>;
+
     /// **Deprecated**. An agent's identity is the
     /// memory document `core/soul`; read that instead. This answers from the legacy
     /// `agent_core` source and exists only so the spawn-time seed can find pre-change content

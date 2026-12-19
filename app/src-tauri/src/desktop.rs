@@ -40,6 +40,16 @@ pub fn navigation_allowed(url: &str, dev_url: Option<&str>) -> bool {
 
 const NOTIFY_FOCUS_WINDOW: Duration = Duration::from_secs(60);
 
+/// Where the WebUI is sent when a file is opened with the app: it then asks for the file.
+pub const IMPORT_HREF: &str = "/import-file";
+
+/// Whether a file opened with the app is an agent to import: a `.vz` archive or a Vizierfile.
+pub fn import_target(path: &std::path::Path) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else { return false };
+    let lower = name.to_ascii_lowercase();
+    (lower.ends_with(".vz") || lower.ends_with(".vizierfile") || lower == "vizierfile") && path.is_file()
+}
+
 /// Where a `desktop://navigate` goes, with the two cases that need care: a link that arrives
 /// before the WebUI is listening (cold start via `vizier://`), and a notification whose click
 /// the platform does not report.
@@ -281,6 +291,22 @@ mod tests {
     fn file_paths_get_the_api_prefix_once() {
         assert_eq!(api_path("/api/v1/files/abc"), "/api/v1/files/abc");
         assert_eq!(api_path("/files/abc"), "/api/v1/files/abc");
+    }
+
+    #[test]
+    fn import_targets() {
+        let dir = std::env::temp_dir().join(format!("vizier-import-target-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["pele.vz", "Pele.Vizierfile", "Vizierfile", "notes.txt"] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        assert!(import_target(&dir.join("pele.vz")));
+        assert!(import_target(&dir.join("Pele.Vizierfile")));
+        assert!(import_target(&dir.join("Vizierfile")));
+        assert!(!import_target(&dir.join("notes.txt")));
+        assert!(!import_target(&dir.join("missing.vz")), "only a file that is there");
+        assert!(!import_target(&dir), "never a folder");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

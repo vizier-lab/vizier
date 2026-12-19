@@ -1,5 +1,7 @@
 import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
 import { nanoid } from 'nanoid'
+import { useRef } from 'react'
+import { openImport } from '../agents/openImport'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { agentState } from '../../api/endpoints/agents'
@@ -125,16 +127,32 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                       icon: 'agent' as const,
                       onSelect: () => navigate(withNewAgent(`${pathname}${search}`)),
                   },
+                  {
+                      id: 'import',
+                      label: 'Import agent',
+                      hint: 'From a file exported from Vizier',
+                      icon: 'upload' as const,
+                      onSelect: () => picker.current?.click(),
+                  },
               ]
             : []),
-        {
-            id: 'app',
-            label: 'New app',
-            hint: 'Describe it, an agent builds it',
-            icon: 'layout' as const,
-            onSelect: () => nameApp({ title: '' }),
-        },
+        ...(appsOn
+            ? [
+                  {
+                      id: 'app',
+                      label: 'New app',
+                      hint: 'Describe it, an agent builds it',
+                      icon: 'layout' as const,
+                      onSelect: () => nameApp({ title: '' }),
+                  },
+              ]
+            : []),
     ]
+
+    const picker = useRef<HTMLInputElement>(null)
+    const picked = async (file: File | undefined) => {
+        if (file) await openImport(file, navigate)
+    }
 
     // What a drag, a key press or a menu asked for, applied to the section and saved. The tile of a
     // page being added has no place yet, so it takes no part.
@@ -147,54 +165,66 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     }
 
     return (
-        <Rail
-            homeHref="/"
-            homeActive={pathname === '/'}
-            onArrange={onArrange}
-            onToggleFolder={toggleFolder}
-            agents={railAgents}
-            apps={railApps}
-            activeAgentId={view === 'agent' ? routeAgent : undefined}
-            activeAppId={view === 'app' ? (appIdOf(pathname) ?? undefined) : undefined}
-            // With apps, the "+" offers what there is to make; without, it opens New agent, for
-            // people who may create one (spec 064: no Workspace choice).
-            {...(appsOn ? { createChoices } : mayAgent ? { addHref: withNewAgent(`${pathname}${search}`) } : {})}
-            addActive={newAgentOpen(new URLSearchParams(search))}
-            settingsHref="/settings/profile"
-            settingsActive={view === 'settings'}
-            onToggleTheme={canSwitch ? toggleMode : undefined}
-            agentMenu={{
-                activePage: page && page !== 'chat' ? page : undefined,
-                onNew: (id) => navigate(`/${id}/chat/${nanoid(10)}`),
-                onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
-            }}
-            // Only an agent's column collapses, and a phone's drawer always shows it in full.
-            sidebarToggle={
-                !mobile && view === 'agent'
-                    ? {
-                          collapsed: sidebarCollapsed,
-                          onToggle: toggleSidebar,
-                          shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B',
-                      }
-                    : undefined
-            }
-            user={
-                // The desktop owner is signed in by opening the app: the design's Sign out is hidden.
-                <div className={transport.authMode === 'desktop' ? 'contents [&_button[aria-label="Sign out"]]:hidden' : 'contents'}>
-                <UserMenu
-                    name={user?.username ?? ''}
-                    role={user?.role_name}
-                    collapsed
-                    onOpenProfile={() => navigate('/settings/profile')}
-                    onSignOut={() => {
-                        signOut()
-                        resetNotifications()
-                        useRail.getState().reset()
-                        navigate('/login')
-                    }}
-                />
-                </div>
-            }
-        />
+        <>
+            <input
+                ref={picker}
+                type="file"
+                hidden
+                accept=".vz,.Vizierfile,Vizierfile"
+                onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    void picked(file)
+                }}
+            />
+            <Rail
+                homeHref="/"
+                homeActive={pathname === '/'}
+                onArrange={onArrange}
+                onToggleFolder={toggleFolder}
+                agents={railAgents}
+                apps={railApps}
+                activeAgentId={view === 'agent' ? routeAgent : undefined}
+                activeAppId={view === 'app' ? (appIdOf(pathname) ?? undefined) : undefined}
+                // The "+" offers what there is to make: an agent, an imported one, and with apps an app.
+                {...(createChoices.length ? { createChoices } : {})}
+                addActive={newAgentOpen(new URLSearchParams(search))}
+                settingsHref="/settings/profile"
+                settingsActive={view === 'settings'}
+                onToggleTheme={canSwitch ? toggleMode : undefined}
+                agentMenu={{
+                    activePage: page && page !== 'chat' ? page : undefined,
+                    onNew: (id) => navigate(`/${id}/chat/${nanoid(10)}`),
+                    onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
+                }}
+                // Only an agent's column collapses, and a phone's drawer always shows it in full.
+                sidebarToggle={
+                    !mobile && view === 'agent'
+                        ? {
+                              collapsed: sidebarCollapsed,
+                              onToggle: toggleSidebar,
+                              shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B',
+                          }
+                        : undefined
+                }
+                user={
+                    // The desktop owner is signed in by opening the app: the design's Sign out is hidden.
+                    <div className={transport.authMode === 'desktop' ? 'contents [&_button[aria-label="Sign out"]]:hidden' : 'contents'}>
+                    <UserMenu
+                        name={user?.username ?? ''}
+                        role={user?.role_name}
+                        collapsed
+                        onOpenProfile={() => navigate('/settings/profile')}
+                        onSignOut={() => {
+                            signOut()
+                            resetNotifications()
+                            useRail.getState().reset()
+                            navigate('/login')
+                        }}
+                    />
+                    </div>
+                }
+            />
+        </>
     )
 }

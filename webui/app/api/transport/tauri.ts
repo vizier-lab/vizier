@@ -75,6 +75,12 @@ export const tauriShell: DesktopShell = {
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),
     onNavigate: (fn) => listen<{ href: string }>('desktop://navigate', (e) => fn(e.payload.href)),
+    async takeImport() {
+        const opened = await invoke<{ name: string; bytes: string } | null>('desktop_take_import')
+        if (!opened) return null
+        const bytes = Uint8Array.from(atob(opened.bytes), (c) => c.charCodeAt(0))
+        return new File([bytes], opened.name)
+    },
     onWebAccess: (fn) => listen<{ running: boolean; url?: string; error?: string }>('desktop://web-access', (e) => fn(e.payload)),
     ready: () => invoke('desktop_ready'),
     setupOwner: (username, password) => invoke('desktop_setup_owner', { username, password }),

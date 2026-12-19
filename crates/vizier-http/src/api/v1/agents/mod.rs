@@ -23,6 +23,7 @@ use vizier_core::{
     storage::{VizierStorage, agent::AgentStorage, history::HistoryStorage, user::UserStorage},
 };
 
+pub mod agent_file;
 pub mod artifacts;
 pub mod channel;
 pub mod conversations;
@@ -114,6 +115,16 @@ pub fn agents() -> Router<HTTPState> {
             "/{agent_id}/usage/calls",
             get(agent_usage_calls),
         )
+        .route(
+            "/import",
+            post(agent_file::import).layer(axum::extract::DefaultBodyLimit::max(agent_file::MAX_IMPORT_BYTES)),
+        )
+        .route(
+            "/import/inspect",
+            post(agent_file::import_inspect).layer(axum::extract::DefaultBodyLimit::max(agent_file::MAX_IMPORT_BYTES)),
+        )
+        .route("/{agent_id}/export", get(agent_file::export))
+        .route("/{agent_id}/export/summary", get(agent_file::export_summary))
         .route("/{agent_id}/ping", get(ping_agent))
         .route("/{agent_id}/restart", post(restart_agent))
         .route("/{agent_id}/chat", post(agent_chat))
