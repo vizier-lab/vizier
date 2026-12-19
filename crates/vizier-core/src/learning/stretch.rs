@@ -221,6 +221,13 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn learning_reads_a_part_where_the_agent_chimed_in_on_a_silent_read() {
+        let silent = |seq| request(seq, VizierRequestContent::SilentRead("chatter".into()));
+        let (_, stretch) = next_stretch(vec![said(1, "a"), replied(2), silent(3), replied(4)], 2);
+        assert_eq!(seqs(&stretch.unwrap()), (vec![1, 2, 3, 4], 3));
+    }
+
+    #[test]
     fn learning_passes_a_closed_part_the_agent_stayed_out_of() {
         let rows = vec![
             request(1, VizierRequestContent::SilentRead("chatter".into())),

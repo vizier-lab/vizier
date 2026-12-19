@@ -17,6 +17,7 @@ Cron (`croner`, evaluated in the instance's local time, see **Time** below) and 
 **Reflection is not the scheduler's.** Each agent's own loop (`agents/process.rs`) runs it: a turn that ends makes its chat due `QUIET_PERIOD` later, in the same write that closes the turn (`TurnStorage::finish_turn`), and a checkpoint makes it due at once. Due times live in `learning_progress`, so they survive restarts and moves; the loop only holds the next moment to look. A claimed chat is run by `VizierAgent::reflect` on a `Reflection(chat)` channel: the chat's own prompt and history (so the provider's prompt cache holds), one instruction, nothing written to the chat.
 
 - **What is read** is the next *stretch* after `reflected_seq` (`learning/stretch.rs`): up to the newest row, or up to a checkpoint, which is why a chat that stays quiet never needs one made.
+- **Silent reads count as activity**: each one (a group message not addressed to the agent) makes the chat due `QUIET_PERIOD` later again, chime-in or not, so a lively channel is reflected on once it settles. A stretch the agent only read yields no reflection and stays unread until the agent takes part (`next_stretch`).
 - **A busy chat waits**, and so does one with a subagent or a detached script still to report.
 - **Limits**: `reflection.max_per_agent` and `reflection.max_per_node` (a node-wide semaphore). There is no cluster total.
 - **Failures** retry after `RETRY_DELAYS`; a rate limit waits `RATE_LIMIT_DELAY` without counting.

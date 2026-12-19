@@ -880,7 +880,7 @@ struct FinishedTurn {
     session: VizierSession,
     response_tx: Option<crate::transport::ResponseSender>,
     turn: TurnRef,
-    /// Whether the agent took part, so the chat may hold something to learn.
+    /// Whether the turn was chat activity, so the chat is due once it is quiet again.
     learns: bool,
     outcome: TurnOutcome,
     /// Still the session's running turn when it ended. False when `/abort` stopped it, or
@@ -1070,13 +1070,13 @@ fn records_session_activity(content: &VizierRequestContent) -> bool {
     !matches!(content, VizierRequestContent::Btw(_))
 }
 
-/// Whether the agent answers this, rather than only reading it or obeying a command.
-fn takes_part(content: &VizierRequestContent) -> bool {
+/// Whether this keeps the chat from being quiet, so its reflection waits for the quiet period
+/// again. A silent read counts whether or not the agent chimes in: the chat is still going, and
+/// a reflection over a part the agent only read finds nothing to do and leaves it unread.
+fn counts_as_activity(content: &VizierRequestContent) -> bool {
     !matches!(
         content,
-        VizierRequestContent::SilentRead(_)
-            | VizierRequestContent::Command(_)
-            | VizierRequestContent::Btw(_)
+        VizierRequestContent::Command(_) | VizierRequestContent::Btw(_)
     )
 }
 
@@ -1162,7 +1162,7 @@ fn start_session_job(
     let indexer = jobs.indexer.clone();
     let turn_session = session.clone();
     let turn_response_tx = response_tx.clone();
-    let learns = takes_part(&request.content);
+    let learns = counts_as_activity(&request.content);
     turns.spawn(turn_session, turn_response_tx, turn, learns, async move {
         if let Some(id) = turn.id
             && let Err(e) = storage.start_turn(id).await
@@ -2405,19 +2405,23 @@ mod session_turns_tests {
     }
 
     #[test]
-    fn learning_counts_only_what_the_agent_answered() {
+    fn learning_waits_out_any_chat_activity_silent_reads_included() {
         for content in [
             VizierRequestContent::Chat("hi".into()),
             VizierRequestContent::Woken("go on".into()),
             VizierRequestContent::DetachedDelivery("done".into()),
+            VizierRequestContent::SilentRead("chatter".into()),
         ] {
-            assert!(takes_part(&content), "{content:?}");
+            assert!(counts_as_activity(&content), "{content:?}");
         }
         for content in [
-            VizierRequestContent::SilentRead("chatter".into()),
             VizierRequestContent::Command("lobotomy".into()),
+            VizierRequestContent::Btw(crate::schema::SideChat {
+                question: "aside".into(),
+                turns: vec![],
+            }),
         ] {
-            assert!(!takes_part(&content), "{content:?}");
+            assert!(!counts_as_activity(&content), "{content:?}");
         }
     }
 
