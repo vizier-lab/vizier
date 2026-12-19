@@ -5140,7 +5140,7 @@ async fn learning_a_quiet_chat_is_reflected_on_and_the_chat_stays_as_it_was() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn learning_nothing_to_keep_writes_no_entry_and_silent_reads_are_left_alone() {
+async fn learning_nothing_to_keep_writes_no_entry_and_silent_reads_are_left_unread() {
     let Some(dummyplug) = Dummyplug::start() else { return };
     dummyplug.ready().await;
     let dir = tempfile::tempdir().unwrap();
@@ -5165,7 +5165,15 @@ async fn learning_nothing_to_keep_writes_no_entry_and_silent_reads_are_left_alon
     chat(runtime.transport(), &session, "hello there").await;
     reflected(&runtime, &session).await;
     assert!(entries(&runtime).await.is_empty());
-    assert!(progress(&runtime, &read_only).await.is_none(), "the agent took no part");
+
+    // A silent read keeps its chat going, so the chat comes due; the agent took no part, so
+    // the reflection reads nothing and the chatter waits for the next time it does.
+    reflected(&runtime, &read_only).await;
+    let chatter = history_of(&runtime, &read_only).await;
+    let chatter = chatter.iter().filter_map(|row| row.seq).max().unwrap();
+    let read_to = progress(&runtime, &read_only).await.unwrap().reflected_seq.unwrap();
+    assert!(read_to < chatter, "the agent took no part, so the chatter stays unread");
+    assert!(entries(&runtime).await.is_empty());
 
     runtime.shutdown().await.unwrap();
 }
