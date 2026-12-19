@@ -365,8 +365,8 @@ Each appears in the story it proves. No other tests are listed.
 
 ## Phase 12: Polish and cross-cutting
 
-- [ ] T064 [P] Add a short "Export and import" note to `docs/architecture/agents.md`: the format module, the staging order and why schedules are staged off, the purge path, and the in-process reservation gap.
-- [ ] T065 [P] Add a user page `docs/src/getting-started/moving-an-agent.md` (exporting, importing, requirements, the CLI) and link it in `docs/src/SUMMARY.md`.
+- [X] T064 [P] Add a short "Export and import" note to `docs/architecture/agents.md`: the format module, the staging order and why schedules are staged off, the purge path, and the in-process reservation gap.
+- [X] T065 [P] Add a user page `docs/src/getting-started/moving-an-agent.md` (exporting, importing, requirements, the CLI) and link it in `docs/src/SUMMARY.md`.
 - [ ] T066 Round trip (SC-007): add an `agent_file_round_trip` case in `crates/vizier-core/tests/dummyplug_e2e.rs` that exports, imports, exports again and compares the two Vizierfiles, ignoring `vizier_version`, `agent.id` and `written_at`.
 - [ ] T067 Lint hygiene (constitution):
   - Zero clippy warnings in both Cargo workspaces, with `cargo clippy --workspace --all-targets` run in WSL.
