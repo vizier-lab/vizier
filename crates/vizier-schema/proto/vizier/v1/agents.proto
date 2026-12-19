@@ -8,6 +8,10 @@ import "google/protobuf/struct.proto";
 import "vizier/v1/types.proto";
 
 service Agents {
+  rpc AgentExport(AgentExportRequest) returns (stream BlobChunk);
+  rpc AgentExportSummary(AgentExportSummaryRequest) returns (AgentExportSummaryResponse);
+  rpc AgentImport(AgentImportRequest) returns (AgentImportResponse);
+  rpc AgentImportInspect(AgentImportInspectRequest) returns (AgentImportInspectResponse);
   rpc CheckAgentsHealth(CheckAgentsHealthRequest) returns (CheckAgentsHealthResponse);
   rpc CreateAgent(CreateAgentRpcRequest) returns (CreateAgentResponse);
   rpc DeleteAgent(DeleteAgentRequest) returns (DeleteAgentResponse);
@@ -27,6 +31,101 @@ service Agents {
   // turn carries on.
   rpc UpdateAgentProfile(UpdateAgentProfileRequest) returns (UpdateAgentProfileResponse);
   rpc UpdateAgentSharing(UpdateAgentSharingRequest) returns (UpdateAgentSharingResponse);
+}
+
+message AgentExportRequest {
+  // Agent ID
+  string agent_id = 1;
+  // Comma-separated: `memories`, `journal`, `artifacts`, `history`. Empty saves a Vizierfile.
+  optional string parts = 2;
+  // `1` to include schedules with their on or off.
+  optional string schedules = 3;
+  // `1` to include triggers with their on or off.
+  optional string triggers = 4;
+  // An HTTP `Range` value (`bytes=0-1023`) to stream part of the content.
+  optional string range = 5;
+}
+
+message AgentExportSummaryRequest {
+  // Agent ID
+  string agent_id = 1;
+}
+
+message AgentExportSummaryResponse {
+  // What the Export dialog shows before anything is packed.
+  AgentExportSummaryResponseData data = 1;
+}
+
+// What the Export dialog shows before anything is packed.
+message AgentExportSummaryResponseData {
+  // Whether the caller may include chat history.
+  bool history_allowed = 1;
+  // Why not, when they may not: `role_share_conversations`.
+  optional string history_reason = 2;
+  // How many integrations and secrets the file names as requirements.
+  uint64 integrations = 3;
+  // How many people other than the caller wrote in the agent's chats.
+  uint64 other_authors = 4;
+  // Each part's count and size.
+  map<string, PartSize> parts = 5;
+  // How many schedules the agent has.
+  uint64 schedules = 6;
+  uint64 secrets = 7;
+  // How many triggers the agent has.
+  uint64 triggers = 8;
+}
+
+message AgentImportInspectRequest {
+  // `ImportChoices` as JSON; only for a create.
+  optional string choices = 1;
+  // The `.vz` or Vizierfile.
+  bytes file = 2;
+}
+
+message AgentImportInspectResponse {
+  // What an import would do with a file: the answer to inspecting it, and the dry run.
+  AgentImportInspectResponseData data = 1;
+}
+
+// What an import would do with a file: the answer to inspecting it, and the dry run.
+message AgentImportInspectResponseData {
+  CreateAgentRequest agent = 1;
+  FileFacts file = 2;
+  repeated google.protobuf.Value integrations = 3;
+  // What is left out, and why.
+  repeated LeftOut left_out = 4;
+  RequirementState model = 5;
+  repeated PlanNote notes = 6;
+  // The parts the file holds.
+  map<string, PartSize> parts = 7;
+  repeated ScheduleDefinition schedules = 8;
+  repeated google.protobuf.Value secrets = 9;
+  repeated TriggerDefinition triggers = 10;
+}
+
+message AgentImportRequest {
+  // `ImportChoices` as JSON; only for a create.
+  optional string choices = 1;
+  // The `.vz` or Vizierfile.
+  bytes file = 2;
+}
+
+message AgentImportResponse {
+  // A saved agent, with anything about its model worth knowing.
+  AgentImportResponseData data = 1;
+}
+
+// A saved agent, with anything about its model worth knowing.
+message AgentImportResponseData {
+  string agent_id = 1;
+  optional string avatar_url = 2;
+  optional string description = 3;
+  string name = 4;
+  optional string owner_id = 5;
+  optional string owner_username = 6;
+  AgentProfile profile = 7;
+  repeated string shared_to = 8;
+  repeated AgentWarning warnings = 9;
 }
 
 message CheckAgentsHealthRequest {

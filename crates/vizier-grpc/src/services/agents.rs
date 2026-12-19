@@ -12,8 +12,76 @@ use vizier_http::api::v1::agents::*;
 
 pub struct AgentsRpcs(pub Api);
 
+/// An uploaded file, written to a temp file the import reads and removes when done. An empty
+/// one is refused as REST refuses a form without a file.
+fn spooled(bytes: &[u8]) -> Result<tempfile::NamedTempFile, vizier_core::service::ServiceError> {
+    use std::io::Write;
+    if bytes.is_empty() {
+        return Err(vizier_core::service::ServiceError::invalid("the upload needs a 'file' part"));
+    }
+    let internal = |e: std::io::Error| vizier_core::service::ServiceError::Internal(e.to_string());
+    let mut file = tempfile::NamedTempFile::new().map_err(internal)?;
+    file.write_all(bytes).map_err(internal)?;
+    file.flush().map_err(internal)?;
+    Ok(file)
+}
+
 #[tonic::async_trait]
 impl Agents for AgentsRpcs {
+    async fn agent_export(
+        &self,
+        request: Request<proto::AgentExportRequest>,
+    ) -> Result<Response<tonic::codegen::BoxStream<proto::BlobChunk>>, Status> {
+        use vizier_core::service::agent_file as service;
+        let (user, req) = self.0.caller(request, "agent_export").await?;
+        let exported = async {
+            let choice = service::export_choice(req.parts.as_deref(), req.schedules.as_deref(), req.triggers.as_deref())?;
+            service::export(&self.0.svc, &user, &req.agent_id, &choice).await
+        }
+        .await
+        .map_err(|e| crate::status::status(&e))?;
+        // The archive is built whole before it is sent, so it is read into memory; a range isn't
+        // offered, as REST offers none.
+        let data = tokio::fs::read(exported.file.path()).await.map_err(|e| Status::internal(e.to_string()))?;
+        Ok(Response::new(super::blob::bytes(exported.content_type, Some(exported.file_name.clone()), data)))
+    }
+
+    async fn agent_export_summary(
+        &self,
+        request: Request<proto::AgentExportSummaryRequest>,
+    ) -> Result<Response<proto::AgentExportSummaryResponse>, Status> {
+        let (user, req) = self.0.caller(request, "agent_export_summary").await?;
+        serve(async { vizier_core::service::agent_file::summary(&self.0.svc, &user, &req.agent_id).await }).await
+    }
+
+    async fn agent_import_inspect(
+        &self,
+        request: Request<proto::AgentImportInspectRequest>,
+    ) -> Result<Response<proto::AgentImportInspectResponse>, Status> {
+        let (user, req) = self.0.caller(request, "agent_import_inspect").await?;
+        serve(async {
+            vizier_core::access::require(&user, vizier_core::access::perm::CREATE)?;
+            let file = spooled(&req.file)?;
+            vizier_core::service::agent_file::inspect(&self.0.svc, &user, file.path()).await
+        })
+        .await
+    }
+
+    async fn agent_import(
+        &self,
+        request: Request<proto::AgentImportRequest>,
+    ) -> Result<Response<proto::AgentImportResponse>, Status> {
+        use vizier_core::service::agent_file as service;
+        let (user, req) = self.0.caller(request, "agent_import").await?;
+        serve(async {
+            vizier_core::access::require(&user, vizier_core::access::perm::CREATE)?;
+            let file = spooled(&req.file)?;
+            let choices = service::import_choices(req.choices.as_deref())?;
+            service::import(&self.0.svc, &user, file.path(), choices).await
+        })
+        .await
+    }
+
     async fn check_agents_health(
         &self,
         request: Request<proto::CheckAgentsHealthRequest>,

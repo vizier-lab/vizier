@@ -403,6 +403,29 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
     ServiceError::Internal(e.to_string())
 }
 
+/// An export's choice as a request names it: comma-separated parts, and `1` for schedules or
+/// triggers. Shared by REST's query string and gRPC's fields, so both refuse alike.
+pub fn export_choice(parts: Option<&str>, schedules: Option<&str>, triggers: Option<&str>) -> Result<ExportChoice, ServiceError> {
+    let mut chosen = Vec::new();
+    for name in parts.unwrap_or("").split(',').filter(|p| !p.trim().is_empty()) {
+        let part = Part::parse(name).ok_or_else(|| ServiceError::invalid(format!("unknown part '{name}'")))?;
+        if !chosen.contains(&part) {
+            chosen.push(part);
+        }
+    }
+    let on = |flag: Option<&str>| matches!(flag, Some("1" | "true" | "yes"));
+    Ok(ExportChoice { parts: chosen, schedules: on(schedules), triggers: on(triggers) })
+}
+
+/// An import's choices as sent beside the file: JSON, and required for a create.
+pub fn import_choices(choices: Option<&str>) -> Result<ImportChoices, ServiceError> {
+    match choices.map(serde_json::from_str) {
+        Some(Ok(choices)) => Ok(choices),
+        Some(Err(e)) => Err(ServiceError::invalid(format!("the choices aren't readable: {e}"))),
+        None => Err(ServiceError::invalid("the upload needs a 'choices' part")),
+    }
+}
+
 /// `vizier agent import`, answered on the command socket.
 pub async fn answer_import_command(
     s: &Services,

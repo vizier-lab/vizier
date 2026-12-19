@@ -17,7 +17,7 @@ use crate::{
     models::response::APIResponse,
     state::HTTPState,
 };
-use axum_extra::extract::Multipart;
+use axum_extra::extract::{Multipart, multipart::MultipartRejection};
 use vizier_core::agent_file::{ExportChoice, ExportSummary, ImportChoices, ImportPlan, Part};
 use vizier_core::service::{ServiceError, agent_file as service};
 
@@ -38,15 +38,7 @@ pub struct ExportQuery {
 
 impl ExportQuery {
     fn choice(&self) -> Result<ExportChoice, ServiceError> {
-        let mut parts = Vec::new();
-        for name in self.parts.as_deref().unwrap_or("").split(',').filter(|p| !p.trim().is_empty()) {
-            let part = Part::parse(name).ok_or_else(|| ServiceError::invalid(format!("unknown part '{name}'")))?;
-            if !parts.contains(&part) {
-                parts.push(part);
-            }
-        }
-        let on = |flag: &Option<String>| matches!(flag.as_deref(), Some("1" | "true" | "yes"));
-        Ok(ExportChoice { parts, schedules: on(&self.schedules), triggers: on(&self.triggers) })
+        service::export_choice(self.parts.as_deref(), self.schedules.as_deref(), self.triggers.as_deref())
     }
 }
 
@@ -146,8 +138,16 @@ struct Upload {
     choices: Option<String>,
 }
 
-async fn read_upload(mut multipart: Multipart) -> Result<Upload, ServiceError> {
+/// A request without a file, whether it isn't a form at all or the form has no file in it.
+fn no_file() -> ServiceError {
+    ServiceError::invalid("the upload needs a 'file' part")
+}
+
+/// Read after the permission check: a request that isn't a form is refused like one with no
+/// file, the same answer gRPC gives a request whose `file` is empty.
+async fn read_upload(multipart: Result<Multipart, MultipartRejection>) -> Result<Upload, ServiceError> {
     use tokio::io::AsyncWriteExt;
+    let mut multipart = multipart.map_err(|_| no_file())?;
     let bad = |e: &dyn std::fmt::Display| ServiceError::invalid(format!("not a readable upload: {e}"));
     let mut file = None;
     let mut choices = None;
@@ -166,7 +166,7 @@ async fn read_upload(mut multipart: Multipart) -> Result<Upload, ServiceError> {
             _ => {}
         }
     }
-    let file = file.ok_or_else(|| ServiceError::invalid("the upload needs a 'file' part"))?;
+    let file = file.filter(|f| f.as_file().metadata().is_ok_and(|m| m.len() > 0)).ok_or_else(no_file)?;
     Ok(Upload { file, choices })
 }
 
@@ -196,7 +196,7 @@ pub struct ImportForm {
 pub async fn import_inspect(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
-    multipart: Multipart,
+    multipart: Result<Multipart, MultipartRejection>,
 ) -> Response {
     let s = svc(&state);
     // Refused before the upload is read.
@@ -230,7 +230,7 @@ pub async fn import_inspect(
 pub async fn import(
     State(state): State<HTTPState>,
     Extension(user): Extension<Principal>,
-    multipart: Multipart,
+    multipart: Result<Multipart, MultipartRejection>,
 ) -> Response {
     let s = svc(&state);
     if let Err(e) = vizier_core::access::require(&user, vizier_core::access::perm::CREATE) {
@@ -240,10 +240,9 @@ pub async fn import(
         Ok(upload) => upload,
         Err(e) => return refuse(e),
     };
-    let choices: ImportChoices = match upload.choices.as_deref().map(serde_json::from_str) {
-        Some(Ok(choices)) => choices,
-        Some(Err(e)) => return refuse(ServiceError::invalid(format!("the choices aren't readable: {e}"))),
-        None => return refuse(ServiceError::invalid("the upload needs a 'choices' part")),
+    let choices = match service::import_choices(upload.choices.as_deref()) {
+        Ok(choices) => choices,
+        Err(e) => return refuse(e),
     };
     match service::import(&s, &user, upload.file.path(), choices).await {
         Ok(saved) => ok(StatusCode::OK, saved),

@@ -429,7 +429,9 @@ impl<'a> Gen<'a> {
         }
         let mut source_body = None;
         match body {
-            Some((ct, _)) if ct != "application/json" => {
+            // A form's named parts are fields like a JSON body's (a file part is `bytes`); any
+            // other body is the bytes as sent.
+            Some((ct, _)) if ct != "application/json" && ct != "multipart/form-data" => {
                 fields.push(FieldDef { name: "body".into(), ty: Ty::Scalar(Scalar::Bytes), label: Label::Plain, doc: None, in_oneof: false });
             }
             Some((_, schema)) => {
