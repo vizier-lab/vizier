@@ -43,12 +43,22 @@ pub(super) fn write_history_entry(
     session: &VizierSession,
     content: SessionHistoryContent,
 ) -> Result<String> {
+    write_history_entry_at(tx, session, content, crate::time::now())
+}
+
+/// One entry at a given time: an imported conversation keeps when each message was written.
+pub(super) fn write_history_entry_at(
+    tx: &sql::Connection,
+    session: &VizierSession,
+    content: SessionHistoryContent,
+    timestamp: Timestamp,
+) -> Result<String> {
     let uid = Uuid::new_v4().to_string();
     let entry = SessionHistory {
         uid: uid.clone(),
         vizier_session: session.clone(),
         content,
-        timestamp: crate::time::now(),
+        timestamp,
         reactions: vec![],
         seq: None,
     };
@@ -574,6 +584,21 @@ impl HistoryStorage for SqlStorage {
         let uid = write_history_entry(&tx, &session, content)?;
         tx.commit()?;
         Ok(uid)
+    }
+
+    async fn import_session_history(
+        &self,
+        session: VizierSession,
+        entries: Vec<(Timestamp, SessionHistoryContent)>,
+    ) -> Result<usize> {
+        let conn = self.conn.lock()?;
+        let tx = conn.unchecked_transaction()?;
+        let n = entries.len();
+        for (at, content) in entries {
+            write_history_entry_at(&tx, &session, content, at)?;
+        }
+        tx.commit()?;
+        Ok(n)
     }
 
     async fn get_session_history_entry(

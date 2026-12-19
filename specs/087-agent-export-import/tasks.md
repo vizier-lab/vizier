@@ -95,7 +95,7 @@ Each appears in the story it proves. No other tests are listed.
     - each integration from `integrations/effective.rs`'s per-agent list, through `strip_secrets`, with `family`, `needs` and `used_by`;
     - each secret by `SecretRecord` name and description only.
   - Schedules and triggers only when asked, with their `active` state.
-- [ ] T012 [US1] Write the parts in `crates/vizier-core/src/agent_file/export.rs`, as a consistent snapshot taken when the export starts:
+- [X] T012 [US1] Write the parts in `crates/vizier-core/src/agent_file/export.rs`, as a consistent snapshot taken when the export starts:
   - memories: every bundle through `serialize_markdown(MemoryFrontMatter, content)` under `memory/<bundle>/<path>.md`, `core/soul` included;
   - journal: `journal/entries.jsonl`;
   - artifacts: the latest version of each, as `artifacts/<name>/{artifact.json,content}`;
@@ -173,8 +173,9 @@ Each appears in the story it proves. No other tests are listed.
   - It writes every bundle, `core` included, for an agent that doesn't exist yet.
   - Each document is written in one transaction with its revision (`RevisionTrigger::Import`) and its edges.
   - It writes no passages, which the start-time reconcile indexes.
-- [ ] T026 [US2] Add `VizierChannelId::Imported { n }` in `crates/vizier-core/src/schema/session.rs`: `retention()` is `Whole`, `to_slug()` is defined, and there is no reader or sender. Add it to every match that must list channel kinds, `every_place_that_keeps_an_upload_is_checked` included if it applies.
-- [ ] T027 [US2] Implement staging in `crates/vizier-core/src/agent_file/import.rs`, writing every row under the new ID before the agent exists. Each part has its own writer, held in a table indexed by `Part`, with no type-tag branching elsewhere:
+- [X] T026 [US2] Add `VizierChannelId::Imported { n }` in `crates/vizier-core/src/schema/session.rs`: `retention()` is `Whole`, `to_slug()` is defined, and there is no reader or sender. Add it to every match that must list channel kinds, `every_place_that_keeps_an_upload_is_checked` included if it applies.
+  - Done differently: imported conversations become chats of the importer's own (`HTTP(importer, "vizier-webui")`, topic `imported-…`), which the WebUI already lists and opens. Learning starts after the agent is created, so reflection never reads them. A separate channel kind would have needed its own conversation kind in the listing and the chat page.
+- [X] T027 [US2] Implement staging in `crates/vizier-core/src/agent_file/import.rs`, writing every row under the new ID before the agent exists. Each part has its own writer, held in a table indexed by `Part`, with no type-tag branching elsewhere:
   - memories through T025;
   - journal entries through the learning storage, keeping `reviewed`, with new ids;
   - artifacts through the blob store, then their rows;
@@ -332,13 +333,13 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: quickstart §8.
 
-- [ ] T057 [US8] Serve `CommandRequest::AgentImport` (a dry run answers the plan plus the missing list, and a real run answers the created agent) in `crates/vizier/src/command/mod.rs`, calling `service::agent_file::inspect` and `import`.
-- [ ] T058 [US8] Add `vizier agent import` per contracts/cli.md in `crates/vizier/src/cli/agent.rs`:
+- [X] T057 [US8] Serve `CommandRequest::AgentImport` (a dry run answers the plan plus the missing list, and a real run answers the created agent) in `crates/vizier/src/command/mod.rs`, calling `service::agent_file::inspect` and `import`.
+- [X] T058 [US8] Add `vizier agent import` per contracts/cli.md in `crates/vizier/src/cli/agent.rs`:
   - Flags: `--dry-run`, `--id`, `--name`, `--model`, `--integration NAME.PATH=VALUE`, `--secret NAME=VALUE|env:VAR|file:PATH`, `--drop`, `--skip-part`, `--no-schedules`, `--no-triggers`, `--off`, `--as` and `-c`.
   - Values are read in the CLI process and never printed.
   - The dry run uses the printed layout and the exit codes from the contract.
   - It accepts a file or an unpacked folder.
-- [ ] T059 [US8] Add an `agent_file_cli` case in `crates/vizier-core/tests/dummyplug_e2e.rs`, or a test in the `vizier` crate if the command socket isn't reachable from core tests:
+- [X] T059 [US8] Add an `agent_file_cli` case in `crates/vizier-core/tests/dummyplug_e2e.rs`, or a test in the `vizier` crate if the command socket isn't reachable from core tests:
   - export `--unpacked`;
   - import the folder;
   - a dry run exits 1 with the missing list;

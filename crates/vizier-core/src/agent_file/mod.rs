@@ -179,6 +179,12 @@ pub enum RequirementState {
     ProviderNotConnected,
 }
 
+impl RequirementState {
+    pub fn state_is_unconnected(&self) -> bool {
+        matches!(self, Self::ProviderNotConnected)
+    }
+}
+
 /// An integration the file names, as the import page shows it.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -319,4 +325,59 @@ impl std::fmt::Debug for ImportChoices {
             .field("secrets", &self.secrets)
             .finish_non_exhaustive()
     }
+}
+
+/// What `vizier agent import` asks for, before the file is read: the daemon fills in the rest
+/// from the file, as the import page starts from it.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct ImportOptions {
+    /// The new agent's ID; the file's, or the next free one, when left out.
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// `provider/model`, in place of the file's.
+    #[serde(default)]
+    pub model: Option<String>,
+    /// Keys by integration name, then by path in its settings.
+    #[serde(default)]
+    pub keys: BTreeMap<String, BTreeMap<String, String>>,
+    /// Secret values by name.
+    #[serde(default)]
+    pub secrets: BTreeMap<String, String>,
+    /// Integrations and secrets to leave out, by name.
+    #[serde(default)]
+    pub drop: Vec<String>,
+    #[serde(default)]
+    pub skip_parts: Vec<Part>,
+    #[serde(default = "yes")]
+    pub schedules: bool,
+    #[serde(default = "yes")]
+    pub triggers: bool,
+    /// Schedules and triggers to bring in switched off, by slug.
+    #[serde(default)]
+    pub off: Vec<String>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+// Options carry keys and secret values, so their `Debug` names only what they touch.
+impl std::fmt::Debug for ImportOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImportOptions")
+            .field("id", &self.id)
+            .field("keys", &self.keys.keys().collect::<Vec<_>>())
+            .field("secrets", &self.secrets.keys().collect::<Vec<_>>())
+            .field("drop", &self.drop)
+            .finish_non_exhaustive()
+    }
+}
+
+/// A dry run's answer: the plan, and what is still missing with the options given.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportPreview {
+    pub plan: serde_json::Value,
+    pub missing: Vec<String>,
 }

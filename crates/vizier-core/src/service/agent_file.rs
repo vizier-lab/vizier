@@ -405,8 +405,110 @@ fn internal(e: impl std::fmt::Display) -> ServiceError {
 
 /// `vizier agent import`, answered on the command socket.
 pub async fn answer_import_command(
-    _s: &Services,
-    _command: crate::schema::AgentImportCommand,
+    s: &Services,
+    command: crate::schema::AgentImportCommand,
 ) -> crate::schema::CommandResponse {
-    crate::schema::CommandResponse::Error("unsupported command: agent import".into())
+    use crate::schema::{AgentImportAnswer, CommandResponse};
+    let run = async {
+        let who = command_principal(s, command.as_user.as_deref()).await?;
+        let mut plan = inspect(s, &who, &command.path).await?;
+        if let Some(id) = &command.options.id {
+            plan.agent.agent_id = id.clone();
+        }
+        let choices = command_choices(&plan, &command.options)?;
+        if command.dry_run {
+            let missing = command_missing(&plan, &choices);
+            plan.agent = choices.agent;
+            let preview = crate::agent_file::ImportPreview { plan: serde_json::to_value(&plan).map_err(internal)?, missing };
+            return serde_json::to_string(&preview).map_err(internal);
+        }
+        let saved = import(s, &who, &command.path, choices).await?;
+        let answer = AgentImportAnswer {
+            agent_id: saved.summary.agent_id.clone(),
+            name: saved.summary.name.clone(),
+            warnings: saved.warnings.iter().map(|w| w.message.clone()).collect(),
+        };
+        serde_json::to_string(&answer).map_err(internal)
+    };
+    match run.await {
+        Ok(json) => CommandResponse::Ok(json),
+        Err(e) => CommandResponse::Error(match &e {
+            ServiceError::Unprocessable { data, .. } | ServiceError::Conflict { data: Some(data), .. } => match data.get("field").and_then(|f| f.as_str()) {
+                Some(field) => format!("{} ({field})", e.message()),
+                None => e.message().to_string(),
+            },
+            _ => e.message().to_string(),
+        }),
+    }
+}
+
+/// The command's options over the file's plan, as the import page would send them.
+fn command_choices(plan: &ImportPlan, options: &crate::agent_file::ImportOptions) -> Result<ImportChoices, ServiceError> {
+    let mut agent = plan.agent.clone();
+    if let Some(name) = &options.name {
+        agent.name = name.clone();
+    }
+    if let Some(model) = &options.model {
+        let (provider, model) =
+            model.split_once('/').ok_or_else(|| ServiceError::invalid(format!("--model takes provider/model, not '{model}'")))?;
+        agent.provider = crate::config::provider::ProviderId::new(provider).map_err(|e| ServiceError::invalid(e.to_string()))?;
+        agent.model = model.to_string();
+    }
+    let dropped = |name: &str| options.drop.iter().any(|d| d == name);
+    let on = |slug: &str, active: bool| active && !options.off.iter().any(|o| o == slug);
+    Ok(ImportChoices {
+        agent,
+        parts: plan.parts.iter().filter(|(p, size)| size.count > 0 && !options.skip_parts.contains(p)).map(|(p, _)| *p).collect(),
+        schedules: if options.schedules { plan.schedules.iter().map(|s| (s.slug.clone(), on(&s.slug, s.active))).collect() } else { Default::default() },
+        triggers: if options.triggers { plan.triggers.iter().map(|t| (t.slug.clone(), on(&t.slug, t.active))).collect() } else { Default::default() },
+        integrations: plan
+            .integrations
+            .iter()
+            .map(|r| {
+                let name = &r.requirement.name;
+                let choice = if dropped(name) {
+                    IntegrationChoice::Removed
+                } else {
+                    IntegrationChoice::Keep { keys: options.keys.get(name).cloned().unwrap_or_default(), settings: None }
+                };
+                (name.clone(), choice)
+            })
+            .collect(),
+        secrets: plan
+            .secrets
+            .iter()
+            .filter_map(|r| {
+                let name = &r.requirement.name;
+                if dropped(name) {
+                    Some((name.clone(), SecretChoice::Removed))
+                } else {
+                    options.secrets.get(name).map(|value| (name.clone(), SecretChoice::Set { value: value.clone() }))
+                }
+            })
+            .collect(),
+    })
+}
+
+/// Everything a dry run would be refused for, by name: `model`, `<integration>.<path>`, `<secret>`.
+fn command_missing(plan: &ImportPlan, choices: &ImportChoices) -> Vec<String> {
+    let mut missing = Vec::new();
+    if plan.model.state_is_unconnected() && choices.agent.provider == plan.agent.provider {
+        missing.push("model".to_string());
+    }
+    for r in &plan.integrations {
+        let name = &r.requirement.name;
+        let Some(IntegrationChoice::Keep { keys, .. }) = choices.integrations.get(name) else { continue };
+        if let RequirementState::NeedsKey { needs } = &r.state
+            && r.requirement.needed
+        {
+            missing.extend(needs.iter().filter(|p| keys.get(*p).is_none_or(|v| v.is_empty())).map(|p| format!("{name}.{p}")));
+        }
+    }
+    for r in &plan.secrets {
+        let name = &r.requirement.name;
+        if r.requirement.needed && !choices.secrets.contains_key(name) {
+            missing.push(name.clone());
+        }
+    }
+    missing
 }

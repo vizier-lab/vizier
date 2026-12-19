@@ -39,6 +39,14 @@ pub trait HistoryStorage {
         Ok(None)
     }
 
+    /// A conversation brought in with an imported agent, each entry at its own time, in one
+    /// transaction. Not fenced: the agent doesn't exist yet, so nothing owns it.
+    async fn import_session_history(
+        &self,
+        session: VizierSession,
+        entries: Vec<(Timestamp, SessionHistoryContent)>,
+    ) -> Result<usize>;
+
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `agent:{agent_id}`.
     async fn save_session_history(
         &self,
@@ -177,6 +185,14 @@ impl HistoryStorage for VizierStorage {
         &self,
     ) -> Result<std::collections::HashMap<String, Timestamp>> {
         self.0.last_activity_by_agent().await
+    }
+
+    async fn import_session_history(
+        &self,
+        session: VizierSession,
+        entries: Vec<(Timestamp, SessionHistoryContent)>,
+    ) -> Result<usize> {
+        self.0.import_session_history(session, entries).await
     }
 
     async fn save_session_history(

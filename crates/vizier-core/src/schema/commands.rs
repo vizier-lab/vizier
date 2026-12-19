@@ -165,7 +165,7 @@ pub struct AgentExportAnswer {
 pub struct AgentImportCommand {
     /// An absolute path to a `.vz`, a Vizierfile or an unpacked folder.
     pub path: std::path::PathBuf,
-    pub choices: crate::agent_file::ImportChoices,
+    pub options: crate::agent_file::ImportOptions,
     pub dry_run: bool,
     /// The new agent's owner and whose role is checked, instead of the administrator.
     pub as_user: Option<String>,

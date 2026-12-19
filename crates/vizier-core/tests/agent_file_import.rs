@@ -449,3 +449,111 @@ async fn a_role_that_cant_give_everything_imports_what_it_can() {
     assert!(storage.list_agent_secrets("pele").await.unwrap().is_empty(), "no secret");
     assert!(storage.list_triggers(Some("pele")).await.unwrap().is_empty(), "no trigger");
 }
+
+#[tokio::test]
+async fn conversations_come_along_as_the_importers_chats() {
+    use vizier_core::schema::{SessionHistoryContent, VizierChannelId, VizierRequestContent, VizierResponseContent, VizierSessionDetail};
+    use vizier_core::storage::{history::HistoryStorage, session::SessionStorage};
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let storage = &from.deps().storage;
+    let channel = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+    let topic = Some("k3x9".to_string());
+    storage
+        .save_session_detail(VizierSessionDetail { agent_id: "pele".into(), channel: channel.clone(), topic: topic.clone(), title: "Lisbon trip".into(), is_thinking: false })
+        .await
+        .unwrap();
+    let at = chrono::DateTime::parse_from_rfc3339("2026-12-01T10:00:00+00:00").unwrap().with_timezone(&chrono::Local);
+    storage
+        .import_session_history(
+            VizierSession("pele".into(), channel, topic),
+            vec![
+                (at, SessionHistoryContent::Request(VizierRequest { user: "Ana".into(), content: VizierRequestContent::Chat("Where should I eat?".into()), ..Default::default() })),
+                (at + chrono::Duration::seconds(5), SessionHistoryContent::AssistantMessage("Try Alfama.".into())),
+            ],
+        )
+        .await
+        .unwrap();
+
+    let owner = person(OWNER, &[vizier_core::access::perm::SHARE_CONVERSATIONS]);
+    let choice = ExportChoice { parts: vec![Part::History], schedules: false, triggers: false };
+    let file = agent_file::export(&from.services(), &owner, "pele", &choice).await.unwrap().file;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    let who = importer();
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    assert_eq!(plan.parts.get(&Part::History).map(|p| p.count), Some(1), "{:?}", plan.parts);
+    let mut chosen = choices(&plan);
+    chosen.parts = vec![Part::History];
+    agent_file::import(&s, &who, file.path(), chosen).await.unwrap();
+
+    let sessions = to.deps().storage.get_session_list("pele".into(), None).await.unwrap();
+    let chat = sessions.iter().find(|d| d.title == "Lisbon trip").expect("the conversation came along");
+    assert_eq!(chat.channel.web_user(), Some(who.username.as_str()), "the importer's own chat");
+    let entries = to
+        .deps()
+        .storage
+        .list_session_history(VizierSession("pele".into(), chat.channel.clone(), chat.topic.clone()), None, None, None)
+        .await
+        .unwrap();
+    assert_eq!(entries.len(), 2);
+    match &entries[0].content {
+        SessionHistoryContent::Request(r) => {
+            assert_eq!(r.user, "Ana", "the author's name, as it was");
+            assert_eq!(entries[0].timestamp, at, "the time it was written");
+        }
+        other => panic!("expected the question first, got {other:?}"),
+    }
+    assert!(matches!(&entries[1].content, SessionHistoryContent::Response(r) if matches!(&r.content, VizierResponseContent::Message { content, .. } if content == "Try Alfama.")));
+}
+
+#[tokio::test]
+async fn the_command_line_imports_after_a_dry_run() {
+    use vizier_core::agent_file::{ImportOptions, ImportPreview};
+    use vizier_core::schema::{AgentImportAnswer, AgentImportCommand, CommandResponse};
+    use vizier_core::storage::user::UserStorage;
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let file = exported(&from).await;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    let storage = &to.deps().storage;
+    let role = storage
+        .create_role("maker", [perm_create(), "agents:functions", "agents:secrets", "agents:integrations"].map(String::from).to_vec(), false)
+        .await
+        .unwrap();
+    let ops = storage.create_user("ops", "", &role.role_id).await.unwrap();
+    let command = |dry_run: bool, options: ImportOptions| AgentImportCommand {
+        path: file.path().to_path_buf(),
+        options,
+        dry_run,
+        as_user: Some("ops".into()),
+    };
+
+    // A dry run names what is missing and creates nothing.
+    let CommandResponse::Ok(json) = agent_file::answer_import_command(&s, command(true, ImportOptions { schedules: true, triggers: true, ..Default::default() })).await else {
+        panic!("the dry run was refused")
+    };
+    let preview: ImportPreview = serde_json::from_str(&json).unwrap();
+    assert_eq!(preview.missing, vec!["OPENWEATHER_KEY".to_string()]);
+    assert_eq!(preview.plan["agent"]["agent_id"], "pele");
+    assert!(storage.get_agent("pele").await.unwrap().is_none());
+
+    // For real, with the secret given and the schedule brought in off.
+    let mut options = ImportOptions { schedules: true, triggers: true, id: Some("pele-cli".into()), ..Default::default() };
+    options.secrets.insert("OPENWEATHER_KEY".into(), "k-1".into());
+    options.off.push("weekly-digest".into());
+    let CommandResponse::Ok(json) = agent_file::answer_import_command(&s, command(false, options)).await else { panic!("the import was refused") };
+    let answer: AgentImportAnswer = serde_json::from_str(&json).unwrap();
+    assert_eq!((answer.agent_id.as_str(), answer.name.as_str()), ("pele-cli", "Pele"));
+    let tasks = storage.get_task_list(Some("pele-cli".into()), None).await.unwrap();
+    assert!(tasks.iter().any(|t| t.slug == "weekly-digest" && !t.is_active), "brought in off");
+    let owner = storage.get_agent("pele-cli").await.unwrap().unwrap().owner_id.unwrap();
+    assert_eq!(owner, ops.user_id, "owned by the user it ran as");
+}
+
+fn perm_create() -> &'static str {
+    vizier_core::access::perm::CREATE
+}
