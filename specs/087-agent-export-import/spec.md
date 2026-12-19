@@ -13,6 +13,7 @@
 ### Session 2026-12-19
 
 - Q: While an imported agent is being created, what does the rail show? → A: The usual "starting" tile every new agent gets; it goes if the import fails, and the agent appears only once it has started.
+- Q: Who can export an agent in the WebUI? → A: Its owner, and people whose role lets them manage every agent. Nobody it is shared with can, at any access level, and seeing every agent's settings isn't enough. Chat history also needs the role permission to share conversations. No other role limit applies to exporting, since keys and values never travel.
 
 ## Context
 
@@ -46,13 +47,16 @@ A person opens their agent's Config, presses Export…, keeps memories and artif
 
 **Acceptance Scenarios**:
 
-1. **Given** a person who may change an agent, **When** they open its Config, **Then** an Export section above Delete offers "Export…". **Given** a person who may not change it, **Then** they don't see Config, and so there's no Export.
-2. **Given** Export… is pressed, **When** the dialog opens, **Then** it says in one line what always goes (settings, prompt, skills, functions, and the names of the integrations and secrets the agent needs), and lists Memories, Learning journal, Artifacts, Chat history, Schedules and Triggers, each with a switch and a count.
-3. **Given** the dialog opens, **Then** Memories, Learning journal and Artifacts are on, and Chat history, Schedules and Triggers are off.
-4. **Given** Chat history is switched on, **When** other people have written to the agent, **Then** a line says how many people's words go with it and that anyone with the file can read them.
-5. **Given** every part is off, **When** they look at the last line, **Then** it says a Vizierfile of a few kilobytes will be saved. With any part on, it names the `.vz` file and its approximate size.
-6. **Given** they press Export, **When** the file takes a while to put together, **Then** the dialog says what it is packing and can be closed; the download starts when the file is ready. In the desktop app the system's save dialog asks where to put it.
-7. **Given** any export, **When** the file is read, **Then** it contains no key, token, password or secret value, and no owner, sharing or account of the install it came from.
+1. **Given** the agent's owner, or a person whose role lets them manage every agent, **When** they open its Config, **Then** an Export section above Delete offers "Export…".
+2. **Given** a person the agent is shared with, at any access level, **When** they look for Export, **Then** there is none: they can't open the agent's Config, and nothing else offers it.
+3. **Given** a person whose role lets them see every agent's settings but not change them, **When** they open its Config, **Then** it has no Export section.
+4. **Given** Export… is pressed, **When** the dialog opens, **Then** it says in one line what always goes (settings, prompt, skills, functions, and the names of the integrations and secrets the agent needs), and lists Memories, Learning journal, Artifacts, Chat history, Schedules and Triggers, each with a switch and a count.
+5. **Given** the dialog opens, **Then** Memories, Learning journal and Artifacts are on, and Chat history, Schedules and Triggers are off.
+6. **Given** Chat history is switched on, **When** other people have written to the agent, **Then** a line says how many people's words go with it and that anyone with the file can read them.
+7. **Given** every part is off, **When** they look at the last line, **Then** it says a Vizierfile of a few kilobytes will be saved. With any part on, it names the `.vz` file and its approximate size.
+8. **Given** they press Export, **When** the file takes a while to put together, **Then** the dialog says what it is packing and can be closed; the download starts when the file is ready. In the desktop app the system's save dialog asks where to put it.
+9. **Given** any export, **When** the file is read, **Then** it contains no key, token, password or secret value, and no owner, sharing or account of the install it came from.
+10. **Given** an owner whose role doesn't let them share conversations, **When** the dialog opens, **Then** Chat history is off, can't be switched on, and says why. Every other part works as usual, even if their role lacks secrets, integrations, functions or shell.
 
 ---
 
@@ -225,7 +229,9 @@ In the desktop app, a person double-clicks `pele.vz` in their file manager and t
 
 **Export**
 
-- **FR-007**: The agent's Config page MUST have an Export section above Delete with an "Export…" button. Only people who may change the agent's settings can export it.
+- **FR-007**: The agent's Config page MUST have an Export section above Delete with an "Export…" button. Only people who may change the agent's settings can export it: its owner, and people whose role lets them manage every agent.
+- **FR-007a**: People the agent is shared with MUST NOT be able to export it, whatever their access level, and neither may people who can only see every agent's settings. No share grant MUST ever allow exporting.
+- **FR-007b**: Exporting MUST NOT need any other role permission (secrets, integrations, functions, shell, public webhooks): only names and definitions travel, never keys or values. Chat history is the one part with its own check (FR-009).
 - **FR-008**: The Export dialog MUST list memories, learning journal, artifacts, chat history, schedules and triggers, each with a switch and its count; MUST start with the first three on and the last three off; and MUST say what always goes and which file (and roughly what size) will be saved.
 - **FR-009**: Exporting chat history MUST need the same permission as sharing the agent's conversations; without it, the Chat history row is shown off and can't be switched on, and says why.
 - **FR-010**: While a `.vz` is being put together the dialog MUST say what it's doing and MAY be closed; the file MUST be delivered when it is ready. The desktop app MUST ask where to save it with the system's dialog.
