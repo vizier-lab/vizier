@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Export and import an agent</title>
+<style>
+@font-face { font-family: "Schibsted Grotesk Variable"; src: url("../node_modules/@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2") format("woff2"); font-weight: 400 900; }
+@font-face { font-family: "JetBrains Mono Variable"; src: url("../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; }
+:root { --sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif; --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace; --ease: cubic-bezier(.16,1,.3,1); }
+[data-theme=light] { color-scheme: light; --ground:#fff; --shell:#f1f1f3; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --border:#e4e4e7; --border-strong:#d4d4d8; --border-hover:#a1a1aa; --faint:#6e6e78; --muted:#5b5b66; --soft:#3f3f46; --text:#111114; --ink:#111114; --ink-hover:#2e2e33; --live:#059669; --live-text:#046c4e; --failed:#b4321c; --wait:#8a5508; --str:#046c4e; --shadow:0 12px 32px -8px rgb(0 0 0 / .22); --lift:0 1px 3px rgb(0 0 0 / .08), 0 8px 24px -6px rgb(0 0 0 / .16); }
+[data-theme=dark] { color-scheme: dark; --ground:#0b0b0c; --shell:#070708; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --border:#242428; --border-strong:#303036; --border-hover:#45454d; --faint:#8b8b96; --muted:#a0a0aa; --soft:#d6d6dc; --text:#ededef; --ink:#f2f2f5; --ink-hover:#d6d6dc; --live:#10b981; --live-text:#10b981; --failed:#f0a394; --wait:#e2b04a; --str:#10b981; --shadow:0 12px 32px -8px rgb(0 0 0 / .6); --lift:0 10px 28px -4px rgb(0 0 0 / .7); }
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; font: 400 14px/1.45 var(--sans); background: var(--shell); color: var(--text); }
+button, input, select { font: inherit; color: inherit; } button { background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+:focus-visible { outline: 2px solid var(--live); outline-offset: 2px; } ::selection { background: #047857; color: #fff; } ::placeholder { color: var(--faint); opacity: 1; }
+[hidden] { display: none !important; }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The review bar and the notes. Not part of the design. */
+.review { flex: none; display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 8px 16px; background: var(--ground); border-bottom: 1px solid var(--border); font-size: 12.5px; color: var(--muted); }
+.review > div { display: flex; align-items: center; gap: 6px; }
+.review button { height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--soft); } .review button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--ground); }
+.notes { width: 290px; flex: none; padding: 20px; overflow: auto; background: var(--ground); border-left: 1px solid var(--border); font-size: 13px; line-height: 20px; color: var(--soft); } .notes h2 { font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--text); } .notes ul { margin-bottom: 24px; } .notes li { margin-bottom: 10px; } .notes b { font-weight: 600; color: var(--text); }
+.stage { flex: 1; min-height: 0; display: flex; }
+
+/* The shell, as shipped. */
+.app { flex: 1; min-width: 0; display: flex; background: var(--shell); }
+.rail { width: 66px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 0 14px; color: var(--muted); } .rail > span { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; } .rail .tile { border: 1px solid var(--border-strong); } .rail .on { background: var(--ink); color: var(--ground); } .rail hr { width: 22px; height: 1px; border: 0; margin: 0; background: var(--border-hover); opacity: .6; }
+.side { width: 244px; flex: none; display: flex; flex-direction: column; padding: 12px 12px 14px 0; overflow: auto; } .side h2 { height: 52px; flex: none; display: flex; align-items: center; padding: 0 14px; font-size: 20px; font-weight: 600; } .side h3 { font: 500 11px/16px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--faint); padding: 14px 10px 6px; }
+.side a { display: flex; align-items: center; gap: 10px; height: 31px; flex: none; margin-bottom: 2px; padding: 0 10px; border-radius: 8px; color: var(--muted); cursor: pointer; } .side a:hover { background: var(--surface); color: var(--soft); } .side a[aria-current] { background: var(--raised); color: var(--text); font-weight: 500; } .side a.keep { opacity: .55; cursor: default; }
+.sigil { display: grid; grid-template-columns: repeat(8, 1fr); gap: 1px; width: 26px; height: 26px; flex: none; } .sigil.sm { width: 24px; height: 24px; gap: .5px; } .sigil i { border-radius: 9px; } .sigil i.on { background: var(--ink); } .gone .sigil { opacity: .45; }
+.frame { flex: 1; min-width: 0; display: flex; gap: 8px; padding: 8px 8px 8px 0; }
+.panel { flex: 1; min-width: 0; border: 1px solid var(--border); border-radius: 16px; background: var(--ground); overflow: hidden; position: relative; container-type: inline-size; display: flex; flex-direction: column; }
+.panel.inset { flex: none; width: 360px; animation: side .28s var(--ease); } @keyframes side { from { opacity: 0; transform: translateX(12px); } }
+.inset > header { display: flex; align-items: center; min-height: 64px; padding: 0 12px 0 20px; } .inset h2 { flex: 1; font-size: 15px; font-weight: 600; } .inset > div { flex: 1; overflow: auto; padding: 0 20px 20px; }
+
+/* Page */
+.head { position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 12px; height: 76px; padding: 0 12px 0 24px; background: linear-gradient(var(--ground) 72%, transparent); pointer-events: none; } .head > * { pointer-events: auto; }
+.head h1 { flex: 1; min-width: 0; font-size: 17px; font-weight: 600; line-height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .head .back { margin: 0 -8px 0 -8px; }
+.box { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--ground) 95%, white); box-shadow: var(--lift); } .bare { padding: 4px; }
+.body { flex: 1; min-height: 0; overflow: auto; padding-top: 76px; }
+.col { max-width: 768px; min-height: 100%; margin: 0 auto; padding: 24px 24px 0; display: flex; flex-direction: column; } .col::after { content: ""; height: 48px; flex: none; } .col.barred::after { display: none; }
+.sec { display: grid; grid-template-columns: 148px minmax(0,1fr); gap: 8px 32px; padding: 24px 0; border-bottom: 1px solid var(--border); } .sec:first-child, .lead-in + .sec { padding-top: 8px; } .sec:last-of-type { border-bottom: 0; }
+.sec > header { min-width: 0; } .sec.long > header { position: sticky; top: 8px; align-self: start; } .sec h2 { font-size: 13px; line-height: 20px; font-weight: 600; } .sec header p { margin-top: 4px; font-size: 12.5px; line-height: 18px; color: var(--faint); } .sec > div { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border-strong); font-size: 13px; font-weight: 500; white-space: nowrap; flex: none; transition: background .12s; } .b:hover { background: var(--raised); } .b svg { width: 15px; margin-left: -2px; }
+.b.p { background: var(--ink); border-color: var(--ink); color: var(--ground); font-weight: 600; } .b.p:hover { background: var(--ink-hover); } .b.sm { height: 28px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; } .b:disabled { opacity: .4; pointer-events: none; } .acts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; } .acts .grow { flex: 1; }
+.ib { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); flex: none; } .ib:hover { background: var(--raised); color: var(--text); } .row .ib { width: 28px; height: 28px; border-radius: 6px; }
+.del { align-self: flex-start; font-size: 13px; font-weight: 500; color: var(--failed); border-radius: 4px; } .del:hover { text-decoration: underline; text-underline-offset: 2px; } .col > .del { margin-top: 24px; } .lnk { color: var(--text); text-decoration: underline; text-decoration-color: var(--border-hover); text-underline-offset: 2px; border-radius: 2px; }
+.seg { display: inline-flex; align-self: flex-start; padding: 2px; border-radius: 8px; border: 1px solid var(--border-strong); flex: none; } .seg button { height: 28px; padding: 0 11px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--muted); } .seg button[aria-pressed=true] { background: var(--raised); color: var(--text); } .seg button:hover { color: var(--text); }
+.sw { width: 32px; height: 18px; border-radius: 99px; padding: 2px; background: var(--border-strong); flex: none; transition: background .15s; } .sw::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 99px; background: var(--muted); transition: transform .18s var(--ease), background .15s; } .sw[aria-checked=true] { background: var(--ink); } .sw[aria-checked=true]::after { transform: translateX(14px); background: var(--ground); }
+
+/* The one row, as on the agent pages: a name, one fact, at most one control. */
+.rows { margin: -10px -8px; } .col > .rows, .inset .rows { margin: 0 -8px; } .fold .rows { margin: 0 -8px; }
+.row { display: flex; align-items: center; gap: 4px; min-height: 42px; padding-right: 8px; border-radius: 8px; } .row:hover { background: var(--surface); } .row.sel { background: var(--raised); }
+.main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 8px; border-radius: 8px; } .main:focus-visible { outline-offset: -2px; }
+.nm { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .nm.wrap { white-space: normal; } .nm.mono, .mono { font: 500 12.5px/18px var(--mono); } .nm em { font-style: normal; font-weight: 400; color: var(--faint); } .sub { flex: 1 1 0; min-width: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .sub .mono { font-weight: 400; font-size: 12px; }
+.ft { margin-left: auto; flex: none; font-size: 12.5px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; } .ft.wait { color: var(--wait); } .off .nm, .off .sub { color: var(--faint); } svg.chev { width: 14px; color: var(--faint); transition: transform .18s var(--ease); } [aria-expanded=true] > .chev { transform: rotate(90deg); }
+.inner { padding: 10px 8px 18px 44px; display: flex; flex-direction: column; gap: 14px; } .fresh { animation: in .18s var(--ease); } @keyframes in { from { opacity: 0; transform: translateY(-4px); } }
+.logo { width: 24px; height: 24px; flex: none; } .pl { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); display: grid; place-items: center; font-size: 10.5px; font-weight: 600; color: var(--soft); background: var(--surface); flex: none; } .face { width: 24px; height: 24px; border-radius: 7px; flex: none; } .face.lg { width: 44px; height: 44px; border-radius: 12px; }
+.foot { font-size: 12.5px; line-height: 18px; color: var(--faint); } .col > .foot { margin-top: 16px; }
+.lead-in { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; } .find { position: relative; flex: 1; min-width: 180px; } .find svg { position: absolute; left: 10px; top: 10px; color: var(--faint); } .find input { width: 100%; height: 36px; padding: 0 12px 0 34px; border: 1px solid var(--border-strong); border-radius: 8px; background: transparent; }
+.pick { height: 36px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); font-size: 13px; color: var(--soft); } .box .pick { height: 34px; }
+.fld { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: var(--soft); min-width: 0; } .fld input, .fld select { width: 100%; height: 38px; padding: 0 12px; font-weight: 400; font-size: 14px; color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); } .fld input.mono { font: 400 12.5px var(--mono); } .fld small { font-weight: 400; font-size: 12.5px; color: var(--muted); } .inline { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px; } .inline .b { height: 38px; } .under { margin-top: 10px; } .under .foot { margin-top: 8px; }
+.pager { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 12px; font-size: 12.5px; color: var(--faint); font-variant-numeric: tabular-nums; } .ib:disabled { opacity: .35; pointer-events: none; }
+.dock { position: sticky; bottom: 0; z-index: 4; margin-top: auto; padding: 24px 0 16px; display: flex; justify-content: flex-end; background: linear-gradient(transparent, var(--ground) 60%); } .dock .box { max-width: 100%; } .dock .box span { padding: 0 8px 0 12px; font-size: 12.5px; color: var(--muted); }
+.reveal { margin-bottom: 20px; padding: 14px 16px; border-radius: 10px; background: var(--surface); } .reveal p { font-size: 13px; margin-bottom: 8px; } .reveal b { font-weight: 600; } .reveal div { display: flex; align-items: center; gap: 8px; } .reveal code { flex: 1; min-width: 0; overflow-wrap: anywhere; font: 12.5px var(--mono); }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; padding: 48px 24px; } .empty > svg { width: 22px; height: 22px; color: var(--faint); } .empty h2 { font-size: 15px; font-weight: 600; } .empty p { max-width: 46ch; font-size: 13px; line-height: 20px; color: var(--muted); margin-bottom: 12px; }
+.me { display: flex; align-items: center; gap: 14px; } .me b { display: block; font-weight: 600; font-size: 15px; }
+
+/* Themes */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; } .tile-t { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; } .tile-t:hover { border-color: var(--border-hover); } .tile-t[aria-pressed=true] { border-color: var(--live); box-shadow: 0 0 0 1px var(--live); } .tile-t > i { display: flex; height: 50px; border-radius: 4px; border: 1px solid; overflow: hidden; } .tile-t > i > i { flex: 1; margin: 4px 4px 4px 26%; border-radius: 2px; padding: 4px; display: flex; flex-direction: column; gap: 2px; } .tile-t s { display: block; height: 3px; } .tile-t b { font-size: 12.5px; font-weight: 500; display: flex; justify-content: space-between; white-space: nowrap; overflow: hidden; } .tile-t b svg { width: 13px; color: var(--live-text); } .tile-t small { display: block; font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tile-t > span { min-width: 0; }
+.demo { display: flex; border: 1px solid var(--border); border-radius: 12px; background: var(--shell); overflow: hidden; } .demo > div:first-child { width: 120px; padding: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); } .demo > div:first-child span { padding: 6px 8px; border-radius: 8px; } .demo > div:first-child span:first-child { background: var(--raised); color: var(--text); } .demo > div:last-child { flex: 1; min-width: 0; margin: 8px 8px 8px 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--ground); display: flex; flex-direction: column; gap: 12px; align-items: flex-start; } .demo pre { margin: 0; width: 100%; padding: 12px; border-radius: 8px; background: var(--surface); font: 12px/18px var(--mono); overflow: hidden; } .demo pre b { font-weight: 400; color: var(--str); } .demo .st { display: flex; gap: 14px; font: 12px var(--mono); color: var(--muted); } .demo .st i { display: inline-block; width: 6px; height: 6px; border-radius: 9px; margin-right: 6px; vertical-align: 1px; }
+.colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 12px; } .colors label span { display: flex; align-items: center; gap: 8px; } .colors i { width: 30px; height: 30px; border-radius: 6px; border: 1px solid var(--border-strong); flex: none; } .colors .fld input { height: 30px; padding: 0 8px; border-radius: 6px; }
+.fold > button { display: flex; align-items: center; gap: 8px; width: calc(100% + 16px); margin: -8px -8px 0; min-height: 36px; padding: 0 8px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); } .fold > button:hover { background: var(--surface); color: var(--text); } .fold > button span { margin-left: auto; font-weight: 400; font-size: 12.5px; color: var(--faint); } .fold > div { padding: 10px 0 4px 23px; } .fold h3 { font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 14px 0 8px; } .fold h3:first-child { margin-top: 0; }
+.menu { position: fixed; z-index: 20; min-width: 190px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--ground); box-shadow: var(--shadow); animation: in .16s var(--ease); } .menu button { display: flex; width: 100%; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px; font-size: 13px; } .menu button:hover { background: var(--raised); } .menu .bad { color: var(--failed); } .menu hr { border: 0; height: 1px; background: var(--border); margin: 6px 0; }
+#toast { position: fixed; z-index: 30; bottom: 24px; left: 50%; transform: translateX(-50%); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--ground); font-size: 13px; }
+.mtop { display: none; }
+
+/* Phone */
+.phone.app { flex: none; width: 390px; max-width: 100%; margin: 0 auto; } .phone .rail, .phone .side { display: none; } .phone .frame { padding: 0; position: relative; } .phone .panel { border-radius: 0; border-width: 0 1px; }
+.phone .mtop { display: flex; align-items: center; gap: 8px; height: 60px; padding: 0 12px; flex: none; } .phone .mtop .pick { flex: 1; font-weight: 500; font-size: 14px; color: var(--text); height: 40px; }
+.phone .head { position: static; height: auto; min-height: 52px; padding: 0 16px; gap: 8px 12px; flex-wrap: wrap; background: none; } .phone .box { box-shadow: none; background: none; padding: 0; } .phone .head .bell { display: none; } .phone .body { padding-top: 0; } .phone .col { padding: 12px 16px 0; }
+.phone .panel.inset { position: absolute; inset: 0; width: auto; z-index: 9; }
+.phone .dock .box { width: 100%; flex-wrap: wrap; padding: 4px; box-shadow: var(--lift); background: color-mix(in srgb, var(--ground) 95%, white); } .phone .dock .box span { width: 100%; padding: 6px 12px 0; } .phone .dock .b { flex: 1; height: 40px; } .phone .row .ib { width: 40px; height: 40px; }
+@container (max-width: 620px) { .sec { grid-template-columns: minmax(0,1fr); gap: 14px; } .sec.long > header { position: static; } .main { flex-wrap: wrap; gap: 2px 12px; } .main .nm { flex: 1; } .sub:not(:empty) { order: 9; flex-basis: 100%; } .sub:empty { display: none; } .inner { padding-left: 8px; } .demo > div:first-child { display: none; } .demo > div:last-child { margin: 8px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* New for this page */
+.days { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--soft); } .days input { width: 76px; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); font-size: 14px; color: var(--text); font-variant-numeric: tabular-nums; } .days input:disabled { opacity: .45; }
+.under.tight { margin-top: 0; padding: 2px 0 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+.ro { font-variant-numeric: tabular-nums; }
+.note { padding: 12px 14px; border-radius: 10px; background: var(--surface); font-size: 13px; line-height: 19px; color: var(--soft); } .note b { font-weight: 600; color: var(--text); } .note .mono { font-size: 12px; }
+.busy { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--soft); } .dot { width: 8px; height: 8px; border-radius: 9px; background: var(--live); flex: none; animation: pulse 1.4s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .35; } }
+.scrim { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / .45); animation: fade .16s ease; } @keyframes fade { from { opacity: 0; } }
+.dlg { width: 480px; max-width: 100%; max-height: calc(100vh - 32px); overflow: auto; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--ground); box-shadow: var(--shadow); animation: in .2s var(--ease); }
+.dlg > header { display: flex; align-items: center; gap: 8px; padding: 14px 12px 4px 20px; } .dlg h2 { flex: 1; font-size: 15px; font-weight: 600; }
+.dlg > div { padding: 8px 20px 4px; display: flex; flex-direction: column; gap: 14px; } .dlg > footer { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 20px 18px; }
+.dlg .rows { margin: 0 -8px; }
+.sum { display: flex; flex-direction: column; gap: 2px; } .sum .row { min-height: 34px; } .sum .main { min-height: 34px; padding: 6px 8px; } .sum .row:hover { background: none; }
+.big { font-size: 13px; color: var(--muted); } .big b { color: var(--text); font-weight: 600; }
+.b.bad { color: var(--failed); }
+.endnote { display: flex; align-items: center; gap: 10px; padding: 14px 8px 0; font-size: 12.5px; color: var(--faint); } .endnote::before, .endnote::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+
+/* New for export and import */
+.review { position: relative; z-index: 50; }
+.rail .tile.on .sigil i.on { background: var(--ground); }
+.rail .tile.pend { opacity: .55; position: relative; } .rail .tile.pend::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 9px; background: var(--live); border: 2px solid var(--shell); animation: pulse 1.4s ease-in-out infinite; }
+.rail button.tile { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border-strong); color: var(--muted); }
+.mark { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); } .mark svg { width: 14px; height: 14px; }
+.ft.bad { color: var(--failed); }
+.choices { display: flex; flex-direction: column; gap: 8px; } .choice { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; text-align: left; } .choice:hover { background: var(--raised); } .choice > span:first-child { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: var(--surface); color: var(--muted); flex: none; } .choice b { display: block; font-size: 13px; font-weight: 500; } .choice small { display: block; font-size: 12.5px; color: var(--faint); }
+.facts { font: 400 11.5px/18px var(--mono); color: var(--faint); }
+.whohead { display: flex; gap: 20px; align-items: flex-start; } .whohead .sigil { width: 56px; height: 56px; gap: 2px; flex: none; margin-top: 22px; } .whohead > div { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
+.fld textarea { width: 100%; min-height: 96px; padding: 10px 12px; font: 400 14px/22px var(--sans); color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; background: var(--ground); resize: vertical; }
+.fld.err input, .fld.err select { border-color: var(--failed); } .fld .help { font-size: 12.5px; font-weight: 400; color: var(--faint); } .fld.err .help { color: var(--failed); }
+.grid2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
+.ability { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 13px; } .ability i { width: 16px; height: 16px; border-radius: 4px; border: 1px solid var(--border-strong); flex: none; margin-top: 2px; display: grid; place-items: center; } .ability i.on { background: var(--ink); border-color: var(--ink); color: var(--ground); } .ability i svg { width: 12px; height: 12px; stroke-width: 2.4; } .ability b { font-weight: 500; display: block; } .ability small { color: var(--faint); font-size: 12.5px; }
+.notice { padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 19px; margin-bottom: 8px; } .notice b { font-weight: 600; display: block; margin-bottom: 2px; } .notice.bad { background: color-mix(in srgb, var(--failed) 10%, var(--ground)); border: 1px solid color-mix(in srgb, var(--failed) 35%, transparent); color: var(--text); } .notice.plain { background: var(--surface); color: var(--soft); }
+.fold2 { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.b .dots { letter-spacing: 2px; }
+.chatempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: var(--muted); font-size: 13px; } .chatempty .sigil { width: 44px; height: 44px; gap: 1.5px; }
+.composer { margin: 0 auto 16px; width: min(800px, calc(100% - 32px)); height: 52px; border-radius: 14px; background: color-mix(in srgb, var(--ground) 95%, white); box-shadow: var(--lift); display: flex; align-items: center; padding: 0 16px; color: var(--faint); font-size: 14px; flex: none; }
+#toast.bad { background: var(--failed); }
+</style>
+</head>
+<body>
+<div class="review">
+  <div data-set="screen">Screen <button data-v="config">Config (export)</button><button data-v="plus">Rail +</button><button data-v="import">Import</button><button data-v="creating">Creating</button><button data-v="refused">Refused</button><button data-v="done">Imported</button></div>
+  <div data-set="file">File <button data-v="full">pele.vz</button><button data-v="lean">Pele.Vizierfile</button><button data-v="newer">From a newer Vizier</button><button data-v="bad">Damaged</button></div>
+  <div data-set="role">Person <button data-v="full">Full</button><button data-v="chat">Chat preset</button></div>
+  <div data-set="setup">Setup <button data-v="todo">Not done</button><button data-v="tried">Create pressed</button><button data-v="done">Done</button></div>
+  <div data-set="win">Window <button data-v="wide">Desktop</button><button data-v="phone">Phone</button></div>
+  <div data-set="theme">Theme <button data-v="dark">Dark</button><button data-v="light">Light</button></div>
+  <div data-set="notes">Notes <button data-v="on">Show</button><button data-v="off">Hide</button></div>
+</div>
+<div class="stage"><div class="app" id="app"></div><aside class="notes" id="notes"></aside></div>
+<div id="dlg"></div><div id="toast" role="status" hidden></div>
+<script>
+const I = {
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  upload: '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  right: '<path d="m9 18 6-6-6-6"/>',
+  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  memory: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
+  learning: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  artifacts: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  menu: '<path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/>',
+  key: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  agent: '<rect width="16" height="16" x="4" y="4" rx="3"/><circle cx="9.5" cy="11" r="1"/><circle cx="14.5" cy="11" r="1"/><path d="M10 15h4"/>',
+  layout: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/>',
+  channels: '<path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/>',
+  mcp: '<path d="M12 2v4"/><path d="M12 18v4"/><circle cx="12" cy="12" r="6"/>',
+  addons: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/><path d="M17.5 14v7M14 17.5h7"/>',
+  tasks: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+}
+const $ = (q, r = document) => r.querySelector(q), esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
+const st = { screen: 'config', file: 'full', role: 'full', setup: 'todo', win: 'wide', theme: 'dark', notes: 'on', dlg: null }
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n] ?? ''}</svg>`
+const hash = (t) => { let h = 0x811c9dc5; for (const c of t) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0 } return h }
+const sigil = (id, c = '') => { const h = hash(id); let o = ''; for (let r = 0; r < 8; r++) { const l = [0, 1, 2, 3].map((c) => (h >>> (r * 4 + c)) & 1); o += [...l, ...[...l].reverse()].map((x) => `<i class="${x ? 'on' : ''}"></i>`).join('') } return `<span class="sigil ${c}" aria-hidden="true">${o}</span>` }
+const face = () => `<svg class="face" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" fill="#059669"/><circle cx="9" cy="11" r="1.3" fill="#fff"/><circle cx="15.5" cy="11" r="1.3" fill="#fff"/><path d="M10 15q2.4 1.6 4.4 0" stroke="#fff" fill="none" stroke-linecap="round"/></svg>`
+const sec = (t, d, body, id = '') => `<section class="sec" ${id ? `id="${id}"` : ''}><header><h2>${t}</h2>${d ? `<p>${d}</p>` : ''}</header><div>${body}</div></section>`
+const rows = (a) => `<div class="rows">${a.filter(Boolean).join('')}</div>`
+const mark = (i) => `<span class="mark">${ic(i)}</span>`
+const row = (o) => `<div class="row ${o.off ? 'off' : ''}"><div class="main">${o.mark ? mark(o.mark) : ''}<span class="nm ${o.mono ? 'mono' : ''}">${o.name}</span><span class="sub">${o.sub ?? ''}</span>${o.fact ? `<span class="ft ${o.tone ?? ''}">${o.fact}</span>` : ''}</div>${o.end ?? ''}</div>`
+const sw = (k, on, label) => `<button class="sw" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-sw="${k}"></button>`
+const fld = (label, v, { mono, err, help, k } = {}) => `<label class="fld ${err ? 'err' : ''}">${label}<input ${mono ? 'class="mono"' : ''} value="${esc(v)}" ${k ? `data-f="${k}"` : ''}>${err || help ? `<span class="help">${err || help}</span>` : ''}</label>`
+const selF = (label, v, opts, { err, help, k } = {}) => `<label class="fld ${err ? 'err' : ''}">${label}<select ${k ? `data-sel="${k}"` : ''}>${opts.map(([val, t]) => `<option value="${val}" ${val === v ? 'selected' : ''}>${t}</option>`).join('')}</select>${err || help ? `<span class="help">${err || help}</span>` : ''}</label>`
+
+/* ---------- the agent being moved ---------- */
+const PELE = { memory: 48, journal: 112, artifacts: 12, mb: 340, chats: 31, others: 3, schedules: 2, triggers: 2 }
+let ex, im
+const resetEx = () => { ex = { memory: true, journal: true, artifacts: true, history: false, schedules: false, triggers: false, packing: false } }
+const exLean = () => !(ex.memory || ex.journal || ex.artifacts || ex.history)
+const resetIm = () => {
+  const d = st.setup === 'done'
+  im = { name: 'Pele', id: 'pele', memory: true, journal: true, artifacts: true, history: true, provider: d ? 'openai' : 'anthropic-missing', model: d ? 'gpt-5.1' : 'claude-sonnet-5-5',
+    brave: d, discord: d, github: d, secret: d, s1: true, s2: false, t1: true, t2: false }
+}
+const lean = () => st.file === 'lean'
+const C = () => st.role === 'chat'
+const tried = () => st.setup === 'tried' || st.screen === 'refused'
+/* What Create would refuse, in page order: the same rule Custom uses. */
+const problems = () => [
+  im.provider === 'anthropic-missing' && ['model', 'Model', 'Anthropic isn’t connected here. Pick another model, or connect Anthropic first.'],
+  !im.brave && ['addons', 'Brave Search', 'Needs its API key'],
+  !im.discord && ['channels', 'Discord', 'Needs a bot token'],
+  !im.github && ['mcp', 'github', 'Needs its token'],
+  !C() && !im.secret && ['secrets', 'OPENWEATHER_KEY', 'Needs a value'],
+].filter(Boolean)
+const need = (ok, text) => ok ? { fact: '' } : { fact: text, tone: tried() ? 'bad' : 'wait' }
+
+/* ---------- pages ---------- */
+function configPage() {
+  return { title: 'Config', meta: 'Pele · @pele', side: 'agent', current: 'Config', body:
+    sec('Who it is', '', `<div class="whohead">${sigil('pele')}<div>${fld('Name', 'Pele')}${fld('ID', 'pele', { mono: 1, help: 'Fixed once created.' })}</div></div>`) +
+    sec('Model', '', `<div class="grid2">${selF('Provider', 'a', [['a', 'Anthropic']])}${selF('Model', 'm', [['m', 'claude-sonnet-5-5']])}</div>`) +
+    sec('Who can use it', 'Saved at once.', rows([row({ name: 'Only you', sub: 'Not shared' })])) +
+    sec('Advanced', '', `<div class="fold2">${ic('right')}Time limits, long chats, group chats, memory search</div>`) +
+    sec('Export', 'A copy of Pele in a file, to move it or keep it.', `<div><button class="b" data-open="export">${ic('download')}Export…</button></div><p class="foot">Choose what goes with it before anything is saved.</p>`) +
+    `<button class="del" data-act="Delete">Delete Pele</button>` }
+}
+function importPage() {
+  const L = lean(), P = problems(), T = tried()
+  const err = (k) => T && P.find((p) => p[0] === k)
+  const refused = st.screen === 'refused' ? `<div class="notice bad"><b>Pele wasn’t imported</b>Anthropic turned down the key in Settings › Providers, so claude-sonnet-5-5 can’t be reached. Nothing was created; everything you entered is still here.</div>` : ''
+  const left = C() ? `<div class="notice plain"><b>Left out: your role can’t give an agent these</b>Run commands, the <span class="mono">weather</span> function and the Deploy failed trigger. Someone who can may add them later.</div>` : ''
+  const from = sec('From the file', L ? 'Only the agent itself.' : 'Untick what you’d rather leave behind.',
+    `<p class="facts">${L ? 'Pele.Vizierfile · 4 KB' : 'pele.vz · 341 MB'} · Vizier ${st.file === 'newer' ? '0.21.0' : '0.18.0'} · 19 December 2026</p>` +
+    (st.file === 'newer' ? `<div class="note">Made by a newer Vizier (<span class="mono">0.21.0</span>; this is <span class="mono">0.18.0</span>). Settings this version doesn’t know are left out.</div>` : '') +
+    (L ? `<p class="foot">No memories, journal or files: Pele starts fresh with its settings, prompt, 2 skills and 1 function.</p>` : rows([
+      row({ mark: 'memory', name: 'Memories', sub: `${PELE.memory} documents, including who Pele is`, end: sw('memory', im.memory, 'Memories') }),
+      row({ mark: 'learning', name: 'Learning journal', sub: `${PELE.journal} entries`, end: sw('journal', im.journal, 'Learning journal') }),
+      row({ mark: 'artifacts', name: 'Artifacts', sub: `${PELE.artifacts} files, ${PELE.mb} MB`, end: sw('artifacts', im.artifacts, 'Artifacts') }),
+      row({ mark: 'chat', name: 'Chat history', sub: `${PELE.chats} conversations, yours to read`, end: sw('history', im.history, 'Chat history') }),
+    ])), 'from')
+  const who = sec('Who it is', '', `<div class="whohead">${sigil('pele')}<div>${fld('Name', im.name, { k: 'name' })}${fld('ID', im.id, { mono: 1, help: 'Fixed once created.' })}</div></div>
+    ${fld('In one line', 'Research partner that keeps a wiki')}
+    <label class="fld">What should it help you with, and how?<textarea>You keep a research wiki for Ada. Read sources carefully, cite them, and file what you learn under the right page…</textarea></label>`, 'who')
+  const me = err('model')
+  const model = sec('Model', '', `<div class="grid2">${selF('Provider', im.provider, [...(im.provider === 'anthropic-missing' ? [['anthropic-missing', 'Anthropic (not connected)']] : []), ['openai', 'OpenAI']], { k: 'provider', err: me && me[2] })}${selF('Model', im.model, im.provider === 'openai' ? [['gpt-5.1', 'gpt-5.1']] : [['claude-sonnet-5-5', 'claude-sonnet-5-5']], { k: 'model' })}</div>
+    ${!T && im.provider === 'anthropic-missing' ? `<p class="foot">From the file. Anthropic isn’t connected here.</p>` : ''}`, 'model')
+  const abil = (on, t, s) => `<div class="ability"><i class="${on ? 'on' : ''}">${on ? ic('check') : ''}</i><div><b>${t}</b>${s ? `<small>${s}</small>` : ''}</div></div>`
+  const can = sec('What it can do', 'It always remembers, can keep a schedule and learns skills.', abil(1, 'Read the web') + abil(1, 'Work with documents') + abil(0, 'Listen and speak') + abil(0, 'Draw pictures') + abil(1, 'Learn from the day’s conversations', 'Every night at 03:00') + abil(0, 'Change its own connections') + (C() ? '' : abil(1, 'Run commands', 'Full access to the machine Vizier runs on')))
+  const setup = (k, ok, label) => `<button class="b sm" data-setup="${k}">${ok ? 'Edit' : label}</button>`
+  const addons = sec('Addons', 'From the file. Keys are never in it.', rows([
+    row({ mark: 'addons', name: 'HTTP' }), row({ mark: 'addons', name: 'Office' }),
+    row({ mark: 'addons', name: 'Brave Search', ...need(im.brave, 'Needs its API key'), end: setup('brave', im.brave, 'Set up') }),
+  ]), 'addons')
+  const chans = sec('Channels', 'Each gets its own bot token here.', rows([row({ mark: 'channels', name: 'Discord', sub: 'Pele bot', ...need(im.discord, 'Needs a bot token'), end: setup('discord', im.discord, 'Set up') })]) + `<p class="foot">Remove one from its set-up form if Pele shouldn’t have it.</p>`, 'channels')
+  const mcp = sec('MCP servers', '', rows([row({ mark: 'mcp', name: 'github', mono: 1, sub: 'Reads issues for the digest', ...need(im.github, 'Needs its token'), end: setup('github', im.github, 'Set up') })]), 'mcp')
+  const secrets = C() ? '' : sec('Secrets', 'Only their names are in the file.', rows([row({ mark: 'key', name: 'OPENWEATHER_KEY', mono: 1, sub: 'For the weather function', ...need(im.secret, 'Needs a value'), end: setup('secret', im.secret, 'Set value') })]), 'secrets')
+  const SCH = [['s1', 'clock', 'Weekly digest', 'Schedule · Every Monday at 09:00'], ['s2', 'clock', 'Tidy the wiki', 'Schedule · Every day at 03:00'], ['t1', 'zap', 'Deploy failed', 'Webhook · gets a new address'], ['t2', 'zap', 'Site down', 'Monitor · every 5 minutes']].filter(([k]) => !(C() && k === 't1'))
+  const sched = sec('Schedules and triggers', 'On or off as they were when exported.', rows(SCH.map(([k, m, n, s]) => row({ mark: m, name: n, sub: s, off: !im[k], end: sw(k, im[k], n) }))), 'sched')
+  const adv = sec('Advanced', '', `<div class="fold2">${ic('right')}Time limits, long chats, group chats, memory search</div>`)
+  const creating = st.screen === 'creating'
+  const bar = `<div class="dock"><div class="box"><button class="b" data-cancel ${creating ? 'disabled' : ''}>Cancel</button><button class="b p" data-create ${creating ? 'disabled' : ''}>${creating ? 'Importing<span class="dots">…</span>' : `${ic('plus')}Create agent`}</button></div></div>`
+  return { title: 'Import Pele', side: 'none', barred: 1, body: refused + left + from + who + model + can + addons + chans + mcp + secrets + sched + adv + bar }
+}
+function donePage() {
+  return { title: 'Pele', side: 'agent', current: 'Chat', chat: 1, body: `<div class="chatempty">${sigil('pele')}<span>${lean() ? 'Pele starts fresh.' : `Pele came with ${PELE.memory} memories.`} Say hello.</span></div>` }
+}
+
+/* ---------- dialogs ---------- */
+const SETUPS = {
+  brave: { title: 'Set up Brave Search', f: [['API key', '', 'From your Brave Search account.']], ok: 'Add', rm: 'Remove Brave Search' },
+  discord: { title: 'Set up Discord', f: [['Bot token', '', 'From the Discord developer portal. Each agent needs its own bot.']], ok: 'Add', rm: 'Remove Discord' },
+  github: { title: 'Set up github', f: [['Command', 'npx -y @modelcontextprotocol/server-github', 'From the file.'], ['GITHUB_TOKEN', '', 'Kept on this install only.']], ok: 'Add', rm: 'Remove github' },
+  secret: { title: 'OPENWEATHER_KEY', f: [['Value', '', 'Kept in Pele’s secrets, like any other.']], ok: 'Save', rm: '' },
+}
+function dialog() {
+  const close = `<button class="ib" data-close aria-label="Close">${ic('close')}</button>`
+  const shell = (t, body, foot) => `<div class="scrim" data-scrim><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt"><header><h2 id="dt">${t}</h2>${close}</header><div>${body}</div><footer>${foot}</footer></div></div>`
+  if (st.dlg === 'create') return shell('Create', `<div class="choices">
+      <button class="choice" data-act="Opens New agent: Guided or Custom"><span>${ic('agent')}</span><span><b>New agent</b><small>Its own memory, tools and chats</small></span></button>
+      <button class="choice" data-pickfile><span>${ic('upload')}</span><span><b>Import agent</b><small>From a file exported from Vizier</small></span></button>
+      <button class="choice" data-act="Names a new app"><span>${ic('layout')}</span><span><b>New app</b><small>Describe it, an agent builds it</small></span></button></div>`, '')
+  if (st.dlg === 'export') {
+    if (ex.packing) return shell('Exporting Pele', `<div class="busy"><span class="dot"></span>Packing ${ex.artifacts ? `${PELE.artifacts} artifacts, 120 of ${PELE.mb} MB` : 'memories'}…</div><p class="foot">You can close this. The download starts when it’s ready.</p>`, '<button class="b" data-close>Close</button>')
+    return shell('Export Pele', `<p class="big">Always in the file: settings, prompt, skills and functions, and the names of what Pele needs: <b>2 integrations and 1 secret</b>. Keys and secret values never leave this install.</p>${rows([
+      row({ mark: 'memory', name: 'Memories', sub: `${PELE.memory} documents`, end: sw('ex-memory', ex.memory, 'Memories') }),
+      row({ mark: 'learning', name: 'Learning journal', sub: `${PELE.journal} entries`, end: sw('ex-journal', ex.journal, 'Learning journal') }),
+      row({ mark: 'artifacts', name: 'Artifacts', sub: `${PELE.artifacts} files, ${PELE.mb} MB`, end: sw('ex-artifacts', ex.artifacts, 'Artifacts') }),
+      row({ mark: 'chat', name: 'Chat history', sub: `${PELE.chats} conversations`, end: sw('ex-history', ex.history, 'Chat history') }),
+      ex.history ? `<p class="foot" style="padding:0 8px 6px">Includes what ${PELE.others} other people wrote to Pele. Anyone with the file can read it.</p>` : '',
+      row({ mark: 'clock', name: 'Schedules', sub: `${PELE.schedules}, on or off as they are`, end: sw('ex-schedules', ex.schedules, 'Schedules') }),
+      row({ mark: 'zap', name: 'Triggers', sub: `${PELE.triggers}, on or off as they are`, end: sw('ex-triggers', ex.triggers, 'Triggers') }),
+    ])}<p class="big">${exLean() ? 'Saves <b class="mono">Pele.Vizierfile</b>, 4 KB.' : `Saves <b class="mono">pele.vz</b>, about ${(ex.artifacts ? PELE.mb : 0) + 1 + (ex.history ? 6 : 0)} MB.`}</p>`,
+      `<button class="b" data-close>Cancel</button><button class="b p" data-export>${ic('download')}Export</button>`)
+  }
+  const s = SETUPS[st.dlg]
+  if (s) return shell(s.title, s.f.map(([l, v, h]) => `<label class="fld">${l}<input class="${v ? 'mono' : ''}" ${v ? `value="${esc(v)}"` : 'type="password"'}><span class="help">${h}</span></label>`).join(''),
+    `${s.rm ? `<button class="b bad" data-remove style="margin-right:auto">${s.rm}</button>` : ''}<button class="b" data-close>Cancel</button><button class="b p" data-setok>${s.ok}</button>`)
+  return ''
+}
+
+/* ---------- shell ---------- */
+const AGENT_NAV = [['Chat', 'chat'], ['Tasks', 'tasks'], ['Memory', 'memory'], ['Learning', 'learning'], ['Artifacts', 'artifacts']]
+const NOTES = {
+  config: [
+    '<b>Export lives on Config</b>, as a section just above Delete, like “Clean up now…” on Cleanup. Only someone who may change Pele sees Config.',
+    'Export… opens a dialog: one row per thing that can come along, each with a switch. Everything always included is said in one line at the top.',
+    'Chat history is off by default; turning it on says whose words go with it. Schedules and triggers are off by default and keep their on or off.',
+    'The last line names the file: a 4 KB <span class="mono">Pele.Vizierfile</span> with nothing switched on, otherwise <span class="mono">pele.vz</span>. Desktop app: the system’s save dialog.',
+  ],
+  plus: ['<b>The rail’s + dialog gets a third row</b>, Import agent, between New agent and New app. Only people who may create agents see it.', 'It opens the system file picker. A file that can’t be read never opens a page: a toast says why and nothing changes.'],
+  import: [
+    '<b>It is Custom</b> (the New agent page), filled in from the file, with the same sections, words, fields and Create bar. Nothing is saved until Create.',
+    'Sections the file adds, shown only when it has them: <b>From the file</b> first, then Channels, MCP servers, Secrets, and Schedules and triggers after Addons.',
+    'Integrations come as their kind and settings, never keys. Each one missing a key says so and opens <b>the same set-up form</b> as Add addon; it can be removed there.',
+    '<b>Create works like Custom</b>: with something missing, it scrolls to the first problem and each one turns red with what to do. Before Create they’re amber, as a reminder.',
+    'A model whose provider isn’t connected stays shown, marked “not connected”, until another is picked.',
+    '<b>Chat preset:</b> what the role can’t give isn’t offered (as in Guided), and one note at the top lists what was left out.',
+    'Leaving with the page unsaved asks “Discard this import?”, as Custom does.',
+  ],
+  creating: ['<b>Create runs as any new agent does</b>: the rail shows Pele as a starting tile, and Create says what it’s doing. The import is all or nothing: memories, files, integrations, schedules and triggers are all in place before Pele starts.', 'When Pele has started, the toast says “Pele is ready” and its chat opens, as for every new agent.'],
+  refused: ['If Pele can’t be imported or can’t start, nothing is kept: the starting tile goes and no part of Pele stays behind.', 'The page comes back with the reason on top and every choice as it was: the same as Custom’s “The agent wasn’t created”.'],
+  done: ['Pele is on the rail and its chat is open.'],
+}
+function draw(keep) {
+  const was = $('.body'), y = keep && was ? was.scrollTop : 0
+  document.documentElement.dataset.theme = st.theme
+  const s = st.screen
+  const p = s === 'config' ? configPage() : s === 'done' ? donePage() : s === 'plus' ? { title: 'Home', side: 'none', body: `<p class="foot">Home, as it is.</p>` } : importPage()
+  $('#app').className = 'app' + (st.win === 'phone' ? ' phone' : '')
+  const bell = `<button class="ib bell" aria-label="Notifications">${ic('bell')}</button>`
+  const onPele = p.side === 'agent'
+  const side = onPele
+    ? `<nav class="side" aria-label="Agent"><h2>Pele</h2>${AGENT_NAV.map(([t, i]) => `<a ${t === p.current ? 'aria-current="page"' : 'class="keep"'}>${ic(i)}${t}</a>`).join('')}<h3>Running it</h3><a ${p.current === 'Config' ? 'aria-current="page"' : 'class="keep"'}>${ic('settings')}Config</a></nav>`
+    : `<nav class="side" aria-label="Home"><h2>Vizier</h2><a ${s === 'plus' ? 'aria-current="page"' : 'class="keep"'}>${ic('home')}Home</a><h3>Agents</h3><a class="keep">${sigil('talos', 'sm')}Talos</a><a class="keep">${sigil('nancy', 'sm')}Nancy</a></nav>`
+  const peleTile = s === 'config' || s === 'done' ? `<span class="tile ${onPele ? 'on' : ''}">${sigil('pele')}</span>` : s === 'creating' ? `<span class="tile pend" title="Pele, starting">${sigil('pele')}</span>` : ''
+  const rail = `<aside class="rail"><span class="${!onPele && s === 'plus' ? 'on' : ''}">${ic('home')}</span><hr><span class="tile">${sigil('talos')}</span><span class="tile">${sigil('nancy')}</span>${peleTile}<button class="tile" data-plus aria-label="Create" aria-haspopup="dialog">${ic('plus')}</button><span style="margin-top:auto">${ic('settings')}</span><span>${face()}</span></aside>`
+  const head = `<div class="head"><h1>${p.title}${p.meta ? ` <span style="font-weight:400;font-size:13px;color:var(--faint)">${p.meta}</span>` : ''}</h1><div class="bare">${bell}</div></div>`
+  const body = p.chat
+    ? `<div class="body" style="display:flex;flex-direction:column"><div class="col" style="flex:1">${p.body}</div></div><div class="composer">Message Pele</div>`
+    : `<div class="body"><div class="col ${p.barred ? 'barred' : ''}">${p.body}</div></div>`
+  $('#app').innerHTML = `${rail}${side}<div class="frame"><main class="panel"><div class="mtop"><button class="ib" aria-label="Menu">${ic('menu')}</button><select class="pick" aria-label="Page"><option>${p.title}</option></select>${bell}</div>${head}${body}</main></div>`
+  $('#dlg').innerHTML = dialog()
+  $('#notes').hidden = st.notes === 'off'
+  const key = s === 'refused' ? 'refused' : s
+  $('#notes').innerHTML = `<h2>On this screen</h2><ul>${(NOTES[key] ?? NOTES.import).map((x) => `<li>${x}</li>`).join('')}</ul><h2>States</h2><ul><li>The bar above switches screens, the file, the person’s role and how far the set-up is.</li><li>Everything is clickable: the rail’s +, Export…, the switches, each Set up, and Create.</li><li>“Damaged” under File: pick it, then Import agent from the rail’s + to see the refusal.</li></ul>`
+  for (const g of document.querySelectorAll('[data-set]')) for (const b of g.querySelectorAll('button')) b.setAttribute('aria-pressed', st[g.dataset.set] === b.dataset.v)
+  if ($('.body')) $('.body').scrollTop = y
+}
+let tt
+const toast = (t, bad) => { const el = $('#toast'); el.textContent = t; el.className = bad ? 'bad' : ''; el.hidden = false; clearTimeout(tt); tt = setTimeout(() => { el.hidden = true }, 3200) }
+const pickFile = () => {
+  st.dlg = null
+  if (st.file === 'bad') { draw(true); return toast('pele.vz can’t be imported: 4 of its files don’t match what was exported. Nothing was changed.', true) }
+  st.screen = 'import'; st.setup = 'todo'; resetIm(); draw()
+}
+const create = () => {
+  if (problems().length) { st.setup = 'tried'; draw(true); const first = problems()[0][0]; document.getElementById(first)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); return }
+  st.screen = 'creating'; draw(true)
+  setTimeout(() => { if (st.screen === 'creating') { st.screen = 'done'; draw(); toast('Pele is ready') } }, 2400)
+}
+resetEx(); resetIm()
+document.addEventListener('click', (e) => {
+  if (e.target.matches('[data-scrim]')) { st.dlg = null; return draw(true) }
+  const t = e.target.closest('button'); if (!t) return
+  const d = t.dataset, set = t.parentNode.dataset.set
+  if (set) {
+    st[set] = d.v; st.dlg = null
+    if (set === 'screen' && d.v === 'plus') st.dlg = 'create'
+    if (set === 'screen' && d.v === 'done') st.setup = 'done'
+    if (set === 'screen' && (d.v === 'import' || d.v === 'creating')) st.setup = d.v === 'creating' ? 'done' : st.setup
+    if (set !== 'theme' && set !== 'notes' && set !== 'win') resetIm()
+    if (set === 'screen' && d.v === 'refused') { st.setup = 'done'; resetIm() }
+    resetEx(); return draw()
+  }
+  if ('plus' in d) { st.dlg = 'create'; return draw(true) }
+  if ('pickfile' in d) return pickFile()
+  if (d.sw) { const k = d.sw; if (k.startsWith('ex-')) ex[k.slice(3)] = !ex[k.slice(3)]; else im[k] = !im[k]; draw(true); return $(`[data-sw="${k}"]`)?.focus() }
+  if (d.open === 'export') { resetEx(); st.dlg = 'export'; return draw(true) }
+  if (d.setup) { st.dlg = d.setup; return draw(true) }
+  if ('setok' in d) { im[st.dlg] = true; st.dlg = null; return draw(true) }
+  if ('remove' in d) { toast(`Removed. Pele won’t have it.`); im[st.dlg] = true; st.dlg = null; return draw(true) }
+  if ('close' in d) { st.dlg = null; return draw(true) }
+  if ('export' in d) { if (exLean()) { st.dlg = null; draw(true); return toast('Downloaded Pele.Vizierfile') } ex.packing = true; draw(true); setTimeout(() => { if (st.dlg === 'export' && ex.packing) { st.dlg = null; draw(true); toast('Downloaded pele.vz') } }, 1600); return }
+  if ('create' in d) return create()
+  if ('cancel' in d) { toast('Asks “Discard this import?” first'); return }
+  if (d.act) { st.dlg = null; draw(true); toast(d.act) }
+})
+document.addEventListener('change', (e) => { const k = e.target.dataset.sel; if (!k) return; im[k] = e.target.value; if (k === 'provider') im.model = im.provider === 'openai' ? 'gpt-5.1' : 'claude-sonnet-5-5'; draw(true) })
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && st.dlg) { st.dlg = null; draw(true) } })
+draw()
+</script>
+</body>
+</html>
