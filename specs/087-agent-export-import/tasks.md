@@ -159,7 +159,7 @@ Each appears in the story it proves. No other tests are listed.
 
 ### Core
 
-- [ ] T024 [US2] Implement `inspect(file) -> ImportPlan` in `crates/vizier-core/src/agent_file/inspect.rs`:
+- [X] T024 [US2] Implement `inspect(file) -> ImportPlan` in `crates/vizier-core/src/agent_file/inspect.rs`:
   - check the file through the archive reader;
   - prefill a `CreateAgentRequest` from `AgentDefinition`;
   - suggest a free ID (`pele`, `pele-2`, …);
@@ -169,7 +169,7 @@ Each appears in the story it proves. No other tests are listed.
   - add the `newer_vizier` note with the unknown keys.
 
   Nothing is written.
-- [ ] T025 [US2] Add `BundleMemoryStore::import_agent_documents(agent_id, documents, origin)` in `crates/vizier-core/src/storage/memory_bundle.rs`, and expose it through `MemoryStorage` in `storage/memory.rs`, `storage/sqlite/memory.rs` and the `VizierStorage` wrapper:
+- [X] T025 [US2] Add `BundleMemoryStore::import_agent_documents(agent_id, documents, origin)` in `crates/vizier-core/src/storage/memory_bundle.rs`, and expose it through `MemoryStorage` in `storage/memory.rs`, `storage/sqlite/memory.rs` and the `VizierStorage` wrapper:
   - It writes every bundle, `core` included, for an agent that doesn't exist yet.
   - Each document is written in one transaction with its revision (`RevisionTrigger::Import`) and its edges.
   - It writes no passages, which the start-time reconcile indexes.
@@ -181,7 +181,7 @@ Each appears in the story it proves. No other tests are listed.
   - conversations as `Imported` sessions owned by the importer, with each `learning_progress` row written as read to the end;
   - skills into the agent's skill scope;
   - functions through the custom tool storage.
-- [ ] T028 [US2] Implement the create sequence in `crates/vizier-core/src/agent_file/import.rs`, in this order:
+- [X] T028 [US2] Implement the create sequence in `crates/vizier-core/src/agent_file/import.rs`, in this order:
   1. check again;
   2. reserve the ID;
   3. stage;
@@ -190,7 +190,7 @@ Each appears in the story it proves. No other tests are listed.
   6. release the ID.
 
   On a failure before or during create, purge with `storage.delete_agent`, then `artifacts.delete_agent_files`, `ui_pages.delete_agent_blobs` and removal of the skill scope. On a failure after create, use `AgentsClient::delete`. The answer is `AgentSaved`, or `import_failed` with the reason.
-- [ ] T029 [US2] Add `inspect(s, who, file)` and `import(s, who, file, choices)` to `crates/vizier-core/src/service/agent_file.rs`:
+- [X] T029 [US2] Add `inspect(s, who, file)` and `import(s, who, file, choices)` to `crates/vizier-core/src/service/agent_file.rs`:
   - `perm::CREATE` is required.
   - The agent request goes through the same checks as `service::agents::create` (embedding, profile, capabilities, shell); reuse them rather than copying.
   - The in-process reservation set lives on `Services`, and `service::agents::create` refuses a reserved ID (`id_taken`).
@@ -198,17 +198,17 @@ Each appears in the story it proves. No other tests are listed.
 
 ### HTTP
 
-- [ ] T031 [US2] Add `POST /agents/import/inspect` and `POST /agents/import` (multipart `file` + `choices`) in `crates/vizier-http/src/api/v1/agents/agent_file.rs`:
+- [X] T031 [US2] Add `POST /agents/import/inspect` and `POST /agents/import` (multipart `file` + `choices`) in `crates/vizier-http/src/api/v1/agents/agent_file.rs`:
   - Each upload is spooled to a `tempfile`, with the route's body limit set to `MAX_IMPORT_BYTES`.
   - Errors map to `file_unreadable` with `reason`, `id_taken`, `requirement_unmet`, `not_allowed`, `invalid` and `import_failed`, carrying `field` per contracts/http.md.
   - Register both routes and their multipart bodies in OpenAPI.
 
 ### UI (design, then webui)
 
-- [ ] T032 [P] [US2] Add an optional `onImport` to `RailCreateDialog` in `design/src/components/Shell/RailCreateDialog.tsx`, rendering the "Import agent" row ("From a file exported from Vizier") between New agent and New app. Add stories with and without it to `design/src/components/Shell/Shell.stories.tsx`.
-- [ ] T033 [P] [US2] Build `ImportFileSection` ("From the file": the facts row, the newer-version note, a switch row per part, or the "starts fresh" line for a Vizierfile) in `design/src/components/ImportFileSection/`, with `index.ts` and stories in both themes.
-- [ ] T034 [US2] Add `inspectImport(file)` and `importAgent(file, choices)`, both multipart, to `webui/app/api/transport/`. Add `webui/app/lib/importDraft.ts`, which holds the picked `File` and its `ImportPlan` for one page visit and is cleared on leaving, with `importDraft.test.ts`.
-- [ ] T035 [US2] Wire the import flow:
+- [X] T032 [P] [US2] Add an optional `onImport` to `RailCreateDialog` in `design/src/components/Shell/RailCreateDialog.tsx`, rendering the "Import agent" row ("From a file exported from Vizier") between New agent and New app. Add stories with and without it to `design/src/components/Shell/Shell.stories.tsx`.
+- [X] T033 [P] [US2] Build `ImportFileSection` ("From the file": the facts row, the newer-version note, a switch row per part, or the "starts fresh" line for a Vizierfile) in `design/src/components/ImportFileSection/`, with `index.ts` and stories in both themes.
+- [X] T034 [US2] Add `inspectImport(file)` and `importAgent(file, choices)`, both multipart, to `webui/app/api/transport/`. Add `webui/app/lib/importDraft.ts`, which holds the picked `File` and its `ImportPlan` for one page visit and is cleared on leaving, with `importDraft.test.ts`.
+- [X] T035 [US2] Wire the import flow:
   - In `webui/app/screens/shell/ShellRail.tsx`, pass `onImport` only to people who may create agents. It opens a hidden file input (`.vz,.Vizierfile,Vizierfile`) and calls `inspectImport`. On success it stores the draft and navigates to `/agents/new?import=1`. On failure it shows an error toast: "That file can't be imported", the reason, and "Nothing was changed."
   - In `webui/app/routes/agent-new.tsx` and `webui/app/screens/agents/NewAgent.tsx`, add import mode:
     - the title "Import ‹name›";
@@ -238,8 +238,8 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: quickstart §5. Pressing Create before filling anything in is refused, pointing at each requirement. Fill each in, create, and check the integrations exist with their settings and keys, and that the secret is set.
 
-- [ ] T037 [US3] Stage integrations in `crates/vizier-core/src/agent_file/import.rs`: create each kept one through `integrations/service.rs` on the new ID, with the file's settings, the person's overrides and the given `needs` values. Stage each kept secret through `SecretStorage`. A requirement marked removed is skipped.
-- [ ] T038 [US3] Validate requirements in `crates/vizier-core/src/service/agent_file.rs`: each needed requirement that isn't left out has every `needs` path filled, every needed secret has a value, and the model's provider is connected. Otherwise answer `requirement_unmet`, with `field` set to `requirements.<name>[.<path>]` for the first problem.
+- [X] T037 [US3] Stage integrations in `crates/vizier-core/src/agent_file/import.rs`: create each kept one through `integrations/service.rs` on the new ID, with the file's settings, the person's overrides and the given `needs` values. Stage each kept secret through `SecretStorage`. A requirement marked removed is skipped.
+- [X] T038 [US3] Validate requirements in `crates/vizier-core/src/service/agent_file.rs`: each needed requirement that isn't left out has every `needs` path filled, every needed secret has a value, and the model's provider is connected. Otherwise answer `requirement_unmet`, with `field` set to `requirements.<name>[.<path>]` for the first problem.
 - [ ] T039 [P] [US3] Build `RequirementRow` (icon, name, purpose, a state of "Needs its API key", "Needs its token", "Needs a value" or "Ready", a Set up or Change button, and the danger state used on refusal) in `design/src/components/RequirementRow/`, with `index.ts` and stories in both themes.
 - [ ] T040 [US3] Add draft mode to the existing add-integration form and set-secret form in webui. The form is filled in from the requirement, the `needs` fields are left empty, it saves to the import draft instead of the server, and "Remove from this import" is offered. Find the forms with `grep -rl "Add addon" webui/app` and change them there.
 - [ ] T041 [US3] In `webui/app/screens/agents/NewAgent.tsx` import mode:

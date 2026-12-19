@@ -2,12 +2,13 @@
 //! the desktop app all call, so every surface applies the same rules.
 
 use std::collections::HashSet;
-use std::sync::{LazyLock, Mutex};
 
 use super::{ServiceError, Services};
 use crate::access::{AgentAction, perm};
 use crate::agent_file::archive::ArchiveWriter;
-use crate::agent_file::{ExportChoice, ExportSummary, Part};
+use crate::agent_file::import::{Decided, Stage, Staged};
+use crate::agent_file::inspect::Limits;
+use crate::agent_file::{ExportChoice, ExportSummary, ImportChoices, ImportPlan, IntegrationChoice, Part, RequirementState, SecretChoice};
 use crate::auth::Principal;
 
 /// A finished export, in a temp file removed when this is dropped.
@@ -125,6 +126,175 @@ pub async fn export_unpacked(
         .map_err(internal)
 }
 
+fn file_unreadable(e: crate::agent_file::archive::FileError) -> ServiceError {
+    ServiceError::Unprocessable {
+        code: "file_unreadable".into(),
+        message: e.to_string(),
+        data: serde_json::json!({ "reason": e.reason() }),
+    }
+}
+
+fn refused(code: &str, field: String, message: String) -> ServiceError {
+    ServiceError::Unprocessable { code: code.into(), message, data: serde_json::json!({ "field": field }) }
+}
+
+fn import_failed(message: String) -> ServiceError {
+    ServiceError::Invalid { status: 502, message, code: Some("import_failed".into()) }
+}
+
+fn open(path: &std::path::Path) -> Result<crate::agent_file::archive::AgentFile, ServiceError> {
+    crate::agent_file::archive::AgentFile::open(path).map_err(file_unreadable)
+}
+
+/// What importing the file at `path` would do. Nothing is written.
+pub async fn inspect(s: &Services, who: &Principal, path: &std::path::Path) -> Result<ImportPlan, ServiceError> {
+    crate::access::require(who, perm::CREATE)?;
+    let file = open(path)?;
+    crate::agent_file::inspect::plan(s.deps(), who, &file).await.map_err(internal)
+}
+
+/// Checks every choice against the file, the role and this install, and settles what comes.
+fn decide(
+    deps: &crate::dependencies::VizierDependencies,
+    file: &crate::agent_file::archive::AgentFile,
+    choices: &ImportChoices,
+    limits: &Limits,
+) -> Result<Decided, ServiceError> {
+    let vf = &file.vizierfile;
+    let held = file.parts();
+    let mut decided = Decided {
+        parts: choices.parts.iter().copied().filter(|p| held.get(p).is_some_and(|size| size.count > 0)).collect(),
+        skills: vf.skills.clone(),
+        functions: if limits.functions() { vf.functions.clone() } else { vec![] },
+        ..Default::default()
+    };
+
+    for requirement in &vf.requires.integrations {
+        let field = format!("requirements.{}", requirement.name);
+        let choice = choices.integrations.get(&requirement.name);
+        if matches!(choice, Some(IntegrationChoice::Removed)) {
+            continue;
+        }
+        if let Some(reason) = limits.integration_blocked(deps, requirement) {
+            if choice.is_some() {
+                return Err(refused("not_allowed", field, format!("{} can't be added here ({reason})", requirement.name)));
+            }
+            continue;
+        }
+        let empty = Default::default();
+        let (keys, changes) = match choice {
+            Some(IntegrationChoice::Keep { keys, settings }) => (keys, settings.as_ref()),
+            _ => (&empty, None),
+        };
+        let keys: std::collections::BTreeMap<String, String> =
+            keys.iter().filter(|(_, v)| !v.is_empty()).map(|(k, v)| (k.clone(), v.clone())).collect();
+        if let RequirementState::NeedsKey { needs } = crate::agent_file::inspect::integration_state(deps, requirement)
+            && let Some(missing) = needs.iter().find(|path| !keys.contains_key(*path))
+        {
+            if requirement.needed {
+                return Err(refused(
+                    "requirement_unmet",
+                    format!("{field}.{missing}"),
+                    format!("{} needs {missing}", requirement.name),
+                ));
+            }
+            continue;
+        }
+        let settings = crate::agent_file::import::integration_settings(requirement, changes, &keys);
+        decided.integrations.push((requirement.clone(), settings));
+    }
+
+    let kept_functions: HashSet<&str> = decided.functions.iter().map(|f| f.definition.name.as_str()).collect();
+    for requirement in &vf.requires.secrets {
+        let field = format!("requirements.{}", requirement.name);
+        match choices.secrets.get(&requirement.name) {
+            Some(SecretChoice::Removed) => continue,
+            Some(SecretChoice::Set { .. }) if !limits.secrets() => {
+                return Err(refused("not_allowed", field, format!("Your role can't give {} a secret", requirement.name)));
+            }
+            Some(SecretChoice::Set { value }) if !value.is_empty() => {
+                decided.secrets.push((requirement.name.clone(), value.clone()));
+            }
+            _ => {
+                // Asked for only when something that comes along reads it.
+                let read = requirement.used_by.is_empty() || requirement.used_by.iter().any(|f| kept_functions.contains(f.as_str()));
+                if requirement.needed && read && limits.secrets() {
+                    return Err(refused("requirement_unmet", field, format!("{} needs a value", requirement.name)));
+                }
+            }
+        }
+    }
+
+    for schedule in vf.schedules.iter().flatten() {
+        if let Some(on) = choices.schedules.get(&schedule.slug) {
+            decided.schedules.push((schedule.clone(), *on));
+        }
+    }
+    for trigger in vf.triggers.iter().flatten() {
+        let Some(on) = choices.triggers.get(&trigger.slug) else { continue };
+        if let Some(reason) = limits.trigger_blocked(deps, &trigger.kind) {
+            return Err(refused(
+                "not_allowed",
+                format!("triggers.{}", trigger.slug),
+                format!("The trigger {} can't be added here ({reason})", trigger.slug),
+            ));
+        }
+        decided.triggers.push((trigger.clone(), *on));
+    }
+    Ok(decided)
+}
+
+/// Creates an agent from the file at `path`, all or nothing.
+pub async fn import(
+    s: &Services,
+    who: &Principal,
+    path: &std::path::Path,
+    choices: ImportChoices,
+) -> Result<super::agents::AgentSaved, ServiceError> {
+    use crate::storage::agent::AgentStorage;
+    crate::access::require(who, perm::CREATE)?;
+    let mut file = open(path)?;
+    let deps = s.deps();
+    let (agent_id, config) = super::agents::prepare_create(who, choices.agent.clone())?;
+    let taken = || ServiceError::Conflict {
+        message: format!("An agent with the ID '{agent_id}' already exists"),
+        code: Some("id_taken".into()),
+        data: Some(serde_json::json!({ "field": "agent.agent_id" })),
+    };
+    if deps.storage.get_agent(&agent_id).await.map_err(internal)?.is_some() {
+        return Err(taken());
+    }
+    if crate::agent_file::inspect::model_state(deps, &config.provider).await != RequirementState::Met {
+        return Err(refused("requirement_unmet", "agent.provider".into(), format!("{} isn't connected here", config.provider)));
+    }
+    let limits = Limits::of(deps, who, &config).await.map_err(internal)?;
+    let decided = decide(deps, &file, &choices, &limits)?;
+    let Some(_reservation) = Reservation::take(deps, &agent_id) else {
+        return Err(super::agents::id_being_imported(&agent_id));
+    };
+
+    let stage = Stage { deps, who, agent_id: &agent_id, config: &config };
+    let mut staged = Staged::default();
+    if let Err(e) = stage.stage(&mut file, &decided, &mut staged).await {
+        crate::agent_file::import::purge(deps, &agent_id, &staged).await;
+        return Err(import_failed(format!("{e:#}")));
+    }
+    let summary = match deps.agents.create(&agent_id, config.clone()).await {
+        Ok(summary) => summary,
+        Err(e) => {
+            crate::agent_file::import::purge(deps, &agent_id, &staged).await;
+            return Err(import_failed(super::agents::command_error(e).message().to_string()));
+        }
+    };
+    if let Err(e) = crate::agent_file::import::activate(deps, &staged).await {
+        if let Err(removed) = deps.agents.delete(&agent_id, true).await {
+            tracing::warn!(agent_id, "could not remove an agent whose import failed: {removed}");
+        }
+        return Err(import_failed(format!("switching on its schedules and triggers: {e:#}")));
+    }
+    Ok(super::agents::saved_with_warnings(s, &config, summary).await)
+}
+
 /// Who a command-line request acts as: `as_user` by username, or the install's first
 /// administrator. The command socket is reachable only by whoever runs the daemon.
 pub async fn command_principal(s: &Services, as_user: Option<&str>) -> Result<Principal, ServiceError> {
@@ -197,29 +367,26 @@ fn dir_size(path: &std::path::Path) -> u64 {
     }
 }
 
-/// IDs an import is creating right now. A create or another import of the same ID is refused
-/// until it is done, so neither can adopt the rows the import is staging.
-static IMPORTING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(Mutex::default);
-
-/// Whether an import is creating `agent_id` right now.
-pub fn importing(agent_id: &str) -> bool {
-    IMPORTING.lock().map(|set| set.contains(agent_id)).unwrap_or(false)
+/// Whether an import is creating `agent_id` on this install right now. A create or another
+/// import of the same ID is refused until it is done, so neither can adopt the rows it stages.
+pub fn importing(deps: &crate::dependencies::VizierDependencies, agent_id: &str) -> bool {
+    deps.agent_imports.lock().map(|set| set.contains(agent_id)).unwrap_or(false)
 }
 
 /// Holds `agent_id` for an import until dropped.
-pub(crate) struct Reservation(String);
+pub(crate) struct Reservation(crate::agent_file::Imports, String);
 
 impl Reservation {
-    pub(crate) fn take(agent_id: &str) -> Option<Reservation> {
-        let mut set = IMPORTING.lock().ok()?;
-        set.insert(agent_id.to_string()).then(|| Reservation(agent_id.to_string()))
+    pub(crate) fn take(deps: &crate::dependencies::VizierDependencies, agent_id: &str) -> Option<Reservation> {
+        let mut set = deps.agent_imports.lock().ok()?;
+        set.insert(agent_id.to_string()).then(|| Reservation(deps.agent_imports.clone(), agent_id.to_string()))
     }
 }
 
 impl Drop for Reservation {
     fn drop(&mut self) {
-        if let Ok(mut set) = IMPORTING.lock() {
-            set.remove(&self.0);
+        if let Ok(mut set) = self.0.lock() {
+            set.remove(&self.1);
         }
     }
 }

@@ -390,6 +390,10 @@ impl AgentStorage for VizierStorage {
         self.0.delete_agent(agent_id).await
     }
 
+    async fn purge_agent(&self, agent_id: &str) -> Result<()> {
+        self.0.purge_agent(agent_id).await
+    }
+
     async fn get_agent_core(&self, agent_id: &str) -> Result<Option<String>> {
         self.0.get_agent_core(agent_id).await
     }

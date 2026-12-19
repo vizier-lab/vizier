@@ -38,11 +38,12 @@ pub fn hex(digest: &[u8]) -> String {
 }
 
 /// A writer that hashes what goes through it, for checking an entry without holding it.
+#[derive(Default)]
 pub struct HashingSink(pub Sha256);
 
 impl HashingSink {
     pub fn new() -> Self {
-        Self(Sha256::new())
+        Self::default()
     }
 
     pub fn finish(self) -> String {

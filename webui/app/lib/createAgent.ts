@@ -1,5 +1,6 @@
 import { ApiError } from '../api/client'
 import { createAgent } from '../api/endpoints/agents'
+import { importAgent, type ImportChoices } from '../api/endpoints/agentFile'
 import { createIntegration, setGrant } from '../api/endpoints/integrations'
 import { useAgents } from '../stores/agents'
 import { grantedFamilies, type AgentDraft } from './agentDraft'
@@ -44,6 +45,26 @@ export async function createFromDraft(draft: AgentDraft): Promise<Created> {
         }
         await useAgents.getState().refresh()
         return { agentId, failures }
+    } finally {
+        useAgents.getState().finishCreating(agentId)
+    }
+}
+
+/**
+ * Create the agent from an imported file: one call that brings everything or nothing, with the
+ * same pending tile as a create. A refusal throws with the server's reason.
+ */
+export async function importFromFile(file: File, choices: ImportChoices): Promise<Created> {
+    const { agent_id: agentId, name } = choices.agent
+    useAgents.getState().startCreating({ agentId, name })
+    try {
+        try {
+            await importAgent(file, choices)
+        } catch (e) {
+            throw new Error(messageOf(e, 'The agent could not be imported.'))
+        }
+        await useAgents.getState().refresh()
+        return { agentId, failures: [] }
     } finally {
         useAgents.getState().finishCreating(agentId)
     }

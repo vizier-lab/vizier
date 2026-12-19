@@ -17,7 +17,8 @@ use crate::{
     models::response::APIResponse,
     state::HTTPState,
 };
-use vizier_core::agent_file::{ExportChoice, ExportSummary, Part};
+use axum_extra::extract::Multipart;
+use vizier_core::agent_file::{ExportChoice, ExportSummary, ImportChoices, ImportPlan, Part};
 use vizier_core::service::{ServiceError, agent_file as service};
 
 /// What to put in the file.
@@ -134,4 +135,123 @@ pub async fn export(
         Body::from_stream(stream),
     )
         .into_response()
+}
+
+/// The largest file an import reads: the format's own limit on everything in it.
+pub const MAX_IMPORT_BYTES: usize = 8 * 1024 * 1024 * 1024;
+
+/// The upload, spooled to a temp file removed when the request ends, and the choices beside it.
+struct Upload {
+    file: tempfile::NamedTempFile,
+    choices: Option<String>,
+}
+
+async fn read_upload(mut multipart: Multipart) -> Result<Upload, ServiceError> {
+    use tokio::io::AsyncWriteExt;
+    let bad = |e: &dyn std::fmt::Display| ServiceError::invalid(format!("not a readable upload: {e}"));
+    let mut file = None;
+    let mut choices = None;
+    while let Some(mut field) = multipart.next_field().await.map_err(|e| bad(&e))? {
+        match field.name() {
+            Some("file") => {
+                let spool = tempfile::NamedTempFile::new().map_err(|e| ServiceError::Internal(e.to_string()))?;
+                let mut out = tokio::fs::File::create(spool.path()).await.map_err(|e| ServiceError::Internal(e.to_string()))?;
+                while let Some(chunk) = field.chunk().await.map_err(|e| bad(&e))? {
+                    out.write_all(&chunk).await.map_err(|e| ServiceError::Internal(e.to_string()))?;
+                }
+                out.flush().await.map_err(|e| ServiceError::Internal(e.to_string()))?;
+                file = Some(spool);
+            }
+            Some("choices") => choices = Some(field.text().await.map_err(|e| bad(&e))?),
+            _ => {}
+        }
+    }
+    let file = file.ok_or_else(|| ServiceError::invalid("the upload needs a 'file' part"))?;
+    Ok(Upload { file, choices })
+}
+
+/// The import form: the file, and for a create the person's choices as JSON.
+#[derive(utoipa::ToSchema)]
+#[allow(dead_code)]
+pub struct ImportForm {
+    /// The `.vz` or Vizierfile.
+    #[schema(value_type = String, format = Binary)]
+    file: Vec<u8>,
+    /// `ImportChoices` as JSON; only for a create.
+    choices: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    tag = "agents",
+    operation_id = "agent_import_inspect",
+    path = "/agents/import/inspect",
+    request_body(content = ImportForm, content_type = "multipart/form-data"),
+    responses(
+        (status = 200, description = "What importing the file would do. Nothing is written", body = APIResponse<ImportPlan>),
+        (status = 403, description = "Needs agents:create"),
+        (status = 422, description = "`file_unreadable`, with `reason`: not_vizier, damaged, newer_format or unsafe_path")
+    )
+)]
+pub async fn import_inspect(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    multipart: Multipart,
+) -> Response {
+    let s = svc(&state);
+    // Refused before the upload is read.
+    if let Err(e) = vizier_core::access::require(&user, vizier_core::access::perm::CREATE) {
+        return refuse(e);
+    }
+    let upload = match read_upload(multipart).await {
+        Ok(upload) => upload,
+        Err(e) => return refuse(e),
+    };
+    match service::inspect(&s, &user, upload.file.path()).await {
+        Ok(plan) => ok(StatusCode::OK, plan),
+        Err(e) => refuse(e),
+    }
+}
+
+#[utoipa::path(
+    post,
+    tag = "agents",
+    operation_id = "agent_import",
+    path = "/agents/import",
+    request_body(content = ImportForm, content_type = "multipart/form-data"),
+    responses(
+        (status = 200, description = "The new agent, as creating one answers", body = APIResponse<vizier_core::service::agents::AgentSaved>),
+        (status = 403, description = "Needs agents:create"),
+        (status = 409, description = "`id_taken`: an agent has the ID, or another import is using it"),
+        (status = 422, description = "`requirement_unmet`, `not_allowed`, `file_unreadable` or a validation error, each with its `field`"),
+        (status = 502, description = "`import_failed`: a step failed after writing began. Nothing of the import remains")
+    )
+)]
+pub async fn import(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    multipart: Multipart,
+) -> Response {
+    let s = svc(&state);
+    if let Err(e) = vizier_core::access::require(&user, vizier_core::access::perm::CREATE) {
+        return refuse(e);
+    }
+    let upload = match read_upload(multipart).await {
+        Ok(upload) => upload,
+        Err(e) => return refuse(e),
+    };
+    let choices: ImportChoices = match upload.choices.as_deref().map(serde_json::from_str) {
+        Some(Ok(choices)) => choices,
+        Some(Err(e)) => return refuse(ServiceError::invalid(format!("the choices aren't readable: {e}"))),
+        None => return refuse(ServiceError::invalid("the upload needs a 'choices' part")),
+    };
+    match service::import(&s, &user, upload.file.path(), choices).await {
+        Ok(saved) => ok(StatusCode::OK, saved),
+        Err(e) => refuse(e),
+    }
+}
+
+/// The whole envelope: an import's refusals carry a `code` and a `field` the page reads.
+fn refuse(e: ServiceError) -> Response {
+    crate::error::ApiError(e).into_response()
 }

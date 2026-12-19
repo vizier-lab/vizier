@@ -21,3 +21,13 @@ pub async fn size(deps: &VizierDependencies, agent_id: &str) -> Result<PartSize>
 pub async fn other_authors(_deps: &VizierDependencies, _agent_id: &str, _user_id: &str) -> Result<u64> {
     Ok(0)
 }
+
+/// Writes the file's conversations under `agent_id`.
+pub async fn import(
+    _deps: &VizierDependencies,
+    _who: &crate::auth::Principal,
+    _agent_id: &str,
+    _file: &mut super::archive::AgentFile,
+) -> Result<()> {
+    Err(anyhow!("chat history can't be imported yet"))
+}

@@ -597,7 +597,8 @@ mod tests {
         let good = dir.path().join("good.vz");
         write_sample(&good);
         let bad = dir.path().join("bad.vz");
-        let refused = |change: &dyn Fn(&str, Vec<u8>) -> Option<(String, Vec<u8>)>| {
+        type Change<'a> = &'a dyn Fn(&str, Vec<u8>) -> Option<(String, Vec<u8>)>;
+        let refused = |change: Change| {
             rewrite(&good, &bad, change);
             AgentFile::open(&bad).err().expect("refused")
         };

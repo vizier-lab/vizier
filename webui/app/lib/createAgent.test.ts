@@ -16,12 +16,18 @@ const createIntegration = vi.fn(async (_id: string, body: { kind: string }) => {
 })
 
 vi.mock('../api/endpoints/agents', () => ({ createAgent: (i: unknown) => createAgent(i), listAgents: async () => [], agentsHealth: async () => [] }))
+const importAgent = vi.fn(async (_file: File, choices: { agent: { agent_id: string } }) => {
+    calls.push(`import:${choices.agent.agent_id}`)
+    if (choices.agent.agent_id === 'pele') throw new Error('An agent with the ID \'pele\' already exists')
+    return {}
+})
+vi.mock('../api/endpoints/agentFile', () => ({ importAgent: (f: File, c: { agent: { agent_id: string } }) => importAgent(f, c) }))
 vi.mock('../api/endpoints/integrations', () => ({
     setGrant: (id: string, f: string) => setGrant(id, f),
     createIntegration: (id: string, b: { kind: string }) => createIntegration(id, b),
 }))
 
-const { createFromDraft } = await import('./createAgent')
+const { createFromDraft, importFromFile } = await import('./createAgent')
 const { newDraft, toggleSelfManage } = await import('./agentDraft')
 const { useAgents } = await import('../stores/agents')
 
@@ -56,6 +62,27 @@ describe('createFromDraft', () => {
         })
         await expect(createFromDraft({ ...draft(), selfManage: toggleSelfManage(true) })).rejects.toThrow('the model is not offered')
         expect(calls).toEqual([])
+        expect(useAgents.getState().creating).toEqual([])
+    })
+})
+
+describe('importFromFile', () => {
+    const choices = (agentId: string) => ({ agent: { agent_id: agentId, name: 'Pele', provider: 'dummyplug', model: 'dummy' }, parts: [], schedules: {}, triggers: {}, integrations: {}, secrets: {} })
+
+    it('imports in one call, with the same pending tile as a create', async () => {
+        const seen: boolean[] = []
+        importAgent.mockImplementationOnce(async (_f, c) => {
+            seen.push(useAgents.getState().creating.some((p) => p.agentId === c.agent.agent_id))
+            return {}
+        })
+        const created = await importFromFile(new File(['x'], 'pele.vz'), choices('pele-2'))
+        expect(created).toEqual({ agentId: 'pele-2', failures: [] })
+        expect(seen).toEqual([true])
+        expect(useAgents.getState().creating).toEqual([])
+    })
+
+    it('throws the server’s reason and leaves no pending tile', async () => {
+        await expect(importFromFile(new File(['x'], 'pele.vz'), choices('pele'))).rejects.toThrow('already exists')
         expect(useAgents.getState().creating).toEqual([])
     })
 })

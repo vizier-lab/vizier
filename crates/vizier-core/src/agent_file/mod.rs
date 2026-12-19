@@ -28,6 +28,9 @@ pub const FORMAT: u32 = 1;
 /// The Vizier version written into every file.
 pub const VIZIER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// The agent IDs imports are creating right now, shared by every clone of the dependencies.
+pub type Imports = std::sync::Arc<std::sync::Mutex<std::collections::HashSet<String>>>;
+
 /// One optional body of an agent's state that can travel in a `.vz`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
@@ -235,7 +238,7 @@ pub struct ImportPlan {
 }
 
 /// What the person decided for one integration.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case", tag = "action")]
 pub enum IntegrationChoice {
@@ -253,7 +256,7 @@ pub enum IntegrationChoice {
 }
 
 /// What the person decided for one secret.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 #[serde(rename_all = "snake_case", tag = "action")]
 pub enum SecretChoice {
@@ -262,7 +265,7 @@ pub enum SecretChoice {
 }
 
 /// Everything the import page sends with Create.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct ImportChoices {
     /// The page's settings, as Custom sends them.
@@ -282,4 +285,34 @@ pub struct ImportChoices {
     /// By secret name.
     #[serde(default)]
     pub secrets: BTreeMap<String, SecretChoice>,
+}
+
+// Choices carry keys and secret values, so their `Debug` names only what was decided.
+impl std::fmt::Debug for IntegrationChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Keep { keys, .. } => f.debug_struct("Keep").field("keys", &keys.keys().collect::<Vec<_>>()).finish_non_exhaustive(),
+            Self::Removed => f.write_str("Removed"),
+        }
+    }
+}
+
+impl std::fmt::Debug for SecretChoice {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Set { .. } => f.write_str("Set"),
+            Self::Removed => f.write_str("Removed"),
+        }
+    }
+}
+
+impl std::fmt::Debug for ImportChoices {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ImportChoices")
+            .field("agent_id", &self.agent.agent_id)
+            .field("parts", &self.parts)
+            .field("integrations", &self.integrations)
+            .field("secrets", &self.secrets)
+            .finish_non_exhaustive()
+    }
 }

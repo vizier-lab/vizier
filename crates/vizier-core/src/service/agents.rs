@@ -785,7 +785,7 @@ pub async fn detail(
     })
 }
 
-async fn saved_with_warnings(s: &Services, config: &AgentConfig, summary: AgentSummary) -> AgentSaved {
+pub(super) async fn saved_with_warnings(s: &Services, config: &AgentConfig, summary: AgentSummary) -> AgentSaved {
     use crate::storage::provider::CustomProviderStorage;
     let deps = s.deps();
     let custom = deps
@@ -814,7 +814,7 @@ fn check_embedding(body: &CreateAgentRequest) -> Result<(), ServiceError> {
 /// A seam failure, as the command path reports it: a refusal is the `400` it has always
 /// been, and an agent that could not be reached is the `500` a command that was not
 /// delivered returns.
-fn command_error(e: crate::error::VizierError) -> ServiceError {
+pub(super) fn command_error(e: crate::error::VizierError) -> ServiceError {
     match crate::agents_client::refusal(&e.0) {
         Some(message) => ServiceError::invalid(message),
         None => ServiceError::Internal(format!("failed to send command: {}", e.0)),
@@ -860,6 +860,24 @@ pub async fn create(
     who: &Principal,
     body: CreateAgentRequest,
 ) -> Result<AgentSaved, ServiceError> {
+    let (agent_id, config) = prepare_create(who, body)?;
+    if super::agent_file::importing(s.deps(), &agent_id) {
+        return Err(id_being_imported(&agent_id));
+    }
+    let saved = config.clone();
+
+    let summary = s
+        .deps()
+        .agents
+        .create(&agent_id, config)
+        .await
+        .map_err(command_error)?;
+    Ok(saved_with_warnings(s, &saved, summary).await)
+}
+
+/// The checks every new agent passes, and its config as it will be stored: owned by `who`, with
+/// learning on unless the request says otherwise. Import runs the same ones.
+pub(super) fn prepare_create(who: &Principal, body: CreateAgentRequest) -> Result<(String, AgentConfig), ServiceError> {
     check_embedding(&body)?;
     if let Some(profile) = &body.profile {
         check_profile(profile)?;
@@ -873,16 +891,17 @@ pub async fn create(
     }
     check_capabilities(&config, None)?;
     config.owner_id = Some(who.user_id.clone());
+    config.shared_to.clear();
     config.reflection_enabled.get_or_insert(true);
-    let saved = config.clone();
+    Ok((agent_id, config))
+}
 
-    let summary = s
-        .deps()
-        .agents
-        .create(&agent_id, config)
-        .await
-        .map_err(command_error)?;
-    Ok(saved_with_warnings(s, &saved, summary).await)
+pub(super) fn id_being_imported(agent_id: &str) -> ServiceError {
+    ServiceError::Conflict {
+        code: Some("id_taken".into()),
+        message: format!("An agent with the ID '{agent_id}' is being imported right now"),
+        data: None,
+    }
 }
 
 /// What a live voice call hears and speaks through, to tell whether a save changed it.

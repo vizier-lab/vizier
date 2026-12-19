@@ -201,6 +201,8 @@ where
         api::v1::agents::memory::list_bundles,
         api::v1::agents::agent_file::export,
         api::v1::agents::agent_file::export_summary,
+        api::v1::agents::agent_file::import_inspect,
+        api::v1::agents::agent_file::import,
         api::v1::agents::agent_usage,
         api::v1::agents::agent_usage_conversation,
         api::v1::agents::agent_usage_calls,

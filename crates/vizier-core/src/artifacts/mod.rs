@@ -261,6 +261,53 @@ impl Artifacts {
         Ok(artifact)
     }
 
+    /// An artifact from an imported agent, written before the agent exists: one version, with
+    /// the name, type and dates it had where it was exported.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn import(
+        &self,
+        agent_id: &str,
+        actor: Requester,
+        name: &str,
+        mime_type: &str,
+        bytes: &[u8],
+        source_filename: Option<String>,
+        created_at: crate::time::Timestamp,
+        updated_at: crate::time::Timestamp,
+    ) -> crate::Result<Artifact> {
+        let _guard = self.mutations.lock().await;
+        let name = crate::schema::validate_artifact_name(name)?;
+        let artifact_id = Uuid::new_v4().to_string();
+        let file = self
+            .paths
+            .write_version(agent_id, &artifact_id, 1, bytes)
+            .await
+            .map_err(|e| VizierError(e.to_string()))?;
+        let origin = ArtifactOrigin { channel: None, topic: None, source_filename };
+        let artifact = Artifact {
+            id: artifact_id.clone(),
+            agent_id: agent_id.to_string(),
+            kind: ArtifactKind::from_mime(mime_type, &name),
+            name,
+            mime_type: mime_type.to_string(),
+            size: bytes.len() as u64,
+            version: 1,
+            content_file: file,
+            origin_channel: None,
+            origin_topic: None,
+            source_filename: origin.source_filename.clone(),
+            created_by: actor.clone(),
+            created_at,
+            updated_at,
+        };
+        let event = self.promoted_event(&artifact, actor, &origin);
+        if let Err(e) = self.storage.create_artifact(&artifact, &event).await {
+            let _ = self.paths.delete_artifact(agent_id, &artifact_id).await;
+            return Err(VizierError(e.to_string()));
+        }
+        Ok(artifact)
+    }
+
     /// Replace an artifact's content from a session file, keeping its identity and name. The
     /// new version file is written first; the row switches only after it is on disk.
     pub async fn replace(
