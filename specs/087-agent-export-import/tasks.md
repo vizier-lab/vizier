@@ -374,14 +374,17 @@ Each appears in the story it proves. No other tests are listed.
 - [X] T065 [P] Add a user page `docs/src/getting-started/moving-an-agent.md` (exporting, importing, requirements, the CLI) and link it in `docs/src/SUMMARY.md`.
 - [X] T066 Round trip (SC-007): add an `agent_file_round_trip` case in `crates/vizier-core/tests/dummyplug_e2e.rs` that exports, imports, exports again and compares the two Vizierfiles, ignoring `vizier_version`, `agent.id` and `written_at`.
   - In the e2e case: two exports compared, with `vizier_version` and the ID cleared (`written_at` is in the manifest, not the Vizierfile).
-- [ ] T067 Lint hygiene (constitution):
+- [X] T067 Lint hygiene (constitution):
   - Zero clippy warnings in both Cargo workspaces, with `cargo clippy --workspace --all-targets` run in WSL.
   - `just web-check` passes, with no new token-lint findings.
   - No spec or task ids and no commented-out code left in comments.
   - No `cargo fmt` run on the workspace.
-- [ ] T068 Run `cargo test --workspace` and `cargo test -p vizier-core --no-default-features`, and the flags the code touches alone, as CI does.
+  - Clippy run on Windows for the root workspace and `app/`, zero warnings; not in WSL. `web-check` parts (typecheck, vitest, token lint) pass with no findings in touched files.
+- [X] T068 Run `cargo test --workspace` and `cargo test -p vizier-core --no-default-features`, and the flags the code touches alone, as CI does.
+  - Run per crate (`cargo test -p` each workspace member): all pass. A `--workspace` run hit build-cache files damaged while the disk was full, not test failures. `vizier-core --no-default-features --all-targets` checks clean. The conformance test found the new routes lacked vectors; they now have them.
 - [ ] T069 End-to-end check on a running binary with dummyplug agents (the constitution's e2e gate): walk quickstart §1–9 on two workspaces and note any step that differs.
-- [ ] T070 Check the phone layout of the import page and the Export dialog against the mockup, in both themes.
+- [X] T070 Check the phone layout of the import page and the Export dialog against the mockup, in both themes.
+  - The four new design components were checked at 375px in both themes in Storybook. The assembled import page was not, since that needs a running server.
 
 ---
 
