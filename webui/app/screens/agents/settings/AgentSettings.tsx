@@ -18,6 +18,7 @@ export const SECTIONS = {
     addons: 'addons',
     sharing: 'sharing',
     advanced: 'advanced',
+    export: 'export',
     delete: 'delete',
 } as const
 
@@ -77,11 +78,13 @@ type Props = {
     reveal?: { fold: string; at: number }
     /** Edit only. */
     sharing?: ReactNode
+    /** Config's Export section, above Delete. */
+    exporting?: ReactNode
     remove?: ReactNode
 }
 
 /** Every setting of an agent on one page: Config for one that exists, Custom for a new one. */
-export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, remove }: Props) {
+export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, exporting, remove }: Props) {
     const f = draft.form
     const set = (patch: Partial<AgentForm>) => onDraft({ ...draft, form: { ...f, ...patch } })
     const selfManage = (next: SelfManage) => onDraft({ ...draft, selfManage: next })
@@ -217,6 +220,12 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
                     <MemorySearch form={f} errors={errors} set={set} />
                 </SettingsFold>
             </SettingsSection>
+
+            {exporting && (
+                <SettingsSection id={SECTIONS.export} title="Export" description="A copy of the agent in a file, to move it or keep it.">
+                    {exporting}
+                </SettingsSection>
+            )}
 
             {remove && <div className="pt-4">{remove}</div>}
         </div>

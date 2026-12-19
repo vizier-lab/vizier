@@ -151,6 +151,26 @@ impl VizierCommandServer {
                 });
                 continue;
             }
+            // Export and import take as long as the agent is big, and need nothing from the bus.
+            if let Ok(Some(CommandRequest::AgentExport(_) | CommandRequest::AgentImport(_))) = &request {
+                let services = vizier_core::service::Services::new(self.deps.clone());
+                let Ok(Some(request)) = request else { continue };
+                tokio::spawn(async move {
+                    let response = match request {
+                        CommandRequest::AgentExport(command) => {
+                            vizier_core::service::agent_file::answer_export_command(&services, command).await
+                        }
+                        CommandRequest::AgentImport(command) => {
+                            vizier_core::service::agent_file::answer_import_command(&services, command).await
+                        }
+                        _ => return,
+                    };
+                    if let Err(e) = respond(&mut stream, &response).await {
+                        tracing::warn!("command socket: {e:#}");
+                    }
+                });
+                continue;
+            }
             // One connection at a time: responses come back on one shared channel, so two
             // commands in flight could be handed each other's answers.
             match tokio::time::timeout(COMMAND_TIMEOUT, self.serve(stream, request)).await {

@@ -109,7 +109,7 @@ pub struct AgentDetail {
     pub access: Option<crate::access::AgentAccess>,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct CreateAgentRequest {
     pub agent_id: String,
@@ -182,7 +182,7 @@ impl LiveVoiceInput {
     }
 }
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[cfg_attr(feature = "utoipa", derive(utoipa::ToSchema))]
 pub struct CreateAgentTools {
     #[serde(default)]

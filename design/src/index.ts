@@ -75,6 +75,7 @@ export * from "./components/EntryRow";
 export * from "./components/Grid";
 export * from "./components/ChatGreeting";
 export * from "./components/CleanupSettings";
+export * from "./components/ExportDialog";
 export * from "./components/Checkbox";
 export * from "./components/Chart";
 export * from "./components/CheckpointDivider";

@@ -72,6 +72,8 @@ pub mod prelude {
 // Stable tier.
 pub mod access;
 pub mod agents_client;
+/// Saving an agent to a file and creating one from it.
+pub mod agent_file;
 pub mod auth;
 /// What this build was compiled with, as capability names.
 pub mod build;

@@ -23,11 +23,14 @@ pub struct AgentArgs {
 pub enum AgentCommand {
     /// Show running agent processes and their status
     Ps,
+    /// Save an agent to a .vz archive or a Vizierfile
+    Export(super::agent_file::ExportArgs),
 }
 
 pub fn agent(args: AgentArgs) -> Result<()> {
     match args.command {
         AgentCommand::Ps => ps(args.config),
+        AgentCommand::Export(export) => super::agent_file::export(export, args.config),
     }
 }
 

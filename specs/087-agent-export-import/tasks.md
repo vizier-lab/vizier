@@ -40,9 +40,9 @@ Each appears in the story it proves. No other tests are listed.
 
 **Purpose**: The module skeleton and the branch in every repository.
 
-- [ ] T001 Run `just checkout 087-agent-export-import` so the `landing` and `dummyplug` submodules have the branch too
-- [ ] T002 Create the module `crates/vizier-core/src/agent_file/mod.rs` with empty submodules `vizierfile.rs`, `manifest.rs`, `archive.rs`, `strip.rs`, `export.rs`, `inspect.rs` and `import.rs`, and register it in `crates/vizier-core/src/lib.rs`
-- [ ] T003 [P] Create `crates/vizier-core/src/service/agent_file.rs` (empty entry points) and register it in `crates/vizier-core/src/service/mod.rs`
+- [X] T001 Run `just checkout 087-agent-export-import` so the `landing` and `dummyplug` submodules have the branch too
+- [X] T002 Create the module `crates/vizier-core/src/agent_file/mod.rs` with empty submodules `vizierfile.rs`, `manifest.rs`, `archive.rs`, `strip.rs`, `export.rs`, `inspect.rs` and `import.rs`, and register it in `crates/vizier-core/src/lib.rs`
+- [X] T003 [P] Create `crates/vizier-core/src/service/agent_file.rs` (empty entry points) and register it in `crates/vizier-core/src/service/mod.rs`
 
 ---
 
@@ -50,13 +50,13 @@ Each appears in the story it proves. No other tests are listed.
 
 **Purpose**: The file format, read and written as bytes, with no access logic (contracts/file-format.md). Every story depends on it.
 
-- [ ] T004 Define `Part` (`memories|journal|artifacts|history`, lowercase serde), `ExportRequest`, `ExportSummary`, `ImportPlan`, `ImportChoices`, `LeftOut` and its reasons, and `RequirementState`, as data-model.md gives them, with accurate `///` docs and `utoipa` derives behind the `utoipa` feature, in `crates/vizier-core/src/agent_file/mod.rs`
-- [ ] T005 Define `Vizierfile`, `AgentDefinition`, `SkillDefinition`, `FunctionDefinition`, `Requirements`, `IntegrationRequirement`, `SecretRequirement`, `ScheduleDefinition` and `TriggerDefinition`, as data-model.md gives them, in `crates/vizier-core/src/agent_file/vizierfile.rs`:
+- [X] T004 Define `Part` (`memories|journal|artifacts|history`, lowercase serde), `ExportRequest`, `ExportSummary`, `ImportPlan`, `ImportChoices`, `LeftOut` and its reasons, and `RequirementState`, as data-model.md gives them, with accurate `///` docs and `utoipa` derives behind the `utoipa` feature, in `crates/vizier-core/src/agent_file/mod.rs`
+- [X] T005 Define `Vizierfile`, `AgentDefinition`, `SkillDefinition`, `FunctionDefinition`, `Requirements`, `IntegrationRequirement`, `SecretRequirement`, `ScheduleDefinition` and `TriggerDefinition`, as data-model.md gives them, in `crates/vizier-core/src/agent_file/vizierfile.rs`:
   - YAML writing with keys in contract order and block scalars for text with line breaks.
   - Lenient reading that collects the dotted path of every unknown key.
   - Refuse a missing or higher `format` (`FORMAT = 1`), a missing `agent.id` or `agent.name`, and duplicate requirement names.
-- [ ] T006 [P] Define `Manifest` (format, `vizier_version`, `written_at` through `time::stored`, `agent_name`, parts with `{count, bytes}`, and a SHA-256 hex per file) in `crates/vizier-core/src/agent_file/manifest.rs`
-- [ ] T007 Implement the archive reader and writer in `crates/vizier-core/src/agent_file/archive.rs`:
+- [X] T006 [P] Define `Manifest` (format, `vizier_version`, `written_at` through `time::stored`, `agent_name`, parts with `{count, bytes}`, and a SHA-256 hex per file) in `crates/vizier-core/src/agent_file/manifest.rs`
+- [X] T007 Implement the archive reader and writer in `crates/vizier-core/src/agent_file/archive.rs`:
   - The writer streams zip entries (deflate) with `/` names and builds the manifest's checksums while writing. The manifest is written last.
   - An unpacked-folder writer writes the same tree.
   - One reader handles a zip file, a folder, or a lone Vizierfile:
@@ -65,14 +65,14 @@ Each appears in the story it proves. No other tests are listed.
     - It checks every checksum and part count as a stream, without unpacking to disk.
     - A folder with no `manifest.json` skips the checksums.
     - Errors are typed as `not_vizier`, `damaged` (naming the entry), `newer_format` and `unsafe_path`.
-- [ ] T008 [P] Implement `strip_secrets(kind, settings) -> (settings, needs)` from the kind's `FieldType::Secret` paths, which are the same listing encryption uses in `integrations/mod.rs`, in `crates/vizier-core/src/agent_file/strip.rs`. Add the same for trigger settings, and drop a webhook's address and secret.
-- [ ] T009 Unit tests on bytes in `crates/vizier-core/src/agent_file/` (a `tests` module per file):
+- [X] T008 [P] Implement `strip_secrets(kind, settings) -> (settings, needs)` from the kind's `FieldType::Secret` paths, which are the same listing encryption uses in `integrations/mod.rs`, in `crates/vizier-core/src/agent_file/strip.rs`. Add the same for trigger settings, and drop a webhook's address and secret.
+- [X] T009 Unit tests on bytes in `crates/vizier-core/src/agent_file/` (a `tests` module per file):
   - A Vizierfile round-trips through YAML.
   - Unknown keys are collected.
   - `format: 99` is refused.
   - Each archive guard refuses its case: a flipped byte, a missing file, an extra file, `../x`, an absolute path, a count mismatch, and a ratio bomb.
   - A folder without a manifest is read.
-- [ ] T010 Add `CommandRequest::AgentExport` and `CommandRequest::AgentImport`, each with its answer type, in `crates/vizier-core/src/schema/commands.rs`. The bodies stay empty until US1 and US8 fill them in.
+- [X] T010 Add `CommandRequest::AgentExport` and `CommandRequest::AgentImport`, each with its answer type, in `crates/vizier-core/src/schema/commands.rs`. The bodies stay empty until US1 and US8 fill them in.
 
 **Checkpoint**: The format can be written and checked as bytes. Story work can start.
 
@@ -86,7 +86,7 @@ Each appears in the story it proves. No other tests are listed.
 
 ### Core
 
-- [ ] T011 [US1] Build the Vizierfile from the agent in `crates/vizier-core/src/agent_file/export.rs`:
+- [X] T011 [US1] Build the Vizierfile from the agent in `crates/vizier-core/src/agent_file/export.rs`:
   - The `AgentDefinition` comes from `AgentConfig`, leaving out `owner_id`, `shared_to`, install-bound `avatar_url` and the legacy `core`. An uploaded avatar is inlined as a data URL.
   - Skills come from the agent's skill scope.
   - Functions are each custom tool's current source.
@@ -102,14 +102,14 @@ Each appears in the story it proves. No other tests are listed.
   - history: `history/<n>.jsonl` (a header line, then `{at, role, author, content}` with authors as display names).
 
   It reads no secret value and never pauses the agent.
-- [ ] T013 [US1] Compute the export summary in `crates/vizier-core/src/agent_file/export.rs`: counts and bytes per part, schedule and trigger counts, and `other_authors`, the number of distinct people other than the caller in the agent's chats.
-- [ ] T014 [US1] Add `summary(s, who, agent_id)` and `export(s, who, agent_id, request, sink)` to `crates/vizier-core/src/service/agent_file.rs`:
+- [X] T013 [US1] Compute the export summary in `crates/vizier-core/src/agent_file/export.rs`: counts and bytes per part, schedule and trigger counts, and `other_authors`, the number of distinct people other than the caller in the agent's chats.
+- [X] T014 [US1] Add `summary(s, who, agent_id)` and `export(s, who, agent_id, request, sink)` to `crates/vizier-core/src/service/agent_file.rs`:
   - `may(who, agent, AgentAction::EditConfig)` is required, so no share grant ever passes.
   - The `history` part also needs `perm::SHARE_CONVERSATIONS` (`history_not_allowed`).
   - No other permission is checked.
   - The Vizierfile form is allowed only when no parts are chosen.
-- [ ] T015 [US1] Test in `crates/vizier-core/tests/agent_file_secrets.rs`: for every registered integration kind, create an integration whose secret fields hold a unique marker. Also set an agent secret marker, a provider key marker and a webhook trigger. Export with every part, schedules and triggers, and assert no exported byte contains a marker, the webhook path, the owner's id or a share.
-- [ ] T016 [P] [US1] Test access in `crates/vizier-core/src/service/agent_file.rs` (tests module):
+- [X] T015 [US1] Test in `crates/vizier-core/tests/agent_file_secrets.rs`: for every registered integration kind, create an integration whose secret fields hold a unique marker. Also set an agent secret marker, a provider key marker and a webhook trigger. Export with every part, schedules and triggers, and assert no exported byte contains a marker, the webhook path, the owner's id or a share.
+- [X] T016 [P] [US1] Test access in `crates/vizier-core/src/service/agent_file.rs` (tests module):
   - The owner and `agents:manage_all` may export.
   - A sharee at Full and an `agents:view_all` person get forbidden.
   - An owner without `agents:share_conversations` is refused `history` but gets every other part.
@@ -117,13 +117,13 @@ Each appears in the story it proves. No other tests are listed.
 
 ### HTTP
 
-- [ ] T017 [US1] Add `GET /agents/{id}/export/summary` and `GET /agents/{id}/export?parts=…&schedules=1&triggers=1` in `crates/vizier-http/src/api/v1/agents/agent_file.rs`:
+- [X] T017 [US1] Add `GET /agents/{id}/export/summary` and `GET /agents/{id}/export?parts=…&schedules=1&triggers=1` in `crates/vizier-http/src/api/v1/agents/agent_file.rs`:
   - The export streams the body, with `Content-Disposition` naming `<id>.vz` (`application/zip`) or `<Name>.Vizierfile` (`application/yaml`).
   - Register both in `crates/vizier-http/src/api/v1/agents/mod.rs` and in OpenAPI.
 
 ### UI (design, then webui)
 
-- [ ] T018 [P] [US1] Build `ExportDialog` on `Dialog` in `design/src/components/ExportDialog/ExportDialog.tsx`, with `index.ts` and `ExportDialog.stories.tsx`:
+- [X] T018 [P] [US1] Build `ExportDialog` on `Dialog` in `design/src/components/ExportDialog/ExportDialog.tsx`, with `index.ts` and `ExportDialog.stories.tsx`:
   - a line on what always goes;
   - a switch row with its count for each of Memories, Learning journal, Artifacts, Chat history, Schedules and Triggers (the first three on);
   - Chat history disabled with its reason;
@@ -132,16 +132,16 @@ Each appears in the story it proves. No other tests are listed.
   - a packing state.
 
   It closes on Escape, an outside press and its close button. Stories cover every mockup state, in both themes.
-- [ ] T019 [US1] Add `exportSummary(id)` and `saveExport(id, choice)` to `webui/app/api/transport/`: a browser download, or the desktop `save_file` command with the GET path, which opens the system save dialog. Update `boundary.test.ts` if it lists the calls.
-- [ ] T020 [US1] Add the Export section above Delete in `webui/app/routes/agent-config.tsx`:
+- [X] T019 [US1] Add `exportSummary(id)` and `saveExport(id, choice)` to `webui/app/api/transport/`: a browser download, or the desktop `save_file` command with the GET path, which opens the system save dialog. Update `boundary.test.ts` if it lists the calls.
+- [X] T020 [US1] Add the Export section above Delete in `webui/app/routes/agent-config.tsx`:
   - "Export…" opens `ExportDialog` with the summary.
   - Export runs on in the background if the dialog is closed, and a toast says when the file is saved.
   - The section is shown only to people who may edit the config, so a view-only person sees none.
 
 ### CLI
 
-- [ ] T021 [US1] Serve `CommandRequest::AgentExport` in `crates/vizier/src/command/mod.rs`, calling `service::agent_file::export` as the administrator (or `--as`).
-- [ ] T022 [US1] Add `vizier agent export` per contracts/cli.md in `crates/vizier/src/cli/agent.rs`: `--parts` or `--no-parts`, `--schedules`, `--triggers`, `-o` or `--unpacked`, `--as` and `-c`, with the exit codes and one-line output it gives. `--unpacked` refuses a folder that exists and isn't empty.
+- [X] T021 [US1] Serve `CommandRequest::AgentExport` in `crates/vizier/src/command/mod.rs`, calling `service::agent_file::export` as the administrator (or `--as`).
+- [X] T022 [US1] Add `vizier agent export` per contracts/cli.md in `crates/vizier/src/cli/agent.rs`: `--parts` or `--no-parts`, `--schedules`, `--triggers`, `-o` or `--unpacked`, `--as` and `-c`, with the exit codes and one-line output it gives. `--unpacked` refuses a folder that exists and isn't empty.
 
 ### End to end
 
