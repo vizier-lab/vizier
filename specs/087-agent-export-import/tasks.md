@@ -353,12 +353,12 @@ Each appears in the story it proves. No other tests are listed.
 
 **Independent test**: quickstart §10 on Windows, macOS and Linux.
 
-- [ ] T060 [US9] Add `bundle.fileAssociations` for `vz` and `Vizierfile` in `app/src-tauri/tauri.conf.json`.
-- [ ] T061 [US9] In `app/src-tauri/src/shell.rs`, collect the opened path from three places and feed all three into one `open_import(path)`, which reads the file and emits an `import-file` event to the WebUI:
+- [X] T060 [US9] Add `bundle.fileAssociations` for `vz` and `Vizierfile` in `app/src-tauri/tauri.conf.json`.
+- [X] T061 [US9] In `app/src-tauri/src/shell.rs`, collect the opened path from three places and feed all three into one `open_import(path)`, which reads the file and emits an `import-file` event to the WebUI:
   - the launch arguments;
   - the single-instance plugin's forwarded arguments;
   - `RunEvent::Opened` (macOS).
-- [ ] T062 [US9] In `webui/app/api/transport/tauri.ts`, listen for `import-file` and hand the bytes to the same path the rail's + uses (T035). A person who may not create agents gets a message and no page.
+- [X] T062 [US9] In `webui/app/api/transport/tauri.ts`, listen for `import-file` and hand the bytes to the same path the rail's + uses (T035). A person who may not create agents gets a message and no page.
 - [ ] T063 [US9] Run `cargo clippy --all-targets` in `app/` and `just app-build`, then walk quickstart §10 on each operating system available. Record which were checked in the PR description.
 
 ---

@@ -1,9 +1,7 @@
 import { Rail, UserMenu, type RailAgent, type RailApp, type RailAgentPage, type RailCreateChoice, type RailEntry, type RailGesture, type RailItem, type RailSection } from '@vizier/design'
 import { nanoid } from 'nanoid'
 import { useRef } from 'react'
-import { inspectImport } from '../../api/endpoints/agentFile'
-import { holdImport, unreadableReason } from '../../lib/importDraft'
-import { toast } from '../../stores/toasts'
+import { openImport } from '../agents/openImport'
 import { useLocation, useNavigate } from 'react-router'
 import { transport } from '../../api/transport'
 import { agentState } from '../../api/endpoints/agents'
@@ -151,16 +149,9 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
             : []),
     ]
 
-    // The page opens only for a file that can be read; otherwise the person stays where they were.
     const picker = useRef<HTMLInputElement>(null)
     const picked = async (file: File | undefined) => {
-        if (!file) return
-        try {
-            holdImport({ file, plan: await inspectImport(file) })
-            navigate('/agents/new?import=1')
-        } catch (e) {
-            toast.error('That file can’t be imported', `${unreadableReason(e)} Nothing was changed.`)
-        }
+        if (file) await openImport(file, navigate)
     }
 
     // What a drag, a key press or a menu asked for, applied to the section and saved. The tile of a

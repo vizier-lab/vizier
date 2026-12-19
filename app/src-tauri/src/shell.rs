@@ -31,6 +31,8 @@ struct Shell {
     topics: Arc<Topics>,
     inboxes: Arc<Inboxes>,
     nav: Arc<Navigator>,
+    /// A file opened with the app, kept until the WebUI asks for it.
+    import: std::sync::Mutex<Option<std::path::PathBuf>>,
     quitting: std::sync::atomic::AtomicBool,
 }
 
@@ -62,6 +64,50 @@ fn handle_urls<'a>(app: &AppHandle, urls: impl IntoIterator<Item = &'a str>) {
             navigate(app, href);
         }
     }
+}
+
+/// A `.vz` or Vizierfile opened with the app: kept, and the WebUI sent to ask for it, where it
+/// takes the same steps as the rail's Import agent.
+fn open_import(app: &AppHandle, path: std::path::PathBuf) {
+    let shell = app.state::<Shell>();
+    match shell.import.lock() {
+        Ok(mut held) => *held = Some(path),
+        Err(_) => return,
+    }
+    navigate(app, desktop::IMPORT_HREF.to_string());
+}
+
+/// Files named on a command line: this launch's, or one the single-instance plugin forwarded.
+fn handle_paths<'a>(app: &AppHandle, args: impl IntoIterator<Item = &'a str>) {
+    for arg in args {
+        if arg.starts_with('-') || arg.starts_with("vizier://") {
+            continue;
+        }
+        let path = std::path::PathBuf::from(arg);
+        if desktop::import_target(&path) {
+            open_import(app, path);
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct OpenedFile {
+    name: String,
+    /// Base64: an event's payload is JSON.
+    bytes: String,
+}
+
+/// The file opened with the app, once; `None` when there is none.
+#[tauri::command]
+async fn desktop_take_import(shell: State<'_, Shell>) -> Result<Option<OpenedFile>, String> {
+    let Some(path) = shell.import.lock().map_err(|e| e.to_string())?.take() else { return Ok(None) };
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let bytes = tauri::async_runtime::spawn_blocking(move || std::fs::read(&path))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("can't read {name}: {e}"))?;
+    use base64::Engine as _;
+    Ok(Some(OpenedFile { name, bytes: base64::engine::general_purpose::STANDARD.encode(bytes) }))
 }
 
 /// Browsers belong to the running workspace's agents, so they close with it.
@@ -467,6 +513,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             focus_main(app);
             handle_urls(app, argv.iter().map(String::as_str));
+            handle_paths(app, argv.iter().skip(1).map(String::as_str));
         }))
         .plugin(tauri_plugin_dialog::init())
         // The plugin's page script takes over every `target=_blank` click, in the agent's browser
@@ -523,7 +570,7 @@ pub fn run() {
         api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
-        desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
+        desktop_settings_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
         update_install, runtime_debug_stop_scheduler, desktop_parity_capture,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
@@ -535,7 +582,7 @@ pub fn run() {
         api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
-        desktop_settings_set, desktop_ready, save_file, save_text, open_file, notify, update_check,
+        desktop_settings_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
         update_install,
         browser::commands::browser_call, browser::commands::browser_watch, browser::commands::browser_watch_size, browser::commands::browser_unwatch,
         browser::commands::browser_status, browser::commands::browser_take_over,
@@ -563,6 +610,7 @@ pub fn run() {
                 topics: Arc::new(Topics::default()),
                 inboxes: Arc::new(Inboxes::default()),
                 nav: Arc::new(Navigator::default()),
+                import: Default::default(),
                 quitting: Default::default(),
             });
 
@@ -592,6 +640,10 @@ pub fn run() {
                 let urls: Vec<String> = event.urls().iter().map(|u| u.to_string()).collect();
                 handle_urls(&h, urls.iter().map(String::as_str));
             });
+
+            // A file the app was opened with, on Windows and Linux.
+            let args: Vec<String> = std::env::args().skip(1).collect();
+            handle_paths(&handle, args.iter().map(String::as_str));
 
             // The main window is built here, not in tauri.conf.json, to guard navigation.
             let navigation_opener = handle.clone();
@@ -705,6 +757,17 @@ pub fn run() {
     };
 
     app.run(|app, event| {
+        // macOS hands a file opened with the app over as an event, not an argument.
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &event {
+            for url in urls {
+                if let Ok(path) = url.to_file_path()
+                    && desktop::import_target(&path)
+                {
+                    open_import(app, path);
+                }
+            }
+        }
         if let RunEvent::ExitRequested { api, .. } = event {
             let shell = app.state::<Shell>();
             // Closing the last window must not quit while close-to-tray keeps the engine up.

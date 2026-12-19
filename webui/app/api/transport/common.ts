@@ -117,6 +117,8 @@ export interface DesktopShell {
     state(): Promise<DesktopState>
     onState(fn: (s: DesktopState) => void): Promise<() => void>
     onNavigate(fn: (href: string) => void): Promise<() => void>
+    /** The file the app was opened with, once; `null` when there is none. */
+    takeImport(): Promise<File | null>
     onWebAccess(fn: (s: { running: boolean; url?: string; error?: string }) => void): Promise<() => void>
     ready(): Promise<void>
     setupOwner(username: string, password?: string): Promise<void>
