@@ -11,7 +11,7 @@ use vizier_core::{
         AgentConfig,
         provider::{ProviderCredentials, ProviderEntry},
     },
-    storage::{agent::AgentStorage, provider::ProviderStorage, user::UserStorage},
+    storage::{agent::AgentStorage, provider::ProviderStorage, trigger::TriggerStorage, user::UserStorage},
 };
 use vizier_http::auth::AuthService;
 
@@ -105,7 +105,9 @@ async fn an_exported_agent_is_imported_over_http() {
     assert_eq!(plan["agent"]["agent_id"], "pele-2", "a free ID beside the agent it came from: {plan}");
     assert_eq!(plan["model"]["state"], "met", "{plan}");
 
-    let choices = json!({ "agent": plan["agent"], "parts": ["memories"] });
+    // Only parts the file holds: an agent written straight to storage may have no memory yet.
+    let parts: Vec<&String> = plan["parts"].as_object().map(|p| p.keys().collect()).unwrap_or_default();
+    let choices = json!({ "agent": plan["agent"], "parts": parts });
     let (status, body) = send(&router, "/api/v1/agents/import", &alice_token, Some(form(&file, Some(&choices)))).await;
     let saved = json_of(&body);
     assert_eq!(status, 200, "{saved}");
@@ -122,4 +124,79 @@ async fn an_exported_agent_is_imported_over_http() {
 
     let (status, body) = send(&router, "/api/v1/agents/import", &alice_token, Some(form(&file, None))).await;
     assert_eq!(status, 400, "{}", String::from_utf8_lossy(&body));
+}
+
+async fn call_json(router: &axum::Router, method: &str, uri: &str, auth: Option<&str>, body: Option<Value>) -> (u16, Value) {
+    let mut req = Request::builder().method(method).uri(uri);
+    if let Some(auth) = auth {
+        req = req.header("authorization", auth.to_string());
+    }
+    let body = match body {
+        Some(b) => {
+            req = req.header("content-type", "application/json");
+            Body::from(b.to_string())
+        }
+        None => Body::empty(),
+    };
+    let res = router.clone().oneshot(req.body(body).unwrap()).await.unwrap();
+    let status = res.status().as_u16();
+    (status, json_of(&axum::body::to_bytes(res.into_body(), 4 << 20).await.unwrap()))
+}
+
+#[tokio::test]
+async fn an_imported_webhook_gets_its_own_address() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = VizierConfig::with_workspace(dir.path().to_path_buf());
+    config.channels.http.as_mut().unwrap().jwt_secret = "import-secret".into();
+    config.catalogue.refresh = false;
+    let runtime = VizierRuntime::start(RuntimeOptions { config, ..Default::default() }).await.unwrap();
+    let storage = runtime.deps().storage.clone();
+    storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials { base_url: Some("http://127.0.0.1:9/v1".into()), ..Default::default() },
+        })
+        .await
+        .unwrap();
+    let http_cfg = runtime.deps().config.channels.http.clone().unwrap();
+    let auth = AuthService::new(&http_cfg);
+    let router = vizier_http::router(&runtime, &http_cfg);
+    let maker = storage.create_role("maker", vec![perm::CREATE.into(), "agents:public_webhooks".into()], false).await.unwrap();
+    let alice = storage.create_user("alice", "", &maker.role_id).await.unwrap();
+    let token = auth.generate_token(&alice.user_id, "alice", vec![]).unwrap();
+    let bearer = format!("Bearer {token}");
+    storage.create_agent("pele", &agent(&alice.user_id)).await.unwrap();
+
+    let hook = json!({
+        "slug": "ci", "kind": "webhook", "title": "CI", "instruction": "Tell me about failures",
+        "settings": { "filter": ["body.ref=refs/heads/master"] },
+    });
+    let (status, created) = call_json(&router, "POST", "/api/v1/agents/pele/triggers", Some(&bearer), Some(hook)).await;
+    assert_eq!(status, 201, "{created}");
+    let old_secret = created["data"]["secret"].as_str().unwrap().to_string();
+    let old_id = created["data"]["trigger"]["id"].as_str().unwrap().to_string();
+
+    let (status, file) = send(&router, "/api/v1/agents/pele/export?parts=memories&triggers=1", &token, None).await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&file));
+    let (_, body) = send(&router, "/api/v1/agents/import/inspect", &token, Some(form(&file, None))).await;
+    let plan = json_of(&body)["data"].clone();
+    assert_eq!(plan["triggers"][0]["active"], true, "{plan}");
+    let choices = json!({ "agent": plan["agent"], "parts": [], "triggers": { "ci": true } });
+    let (status, body) = send(&router, "/api/v1/agents/import", &token, Some(form(&file, Some(&choices)))).await;
+    assert_eq!(status, 200, "{}", String::from_utf8_lossy(&body));
+
+    let imported = storage.get_trigger("pele-2", "ci").await.unwrap().expect("the trigger came along");
+    assert!(imported.is_active, "it was on, so it is on");
+    assert_ne!(imported.id, old_id, "a new address");
+    assert_eq!(imported.delivers_to, None, "results go to the owner, who imported it");
+
+    // The old secret doesn't open the new address; one the importer asks for does.
+    let new_hook = format!("/api/v1/hooks/{}", imported.id);
+    let (status, _) = call_json(&router, "POST", &new_hook, Some(&format!("Bearer {old_secret}")), Some(json!({}))).await;
+    assert_eq!(status, 404);
+    let (status, rotated) = call_json(&router, "POST", "/api/v1/agents/pele-2/triggers/ci/secret", Some(&bearer), None).await;
+    assert_eq!(status, 200, "{rotated}");
+    let secret = rotated["data"]["secret"].as_str().unwrap();
+    let (status, accepted) = call_json(&router, "POST", &new_hook, Some(&format!("Bearer {secret}")), Some(json!({ "ref": "refs/heads/master" }))).await;
+    assert_eq!(status, 202, "{accepted}");
 }

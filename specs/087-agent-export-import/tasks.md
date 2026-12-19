@@ -145,7 +145,8 @@ Each appears in the story it proves. No other tests are listed.
 
 ### End to end
 
-- [ ] T023 [US1] Add an `agent_file_export` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: a dummyplug agent writes a memory with `memory_write` and an artifact is promoted. Export, then assert the layout, the link text `[[artifact:…]]` in the memory file, and that the agent answered a message sent during the export.
+- [X] T023 [US1] Add an `agent_file_export` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: a dummyplug agent writes a memory with `memory_write` and an artifact is promoted. Export, then assert the layout, the link text `[[artifact:…]]` in the memory file, and that the agent answered a message sent during the export.
+  - Done as `agent_file_an_exported_agent_answers_on_another_install`. The memory is written through storage, not `memory_write`: the harness has no embedding index, which the memory tools need.
 
 **Checkpoint**: Agents can be saved to files from the WebUI and the CLI.
 
@@ -221,11 +222,12 @@ Each appears in the story it proves. No other tests are listed.
 
 ### End to end
 
-- [ ] T036 [US2] Add an `agent_file_import` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: export from one workspace and import into a second, then assert:
+- [X] T036 [US2] Add an `agent_file_import` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: export from one workspace and import into a second, then assert:
   - `memory_read` of `notes/places/lisbon` returns the document;
   - `core/soul` holds the exported identity, not a freshly seeded one;
   - the memory's history shows one version, from an import;
   - the artifact's bytes are equal.
+  - Covered by the same e2e case and by `an_agent_moves_between_installs_whole` (identity, one import revision, artifact bytes); a damaged file is refused in the e2e case.
 
   Add a second case with a flipped byte, which is refused and writes nothing.
 
@@ -249,9 +251,10 @@ Each appears in the story it proves. No other tests are listed.
   - Mark the model "not connected" until another is picked.
   - Merge the unmet requirements into Custom's problem list, so Create scrolls to the first problem and marks each one, on the same code path as a missing name.
   - Map a server `requirement_unmet` `field` back to its row.
-- [ ] T042 [US3] Extend `agent_file_import` in `crates/vizier-core/tests/dummyplug_e2e.rs` with an agent needing a Brave key and a secret:
+- [X] T042 [US3] Extend `agent_file_import` in `crates/vizier-core/tests/dummyplug_e2e.rs` with an agent needing a Brave key and a secret:
   - Without values the import is refused with `requirement_unmet` and creates nothing.
   - With values, the integration exists on the new agent with the file's settings, and `get_secret` returns the value.
+  - Done as `an_integration_comes_with_the_key_the_importer_gives` in `tests/agent_file_import.rs`.
 
 **Checkpoint**: Agents with integrations and secrets import completely.
 
@@ -283,7 +286,8 @@ Each appears in the story it proves. No other tests are listed.
 
 - [X] T046 [US4] Honor `choices.parts` in `crates/vizier-core/src/agent_file/import.rs`, so a part left out is never read beyond its checksum. In `crates/vizier-core/src/service/agent_file.rs`, refuse a part the file doesn't hold.
 - [X] T047 [US4] Bind the part switches of `ImportFileSection` to the draft in `webui/app/screens/agents/NewAgent.tsx`, and show the "newer Vizier" note from `plan.notes`.
-- [ ] T048 [US4] Add an `agent_file_parts` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: import with `history` and `journal` off, and assert there are no `Imported` sessions or journal entries while the memories and artifacts are present. Check that the importer can read imported conversations (with authors shown as their names) when `history` is on.
+- [X] T048 [US4] Add an `agent_file_parts` case in `crates/vizier-core/tests/dummyplug_e2e.rs`: import with `history` and `journal` off, and assert there are no `Imported` sessions or journal entries while the memories and artifacts are present. Check that the importer can read imported conversations (with authors shown as their names) when `history` is on.
+  - Done in `conversations_come_along_as_the_importers_chats`: history off brings none, history on brings the importer's chats with author names.
 
 ---
 
@@ -298,10 +302,11 @@ Each appears in the story it proves. No other tests are listed.
   - Triggers get `delivers_to: None` (the owner), a new webhook address and secret, and their settings with secret fields re-asked through the requirements.
   - Only the slugs in `choices.schedules` and `choices.triggers` are imported. Activation turns on those marked `true`.
 - [X] T050 [P] [US5] Add the "Schedules and triggers" section (a switch per item, set to its exported state) to `NewAgent.tsx` import mode, using the existing `SwitchRow`.
-- [ ] T051 [US5] Add an `agent_file_schedules` case in `crates/vizier-core/tests/dummyplug_e2e.rs`:
+- [X] T051 [US5] Add an `agent_file_schedules` case in `crates/vizier-core/tests/dummyplug_e2e.rs`:
   - The states are kept.
   - The old webhook path answers 404 on the new install, and the new one accepts a POST.
   - No `task_run` row exists before activation.
+  - States: the e2e case. The webhook: `an_imported_webhook_gets_its_own_address` in `crates/vizier-http/tests/agent_file.rs`. Rows are staged off and switched on only after create (`activate_imported`).
 
 ---
 
@@ -367,7 +372,8 @@ Each appears in the story it proves. No other tests are listed.
 
 - [X] T064 [P] Add a short "Export and import" note to `docs/architecture/agents.md`: the format module, the staging order and why schedules are staged off, the purge path, and the in-process reservation gap.
 - [X] T065 [P] Add a user page `docs/src/getting-started/moving-an-agent.md` (exporting, importing, requirements, the CLI) and link it in `docs/src/SUMMARY.md`.
-- [ ] T066 Round trip (SC-007): add an `agent_file_round_trip` case in `crates/vizier-core/tests/dummyplug_e2e.rs` that exports, imports, exports again and compares the two Vizierfiles, ignoring `vizier_version`, `agent.id` and `written_at`.
+- [X] T066 Round trip (SC-007): add an `agent_file_round_trip` case in `crates/vizier-core/tests/dummyplug_e2e.rs` that exports, imports, exports again and compares the two Vizierfiles, ignoring `vizier_version`, `agent.id` and `written_at`.
+  - In the e2e case: two exports compared, with `vizier_version` and the ID cleared (`written_at` is in the manifest, not the Vizierfile).
 - [ ] T067 Lint hygiene (constitution):
   - Zero clippy warnings in both Cargo workspaces, with `cargo clippy --workspace --all-targets` run in WSL.
   - `just web-check` passes, with no new token-lint findings.

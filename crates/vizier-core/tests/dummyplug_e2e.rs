@@ -5568,3 +5568,163 @@ async fn cleanup_deletes_only_the_quiet_conversation() {
     assert!(!history_of(&runtime, &recent).await.is_empty());
     assert!(!chat(transport, &recent, "hello").await.is_empty());
 }
+
+/// A person with these permissions, for calling the services directly.
+fn principal(user_id: &str, permissions: &[&str]) -> Principal {
+    let permissions: Vec<String> = permissions.iter().map(|p| p.to_string()).collect();
+    Principal {
+        user_id: user_id.into(),
+        username: user_id.into(),
+        role: vizier_core::storage::user::Role {
+            role_id: "r".into(),
+            name: "r".into(),
+            permissions: permissions.clone(),
+            is_system: false,
+            created_at: vizier_core::time::now(),
+        },
+        permissions,
+        method: vizier_core::auth::AuthMethod::Jwt,
+    }
+}
+
+/// A runtime on dummyplug with one running agent, `plug`.
+async fn running_agent(dummyplug: &Dummyplug) -> (VizierRuntime, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions { config: VizierConfig::with_workspace(dir.path().to_path_buf()), ..Default::default() })
+        .await
+        .unwrap();
+    runtime
+        .deps()
+        .storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials { base_url: Some(dummyplug.base_url()), ..Default::default() },
+        })
+        .await
+        .unwrap();
+    // Created as the WebUI creates one, so an import (which creates the same way) is compared
+    // with like.
+    let body = serde_json::from_value(serde_json::json!({
+        "agent_id": "plug", "name": "Agent plug", "provider": "dummyplug", "model": "dummyplug", "prompt_timeout": "1h",
+    }))
+    .unwrap();
+    vizier_core::service::agents::create(&runtime.services(), &principal("owner-e2e", &[vizier_core::access::perm::CREATE]), body)
+        .await
+        .unwrap();
+    (runtime, dir)
+}
+
+fn vizierfile_of(path: &std::path::Path) -> vizier_core::agent_file::vizierfile::Vizierfile {
+    vizier_core::agent_file::archive::AgentFile::open(path).unwrap().vizierfile
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn agent_file_an_exported_agent_answers_on_another_install() {
+    use vizier_core::agent_file::{ExportChoice, ImportChoices, Part, archive::AgentFile};
+    use vizier_core::schema::{Requester, Task, TaskSchedule};
+    use vizier_core::schema::revision::{RevisionActor, RevisionOrigin, RevisionTrigger};
+    use vizier_core::service::agent_file;
+    use vizier_core::storage::{artifact::ArtifactStorage, memory::MemoryStorage, task::TaskStorage};
+
+    let Some(dummyplug) = Dummyplug::start() else {
+        return;
+    };
+    dummyplug.ready().await;
+    let (from, _a) = running_agent(&dummyplug).await;
+    let deps = from.deps();
+
+    // The memory tools need an embedding index this harness doesn't configure, so the memory is
+    // written the way an import writes one; an artifact the agent made, and two schedules.
+    let origin = RevisionOrigin { actor: RevisionActor::System, trigger: RevisionTrigger::Api, dream_cycle: None, reflection: None };
+    let lisbon = "---\nslug: places/lisbon\ntitle: Lisbon\ncreated_at: 2026-12-01T10:00:00+00:00\nupdated_at: 2026-12-01T10:00:00+00:00\nagent_id: plug\nbundle: notes\n---\nTrams and tiles. See [[artifact:map.txt]].\n";
+    deps.storage.import_agent_documents("plug", vec![("notes".into(), "places/lisbon".into(), lisbon.as_bytes().to_vec())], &origin).await.unwrap();
+    let now = vizier_core::time::now();
+    deps.artifacts.import("plug", Requester::Agent("plug".into()), "map.txt", "text/plain", b"north is up", None, now, now).await.unwrap();
+    for (slug, on) in [("weekly-digest", true), ("monthly-review", false)] {
+        deps.storage
+            .save_task(Task {
+                slug: slug.into(),
+                requester: Requester::User("owner-e2e".into()),
+                agent_id: "plug".into(),
+                title: slug.into(),
+                instruction: "Sum it up".into(),
+                is_active: on,
+                schedule: TaskSchedule::CronTask("0 9 * * 1".into()),
+                last_executed_at: None,
+                timestamp: now,
+            })
+            .await
+            .unwrap();
+    }
+
+    // The agent keeps answering while it is exported: the export never pauses it.
+    let session = VizierSession("plug".into(), VizierChannelId::HTTP("e2e".into(), "export".into()), Some("export".into()));
+    let owner = principal("owner-e2e", &[]);
+    let choice = ExportChoice { parts: vec![Part::Memories, Part::Journal, Part::Artifacts], schedules: true, triggers: false };
+    let services = from.services();
+    let (reply, exported) = tokio::join!(chat(from.transport(), &session, "hello"), agent_file::export(&services, &owner, "plug", &choice));
+    assert!(!reply.is_empty(), "the agent answered during the export");
+    let file = exported.unwrap().file;
+
+    let mut archive = AgentFile::open(file.path()).unwrap();
+    assert!(archive.manifest.is_some(), "a .vz carries its manifest");
+    for name in ["memory/core/soul.md", "memory/notes/places/lisbon.md", "artifacts/map.txt/artifact.json", "artifacts/map.txt/content"] {
+        assert!(archive.names_under(name).iter().any(|n| n == name), "{name} is in the archive: {:?}", archive.names_under(""));
+    }
+    let memory = String::from_utf8(archive.read("memory/notes/places/lisbon.md").unwrap()).unwrap();
+    assert!(memory.contains("[[artifact:map.txt]]"), "the link travels as written: {memory}");
+
+    // Another install: the agent is created like any other and answers there.
+    let (to, _b) = running_agent(&dummyplug).await;
+    let s = to.services();
+    let who = principal("importer-e2e", &[vizier_core::access::perm::CREATE]);
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    assert_eq!(plan.agent.agent_id, "plug-2", "plug is taken there, so the next free ID");
+    let choices = ImportChoices {
+        agent: plan.agent.clone(),
+        parts: plan.parts.keys().copied().collect(),
+        schedules: plan.schedules.iter().map(|d| (d.slug.clone(), d.active)).collect(),
+        triggers: Default::default(),
+        integrations: Default::default(),
+        secrets: Default::default(),
+    };
+    agent_file::import(&s, &who, file.path(), choices.clone()).await.unwrap();
+    let moved = VizierSession("plug-2".into(), VizierChannelId::HTTP("e2e".into(), "moved".into()), Some("moved".into()));
+    assert!(!chat(to.transport(), &moved, "hello").await.is_empty(), "the imported agent answers");
+    let tasks = to.deps().storage.get_task_list(Some("plug-2".into()), None).await.unwrap();
+    let state = |slug: &str| tasks.iter().find(|t| t.slug == slug).map(|t| t.is_active);
+    assert_eq!((state("weekly-digest"), state("monthly-review")), (Some(true), Some(false)), "each schedule keeps its on or off");
+    let artifact = to.deps().storage.get_artifact_by_name("plug-2", "map.txt").await.unwrap().expect("the artifact came along");
+    assert_eq!(to.deps().artifacts.read_content("plug-2", &artifact.id).await.unwrap(), b"north is up");
+    assert!(to.deps().storage.get_memory_detail("plug-2".into(), Some("notes".into()), "places/lisbon".into()).await.unwrap().is_some());
+
+    // A round trip changes nothing but the version, the ID and the time it was written.
+    let again = agent_file::export(&s, &principal("importer-e2e", &[]), "plug-2", &choice).await.unwrap().file;
+    let (mut first, mut second) = (vizierfile_of(file.path()), vizierfile_of(again.path()));
+    for f in [&mut first, &mut second] {
+        f.vizier_version.clear();
+        f.agent.agent_id.clear();
+    }
+    assert_eq!(first.to_yaml().unwrap(), second.to_yaml().unwrap());
+
+    // A byte changed in the archive is refused, and writes nothing.
+    let mut bytes = std::fs::read(file.path()).unwrap();
+    let at = bytes.windows(b"Trams".len()).position(|w| w == b"Trams");
+    let damaged = tempfile::NamedTempFile::new().unwrap();
+    if let Some(at) = at {
+        bytes[at] ^= 0x20;
+        std::fs::write(damaged.path(), &bytes).unwrap();
+    } else {
+        // Compressed, so the text isn't there to change: flip a byte in the middle instead.
+        let mid = bytes.len() / 2;
+        bytes[mid] ^= 0xff;
+        std::fs::write(damaged.path(), &bytes).unwrap();
+    }
+    let mut refused = choices;
+    refused.agent.agent_id = "plug-3".into();
+    assert!(agent_file::import(&s, &who, damaged.path(), refused).await.is_err(), "a damaged file is refused");
+    assert!(to.deps().storage.get_memory_detail("plug-3".into(), Some("notes".into()), "places/lisbon".into()).await.unwrap().is_none());
+
+    to.shutdown().await.unwrap();
+    from.shutdown().await.unwrap();
+}

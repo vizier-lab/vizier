@@ -484,6 +484,13 @@ async fn conversations_come_along_as_the_importers_chats() {
     let who = importer();
     let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
     assert_eq!(plan.parts.get(&Part::History).map(|p| p.count), Some(1), "{:?}", plan.parts);
+    // With chat history left out, no conversation comes along.
+    let mut without = choices(&plan);
+    without.agent.agent_id = "pele-quiet".into();
+    without.parts = vec![];
+    agent_file::import(&s, &who, file.path(), without).await.unwrap();
+    assert!(to.deps().storage.get_session_list("pele-quiet".into(), None).await.unwrap().is_empty());
+
     let mut chosen = choices(&plan);
     chosen.parts = vec![Part::History];
     agent_file::import(&s, &who, file.path(), chosen).await.unwrap();
@@ -556,4 +563,68 @@ async fn the_command_line_imports_after_a_dry_run() {
 
 fn perm_create() -> &'static str {
     vizier_core::access::perm::CREATE
+}
+
+#[tokio::test]
+async fn an_integration_comes_with_the_key_the_importer_gives() {
+    use vizier_core::agent_file::IntegrationChoice;
+    use vizier_core::schema::Integration;
+    use vizier_core::storage::integration::IntegrationStorage;
+    let (from, _a) = install().await;
+    pele(&from).await;
+    let now = vizier_core::time::now();
+    from.deps()
+        .storage
+        .save_integration(
+            &Integration {
+                id: "int-brave".into(),
+                kind: "brave_search".into(),
+                family: vizier_core::schema::IntegrationFamily::Addon,
+                name: "brave".into(),
+                settings: serde_json::json!({ "api_key": "BSA-old-key", "safesearch": false }),
+                enabled: true,
+                creator: Some(Requester::User(OWNER.into())),
+                agents: vec![],
+                created_at: now,
+                updated_at: now,
+                global: false,
+            },
+            Some("pele"),
+            &[],
+        )
+        .await
+        .unwrap();
+    let file = exported(&from).await;
+
+    let (to, _b) = install().await;
+    let s = to.services();
+    let who = importer();
+    let plan = agent_file::inspect(&s, &who, file.path()).await.unwrap();
+    let brave = plan.integrations.iter().find(|r| r.requirement.name == "brave").expect("the integration is a requirement");
+    assert!(matches!(&brave.state, vizier_core::agent_file::RequirementState::NeedsKey { needs } if needs == &vec!["api_key".to_string()]), "{:?}", brave.state);
+
+    // Without the key the import is refused, pointing at it, and nothing is created.
+    let mut chosen = choices(&plan);
+    chosen.integrations.insert("brave".into(), IntegrationChoice::Keep { keys: Default::default(), settings: None });
+    match agent_file::import(&s, &who, file.path(), chosen.clone()).await {
+        Err(ServiceError::Unprocessable { code, data, .. }) => {
+            assert_eq!(code, "requirement_unmet");
+            assert_eq!(data["field"], "requirements.brave.api_key");
+        }
+        other => panic!("expected requirement_unmet, got {other:?}"),
+    }
+    assert_nothing_of(&to, "pele").await;
+
+    // With it, the integration is there with the file's settings and the new key.
+    chosen.integrations.insert(
+        "brave".into(),
+        IntegrationChoice::Keep { keys: BTreeMap::from([("api_key".to_string(), "BSA-new-key".to_string())]), settings: None },
+    );
+    agent_file::import(&s, &who, file.path(), chosen).await.unwrap();
+    let made = to.deps().storage.list_agent_integrations("pele").await.unwrap();
+    let brave = made.iter().find(|i| i.name == "brave").expect("the integration was created");
+    assert_eq!(brave.kind, "brave_search");
+    assert_eq!(brave.settings["safesearch"], false, "the file's settings");
+    assert_eq!(brave.settings["api_key"], "BSA-new-key", "the importer's key, never the old one");
+    assert_eq!(to.deps().storage.get_agent_secret("pele", "OPENWEATHER_KEY").await.unwrap().as_deref(), Some("k-987654321"));
 }
