@@ -129,6 +129,10 @@ pub trait LearningStorage {
     /// How many entries each dream cycle of the agent reviewed.
     async fn learning_reviewed_counts(&self, agent_id: &str) -> Result<HashMap<String, usize>>;
 
+    /// An imported agent's journal, written before the agent exists. Not fenced: no node owns an
+    /// agent that doesn't exist yet.
+    async fn learning_import_entries(&self, entries: &[LearningEntry]) -> Result<usize>;
+
     /// Mark entries as reviewed by a dream cycle. An entry is marked once.
     ///
     /// Fenced: refused with `OwnershipLost` when a newer owner holds `control`.
@@ -264,6 +268,10 @@ impl LearningStorage for VizierStorage {
 
     async fn learning_reviewed_counts(&self, agent_id: &str) -> Result<HashMap<String, usize>> {
         self.0.learning_reviewed_counts(agent_id).await
+    }
+
+    async fn learning_import_entries(&self, entries: &[LearningEntry]) -> Result<usize> {
+        self.0.learning_import_entries(entries).await
     }
 
     async fn learning_mark_reviewed(

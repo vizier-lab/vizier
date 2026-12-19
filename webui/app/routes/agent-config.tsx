@@ -1,7 +1,8 @@
-import { Button, EmptyState, Notice, SaveBar, ShareList, Skeleton } from '@vizier/design'
+import { Button, EmptyState, ExportDialog, Notice, SaveBar, ShareList, Skeleton, type ExportChoice } from '@vizier/design'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '../api/client'
+import { exportSummary, saveExport, type ExportSummary } from '../api/endpoints/agentFile'
 import { deleteAgent, getAgent, getSharing, updateAgent, updateProfile, updateSharing, type AgentDetail, type ShareView } from '../api/endpoints/agents'
 import { listUsers, type UserSummary } from '../api/endpoints/auth'
 import { getGrants, setGrant } from '../api/endpoints/integrations'
@@ -139,6 +140,7 @@ export default function AgentConfig() {
                 selfManageReadOnly={!maySelf}
                 reveal={reveal}
                 sharing={<Sharing agentId={agentId} />}
+                exporting={<Export agentId={agentId} name={form.name} />}
                 remove={
                     <button type="button" className="rounded-xs type-ui-medium text-failed-text hover:underline hover:underline-offset-2" onClick={() => setDeleting(true)}>
                         Delete {form.name}
@@ -237,4 +239,70 @@ function unavailableNote(grants: string[] | undefined): string | undefined {
     const parts = (grants ?? []).map((g) => UNAVAILABLE[g] ?? g)
     if (!parts.length) return undefined
     return `Their role doesn’t allow ${parts.join(' or ')}, so that part has no effect.`
+}
+
+/** Export…: the dialog loads its counts when it opens, and the download starts once the file is made. */
+function Export({ agentId, name }: { agentId: string; name: string }) {
+    const [open, setOpen] = useState(false)
+    const [summary, setSummary] = useState<ExportSummary>()
+    const [packing, setPacking] = useState(false)
+
+    useEffect(() => {
+        if (!open) return
+        let live = true
+        setSummary(undefined)
+        exportSummary(agentId)
+            .then((s) => live && setSummary(s))
+            .catch((e) => {
+                if (!live) return
+                setOpen(false)
+                toast.error('Couldn’t export the agent', e instanceof Error ? e.message : undefined)
+            })
+        return () => {
+            live = false
+        }
+    }, [open, agentId])
+
+    const run = async (choice: ExportChoice) => {
+        setPacking(true)
+        try {
+            await saveExport(agentId, name, choice)
+        } catch (e) {
+            toast.error('Couldn’t export the agent', e instanceof Error ? e.message : undefined)
+        } finally {
+            setPacking(false)
+            setOpen(false)
+        }
+    }
+
+    return (
+        <>
+            <div>
+                <Button icon="download" onClick={() => setOpen(true)}>
+                    Export…
+                </Button>
+            </div>
+            <p className="type-small text-muted">Choose what goes with it before anything is saved.</p>
+            <ExportDialog
+                open={open}
+                agentName={name}
+                agentId={agentId}
+                packing={packing}
+                facts={
+                    summary && {
+                        parts: summary.parts,
+                        schedules: summary.schedules,
+                        triggers: summary.triggers,
+                        integrations: summary.integrations,
+                        secrets: summary.secrets,
+                        historyAllowed: summary.history_allowed,
+                        historyReason: summary.history_reason ? 'Your role can’t share conversations' : undefined,
+                        otherAuthors: summary.other_authors,
+                    }
+                }
+                onExport={(choice) => void run(choice)}
+                onCancel={() => setOpen(false)}
+            />
+        </>
+    )
 }

@@ -6,6 +6,7 @@
 
 - [Choose an Edition](./getting-started/editions.md)
 - [Your First Agent](./getting-started/first-agent.md)
+- [Moving an Agent](./getting-started/moving-an-agent.md)
 
 # Server Edition
 

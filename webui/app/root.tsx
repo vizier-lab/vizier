@@ -16,7 +16,8 @@ import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { useAppearance } from './stores/appearance'
 import { useDesktop } from './stores/desktop'
 import { useNotifications } from './stores/notifications'
-import { useToasts } from './stores/toasts'
+import { toast, useToasts } from './stores/toasts'
+import { openImport } from './screens/agents/openImport'
 
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -75,7 +76,17 @@ export default function App() {
         if (!desktop) return
         let off: (() => void) | undefined
         let gone = false
-        void transport.desktop!.onNavigate((href) => (href === '/notifications' ? useNotifications.getState().openPanel() : navigate(href))).then((fn) => {
+        // A file opened with the app arrives as a link to this path, then is asked for.
+        const go = (href: string) => {
+            if (href === '/notifications') useNotifications.getState().openPanel()
+            else if (href === '/import-file')
+                void transport.desktop!.takeImport().then(
+                    (file) => file && openImport(file, navigate),
+                    (e: unknown) => toast.error('That file can’t be imported', e instanceof Error ? e.message : String(e))
+                )
+            else navigate(href)
+        }
+        void transport.desktop!.onNavigate(go).then((fn) => {
             if (gone) fn()
             else {
                 off = fn

@@ -40,6 +40,7 @@ const APPS: RailApp[] = [
 
 const CREATE = [
   { id: "agent", label: "New agent", hint: "Its own memory, tools and chats", icon: "agent" as const, onSelect: () => {} },
+  { id: "import", label: "Import agent", hint: "From a file exported from Vizier", icon: "upload" as const, onSelect: () => {} },
   { id: "app", label: "New app", hint: "Describe it, an agent builds it", icon: "layout" as const, onSelect: () => {} },
 ];
 
@@ -286,6 +287,7 @@ export const CreateDialog: Story = {
     await userEvent.click(canvas.getByRole("button", { name: "Create" }));
     const dialog = await canvas.findByRole("dialog");
     await expect(dialog).toHaveTextContent("New agent");
+    await expect(dialog).toHaveTextContent("Import agent");
     await expect(dialog).toHaveTextContent("New app");
   },
 };

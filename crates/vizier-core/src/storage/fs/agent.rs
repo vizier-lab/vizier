@@ -75,6 +75,11 @@ impl AgentStorage for FileSystemStorage {
         Ok(())
     }
 
+    // The file store is read only by the migration to SQL, which imports nothing.
+    async fn purge_agent(&self, _agent_id: &str) -> Result<()> {
+        Ok(())
+    }
+
     async fn delete_agent(&self, agent_id: &str) -> Result<()> {
         let dir = build_path(&self.workspace, &[AGENTS_PATH]);
         let path = dir.join(format!("{}.json", agent_id));

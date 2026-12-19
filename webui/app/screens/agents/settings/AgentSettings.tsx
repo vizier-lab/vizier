@@ -18,6 +18,7 @@ export const SECTIONS = {
     addons: 'addons',
     sharing: 'sharing',
     advanced: 'advanced',
+    export: 'export',
     delete: 'delete',
 } as const
 
@@ -77,11 +78,17 @@ type Props = {
     reveal?: { fold: string; at: number }
     /** Edit only. */
     sharing?: ReactNode
+    /** Config's Export section, above Delete. */
+    exporting?: ReactNode
+    /** Import: the file's own sections, in place of Custom's Addons. */
+    importing?: ReactNode
+    /** Import: a word under the model, about the one the file asks for. */
+    modelNote?: ReactNode
     remove?: ReactNode
 }
 
 /** Every setting of an agent on one page: Config for one that exists, Custom for a new one. */
-export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, remove }: Props) {
+export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = true, maySelfManage, selfManageReadOnly, kinds, permissions = [], reveal, sharing, exporting, importing, modelNote, remove }: Props) {
     const f = draft.form
     const set = (patch: Partial<AgentForm>) => onDraft({ ...draft, form: { ...f, ...patch } })
     const selfManage = (next: SelfManage) => onDraft({ ...draft, selfManage: next })
@@ -148,6 +155,7 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
 
             <SettingsSection id={SECTIONS.model} title="Model">
                 <ModelSection form={f} errors={errors} set={set} limitsOpen={!!open.limits} onLimitsOpen={(o) => toggle('limits', o)} />
+                {modelNote && <p className="type-small text-faint">{modelNote}</p>}
             </SettingsSection>
 
             <SettingsSection id={SECTIONS.abilities} title="What it can do" description="It always remembers, can keep a schedule and learns skills.">
@@ -176,7 +184,9 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
                 )}
             </SettingsSection>
 
-            {creating && (
+            {importing}
+
+            {creating && !importing && (
                 <SettingsSection id={SECTIONS.addons} title="Addons" description="Optional. They get their own page once it exists.">
                     <AddonsSection draft={draft} onDraft={onDraft} kinds={kinds} permissions={permissions} errors={errors} />
                 </SettingsSection>
@@ -217,6 +227,12 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
                     <MemorySearch form={f} errors={errors} set={set} />
                 </SettingsFold>
             </SettingsSection>
+
+            {exporting && (
+                <SettingsSection id={SECTIONS.export} title="Export" description="A copy of the agent in a file, to move it or keep it.">
+                    {exporting}
+                </SettingsSection>
+            )}
 
             {remove && <div className="pt-4">{remove}</div>}
         </div>

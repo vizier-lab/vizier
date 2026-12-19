@@ -227,99 +227,11 @@ impl AgentStorage for SqlStorage {
     }
 
     async fn delete_agent(&self, agent_id: &str) -> Result<()> {
-        let guard = self.conn.lock()?;
-        // One transaction: an agent is deleted whole or not at all, never half.
-        let conn = guard.unchecked_transaction()?;
-        // Its conversations, memory, tasks, dreams, shares and per-agent state. These used to be
-        // left behind, so a deleted agent's history outlived it (and came back with a re-created
-        // agent of the same id).
-        delete_agent_data(&conn, agent_id)?;
-        conn.execute(
-            "DELETE FROM agent_core WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        // History dies with the agent: both revision tables are keyed by agent_id.
-        core_revision::delete_agent(&conn, agent_id)?;
-        memory_revision::delete_agent(&conn, agent_id)?;
-        // Usage dies with the agent, and only with it.
-        super::usage::delete_agent(&conn, agent_id)?;
-        // Its bots go with it, and its attachments to shared integrations
-        // (`IntegrationStorage::delete_agent_integrations`), on the connection already held.
-        super::integration::delete_agent_integrations(&conn, agent_id)?;
-        // What it asked the people it talked to.
-        super::question::delete_agent(&conn, agent_id)?;
-        conn.execute(
-            "DELETE FROM client_tool_call WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        conn.execute(
-            "DELETE FROM scratch_file WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        // Its detached scripts; their tasks were stopped with the instance.
-        conn.execute(
-            "DELETE FROM detached_script WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        // Secret values and their change log never outlive their agent.
-        super::secret::delete_agent_secrets(&conn, agent_id)?;
-        // Its interactive pages and their versions; the blobs go by prefix.
-        super::ui_page::delete_agent_pages(&conn, agent_id)?;
-        // Its custom tools, versions, categories and their log.
-        super::delete_agent_custom_tools(&conn, agent_id)?;
-        // Its notifications go with it; their read rows cascade.
-        super::notification::delete_agent_notifications(&conn, agent_id)?;
-        // The apps it drives stay, with no driver.
-        #[cfg(feature = "subapp")]
-        if conn.backend() == crate::storage::sql::Backend::Sqlite {
-            super::app::release_driver(&conn, agent_id)?;
-        }
-        conn.execute(
-            "DELETE FROM session_turn WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        // Its ownership fence: a re-created agent of the same id starts a new scope,
-        // so this process also forgets the fence it held, which no row would match any more.
-        conn.execute(
-            "DELETE FROM owner_fence WHERE scope = ?1",
-            params![format!("agent:{agent_id}")],
-        )?;
-        // Its Telegram side-chat deletion ledger: message ids only, but still its own.
-        conn.execute(
-            "DELETE FROM state WHERE key = ?1",
-            params![format!("side_chat_pending__{agent_id}")],
-        )?;
-        // Its transient session-file records and permanent artifact metadata go with it;
-        // blobs and content files are removed after the commit by
-        // `SessionFiles` and `Artifacts`.
-        conn.execute(
-            "DELETE FROM session_file WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        conn.execute(
-            "DELETE FROM artifact_reference WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        conn.execute(
-            "DELETE FROM artifact_event WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        conn.execute(
-            "DELETE FROM artifact WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        let deleted = conn.execute(
-            "DELETE FROM agent_config WHERE agent_id = ?1",
-            params![agent_id],
-        )?;
-        if deleted == 0 {
-            // Dropping the transaction rolls every statement above back.
-            return Err(anyhow::anyhow!("Agent '{}' not found", agent_id));
-        }
-        conn.commit()?;
-        self.fences
-            .forget(&crate::storage::fence::Scope::Agent(agent_id.to_owned()));
-        Ok(())
+        self.remove_agent_rows(agent_id, true)
+    }
+
+    async fn purge_agent(&self, agent_id: &str) -> Result<()> {
+        self.remove_agent_rows(agent_id, false)
     }
 
     /// **Deprecated**: identity is the memory
@@ -710,5 +622,106 @@ mod delete_tests {
         seed(&s, "ghost");
         assert!(s.delete_agent("ghost").await.is_err());
         assert_eq!(count(&s, "SELECT COUNT(*) FROM session_history WHERE agent_id = 'ghost'"), 1);
+    }
+}
+
+impl SqlStorage {
+    /// Every row of `agent_id`, in one transaction. With `require_row`, an agent with no config
+    /// row is refused and nothing is removed; without it, what an import staged for an agent
+    /// that was never created goes too.
+    fn remove_agent_rows(&self, agent_id: &str, require_row: bool) -> Result<()> {
+        let guard = self.conn.lock()?;
+        // One transaction: an agent is deleted whole or not at all, never half.
+        let conn = guard.unchecked_transaction()?;
+        // Its conversations, memory, tasks, dreams, shares and per-agent state. These used to be
+        // left behind, so a deleted agent's history outlived it (and came back with a re-created
+        // agent of the same id).
+        delete_agent_data(&conn, agent_id)?;
+        conn.execute(
+            "DELETE FROM agent_core WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        // History dies with the agent: both revision tables are keyed by agent_id.
+        core_revision::delete_agent(&conn, agent_id)?;
+        memory_revision::delete_agent(&conn, agent_id)?;
+        // Usage dies with the agent, and only with it.
+        super::usage::delete_agent(&conn, agent_id)?;
+        // Its bots go with it, and its attachments to shared integrations
+        // (`IntegrationStorage::delete_agent_integrations`), on the connection already held.
+        super::integration::delete_agent_integrations(&conn, agent_id)?;
+        // What it asked the people it talked to.
+        super::question::delete_agent(&conn, agent_id)?;
+        conn.execute(
+            "DELETE FROM client_tool_call WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        conn.execute(
+            "DELETE FROM scratch_file WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        // Its detached scripts; their tasks were stopped with the instance.
+        conn.execute(
+            "DELETE FROM detached_script WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        // Secret values and their change log never outlive their agent.
+        super::secret::delete_agent_secrets(&conn, agent_id)?;
+        // Its interactive pages and their versions; the blobs go by prefix.
+        super::ui_page::delete_agent_pages(&conn, agent_id)?;
+        // Its custom tools, versions, categories and their log.
+        super::delete_agent_custom_tools(&conn, agent_id)?;
+        // Its notifications go with it; their read rows cascade.
+        super::notification::delete_agent_notifications(&conn, agent_id)?;
+        // The apps it drives stay, with no driver.
+        #[cfg(feature = "subapp")]
+        if conn.backend() == crate::storage::sql::Backend::Sqlite {
+            super::app::release_driver(&conn, agent_id)?;
+        }
+        conn.execute(
+            "DELETE FROM session_turn WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        // Its ownership fence: a re-created agent of the same id starts a new scope,
+        // so this process also forgets the fence it held, which no row would match any more.
+        conn.execute(
+            "DELETE FROM owner_fence WHERE scope = ?1",
+            params![format!("agent:{agent_id}")],
+        )?;
+        // Its Telegram side-chat deletion ledger: message ids only, but still its own.
+        conn.execute(
+            "DELETE FROM state WHERE key = ?1",
+            params![format!("side_chat_pending__{agent_id}")],
+        )?;
+        // Its transient session-file records and permanent artifact metadata go with it;
+        // blobs and content files are removed after the commit by
+        // `SessionFiles` and `Artifacts`.
+        conn.execute(
+            "DELETE FROM session_file WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        conn.execute(
+            "DELETE FROM artifact_reference WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        conn.execute(
+            "DELETE FROM artifact_event WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        conn.execute(
+            "DELETE FROM artifact WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        let deleted = conn.execute(
+            "DELETE FROM agent_config WHERE agent_id = ?1",
+            params![agent_id],
+        )?;
+        if deleted == 0 && require_row {
+            // Dropping the transaction rolls every statement above back.
+            return Err(anyhow::anyhow!("Agent '{}' not found", agent_id));
+        }
+        conn.commit()?;
+        self.fences
+            .forget(&crate::storage::fence::Scope::Agent(agent_id.to_owned()));
+        Ok(())
     }
 }

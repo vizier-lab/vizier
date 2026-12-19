@@ -459,6 +459,30 @@ impl LearningStorage for SqlStorage {
         Ok(count as usize)
     }
 
+    async fn learning_import_entries(&self, entries: &[LearningEntry]) -> Result<usize> {
+        let conn = self.conn.lock()?;
+        let tx = conn.unchecked_transaction()?;
+        for entry in entries {
+            tx.execute(
+                "INSERT INTO learning_entry \
+                 (id, agent_id, session, learned, noticed, created_at, reviewed_by, reviewed_at) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    entry.id,
+                    entry.agent_id,
+                    serde_json::to_string(&entry.session)?,
+                    serde_json::to_string(&entry.learned)?,
+                    serde_json::to_string(&entry.noticed)?,
+                    entry.created_at.timestamp_millis(),
+                    entry.reviewed_by,
+                    entry.reviewed_at.map(|t| t.timestamp_millis())
+                ],
+            )?;
+        }
+        tx.commit()?;
+        Ok(entries.len())
+    }
+
     async fn learning_mark_reviewed(
         &self,
         agent_id: &str,

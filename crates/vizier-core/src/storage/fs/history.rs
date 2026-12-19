@@ -38,6 +38,15 @@ fn read_entry(path: &PathBuf) -> Option<SessionHistory> {
 
 #[async_trait::async_trait]
 impl HistoryStorage for FileSystemStorage {
+    // The file store is read only by the migration to SQL, which imports nothing.
+    async fn import_session_history(
+        &self,
+        _session: VizierSession,
+        _entries: Vec<(crate::time::Timestamp, SessionHistoryContent)>,
+    ) -> Result<usize> {
+        Ok(0)
+    }
+
     async fn save_session_history(
         &self,
         session: VizierSession,

@@ -239,6 +239,15 @@ impl MemoryStorage for SqlStorage {
             .await
     }
 
+    async fn import_agent_documents(
+        &self,
+        agent_id: &str,
+        documents: Vec<(String, String, Vec<u8>)>,
+        origin: &RevisionOrigin,
+    ) -> Result<usize> {
+        self.bundle_store().import_agent_documents(agent_id, documents, origin).await
+    }
+
     async fn list_memory_revisions(
         &self,
         agent_id: String,
