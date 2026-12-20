@@ -111,23 +111,27 @@ jobs:
 
       - name: Update Cargo.toml versions
         # Every version lives in the root Cargo.toml: the workspace version, and the
-        # requirements of the five crates the others depend on by path *and* version
-        # (cargo refuses to resolve e.g. `^0.10.0` against a member at `0.11.0`).
+        # requirement of every workspace crate the others depend on by path *and* version
+        # (cargo refuses to resolve e.g. `^0.18.0` against a member at `0.19.0`).
+        # Matched by shape, not by a crate list: the list went stale when the fleet crates
+        # landed and stopped the 0.19.0 release, whose remaining pins read `0.18.0-rc.1`.
         run: |
           VERSION="${{ steps.version.outputs.version }}"
           sed -i '/^\[workspace\.package\]/,/^\[/ s/^version = ".*"/version = "'"$VERSION"'"/' Cargo.toml
-          for crate in vizier-derive vizier-core vizier-fleet vizier-schema vizier-http; do
-            sed -i 's/^\('"$crate"' = { path = "crates\/'"$crate"'", version = "\)[^"]*"/\1'"$VERSION"'"/' Cargo.toml
-          done
+          sed -i -E 's#^(vizier-[a-z0-9-]+ = \{ path = "crates/[^"]+", version = ")[^"]*"#\1@VERSION@"#' Cargo.toml
+          sed -i "s#@VERSION@#$VERSION#g" Cargo.toml
           echo "Workspace: $(grep -m1 '^version = ' Cargo.toml)"
-          grep -E '^vizier-(derive|core|fleet|http) = ' Cargo.toml
-          grep -q "^version = \"$VERSION\"$" Cargo.toml || (echo "::error::workspace version not bumped"; exit 1)
-          for crate in vizier-derive vizier-core vizier-fleet vizier-schema vizier-http; do
-            grep -q "^$crate = { path = \"crates/$crate\", version = \"$VERSION\" }$" Cargo.toml || (echo "::error::$crate dependency requirement not bumped"; exit 1)
-          done
+          grep -E '^vizier-[a-z0-9-]+ = \{ path = "crates/' Cargo.toml
+          grep -qE "^version = \"$VERSION\"[[:space:]]*$" Cargo.toml || (echo "::error::workspace version not bumped"; exit 1)
+          stale=$(grep -E '^vizier-[a-z0-9-]+ = \{ path = "crates/' Cargo.toml | grep -v "version = \"$VERSION\"" || true)
+          if [ -n "$stale" ]; then
+            echo "::error::a workspace crate requirement was not bumped:"
+            echo "$stale"
+            exit 1
+          fi
 
       - name: Refresh Cargo.lock
-        # The lockfile records the five workspace crates' versions; nothing else may move.
+        # The lockfile records the workspace crates' versions; nothing else may move.
         run: cargo update --workspace
 
       - name: Bump the desktop app version

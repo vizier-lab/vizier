@@ -168,9 +168,9 @@ vizier-core = { path = "crates/vizier-core", version = "0.18.3" }
 vizier-fleet = { path = "crates/vizier-fleet", version = "0.18.3" }
 vizier-schema = { path = "crates/vizier-schema", version = "0.18.3" }
 vizier-http = { path = "crates/vizier-http", version = "0.18.3" }
-vizier-bus-nats = { path = "crates/vizier-bus-nats", version = "0.18.0-rc.1" }
-vizier-bus-vizier = { path = "crates/vizier-bus-vizier", version = "0.18.0-rc.1", default-features = false }
-vizier-grpc = { path = "crates/vizier-grpc", version = "0.18.0-rc.1" }
+vizier-bus-nats = { path = "crates/vizier-bus-nats", version = "0.18.3" }
+vizier-bus-vizier = { path = "crates/vizier-bus-vizier", version = "0.18.3", default-features = false }
+vizier-grpc = { path = "crates/vizier-grpc", version = "0.18.3" }
 
 # Line tables only: backtraces keep file and line, but `target/` is far smaller (full debug
 # info across every feature/role variant of the workspace ran to tens of gigabytes).
