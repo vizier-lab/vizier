@@ -23,6 +23,7 @@ import { useNav } from '../../stores/nav'
 import { useSession } from '../../stores/session'
 import { NotificationsBell } from '../shared/NotificationsBell'
 import { AgentConversations } from '../shell/AgentConversations'
+import { useSidebarToggle } from '../shell/sidebarToggle'
 import { ConversationPicker } from './ConversationPicker'
 import { ShareDialog, type ExistingLinks } from './ShareDialog'
 
@@ -145,6 +146,7 @@ export function ConversationHeader({
     ) : null
 
     const mobile = useMobile()
+    const toggle = useSidebarToggle()
     const setNavOpen = useNav((s) => s.setOpen)
     const setSwitcherOpen = useNav((s) => s.setSwitcherOpen)
     const { agents, health } = useAgents()
@@ -200,6 +202,7 @@ export function ConversationHeader({
     return (
         <header>
             <PageBar
+                lead={toggle}
                 actions={
                     <>
                         {trailing}

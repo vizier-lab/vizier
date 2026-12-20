@@ -9,6 +9,8 @@ import { RailFolderRow } from "./RailFolderRow";
 import { Rail, folderKey, railKey, type RailApp, type RailEntry, type RailGesture, type RailItem, type RailSection } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
+import { SidebarToggle } from "./SidebarToggle";
+import { PageBar } from "../PageBar/PageBar";
 import { SidebarAgent } from "./SidebarAgent";
 
 const meta = {
@@ -184,7 +186,6 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
       settingsActive={view === "settings"}
       onToggleTheme={() => {}}
       agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}
-      sidebarToggle={view === "agent" ? { collapsed, onToggle: () => setCollapsed((c) => !c), shortcut: "Ctrl B" } : undefined}
       user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
     />
   );
@@ -211,6 +212,11 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
     ) : undefined;
   return (
     <ShellFrame rail={rail} sidebar={sidebar} sidebarKey={view} collapsed={view === "agent" && collapsed}>
+      <PageBar
+        lead={view === "agent" ? <SidebarToggle collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} shortcut="Ctrl B" /> : undefined}
+      >
+        <span className="truncate type-heading text-fg">vector-db-review</span>
+      </PageBar>
       <div className="grid flex-1 place-items-center text-faint type-mono-xs">page</div>
     </ShellFrame>
   );

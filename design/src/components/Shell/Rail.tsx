@@ -13,7 +13,6 @@ import { FolderFace, folderLabel, folderUnread } from "./RailFolder";
 import { hit, type DragTarget, type Drop } from "./railDrag";
 import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
-import { SHELL_SIDEBAR_ID } from "./ShellFrame";
 import { StatusDot } from "./StatusDot";
 
 export type RailAgent = {
@@ -119,13 +118,6 @@ export type RailProps = {
   settingsActive?: boolean;
   /** The light and dark switch; omit it when the current look has only one of them. */
   onToggleTheme?: () => void;
-  /** Shuts or opens the column beside the rail; omit it on pages that have no column to shut. */
-  sidebarToggle?: {
-    collapsed: boolean;
-    onToggle: () => void;
-    /** Shown in the tooltip, e.g. "Ctrl B". */
-    shortcut?: string;
-  };
   /** Right-clicking an agent's tile opens a menu of its pages; omit it to leave the browser's own menu. */
   agentMenu?: {
     /** The page open, for the agent named by `activeAgentId`. */
@@ -227,7 +219,7 @@ function RailLink({ label, href, active, marker, children, className, onClick, o
   );
 }
 
-function RailButton({ icon, label, tip, active, href, onSelect, expanded, controls }: {
+function RailButton({ icon, label, tip, active, href, onSelect }: {
   icon: IconName;
   label: string;
   /** The tooltip, when it says more than the name. */
@@ -235,11 +227,10 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
   active?: boolean;
   href?: string;
   onSelect?: () => void;
-  expanded?: boolean;
-  controls?: string;
 }) {
+  // Shaped like Home: a bare icon needs no whole tile's height, and the foot's three stack tight.
   const cls = cx(
-    "grid size-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
+    "grid h-34 w-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
     active ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg",
   );
   return (
@@ -249,7 +240,7 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
           <Icon name={icon} size={18} />
         </a>
       ) : (
-        <button type="button" aria-label={label} aria-expanded={expanded} aria-controls={controls} onClick={onSelect} className={cls}>
+        <button type="button" aria-label={label} onClick={onSelect} className={cls}>
           <Icon name={icon} size={18} />
         </button>
       )}
@@ -297,7 +288,6 @@ export function Rail({
   settingsHref,
   settingsActive,
   onToggleTheme,
-  sidebarToggle,
   agentMenu,
   user,
   className,
@@ -809,21 +799,10 @@ export function Rail({
         ) : null}
       </div>
       <div className="flex flex-col items-center">
-        {/* First in a group anchored to the foot, so Theme and Settings don't move when it comes and goes. */}
-        {sidebarToggle && (
-          <RailButton
-            icon={sidebarToggle.collapsed ? "sidebar-expand" : "sidebar-collapse"}
-            label={sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            tip={`${sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}${sidebarToggle.shortcut ? ` (${sidebarToggle.shortcut})` : ""}`}
-            onSelect={sidebarToggle.onToggle}
-            expanded={!sidebarToggle.collapsed}
-            controls={SHELL_SIDEBAR_ID}
-          />
-        )}
         {onToggleTheme &&<RailButton icon="theme" label="Theme" onSelect={onToggleTheme} />}
         <RailButton icon="settings" label="Settings" href={settingsHref} active={settingsActive} />
       </div>
-      <span aria-hidden className="h-px w-22 bg-border" />
+      <span aria-hidden className="-my-4 h-px w-22 bg-border" />
       {user}
       {ghost}
       {createChoices && (

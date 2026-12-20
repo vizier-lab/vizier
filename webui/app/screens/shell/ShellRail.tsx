@@ -17,8 +17,6 @@ import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { pendingAgents } from '../../lib/pendingAgents'
-import { useMobile } from '../../lib/useMobile'
-import { useNav } from '../../stores/nav'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
 import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
@@ -42,9 +40,6 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
     const proposed = useApps((s) => (s.naming?.page ? s.naming.title : null))
-    const mobile = useMobile()
-    const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
-    const toggleSidebar = useNav((s) => s.toggleSidebar)
     const saved = useRail((s) => s.arrangement)
     const railLoaded = useRail((s) => s.loaded)
     const openFolders = useRail((s) => s.open)
@@ -200,16 +195,6 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                     onNew: (id) => navigate(`/${id}/chat/${nanoid(10)}`),
                     onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
                 }}
-                // Only an agent's column collapses, and a phone's drawer always shows it in full.
-                sidebarToggle={
-                    !mobile && view === 'agent'
-                        ? {
-                              collapsed: sidebarCollapsed,
-                              onToggle: toggleSidebar,
-                              shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B',
-                          }
-                        : undefined
-                }
                 user={
                     <UserMenu
                         name={user?.username ?? ''}

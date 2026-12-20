@@ -5,6 +5,7 @@ import { Link } from 'react-router'
 import { NotificationsBell } from './NotificationsBell'
 import { ConnectionBanner } from './ConnectionBanner'
 import { ScrollUnder, UNDER_BAR } from './TopOverlay'
+import { useSidebarToggle } from '../shell/sidebarToggle'
 
 type Props = Omit<PageHeaderProps, 'children' | 'size'> & {
     children?: ReactNode
@@ -31,9 +32,11 @@ const WIDTHS = { narrow: 'max-w-3xl gap-24', wide: 'max-w-5xl gap-24', workspace
 export function PageFrame({ children, width = 'full', fill, back, description, actions, ...header }: Props) {
     // The phone top bar carries the bell there; one control per screen.
     const mobile = useMobile()
+    const toggle = useSidebarToggle()
     const bar = (
         <PageBar
             wrap
+            lead={toggle}
             actions={
                 (actions || !mobile) && (
                     <>

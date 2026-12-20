@@ -61,17 +61,20 @@ function RailUser({ name, role, avatarSrc, onSignOut, className, ...rest }: Omit
   const panel = useRef<HTMLDivElement>(null);
   useDismiss(open, () => setOpen(false), panel, anchor);
   return (
-    <div ref={anchor} className={cx("flex w-full justify-center py-10", className)} {...rest}>
-      <button
-        type="button"
-        aria-label={name}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className={cx("rounded-md transition-opacity hover:opacity-80", open && "ring-2 ring-border-hover ring-offset-2 ring-offset-shell")}
-      >
-        <Avatar name={name} src={avatarSrc} size="sm" square />
-      </button>
+    <div ref={anchor} className={cx("flex w-full justify-center", className)} {...rest}>
+      {/* As tall as the sidebar's last row, so the avatar sits level with Usage beside it. */}
+      <span className="flex h-31 items-center">
+        <button
+          type="button"
+          aria-label={name}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={cx("flex rounded-md transition-opacity hover:opacity-80", open && "ring-2 ring-border-hover ring-offset-2 ring-offset-shell")}
+        >
+          <Avatar name={name} src={avatarSrc} size="sm" square />
+        </button>
+      </span>
       <Presence>
         {open && (
           <Floating anchor={anchor} side="right" gap={8} ref={panel}>
