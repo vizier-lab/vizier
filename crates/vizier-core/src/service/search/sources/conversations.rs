@@ -7,6 +7,7 @@ use chrono::{DateTime, Local};
 use super::super::internal;
 use super::super::source::SearchContext;
 use crate::service::{ServiceError, conversations};
+use crate::service::conversations::ConversationKind;
 use crate::storage::session::SessionStorage;
 use crate::usage::{NameBook, slug_place};
 
@@ -19,7 +20,8 @@ pub(super) struct Conversation {
 /// `(agent, channel slug, topic)`, the topic empty for a channel without topics.
 pub(super) type Key = (String, String, String);
 
-/// Every conversation of the searched agents that the caller's conversation list would show.
+/// Every conversation of the searched agents that the caller's conversation list would show,
+/// but for consultations: those are one agent asking another, not the person's own chats.
 pub(super) async fn visible(
     ctx: &SearchContext<'_>,
 ) -> Result<HashMap<Key, Conversation>, ServiceError> {
@@ -31,7 +33,9 @@ pub(super) async fn visible(
         .filter_map(|row| {
             let config = ctx.agent(&row.agent_id)?;
             let kind = conversations::kind_of(&row.channel, &ctx.who.username)?;
-            conversations::may_list(ctx.s, ctx.who, config, kind).then_some((kind, row))
+            (kind != ConversationKind::Consultation
+                && conversations::may_list(ctx.s, ctx.who, config, kind))
+            .then_some((kind, row))
         })
         .collect();
 

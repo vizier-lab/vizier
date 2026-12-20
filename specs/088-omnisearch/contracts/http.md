@@ -58,7 +58,7 @@ Missing `q`, a malformed `cursor`, an unknown `kind`, `limit` out of range.
 
 - A result is returned only if the caller could open it by hand now:
   - an agent the caller can view (`can_view_agent`);
-  - `chats`/`messages`: a conversation the caller's conversation list would show (`may_list`: their own WebUI chats; Discord, Telegram and WhatsApp with `ReadPlatformChats`; consultations with `EditConfig`; their own app chats only where apps are enabled);
+  - `chats`/`messages`: a conversation the caller's conversation list would show (`may_list`: their own WebUI chats; Discord, Telegram and WhatsApp with `ReadPlatformChats`; their own app chats only where apps are enabled). Consultations are left out, though the list shows them;
   - `memory`, `skills`: `ReadMemory`; `artifacts`: the artifact service's view check; `functions`: `Functions`; `schedules`, `triggers`: `ReadTasks`; `connections`: `Integrations`, from what is effective for the agent.
 - `total` and the presence of a group count only such results.
 - Secrets, API keys, tool output, script text, file contents, the learning journal and side chats are never searched.

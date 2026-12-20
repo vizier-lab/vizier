@@ -11,9 +11,8 @@ describe('where a result opens', () => {
         expect(to('chat', { channel: 'http__ana__vizier-webui', topic: 'q4', at: '01J' })).toBe('/pele/chat/q4?at=01J')
     })
 
-    it('opens a platform conversation read-only, a consultation by its topic', () => {
+    it('opens a platform conversation read-only', () => {
         expect(to('chat', { channel: 'discord__12', at: 'm' })).toBe('/pele/chat/read?channel=discord__12&at=m')
-        expect(to('chat', { channel: 'consultation__mara', topic: 't1' })).toBe('/pele/chat/read?channel=consultation__mara&topic=t1')
     })
 
     it('opens an app conversation beside its app only while something drives it', () => {

@@ -19,7 +19,7 @@ Opened inside an agent, it searches that agent. Press **Backspace** on the empty
 
 Every word you type has to be there, and the start of a word is enough: `invoi vat` finds "the invoices with the old VAT number".
 
-Not searched: what tools returned, the text inside files, the learning journal, and secrets.
+Not searched: what tools returned, the text inside files, consultations between agents, the learning journal, and secrets.
 
 You only ever see what you could open yourself. On a shared agent that is what your access allows, and never other people's chats with it.
 

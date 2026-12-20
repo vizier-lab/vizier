@@ -245,6 +245,43 @@ async fn bad_requests_are_refused() {
 
 /// Whatever the access level, only what the person could open by hand is found or counted.
 #[tokio::test]
+async fn consultations_are_not_searched() {
+    let setup = Setup::new().await;
+    let session = VizierSession(
+        "pele".into(),
+        VizierChannelId::Consultation("other".into()),
+        Some("c1".into()),
+    );
+    setup
+        .deps
+        .storage
+        .save_session_detail(VizierSessionDetail {
+            agent_id: "pele".into(),
+            channel: session.1.clone(),
+            topic: session.2.clone(),
+            title: "walrus consultation".into(),
+            is_thinking: false,
+        })
+        .await
+        .unwrap();
+    let request = VizierRequest {
+        content: VizierRequestContent::Chat("walrus question".into()),
+        ..Default::default()
+    };
+    setup
+        .deps
+        .storage
+        .save_session_history(session, SessionHistoryContent::Request(request))
+        .await
+        .unwrap();
+
+    for person in PEOPLE {
+        let found = setup.search(person, query("walrus", None)).await.unwrap();
+        assert!(found.groups.is_empty(), "{person}: {:?}", found.groups);
+    }
+}
+
+#[tokio::test]
 async fn nothing_is_found_that_the_person_cannot_open() {
     let setup = Setup::new().await;
     let pele = setup.deps.storage.get_agent("pele").await.unwrap().unwrap();

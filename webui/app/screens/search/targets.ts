@@ -55,7 +55,5 @@ function chatHref(base: string, params: Record<string, string>, apps: DrivenApp[
         if (app?.driver?.agent_id === params.agent) return withQuery(`/apps/${enc(appId)}/${enc(topic)}`)
         return withQuery(`${base}/chat/${enc(topic)}`, `channel=${appChannel(enc(appId))}`)
     }
-    // A consultation is one topic of its channel; a platform conversation has none.
-    const asked = channel.startsWith('consultation__') && topic ? `&topic=${enc(topic)}` : ''
-    return withQuery(`${base}/chat/read`, `channel=${enc(channel)}${asked}`)
+    return withQuery(`${base}/chat/read`, `channel=${enc(channel)}`)
 }

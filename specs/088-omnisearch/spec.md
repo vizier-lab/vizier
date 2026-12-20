@@ -188,6 +188,7 @@ An operator updates a Vizier that has a year of chats, a dozen agents shared wit
 - **Very long or odd input**: quotes, symbols and operators in the words are taken as text, never as search syntax, and never cause an error.
 - **A chat that is being written in right now**: a message the agent is still streaming is found once it is finished.
 - **Chats from Discord and Telegram**: their messages are found like any other, if the person can open that chat in the WebUI.
+- **Consultations between agents**: not searched. They are one agent asking another, not the person's own chats.
 - **Side chats (`/btw`)**: they leave no trace, so they are never found.
 - **A chat or memory document deleted, or cleaned up by Cleanup**: it stops being found at once, and its messages with it.
 - **A message edited, a memory document changed**: the new words are found and the old ones are not.
