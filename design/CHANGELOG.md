@@ -7,6 +7,7 @@
 - Rail and MobileTopBar: `onSearch`, a search button.
 - MobileTopBar: a full-width header flush with the screen, no longer a floating card. It keeps the shadow.
 - Rail, ContextSidebar and SettingsNav: they start and end level, clear of where the page's corners curve.
+- FilePreview: `look="fitted"`, a box the size of its file, for pictures, video, sound and files with no preview.
 - Rail: Home and the foot's buttons are squares, and Home, when open, is filled like them instead of carrying the marker.
 - Rail: `sidebarToggle`, under the search button. Replaces SidebarToggle and PageBar's `lead`.
 

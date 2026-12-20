@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { transport } from '../../api/transport'
 import { downloadFile } from '../../lib/download'
 import { Markdown } from './Markdown'
-import { Audio, Video } from './Players'
+import { Audio } from './Players'
 
 /** How much of a text file the preview reads. */
 export const PREVIEW_BYTES = 256 * 1024
@@ -83,6 +83,8 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
     const [blobUrl, setBlobUrl] = useState<string | null>(null)
     const [failed, setFailed] = useState(false)
     const [view, setView] = useState<'table' | 'raw'>('table')
+    // Held here: stepping between a picture and a document swaps the box, which would forget it.
+    const [detailsOpen, setDetailsOpen] = useState(defaultDetailsOpen ?? false)
     const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
 
     useEffect(() => {
@@ -143,10 +145,13 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
     const note = loaded?.partial ? `first ${Math.round(PREVIEW_BYTES / 1024)} KB` : null
     const gone = failed || (loaded !== null && (loaded.status === 0 || loaded.status >= 400))
     const reads = !gone && loaded !== null
+    // A document takes the window; anything else gets a box its own size.
+    const fitted = file.gone || !['pdf', 'csv', 'markdown', 'text'].includes(type)
 
     return (
-        <Modal open fill label={`Preview of ${file.name}`} onClose={onClose}>
+        <Modal open fill={!fitted} label={`Preview of ${file.name}`} onClose={onClose}>
         <FilePreview
+            look={fitted ? 'fitted' : 'dialog'}
             stage={reads ? 'document' : 'fit'}
             name={file.name}
             meta={[file.meta, note].filter(Boolean).join(' · ')}
@@ -161,7 +166,8 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
                 ) : undefined
             }
             details={details?.(index)}
-            defaultDetailsOpen={defaultDetailsOpen}
+            detailsOpen={detailsOpen}
+            onDetailsOpenChange={setDetailsOpen}
             total={total}
             files={files.map((f, i) => ({ name: f.name, current: i === index, onSelect: () => onIndex(i) }))}
             onPrevious={index > 0 ? () => onIndex(index - 1) : undefined}
@@ -173,11 +179,15 @@ export function FilePreviewModal({ files, index, onIndex, onClose, total, detail
             {gone ? (
                 <FilePreviewNote icon="alert" title="This file couldn’t be loaded" message="It may have been removed." />
             ) : type === 'audio' ? (
-                <div className="w-full max-w-480"><Audio key={file.key} src={transport.assetUrl(url(file))} /></div>
+                <div className="w-[min(448px,var(--fit-w))]"><Audio key={file.key} src={transport.assetUrl(url(file))} /></div>
             ) : type === 'video' ? (
-                <div className="w-full max-w-3xl"><Video key={file.key} a={{ filename: file.name }} src={transport.assetUrl(url(file))} /></div>
+                <video key={file.key} src={transport.assetUrl(url(file))} controls preload="metadata" aria-label={file.name} className="rounded-sm" />
             ) : type === 'image' ? (
-                blobUrl && <img src={blobUrl} alt={file.name} className="max-h-full max-w-full object-contain" />
+                blobUrl ? (
+                    <img src={blobUrl} alt={file.name} className="object-contain" />
+                ) : (
+                    <p className="type-small text-muted">Loading…</p>
+                )
             ) : type === 'pdf' ? (
                 blobUrl ? (
                     <iframe src={blobUrl} title={file.name} className="size-full rounded-sm border border-border bg-surface" />
