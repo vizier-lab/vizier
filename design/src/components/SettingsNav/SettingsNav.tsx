@@ -26,7 +26,7 @@ const GROUPS: { label: string; pages: { page: SettingsPage; label: string; icon:
     ],
   },
   {
-    label: "Integrations",
+    label: "Connections",
     pages: [
       { page: "channels", label: "Channels", icon: "chat" },
       { page: "addons", label: "Addons", icon: "addons" },
@@ -50,7 +50,7 @@ export type SettingsNavProps = {
 /** The Settings rail. */
 export function SettingsNav({ active, hrefFor, showAdministration = true, showIntegrations = true, showCleanup = true, className, ...rest }: SettingsNavProps) {
   const shown = (page: SettingsPage) => (page === "cleanup" ? showCleanup : true);
-  const hidden = [!showAdministration && !showCleanup && "Administration", !showIntegrations && "Integrations"];
+  const hidden = [!showAdministration && !showCleanup && "Administration", !showIntegrations && "Connections"];
   return (
     <nav aria-label="Settings" className={cx("flex h-full w-256 shrink-0 flex-col gap-4 bg-shell pr-12 pl-0 pt-12", className)} {...rest}>
       <h2 className="flex h-52 items-center px-14 type-title text-fg">Settings</h2>

@@ -63,7 +63,7 @@ describe('Config as one page', () => {
     it('shows self-management read-only to someone who may not change it', () => {
         const draft = { ...newDraft('custom'), selfManage: toggleSelfManage(true) }
         const html = page({ draft, maySelfManage: false, selfManageReadOnly: true })
-        expect(html).toContain('Only someone who may manage this agent’s integrations can change this.')
+        expect(html).toContain('Only someone who may manage this agent’s connections can change this.')
     })
 })
 

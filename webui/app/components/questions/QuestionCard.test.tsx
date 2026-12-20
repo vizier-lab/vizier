@@ -25,7 +25,7 @@ describe('a pending question card', () => {
         expect(html.indexOf('Project name')).toBeLessThan(html.indexOf('Database'))
         expect(html.indexOf('Database')).toBeLessThan(html.indexOf('Anything else?'))
         expect(html).toContain('Lowercase.')
-        expect(html).toContain('(optional)')
+        expect(html).toContain('Optional')
         expect(html).toContain('PostgreSQL')
         // One submit and one dismiss.
         expect(html).toContain('Submit')
@@ -68,11 +68,11 @@ describe('a closed question card', () => {
         ],
     })
 
-    it('is a read-only record: every answer, skipped ones named, and nothing to submit again', () => {
+    it('is a read-only record: every answer, unanswered ones named, and nothing to submit again', () => {
         const html = draw(answered)
         expect(html).toContain('PostgreSQL')
-        expect(html).toContain('skipped')
-        expect(html).toContain('Answered by alice.')
+        expect(html).toContain('No answer')
+        expect(html).toContain('Answered by alice')
         expect(html).not.toContain('Submit')
         expect(html).not.toContain('Dismiss')
         expect(html).not.toContain('<input')
@@ -86,8 +86,8 @@ describe('a closed question card', () => {
     })
 
     it('says so when it was dismissed or withdrawn', () => {
-        expect(draw(set({ state: 'declined' }))).toContain('Dismissed.')
-        expect(draw(set({ state: 'withdrawn' }))).toContain('Withdrawn.')
+        expect(draw(set({ state: 'declined' }))).toContain('Dismissed')
+        expect(draw(set({ state: 'withdrawn' }))).toContain('Withdrawn')
     })
 
     it('uses design tokens only: no literal colour in the card', () => {

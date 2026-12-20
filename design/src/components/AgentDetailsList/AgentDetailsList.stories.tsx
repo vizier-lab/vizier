@@ -6,7 +6,7 @@ const meta = {
   component: AgentDetailsList,
   tags: ["approved"],
   parameters: { vizier: { id: "X91", replaces: null } },
-  args: { hrefFor: (p) => `#${p}`, counts: { memory: "5", tasks: "2 open", channels: "2", addons: "1", mcp: "3" } },
+  args: { hrefFor: (p) => `#${p}`, counts: { memory: "5", tasks: "2 open" } },
   decorators: [(Story) => <div className="w-370">{Story()}</div>],
 } satisfies Meta<typeof AgentDetailsList>;
 

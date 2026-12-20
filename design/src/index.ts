@@ -165,6 +165,7 @@ export * from "./components/Prose";
 export * from "./components/ProviderLogo";
 export * from "./components/ProviderRow";
 export * from "./components/ProviderTile";
+export * from "./components/QuestionSet";
 export * from "./components/Radio";
 export * from "./components/EmojiPicker";
 export * from "./components/Reaction";

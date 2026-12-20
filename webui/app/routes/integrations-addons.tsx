@@ -22,7 +22,7 @@ import { SelfManagementFold } from '../screens/integrations/SelfManagementCard'
 import { TurnedOffNote } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageEmpty, useGo } from '../screens/shared/Entries'
-import { PageFrame } from '../screens/shared/PageFrame'
+import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 
@@ -149,9 +149,8 @@ export default function IntegrationsAddons() {
     )
     const loaded = !!data && !!kinds
     return (
-        <PageFrame
-            title="Addons"
-            width="column"
+        <ConnectionsFrame
+            tab="addons"
             actions={
                 loaded && (
                     <>
@@ -252,6 +251,6 @@ export default function IntegrationsAddons() {
                 }}
                 onCancel={() => setForgetting(false)}
             />
-        </PageFrame>
+        </ConnectionsFrame>
     )
 }

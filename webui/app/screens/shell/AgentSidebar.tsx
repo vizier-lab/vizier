@@ -8,7 +8,6 @@ import {
     type EssentialPage,
     type MenuPage,
 } from '@vizier/design'
-import { nanoid } from 'nanoid'
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { agentState } from '../../api/endpoints/agents'
@@ -20,12 +19,13 @@ import { useAgents } from '../../stores/agents'
 import { useSession } from '../../stores/session'
 import { useTriggers } from '../../stores/triggers'
 import { AgentConversations } from './AgentConversations'
-import { PAGE_PATH, pageOf } from './pages'
+import { PAGE_PATH, navPageOf, pageOf } from './pages'
+import { useTodaySpend } from './useTodaySpend'
 
-const ESSENTIAL = new Set<string>(['memory', 'artifacts', 'tasks', 'triggers', 'skills', 'learning'])
+const ESSENTIAL = new Set<string>(['artifacts', 'tasks', 'triggers', 'connections', 'usage'])
 
 /**
- * The agent's column: the agent card with its menu, the four essentials, and the conversations.
+ * The agent's column: the agent card with its menu, Activity, the conversations, and Connections and Usage at the foot.
  * Everything here navigates; nothing here changes what a page shows.
  */
 export function AgentSidebar({ agentId }: { agentId: string }) {
@@ -38,8 +38,8 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
     const [switching, setSwitching] = useState(false)
     const agent = agents.find((a) => a.agent_id === agentId)
     const state = agent ? agentState(health[agentId]) : 'stopped'
-    const page = pageOf(pathname)
-    const newConversation = () => navigate(`/${agentId}/chat/${nanoid(10)}`)
+    const page = navPageOf(pageOf(pathname))
+    const spend = useTodaySpend(agentId)
 
     // The badge beside Triggers: asked only of someone who may see them.
     const seesTriggers = !!agent && canViewTriggers(agent)
@@ -132,8 +132,8 @@ export function AgentSidebar({ agentId }: { agentId: string }) {
             active={page && ESSENTIAL.has(page) ? (page as EssentialPage) : undefined}
             hiddenPages={hiddenEssentialPages(agent)}
             counts={seesTriggers && waiting ? { triggers: { value: waiting, label: `${waiting} need you` } } : undefined}
+            facts={spend ? { usage: spend } : undefined}
             hrefFor={(p) => `/${agentId}${PAGE_PATH[p]}`}
-            onNew={newConversation}
         >
             <AgentConversations agentId={agentId} />
         </ContextSidebar>

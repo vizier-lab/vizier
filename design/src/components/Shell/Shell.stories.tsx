@@ -171,8 +171,9 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
   const sidebar =
     view === "agent" ? (
       <ContextSidebar
-        active="memory"
+        active="artifacts"
         counts={{ triggers: { value: 2, label: "2 need you" } }}
+        facts={{ usage: "$0.03 today" }}
         hrefFor={(p) => `#${p}`}
         agent={
           <AgentMenu

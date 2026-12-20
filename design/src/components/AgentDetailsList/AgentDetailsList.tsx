@@ -9,16 +9,14 @@ export type AgentDetailsPage = EssentialPage | MenuPage;
 
 type Row = { page: AgentDetailsPage; label: string; icon: IconName };
 
-const essential = (page: EssentialPage) => ESSENTIALS.find((p) => p.page === page)!;
-
 /**
  * The groups of the phone's Agent details page, from the same page lists as the desktop's
  * agent column and menu, so a page added there shows here too.
  */
 export const AGENT_DETAILS_GROUPS: { label: string; rows: Row[] }[] = [
-  { label: "The agent", rows: [essential("memory")] },
-  { label: "Essentials", rows: ESSENTIALS.filter((p) => p.page !== "memory") },
-  ...MENU_GROUPS.map((g) => ({ label: g.label, rows: g.pages })),
+  { label: "Activity", rows: ESSENTIALS.filter((p) => p.group === "activity") },
+  { label: MENU_GROUPS[0].label, rows: MENU_GROUPS[0].pages },
+  { label: "Agent", rows: [...ESSENTIALS.filter((p) => p.group === "foot"), ...MENU_GROUPS[1].pages] },
 ];
 
 export type AgentDetailsListProps = {

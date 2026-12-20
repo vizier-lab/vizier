@@ -5,7 +5,7 @@ import type { SensitiveAsk } from '../../api/frames'
 // The design `Dialog` is the one place Escape, an outside press and the close control all land: it
 // calls `onCancel`. Capturing what it is handed proves each of them reaches the dialog's decline.
 const captured: {
-    props?: { onCancel: () => void; onConfirm?: () => void; confirmLabel?: string; title: string; children?: unknown }
+    props?: { onCancel: () => void; onConfirm?: () => void; confirmLabel?: string; cancelLabel?: string; title: string; children?: unknown }
 } = {}
 vi.mock('@vizier/design', async (importOriginal) => ({
     ...(await importOriginal<typeof import('@vizier/design')>()),
@@ -40,10 +40,10 @@ describe('the sensitive-input dialog', () => {
         expect(answered).toEqual([['a1', null]])
     })
 
-    it('has no confirm of its own in the header and names the ask', () => {
-        renderToString(<SensitiveAskDialog ask={ask} onAnswer={() => {}} />)
+    it('names the ask and who is asking', () => {
+        const html = renderToString(<SensitiveAskDialog ask={ask} agentName="Joker" onAnswer={() => {}} />)
         expect(captured.props?.title).toBe('GitHub token')
-        expect(captured.props?.confirmLabel).toBe('')
+        expect(html).toContain('Joker asks: ')
     })
 
     it('sends nothing for an empty value: dismissal is how to decline', () => {
@@ -70,17 +70,17 @@ describe('the sensitive-input dialog', () => {
         expect(html).not.toMatch(/value="[^"]+"/)
     })
 
-    it('says before submission that a value this short cannot be scrubbed (FR-043)', () => {
+    it('says before submission that a value this short cannot be hidden from the report', () => {
         const html = renderToString(<SensitiveAskDialog ask={{ ...ask, protected: false }} onAnswer={() => {}} />)
-        expect(html).toContain('shorter than 8 bytes cannot be scrubbed')
+        expect(html).toContain('shorter than 8 characters can&#x27;t be hidden')
         expect(html).toContain('role="alert"')
-        expect(renderToString(<SensitiveAskDialog ask={ask} onAnswer={() => {}} />)).not.toContain('cannot be scrubbed')
+        expect(renderToString(<SensitiveAskDialog ask={ask} onAnswer={() => {}} />)).not.toContain('be hidden')
     })
 
-    it('offers Send and Reject, and Reject declines like every other way out', () => {
-        const html = renderToString(<SensitiveAskDialog ask={ask} onAnswer={() => {}} />)
-        expect(html).toContain('Send')
-        expect(html).toContain('Reject')
+    it('offers Send and Dismiss as the dialog\'s own buttons; Dismiss declines like every other way out', () => {
+        renderToString(<SensitiveAskDialog ask={ask} onAnswer={() => {}} />)
+        expect(captured.props?.confirmLabel).toBe('Send')
+        expect(captured.props?.cancelLabel).toBe('Dismiss')
     })
 
     it('draws nothing when no ask is open', () => {

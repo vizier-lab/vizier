@@ -21,7 +21,7 @@ import { useMobile } from '../../lib/useMobile'
 import { useNav } from '../../stores/nav'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
-import { PAGE_PATH, pageOf, type ShellView } from './pages'
+import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
 
 /** The narrow strip: Home, a section of agent tiles, a section of app tiles, and at the foot the
  * theme, settings and the person. */
@@ -193,7 +193,10 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 settingsActive={view === 'settings'}
                 onToggleTheme={canSwitch ? toggleMode : undefined}
                 agentMenu={{
-                    activePage: page && page !== 'chat' ? page : undefined,
+                    activePage: (() => {
+                        const p = navPageOf(page)
+                        return p && p !== 'chat' ? p : undefined
+                    })(),
                     onNew: (id) => navigate(`/${id}/chat/${nanoid(10)}`),
                     onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
                 }}
@@ -208,21 +211,22 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                         : undefined
                 }
                 user={
-                    // The desktop owner is signed in by opening the app: the design's Sign out is hidden.
-                    <div className={transport.authMode === 'desktop' ? 'contents [&_button[aria-label="Sign out"]]:hidden' : 'contents'}>
                     <UserMenu
                         name={user?.username ?? ''}
                         role={user?.role_name}
                         collapsed
-                        onOpenProfile={() => navigate('/settings/profile')}
-                        onSignOut={() => {
-                            signOut()
-                            resetNotifications()
-                            useRail.getState().reset()
-                            navigate('/login')
-                        }}
+                        // The desktop owner is signed in by opening the app: there is nothing to sign out of.
+                        onSignOut={
+                            transport.authMode === 'desktop'
+                                ? undefined
+                                : () => {
+                                      signOut()
+                                      resetNotifications()
+                                      useRail.getState().reset()
+                                      navigate('/login')
+                                  }
+                        }
                     />
-                    </div>
                 }
             />
         </>

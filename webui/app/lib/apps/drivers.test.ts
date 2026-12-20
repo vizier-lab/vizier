@@ -73,8 +73,8 @@ describe('the driver picker', () => {
             met: [],
             gaps: [gap(requirement, 'x', kind)],
         })
-        expect(setUpPath('quill', quill)).toBe('/quill/integrations/mcp')
-        expect(setUpPath('quill', only('addon:brave_search', 'integrations'))).toBe('/quill/integrations/addons')
+        expect(setUpPath('quill', quill)).toBe('/quill/connections/mcp')
+        expect(setUpPath('quill', only('addon:brave_search', 'integrations'))).toBe('/quill/connections/addons')
         expect(setUpPath('quill', only('secret:X', 'secrets'))).toBe('/quill/secrets')
         expect(setUpPath('quill', only('model:vision', 'model'))).toBe('/quill/config')
     })

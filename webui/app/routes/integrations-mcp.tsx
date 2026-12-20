@@ -10,7 +10,7 @@ import { ServerDialog } from '../screens/integrations/ServerForm'
 import { TurnedOffNote } from '../screens/integrations/TurnedOff'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { FindBar, NothingMatched, PageEmpty, PagedGroup, Section, Sections, hit, needsSearch, useListView } from '../screens/shared/Entries'
-import { PageFrame } from '../screens/shared/PageFrame'
+import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { useAgents } from '../stores/agents'
 import { toast } from '../stores/toasts'
 
@@ -95,9 +95,8 @@ export default function IntegrationsMcp() {
     const list = <PagedGroup label={`${agentName}’s own servers`} items={own} render={row} page={view.page} onPage={view.setPage} />
 
     return (
-        <PageFrame
-            title="MCP servers"
-            width="column"
+        <ConnectionsFrame
+            tab="mcp"
             actions={
                 total > 0 && (
                     <>
@@ -177,6 +176,6 @@ export default function IntegrationsMcp() {
                 }}
                 onCancel={() => setDeleting(null)}
             />
-        </PageFrame>
+        </ConnectionsFrame>
     )
 }

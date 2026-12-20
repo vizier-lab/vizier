@@ -48,9 +48,13 @@ export default [
             route(':agentId/usage', 'routes/usage.tsx'),
             route(':agentId/secrets', 'routes/secrets.tsx'),
             route(':agentId/config', 'routes/agent-config.tsx'),
-            route(':agentId/integrations/channels', 'routes/integrations-channels.tsx'),
-            route(':agentId/integrations/addons', 'routes/integrations-addons.tsx'),
-            route(':agentId/integrations/mcp', 'routes/integrations-mcp.tsx'),
+            // Connections: Channels, Addons and MCP as tabs of one page, each tab its own address.
+            route(':agentId/connections', 'routes/redirect-connections.tsx', { id: 'connections' }),
+            route(':agentId/connections/channels', 'routes/integrations-channels.tsx'),
+            route(':agentId/connections/addons', 'routes/integrations-addons.tsx'),
+            route(':agentId/connections/mcp', 'routes/integrations-mcp.tsx'),
+            // The tabs' addresses before they were one page; older links and bookmarks still name them.
+            route(':agentId/integrations/*', 'routes/redirect-connections.tsx', { id: 'integrations-legacy' }),
             route(':agentId/settings', 'routes/redirect-agent-settings.tsx'),
             // The phone's way into an agent's pages; a wide screen goes to config.
             route(':agentId/details', 'routes/agent-details.tsx'),

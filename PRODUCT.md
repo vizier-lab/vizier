@@ -11,13 +11,13 @@ web
 Two primary audiences, weighted equally:
 
 - **Solo self-hoster.** A technical person running Vizier for themselves. They open the WebUI to chat with their agents, shape an agent's identity (its Core), memory, skills and scheduled tasks, and check usage and cost. Usually one operator, sometimes with a few invited people.
-- **Small-team or community operator.** An admin running agents for other people, often reached through Discord or Telegram. They manage users, roles and permissions, agent ownership and sharing, integrations (channel bots, addons, MCP servers), providers, and spend.
+- **Small-team or community operator.** An admin running agents for other people, often reached through Discord or Telegram. They manage users, roles and permissions, agent ownership and sharing, connections (channel bots, addons, MCP servers), providers, and spend.
 
 Both are comfortable with self-hosting, API keys and model/provider concepts. Neither should have to drop to YAML or the CLI for anything the WebUI covers.
 
 ## Product Purpose
 
-Vizier is a self-hosted AI agent framework: one Rust binary that runs many concurrent agents. Each agent has its own provider, tools, memory and identity, and is reachable over Discord, Telegram, REST, WebSocket and the bundled WebUI. The WebUI is where people talk to agents and where every piece of runtime configuration lives: agents, providers, users and roles, integrations, skills, tasks, memory and usage. Agents are never defined in config files.
+Vizier is a self-hosted AI agent framework: one Rust binary that runs many concurrent agents. Each agent has its own provider, tools, memory and identity, and is reachable over Discord, Telegram, REST, WebSocket and the bundled WebUI. The WebUI is where people talk to agents and where every piece of runtime configuration lives: agents, providers, users and roles, connections, skills, tasks, memory and usage. Agents are never defined in config files.
 
 It succeeds when a person can stand up a capable, persistent agent with no external services, keep it working unattended (scheduled tasks, dream cycle, background jobs), and understand at any point what each agent knows, can do, and costs.
 
@@ -27,7 +27,7 @@ Vizier foregrounds four things together:
 
 1. **Agents with a persistent self.** Every agent has a Core — its identity, kept as a document in its own memory — long-term memory stored as open-format markdown bundles with a link graph and passage-level search, and a dream cycle that reflects on recent sessions and folds what it learns back into memory, Core included. Revision history is kept for both, because both are the same thing. Agents remember and grow, not just respond.
 2. **Single binary, no services.** One binary with embedded SQLite. It runs with no config file (config-less mode), in Docker or bare, with nothing else to install.
-3. **Many agents, many channels.** Concurrent, isolated agents. Each has its own MCP clients, shell, provider and integrations, and its own presence on Discord, Telegram and the WebUI. Agents can consult and delegate to each other.
+3. **Many agents, many channels.** Concurrent, isolated agents. Each has its own MCP clients, shell, provider and connections, and its own presence on Discord, Telegram and the WebUI. Agents can consult and delegate to each other.
 4. **Open and inspectable.** Memory is human-readable markdown on disk. Bundles export and import as .zip. The project is MIT-licensed and has no lock-in.
 
 ## Operating Context
@@ -40,11 +40,12 @@ Vizier foregrounds four things together:
 
 ## Capabilities and Constraints
 
-- WebUI routes today: home, chat, onboarding, login, agent creation and settings, agent CORE, agent dream, memory, skills, tasks, usage, and integrations (channels, addons, MCP) under settings.
+- WebUI routes today: home, chat, onboarding, login, agent creation and settings, agent CORE, agent dream, memory, skills, tasks, usage, and connections (channels, addons, MCP) under settings.
 - Stack: React Router v7, React 19, TypeScript, Tailwind v4, Zustand-style stores, Recharts, MDX editor. The built WebUI is embedded in and served by the Rust binary, so the frontend ships with each release and cannot rely on a separate host or CDN at runtime.
-- Multi-user: JWT plus API keys, roles with granular permissions, agent ownership and sharing. Integration access depends on permissions (`all_agents` vs `owned_agents`), never on who created the integration.
+- Multi-user: JWT plus API keys, roles with granular permissions, agent ownership and sharing. Access to a connection depends on permissions (`all_agents` vs `owned_agents`), never on who created it.
 - Providers come from the models.dev catalogue (29+ including Ollama, llama.cpp, OpenAI, Anthropic, Google, OpenRouter, ChatGPT OAuth, GitHub Copilot), plus operator-defined OpenAI-compatible or Anthropic-protocol custom providers. Cost is shown as an estimate.
-- Terminology to keep: agent, Core (the identity memory at `core/soul`), memory bundle, passage, dream cycle, skill, task / task run, session / topic, integration (channel, addon, MCP server), grant, checkpoint, background job, code mode.
+- Terminology to keep: agent, Core (the identity memory at `core/soul`), memory bundle, passage, dream cycle, skill, task / task run, session / topic, connection (channel, addon, MCP server), grant, checkpoint, background job, code mode.
+- **Connection** is the product word: every screen, label, message and user doc says Connections for channels, addons and MCP servers. **Integration** is the backend's word for the same thing (types, tables, API routes, permission ids, the `integrations/` modules) and is never shown to people. Backend names are not renamed to match.
 - Agent failures are visible states (`Failed`, retrying with backoff, channel reader `failed`), not silent ones. The UI should surface health and never imply an agent is working when it isn't.
 
 ## Brand Commitments

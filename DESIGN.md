@@ -292,7 +292,7 @@ Charts, code, the memory map and agent faces have tokens of their own (`chart-*`
 
 ### Hierarchy
 - **Display** (600, 32px): the greeting on sign-in and on Home's first run. One per screen, and most screens have none.
-- **Title** (600, 20px): the question being asked: a step of guided setup, an agent's question. Not a page's title.
+- **Title** (600, 20px): the question being asked in a step of guided setup. Not a page's title, and not an agent's questions in the chat, which use Heading so they sit in the prose.
 - **Bar** (600, 17px): a page's title in its top corner.
 - **Heading** (600, 15px): dialogs, side panels, empty states.
 - **Prose** (400, 15px / 24px): chat messages and long reading.
@@ -398,6 +398,9 @@ A lifted box at the bottom right of the form. It appears when something has chan
 
 ### Navigation
 - **Sidebar:** 31px rows, 14px, muted, an icon before each. The current one has the `select` fill, full text color and weight 500. Groups have a mono label.
+- **The agent's column:** the agent card; **Activity** (Artifacts, Schedule, Triggers); the sessions, which take the rest of the height; and at the foot, under the column's one rule, Connections and Usage with today's spend. Groups are parted by space, not lines. Everything else is in the card's menu: Capabilities (Memory, Skills, Functions, Learning) and Agent (Config, Secrets).
+- **The rail's foot:** collapse, theme, Settings, then the person's avatar, a rounded square. It opens a small menu with who is signed in and Sign out; nothing signs out in one press.
+- **Connections** is one page: Channels, Addons and MCP are its tabs, a segmented control under the title, and the box at the top right holds the open tab's buttons.
 - **Back:** a page inside another has a chevron before its title. There are no breadcrumbs on agent or Settings pages.
 - **Filters:** a short choice is a segmented control whose fill slides to the chosen option. Longer ones are a labelled select beside the search field.
 
@@ -417,6 +420,7 @@ A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word 
 
 ### Chat
 - **The person's message** sits at the right in a surface box up to 480px wide. The **agent's reply** is plain prose on the page, under its face and name.
+- **An agent's questions** are a card: a 15px title, each question's prompt at 14px medium with its help under it, choices as full-width rows that fill when chosen (Yes/No is a pair of them), and Submit, a plain Dismiss and a faint count of what is left. Once answered it becomes a short record, each question muted beside its answer; dismissed or withdrawn, one quiet line. A value that must stay secret is asked in a dialog that says who asks and why, and that it goes to that run only.
 - **Activity** (tools, memory, scripts) is one muted line that opens into its steps, saying what was done in plain words. While it runs, a band of light passes over the words; when it is done it is still.
 - **The message box** is the largest lifted box. Work still running shows as small pills above it.
 

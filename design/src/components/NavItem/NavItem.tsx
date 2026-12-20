@@ -20,6 +20,8 @@ export type NavItemProps = {
   count?: number;
   /** What the count means, for assistive tech: "2 need you". */
   countLabel?: string;
+  /** A short, quiet fact at the end, such as "$0.03 today". Left out in the collapsed rail. */
+  fact?: ReactNode;
   /** Shown but not reachable, e.g. an agent page while no agent is chosen. */
   disabled?: boolean;
   href?: string;
@@ -27,7 +29,7 @@ export type NavItemProps = {
 } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "onSelect">;
 
 /** One sidebar destination. Renders a link with `href`, else a button. */
-export function NavItem({ icon, label, active, collapsed, live, count, countLabel, disabled, href, onSelect, className, ...rest }: NavItemProps) {
+export function NavItem({ icon, label, active, collapsed, live, count, countLabel, fact, disabled, href, onSelect, className, ...rest }: NavItemProps) {
   const classes = cx(
     "group flex h-31 items-center gap-10 rounded-md text-left transition-colors",
     collapsed ? "w-44 justify-center" : "w-full px-10",
@@ -48,6 +50,7 @@ export function NavItem({ icon, label, active, collapsed, live, count, countLabe
           <span className="sr-only">, {countLabel ?? `${count} waiting`}</span>
         </span>
       )}
+      {fact != null && fact !== "" && !collapsed && <span className="shrink-0 type-mono-xs text-faint">{fact}</span>}
       {live && (
         <span
           aria-label="live"

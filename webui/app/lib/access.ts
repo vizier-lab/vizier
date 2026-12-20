@@ -62,24 +62,23 @@ export const canWriteMemory = (agent: WithAccess) => allows(agent, 'write_memory
 export const canReadTasks = (agent: WithAccess) => allows(agent, 'read_tasks')
 export const canManageTasks = (agent: WithAccess) => allows(agent, 'manage_tasks')
 
-/** The agent's essential pages (its column) the person's access doesn't cover. */
+/** The agent's column pages the person's access doesn't cover. */
 export function hiddenEssentialPages(agent: WithAccess): EssentialPage[] {
     const hidden: EssentialPage[] = []
-    if (!canReadMemory(agent)) hidden.push('memory', 'skills')
-    // What it learned quotes its chats: the server gives it to those who may edit the agent.
-    if (!canEditAgent(agent)) hidden.push('learning')
     if (!canViewArtifacts(agent)) hidden.push('artifacts')
     if (!canReadTasks(agent)) hidden.push('tasks', 'triggers')
-    if (!canManageFunctions(agent)) hidden.push('functions')
+    if (!canManageIntegrations(agent)) hidden.push('connections')
     return hidden
 }
 
 /** The agent menu's pages the person's access doesn't cover. */
 export function hiddenMenuPages(agent: WithAccess): MenuPage[] {
     const hidden: MenuPage[] = []
-    if (!canManageIntegrations(agent)) hidden.push('channels', 'addons', 'mcp')
+    if (!canReadMemory(agent)) hidden.push('memory', 'skills')
+    if (!canManageFunctions(agent)) hidden.push('functions')
+    // What it learned quotes its chats: the server gives it to those who may edit the agent.
+    if (!canEditAgent(agent)) hidden.push('learning', 'config')
     if (!canManageSecrets(agent)) hidden.push('secrets')
-    if (!canEditAgent(agent)) hidden.push('config')
     return hidden
 }
 
