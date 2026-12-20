@@ -292,23 +292,6 @@
 @utility fade-x {
   mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
 }
-/* The panel colour under a floating header, fading out: one eased ramp with no flat part, so it
-   has no line where the fade begins. */
-@utility fade-under-bar {
-  background-image: linear-gradient(
-    var(--color-panel),
-    color-mix(in srgb, var(--color-panel) 98%, transparent) 14%,
-    color-mix(in srgb, var(--color-panel) 93%, transparent) 28%,
-    color-mix(in srgb, var(--color-panel) 83%, transparent) 42%,
-    color-mix(in srgb, var(--color-panel) 68%, transparent) 56%,
-    color-mix(in srgb, var(--color-panel) 48%, transparent) 68%,
-    color-mix(in srgb, var(--color-panel) 28%, transparent) 79%,
-    color-mix(in srgb, var(--color-panel) 12%, transparent) 89%,
-    color-mix(in srgb, var(--color-panel) 3%, transparent) 95%,
-    transparent
-  );
-}
-
 @utility fade-bottom {
   mask-image: linear-gradient(black 55%, transparent);
 }
