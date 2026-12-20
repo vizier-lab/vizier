@@ -1,3 +1,4 @@
+use crate::storage::memory::MemoryDocument;
 use anyhow::Result;
 
 use crate::{
@@ -120,6 +121,10 @@ impl MemoryStorage for SqlStorage {
 
     async fn reset_agent_passages(&self, agent_id: &str) -> Result<()> {
         self.bundle_store().reset_passages(agent_id).await
+    }
+
+    async fn memory_documents(&self, agent_id: &str) -> Result<Vec<MemoryDocument>> {
+        self.bundle_store().memory_documents(agent_id)
     }
 
     async fn get_all_agent_memory(

@@ -21,7 +21,7 @@ import { useUiVerify } from './uiVerify'
 import { useApps } from './apps'
 import { useSession } from './session'
 import { useAgents } from './agents'
-import type { PromptMark } from '../lib/prompts'
+import type { PromptMark, HistoryPoint } from '../lib/prompts'
 
 const PAGE = 50
 const APP_PREFIX = appChannel('')
@@ -39,7 +39,7 @@ type TurnStore = {
     /** Every prompt the person sent in each topic, as the server lists them (the prompt ruler). */
     prompts: Record<string, PromptMark[]>
     /** Loads the history back to one prompt, so the page can scroll to it. */
-    loadThrough: (agentId: string, topicId: string, mark: PromptMark) => Promise<void>
+    loadThrough: (agentId: string, topicId: string, mark: HistoryPoint) => Promise<void>
     /** Opens a topic: history, files and detached scripts, then the socket. Safe to call again. */
     open: (agentId: string, topicId: string, channel?: string) => Promise<void>
     close: (agentId: string, topicId: string) => void

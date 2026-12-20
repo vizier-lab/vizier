@@ -7,3 +7,26 @@
     overflow-x: auto;
     overflow-y: hidden;
 }
+
+/* The entry a search result opened the chat at: a surface fill around it that fades. With reduced
+   motion it holds and then goes. */
+[data-found] {
+    border-radius: var(--vz-radius-lg);
+    animation: vz-found 1600ms ease-in both;
+}
+@keyframes vz-found {
+    0%,
+    60% {
+        background-color: var(--vz-surface);
+        box-shadow: 0 0 0 var(--vz-radius-md) var(--vz-surface);
+    }
+    100% {
+        background-color: transparent;
+        box-shadow: 0 0 0 var(--vz-radius-md) transparent;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-found] {
+        animation-timing-function: steps(1, end);
+    }
+}

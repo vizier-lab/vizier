@@ -462,18 +462,15 @@ impl UsageStorage for SqlStorage {
         topic: Option<&str>,
     ) -> Result<Option<String>> {
         let conn = self.conn.lock()?;
-        let data: Option<String> = conn
+        let title: Option<String> = conn
             .query_row(
-                "SELECT data FROM session_detail WHERE agent_id = ?1 AND channel = ?2 \
+                "SELECT title FROM session_detail WHERE agent_id = ?1 AND channel = ?2 \
                  AND topic IS NOT DISTINCT FROM ?3",
                 params![agent_id, channel, topic],
                 |row| row.get(0),
             )
             .optional()?;
-        Ok(data
-            .and_then(|d| serde_json::from_str::<crate::schema::VizierSessionDetail>(&d).ok())
-            .map(|detail| detail.title)
-            .filter(|title| !title.trim().is_empty()))
+        Ok(title.filter(|title| !title.trim().is_empty()))
     }
 
     async fn insert_legacy_usage(&self, events: Vec<UsageEvent>) -> Result<()> {

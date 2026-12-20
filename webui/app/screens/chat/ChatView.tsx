@@ -23,6 +23,9 @@ import { Composer } from './Composer'
 import { SideChatPanel, useSideAsk } from './SideChatPanel'
 import { ErrorNotice, unsentMessage } from './ErrorNotice'
 import { MessageList } from './MessageList'
+import { useLocation } from 'react-router'
+import { useJump } from './useJump'
+import { useRecordRecent } from '../search/useRecordRecent'
 import { ChatStatusStrip } from './ChatStatusStrip'
 import { OpenWork } from './openWork'
 import { useLiveVoice } from './useLiveVoice'
@@ -38,7 +41,7 @@ import { toast } from '../../stores/toasts'
 import { canManageArtifacts, useAgentAllows } from '../../lib/access'
 import { useTurns } from '../../stores/turns'
 import { handoff } from '../../stores/handoff'
-import { conversationTitle } from '../../lib/conversations'
+import { conversationTitle, UNTITLED } from '../../lib/conversations'
 
 const EMPTY = emptyTopic()
 
@@ -211,6 +214,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const usage = state.context ?? (!modelOverride && defaultWindow ? { used: 0, window: defaultWindow } : null)
 
     const meta = useTurns((s) => s.meta[key])
+    const { jump, onJumped } = useJump()
     const prompts = useTurns((s) => s.prompts[key])
     const connection = useConnection((s) => s.state[key]) ?? 'connecting'
     const {
@@ -288,6 +292,14 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
     const title = conversationTitle(
         state.title || topics[topicIndex]?.title,
         topicId
+    )
+
+    const address = useLocation()
+    const left = new URLSearchParams(address.search).get('channel')
+    useRecordRecent(
+        topicId && state.entries.length && title !== UNTITLED
+            ? { href: left ? `${address.pathname}?channel=${left}` : address.pathname, title, kind: 'chat', agentId }
+            : null
     )
 
     // Deleting the conversation on screen: the server refuses while a turn runs in it.
@@ -404,6 +416,8 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         onLoadOlder={() => void loadOlder(agentId, topicId ?? '')}
                         prompts={prompts}
                         onLoadThrough={(mark) => loadThrough(agentId, topicId ?? '', mark)}
+                        jump={meta?.loaded ? jump : undefined}
+                        onJumped={onJumped}
                         onReact={(uid, emoji, action) =>
                             react(agentId, topicId ?? '', uid, emoji, action)
                         }

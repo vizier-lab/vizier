@@ -26,12 +26,16 @@ import { MobileNavDrawer } from '../screens/shell/MobileNavDrawer'
 import { AgentSwitcherSheet } from '../screens/shell/AgentSwitcherSheet'
 import { detailsPath } from '../lib/agentDetails'
 import { useSession } from '../stores/session'
+import { useOmnisearch } from '../stores/omnisearch'
+import { transport } from '../api/transport'
+import { Omnisearch } from '../screens/search/Omnisearch'
+import { pageHits } from '../screens/search/pages'
+import { useRecordRecent } from '../screens/search/useRecordRecent'
 import { getInstanceZone } from '../api/endpoints/timezone'
 import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
 import { faceProfiles } from '../lib/faces'
 import { ToastRegion } from './ToastRegion'
-import { SidebarToggleContext } from '../screens/shell/sidebarToggle'
 
 /**
  * Every sigil in the app draws the profile its owner chose, whichever screen it is on. They read it
@@ -157,10 +161,25 @@ function Shell() {
         window.addEventListener('keydown', on)
         return () => window.removeEventListener('keydown', on)
     }, [mobile, view, toggleSidebar])
-    const sidebarToggle = useMemo(
-        () => ({ collapsed: sidebarCollapsed, onToggle: toggleSidebar, shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B' }),
-        [sidebarCollapsed, toggleSidebar]
-    )
+
+    // Ctrl K (or ⌘K) opens search from anywhere, and shuts it; another dialog keeps the keys.
+    const setSearchOpen = useOmnisearch((s) => s.setOpen)
+    useEffect(() => {
+        const on = (e: KeyboardEvent) => {
+            if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k' || e.defaultPrevented) return
+            const open = useOmnisearch.getState().open
+            if (!open && document.querySelector('dialog:modal')) return
+            e.preventDefault()
+            setSearchOpen(!open)
+        }
+        window.addEventListener('keydown', on)
+        return () => window.removeEventListener('keydown', on)
+    }, [setSearchOpen])
+    // Leaving a page by any other way shuts it too.
+    useEffect(() => setSearchOpen(false), [pathname, setSearchOpen])
+    // A page opened by any route is one of the person's recent places.
+    const visited = pageHits([], { can, desktop: transport.authMode === 'desktop' }, agents.filter((a) => a.agent_id === routeAgent)).find((p) => p.href === pathname)
+    useRecordRecent(visited ? { href: visited.href, title: visited.title, kind: 'page', agentId: visited.agentId, place: visited.place } : null)
 
     // Which screen is showing, rather than which URL: a screen keeps its
     // identity while its parameters change, so switching conversation or
@@ -226,6 +245,7 @@ function Shell() {
                 {!ownsTopBar && (
                     <MobileTopBar
                         {...bar}
+                        onSearch={() => setSearchOpen(true)}
                         trailing={
                             <div className="flex items-center">
                                 {onDetails && (
@@ -250,6 +270,7 @@ function Shell() {
                 <ToastRegion />
                 <NewAgent />
                 <NameApp />
+                <Omnisearch agentId={routeAgent} />
             </div>
         )
     }
@@ -275,8 +296,7 @@ function Shell() {
                 }
             >
                 <SideInsetContext.Provider value={view === 'app' ? null : inset.slot}>
-                    {/* Only an agent's column shuts; a phone never reaches this frame. */}
-                    <SidebarToggleContext.Provider value={view === 'agent' ? sidebarToggle : null}>{page}</SidebarToggleContext.Provider>
+                    {page}
                 </SideInsetContext.Provider>
             </ShellFrame>
             <NotificationsPopup />
@@ -285,6 +305,7 @@ function Shell() {
             <ToastRegion />
             <NewAgent />
             <NameApp />
+            <Omnisearch agentId={routeAgent} />
         </div>
     )
 }

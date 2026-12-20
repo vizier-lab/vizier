@@ -250,3 +250,44 @@ export const Empty: Story = {
     />
   ),
 };
+
+/** A scope chip before the field, results still coming under their heading, and rows of two heights. */
+export const Scoped: Story = {
+  args: {} as never,
+  render: function Render() {
+    const [q, setQ] = useState("invoice");
+    const rows = [
+      { id: "1", title: "Q4 supplier invoices", excerpt: "" },
+      { id: "2", title: "Accounting setup", excerpt: "…the two invoices from Hartmann still show the old VAT number…" },
+    ];
+    return (
+      <Picker
+        label="Results"
+        width={520}
+        keepSelection
+        search={{
+          placeholder: "Search",
+          value: q,
+          onChange: setQ,
+          total: 2,
+          prefix: <Badge>Pele</Badge>,
+        }}
+        sections={[
+          { label: "Chats", items: rows },
+          { label: "Memory", items: [], loading: true },
+        ]}
+        getKey={(r) => r.id}
+        itemHeight={(r) => (r.excerpt ? 52 : 38)}
+        renderItem={(r, { query }) => (
+          <ListItem
+            shape="bare"
+            className="w-full"
+            title={<HighlightMatch text={r.title} query={query} />}
+            subtitle={r.excerpt ? <HighlightMatch text={r.excerpt} ranges={[[9, 17]]} /> : undefined}
+          />
+        )}
+        onSelect={() => {}}
+      />
+    );
+  },
+};

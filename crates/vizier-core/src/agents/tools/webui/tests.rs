@@ -121,13 +121,8 @@ fn agent(conn: &crate::storage::sql::SqlStore, id: &str) {
         auto_context: Default::default(),
         completion_retry: Default::default(),
     };
-    conn.lock()
-        .unwrap()
-        .execute(
-            "INSERT OR IGNORE INTO agent_config (agent_id, data) VALUES (?1, ?2)",
-            crate::storage::sql::params![id, serde_json::to_string(&config).unwrap()],
-        )
-        .unwrap();
+    // Already there on a second call.
+    let _ = crate::storage::sqlite::agent::insert_row(&conn.lock().unwrap(), "agent_config", id, &config);
 }
 
 fn user(f: &Fixture, username: &str) -> crate::storage::user::User {

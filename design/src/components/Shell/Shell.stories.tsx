@@ -9,7 +9,6 @@ import { RailFolderRow } from "./RailFolderRow";
 import { Rail, folderKey, railKey, type RailApp, type RailEntry, type RailGesture, type RailItem, type RailSection } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
-import { SidebarToggle } from "./SidebarToggle";
 import { PageBar } from "../PageBar/PageBar";
 import { SidebarAgent } from "./SidebarAgent";
 
@@ -184,6 +183,8 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
       addHref="#new"
       settingsHref="#settings"
       settingsActive={view === "settings"}
+      onSearch={() => {}}
+      sidebarToggle={view === "agent" ? { collapsed, onToggle: () => setCollapsed((c) => !c), shortcut: "Ctrl B" } : undefined}
       onToggleTheme={() => {}}
       agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}
       user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
@@ -200,8 +201,6 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
           <AgentMenu
             trigger={<SidebarAgent agentId="archivist" name="Archivist" state="running" detail="replying" />}
             onSelect={() => {}}
-            onSwitchAgent={() => {}}
-            switchShortcut="Ctrl K"
           />
         }
       >
@@ -212,9 +211,7 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
     ) : undefined;
   return (
     <ShellFrame rail={rail} sidebar={sidebar} sidebarKey={view} collapsed={view === "agent" && collapsed}>
-      <PageBar
-        lead={view === "agent" ? <SidebarToggle collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} shortcut="Ctrl B" /> : undefined}
-      >
+      <PageBar>
         <span className="truncate type-heading text-fg">vector-db-review</span>
       </PageBar>
       <div className="grid flex-1 place-items-center text-faint type-mono-xs">page</div>

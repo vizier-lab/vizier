@@ -99,5 +99,5 @@ Every UI change is designed and reviewed before UI code is written.
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information for the current feature, read
-`specs/087-agent-export-import/plan.md`.
+`specs/088-omnisearch/plan.md`.
 <!-- SPECKIT END -->

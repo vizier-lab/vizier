@@ -1,18 +1,18 @@
 use anyhow::Result;
 use chrono::DateTime;
 
-use crate::storage::sql::{self, params};
+use crate::storage::sql::{self, SqlValue, params};
 
 use crate::{
     schema::{AgentId, TopicId, VizierChannelId, VizierSessionDetail},
     storage::{
         history::is_non_user_channel,
-        session::{CONVERSATION_SEARCH_ROWS, ConversationRow, SessionStorage},
-        sqlite::SqlStorage,
+        session::{ChatTitle, ConversationRow, SessionStorage},
+        sqlite::{SqlStorage, opt_text, text},
     },
 };
 
-fn session_detail_id(agent_id: &str, channel: &VizierChannelId, topic: &Option<TopicId>) -> String {
+pub(crate) fn session_detail_id(agent_id: &str, channel: &VizierChannelId, topic: &Option<TopicId>) -> String {
     format!(
         "{}#{}#{}",
         agent_id,
@@ -21,27 +21,122 @@ fn session_detail_id(agent_id: &str, channel: &VizierChannelId, topic: &Option<T
     )
 }
 
+const COLUMNS: &str = "agent_id, channel_json, topic, title, is_thinking";
+
+/// Insert or replace one chat's row. The channel is stored twice: as the slug history rows carry,
+/// and as JSON, which a slug cannot be read back from.
+pub(crate) fn write_row(
+    conn: &sql::Connection<'_>,
+    table: &str,
+    id: &str,
+    detail: &VizierSessionDetail,
+) -> Result<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO {table} (id, agent_id, channel, channel_json, topic, title, is_thinking) \
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
+             ON CONFLICT (id) DO UPDATE SET agent_id = excluded.agent_id, channel = excluded.channel, \
+             channel_json = excluded.channel_json, topic = excluded.topic, title = excluded.title, \
+             is_thinking = excluded.is_thinking"
+        ),
+        params![
+            id,
+            detail.agent_id,
+            detail.channel.to_slug(),
+            serde_json::to_string(&detail.channel)?,
+            detail.topic,
+            detail.title,
+            detail.is_thinking as i64
+        ],
+    )?;
+    Ok(())
+}
+
+/// The chats a `SELECT {COLUMNS}` with `filter` finds. A row whose channel no longer reads is
+/// left out.
+fn load(conn: &sql::Connection<'_>, filter: &str, values: Vec<SqlValue>) -> Result<Vec<VizierSessionDetail>> {
+    let mut out = Vec::new();
+    for row in conn.query_all(&format!("SELECT {COLUMNS} FROM session_detail {filter}"), values)? {
+        let channel: String = row.get(1)?;
+        let Ok(channel) = serde_json::from_str::<VizierChannelId>(&channel) else {
+            continue;
+        };
+        out.push(VizierSessionDetail {
+            agent_id: row.get(0)?,
+            channel,
+            topic: row.get(2)?,
+            title: row.get(3)?,
+            is_thinking: row.get::<_, i64>(4)? != 0,
+        });
+    }
+    Ok(out)
+}
+
 #[async_trait::async_trait]
 impl SessionStorage for SqlStorage {
+    async fn chat_titles(&self, agent_ids: &[String]) -> Result<Vec<ChatTitle>> {
+        use std::collections::HashMap;
+        if agent_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self.conn.lock()?;
+        let places =
+            (1..=agent_ids.len()).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+        let values = || agent_ids.iter().map(|a| SqlValue::Text(a.clone())).collect::<Vec<_>>();
+
+        let mut titles: HashMap<(String, String, String), String> = HashMap::new();
+        let rows = conn.query_all(
+            &format!(
+                "SELECT agent_id, channel, COALESCE(topic, ''), title FROM session_detail \
+                 WHERE agent_id IN ({places})"
+            ),
+            values(),
+        )?;
+        for row in &rows {
+            titles.insert((row.get(0)?, row.get(1)?, row.get(2)?), row.get(3)?);
+        }
+
+        let rows = conn.query_all(
+            &format!(
+                "SELECT agent_id, channel, COALESCE(topic, ''), MAX(timestamp) FROM session_history \
+                 WHERE agent_id IN ({places}) GROUP BY agent_id, channel, COALESCE(topic, '')"
+            ),
+            values(),
+        )?;
+        let mut out = Vec::new();
+        for row in &rows {
+            let (agent_id, channel, topic): (String, String, String) =
+                (row.get(0)?, row.get(1)?, row.get(2)?);
+            if is_non_user_channel(&channel) {
+                continue;
+            }
+            let Some(last_activity) = crate::time::from_millis_opt(row.get(3)?) else {
+                continue;
+            };
+            let title = titles.get(&(agent_id.clone(), channel.clone(), topic.clone())).cloned();
+            out.push(ChatTitle { agent_id, channel, topic, title, last_activity });
+        }
+        Ok(out)
+    }
+
     async fn save_session_detail(&self, session: VizierSessionDetail) -> Result<()> {
         let id = session_detail_id(&session.agent_id, &session.channel, &session.topic);
-        let data = serde_json::to_string(&session)?;
         let conn = self.conn.lock()?;
-        conn.execute(
-            "INSERT INTO session_detail (id, agent_id, channel, topic, data) VALUES (?1, ?2, ?3, ?4, ?5) \
-             ON CONFLICT (id) DO UPDATE SET agent_id = excluded.agent_id, channel = excluded.channel, \
-             topic = excluded.topic, data = excluded.data",
-            params![id, session.agent_id, session.channel.to_slug(), session.topic, data],
-        )?;
-        Ok(())
+        write_row(&conn, "session_detail", &id, &session)
     }
 
     async fn update_session_detail(&self, session: VizierSessionDetail) -> Result<()> {
-        let data = serde_json::to_string(&session)?;
         let conn = self.conn.lock()?;
         conn.execute(
-            "UPDATE session_detail SET data = ?1 WHERE agent_id = ?2 AND channel = ?3 AND topic = ?4",
-            params![data, session.agent_id, session.channel.to_slug(), session.topic],
+            "UPDATE session_detail SET title = ?1, is_thinking = ?2 \
+             WHERE agent_id = ?3 AND channel = ?4 AND topic = ?5",
+            params![
+                session.title,
+                session.is_thinking as i64,
+                session.agent_id,
+                session.channel.to_slug(),
+                session.topic
+            ],
         )?;
         Ok(())
     }
@@ -71,28 +166,20 @@ impl SessionStorage for SqlStorage {
             .collect::<sql::Result<Vec<_>>>()?;
 
         let mut titles: HashMap<(String, String), String> = HashMap::new();
-        let mut stmt = conn.prepare("SELECT data FROM session_detail WHERE agent_id = ?1")?;
-        for data in stmt
-            .query_map(params![agent_id], |row| row.get::<_, String>(0))?
-            .flatten()
-        {
-            if let Ok(detail) = serde_json::from_str::<VizierSessionDetail>(&data) {
-                titles.insert(
-                    (detail.channel.to_slug(), detail.topic.unwrap_or_default()),
-                    detail.title,
-                );
-            }
+        for row in conn.query_all(
+            "SELECT channel, COALESCE(topic, ''), title FROM session_detail WHERE agent_id = ?1",
+            params![agent_id],
+        )? {
+            titles.insert((row.get(0)?, row.get(1)?), row.get(2)?);
         }
 
         let needle = q.map(|q| q.trim().to_lowercase()).filter(|q| !q.is_empty());
-        // Where the text was found: (channel, topic) pairs among the newest messages.
+        // Where the text was found, as (channel, topic) pairs: in what was said, not in tool output.
         let mut by_message: HashSet<(String, String)> = HashSet::new();
         if let Some(needle) = &needle {
-            // The text lives in the entry's JSON; the bound keeps this a bounded scan, newest first.
             let mut stmt = conn.prepare(
-                "SELECT DISTINCT channel, COALESCE(topic, '') FROM (SELECT channel, topic, data FROM session_history \
-                 WHERE agent_id = ?1 ORDER BY timestamp DESC LIMIT ?2) AS recent \
-                 WHERE lower(data) LIKE ?3 ESCAPE '\\'",
+                "SELECT DISTINCT channel, COALESCE(topic, '') FROM session_history \
+                 WHERE agent_id = ?1 AND lower(text) LIKE ?2 ESCAPE '\\'",
             )?;
             let like = format!(
                 "%{}%",
@@ -102,10 +189,9 @@ impl SessionStorage for SqlStorage {
                     .replace('_', "\\_")
             );
             by_message.extend(
-                stmt.query_map(
-                    params![agent_id, CONVERSATION_SEARCH_ROWS as i64, like],
-                    |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-                )?
+                stmt.query_map(params![agent_id, like], |row| {
+                    Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                })?
                 .flatten(),
             );
         }
@@ -196,16 +282,10 @@ impl SessionStorage for SqlStorage {
 
     async fn thinking_agents(&self) -> Result<std::collections::HashSet<String>> {
         let conn = self.conn.lock()?;
-        // A JSON `true` reads back as 1 on SQLite and as 'true' on PostgreSQL.
-        let mut stmt = conn.prepare(&format!(
-            "SELECT DISTINCT agent_id FROM session_detail \
-             WHERE CAST({} AS TEXT) IN ('1', 'true')",
-            conn.dialect().json_text("data", &["is_thinking"])
-        ))?;
-        let ids = stmt
-            .query_map([], |row| row.get::<_, String>(0))?
-            .filter_map(|r| r.ok())
-            .collect();
+        let mut ids = std::collections::HashSet::new();
+        for row in conn.query_all("SELECT DISTINCT agent_id FROM session_detail WHERE is_thinking <> 0", ())? {
+            ids.insert(row.get(0)?);
+        }
         Ok(ids)
     }
 
@@ -215,39 +295,23 @@ impl SessionStorage for SqlStorage {
         keep: &[crate::schema::VizierSession],
     ) -> Result<usize> {
         let conn = self.conn.lock()?;
-        let rows: Vec<(String, String, Option<String>, String)> = {
-            let mut stmt =
-                conn.prepare("SELECT agent_id, channel, topic, data FROM session_detail WHERE agent_id = ?1")?;
-            stmt.query_map([agent_id], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
-            })?
-            .collect::<sql::Result<_>>()?
-        };
-        let kept: std::collections::HashSet<(String, String, String)> = keep
+        let kept: std::collections::HashSet<(String, String)> = keep
             .iter()
-            .map(|s| (s.0.clone(), s.1.to_slug(), s.2.clone().unwrap_or_default()))
+            .filter(|s| s.0 == agent_id)
+            .map(|s| (s.1.to_slug(), s.2.clone().unwrap_or_default()))
             .collect();
+        let thinking = conn.query_all(
+            "SELECT id, channel, COALESCE(topic, '') FROM session_detail \
+             WHERE agent_id = ?1 AND is_thinking <> 0",
+            params![agent_id],
+        )?;
         let mut reset = 0;
-        for (agent, channel, topic, data) in rows {
-            if kept.contains(&(
-                agent.clone(),
-                channel.clone(),
-                topic.clone().unwrap_or_default(),
-            )) {
+        for row in thinking {
+            if kept.contains(&(row.get(1)?, row.get(2)?)) {
                 continue;
             }
-            let Ok(mut detail) = serde_json::from_str::<VizierSessionDetail>(&data) else {
-                continue;
-            };
-            if !detail.is_thinking {
-                continue;
-            }
-            detail.is_thinking = false;
-            conn.execute(
-                "UPDATE session_detail SET data = ?1 WHERE agent_id = ?2 AND channel = ?3 \
-                 AND topic IS NOT DISTINCT FROM ?4",
-                params![serde_json::to_string(&detail)?, agent, channel, topic],
-            )?;
+            let id: String = row.get(0)?;
+            conn.execute("UPDATE session_detail SET is_thinking = 0 WHERE id = ?1", params![id])?;
             reset += 1;
         }
         Ok(reset)
@@ -261,28 +325,9 @@ impl SessionStorage for SqlStorage {
         is_thinking: bool,
     ) -> Result<()> {
         let conn = self.conn.lock()?;
-        // Read existing
-        let data: String = {
-            let mut stmt = conn.prepare(
-                "SELECT data FROM session_detail WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
-            )?;
-            let mut rows = stmt.query_map(params![agent_id, channel.to_slug(), topic], |row| {
-                let data: String = row.get(0)?;
-                Ok(data)
-            })?;
-            match rows.next() {
-                Some(Ok(d)) => d,
-                _ => return Ok(()), // Not found, nothing to update
-            }
-        };
-
-        let mut detail: VizierSessionDetail = serde_json::from_str(&data)?;
-        detail.is_thinking = is_thinking;
-
-        let new_data = serde_json::to_string(&detail)?;
         conn.execute(
-            "UPDATE session_detail SET data = ?1 WHERE agent_id = ?2 AND channel = ?3 AND topic = ?4",
-            params![new_data, agent_id, channel.to_slug(), topic],
+            "UPDATE session_detail SET is_thinking = ?1 WHERE agent_id = ?2 AND channel = ?3 AND topic = ?4",
+            params![is_thinking as i64, agent_id, channel.to_slug(), topic],
         )?;
         Ok(())
     }
@@ -294,19 +339,12 @@ impl SessionStorage for SqlStorage {
         topic: Option<TopicId>,
     ) -> Result<Option<VizierSessionDetail>> {
         let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare(
-            "SELECT data FROM session_detail WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
+        let found = load(
+            &conn,
+            "WHERE agent_id = ?1 AND channel = ?2 AND topic = ?3",
+            vec![text(agent_id), text(channel.to_slug()), opt_text(topic)],
         )?;
-        let mut rows = stmt.query_map(params![agent_id, channel.to_slug(), topic], |row| {
-            let data: String = row.get(0)?;
-            Ok(data)
-        })?;
-
-        match rows.next() {
-            Some(Ok(data)) => Ok(Some(serde_json::from_str(&data)?)),
-            Some(Err(e)) => Err(e.into()),
-            None => Ok(None),
-        }
+        Ok(found.into_iter().next())
     }
 
     async fn get_session_list(
@@ -315,30 +353,14 @@ impl SessionStorage for SqlStorage {
         channel: Option<VizierChannelId>,
     ) -> Result<Vec<VizierSessionDetail>> {
         let conn = self.conn.lock()?;
-        let (sql, params): (&str, Vec<Box<dyn sql::ToSql>>) = match &channel {
-            Some(ch) => (
-                "SELECT data FROM session_detail WHERE agent_id = ?1 AND channel = ?2",
-                vec![
-                    Box::new(agent_id.clone()) as Box<dyn sql::ToSql>,
-                    Box::new(ch.to_slug()),
-                ],
+        match channel {
+            Some(channel) => load(
+                &conn,
+                "WHERE agent_id = ?1 AND channel = ?2",
+                vec![text(agent_id), text(channel.to_slug())],
             ),
-            None => (
-                "SELECT data FROM session_detail WHERE agent_id = ?1",
-                vec![Box::new(agent_id.clone()) as Box<dyn sql::ToSql>],
-            ),
-        };
-
-        let mut stmt = conn.prepare(sql)?;
-        let details = stmt
-            .query_map(sql::params_from_iter(params.iter()), |row| {
-                let data: String = row.get(0)?;
-                Ok(data)
-            })?
-            .filter_map(|r| r.ok())
-            .filter_map(|data| serde_json::from_str::<VizierSessionDetail>(&data).ok())
-            .collect();
-        Ok(details)
+            None => load(&conn, "WHERE agent_id = ?1", vec![text(agent_id)]),
+        }
     }
 
     async fn delete_session(
@@ -440,18 +462,7 @@ impl SessionStorage for SqlStorage {
         topic: &str,
     ) -> Result<Vec<VizierSessionDetail>> {
         let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare(
-            "SELECT data FROM session_detail WHERE agent_id = ?1 AND topic = ?2",
-        )?;
-        let mut rows = stmt.query_map(params![agent_id, topic], |row| {
-            let data: String = row.get(0)?;
-            Ok(data)
-        })?;
-        let mut all = Vec::new();
-        for r in rows {
-            all.push(serde_json::from_str::<VizierSessionDetail>(&r?)?);
-        }
-        Ok(all)
+        load(&conn, "WHERE agent_id = ?1 AND topic = ?2", vec![text(agent_id), text(topic)])
     }
 }
 
@@ -470,7 +481,7 @@ mod tests {
             crate::storage::sqlite::init_history_schema(&conn).unwrap();
             conn.execute_batch(
                 "CREATE TABLE session_detail (id TEXT PRIMARY KEY, agent_id TEXT NOT NULL, channel TEXT NOT NULL, \
-                 topic TEXT, data TEXT NOT NULL);",
+                 channel_json TEXT NOT NULL, topic TEXT, title TEXT NOT NULL, is_thinking INTEGER NOT NULL);",
             )
             .unwrap();
             SqlStore::sqlite(conn)
@@ -494,11 +505,11 @@ mod tests {
         let conn = s.conn.lock().unwrap();
         conn.execute(
             &format!(
-                "INSERT INTO session_history (uid, agent_id, channel, topic, timestamp, content_type, data, seq) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, 'Request', ?6, {})",
+                "INSERT INTO session_history (uid, agent_id, channel, topic, timestamp, content_type, data, seq, author, text) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, 'Request', ?6, {}, 'person', ?7)",
                 conn.dialect().next_sequence_value("session_history", "seq")
             ),
-            params![n.to_string(), agent, channel, topic, ts, serde_json::json!({ "text": text }).to_string()],
+            params![n.to_string(), agent, channel, topic, ts, serde_json::json!({ "text": text }).to_string(), text],
         )
         .unwrap();
     }
@@ -511,14 +522,8 @@ mod tests {
             title: title.into(),
             is_thinking: false,
         };
-        s.conn
-            .lock()
-            .unwrap()
-            .execute(
-                "INSERT INTO session_detail (id, agent_id, channel, topic, data) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![format!("{agent}#{}#{topic}", channel.to_slug()), agent, channel.to_slug(), topic, serde_json::to_string(&detail).unwrap()],
-            )
-            .unwrap();
+        let id = format!("{agent}#{}#{topic}", channel.to_slug());
+        write_row(&s.conn.lock().unwrap(), "session_detail", &id, &detail).unwrap();
     }
 
     #[tokio::test]

@@ -325,7 +325,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 **Chat.** Messages are in a 768px column and the message box is a little wider. Everything in an agent's turn starts at the left edge of its face, with no indent. Activity lines sit 8px from the text they belong to; messages are 20px apart.
 
-**Phones.** Below 1024px the rail, the sidebar and the insets go. A floating top bar holds the menu, the agent and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
+**Phones.** Below 1024px the rail, the sidebar and the insets go. A header the full width of the screen, flush with its top and set off by the lifted shadow, holds the menu, the agent, search and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
 
 **Spacing.** One Tailwind unit is 1px here, so `p-12` is 12px. Padding, margin and gap use only 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32 and 48; `npm run lint:tokens` checks it.
 
@@ -340,7 +340,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 Depth is mostly tone: the shell is darkest, the page is a step above it, and a hovered row one step off the page. Shadows are for what truly floats. There are two kinds of floating thing.
 
-**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box, the phone's top bar. It is opaque, with no visible border.
+**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box. The phone's header uses it too, though it spans the screen. It is opaque, with no visible border.
 
 **Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
 
@@ -356,7 +356,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 ### Named Rules
 **The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one; the one exception is a delivered file.
 
-**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used. A single button on its own, such as the bell, gets no box.
+**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used; the phone's header is the one full-width bar, and it has no rule either. A single button on its own, such as the bell, gets no box.
 
 ## Shapes
 
@@ -401,13 +401,15 @@ A lifted box at the bottom right of the form. It appears when something has chan
 ### Navigation
 - **Sidebar:** 31px rows, 14px, muted, an icon before each. The current one has the `select` fill, full text color and weight 500. Groups have a mono label.
 - **The agent's column:** the agent card; **Activity** (Artifacts, Schedule, Triggers); the sessions, which take the rest of the height, the ones the person pinned first under a Pinned label with a small pin; and at the foot Connections and Usage with today's spend. Groups are parted by space alone: the column has no lines. A row's hover buttons take room from its title, never draw over it. Everything else is in the card's menu: Capabilities (Memory, Skills, Functions, Learning) and Agent (Config, Secrets).
-- **The rail's foot:** collapse, theme, Settings, then the person's avatar, a rounded square. It opens a small menu with who is signed in and Sign out; nothing signs out in one press.
+- **The rail's foot:** search, collapse (only beside an agent's column), theme, Settings, then the person's avatar, a rounded square. It opens a small menu with who is signed in and Sign out; nothing signs out in one press. The rail and the column beside it start and stop where the page's corners end their curve, 32px from the top and the bottom.
 - **Connections** is one page: Channels, Addons and MCP are its tabs, a segmented control under the title, and the box at the top right holds the open tab's buttons.
 - **Back:** a page inside another has a chevron before its title. There are no breadcrumbs on agent or Settings pages.
 - **Filters:** a short choice is a segmented control whose fill slides to the chosen option. Longer ones are a labelled select beside the search field.
 
 ### Menus, dialogs and panels
 Every one has a visible way to close it, closes on Escape, and closes on a press outside. The side inset is the exception to the last: it covers nothing, so it has only the × and Escape. A dialog is for a decision or a short form. Use the page itself, or a row that opens, before reaching for one.
+
+A file's preview is as big as the file. A picture, a video, a recording or a file with no preview gets a box its own size, never enlarged; a document takes the window.
 
 ### Cards / Containers
 Only for real objects: files in a gallery, a diagram, a notice, an agent's question.

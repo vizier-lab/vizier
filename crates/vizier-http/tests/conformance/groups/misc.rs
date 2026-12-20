@@ -88,5 +88,12 @@ pub fn vectors() -> Vec<Vector> {
         v("POST", "/files/upload", Some(json!({ "file": "", "filename": "a.txt" }))),
         v("POST", "/files/upload?bad64=1", Some(json!({ "file": "!!!", "filename": "a.txt" }))),
         v("GET", "/files/missing", None),
+        // search
+        v("GET", "/search?q=conformance", None),
+        v("GET", "/search?q=conformance&agent=agent-a", None),
+        v("GET", "/search?q=conformance&agent=missing", None),
+        v("GET", "/search?q=a&kind=chats&kind=messages&limit=2", None),
+        v("GET", "/search?q=a&kind=files", None),
+        v("GET", "/search?q=a&limit=many", None),
     ]
 }

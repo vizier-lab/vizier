@@ -448,12 +448,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = crate::tests_support::test_store(|| {
             let conn = Connection::open_in_memory().unwrap();
-            crate::storage::sqlite::init_notification_schema(&conn).unwrap();
-            crate::storage::sqlite::init_history_schema(&conn).unwrap();
-            conn.execute_batch(
-                "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY, data TEXT NOT NULL);",
-            )
-            .unwrap();
+            SqlStorage::init_schema(&conn).unwrap();
             SqlStore::sqlite(conn)
         });
         let storage = SqlStorage::new(
@@ -463,14 +458,13 @@ mod tests {
     }
 
     fn agent(s: &SqlStorage, id: &str) {
-        s.conn
-            .lock()
-            .unwrap()
-            .execute(
-                "INSERT INTO agent_config (agent_id, data) VALUES (?1, '{}') ON CONFLICT DO NOTHING",
-                params![id],
-            )
-            .unwrap();
+        // Already there on a second call.
+        let _ = crate::storage::sqlite::agent::insert_row(
+            &s.conn.lock().unwrap(),
+            "agent_config",
+            id,
+            &crate::tests_support::agent_config(id),
+        );
     }
 
     fn draft(key: &str, agent_id: &str, at: Timestamp) -> NotificationDraft {

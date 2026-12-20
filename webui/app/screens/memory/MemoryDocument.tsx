@@ -30,6 +30,7 @@ import { PageFrame } from '../shared/PageFrame'
 import { useAgents } from '../../stores/agents'
 import { clearDraft, pendingDraft, saveDraft } from '../../stores/drafts'
 import { toast } from '../../stores/toasts'
+import { useRecordRecent } from '../search/useRecordRecent'
 import { useAgentAllows } from '../../lib/access'
 
 /**
@@ -60,6 +61,7 @@ function ReadDoc({ agentId, bundle, path }: DocProps) {
     const [history, setHistory] = useState<MemoryRevisionSummary[]>([])
     const [total, setTotal] = useState(0)
     const [deleting, setDeleting] = useState(false)
+    useRecordRecent(doc ? { href: docHref(agentId, bundle, path), title: doc.title || path, kind: 'memory', agentId } : null)
     const [restoring, setRestoring] = useState<number | null>(null)
     const draft = useMemo(() => (doc ? pendingDraft(`memory:${agentId}:${bundle}/${path}`, doc.content) : null), [doc, agentId, bundle, path])
 

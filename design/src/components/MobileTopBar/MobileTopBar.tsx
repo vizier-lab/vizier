@@ -41,14 +41,16 @@ export type MobileTopBarProps = {
     /** What acts on this conversation (new, delete), at the end of its row, never in the bar above. */
     actions?: ReactNode;
   };
+  /** Opens search, from a button before the right slot. */
+  onSearch?: () => void;
   /** The right slot: the bell, a + or the jobs count. */
   trailing?: ReactNode;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
 
 /**
- * The phone header (X75, redrawn for spec 056). No control carries a border: the ☰ or back,
- * the agent, its details button and the bell are bare, each a 44px target. The bar pads by
- * the top safe area, so it can sit under a notch.
+ * The phone header: full width, flush with the top of the screen, set off by its shadow. No
+ * control carries a border: the ☰ or back, the agent, its details button and the bell are bare,
+ * each a 44px target. The bar pads by the top safe area, so it can sit under a notch.
  */
 export function MobileTopBar({
   onMenu,
@@ -58,14 +60,15 @@ export function MobileTopBar({
   title,
   subtitle,
   topic,
+  onSearch,
   trailing,
   className,
   ...rest
 }: MobileTopBarProps) {
   const live = agent ? agent.state === "live" || agent.state === "running" : false;
   return (
-    <header className={cx("relative z-20 shrink-0 px-8 pb-4 pt-safe", className)} {...rest}>
-      <div className="mt-8 flex flex-col rounded-xl border border-transparent surface-lifted shadow-lift">
+    <header className={cx("relative z-20 shrink-0 surface-lifted pt-safe shadow-lift", className)} {...rest}>
+      <div className="flex flex-col">
         <div className="flex h-56 items-center gap-4 px-8">
           {onBack ? (
             <IconButton variant="ghost" size="lg" icon="chevron-left" aria-label={backLabel} onClick={onBack} />
@@ -107,6 +110,7 @@ export function MobileTopBar({
               {subtitle != null && <span className="truncate type-small text-muted">{subtitle}</span>}
             </span>
           )}
+          {onSearch && <IconButton variant="ghost" size="lg" icon="search" aria-label="Search" onClick={onSearch} />}
           {trailing}
         </div>
         {topic && (

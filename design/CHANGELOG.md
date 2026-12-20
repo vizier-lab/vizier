@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased (spec 088, omnisearch)
+
+- X125 SearchDialog: the box search opens in, a full-screen sheet on a phone.
+- X41 Picker: a `prefix` and `suffix` in the field, `onFieldKeyDown`, `keepSelection`, per-section `loading` and `note`, rows of different heights and `fill`. HighlightMatch takes ranges.
+- Rail and MobileTopBar: `onSearch`, a search button.
+- MobileTopBar: a full-width header flush with the screen, no longer a floating card. It keeps the shadow.
+- Rail, ContextSidebar and SettingsNav: they start and end level, clear of where the page's corners curve.
+- FilePreview: `look="fitted"`, a box the size of its file, for pictures, video, sound and files with no preview.
+- `fade-under-bar`: the eased fade under a floating header.
+- Rail: Home and the foot's buttons are squares, and Home, when open, is filled like them instead of carrying the marker.
+- Rail: `sidebarToggle`, under the search button. Replaces SidebarToggle and PageBar's `lead`.
+
 ## Unreleased (spec 085, learning journal)
 
 - X118 JournalEntryRow: one reflection or dream on the Learning page, the lesson as its headline. Replaces X56 DreamJournalEntry.

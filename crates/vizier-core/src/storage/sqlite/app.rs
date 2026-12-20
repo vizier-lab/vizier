@@ -212,11 +212,9 @@ fn run_from_row(row: &Row) -> sql::Result<AppScheduleRun> {
 /// remember who drove them. Run while its config row is still there.
 pub(super) fn release_driver(conn: &Connection, agent_id: &str) -> Result<()> {
     let name = conn
-        .query_all("SELECT data FROM agent_config WHERE agent_id = ?1", params![agent_id])?
+        .query_all("SELECT name FROM agent_config WHERE agent_id = ?1", params![agent_id])?
         .first()
         .and_then(|row| row.get::<_, String>(0).ok())
-        .and_then(|data| serde_json::from_str::<Value>(&data).ok())
-        .and_then(|data| data["name"].as_str().map(str::to_string))
         .unwrap_or_else(|| agent_id.to_string());
     conn.execute(
         "INSERT INTO app_lost_driver (app_id, agent_id, name) \

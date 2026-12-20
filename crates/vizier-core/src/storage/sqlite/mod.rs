@@ -4,10 +4,11 @@ use anyhow::Result;
 use rusqlite::Connection;
 
 use crate::error::VizierError;
+use crate::storage::sql::SqlValue;
 use crate::storage::VizierStorageProvider;
 use crate::utils::build_path;
 
-mod agent;
+pub(crate) mod agent;
 mod agent_change;
 mod app;
 pub mod artifact;
@@ -24,6 +25,8 @@ pub(crate) mod fence;
 mod fence_tests;
 mod global_config;
 mod history;
+#[cfg(test)]
+mod history_search_tests;
 mod install_integration;
 mod integration;
 mod learning;
@@ -43,13 +46,13 @@ mod share;
 mod secret;
 mod custom_tool;
 pub(crate) use custom_tool::delete_agent_custom_tools;
-mod session;
+pub(crate) mod session;
 mod session_file;
 mod sso_session;
 mod state;
-mod task;
+pub(crate) mod task;
 mod task_run;
-mod trigger;
+pub(crate) mod trigger;
 mod turn;
 pub(crate) mod usage;
 mod user;
@@ -190,6 +193,26 @@ pub fn init_revision_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
+/// `INSERT` of `id` and `columns`, numbered in that order.
+pub(crate) fn insert_statement(table: &str, columns: &[&str]) -> String {
+    let places = (1..=columns.len() + 1).map(|i| format!("?{i}")).collect::<Vec<_>>().join(", ");
+    format!("INSERT INTO {table} (id, {}) VALUES ({places})", columns.join(", "))
+}
+
+/// `UPDATE` of `columns` by `id`, taking the values [`insert_statement`] takes.
+pub(crate) fn update_statement(table: &str, columns: &[&str]) -> String {
+    let sets = columns.iter().enumerate().map(|(i, c)| format!("{c} = ?{}", i + 2)).collect::<Vec<_>>();
+    format!("UPDATE {table} SET {} WHERE id = ?1", sets.join(", "))
+}
+
+pub(crate) fn text(value: impl Into<String>) -> SqlValue {
+    SqlValue::Text(value.into())
+}
+
+pub(crate) fn opt_text(value: Option<impl Into<String>>) -> SqlValue {
+    value.map_or(SqlValue::Null, text)
+}
+
 impl SqlStorage {
     /// Register sqlite-vec for every connection opened after this call. Idempotent.
     fn register_sqlite_vec() {
@@ -222,7 +245,7 @@ impl SqlStorage {
         conn.execute_batch("PRAGMA foreign_keys=ON;")?;
         conn.execute_batch("PRAGMA busy_timeout=5000;")?;
 
-        Self::init_schema(&conn)?;
+        Self::init_baseline(&conn)?;
 
         Ok(conn)
     }
@@ -282,7 +305,14 @@ impl SqlStorage {
         crate::storage::memory_bundle::BundleMemoryStore::new(self.conn.clone())
     }
 
+    /// The whole current schema: the baseline and every numbered migration.
     pub(crate) fn init_schema(conn: &Connection) -> Result<()> {
+        Self::init_baseline(conn)?;
+        crate::storage::migrations::apply_all(&crate::storage::sql::sqlite::borrowed(conn))
+    }
+
+    /// Version 0 of the numbered migrations: idempotent, run on every start.
+    pub(crate) fn init_baseline(conn: &Connection) -> Result<()> {
         conn.execute_batch(
             "
             CREATE TABLE IF NOT EXISTS memory (
@@ -465,7 +495,7 @@ impl SqlStorage {
         add_column_if_missing(conn, "user", "previous_visit_at", "TEXT")?;
 
         init_artifact_schema(conn)?;
-        init_history_schema(conn)?;
+        init_history_baseline(conn)?;
         init_reaction_schema(conn)?;
         init_memory_graph_schema(conn)?;
         init_revision_schema(conn)?;
@@ -1484,10 +1514,23 @@ pub fn init_integration_schema(conn: &Connection) -> Result<()> {
     Ok(())
 }
 
-/// The `session_history` table, split out of `init_schema` like
-/// [`init_memory_graph_schema`] so the ordering tests in `src/storage/sqlite/history.rs` can
-/// stand up just this table against an in-memory connection.
+/// The whole `session_history` schema on its own, split out like [`init_memory_graph_schema`]
+/// so storage tests can stand up just this table against an in-memory connection.
 pub fn init_history_schema(conn: &Connection) -> Result<()> {
+    init_history_baseline(conn)?;
+    let has_text: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM pragma_table_info('session_history') WHERE name = 'text'",
+        [],
+        |row| row.get(0),
+    )?;
+    if has_text == 0 {
+        crate::storage::migrations::history_text::up(&crate::storage::sql::sqlite::borrowed(conn))?;
+    }
+    Ok(())
+}
+
+/// `session_history` as of version 0.
+fn init_history_baseline(conn: &Connection) -> Result<()> {
     conn.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS session_history (

@@ -8,6 +8,18 @@ use crate::schema::{
 #[async_trait::async_trait]
 pub trait AgentStorage {
     async fn list_agents(&self) -> Result<Vec<(String, AgentConfig)>>;
+    /// The agents `user_id` owns or has been shared, or every agent with `all`. A narrowing
+    /// only: what the person may do on each is still asked of `access`.
+    async fn agents_visible_to(&self, user_id: &str, all: bool) -> Result<Vec<(String, AgentConfig)>> {
+        let mut agents = self.list_agents().await?;
+        if !all {
+            agents.retain(|(_, config)| {
+                config.owner_id.as_deref() == Some(user_id)
+                    || config.shared_to.iter().any(|share| share.user_id == user_id)
+            });
+        }
+        Ok(agents)
+    }
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>>;
     async fn create_agent(&self, agent_id: &str, config: &AgentConfig) -> Result<()>;
     async fn update_agent(&self, agent_id: &str, config: &AgentConfig) -> Result<()>;

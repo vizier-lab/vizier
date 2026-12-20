@@ -13,6 +13,7 @@ import { Changes, NothingMatched, PageEmpty, Section, Sections } from '../shared
 import { FilePreviewModal, type PreviewFile } from '../shared/FilePreviewModal'
 import { useFileCard } from '../shared/FileStrip'
 import { PageFrame } from '../shared/PageFrame'
+import { useRecordRecent } from '../search/useRecordRecent'
 import { ArtifactActivity } from './ArtifactActivity'
 import { ArtifactDetail } from './ArtifactDetail'
 
@@ -155,6 +156,8 @@ export function ArtifactsGallery() {
     const empty = !loading && !error && items.length === 0 && !narrowed
     const shown = opened?.alone ? [opened.alone] : items
     const at = opened ? shown.findIndex((a) => keyOf(a) === opened.key) : -1
+    const viewed = at >= 0 ? shown[at] : undefined
+    useRecordRecent(viewed ? { href: `/${agentId}/artifacts?artifact=${encodeURIComponent(viewed.name)}`, title: viewed.name, kind: 'artifact', agentId } : null)
 
     const menu = (a: ArtifactItem) => (
         <MoreMenu label={`More for ${a.name}`} size="sm">

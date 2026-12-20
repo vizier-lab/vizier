@@ -12,7 +12,12 @@ fn setup() -> SqlStorage {
     let store = crate::tests_support::test_store(|| {
         let conn = rusqlite::Connection::open_in_memory().unwrap();
         init_trigger_schema(&conn).unwrap();
-        crate::storage::sql::SqlStore::sqlite(conn)
+        let store = crate::storage::sql::SqlStore::sqlite(conn);
+        {
+            let conn = store.lock().unwrap();
+            crate::storage::migrations::agent_trigger::up(&conn).unwrap();
+        }
+        store
     });
     SqlStorage::new(store)
 }

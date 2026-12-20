@@ -90,6 +90,7 @@ pub mod ui_page;
 pub mod session;
 pub mod session_file;
 pub mod migrate;
+pub mod migrations;
 pub mod sql;
 pub mod sso_session;
 pub mod state;
@@ -374,6 +375,10 @@ impl UserStorage for VizierStorage {
 impl AgentStorage for VizierStorage {
     async fn list_agents(&self) -> Result<Vec<(String, AgentConfig)>> {
         self.0.list_agents().await
+    }
+
+    async fn agents_visible_to(&self, user_id: &str, all: bool) -> Result<Vec<(String, AgentConfig)>> {
+        self.0.agents_visible_to(user_id, all).await
     }
 
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>> {

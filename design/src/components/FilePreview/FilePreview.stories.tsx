@@ -177,3 +177,27 @@ export const Inline: Story = {
   args: { look: "inline", meta: "4 KB · from Archivist · 14:02", details: undefined },
   decorators: [(Story) => <div className="w-400">{Story()}</div>],
 };
+
+/** A picture gets a box its own size, up to the window. */
+export const FittedPicture: Story = {
+  args: { name: "flame-after.svg", meta: "38 KB", look: "fitted", children: null, onClose: fn() },
+  render: (args) => (
+    <Modal open label="Preview of flame-after.svg" onClose={args.onClose}>
+      <FilePreview {...args} onDownload={() => {}} details={details}>
+        <img src={CHART} alt="Flame graph after the change" />
+      </FilePreview>
+    </Modal>
+  ),
+};
+
+/** A file with nothing to show is a small box. */
+export const FittedNote: Story = {
+  args: { name: "archive.bin", meta: "2 MB", look: "fitted", children: null, onClose: fn() },
+  render: (args) => (
+    <Modal open label="Preview of archive.bin" onClose={args.onClose}>
+      <FilePreview {...args} onDownload={() => {}}>
+        <FilePreviewNote title="No preview for this type" message="Download it to open it in another app." />
+      </FilePreview>
+    </Modal>
+  ),
+};

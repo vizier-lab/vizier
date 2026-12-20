@@ -264,8 +264,8 @@ pub async fn run_source(deps: VizierDependencies, gate: Arc<dyn Gate>) {
         // The list is re-read every few seconds, so an edit needs no restart.
         if listed_at.elapsed() >= Duration::from_secs(5) {
             listed_at = std::time::Instant::now();
-            triggers = match deps.storage.list_triggers(None).await {
-                Ok(all) => all.into_iter().filter(|t| t.kind == "monitor" && t.accepts_events()).collect(),
+            triggers = match deps.storage.accepting_triggers("monitor").await {
+                Ok(monitors) => monitors,
                 Err(e) => {
                     tracing::warn!("could not list monitors: {e}");
                     continue;

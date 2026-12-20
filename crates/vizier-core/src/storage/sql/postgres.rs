@@ -24,6 +24,8 @@ use super::{Backend, Dialect, Error, Pool, RawConn, Result, Row, SqlValue};
 
 mod migrate;
 pub use migrate::{migrate, newest_applied, newest_known};
+#[cfg(test)]
+pub(crate) use migrate::migrate_through;
 
 type Manager = PostgresConnectionManager<MakeRustlsConnect>;
 
@@ -656,6 +658,18 @@ impl Dialect for PgDialect {
 
     fn share_lock_suffix(&self) -> &'static str {
         " FOR SHARE"
+    }
+
+    fn text_match(&self, alias: &str, param: usize) -> String {
+        format!("{alias}.text_tsv @@ to_tsquery('simple', ?{param})")
+    }
+
+    fn text_query(&self, words: &[String]) -> String {
+        words
+            .iter()
+            .map(|w| format!("'{}':*", w.replace('\\', "\\\\").replace('\'', "''")))
+            .collect::<Vec<_>>()
+            .join(" & ")
     }
 }
 

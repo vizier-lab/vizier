@@ -46,7 +46,7 @@ fn app_id<'a>(channel: &'a str, username: &str) -> Option<&'a str> {
 
 /// Which kind of conversation a channel slug is, and whether the person may open it: a WebUI
 /// conversation is only ever its owner's.
-fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
+pub(crate) fn kind_of(channel: &str, username: &str) -> Option<ConversationKind> {
     // The leftovers of removed Workspaces and projects are never listed.
     if channel.starts_with("workspace__") || channel.starts_with("project__") {
         return None;
@@ -136,7 +136,12 @@ fn decode_cursor(cursor: &str) -> Option<(DateTime<Local>, String)> {
 }
 
 /// Whether the caller's list of this agent shows conversations of this kind.
-fn may_list(s: &Services, who: &Principal, config: &AgentConfig, kind: ConversationKind) -> bool {
+pub(crate) fn may_list(
+    s: &Services,
+    who: &Principal,
+    config: &AgentConfig,
+    kind: ConversationKind,
+) -> bool {
     match kind {
         ConversationKind::Webui => true,
         ConversationKind::Discord | ConversationKind::Telegram | ConversationKind::WhatsApp => {
@@ -145,6 +150,50 @@ fn may_list(s: &Services, who: &Principal, config: &AgentConfig, kind: Conversat
         ConversationKind::Consultation => allows(who, config, AgentAction::EditConfig),
         // Without apps (the server) their conversations have nowhere to open.
         ConversationKind::App => crate::apps::enabled(s.deps()),
+    }
+}
+
+/// A platform conversation's title and place: its names when they are known, otherwise its id.
+fn platform_names(
+    kind: ConversationKind,
+    channel: &str,
+    names: Option<&NameBook>,
+) -> (String, String) {
+    let id = channel.split_once("__").map_or("", |(_, id)| id);
+    if kind == ConversationKind::WhatsApp {
+        let title = if id.ends_with("@g.us") {
+            "WhatsApp group".to_string()
+        } else if id.chars().all(|c| c.is_ascii_digit()) {
+            format!("+{id}")
+        } else {
+            "WhatsApp chat".to_string()
+        };
+        return (title, "WhatsApp".to_string());
+    }
+    let (noun, platform) = if kind == ConversationKind::Discord {
+        ("Discord channel", "Discord")
+    } else {
+        ("Telegram chat", "Telegram")
+    };
+    let found = slug_place(channel).and_then(|p| names.and_then(|n| n.names(&p)).cloned());
+    let title = found
+        .as_ref()
+        .and_then(|n| n.conversation.clone())
+        .unwrap_or_else(|| format!("{noun} {id}"));
+    let place = found.and_then(|n| n.space).unwrap_or_else(|| platform.to_string());
+    (title, place)
+}
+
+/// What to call a conversation that has no title of its own.
+pub(crate) fn untitled(kind: ConversationKind, channel: &str, names: Option<&NameBook>) -> String {
+    match kind {
+        ConversationKind::Discord | ConversationKind::Telegram | ConversationKind::WhatsApp => {
+            platform_names(kind, channel, names).0
+        }
+        ConversationKind::Consultation => {
+            format!("Asked by {}", channel.strip_prefix("consultation__").unwrap_or(channel))
+        }
+        ConversationKind::Webui | ConversationKind::App => "Untitled".into(),
     }
 }
 
@@ -165,7 +214,7 @@ fn page_of(
 }
 
 /// The agent's conversations on the WebUI (the caller's own), Discord and Telegram, newest
-/// first. `q` searches titles and the text of the agent's newest 5,000 messages only.
+/// first. `q` searches titles and what was said.
 pub async fn list(
     s: &Services,
     who: &Principal,
@@ -302,32 +351,9 @@ pub async fn list_where(
                     r.title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| "Untitled".into()),
                     if r.topics > 1 { format!("topic {} of {}", r.latest_ordinal, r.topics) } else { "1 topic".into() },
                 ),
-                ConversationKind::Discord | ConversationKind::Telegram => {
-                    let id = r.channel.split_once("__").map_or("", |(_, id)| id);
-                    let (noun, platform) = if kind == ConversationKind::Discord {
-                        ("Discord channel", "Discord")
-                    } else {
-                        ("Telegram chat", "Telegram")
-                    };
-                    let found = slug_place(&r.channel).and_then(|p| names.names(&p).cloned());
-                    let title = found
-                        .as_ref()
-                        .and_then(|n| n.conversation.clone())
-                        .unwrap_or_else(|| format!("{noun} {id}"));
-                    let place = found.and_then(|n| n.space).unwrap_or_else(|| platform.to_string());
-                    (title, place)
-                }
-                ConversationKind::WhatsApp => {
-                    let id = r.channel.split_once("__").map_or("", |(_, id)| id);
-                    let title = if id.ends_with("@g.us") {
-                        "WhatsApp group".to_string()
-                    } else if id.chars().all(|c| c.is_ascii_digit()) {
-                        format!("+{id}")
-                    } else {
-                        "WhatsApp chat".to_string()
-                    };
-                    (title, "WhatsApp".to_string())
-                }
+                ConversationKind::Discord
+                | ConversationKind::Telegram
+                | ConversationKind::WhatsApp => platform_names(kind, &r.channel, Some(&names)),
                 ConversationKind::Consultation => {
                     let from = r.channel.strip_prefix("consultation__").unwrap_or("");
                     let name = consulting.get(from).cloned().unwrap_or_else(|| from.to_string());

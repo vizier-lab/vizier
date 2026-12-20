@@ -14,6 +14,7 @@ import { hit, type DragTarget, type Drop } from "./railDrag";
 import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
 import { StatusDot } from "./StatusDot";
+import { SHELL_SIDEBAR_ID } from "./ShellFrame";
 
 export type RailAgent = {
   /** Left out for an agent, which is what a tile is unless it says otherwise. */
@@ -116,6 +117,17 @@ export type RailProps = {
   createLabel?: string;
   settingsHref: string;
   settingsActive?: boolean;
+  /** Opens search; omit it where there is nothing to search. */
+  onSearch?: () => void;
+  /** Search is open. */
+  searchActive?: boolean;
+  /** Shuts or opens the column beside the rail; omit it on pages that have no column to shut. */
+  sidebarToggle?: {
+    collapsed: boolean;
+    onToggle: () => void;
+    /** Shown in the tooltip, e.g. "Ctrl B". */
+    shortcut?: string;
+  };
   /** The light and dark switch; omit it when the current look has only one of them. */
   onToggleTheme?: () => void;
   /** Right-clicking an agent's tile opens a menu of its pages; omit it to leave the browser's own menu. */
@@ -187,7 +199,9 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-function RailLink({ label, href, active, marker, children, className, onClick, onContextMenu, menuOpen }: {
+function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen }: {
+  /** A square the size of the foot's buttons instead of a whole tile. */
+  small?: boolean;
   onClick?: (e: MouseEvent) => void;
   onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
   /** Its right-click menu is open. Left out for a link that has none. */
@@ -210,7 +224,7 @@ function RailLink({ label, href, active, marker, children, className, onClick, o
         draggable={false}
         onClick={onClick}
         onContextMenu={onContextMenu}
-        className={cx(TILE, className)}
+        className={cx(TILE, small && "size-34!", className)}
       >
         {active && marker && <Marker id={marker} />}
         {children}
@@ -219,7 +233,12 @@ function RailLink({ label, href, active, marker, children, className, onClick, o
   );
 }
 
-function RailButton({ icon, label, tip, active, href, onSelect }: {
+/** The keys that open search on this machine. */
+function searchShortcut() {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+}
+
+function RailButton({ icon, label, tip, active, href, onSelect, expanded, controls }: {
   icon: IconName;
   label: string;
   /** The tooltip, when it says more than the name. */
@@ -227,10 +246,12 @@ function RailButton({ icon, label, tip, active, href, onSelect }: {
   active?: boolean;
   href?: string;
   onSelect?: () => void;
+  expanded?: boolean;
+  controls?: string;
 }) {
-  // Shaped like Home: a bare icon needs no whole tile's height, and the foot's three stack tight.
+  // A square like Home: a bare icon needs no whole tile, and the foot's buttons stack tight.
   const cls = cx(
-    "grid h-34 w-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
+    "grid size-34 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
     active ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg",
   );
   return (
@@ -240,7 +261,7 @@ function RailButton({ icon, label, tip, active, href, onSelect }: {
           <Icon name={icon} size={18} />
         </a>
       ) : (
-        <button type="button" aria-label={label} onClick={onSelect} className={cls}>
+        <button type="button" aria-label={label} aria-expanded={expanded} aria-controls={controls} onClick={onSelect} className={cls}>
           <Icon name={icon} size={18} />
         </button>
       )}
@@ -287,6 +308,9 @@ export function Rail({
   createLabel = "Create",
   settingsHref,
   settingsActive,
+  onSearch,
+  searchActive,
+  sidebarToggle,
   onToggleTheme,
   agentMenu,
   user,
@@ -745,10 +769,10 @@ export function Rail({
   const tileMenuItem = tileMenu && !tileMenuFolder ? items.get(tileMenu) : undefined;
 
   return (
-    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-16 pb-14", className)} {...rest}>
+    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", className)} {...rest}>
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
-      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} className={cx("h-34! rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
+      <RailLink label="Home" href={homeHref} active={homeActive} small className={cx("rounded-lg", homeActive ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg")}>
         <Icon name="home" size={20} />
       </RailLink>
       <span aria-hidden className="-mt-6 h-px w-22 bg-border-hover" />
@@ -799,6 +823,17 @@ export function Rail({
         ) : null}
       </div>
       <div className="flex flex-col items-center">
+        {onSearch && <RailButton icon="search" label="Search" tip={`Search · ${searchShortcut()}`} active={searchActive} onSelect={onSearch} />}
+        {sidebarToggle && (
+          <RailButton
+            icon={sidebarToggle.collapsed ? "sidebar-expand" : "sidebar-collapse"}
+            label={sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            tip={`${sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}${sidebarToggle.shortcut ? ` · ${sidebarToggle.shortcut}` : ""}`}
+            onSelect={sidebarToggle.onToggle}
+            expanded={!sidebarToggle.collapsed}
+            controls={SHELL_SIDEBAR_ID}
+          />
+        )}
         {onToggleTheme &&<RailButton icon="theme" label="Theme" onSelect={onToggleTheme} />}
         <RailButton icon="settings" label="Settings" href={settingsHref} active={settingsActive} />
       </div>

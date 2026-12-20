@@ -5,7 +5,8 @@ use serde::{Deserialize, Serialize};
 use crate::llm::types::{AssistantPart, Message, Part};
 use crate::sandbox::ExecutionReport;
 use crate::schema::{
-    ReactionEntry, VizierRequest, VizierResponse, VizierResponseContent, VizierSession,
+    ReactionEntry, VizierRequest, VizierRequestContent, VizierResponse, VizierResponseContent,
+    VizierSession,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -113,7 +114,60 @@ pub enum SessionHistoryContent {
     },
 }
 
+/// Who wrote a history entry's searchable text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextAuthor {
+    Person,
+    Agent,
+}
+
+impl TextAuthor {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Agent => "agent",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "person" => Some(Self::Person),
+            "agent" => Some(Self::Agent),
+            _ => None,
+        }
+    }
+}
+
 impl SessionHistoryContent {
+    /// What a person typed or said, or what the agent answered: the text search looks in.
+    /// Scheduled prompts, commands, tool calls and their output are not conversation.
+    pub fn searchable_text(&self) -> Option<(TextAuthor, &str)> {
+        let (author, text) = match self {
+            Self::Request(request) => (
+                TextAuthor::Person,
+                match &request.content {
+                    VizierRequestContent::Chat(text)
+                    | VizierRequestContent::Prompt(text)
+                    | VizierRequestContent::SilentRead(text) => text,
+                    VizierRequestContent::AudioChat(_, Some(text))
+                    | VizierRequestContent::AudioPrompt(_, Some(text)) => text,
+                    _ => return None,
+                },
+            ),
+            Self::Response(response) => (
+                TextAuthor::Agent,
+                match &response.content {
+                    VizierResponseContent::Message { content, .. } => content,
+                    VizierResponseContent::AudioReply(_, Some(text), _) => text,
+                    _ => return None,
+                },
+            ),
+            Self::AssistantMessage(text) => (TextAuthor::Agent, text),
+            _ => return None,
+        };
+        (!text.trim().is_empty()).then_some((author, text.as_str()))
+    }
+
     /// Every attachment this entry carries, whether on a request, a reply or an audio reply:
     /// one helper for reference writing and availability filling.
     pub fn attachments(&self) -> Vec<&crate::schema::VizierAttachment> {

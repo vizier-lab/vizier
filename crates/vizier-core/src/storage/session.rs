@@ -23,6 +23,18 @@ pub struct ConversationRow {
     pub title: Option<String>,
 }
 
+/// One conversation of an agent that has messages, and its title.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChatTitle {
+    pub agent_id: String,
+    /// The channel's slug.
+    pub channel: String,
+    /// Empty for a channel without topics.
+    pub topic: String,
+    pub title: Option<String>,
+    pub last_activity: Timestamp,
+}
+
 impl ConversationRow {
     /// Orders rows that moved at the same instant, and names a row in a cursor: a WebUI
     /// conversation is a topic, anywhere else it is the channel.
@@ -43,14 +55,16 @@ pub fn conversation_key(channel: &str, topic: &str) -> String {
     if is_per_topic(channel) { format!("{channel}#{topic}") } else { channel.to_string() }
 }
 
-/// Only the newest this many history rows are searched for message text.
-pub const CONVERSATION_SEARCH_ROWS: usize = 5000;
-
 #[async_trait::async_trait]
 pub trait SessionStorage {
+    /// Every conversation of these agents that has messages, on channels people talk on.
+    async fn chat_titles(&self, _agent_ids: &[String]) -> Result<Vec<ChatTitle>> {
+        Ok(Vec::new())
+    }
+
     /// The agent's conversations on channels people talk on, newest first, each once. With `q`,
-    /// only those whose title contains it (any topic's) or that have it in a message among the
-    /// agent's newest [`CONVERSATION_SEARCH_ROWS`], case-insensitively.
+    /// only those whose title contains it (any topic's) or that have it in what was said, not in
+    /// tool output, case-insensitively.
     async fn conversation_rows(&self, agent_id: &str, q: Option<&str>) -> Result<Vec<ConversationRow>> {
         let _ = (agent_id, q);
         Ok(vec![])
@@ -113,6 +127,10 @@ pub trait SessionStorage {
 
 #[async_trait::async_trait]
 impl SessionStorage for VizierStorage {
+    async fn chat_titles(&self, agent_ids: &[String]) -> Result<Vec<ChatTitle>> {
+        self.0.chat_titles(agent_ids).await
+    }
+
     async fn conversation_rows(&self, agent_id: &str, q: Option<&str>) -> Result<Vec<ConversationRow>> {
         self.0.conversation_rows(agent_id, q).await
     }

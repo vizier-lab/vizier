@@ -14,6 +14,9 @@ struct Migration {
     version: i64,
     name: &'static str,
     sql: &'static str,
+    /// Moves stored rows after `sql` has run, in the same transaction. The SQLite steps run the
+    /// same code.
+    convert: Option<fn(&Connection<'_>) -> anyhow::Result<()>>,
 }
 
 /// In version order. A new file is appended here; an applied file is never edited.
@@ -22,131 +25,193 @@ const MIGRATIONS: &[Migration] = &[
         version: 1,
         name: "0001_initial",
         sql: include_str!("migrations/0001_initial.sql"),
+        convert: None,
     },
     Migration {
         version: 2,
         name: "0002_client_call_claim",
         sql: include_str!("migrations/0002_client_call_claim.sql"),
+        convert: None,
     },
     Migration {
         version: 3,
         name: "0003_notification_source",
         sql: include_str!("migrations/0003_notification_source.sql"),
+        convert: None,
     },
     Migration {
         version: 4,
         name: "0004_workspaces",
         sql: include_str!("migrations/0004_workspaces.sql"),
+        convert: None,
     },
     Migration {
         version: 5,
         name: "0005_project_lsp",
         sql: include_str!("migrations/0005_project_lsp.sql"),
+        convert: None,
     },
     Migration {
         version: 6,
         name: "0006_workspace_shown",
         sql: include_str!("migrations/0006_workspace_shown.sql"),
+        convert: None,
     },
     Migration {
         version: 7,
         name: "0007_row_ownership",
         sql: include_str!("migrations/0007_row_ownership.sql"),
+        convert: None,
     },
     Migration {
         version: 8,
         name: "0008_detached_scripts",
         sql: include_str!("migrations/0008_detached_scripts.sql"),
+        convert: None,
     },
     Migration {
         version: 9,
         name: "0009_subagents",
         sql: include_str!("migrations/0009_subagents.sql"),
+        convert: None,
     },
     Migration {
         version: 10,
         name: "0010_custom_tools",
         sql: include_str!("migrations/0010_custom_tools.sql"),
+        convert: None,
     },
     Migration {
         version: 11,
         name: "0011_ui_pages",
         sql: include_str!("migrations/0011_ui_pages.sql"),
+        convert: None,
     },
     Migration {
         version: 12,
         name: "0012_consultations",
         sql: include_str!("migrations/0012_consultations.sql"),
+        convert: None,
     },
     Migration {
         version: 13,
         name: "0013_drop_workspaces",
         sql: include_str!("migrations/0013_drop_workspaces.sql"),
+        convert: None,
     },
     Migration {
         version: 14,
         name: "0014_reply_audio",
         sql: include_str!("migrations/0014_reply_audio.sql"),
+        convert: None,
     },
     Migration {
         version: 15,
         name: "0015_shared_snapshot",
         sql: include_str!("migrations/0015_shared_snapshot.sql"),
+        convert: None,
     },
     Migration {
         version: 16,
         name: "0016_media_usage",
         sql: include_str!("migrations/0016_media_usage.sql"),
+        convert: None,
     },
     Migration {
         version: 17,
         name: "0017_catalogue_sources",
         sql: include_str!("migrations/0017_catalogue_sources.sql"),
+        convert: None,
     },
     Migration {
         version: 18,
         name: "0018_platform_links",
         sql: include_str!("migrations/0018_platform_links.sql"),
+        convert: None,
     },
     Migration {
         version: 19,
         name: "0019_memory_content",
         sql: include_str!("migrations/0019_memory_content.sql"),
+        convert: None,
     },
     Migration {
         version: 20,
         name: "0020_triggers",
         sql: include_str!("migrations/0020_triggers.sql"),
+        convert: None,
     },
     Migration {
         version: 21,
         name: "0021_whatsapp_store",
         sql: include_str!("migrations/0021_whatsapp_store.sql"),
+        convert: None,
     },
     Migration {
         version: 22,
         name: "0022_rail_arrangement",
         sql: include_str!("migrations/0022_rail_arrangement.sql"),
+        convert: None,
     },
     Migration {
         version: 23,
         name: "0023_agent_change",
         sql: include_str!("migrations/0023_agent_change.sql"),
+        convert: None,
     },
     Migration {
         version: 24,
         name: "0024_install_integrations",
         sql: include_str!("migrations/0024_install_integrations.sql"),
+        convert: None,
     },
     Migration {
         version: 25,
         name: "0025_learning_journal",
         sql: include_str!("migrations/0025_learning_journal.sql"),
+        convert: None,
     },
     Migration {
         version: 26,
         name: "0026_conversation_pin",
         sql: include_str!("migrations/0026_conversation_pin.sql"),
+        convert: None,
+    },
+    Migration {
+        version: 27,
+        name: "0027_storage_quarantine",
+        sql: include_str!("migrations/0027_storage_quarantine.sql"),
+        convert: None,
+    },
+    Migration {
+        version: 28,
+        name: "0028_history_text",
+        sql: include_str!("migrations/0028_history_text.sql"),
+        convert: None,
+    },
+    Migration {
+        version: 29,
+        name: "0029_session_detail",
+        sql: include_str!("migrations/0029_session_detail.sql"),
+        convert: Some(crate::storage::migrations::session_detail::convert),
+    },
+    Migration {
+        version: 30,
+        name: "0030_task",
+        sql: include_str!("migrations/0030_task.sql"),
+        convert: Some(crate::storage::migrations::task::convert),
+    },
+    Migration {
+        version: 31,
+        name: "0031_agent_trigger",
+        sql: include_str!("migrations/0031_agent_trigger.sql"),
+        convert: Some(crate::storage::migrations::agent_trigger::convert),
+    },
+    Migration {
+        version: 32,
+        name: "0032_agent_config",
+        sql: include_str!("migrations/0032_agent_config.sql"),
+        convert: Some(crate::storage::migrations::agent_config::convert),
     },
 ];
 
@@ -187,6 +252,12 @@ pub fn newest_applied(conn: &Connection<'_>) -> anyhow::Result<Option<String>> {
 /// The `vector` extension is an operator prerequisite (creating it needs more privilege than the
 /// application should hold), so it is only checked for here.
 pub fn migrate(conn: &Connection<'_>) -> anyhow::Result<()> {
+    migrate_through(conn, i64::MAX)
+}
+
+/// [`migrate`] stopped after version `last`, so a test can write rows the way that layout held
+/// them and convert the rest.
+pub(crate) fn migrate_through(conn: &Connection<'_>, last: i64) -> anyhow::Result<()> {
     anyhow::ensure!(
         conn.backend() == Backend::Postgres,
         "storage: PostgreSQL migrations run on a PostgreSQL connection only"
@@ -231,12 +302,15 @@ pub fn migrate(conn: &Connection<'_>) -> anyhow::Result<()> {
         );
     }
 
-    for migration in MIGRATIONS {
+    for migration in MIGRATIONS.iter().filter(|m| m.version <= last) {
         if applied.contains(&migration.version) {
             continue;
         }
         tx.execute_batch(migration.sql)
             .with_context(|| format!("storage: migration {} failed", migration.name))?;
+        if let Some(convert) = migration.convert {
+            convert(&tx).with_context(|| format!("storage: migration {} failed", migration.name))?;
+        }
         tx.execute(
             "INSERT INTO vizier_schema_migrations (version, name, applied_at) VALUES (?1, ?2, ?3)",
             params![

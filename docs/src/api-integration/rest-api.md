@@ -351,7 +351,7 @@ Each frame is checked against the person's permissions when it is delivered, so 
 
 ## Conversations
 
-`GET /agents/{id}/conversations?q=&channel=webui|discord|telegram&cursor=&limit=` lists the conversations a person can open with an agent, newest first: their own WebUI topics (one row per topic), and the agent's Discord and Telegram conversations (one row per channel). The response is `{ items, counts: { all, webui, discord, telegram }, total, next }`. `q` matches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.
+`GET /agents/{id}/conversations?q=&channel=webui|discord|telegram&cursor=&limit=` lists the conversations a person can open with an agent, newest first: their own WebUI topics (one row per topic), and the agent's Discord and Telegram conversations (one row per channel). The response is `{ items, counts: { all, webui, discord, telegram }, total, next }`. `q` matches titles and message text (not tool output).
 
 Read-only routes under `/agents/{id}/channel/{channel_id}` (`history`, `files`, `detail`) also accept a Discord or Telegram channel slug (`discord__123`, `telegram__-9`) as `channel_id`, with any `topic_id`, to read those conversations.
 

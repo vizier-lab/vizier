@@ -180,6 +180,11 @@ impl Caller<'_> {
         self.is_system || self.has(perm::MANAGE_ALL)
     }
 
+    /// Whether agents neither owned by nor shared with this person are visible to them.
+    pub fn sees_all(&self) -> bool {
+        self.manages_all() || self.has(perm::VIEW_ALL)
+    }
+
     /// Owner-level reach on `agent`, before feature limits.
     fn acts_as_owner(&self, agent: &AgentConfig) -> bool {
         self.manages_all() || self.owns(agent)

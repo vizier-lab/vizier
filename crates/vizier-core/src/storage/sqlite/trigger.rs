@@ -9,21 +9,25 @@ use serde_json::Value;
 use crate::{
     encryption::fields::{decrypt_trigger_settings, protect_trigger_settings},
     schema::{
-        AdmitOutcome, Admission, EventStatus, Trigger, TriggerEvent, TriggerRun, TriggerRunState,
-        WhenFull,
+        AdmitOutcome, Admission, EventStatus, OverlapPolicy, Trigger, TriggerEvent, TriggerRun,
+        TriggerRunState, WhenFull,
         trigger::{
             MAX_EVENT_ATTEMPTS, RETRY_WAIT_SECS, MAX_EVENTS_PER_RUN, MAX_PENDING_TRIAGE, MAX_WAITING_EVENTS,
         },
     },
     storage::{
         fence::Scope,
-        sql::{self, Connection, Row, ToSql, params, params_from_iter},
-        sqlite::{SqlStorage, fence::check_fence},
+        sql::{self, Connection, Row, SqlValue, ToSql, params, params_from_iter},
+        sqlite::{
+            SqlStorage, fence::check_fence, insert_statement, opt_text,
+            task::{requester_columns, requester_from},
+            text, update_statement,
+        },
         trigger::{
             ClosedRun, MonitorRecord, NewEvent, StartedRun, SummaryItems, TriggerStorage, Verdict,
         },
     },
-    time::Timestamp,
+    time::{Timestamp, parse_stored, stored},
 };
 
 /// How long a delivery id is remembered (FR-024: at least 24 hours).
@@ -87,59 +91,163 @@ fn run_from_row(row: &Row) -> sql::Result<Option<TriggerRun>> {
     }))
 }
 
+/// Every column but `id`, in the order [`values`] gives them.
+const COLUMNS: [&str; 21] = [
+    "agent_id",
+    "slug",
+    "kind",
+    "title",
+    "instruction",
+    "settings",
+    "requester_kind",
+    "requester_id",
+    "delivers_to",
+    "is_active",
+    "awaiting_approval",
+    "needs_attention",
+    "secret_held",
+    "overlap",
+    "hourly_limit",
+    "cooldown_secs",
+    "triage",
+    "summary_hours",
+    "last_summary_at",
+    "last_fired_at",
+    "created_at",
+];
+
+/// `settings` is the sealed form; the trigger's own `settings` are not read.
+fn values(trigger: &Trigger, settings: &str) -> Result<Vec<SqlValue>> {
+    let (requester_kind, requester_id) = requester_columns(&trigger.requester);
+    let triage = trigger.triage.as_ref().map(serde_json::to_string).transpose()?;
+    let number = |n: Option<u32>| n.map_or(SqlValue::Null, |n| SqlValue::Integer(n.into()));
+    let flag = |on: bool| SqlValue::Integer(on.into());
+    Ok(vec![
+        text(&trigger.id),
+        text(&trigger.agent_id),
+        text(&trigger.slug),
+        text(&trigger.kind),
+        text(&trigger.title),
+        text(&trigger.instruction),
+        text(settings),
+        text(requester_kind),
+        text(requester_id),
+        opt_text(trigger.delivers_to.as_ref()),
+        flag(trigger.is_active),
+        flag(trigger.awaiting_approval),
+        opt_text(trigger.needs_attention.as_ref()),
+        flag(trigger.secret_held),
+        text(trigger.overlap.as_str()),
+        number(trigger.hourly_limit),
+        SqlValue::Integer(trigger.cooldown_secs.into()),
+        opt_text(triage),
+        number(trigger.summary_hours),
+        opt_text(trigger.last_summary_at.map(stored)),
+        opt_text(trigger.last_fired_at.map(stored)),
+        text(stored(trigger.created_at)),
+    ])
+}
+
+pub(crate) fn insert_row(
+    conn: &Connection<'_>,
+    table: &str,
+    trigger: &Trigger,
+    settings: &str,
+) -> Result<()> {
+    conn.execute(&insert_statement(table, &COLUMNS), values(trigger, settings)?)?;
+    Ok(())
+}
+
+fn update_row(
+    conn: &Connection<'_>,
+    trigger: &Trigger,
+    settings: &str,
+) -> Result<usize> {
+    Ok(conn.execute(&update_statement("agent_trigger", &COLUMNS), values(trigger, settings)?)?)
+}
+
+/// The rows `filter` finds, each with its settings still sealed and left out of the trigger.
+fn load_rows(
+    conn: &Connection<'_>,
+    filter: &str,
+    args: Vec<SqlValue>,
+) -> Result<Vec<(Trigger, String)>> {
+    let sql = format!("SELECT id, {} FROM agent_trigger {filter}", COLUMNS.join(", "));
+    let mut out = Vec::new();
+    for row in conn.query_all(&sql, args)? {
+        let requester: String = row.get(7)?;
+        let number = |i: usize| -> Result<Option<u32>> {
+            Ok(row.get::<_, Option<i64>>(i)?.map(u32::try_from).transpose()?)
+        };
+        let at = |i: usize| -> Result<Option<Timestamp>> {
+            row.get::<_, Option<String>>(i)?.as_deref().map(parse_stored).transpose()
+        };
+        let triage: Option<String> = row.get(17)?;
+        let trigger = Trigger {
+            id: row.get(0)?,
+            agent_id: row.get(1)?,
+            slug: row.get(2)?,
+            kind: row.get(3)?,
+            title: row.get(4)?,
+            instruction: row.get(5)?,
+            settings: Value::Null,
+            requester: requester_from(&requester, row.get(8)?)?,
+            delivers_to: row.get(9)?,
+            is_active: row.get::<_, i64>(10)? != 0,
+            awaiting_approval: row.get::<_, i64>(11)? != 0,
+            needs_attention: row.get(12)?,
+            secret_held: row.get::<_, i64>(13)? != 0,
+            overlap: OverlapPolicy::parse(&row.get::<_, String>(14)?),
+            hourly_limit: number(15)?,
+            cooldown_secs: number(16)?.unwrap_or_default(),
+            triage: triage.as_deref().map(serde_json::from_str).transpose()?,
+            summary_hours: number(18)?,
+            last_summary_at: at(19)?,
+            last_fired_at: at(20)?,
+            created_at: parse_stored(&row.get::<_, String>(21)?)?,
+        };
+        out.push((trigger, row.get(6)?));
+    }
+    Ok(out)
+}
+
 impl SqlStorage {
-    fn trigger_from_row(&self, row: &(String, String, String)) -> Result<Trigger> {
-        let (id, settings, data) = row;
-        let mut trigger: Trigger = serde_json::from_str(data)?;
-        trigger.id = id.clone();
-        trigger.settings = decrypt_trigger_settings(&self.cipher, id, settings)?;
-        Ok(trigger)
+    fn load_triggers(
+        &self,
+        conn: &Connection<'_>,
+        filter: &str,
+        args: Vec<SqlValue>,
+    ) -> Result<Vec<Trigger>> {
+        load_rows(conn, &format!("{filter} ORDER BY agent_id, slug"), args)?
+            .into_iter()
+            .map(|(mut trigger, settings)| {
+                trigger.settings = decrypt_trigger_settings(&self.cipher, &trigger.id, &settings)?;
+                Ok(trigger)
+            })
+            .collect()
     }
 
-    fn load_triggers(&self, conn: &Connection, filter: &str, args: &[&dyn ToSql]) -> Result<Vec<Trigger>> {
-        let sql = format!("SELECT id, settings, data FROM agent_trigger {filter} ORDER BY agent_id, slug");
-        let mut stmt = conn.prepare(&sql)?;
-        let rows: Vec<(String, String, String)> = stmt
-            .query_map(params_from_iter(args.iter()), |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })?
-            .collect::<sql::Result<_>>()?;
-        rows.iter().map(|row| self.trigger_from_row(row)).collect()
-    }
-
-    /// The row's two stored forms: the sealed settings, and everything else as JSON.
     /// Reads and rewrites one trigger in a single transaction under `control`'s fence. `change`
-    /// says whether there is anything to write.
+    /// says whether there is anything to write. Its settings are not opened.
     fn edit_trigger(&self, id: &str, change: impl FnOnce(&mut Trigger) -> bool) -> Result<bool> {
         let conn = self.conn.lock()?;
         let tx = conn.unchecked_transaction()?;
         check_fence(&tx, &self.fences, &Scope::Control)?;
         // Takes the row's lock first, so a concurrent writer cannot slip between read and write.
-        tx.execute("UPDATE agent_trigger SET data = data WHERE id = ?1", params![id])?;
-        let rows = tx.query_all("SELECT data FROM agent_trigger WHERE id = ?1", params![id])?;
-        let Some(row) = rows.first() else {
+        tx.execute("UPDATE agent_trigger SET slug = slug WHERE id = ?1", params![id])?;
+        let Some((mut trigger, settings)) = load_rows(&tx, "WHERE id = ?1", vec![text(id)])?.pop() else {
             return Ok(false);
         };
-        let data: String = row.get(0)?;
-        let mut trigger: Trigger = serde_json::from_str(&data)?;
         if !change(&mut trigger) {
             return Ok(false);
         }
-        // The stored JSON never holds the settings, which stay sealed in their own column.
-        trigger.settings = Value::Null;
-        tx.execute(
-            "UPDATE agent_trigger SET data = ?2 WHERE id = ?1",
-            params![id, serde_json::to_string(&trigger)?],
-        )?;
+        update_row(&tx, &trigger, &settings)?;
         tx.commit()?;
         Ok(true)
     }
 
-    fn trigger_columns(&self, trigger: &Trigger) -> Result<(String, String)> {
-        let settings = protect_trigger_settings(&self.cipher, &trigger.id, &trigger.settings)?;
-        let mut data = trigger.clone();
-        data.settings = Value::Null;
-        Ok((settings, serde_json::to_string(&data)?))
+    fn sealed_settings(&self, trigger: &Trigger) -> Result<String> {
+        protect_trigger_settings(&self.cipher, &trigger.id, &trigger.settings)
     }
 }
 
@@ -327,7 +435,7 @@ fn close_in(
 #[async_trait::async_trait]
 impl TriggerStorage for SqlStorage {
     async fn create_trigger(&self, trigger: &Trigger) -> Result<()> {
-        let (settings, data) = self.trigger_columns(trigger)?;
+        let settings = self.sealed_settings(trigger)?;
         let conn = self.conn.lock()?;
         let taken = count(
             &conn,
@@ -337,21 +445,7 @@ impl TriggerStorage for SqlStorage {
         if taken > 0 {
             return Err(anyhow!("a trigger named '{}' already exists on this agent", trigger.slug));
         }
-        conn.execute(
-            "INSERT INTO agent_trigger (id, agent_id, slug, kind, is_active, settings, data, created_at) \
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-            params![
-                trigger.id,
-                trigger.agent_id,
-                trigger.slug,
-                trigger.kind,
-                trigger.accepts_events() as i64,
-                settings,
-                data,
-                trigger.created_at.timestamp_millis()
-            ],
-        )?;
-        Ok(())
+        insert_row(&conn, "agent_trigger", trigger, &settings)
     }
 
     async fn activate_imported(&self, tasks: &[crate::schema::Task], triggers: &[Trigger]) -> Result<()> {
@@ -359,27 +453,19 @@ impl TriggerStorage for SqlStorage {
         for trigger in triggers {
             let mut on = trigger.clone();
             on.is_active = true;
-            let (settings, data) = self.trigger_columns(&on)?;
-            rows.push((on, settings, data));
+            let settings = self.sealed_settings(&on)?;
+            rows.push((on, settings));
         }
         let conn = self.conn.lock()?;
         let tx = conn.transaction()?;
         for task in tasks {
             let on = crate::schema::Task { is_active: true, ..task.clone() };
-            let changed = tx.execute(
-                "UPDATE task SET is_active = 1, data = ?2 WHERE id = ?1",
-                params![format!("{}/{}", on.agent_id, on.slug), serde_json::to_string(&on)?],
-            )?;
-            if changed == 0 {
+            if !super::task::update_row(&tx, &format!("{}/{}", on.agent_id, on.slug), &on)? {
                 return Err(anyhow!("schedule '{}' was not staged", on.slug));
             }
         }
-        for (trigger, settings, data) in &rows {
-            let changed = tx.execute(
-                "UPDATE agent_trigger SET is_active = ?2, settings = ?3, data = ?4 WHERE id = ?1",
-                params![trigger.id, trigger.accepts_events() as i64, settings, data],
-            )?;
-            if changed == 0 {
+        for (trigger, settings) in &rows {
+            if update_row(&tx, trigger, settings)? == 0 {
                 return Err(anyhow!("trigger '{}' was not staged", trigger.slug));
             }
         }
@@ -388,21 +474,9 @@ impl TriggerStorage for SqlStorage {
     }
 
     async fn save_trigger(&self, trigger: &Trigger) -> Result<()> {
-        let (settings, data) = self.trigger_columns(trigger)?;
+        let settings = self.sealed_settings(trigger)?;
         let conn = self.conn.lock()?;
-        let changed = conn.execute(
-            "UPDATE agent_trigger SET slug = ?2, kind = ?3, is_active = ?4, settings = ?5, data = ?6 \
-             WHERE id = ?1",
-            params![
-                trigger.id,
-                trigger.slug,
-                trigger.kind,
-                trigger.accepts_events() as i64,
-                settings,
-                data
-            ],
-        )?;
-        if changed == 0 {
+        if update_row(&conn, trigger, &settings)? == 0 {
             return Err(anyhow!("trigger '{}' does not exist", trigger.slug));
         }
         Ok(())
@@ -411,22 +485,32 @@ impl TriggerStorage for SqlStorage {
     async fn get_trigger(&self, agent_id: &str, slug: &str) -> Result<Option<Trigger>> {
         let conn = self.conn.lock()?;
         Ok(self
-            .load_triggers(&conn, "WHERE agent_id = ?1 AND slug = ?2", &[&agent_id, &slug])?
+            .load_triggers(&conn, "WHERE agent_id = ?1 AND slug = ?2", vec![text(agent_id), text(slug)])?
             .into_iter()
             .next())
     }
 
     async fn get_trigger_by_id(&self, id: &str) -> Result<Option<Trigger>> {
         let conn = self.conn.lock()?;
-        Ok(self.load_triggers(&conn, "WHERE id = ?1", &[&id])?.into_iter().next())
+        Ok(self.load_triggers(&conn, "WHERE id = ?1", vec![text(id)])?.into_iter().next())
     }
 
     async fn list_triggers(&self, agent_id: Option<&str>) -> Result<Vec<Trigger>> {
         let conn = self.conn.lock()?;
         match agent_id {
-            Some(agent_id) => self.load_triggers(&conn, "WHERE agent_id = ?1", &[&agent_id]),
-            None => self.load_triggers(&conn, "", &[]),
+            Some(agent_id) => self.load_triggers(&conn, "WHERE agent_id = ?1", vec![text(agent_id)]),
+            None => self.load_triggers(&conn, "", vec![]),
         }
+    }
+
+    async fn accepting_triggers(&self, kind: &str) -> Result<Vec<Trigger>> {
+        let conn = self.conn.lock()?;
+        self.load_triggers(&conn, "WHERE kind = ?1 AND is_active = 1 AND awaiting_approval = 0", vec![text(kind)])
+    }
+
+    async fn summarising_triggers(&self) -> Result<Vec<Trigger>> {
+        let conn = self.conn.lock()?;
+        self.load_triggers(&conn, "WHERE summary_hours > 0", vec![])
     }
 
     async fn delete_trigger(&self, id: &str) -> Result<()> {

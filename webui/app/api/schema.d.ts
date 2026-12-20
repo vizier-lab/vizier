@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found. */
+        /** @description The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text. */
         get: operations["list_agent_conversations"];
         put?: never;
         post?: never;
@@ -11323,7 +11323,7 @@ export interface operations {
             path: {
                 /** @description Agent ID */
                 agent_id: string;
-                /** @description Matches titles, and message text within the agent's newest 5,000 messages. */
+                /** @description Matches titles and message text. */
                 q: string | null;
                 channel: components["schemas"]["ConversationKind"] | null;
                 /** @description The `next` of the previous page. */

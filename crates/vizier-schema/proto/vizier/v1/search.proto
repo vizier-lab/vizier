@@ -1,0 +1,34 @@
+// Generated from the REST API's OpenAPI document by crates/vizier-grpc/src/gen. Do not edit:
+// regenerate with `UPDATE_PROTO=1 cargo test -p vizier-grpc --test proto_in_sync`.
+syntax = "proto3";
+
+package vizier.v1;
+
+import "vizier/v1/types.proto";
+
+service Search {
+  rpc Search(SearchRequest) returns (SearchRpcResponse);
+}
+
+message SearchRequest {
+  // The words to look for
+  string q = 1;
+  // Search this agent only; otherwise every agent the caller can view
+  optional string agent = 2;
+  // Only these kinds, in pages; repeat for several
+  repeated SearchKind.Enum kind = 3;
+  // `next` from a previous page of the same words, agent and one kind
+  optional string cursor = 4;
+  // Results per kind: 3 when every kind is shown together, 25 in pages, 50 at most
+  optional uint64 limit = 5;
+}
+
+message SearchRpcResponse {
+  SearchRpcResponseData data = 1;
+}
+
+message SearchRpcResponseData {
+  repeated SearchGroup groups = 1;
+  // Older messages are still being made searchable.
+  bool indexing = 2;
+}

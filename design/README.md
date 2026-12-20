@@ -316,6 +316,7 @@ To approve, change `tags: ["needs-review"]` to `["approved"]` in the story file 
 | ⬜ | X115 | `Layout/PageBar` | needs-review |
 | ⬜ | X122 | `Components/Agents/RequirementRow` | needs-review |
 | ⬜ | X124 | `Components/Chat/QuestionSet` | needs-review |
+| ⬜ | X125 | `Components/Actions & inputs/SearchDialog` | needs-review |
 | ✅ | I1, I2 | `Icons/All` (146 icons) | — |
 
 <!-- inventory:end -->

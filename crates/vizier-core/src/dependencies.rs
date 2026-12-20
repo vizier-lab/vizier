@@ -239,6 +239,8 @@ impl VizierDependencies {
         }
 
         Self::migrate_memory_to_bundles(&config, sql.clone()).await?;
+        // The import below saves history, so its new columns have to exist first.
+        crate::storage::migrations::apply(&sql.lock()?, crate::storage::migrations::HISTORY_TEXT)?;
         Self::migrate_filesystem_backend_to_sqlite(
             &config,
             sql.clone(),
@@ -249,9 +251,10 @@ impl VizierDependencies {
 
         let catalogue = crate::catalogue::Catalogue::standard(crate::catalogue::seed::load_seed());
         // SQLite-only one-shots: a PostgreSQL database is always created at the current layout,
-        // either fresh or by `vizier storage migrate` after these ran on its SQLite source.
-        let on_sqlite = sql.backend() == Backend::Sqlite;
-        if on_sqlite {
+        // either fresh or by `vizier storage migrate` after these ran on its SQLite source. They
+        // read the old documents, so a database already in columns is past them.
+        let old_layout = crate::storage::migrations::documents_unconverted(&sql.lock()?)?;
+        if old_layout {
             Self::on_sqlite(&sql, |c| {
                 crate::provider_migration::migrate_provider_ids_v1(c, &catalogue.snapshot())
             })?;
@@ -260,11 +263,18 @@ impl VizierDependencies {
 
         // One-time plaintext conversion, before the main storage exists. No agent, channel
         // reader or scheduler can read a value mid-conversion.
-        if on_sqlite {
+        if old_layout {
             Self::on_sqlite(&sql, |c| {
                 crate::encryption::migrate::migrate_secrets_to_encrypted(c, &cipher, &*secret_paths)
             })?;
         }
+
+        // The schema conversions. After the two rewrites above, which read the old layout, and
+        // before anything reads an agent, task, trigger or conversation.
+        if old_layout {
+            Self::migrate_task_requester(&sql).await?;
+        }
+        crate::storage::migrations::apply_all(&sql.lock()?)?;
 
         let storage = VizierStorage::new(SqlStorage::with_secrets(
             sql.clone(),
@@ -280,7 +290,6 @@ impl VizierDependencies {
 
         Self::migrate_users(&storage).await?;
         Self::migrate_agent_cores(&storage).await?;
-        Self::migrate_task_requester(&sql).await?;
         Self::migrate_one_time_tasks_to_local(&storage).await?;
         // The in-flight work a previous process left (open runs and jobs, pending client calls,
         // open asks, scratch files) is recovered when its scope is claimed, not here: per agent
@@ -321,6 +330,9 @@ impl VizierDependencies {
         // The cached OpenRouter media lists, also newer-only, and their stored last failures.
         // Never touches the network.
         catalogue.load_media_cache(&storage).await;
+
+        // Entries saved before history had a text column become searchable meanwhile.
+        crate::storage::migrations::history_text_fill::spawn(sql.clone());
 
         let storage = Arc::new(storage);
         // Artifacts and session files are constructed once; the file manager gets the artifact
@@ -1147,14 +1159,14 @@ impl VizierDependencies {
         }
 
         let fs = FileSystemStorage::new(config.workspace.clone()).await?;
-        let sql = SqlStorage::with_secrets(store.clone(), cipher, secret_paths);
+        let sql = SqlStorage::with_secrets(store.clone(), cipher.clone(), secret_paths);
 
         tracing::info!("migrating filesystem-backend entities into sqlite");
 
         // Agents (id-preserving)
         let agents = fs.list_agents().await.unwrap_or_default();
         for (agent_id, agent_config) in &agents {
-            if let Err(e) = sql.create_agent(agent_id, agent_config).await {
+            if let Err(e) = Self::import_agent(&store, &cipher, agent_id, agent_config) {
                 tracing::error!("failed to migrate agent '{}': {}", agent_id, e);
             }
             if let Ok(Some(core)) = fs.get_agent_core(agent_id).await {
@@ -1195,7 +1207,7 @@ impl VizierDependencies {
         // Tasks
         if let Ok(tasks) = fs.get_task_list(None, None).await {
             for task in tasks {
-                if let Err(e) = sql.save_task(task.clone()).await {
+                if let Err(e) = Self::import_task(&store, &task) {
                     tracing::error!("failed to migrate task '{}': {}", task.slug, e);
                 }
             }
@@ -1245,7 +1257,7 @@ impl VizierDependencies {
         for (agent_id, _) in &agents {
             if let Ok(sessions) = fs.get_session_list(agent_id.clone(), None).await {
                 for session in sessions {
-                    if let Err(e) = sql.save_session_detail(session.clone()).await {
+                    if let Err(e) = Self::import_session_detail(&store, &session) {
                         tracing::error!(
                             "failed to migrate session for agent '{}': {}",
                             agent_id,
@@ -1283,6 +1295,61 @@ impl VizierDependencies {
         );
 
         Ok(())
+    }
+
+    // The filesystem import runs before the schema conversions, so it writes agents, schedules
+    // and chats the way the tables held them then; the conversions move them with the rest.
+    // Tracked in #82.
+
+    fn import_agent(
+        store: &SqlStore,
+        cipher: &crate::encryption::SecretCipher,
+        agent_id: &str,
+        config: &crate::schema::AgentConfig,
+    ) -> Result<()> {
+        let (protected, _) = crate::encryption::fields::protect_agent_config(
+            cipher,
+            agent_id,
+            config,
+            crate::encryption::ProtectMode::Write,
+        )?;
+        let data = serde_json::to_string(&protected)?;
+        Self::on_sqlite(store, |c| {
+            c.execute(
+                "INSERT INTO agent_config (agent_id, data) VALUES (?1, ?2)",
+                rusqlite::params![agent_id, data],
+            )?;
+            Ok(())
+        })
+    }
+
+    fn import_task(store: &SqlStore, task: &crate::schema::Task) -> Result<()> {
+        let data = serde_json::to_string(task)?;
+        Self::on_sqlite(store, |c| {
+            c.execute(
+                "INSERT OR REPLACE INTO task (id, agent_id, slug, is_active, data) VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![
+                    format!("{}/{}", task.agent_id, task.slug),
+                    task.agent_id,
+                    task.slug,
+                    task.is_active as i64,
+                    data
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    fn import_session_detail(store: &SqlStore, session: &crate::schema::VizierSessionDetail) -> Result<()> {
+        let data = serde_json::to_string(session)?;
+        let id = crate::storage::sqlite::session::session_detail_id(&session.agent_id, &session.channel, &session.topic);
+        Self::on_sqlite(store, |c| {
+            c.execute(
+                "INSERT OR REPLACE INTO session_detail (id, agent_id, channel, topic, data) VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![id, session.agent_id, session.channel.to_slug(), session.topic, data],
+            )?;
+            Ok(())
+        })
     }
 
     async fn migrate_users(storage: &VizierStorage) -> Result<()> {
@@ -2002,7 +2069,10 @@ mod encryption_startup_tests {
 #[cfg(test)]
 mod one_time_task_tests {
     use super::*;
-    use crate::storage::sqlite::SqlStorage;
+    use crate::{
+        schema::{Requester, Task, TaskSchedule},
+        storage::sqlite::SqlStorage,
+    };
 
     fn setup() -> (VizierStorage, SqlStore, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
@@ -2016,65 +2086,119 @@ mod one_time_task_tests {
         (storage, conn, dir)
     }
 
-    fn task_row(slug: &str, schedule: serde_json::Value, last: &str) -> String {
-        serde_json::json!({
-            "slug": slug,
-            "requester": { "user": "alice" },
-            "agent_id": "a",
-            "title": slug,
-            "instruction": "do it",
-            "is_active": true,
-            "schedule": schedule,
-            "last_executed_at": last,
-            "timestamp": "2026-11-01T00:00:00Z",
-        })
-        .to_string()
+    fn task(slug: &str, schedule: TaskSchedule) -> Task {
+        Task {
+            slug: slug.into(),
+            requester: Requester::User("alice".into()),
+            agent_id: "a".into(),
+            title: slug.into(),
+            instruction: "do".into(),
+            is_active: true,
+            schedule,
+            last_executed_at: None,
+            timestamp: "2026-11-01T00:00:00Z".parse().unwrap(),
+        }
     }
 
-    fn task_data(sql: &SqlStore, slug: &str) -> String {
-        let conn = sql.lock().unwrap();
-        conn.query_row("SELECT data FROM task WHERE slug = ?1", [slug], |r| r.get(0))
-            .unwrap()
+    async fn stored(storage: &VizierStorage, slug: &str) -> serde_json::Value {
+        serde_json::to_value(storage.get_task("a".into(), slug.into()).await.unwrap().unwrap()).unwrap()
     }
 
     #[tokio::test]
     async fn one_time_tasks_keep_their_moment_and_cron_rows_are_untouched() {
-        use crate::storage::state::StateStorage;
+        use crate::storage::{state::StateStorage, task::TaskStorage};
 
         let (storage, sql, _dir) = setup();
-        let once = task_row("once", serde_json::json!({ "OneTimeTask": "2099-01-01T02:00:00Z" }), "2026-11-01T00:00:00Z");
-        let cron = task_row("cron", serde_json::json!({ "CronTask": "0 9 * * *" }), "2026-11-01T00:00:00Z");
         {
             let conn = sql.lock().unwrap();
             conn.execute_batch(
-                "CREATE TABLE task (id TEXT PRIMARY KEY, agent_id TEXT NOT NULL, slug TEXT NOT NULL,                  is_active INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL);",
+                "CREATE TABLE task (id TEXT PRIMARY KEY, agent_id TEXT NOT NULL, slug TEXT NOT NULL, \
+                 is_active INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL);",
             )
             .unwrap();
-            for (id, slug, data) in [("a/once", "once", &once), ("a/cron", "cron", &cron), ("a/broken", "broken", &"{not json".to_string())] {
-                conn.execute("INSERT INTO task (id, agent_id, slug, data) VALUES (?1, 'a', ?2, ?3)", [id, slug, data.as_str()]).unwrap();
-            }
+            crate::storage::migrations::task::up(&conn).unwrap();
         }
+        let expected: crate::time::Timestamp = "2099-01-01T02:00:00Z".parse().unwrap();
+        storage.save_task(task("once", TaskSchedule::OneTimeTask(expected))).await.unwrap();
+        storage.save_task(task("cron", TaskSchedule::CronTask("0 9 * * *".into()))).await.unwrap();
+        let cron = stored(&storage, "cron").await;
 
         VizierDependencies::migrate_one_time_tasks_to_local(&storage).await.unwrap();
 
-        // The same instant, now in the instance's local form.
-        let after: serde_json::Value = serde_json::from_str(&task_data(&sql, "once")).unwrap();
-        let moment: crate::time::Timestamp = serde_json::from_value(after["schedule"]["OneTimeTask"].clone()).unwrap();
-        let expected: crate::time::Timestamp = "2099-01-01T02:00:00Z".parse().unwrap();
-        assert_eq!(moment, expected);
+        // The same instant, in the instance's local form.
+        let after = stored(&storage, "once").await;
         assert_eq!(after["schedule"]["OneTimeTask"], serde_json::to_value(expected).unwrap());
-        // A cron row is never rewritten, and a row that does not parse does not stop the rest.
-        assert_eq!(task_data(&sql, "cron"), cron);
-        assert_eq!(task_data(&sql, "broken"), "{not json");
+        assert_eq!(stored(&storage, "cron").await, cron);
         assert!(storage.get_state(VizierDependencies::ONE_TIME_TASK_LOCAL.into()).await.unwrap().is_some());
 
         // A second run changes nothing.
-        let first = task_data(&sql, "once");
         VizierDependencies::migrate_one_time_tasks_to_local(&storage).await.unwrap();
-        assert_eq!(task_data(&sql, "once"), first);
+        assert_eq!(stored(&storage, "once").await, after);
     }
 }
 
+
+/// A workspace of the removed filesystem backend keeps its agents, schedules and chats.
+#[cfg(test)]
+mod filesystem_import_tests {
+    use super::*;
+    use crate::{
+        config::storage::StorageConfig,
+        schema::{Requester, Task, TaskSchedule, VizierChannelId, VizierSessionDetail},
+        storage::{
+            agent::AgentStorage, fs::FileSystemStorage, session::SessionStorage, task::TaskStorage,
+        },
+    };
+
+    #[tokio::test]
+    async fn the_import_survives_the_table_conversions() {
+        let dir = tempfile::tempdir().unwrap();
+        let workspace = dir.path().to_string_lossy().to_string();
+        let fs = FileSystemStorage::new(workspace.clone()).await.unwrap();
+        fs.create_agent("pele", &crate::tests_support::agent_config("pele")).await.unwrap();
+        fs.save_task(Task {
+            slug: "weekly".into(),
+            requester: Requester::User("ana".into()),
+            agent_id: "pele".into(),
+            title: "Weekly".into(),
+            instruction: "count".into(),
+            is_active: true,
+            schedule: TaskSchedule::CronTask("0 9 * * 1".into()),
+            last_executed_at: None,
+            timestamp: crate::time::now(),
+        })
+        .await
+        .unwrap();
+        let channel = VizierChannelId::HTTP("ana".into(), "vizier-webui".into());
+        fs.save_session_detail(VizierSessionDetail {
+            agent_id: "pele".into(),
+            channel: channel.clone(),
+            topic: Some("q4".into()),
+            title: "Q4 invoices".into(),
+            is_thinking: false,
+        })
+        .await
+        .unwrap();
+
+        // The removed backend's files are read by today's lenient reader, which takes the person
+        // as a map, not as the YAML tag its writer would use now.
+        let file = format!("{workspace}/agents/pele/tasks/weekly.md");
+        let written = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, written.replace("requester: !user ana", "requester:\n  user: ana")).unwrap();
+        let deps = VizierDependencies::new(VizierConfig {
+            workspace,
+            storage: StorageConfig::Filesystem,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+        assert_eq!(deps.storage.get_agent("pele").await.unwrap().unwrap().name, "Agent pele");
+        assert_eq!(deps.storage.get_task_list(None, None).await.unwrap().len(), 1);
+        let chats = deps.storage.get_session_list("pele".into(), Some(channel)).await.unwrap();
+        assert_eq!(chats.iter().map(|c| c.title.as_str()).collect::<Vec<_>>(), ["Q4 invoices"]);
+    }
+}
 
 /// Spec 064: the one-time removal of Workspace data.
 #[cfg(test)]
@@ -2238,7 +2362,7 @@ mod memory_migration_tests {
         SqlStorage::init_schema(&conn).unwrap();
         for agent in agents {
             conn.execute(
-                "INSERT INTO agent_config (agent_id, data) VALUES (?1, '{}')",
+                "INSERT INTO agent_config (agent_id, name, provider, model, settings) VALUES (?1, ?1, 'p', 'm', '{}')",
                 [agent],
             )
             .unwrap();
@@ -2528,7 +2652,7 @@ mod memory_migration_tests {
             let deps = VizierDependencies::new(config.clone()).await.unwrap();
             let conn = deps.sql.lock().unwrap();
             conn.execute(
-                "INSERT INTO agent_config (agent_id, data) VALUES ('a', '{}')",
+                "INSERT INTO agent_config (agent_id, name, provider, model, settings) VALUES ('a', 'a', 'p', 'm', '{}')",
                 params![],
             )
             .unwrap();

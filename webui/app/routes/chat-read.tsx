@@ -6,6 +6,8 @@ import { listConversations, type ConversationItem } from '../api/endpoints/conve
 import { emptyTopic, reduce, type TopicState } from '../lib/frames'
 import { ConversationHeader } from '../screens/chat/ConversationHeader'
 import { MessageList } from '../screens/chat/MessageList'
+import { useJump } from '../screens/chat/useJump'
+import { useRecordRecent } from '../screens/search/useRecordRecent'
 import { useAgents } from '../stores/agents'
 import { assetSrc } from '../lib/fileUrls'
 import { useHeight } from '../lib/useHeight'
@@ -80,6 +82,7 @@ export default function ChatRead() {
     const [exhausted, setExhausted] = useState(false)
     const [loadingOlder, setLoadingOlder] = useState(false)
     const [error, setError] = useState<string>()
+    const { jump, onJumped } = useJump()
 
     useEffect(() => {
         let live = true
@@ -113,6 +116,8 @@ export default function ChatRead() {
     }, [agentId, channel, topic, state.entries, loadingOlder])
 
     const [topBox, topHeight] = useHeight(140)
+    const query = new URLSearchParams(consultation ? { channel, topic } : { channel })
+    useRecordRecent(state.entries.length ? { href: `/${agentId}/chat/read?${query}`, title, kind: 'chat', agentId } : null)
 
     return (
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
@@ -139,6 +144,8 @@ export default function ChatRead() {
                     hasOlder={!exhausted}
                     loadingOlder={loadingOlder}
                     onLoadOlder={() => void loadOlder()}
+                    jump={state.entries.length ? jump : undefined}
+                    onJumped={onJumped}
                     onReact={() => {}}
                     byPlatformName
                 />

@@ -34,6 +34,7 @@ mod live;
 mod notifications;
 mod overview;
 mod providers;
+mod search;
 mod server;
 mod shares;
 mod topics;
@@ -413,6 +414,9 @@ pub fn add_all(
         )))
         .add_service(limited!(providers_server::ProvidersServer::new(
             providers::ProvidersRpcs(api.clone())
+        )))
+        .add_service(limited!(search_server::SearchServer::new(
+            search::SearchRpcs(api.clone())
         )))
         .add_service(limited!(server_server::ServerServer::new(
             server::ServerRpcs(api.clone())

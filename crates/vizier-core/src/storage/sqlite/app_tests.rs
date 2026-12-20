@@ -89,7 +89,7 @@ async fn a_removed_app_keeps_its_name_and_its_links_lead_to_the_conversations() 
         .lock()
         .unwrap()
         .execute_batch(
-            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY);              INSERT INTO agent_config VALUES ('archivist');",
+            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY, name TEXT);              INSERT INTO agent_config (agent_id) VALUES ('archivist');",
         )
         .unwrap();
     storage.create_app(&app("ap_one", "u1")).await.unwrap();
@@ -336,9 +336,9 @@ async fn switching_the_driver_moves_notification_links_with_the_conversations() 
         .lock()
         .unwrap()
         .execute_batch(
-            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY); \
-             INSERT INTO agent_config VALUES ('archivist'); \
-             INSERT INTO agent_config VALUES ('scout');",
+            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY, name TEXT); \
+             INSERT INTO agent_config (agent_id) VALUES ('archivist'); \
+             INSERT INTO agent_config (agent_id) VALUES ('scout');",
         )
         .unwrap();
     storage.create_app(&app("ap_one", "u1")).await.unwrap();

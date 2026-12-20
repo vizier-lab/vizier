@@ -57,6 +57,7 @@
 - [Time](./configuration/time.md)
 - [Color Themes](./configuration/themes.md)
 - [Arranging the Rail](./configuration/rail.md)
+- [Search](./configuration/search.md)
 
 # API Integration
 

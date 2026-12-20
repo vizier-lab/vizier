@@ -3,23 +3,38 @@ import type { SessionFileRecord, Turn } from '../api/frames'
 /** A trail's identity: its first step's id, which it keeps from the moment it starts. */
 export const trailKey = (events: { id: string }[]) => events[0]?.id
 
+/** Whether the turn's reply hands this saved file over, so it is already on screen as a delivery. */
+function handedOver(turn: Turn) {
+    const ids = new Set<string>()
+    const names = new Set<string>()
+    for (const a of turn.outcome?.content.Response?.attachments ?? []) {
+        const c = a.content as { local?: string; artifact?: { available?: boolean } }
+        // A conversation's file is named by its id. An artifact is a copy with an id of its own,
+        // so only its name ties it to the file it was made from.
+        if (c.local) ids.add(c.local.slice(c.local.lastIndexOf('/') + 1))
+        else if (c.artifact && c.artifact.available !== false) names.add(a.filename)
+    }
+    return (f: SessionFileRecord) => ids.has(f.file_id) || names.has(f.filename)
+}
+
 /**
  * The files the agent saved while it worked, by the stretch of work that saved them.
  *
  * Nothing ties a saved file to the call that made it, so it goes by time: to the last trail that had
  * started when the file was last saved. A file a person sent arrived with their message
- * (`history_uid`), so it is not shown here. A file the reply also hands over stays here too: the
- * strip is everything the work made, the reply is what the agent chose to give.
+ * (`history_uid`), so it is not shown here, and neither is one the same turn's reply hands over.
  */
 export function filesByTrail(turns: Turn[], files: SessionFileRecord[]): Map<string, SessionFileRecord[]> {
     const out = new Map<string, SessionFileRecord[]>()
     const trails = turns
-        .flatMap((t) => t.blocks)
-        .flatMap((b) => {
-            if (b.kind !== 'trail') return []
-            const key = trailKey(b.events)
-            const at = b.startedAt ? Date.parse(b.startedAt) : NaN
-            return key && Number.isFinite(at) ? [{ key, at }] : []
+        .flatMap((turn) => {
+            const handed = handedOver(turn)
+            return turn.blocks.flatMap((b) => {
+                if (b.kind !== 'trail') return []
+                const key = trailKey(b.events)
+                const at = b.startedAt ? Date.parse(b.startedAt) : NaN
+                return key && Number.isFinite(at) ? [{ key, at, handed }] : []
+            })
         })
         .sort((a, b) => a.at - b.at)
     if (trails.length === 0) return out
@@ -28,16 +43,16 @@ export function filesByTrail(turns: Turn[], files: SessionFileRecord[]): Map<str
         .sort((a, b) => Date.parse(a.added_at) - Date.parse(b.added_at))
     for (const f of made) {
         const at = Date.parse(f.added_at)
-        let home: string | undefined
+        let home: (typeof trails)[number] | undefined
         for (const t of trails) {
             if (t.at > at) break
-            home = t.key
+            home = t
         }
         // Saved before the first trail on screen: its work is in history not loaded yet.
-        if (!home) continue
-        const list = out.get(home) ?? []
+        if (!home || home.handed(f)) continue
+        const list = out.get(home.key) ?? []
         list.push(f)
-        out.set(home, list)
+        out.set(home.key, list)
     }
     return out
 }

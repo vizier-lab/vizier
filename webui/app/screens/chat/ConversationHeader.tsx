@@ -20,10 +20,10 @@ import { assetSrc } from '../../lib/fileUrls'
 import { useMobile } from '../../lib/useMobile'
 import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
+import { useOmnisearch } from '../../stores/omnisearch'
 import { useSession } from '../../stores/session'
 import { NotificationsBell } from '../shared/NotificationsBell'
 import { AgentConversations } from '../shell/AgentConversations'
-import { useSidebarToggle } from '../shell/sidebarToggle'
 import { ConversationPicker } from './ConversationPicker'
 import { ShareDialog, type ExistingLinks } from './ShareDialog'
 
@@ -146,7 +146,6 @@ export function ConversationHeader({
     ) : null
 
     const mobile = useMobile()
-    const toggle = useSidebarToggle()
     const setNavOpen = useNav((s) => s.setOpen)
     const setSwitcherOpen = useNav((s) => s.setSwitcherOpen)
     const { agents, health } = useAgents()
@@ -168,6 +167,7 @@ export function ConversationHeader({
             <>
                 <MobileTopBar
                     onMenu={() => setNavOpen(true)}
+                    onSearch={() => useOmnisearch.getState().setOpen(true)}
                     agent={{
                         agentId,
                         name: agentName ?? agent?.name ?? agentId,
@@ -202,7 +202,6 @@ export function ConversationHeader({
     return (
         <header>
             <PageBar
-                lead={toggle}
                 actions={
                     <>
                         {trailing}

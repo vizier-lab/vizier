@@ -713,6 +713,40 @@ mod tests {
         on_raw(&storage, |conn| {
             migrate_secrets_to_encrypted(conn, &cipher(), &*paths()).unwrap();
         });
+        // The table conversion moves the sealed values as they are, and the scan for which key
+        // sealed them reads where they went.
+        let envelopes = |column: &str| {
+            let raw = crate::encryption::storage_tests::raw_value(
+                &storage,
+                &format!("SELECT {column} FROM agent_config WHERE agent_id = 'dp-env'"),
+                &[],
+            );
+            let mut found: Vec<String> = raw
+                .split('"')
+                .filter(|part| part.starts_with(crate::encryption::cipher::ENVELOPE_PREFIX))
+                .map(String::from)
+                .collect();
+            found.sort();
+            found
+        };
+        let before = envelopes("data");
+        assert!(!before.is_empty());
+        on_raw(&storage, |conn| {
+            crate::storage::migrations::apply_all(&crate::storage::sql::sqlite::borrowed(conn)).unwrap();
+        });
+        assert_eq!(envelopes("settings"), before);
+        on_raw(&storage, |conn| {
+            // Without the recorded key id, and with nothing sealed anywhere else, the key check
+            // finds it in the converted column.
+            conn.execute("DELETE FROM state WHERE key = 'secrets.key_id'", []).unwrap();
+            for table in ["agent_secret", "provider_config", "custom_provider", "integration", "global_config"] {
+                let _ = conn.execute(&format!("DELETE FROM {table}"), []);
+            }
+            assert_eq!(
+                crate::encryption::key::scan_for_key_id(&crate::storage::sql::sqlite::borrowed(conn)).unwrap(),
+                Some(key_id_for(&[0x31; 32])),
+            );
+        });
         // This mirrors `migrate_agent_cores`: the legacy `core` field is still on the row, with
         // the shell env decrypted by the storage read path.
         let rt = tokio::runtime::Builder::new_current_thread()
@@ -721,6 +755,5 @@ mod tests {
             .unwrap();
         let config = rt.block_on(storage.get_agent("dp-env")).unwrap().unwrap();
         assert_eq!(config.core.as_deref(), Some("core survives"));
-        assert_eq!(key_id_for(&[0x31; 32]).len(), 16);
     }
 }

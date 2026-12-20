@@ -94,6 +94,10 @@ pub trait TriggerStorage {
     async fn get_trigger_by_id(&self, id: &str) -> Result<Option<Trigger>>;
     /// One agent's, or every agent's when `agent_id` is `None`.
     async fn list_triggers(&self, agent_id: Option<&str>) -> Result<Vec<Trigger>>;
+    /// Every agent's triggers of `kind` that are switched on and approved.
+    async fn accepting_triggers(&self, kind: &str) -> Result<Vec<Trigger>>;
+    /// Every agent's triggers that send a summary.
+    async fn summarising_triggers(&self) -> Result<Vec<Trigger>>;
     /// Deletes its events, runs, deliveries, triage calls and monitor record too.
     async fn delete_trigger(&self, id: &str) -> Result<()>;
 
@@ -216,6 +220,12 @@ impl TriggerStorage for VizierStorage {
     }
     async fn list_triggers(&self, agent_id: Option<&str>) -> Result<Vec<Trigger>> {
         self.0.list_triggers(agent_id).await
+    }
+    async fn accepting_triggers(&self, kind: &str) -> Result<Vec<Trigger>> {
+        self.0.accepting_triggers(kind).await
+    }
+    async fn summarising_triggers(&self) -> Result<Vec<Trigger>> {
+        self.0.summarising_triggers().await
     }
     async fn delete_trigger(&self, id: &str) -> Result<()> {
         self.0.delete_trigger(id).await

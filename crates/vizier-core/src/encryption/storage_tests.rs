@@ -60,7 +60,9 @@ pub(crate) fn file_backed_with(
     let dir = tempfile::tempdir().unwrap();
     let workspace = dir.path().to_str().unwrap().to_string();
     let store = crate::tests_support::test_store(|| {
-        crate::storage::sql::SqlStore::sqlite(SqlStorage::open_connection(&workspace).unwrap())
+        let store = crate::storage::sql::SqlStore::sqlite(SqlStorage::open_connection(&workspace).unwrap());
+        crate::storage::migrations::apply_all(&store.lock().unwrap()).unwrap();
+        store
     });
     let storage = SqlStorage::with_secrets(store, cipher, secret_paths);
     Harness { storage, dir }
@@ -321,7 +323,7 @@ async fn every_surface_protects_its_secrets_and_keeps_its_siblings() {
         "SELECT settings FROM integration WHERE id = 'brave-1'",
         "SELECT settings FROM integration WHERE id = 'mcp-1'",
         "SELECT settings FROM integration WHERE id = 'legacy-1'",
-        "SELECT data FROM agent_config WHERE agent_id = 'dp-env'",
+        "SELECT settings FROM agent_config WHERE agent_id = 'dp-env'",
     ] {
         let raw = raw_value(s, sql, &[]);
         assert!(raw.contains("enc:v1:"), "not protected: {sql} -> {raw}");
@@ -410,7 +412,7 @@ async fn every_surface_protects_its_secrets_and_keeps_its_siblings() {
     // Siblings remain readable bytes.
     assert!(files_contain(h.dir.path(), "\"safesearch\":true"));
     assert!(files_contain(h.dir.path(), "https://acme.invalid/v1"));
-    assert!(files_contain(h.dir.path(), "\"model\":\"dummyplug\""));
+    assert!(files_contain(h.dir.path(), "dummyplug"));
 }
 
 /// A tampered protected value must fail the read, not return a short list or a partial value.

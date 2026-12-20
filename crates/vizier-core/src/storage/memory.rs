@@ -14,6 +14,17 @@ use crate::{
     },
 };
 
+/// One memory document as search reads it.
+#[derive(Debug, Clone)]
+pub struct MemoryDocument {
+    pub bundle: String,
+    pub path: String,
+    pub title: String,
+    pub tags: Vec<String>,
+    pub content: String,
+    pub updated_at: crate::time::Timestamp,
+}
+
 #[async_trait::async_trait]
 #[allow(clippy::too_many_arguments)]
 pub trait MemoryStorage {
@@ -112,6 +123,11 @@ pub trait MemoryStorage {
     /// width changes: the agent moves to another `vec0` table, and the old one's vectors are not
     /// where it searches.
     async fn reset_agent_passages(&self, agent_id: &str) -> Result<()>;
+
+    /// Every stored document of one agent with its text, for searching it.
+    async fn memory_documents(&self, _agent_id: &str) -> Result<Vec<MemoryDocument>> {
+        Ok(Vec::new())
+    }
 
     /// `bundle: None` means all bundles.
     async fn get_all_agent_memory(
@@ -262,6 +278,10 @@ pub trait MemoryStorage {
 
 #[async_trait::async_trait]
 impl MemoryStorage for VizierStorage {
+    async fn memory_documents(&self, agent_id: &str) -> Result<Vec<MemoryDocument>> {
+        self.0.memory_documents(agent_id).await
+    }
+
     async fn write_memory(
         &self,
         agent_id: String,
