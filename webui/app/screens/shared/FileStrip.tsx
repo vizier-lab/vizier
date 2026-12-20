@@ -31,9 +31,9 @@ const HEAD_BYTES = 2048
 /** A picture bigger than this shows its name instead: a card isn't worth the download. */
 const THUMB_LIMIT = 8 * 1024 * 1024
 
-type Kind = 'image' | 'table' | 'lines' | 'pdf' | 'none'
+export type Kind = 'image' | 'table' | 'lines' | 'pdf' | 'none'
 
-function kindOf(f: StripFile): Kind {
+export function kindOf(f: StripFile): Kind {
     const ext = EXT(f.name)
     const mime = f.mimeType ?? ''
     if (IMAGE.has(ext) || mime.startsWith('image/')) return 'image'
@@ -43,13 +43,13 @@ function kindOf(f: StripFile): Kind {
     return 'none'
 }
 
-function mimeOf(f: StripFile): string {
+export function mimeOf(f: StripFile): string {
     const ext = EXT(f.name)
     return f.mimeType || (IMAGE.has(ext) ? `image/${ext}` : (MIME[ext] ?? 'application/octet-stream'))
 }
 
 /** What a card draws of its file: fetched once, through the transport, only as much as it shows. */
-function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?: FileCardPreview; loading: boolean } {
+export function usePreview(f: StripFile, kind: Kind, wanted = true): { preview?: FileCardPreview; loading: boolean } {
     const [preview, setPreview] = useState<FileCardPreview | undefined>(kind === 'image' && f.src ? { kind: 'image', src: f.src } : undefined)
     const [loading, setLoading] = useState(false)
     useEffect(() => {
@@ -116,7 +116,7 @@ function Card({ file, onOpen, onDownload, opens }: { file: StripFile; onOpen: ()
 }
 
 /**
- * Files as one row of cards: what a person sent, or what the agent attached.
+ * Files as one row of cards: what a person sent, or what the agent saved while it worked.
  * A press opens the preview, which offers the download for a file it can't draw.
  */
 export function FileStrip({ files, onSurface }: { files: StripFile[]; onSurface?: boolean }) {

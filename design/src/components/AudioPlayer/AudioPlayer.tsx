@@ -28,6 +28,8 @@ export type AudioPlayerProps = {
   live?: boolean;
   /** The transcript starts open (a spoken reply, read along as it is heard). */
   defaultShowTranscript?: boolean;
+  /** No box of its own: it sits inside a card that already draws one (a `Delivery`). */
+  bare?: boolean;
 } & HTMLAttributes<HTMLDivElement>;
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -47,13 +49,14 @@ export function AudioPlayer({
   pending,
   live,
   defaultShowTranscript = false,
+  bare = false,
   className,
   ...rest
 }: AudioPlayerProps) {
   const [showText, setShowText] = useState(defaultShowTranscript);
   const speaking = pending && live;
   return (
-    <div className={cx("flex flex-col gap-8 rounded-lg border border-border bg-surface px-12 py-10", className)} {...rest}>
+    <div className={cx("flex flex-col gap-8", bare ? "px-14 py-14" : "rounded-lg border border-border bg-surface px-12 py-10", className)} {...rest}>
       <div className="flex items-center gap-12">
         {speaking ? (
           // Being spoken: nothing to press, the call itself is playing it.

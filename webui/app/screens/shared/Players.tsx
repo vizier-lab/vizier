@@ -16,12 +16,15 @@ export function Audio({
     transcript,
     transcribing,
     openTranscript,
+    bare,
 }: {
     src: string
     transcript?: string
     transcribing?: boolean
     /** The transcript starts open: a spoken reply. */
     openTranscript?: boolean
+    /** Inside a card that draws its own box. */
+    bare?: boolean
 }) {
     const el = useRef<HTMLAudioElement>(null)
     const [playing, setPlaying] = useState(false)
@@ -55,6 +58,7 @@ export function Audio({
                 transcript={asMarkdown(transcript)}
                 transcribing={transcribing}
                 defaultShowTranscript={openTranscript}
+                bare={bare}
             />
         </>
     )

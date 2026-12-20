@@ -344,6 +344,8 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 
 **Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
 
+**Delivered** (`surface-lifted` + a strong border + `shadow-lift`, 12px corners) is the one card that is lifted: a file the agent hands over in its reply (`Delivery`). It must never read as the small flat file cards of a person's message or of work in progress. One file shows as itself (a document beside its first page, a picture filling the card, a video or a recording playing in place, an unknown type as its extension); two or more pictures share one grid; anything else is one bundle with a row per file. Every delivery ends in the same footer: name, type and size, download.
+
 ### Shadow Vocabulary
 - **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
 - **Popover** (`0 12px 32px -8px rgb(0 0 0 / 0.5)`): menus, pickers, toasts.
@@ -352,7 +354,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 - **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.
 
 ### Named Rules
-**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one.
+**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one; the one exception is a delivered file.
 
 **The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used. A single button on its own, such as the bell, gets no box.
 

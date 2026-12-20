@@ -93,6 +93,7 @@ export * from "./components/ContextRing";
 export * from "./components/DiagramBlock";
 export * from "./components/Dialog";
 export * from "./components/DateTimeField";
+export * from "./components/Delivery";
 export * from "./components/DiffView";
 export * from "./components/DocumentDetail";
 export * from "./components/DotLoader";

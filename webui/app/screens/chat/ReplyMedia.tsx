@@ -4,7 +4,8 @@ import type { VizierAttachment } from '../../api/frames'
 import { artifactContentUrl } from '../../api/endpoints/artifacts'
 import { relativeToApi } from '../../api/transport'
 import { assetPath } from '../../lib/fileUrls'
-import { FileStrip, type StripFile } from '../shared/FileStrip'
+import { FileStrip } from '../shared/FileStrip'
+import { Deliveries, type DeliveredFile } from './Deliveries'
 import { Audio, Video, asMarkdown } from '../shared/Players'
 import { replySeconds, useCallLevels } from './useLiveVoice'
 import type { Spoken } from '../../lib/messages'
@@ -80,8 +81,9 @@ export function PendingAudio({
 }
 
 /**
- * What a message carries: audio and video as players, every other file as a card in one row. Also
- * a person's message, where the row sits inside the bubble (`onSurface`).
+ * What a message carries. A person's files are a row of small cards in their bubble (`onSurface`),
+ * with audio and video as players. What the agent hands over in its reply (`delivered`) is lifted
+ * off the page as deliveries; only a spoken reply's own recording stays a plain player.
  */
 export function ReplyMedia({
     attachments,
@@ -89,6 +91,7 @@ export function ReplyMedia({
     transcribing,
     openTranscript,
     onSurface,
+    delivered,
 }: {
     attachments: VizierAttachment[]
     /**
@@ -103,16 +106,27 @@ export function ReplyMedia({
     openTranscript?: boolean
     /** In a person's bubble: the cards stand off its colour. */
     onSurface?: boolean
+    /** The agent's reply: its files are deliveries. */
+    delivered?: boolean
 }) {
     const players: ReactNode[] = []
-    const files: StripFile[] = []
+    const files: DeliveredFile[] = []
     attachments.forEach((a, i) => {
         const url = attachmentUrl(a)
         const ext = EXT(a.filename)
         const c = a.content as { artifact?: { available?: boolean } }
-        if (url && AUDIO.has(ext)) {
-            // The words belong to the recording they were said in: only that one shows them.
-            const words = spoken && sameRecording(spoken.attachment, a) ? spoken : null
+        // The words belong to the recording they were said in: only that one shows them.
+        const words = spoken && sameRecording(spoken.attachment, a) ? spoken : null
+        if (delivered && !words && (url || c.artifact?.available === false))
+            files.push({
+                key: url ?? `unavailable-${i}-${a.filename}`,
+                name: a.filename,
+                mimeType: IMAGE.has(ext) ? `image/${ext}` : MIME[ext],
+                path: attachmentPath(a),
+                src: url,
+                failed: !url,
+            })
+        else if (url && AUDIO.has(ext)) {
             players.push(
                 <Audio
                     key={url}
@@ -137,7 +151,7 @@ export function ReplyMedia({
     return (
         <div className="flex max-w-full min-w-0 flex-col gap-8">
             {players}
-            <FileStrip files={files} onSurface={onSurface} />
+            {delivered ? <Deliveries files={files} /> : <FileStrip files={files} onSurface={onSurface} />}
         </div>
     )
 }
