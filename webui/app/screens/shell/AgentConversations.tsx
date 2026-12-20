@@ -50,11 +50,11 @@ export function AgentConversations({ agentId }: { agentId: string }) {
         channel ? c.channel === channel : c.kind === 'webui' && !!topicId && c.latest_topic === decodeURIComponent(topicId)
 
     const groups = useMemo(() => {
-        const pins = new Set(pinned.map((c) => c.channel))
+        const shownPinned = new Set(pinned.map((c) => `${c.channel}#${c.latest_topic}`))
         const sections: { label: string; icon?: 'pin'; items: ConversationItem[] }[] = [
             { label: 'Pinned', icon: 'pin' as const, items: pinned },
-            // A pinned one is listed once, under Pinned.
-            ...sidebarSections(items.filter((c) => !pins.has(c.channel))),
+            // A pinned one is listed once, under Pinned. A search lists none there, so it shows them among the rest.
+            ...sidebarSections(items.filter((c) => !shownPinned.has(`${c.channel}#${c.latest_topic}`))),
         ].filter((g) => g.items.length)
         return sections.map((g) => ({
                 label: g.label,
@@ -94,7 +94,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                     const c = [...pinned, ...items].find((i) => `${i.channel}#${i.latest_topic}` === key)
                     if (!c) return
                     try {
-                        await pinConversation(agentId, c.channel, pin)
+                        await pinConversation(agentId, c, pin)
                         setListVersion((v) => v + 1)
                     } catch (e) {
                         toast.error(pin ? "Couldn't pin the conversation" : "Couldn't unpin the conversation", e instanceof Error ? e.message : undefined)

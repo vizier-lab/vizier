@@ -67,7 +67,7 @@ pub fn vectors() -> Vec<Vector> {
         // channel nobody can list is refused.
         v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "discord__1", "pinned": false }))),
         v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "nobody__x", "pinned": true }))),
-        v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "discord__1" }))),
+        v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "http__owner__vizier-webui", "pinned": false }))),
         v("PUT", "/agents/missing/conversations/pin", Some(json!({ "channel": "discord__1", "pinned": false }))),
     ]
 }

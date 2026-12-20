@@ -674,12 +674,12 @@ impl rail::RailStorage for VizierStorage {
 
 #[async_trait::async_trait]
 impl conversation_pin::ConversationPinStorage for VizierStorage {
-    async fn pinned_channels(&self, user_id: &str, agent_id: &str) -> Result<Vec<String>> {
-        self.0.pinned_channels(user_id, agent_id).await
+    async fn pinned_conversations(&self, user_id: &str, agent_id: &str) -> Result<Vec<String>> {
+        self.0.pinned_conversations(user_id, agent_id).await
     }
 
-    async fn set_conversation_pin(&self, user_id: &str, agent_id: &str, channel: &str, pinned: bool) -> Result<()> {
-        self.0.set_conversation_pin(user_id, agent_id, channel, pinned).await
+    async fn set_conversation_pin(&self, user_id: &str, agent_id: &str, conversation: &str, pinned: bool) -> Result<()> {
+        self.0.set_conversation_pin(user_id, agent_id, conversation, pinned).await
     }
 }
 

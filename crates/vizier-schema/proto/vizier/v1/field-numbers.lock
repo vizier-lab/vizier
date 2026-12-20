@@ -2223,6 +2223,7 @@ PeriodTotals.tokens 3
 PinAgentConversationRequest.agent_id 1
 PinAgentConversationRequest.channel 2
 PinAgentConversationRequest.pinned 3
+PinAgentConversationRequest.topic 4
 PingAgentRequest.agent_id 1
 PingAgentResponse.data 1
 PingAgentResponseData.alive 1

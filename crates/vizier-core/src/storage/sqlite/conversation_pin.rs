@@ -1,4 +1,4 @@
-//! `conversation_pin`: one row per pinned conversation per person.
+//! `pinned_conversation`: one row per pinned conversation per person.
 
 use anyhow::Result;
 
@@ -11,12 +11,12 @@ use crate::storage::{
 pub(crate) fn init_conversation_pin_schema(conn: &rusqlite::Connection) -> Result<()> {
     conn.execute_batch(
         r#"
-        CREATE TABLE IF NOT EXISTS conversation_pin (
-            user_id   TEXT NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
-            agent_id  TEXT NOT NULL,
-            channel   TEXT NOT NULL,
-            pinned_at TEXT NOT NULL,
-            PRIMARY KEY (user_id, agent_id, channel)
+        CREATE TABLE IF NOT EXISTS pinned_conversation (
+            user_id      TEXT NOT NULL REFERENCES "user"(user_id) ON DELETE CASCADE,
+            agent_id     TEXT NOT NULL,
+            conversation TEXT NOT NULL,
+            pinned_at    TEXT NOT NULL,
+            PRIMARY KEY (user_id, agent_id, conversation)
         );
         "#,
     )?;
@@ -25,25 +25,25 @@ pub(crate) fn init_conversation_pin_schema(conn: &rusqlite::Connection) -> Resul
 
 #[async_trait::async_trait]
 impl ConversationPinStorage for SqlStorage {
-    async fn pinned_channels(&self, user_id: &str, agent_id: &str) -> Result<Vec<String>> {
+    async fn pinned_conversations(&self, user_id: &str, agent_id: &str) -> Result<Vec<String>> {
         let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare("SELECT channel FROM conversation_pin WHERE user_id = ?1 AND agent_id = ?2")?;
+        let mut stmt = conn.prepare("SELECT conversation FROM pinned_conversation WHERE user_id = ?1 AND agent_id = ?2")?;
         let rows = stmt.query_map(params![user_id, agent_id], |row| row.get::<_, String>(0))?;
         Ok(rows.collect::<Result<Vec<_>, _>>()?)
     }
 
-    async fn set_conversation_pin(&self, user_id: &str, agent_id: &str, channel: &str, pinned: bool) -> Result<()> {
+    async fn set_conversation_pin(&self, user_id: &str, agent_id: &str, conversation: &str, pinned: bool) -> Result<()> {
         let conn = self.conn.lock()?;
         if pinned {
             conn.execute(
-                "INSERT INTO conversation_pin (user_id, agent_id, channel, pinned_at) VALUES (?1, ?2, ?3, ?4) \
-                 ON CONFLICT(user_id, agent_id, channel) DO NOTHING",
-                params![user_id, agent_id, channel, crate::time::stored_now()],
+                "INSERT INTO pinned_conversation (user_id, agent_id, conversation, pinned_at) VALUES (?1, ?2, ?3, ?4) \
+                 ON CONFLICT(user_id, agent_id, conversation) DO NOTHING",
+                params![user_id, agent_id, conversation, crate::time::stored_now()],
             )?;
         } else {
             conn.execute(
-                "DELETE FROM conversation_pin WHERE user_id = ?1 AND agent_id = ?2 AND channel = ?3",
-                params![user_id, agent_id, channel],
+                "DELETE FROM pinned_conversation WHERE user_id = ?1 AND agent_id = ?2 AND conversation = ?3",
+                params![user_id, agent_id, conversation],
             )?;
         }
         Ok(())

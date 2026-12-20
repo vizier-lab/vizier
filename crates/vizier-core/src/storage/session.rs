@@ -27,13 +27,20 @@ impl ConversationRow {
     /// Orders rows that moved at the same instant, and names a row in a cursor: a WebUI
     /// conversation is a topic, anywhere else it is the channel.
     pub fn key(&self) -> String {
-        let per_topic = ["http__", "app__"];
-        if per_topic.iter().any(|prefix| self.channel.starts_with(prefix)) {
-            format!("{}#{}", self.channel, self.latest_topic)
-        } else {
-            self.channel.clone()
-        }
+        conversation_key(&self.channel, &self.latest_topic)
     }
+}
+
+/// Whether a conversation on this channel is one topic of it (the WebUI's and apps'), rather
+/// than the whole channel.
+pub fn is_per_topic(channel: &str) -> bool {
+    ["http__", "app__"].iter().any(|prefix| channel.starts_with(prefix))
+}
+
+/// What names one conversation: `channel#topic` where each topic is its own conversation, the
+/// channel anywhere else.
+pub fn conversation_key(channel: &str, topic: &str) -> String {
+    if is_per_topic(channel) { format!("{channel}#{topic}") } else { channel.to_string() }
 }
 
 /// Only the newest this many history rows are searched for message text.

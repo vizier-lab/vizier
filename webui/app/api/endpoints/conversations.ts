@@ -42,6 +42,11 @@ export function listConversations(
     return api.get<ConversationPage>(`/agents/${encodeURIComponent(agentId)}/conversations?${qs}`, signal)
 }
 
-/** Pin one of the agent's conversations to the top of your list, or unpin it. */
-export const pinConversation = (agentId: string, channel: string, pinned: boolean) =>
-    api.put<void>(`/agents/${encodeURIComponent(agentId)}/conversations/pin`, { channel, pinned })
+/** Pin one of the agent's conversations to the top of your list, or unpin it. A WebUI chat is one
+ * topic of a channel every chat of yours shares, so it is named by both. */
+export const pinConversation = (agentId: string, conversation: Pick<ConversationItem, 'channel' | 'latest_topic'>, pinned: boolean) =>
+    api.put<void>(`/agents/${encodeURIComponent(agentId)}/conversations/pin`, {
+        channel: conversation.channel,
+        topic: conversation.latest_topic,
+        pinned,
+    })

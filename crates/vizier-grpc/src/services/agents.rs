@@ -293,7 +293,7 @@ impl Agents for AgentsRpcs {
         let body: PinRequest = input(&message, &["agent_id"])?;
         let agent_id = message.agent_id;
         serve(async {
-            vizier_core::service::conversations::set_pin(&self.0.svc, &user, &agent_id, &body.channel, body.pinned).await
+            vizier_core::service::conversations::set_pin(&self.0.svc, &user, &agent_id, &body.channel, body.topic.as_deref(), body.pinned).await
         })
         .await
     }

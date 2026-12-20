@@ -26,13 +26,24 @@ async fn send(router: &axum::Router, method: &str, path: &str, token: &str, body
     (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
 }
 
+/// Each listed conversation as `channel` (or `channel#topic` for a WebUI chat) and whether it is pinned.
 fn channels(page: &Value) -> Vec<(String, bool)> {
-    page["data"]["items"]
+    let mut all: Vec<(String, bool)> = page["data"]["items"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|i| (i["channel"].as_str().unwrap().to_string(), i["pinned"].as_bool().unwrap_or(false)))
-        .collect()
+        .map(|i| {
+            let channel = i["channel"].as_str().unwrap();
+            let name = if channel.starts_with("http__") {
+                format!("{channel}#{}", i["latest_topic"].as_str().unwrap())
+            } else {
+                channel.to_string()
+            };
+            (name, i["pinned"].as_bool().unwrap_or(false))
+        })
+        .collect();
+    all.sort();
+    all
 }
 
 #[tokio::test]
@@ -62,8 +73,13 @@ async fn a_pin_is_one_persons_and_only_on_what_they_can_list() {
     }))
     .unwrap();
     storage.create_agent("helper", &agent).await.unwrap();
-    for channel in [VizierChannelId::DiscordChanel(1), VizierChannelId::HTTP("ana".into(), "c1".into())] {
-        let session = VizierSession("helper".into(), channel, Some("t1".into()));
+    // Every WebUI chat of one person is a topic of the same channel: a and b here.
+    for (channel, topic) in [
+        (VizierChannelId::DiscordChanel(1), "t1"),
+        (VizierChannelId::HTTP("ana".into(), "vizier-webui".into()), "a"),
+        (VizierChannelId::HTTP("ana".into(), "vizier-webui".into()), "b"),
+    ] {
+        let session = VizierSession("helper".into(), channel, Some(topic.into()));
         storage
             .save_session_history(session, SessionHistoryContent::AssistantMessage("hello".into()))
             .await
@@ -92,16 +108,28 @@ async fn a_pin_is_one_persons_and_only_on_what_they_can_list() {
     let (_, page) = send(&router, "GET", pinned, &bo_token, None).await;
     assert!(channels(&page).is_empty(), "{page}");
 
-    // Ana's WebUI chat is hers: Bo can't pin it.
-    let (status, _) = send(&router, "PUT", pin, &bo_token, Some(json!({"channel": "http__ana__c1", "pinned": true}))).await;
+    // Ana's WebUI chats are hers: Bo can't pin one.
+    let web = "http__ana__vizier-webui";
+    let (status, _) = send(&router, "PUT", pin, &bo_token, Some(json!({"channel": web, "topic": "b", "pinned": true}))).await;
     assert_eq!(status, 404);
-    let (status, _) = send(&router, "PUT", pin, &ana_token, Some(json!({"channel": "http__ana__c1", "pinned": true}))).await;
+    // A WebUI chat is named by its topic too: the channel alone would mean all of them.
+    let (status, _) = send(&router, "PUT", pin, &ana_token, Some(json!({"channel": web, "pinned": true}))).await;
+    assert_eq!(status, 400);
+
+    // Pinning b pins b only, though a shares its channel.
+    let (status, _) = send(&router, "PUT", pin, &ana_token, Some(json!({"channel": web, "topic": "b", "pinned": true}))).await;
     assert_eq!(status, 204);
+    let (_, page) = send(&router, "GET", list, &ana_token, None).await;
+    assert_eq!(
+        channels(&page),
+        vec![("discord__1".to_string(), true), (format!("{web}#a"), false), (format!("{web}#b"), true)],
+        "{page}"
+    );
 
     // Unpinning leaves the rest pinned.
     send(&router, "PUT", pin, &ana_token, Some(json!({"channel": "discord__1", "pinned": false}))).await;
     let (_, page) = send(&router, "GET", pinned, &ana_token, None).await;
-    assert_eq!(channels(&page), vec![("http__ana__c1".to_string(), true)], "{page}");
+    assert_eq!(channels(&page), vec![(format!("{web}#b"), true)], "{page}");
 
     runtime.shutdown().await.unwrap();
 }

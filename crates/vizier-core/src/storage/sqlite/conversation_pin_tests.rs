@@ -22,9 +22,9 @@ async fn a_pin_is_only_its_persons_and_its_agents() {
     let alice = user(&storage, "alice").await;
     let bob = user(&storage, "bob").await;
     storage.set_conversation_pin(&alice, "shen", "discord__1", true).await.unwrap();
-    assert_eq!(storage.pinned_channels(&alice, "shen").await.unwrap(), vec!["discord__1"]);
-    assert!(storage.pinned_channels(&bob, "shen").await.unwrap().is_empty());
-    assert!(storage.pinned_channels(&alice, "nancy").await.unwrap().is_empty());
+    assert_eq!(storage.pinned_conversations(&alice, "shen").await.unwrap(), vec!["discord__1"]);
+    assert!(storage.pinned_conversations(&bob, "shen").await.unwrap().is_empty());
+    assert!(storage.pinned_conversations(&alice, "nancy").await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -33,10 +33,10 @@ async fn pinning_twice_and_unpinning_what_isnt_pinned_change_nothing() {
     let alice = user(&storage, "alice").await;
     storage.set_conversation_pin(&alice, "shen", "c", true).await.unwrap();
     storage.set_conversation_pin(&alice, "shen", "c", true).await.unwrap();
-    assert_eq!(storage.pinned_channels(&alice, "shen").await.unwrap().len(), 1);
+    assert_eq!(storage.pinned_conversations(&alice, "shen").await.unwrap().len(), 1);
     storage.set_conversation_pin(&alice, "shen", "c", false).await.unwrap();
     storage.set_conversation_pin(&alice, "shen", "c", false).await.unwrap();
-    assert!(storage.pinned_channels(&alice, "shen").await.unwrap().is_empty());
+    assert!(storage.pinned_conversations(&alice, "shen").await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -48,5 +48,5 @@ async fn pins_go_with_the_person() {
         let conn = storage.conn.lock().unwrap();
         conn.execute("DELETE FROM \"user\" WHERE user_id = ?1", params![alice]).unwrap();
     }
-    assert!(storage.pinned_channels(&alice, "shen").await.unwrap().is_empty());
+    assert!(storage.pinned_conversations(&alice, "shen").await.unwrap().is_empty());
 }

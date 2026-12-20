@@ -465,6 +465,9 @@ message PinAgentConversationRequest {
   string channel = 2;
   // `true` pins it to the top of the caller's list, `false` unpins it.
   bool pinned = 3;
+  // The conversation's `latest_topic`, as the list gives it. Required for a WebUI or app
+  // conversation, which is one topic of its channel; ignored elsewhere.
+  optional string topic = 4;
 }
 
 message PinAgentConversationResponse {

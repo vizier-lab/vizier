@@ -85,6 +85,9 @@ pub async fn list(
 pub struct PinRequest {
     /// The conversation's channel slug, as the list gives it.
     pub channel: String,
+    /// The conversation's `latest_topic`, as the list gives it. Required for a WebUI or app
+    /// conversation, which is one topic of its channel; ignored elsewhere.
+    pub topic: Option<String>,
     /// `true` pins it to the top of the caller's list, `false` unpins it.
     pub pinned: bool,
 }
@@ -99,6 +102,7 @@ pub struct PinRequest {
     description = "Pins one of the agent's conversations to the top of the caller's list, or unpins it. A pin is the caller's own: nobody else sees it.",
     responses(
         (status = 204, description = "Pinned or unpinned"),
+        (status = 400, description = "A WebUI or app conversation named without its topic"),
         (status = 403, description = "The caller can't see this agent"),
         (status = 404, description = "No such agent, or a conversation the caller can't list")
     )
@@ -111,7 +115,7 @@ pub async fn pin(
 ) -> axum::response::Response {
     use axum::response::IntoResponse;
     let services = Services::new(state.deps.clone());
-    match conversations::set_pin(&services, &user, &agent_id, &body.channel, body.pinned).await {
+    match conversations::set_pin(&services, &user, &agent_id, &body.channel, body.topic.as_deref(), body.pinned).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => err_response::<String>(
             StatusCode::from_u16(e.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),

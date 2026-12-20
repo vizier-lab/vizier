@@ -7871,6 +7871,11 @@ export interface components {
             channel: string;
             /** @description `true` pins it to the top of the caller's list, `false` unpins it. */
             pinned: boolean;
+            /**
+             * @description The conversation's `latest_topic`, as the list gives it. Required for a WebUI or app
+             *     conversation, which is one topic of its channel; ignored elsewhere.
+             */
+            topic?: string | null;
         };
         PingResponse: {
             alive: boolean;
@@ -11384,6 +11389,13 @@ export interface operations {
         responses: {
             /** @description Pinned or unpinned */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A WebUI or app conversation named without its topic */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

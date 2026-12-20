@@ -14,7 +14,7 @@ use crate::{
         agent::AgentStorage,
         app::AppStorage,
         conversation_pin::ConversationPinStorage,
-        session::{ConversationRow, SessionStorage},
+        session::{ConversationRow, SessionStorage, conversation_key, is_per_topic},
     },
     usage::{NameBook, slug_place},
 };
@@ -210,14 +210,14 @@ pub async fn list_where(
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
     let pins: std::collections::HashSet<String> = storage
-        .pinned_channels(&who.user_id, agent_id)
+        .pinned_conversations(&who.user_id, agent_id)
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?
         .into_iter()
         .collect();
     let rows: Vec<(ConversationKind, ConversationRow)> = rows
         .into_iter()
-        .filter(|r| !pinned_only || pins.contains(&r.channel))
+        .filter(|r| !pinned_only || pins.contains(&r.key()))
         .filter_map(|r| Some((kind_of(&r.channel, &who.username)?, r)))
         .filter(|(kind, _)| may_list(s, who, &config, *kind))
         .collect();
@@ -361,7 +361,7 @@ pub async fn list_where(
                 latest_topic: r.latest_topic.clone(),
                 removed,
                 former,
-                pinned: pins.contains(&r.channel),
+                pinned: pins.contains(&r.key()),
             })
         })
         .collect();
@@ -370,13 +370,16 @@ pub async fn list_where(
     Ok(ConversationPage { items, counts, total, next })
 }
 
-/// Pin one of the agent's conversations to the top of the caller's list, or unpin it. Only a
-/// conversation the caller could list can be pinned; a pin is theirs alone.
+/// Pin one of the agent's conversations to the top of the caller's list, or unpin it. A WebUI
+/// or app conversation is one topic of its channel, so it is named by both; elsewhere the
+/// channel is enough and `topic` is ignored. Only a conversation the caller could list can be
+/// pinned; a pin is theirs alone.
 pub async fn set_pin(
     s: &Services,
     who: &Principal,
     agent_id: &str,
     channel: &str,
+    topic: Option<&str>,
     pinned: bool,
 ) -> Result<(), ServiceError> {
     let storage = &s.deps().storage;
@@ -393,8 +396,12 @@ pub async fn set_pin(
             return Err(ServiceError::NotFound("conversation not found".into()));
         }
     }
+    let topic = topic.unwrap_or("");
+    if is_per_topic(channel) && topic.is_empty() {
+        return Err(ServiceError::invalid("a WebUI or app conversation is named by its channel and its topic"));
+    }
     storage
-        .set_conversation_pin(&who.user_id, agent_id, channel, pinned)
+        .set_conversation_pin(&who.user_id, agent_id, &conversation_key(channel, topic), pinned)
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))
 }

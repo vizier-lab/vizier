@@ -2427,6 +2427,9 @@
           "204": {
             "description": "Pinned or unpinned"
           },
+          "400": {
+            "description": "A WebUI or app conversation named without its topic"
+          },
           "403": {
             "description": "The caller can't see this agent"
           },
@@ -29428,6 +29431,13 @@
           "pinned": {
             "type": "boolean",
             "description": "`true` pins it to the top of the caller's list, `false` unpins it."
+          },
+          "topic": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The conversation's `latest_topic`, as the list gives it. Required for a WebUI or app\nconversation, which is one topic of its channel; ignored elsewhere."
           }
         }
       },
