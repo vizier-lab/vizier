@@ -62,5 +62,12 @@ pub fn vectors() -> Vec<Vector> {
         v("GET", "/agents/agent-a/conversations?cursor=%3F%3F%3F", None),
         v("GET", "/agents/agent-b/conversations", None),
         v("GET", "/agents/missing/conversations", None),
+        v("GET", "/agents/agent-a/conversations?pinned=true", None),
+        // Pins: none of these leaves one behind. Unpinning what isn't pinned changes nothing; a
+        // channel nobody can list is refused.
+        v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "discord__1", "pinned": false }))),
+        v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "nobody__x", "pinned": true }))),
+        v("PUT", "/agents/agent-a/conversations/pin", Some(json!({ "channel": "discord__1" }))),
+        v("PUT", "/agents/missing/conversations/pin", Some(json!({ "channel": "discord__1", "pinned": false }))),
     ]
 }

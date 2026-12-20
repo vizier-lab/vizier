@@ -8,10 +8,12 @@ use serde::{Deserialize, Serialize};
 use super::{ServiceError, Services};
 use crate::{
     access::{AgentAction, allows, can_view_agent},
+    schema::AgentConfig,
     auth::Principal,
     storage::{
         agent::AgentStorage,
         app::AppStorage,
+        conversation_pin::ConversationPinStorage,
         session::{ConversationRow, SessionStorage},
     },
     usage::{NameBook, slug_place},
@@ -87,6 +89,9 @@ pub struct ConversationItem {
     /// none) drives now: it opens as an ordinary chat with this agent.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub former: bool,
+    /// The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -130,6 +135,19 @@ fn decode_cursor(cursor: &str) -> Option<(DateTime<Local>, String)> {
     ))
 }
 
+/// Whether the caller's list of this agent shows conversations of this kind.
+fn may_list(s: &Services, who: &Principal, config: &AgentConfig, kind: ConversationKind) -> bool {
+    match kind {
+        ConversationKind::Webui => true,
+        ConversationKind::Discord | ConversationKind::Telegram | ConversationKind::WhatsApp => {
+            allows(who, config, AgentAction::ReadPlatformChats)
+        }
+        ConversationKind::Consultation => allows(who, config, AgentAction::EditConfig),
+        // Without apps (the server) their conversations have nowhere to open.
+        ConversationKind::App => crate::apps::enabled(s.deps()),
+    }
+}
+
 /// The rows after `cursor` in `(last_activity, channel)` order, newest first, up to `limit`, and
 /// whether there are more.
 fn page_of(
@@ -157,6 +175,22 @@ pub async fn list(
     cursor: Option<&str>,
     limit: Option<usize>,
 ) -> Result<ConversationPage, ServiceError> {
+    list_where(s, who, agent_id, q, channel, cursor, limit, false).await
+}
+
+/// [`list`], and with `pinned_only` only the conversations the caller pinned. Counts and
+/// `total` then count only those too.
+#[allow(clippy::too_many_arguments)]
+pub async fn list_where(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    q: Option<&str>,
+    channel: Option<ConversationKind>,
+    cursor: Option<&str>,
+    limit: Option<usize>,
+    pinned_only: bool,
+) -> Result<ConversationPage, ServiceError> {
     let storage = &s.deps().storage;
     let config = match storage.get_agent(agent_id).await {
         Ok(Some(config)) if can_view_agent(who, &config) => config,
@@ -175,21 +209,17 @@ pub async fn list(
         .conversation_rows(agent_id, q)
         .await
         .map_err(|e| ServiceError::Internal(e.to_string()))?;
-    let show_platform = allows(who, &config, AgentAction::ReadPlatformChats);
-    let (show_discord, show_telegram, show_whatsapp) = (show_platform, show_platform, show_platform);
-    let show_consultations = allows(who, &config, AgentAction::EditConfig);
+    let pins: std::collections::HashSet<String> = storage
+        .pinned_channels(&who.user_id, agent_id)
+        .await
+        .map_err(|e| ServiceError::Internal(e.to_string()))?
+        .into_iter()
+        .collect();
     let rows: Vec<(ConversationKind, ConversationRow)> = rows
         .into_iter()
+        .filter(|r| !pinned_only || pins.contains(&r.channel))
         .filter_map(|r| Some((kind_of(&r.channel, &who.username)?, r)))
-        .filter(|(kind, _)| match kind {
-            ConversationKind::Webui => true,
-            ConversationKind::Discord => show_discord,
-            ConversationKind::Telegram => show_telegram,
-            ConversationKind::WhatsApp => show_whatsapp,
-            ConversationKind::Consultation => show_consultations,
-            // Without apps (the server) their conversations have nowhere to open.
-            ConversationKind::App => crate::apps::enabled(s.deps()),
-        })
+        .filter(|(kind, _)| may_list(s, who, &config, *kind))
         .collect();
 
     let mut counts = ConversationCounts { all: rows.len(), ..Default::default() };
@@ -331,12 +361,42 @@ pub async fn list(
                 latest_topic: r.latest_topic.clone(),
                 removed,
                 former,
+                pinned: pins.contains(&r.channel),
             })
         })
         .collect();
     let next = more.then(|| page.last().map(encode_cursor)).flatten();
 
     Ok(ConversationPage { items, counts, total, next })
+}
+
+/// Pin one of the agent's conversations to the top of the caller's list, or unpin it. Only a
+/// conversation the caller could list can be pinned; a pin is theirs alone.
+pub async fn set_pin(
+    s: &Services,
+    who: &Principal,
+    agent_id: &str,
+    channel: &str,
+    pinned: bool,
+) -> Result<(), ServiceError> {
+    let storage = &s.deps().storage;
+    let config = match storage.get_agent(agent_id).await {
+        Ok(Some(config)) if can_view_agent(who, &config) => config,
+        Ok(Some(_)) => return Err(ServiceError::Forbidden("Access denied".into())),
+        Ok(None) => return Err(ServiceError::NotFound("agent not found".into())),
+        Err(e) => return Err(ServiceError::Internal(e.to_string())),
+    };
+    // Unpinning is always allowed, so a pin on something no longer visible can be cleared.
+    if pinned {
+        let visible = kind_of(channel, &who.username).is_some_and(|kind| may_list(s, who, &config, kind));
+        if !visible {
+            return Err(ServiceError::NotFound("conversation not found".into()));
+        }
+    }
+    storage
+        .set_conversation_pin(&who.user_id, agent_id, channel, pinned)
+        .await
+        .map_err(|e| ServiceError::Internal(e.to_string()))
 }
 
 /// One conversation on Home's Recent list: the agent's conversation item, with the agent.

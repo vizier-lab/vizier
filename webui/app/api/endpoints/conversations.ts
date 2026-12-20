@@ -17,6 +17,8 @@ export type ConversationItem = {
     removed?: boolean
     /** An app conversation with an agent that drives the app no longer: it opens the same way. */
     former?: boolean
+    /** You pinned it to the top of this agent's list; only you see it. */
+    pinned?: boolean
 }
 
 export type ConversationPage = {
@@ -26,11 +28,20 @@ export type ConversationPage = {
     next?: string | null
 }
 
-export function listConversations(agentId: string, query: { q?: string; channel?: ConversationKind | 'all'; cursor?: string; limit?: number }, signal?: AbortSignal) {
+export function listConversations(
+    agentId: string,
+    query: { q?: string; channel?: ConversationKind | 'all'; cursor?: string; limit?: number; pinned?: boolean },
+    signal?: AbortSignal
+) {
     const qs = new URLSearchParams()
+    if (query.pinned) qs.set('pinned', 'true')
     if (query.q) qs.set('q', query.q)
     if (query.channel && query.channel !== 'all') qs.set('channel', query.channel)
     if (query.cursor) qs.set('cursor', query.cursor)
     qs.set('limit', String(query.limit ?? 25))
     return api.get<ConversationPage>(`/agents/${encodeURIComponent(agentId)}/conversations?${qs}`, signal)
 }
+
+/** Pin one of the agent's conversations to the top of your list, or unpin it. */
+export const pinConversation = (agentId: string, channel: string, pinned: boolean) =>
+    api.put<void>(`/agents/${encodeURIComponent(agentId)}/conversations/pin`, { channel, pinned })

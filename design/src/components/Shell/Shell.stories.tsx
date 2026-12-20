@@ -150,6 +150,26 @@ const SESSIONS: SessionGroup[] = [
   { label: "This week", items: [{ key: "e", title: "memory-cleanup", time: "Tue", href: "#e" }] },
 ];
 
+/** The sessions with the pinned ones lifted into a Pinned group, as the WebUI does. */
+function PinnableSessions() {
+  const [pinned, setPinned] = useState<string[]>(["c"]);
+  const all = SESSIONS.flatMap((g) => g.items);
+  const groups: SessionGroup[] = [
+    { label: "Pinned", icon: "pin" as const, items: all.filter((i) => pinned.includes(i.key)).map((i) => ({ ...i, pinned: true })) },
+    ...SESSIONS.map((g) => ({ ...g, items: g.items.filter((i) => !pinned.includes(i.key)) })),
+  ].filter((g) => g.items.length);
+  return (
+    <SessionList
+      groups={groups.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, deletable: true, renamable: true })) }))}
+      onNew={() => {}}
+      onPin={(key, pin) => setPinned((keys) => (pin ? [...keys, key] : keys.filter((k) => k !== key)))}
+      onDelete={() => {}}
+      onRename={() => {}}
+      showAll={{ label: "Show all 63", onSelect: () => {} }}
+    />
+  );
+}
+
 function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "settings"; startCollapsed?: boolean }) {
   const [collapsed, setCollapsed] = useState(startCollapsed);
   const rail = (
@@ -184,7 +204,7 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
           />
         }
       >
-        <SessionList groups={SESSIONS} onNew={() => {}} showAll={{ label: "Show all 63", onSelect: () => {} }} />
+        <PinnableSessions />
       </ContextSidebar>
     ) : view === "settings" ? (
       <SettingsNav active="profile" hrefFor={(p) => `#${p}`} />

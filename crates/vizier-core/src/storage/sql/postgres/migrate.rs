@@ -143,6 +143,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "0025_learning_journal",
         sql: include_str!("migrations/0025_learning_journal.sql"),
     },
+    Migration {
+        version: 26,
+        name: "0026_conversation_pin",
+        sql: include_str!("migrations/0026_conversation_pin.sql"),
+    },
 ];
 
 /// The newest migration this binary carries, e.g. `0023_agent_change`: the schema a node of this

@@ -339,6 +339,7 @@ ConversationItem.place 6
 ConversationItem.removed 7
 ConversationItem.title 8
 ConversationItem.topics 9
+ConversationItem.pinned 10
 ConversationKind.Enum.webui 1
 ConversationKind.Enum.discord 2
 ConversationKind.Enum.telegram 3
@@ -1538,6 +1539,7 @@ ListAgentConversationsRequest.q 2
 ListAgentConversationsRequest.channel 3
 ListAgentConversationsRequest.cursor 4
 ListAgentConversationsRequest.limit 5
+ListAgentConversationsRequest.pinned 6
 ListAgentConversationsResponse.data 1
 ListAgentConversationsResponseData.counts 1
 ListAgentConversationsResponseData.items 2
@@ -1880,6 +1882,7 @@ ListOverviewRecentResponseData.topics 9
 ListOverviewRecentResponseData.agent_id 10
 ListOverviewRecentResponseData.href 11
 ListOverviewRecentResponseData.working 12
+ListOverviewRecentResponseData.pinned 13
 ListOverviewWaitingResponse.data 1
 ListOverviewWaitingResponseData.agent_id 1
 ListOverviewWaitingResponseData.at 2
@@ -2217,6 +2220,9 @@ PartSize.count 2
 PeriodTotals.calls 1
 PeriodTotals.cost_usd 2
 PeriodTotals.tokens 3
+PinAgentConversationRequest.agent_id 1
+PinAgentConversationRequest.channel 2
+PinAgentConversationRequest.pinned 3
 PingAgentRequest.agent_id 1
 PingAgentResponse.data 1
 PingAgentResponseData.alive 1

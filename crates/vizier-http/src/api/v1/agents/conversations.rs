@@ -4,7 +4,7 @@
 use axum::{
     Extension, Router,
     extract::{Path, Query, State},
-    routing::get,
+    routing::{get, put},
 };
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -24,7 +24,7 @@ pub use vizier_core::service::conversations::{
 };
 
 pub fn conversations() -> Router<HTTPState> {
-    Router::new().route("/", get(list))
+    Router::new().route("/", get(list)).route("/pin", put(pin))
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -36,6 +36,8 @@ pub struct ConversationQuery {
     pub cursor: Option<String>,
     /// 1–100; default 25.
     pub limit: Option<usize>,
+    /// Only the conversations the caller pinned.
+    pub pinned: Option<bool>,
 }
 
 #[utoipa::path(
@@ -59,7 +61,7 @@ pub async fn list(
     Query(query): Query<ConversationQuery>,
 ) -> models::response::Response<ConversationPage> {
     let services = Services::new(state.deps.clone());
-    match conversations::list(
+    match conversations::list_where(
         &services,
         &user,
         &agent_id,
@@ -67,6 +69,7 @@ pub async fn list(
         query.channel,
         query.cursor.as_deref(),
         query.limit,
+        query.pinned.unwrap_or(false),
     )
     .await
     {
@@ -75,5 +78,45 @@ pub async fn list(
             StatusCode::from_u16(e.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
             e.message().to_string(),
         ),
+    }
+}
+
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
+pub struct PinRequest {
+    /// The conversation's channel slug, as the list gives it.
+    pub channel: String,
+    /// `true` pins it to the top of the caller's list, `false` unpins it.
+    pub pinned: bool,
+}
+
+#[utoipa::path(
+    put,
+    tag = "agents",
+    operation_id = "pin_agent_conversation",
+    path = "/agents/{agent_id}/conversations/pin",
+    params(("agent_id" = String, Path, description = "Agent ID")),
+    request_body = PinRequest,
+    description = "Pins one of the agent's conversations to the top of the caller's list, or unpins it. A pin is the caller's own: nobody else sees it.",
+    responses(
+        (status = 204, description = "Pinned or unpinned"),
+        (status = 403, description = "The caller can't see this agent"),
+        (status = 404, description = "No such agent, or a conversation the caller can't list")
+    )
+)]
+pub async fn pin(
+    State(state): State<HTTPState>,
+    Extension(user): Extension<Principal>,
+    Path(agent_id): Path<String>,
+    axum::Json(body): axum::Json<PinRequest>,
+) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let services = Services::new(state.deps.clone());
+    match conversations::set_pin(&services, &user, &agent_id, &body.channel, body.pinned).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => err_response::<String>(
+            StatusCode::from_u16(e.status()).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            e.message().to_string(),
+        )
+        .into_response(),
     }
 }

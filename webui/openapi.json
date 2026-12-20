@@ -240,6 +240,84 @@
         }
       }
     },
+    "/agents/import": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "agent_import",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The new agent, as creating one answers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_AgentSaved"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs agents:create"
+          },
+          "409": {
+            "description": "`id_taken`: an agent has the ID, or another import is using it"
+          },
+          "422": {
+            "description": "`requirement_unmet`, `not_allowed`, `file_unreadable` or a validation error, each with its `field`"
+          },
+          "502": {
+            "description": "`import_failed`: a step failed after writing began. Nothing of the import remains"
+          }
+        }
+      }
+    },
+    "/agents/import/inspect": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "agent_import_inspect",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportForm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "What importing the file would do. Nothing is written",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_ImportPlan"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Needs agents:create"
+          },
+          "422": {
+            "description": "`file_unreadable`, with `reason`: not_vizier, damaged, newer_format or unsafe_path"
+          }
+        }
+      }
+    },
     "/agents/{agent_id}": {
       "get": {
         "tags": [
@@ -2273,6 +2351,18 @@
               ],
               "minimum": 0
             }
+          },
+          {
+            "name": "pinned",
+            "in": "path",
+            "description": "Only the conversations the caller pinned.",
+            "required": true,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -2301,6 +2391,47 @@
           },
           "404": {
             "description": "No such agent"
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/conversations/pin": {
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "description": "Pins one of the agent's conversations to the top of the caller's list, or unpins it. A pin is the caller's own: nobody else sees it.",
+        "operationId": "pin_agent_conversation",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Pinned or unpinned"
+          },
+          "403": {
+            "description": "The caller can't see this agent"
+          },
+          "404": {
+            "description": "No such agent, or a conversation the caller can't list"
           }
         }
       }
@@ -3525,6 +3656,106 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/export": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "agent_export",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "parts",
+            "in": "query",
+            "description": "Comma-separated: `memories`, `journal`, `artifacts`, `history`. Empty saves a Vizierfile.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "schedules",
+            "in": "query",
+            "description": "`1` to include schedules with their on or off.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "triggers",
+            "in": "query",
+            "description": "`1` to include triggers with their on or off.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file: a `.vz` (application/zip) with parts, a Vizierfile (application/yaml) without",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "400": {
+            "description": "An unknown part"
+          },
+          "403": {
+            "description": "Not the owner or a manager of every agent, or chat history without the permission to share conversations"
+          },
+          "404": {
+            "description": "No such agent"
+          }
+        }
+      }
+    },
+    "/agents/{agent_id}/export/summary": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "operationId": "agent_export_summary",
+        "parameters": [
+          {
+            "name": "agent_id",
+            "in": "path",
+            "description": "Agent ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What each part would hold, and whether chat history may go",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/APIResponse_ExportSummary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the agent's owner, or someone who manages every agent, may export it"
+          },
+          "404": {
+            "description": "No such agent"
           }
         }
       }
@@ -14491,6 +14722,97 @@
           }
         }
       },
+      "APIResponse_ExportSummary": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What the Export dialog shows before anything is packed.",
+            "required": [
+              "parts",
+              "schedules",
+              "triggers",
+              "integrations",
+              "secrets",
+              "history_allowed",
+              "other_authors"
+            ],
+            "properties": {
+              "history_allowed": {
+                "type": "boolean",
+                "description": "Whether the caller may include chat history."
+              },
+              "history_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why not, when they may not: `role_share_conversations`."
+              },
+              "integrations": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many integrations and secrets the file names as requirements.",
+                "minimum": 0
+              },
+              "other_authors": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many people other than the caller wrote in the agent's chats.",
+                "minimum": 0
+              },
+              "parts": {
+                "type": "object",
+                "description": "Each part's count and size.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/PartSize"
+                },
+                "propertyNames": {
+                  "type": "string",
+                  "description": "One optional body of an agent's state that can travel in a `.vz`.",
+                  "enum": [
+                    "memories",
+                    "journal",
+                    "artifacts",
+                    "history"
+                  ]
+                }
+              },
+              "schedules": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many schedules the agent has.",
+                "minimum": 0
+              },
+              "secrets": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              },
+              "triggers": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many triggers the agent has.",
+                "minimum": 0
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
       "APIResponse_GlobalServerDeleted": {
         "type": "object",
         "required": [
@@ -14562,6 +14884,108 @@
               },
               "settings": {
                 "type": "object"
+              }
+            }
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          }
+        }
+      },
+      "APIResponse_ImportPlan": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What an import would do with a file: the answer to inspecting it, and the dry run.",
+            "required": [
+              "file",
+              "agent",
+              "parts",
+              "model",
+              "integrations",
+              "secrets",
+              "schedules",
+              "triggers",
+              "left_out",
+              "notes"
+            ],
+            "properties": {
+              "agent": {
+                "$ref": "#/components/schemas/CreateAgentRequest",
+                "description": "The new agent's settings, filled in from the file, with a free ID."
+              },
+              "file": {
+                "$ref": "#/components/schemas/FileFacts"
+              },
+              "integrations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlannedIntegration"
+                }
+              },
+              "left_out": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LeftOut"
+                },
+                "description": "What is left out, and why."
+              },
+              "model": {
+                "$ref": "#/components/schemas/RequirementState",
+                "description": "The model the file asks for, and whether its provider is connected."
+              },
+              "notes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlanNote"
+                }
+              },
+              "parts": {
+                "type": "object",
+                "description": "The parts the file holds.",
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/PartSize"
+                },
+                "propertyNames": {
+                  "type": "string",
+                  "description": "One optional body of an agent's state that can travel in a `.vz`.",
+                  "enum": [
+                    "memories",
+                    "journal",
+                    "artifacts",
+                    "history"
+                  ]
+                }
+              },
+              "schedules": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ScheduleDefinition"
+                }
+              },
+              "secrets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PlannedSecret"
+                }
+              },
+              "triggers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TriggerDefinition"
+                }
               }
             }
           },
@@ -23740,6 +24164,10 @@
             "type": "string",
             "description": "The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics."
           },
+          "pinned": {
+            "type": "boolean",
+            "description": "The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it."
+          },
           "place": {
             "type": "string",
             "description": "Under the title: \"topic 3 of 5\", or the server a Discord channel is in."
@@ -25990,6 +26418,78 @@
           "failed"
         ]
       },
+      "ExportSummary": {
+        "type": "object",
+        "description": "What the Export dialog shows before anything is packed.",
+        "required": [
+          "parts",
+          "schedules",
+          "triggers",
+          "integrations",
+          "secrets",
+          "history_allowed",
+          "other_authors"
+        ],
+        "properties": {
+          "history_allowed": {
+            "type": "boolean",
+            "description": "Whether the caller may include chat history."
+          },
+          "history_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why not, when they may not: `role_share_conversations`."
+          },
+          "integrations": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many integrations and secrets the file names as requirements.",
+            "minimum": 0
+          },
+          "other_authors": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many people other than the caller wrote in the agent's chats.",
+            "minimum": 0
+          },
+          "parts": {
+            "type": "object",
+            "description": "Each part's count and size.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PartSize"
+            },
+            "propertyNames": {
+              "type": "string",
+              "description": "One optional body of an agent's state that can travel in a `.vz`.",
+              "enum": [
+                "memories",
+                "journal",
+                "artifacts",
+                "history"
+              ]
+            }
+          },
+          "schedules": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many schedules the agent has.",
+            "minimum": 0
+          },
+          "secrets": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "triggers": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many triggers the agent has.",
+            "minimum": 0
+          }
+        }
+      },
       "FailedTotals": {
         "type": "object",
         "required": [
@@ -26028,6 +26528,45 @@
           "select",
           "number",
           "code"
+        ]
+      },
+      "FileFacts": {
+        "type": "object",
+        "description": "What a file holds, shown at the top of the import page.",
+        "required": [
+          "form",
+          "bytes",
+          "vizier_version"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "form": {
+            "$ref": "#/components/schemas/FileForm",
+            "description": "`archive` for a `.vz`, `vizierfile` for a Vizierfile alone, `folder` for an unpacked one."
+          },
+          "vizier_version": {
+            "type": "string",
+            "description": "The Vizier version that wrote it."
+          },
+          "written_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it was written, for a `.vz`."
+          }
+        }
+      },
+      "FileForm": {
+        "type": "string",
+        "enum": [
+          "archive",
+          "vizierfile",
+          "folder"
         ]
       },
       "Fix": {
@@ -26336,6 +26875,110 @@
               "null"
             ],
             "default": null
+          }
+        }
+      },
+      "ImportForm": {
+        "type": "object",
+        "description": "The import form: the file, and for a create the person's choices as JSON.",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "choices": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`ImportChoices` as JSON; only for a create."
+          },
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "description": "The `.vz` or Vizierfile."
+          }
+        }
+      },
+      "ImportPlan": {
+        "type": "object",
+        "description": "What an import would do with a file: the answer to inspecting it, and the dry run.",
+        "required": [
+          "file",
+          "agent",
+          "parts",
+          "model",
+          "integrations",
+          "secrets",
+          "schedules",
+          "triggers",
+          "left_out",
+          "notes"
+        ],
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/CreateAgentRequest",
+            "description": "The new agent's settings, filled in from the file, with a free ID."
+          },
+          "file": {
+            "$ref": "#/components/schemas/FileFacts"
+          },
+          "integrations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedIntegration"
+            }
+          },
+          "left_out": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeftOut"
+            },
+            "description": "What is left out, and why."
+          },
+          "model": {
+            "$ref": "#/components/schemas/RequirementState",
+            "description": "The model the file asks for, and whether its provider is connected."
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanNote"
+            }
+          },
+          "parts": {
+            "type": "object",
+            "description": "The parts the file holds.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PartSize"
+            },
+            "propertyNames": {
+              "type": "string",
+              "description": "One optional body of an agent's state that can travel in a `.vz`.",
+              "enum": [
+                "memories",
+                "journal",
+                "artifacts",
+                "history"
+              ]
+            }
+          },
+          "schedules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScheduleDefinition"
+            }
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannedSecret"
+            }
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TriggerDefinition"
+            }
           }
         }
       },
@@ -26722,6 +27365,61 @@
           "outcome": {
             "type": "string",
             "description": "`deleted`, or `unlinked` for a legacy integration still linked to other agents."
+          }
+        }
+      },
+      "IntegrationRequirement": {
+        "type": "object",
+        "description": "An integration the agent uses. Its keys never travel: `needs` names the settings the\nreceiving install must fill in.",
+        "required": [
+          "name",
+          "kind",
+          "family",
+          "settings"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether it was switched on."
+          },
+          "family": {
+            "$ref": "#/components/schemas/IntegrationFamily"
+          },
+          "kind": {
+            "type": "string",
+            "description": "The integration kind, e.g. `brave_search`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Unique in the file; requirements are referred to by it."
+          },
+          "needed": {
+            "type": "boolean",
+            "description": "Whether the agent can be created without it."
+          },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The settings that were taken out, by path (`api_key`, `env.GITHUB_TOKEN`)."
+          },
+          "purpose": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settings": {
+            "type": "object",
+            "description": "Its settings with every secret taken out."
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Functions or triggers that use it. When all of them are left out, so is it."
           }
         }
       },
@@ -27331,6 +28029,29 @@
           },
           "cycle_id": {
             "type": "string"
+          }
+        }
+      },
+      "LeftOut": {
+        "type": "object",
+        "description": "Something in the file the import leaves out, and why.",
+        "required": [
+          "what",
+          "name",
+          "reason"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Its name in the file."
+          },
+          "reason": {
+            "type": "string",
+            "description": "`role_shell`, `role_functions`, `role_secrets`, `role_integrations`,\n`role_public_webhooks`, `kind_unavailable` or `kind_turned_off`."
+          },
+          "what": {
+            "type": "string",
+            "description": "`shell`, `function`, `secret`, `integration`, `trigger` or `schedule`."
           }
         }
       },
@@ -28631,6 +29352,26 @@
           }
         }
       },
+      "PartSize": {
+        "type": "object",
+        "description": "How many of a part there are, and how many bytes they take.",
+        "required": [
+          "count",
+          "bytes"
+        ],
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
       "PeriodTotals": {
         "type": "object",
         "required": [
@@ -28673,6 +29414,23 @@
           }
         }
       },
+      "PinRequest": {
+        "type": "object",
+        "required": [
+          "channel",
+          "pinned"
+        ],
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "The conversation's channel slug, as the list gives it."
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "`true` pins it to the top of the caller's list, `false` unpins it."
+          }
+        }
+      },
       "PingResponse": {
         "type": "object",
         "required": [
@@ -28683,6 +29441,59 @@
             "type": "boolean"
           }
         }
+      },
+      "PlanNote": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Written by a newer Vizier in a format this one reads; these settings are left out.",
+            "required": [
+              "version",
+              "unknown_keys",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "newer_vizier"
+                ]
+              },
+              "unknown_keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "description": "A note about the file as a whole."
+      },
+      "PlannedIntegration": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/RequirementState"
+          }
+        ],
+        "description": "An integration the file names, as the import page shows it."
+      },
+      "PlannedSecret": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SecretRequirement"
+          },
+          {
+            "$ref": "#/components/schemas/RequirementState"
+          }
+        ],
+        "description": "A secret the file names, as the import page shows it."
       },
       "PlatformMessageId": {
         "oneOf": [
@@ -29948,6 +30759,77 @@
         ],
         "description": "Who wanted a task to exist.\n\nThe one distinction that matters — somebody asked, versus the agent set this\nup on its own initiative — made unforgeable in the type. `User`'s payload is\ndeliberately not an account: most people reaching an agent have none, and the\nchat channels already synthesise an identity string for them."
       },
+      "RequirementState": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "met"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An integration whose keys must be given, named by their paths in its settings. Sent as\n`missing`, apart from the requirement's own `needs` beside it.",
+            "required": [
+              "missing",
+              "state"
+            ],
+            "properties": {
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "needs_key"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A secret with no value yet.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "needs_value"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "The model's provider is not connected here.",
+            "required": [
+              "state"
+            ],
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "provider_not_connected"
+                ]
+              }
+            }
+          }
+        ],
+        "description": "Whether a requirement is met on this install, and if not, what it is missing."
+      },
       "ResolveLink": {
         "type": "object",
         "description": "One link to settle exactly, keyed by its `kind:name` token in the response.",
@@ -30389,6 +31271,33 @@
           }
         }
       },
+      "ScheduleDefinition": {
+        "type": "object",
+        "required": [
+          "slug",
+          "title",
+          "instruction",
+          "schedule",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "schedule": {
+            "$ref": "#/components/schemas/ScheduleSpec"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
       "ScheduleEpisode": {
         "type": "object",
         "description": "A streak of failures not yet followed by a success.",
@@ -30478,6 +31387,36 @@
             "description": "`running`, `ok`, `failed` or `skipped`."
           }
         }
+      },
+      "ScheduleSpec": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A cron expression, in the install's local time.",
+            "required": [
+              "cron"
+            ],
+            "properties": {
+              "cron": {
+                "type": "string",
+                "description": "A cron expression, in the install's local time."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Once, at this RFC 3339 time.",
+            "required": [
+              "at"
+            ],
+            "properties": {
+              "at": {
+                "type": "string",
+                "description": "Once, at this RFC 3339 time."
+              }
+            }
+          }
+        ]
       },
       "ScheduleSummary": {
         "type": "object",
@@ -30670,6 +31609,33 @@
             ],
             "description": "With `limit`: matches after `q`, before `offset`/`limit`.",
             "minimum": 0
+          }
+        }
+      },
+      "SecretRequirement": {
+        "type": "object",
+        "description": "A secret the agent uses, by name only.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "needed": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "used_by": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -32475,6 +33441,73 @@
             ],
             "format": "int32",
             "description": "Hours per summary; `None` is off.",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "triage": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TriageConfig"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "TriggerDefinition": {
+        "type": "object",
+        "required": [
+          "slug",
+          "kind",
+          "title",
+          "instruction",
+          "settings",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "cooldown_secs": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "hourly_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
+          "instruction": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`webhook` or `monitor`."
+          },
+          "overlap": {
+            "$ref": "#/components/schemas/OverlapPolicy"
+          },
+          "settings": {
+            "type": "object",
+            "description": "Its settings with every secret taken out. A webhook gets a new address and secret."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "summary_hours": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
             "minimum": 0
           },
           "title": {

@@ -24,6 +24,8 @@ service Agents {
   rpc ListAgentConversations(ListAgentConversationsRequest) returns (ListAgentConversationsResponse);
   rpc ListAgentUsageCalls(ListAgentUsageCallsRequest) returns (ListAgentUsageCallsResponse);
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
+  // Pins one of the agent's conversations to the top of the caller's list, or unpins it. A pin is the caller's own: nobody else sees it.
+  rpc PinAgentConversation(PinAgentConversationRequest) returns (PinAgentConversationResponse);
   rpc PingAgent(PingAgentRequest) returns (PingAgentResponse);
   rpc RestartAgent(RestartAgentRequest) returns (RestartAgentResponse);
   rpc UpdateAgent(UpdateAgentRequest) returns (UpdateAgentResponse);
@@ -392,6 +394,8 @@ message ListAgentConversationsRequest {
   optional string cursor = 4;
   // 1–100; default 25.
   optional uint64 limit = 5;
+  // Only the conversations the caller pinned.
+  optional bool pinned = 6;
 }
 
 message ListAgentConversationsResponse {
@@ -452,6 +456,18 @@ message ListAgentsResponseData {
   repeated string shared_to = 8;
   AgentAccess access = 9;
   optional string last_active = 10;
+}
+
+message PinAgentConversationRequest {
+  // Agent ID
+  string agent_id = 1;
+  // The conversation's channel slug, as the list gives it.
+  string channel = 2;
+  // `true` pins it to the top of the caller's list, `false` unpins it.
+  bool pinned = 3;
+}
+
+message PinAgentConversationResponse {
 }
 
 message PingAgentRequest {
