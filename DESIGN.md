@@ -325,7 +325,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 **Chat.** Messages are in a 768px column and the message box is a little wider. Everything in an agent's turn starts at the left edge of its face, with no indent. Activity lines sit 8px from the text they belong to; messages are 20px apart.
 
-**Phones.** Below 1024px the rail, the sidebar and the insets go. A floating top bar holds the menu, the agent and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
+**Phones.** Below 1024px the rail, the sidebar and the insets go. A header the full width of the screen, flush with its top and set off by the lifted shadow, holds the menu, the agent, search and the bell, with 44px targets. The page's title becomes a plain row under it, rows put their detail on a second line, and side panels become bottom or side sheets. Nothing scrolls sideways.
 
 **Spacing.** One Tailwind unit is 1px here, so `p-12` is 12px. Padding, margin and gap use only 2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 32 and 48; `npm run lint:tokens` checks it.
 
@@ -340,7 +340,7 @@ Use the `type-*` utilities (`type-ui-medium`, `type-small`). Tailwind's own font
 
 Depth is mostly tone: the shell is darkest, the page is a step above it, and a hovered row one step off the page. Shadows are for what truly floats. There are two kinds of floating thing.
 
-**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box, the phone's top bar. It is opaque, with no visible border.
+**Lifted** (`surface-lifted` + `shadow-lift`) is for controls that stay above the page while it scrolls: the page's button box, save bars, the message box. The phone's header uses it too, though it spans the screen. It is opaque, with no visible border.
 
 **Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
 
@@ -356,7 +356,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 ### Named Rules
 **The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one; the one exception is a delivered file.
 
-**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used. A single button on its own, such as the bell, gets no box.
+**The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used; the phone's header is the one full-width bar, and it has no rule either. A single button on its own, such as the bell, gets no box.
 
 ## Shapes
 

@@ -15,7 +15,7 @@ export type PageBarProps = {
 /**
  * The top of a page: its title in the corner, and its buttons in a floating box in the other.
  * It takes 76px; a page that scrolls under it starts its content that far down. On a phone the top
- * bar is the floating one, so this is a plain row under it.
+ * bar is the header, so this is a plain row under it.
  */
 export function PageBar({ children, actions, wrap, className }: PageBarProps) {
   return (
