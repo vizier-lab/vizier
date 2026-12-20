@@ -49,7 +49,7 @@ import { filesByTrail, trailKey } from '../../lib/sessionFiles'
 import { DetachedSource } from './detachedSource'
 import { collectEntityLinks, EntityBroken, rewriteEntityLinks } from '../../lib/entityLinks'
 import { useLinkTargets } from '../../stores/linkTargets'
-import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark } from '../../lib/prompts'
+import { currentPrompt, markTime, promptIndex, waitingUid, withWaiting, type PromptMark, type HistoryPoint } from '../../lib/prompts'
 
 /** A file the agent saved while it worked, as a card. */
 const savedFile = (f: SessionFileRecord): StripFile => ({ key: f.id, name: f.filename, size: f.size, mimeType: f.mime_type, path: `/files/${f.file_id}` })
@@ -97,8 +97,13 @@ type Props = {
     byPlatformName?: boolean
     /** Every prompt the person sent, as the server lists them: the prompt ruler's marks. */
     prompts?: PromptMark[]
-    /** Load the history back to a prompt that is not on the page yet, to jump to it. */
-    onLoadThrough?: (mark: PromptMark) => Promise<void>
+    /** Load the history back to an entry that is not on the page yet, to jump to it. */
+    onLoadThrough?: (mark: HistoryPoint) => Promise<void>
+    /** An entry to open the conversation at, from a search result. `time` is when it was written,
+     * where that is known. Pass it once the history has loaded. */
+    jump?: { uid: string; time?: string }
+    /** The jump was made, or the entry is gone. */
+    onJumped?: () => void
 }
 
 function stopTime(entry: ChatMessage | undefined) {
@@ -142,7 +147,7 @@ function inParts(turn: Turn) {
     return turn.blocks.length > 1
 }
 
-export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough }: Props) {
+export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, greeting, greetingMeta, hasOlder, bottomInset = 0, topInset = 0, insetRight = 0, compact, onScrollbarWidth, loadingOlder, onLoadOlder, onReact, error, clientCalls, trailCalls, questions, pages, byPlatformName, prompts, onLoadThrough, jump: target, onJumped }: Props) {
     const { entries } = state
     const me = useSession((s) => s.user)
     // The apps' names, for the mark on a message an app's page sent.
@@ -275,6 +280,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
             <UserMessage
                 key={e.uid}
                 data-prompt-uid={e.uid}
+                data-history-uid={e.uid}
                 className="scroll-mt-24"
                 name={from?.name ?? 'You'}
                 seed={from?.seed ?? (request.user || me?.username)}
@@ -327,7 +333,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
         if (stats?.provider && stats.model) prices.load(stats.provider, stats.model)
         const price = stats?.provider && stats.model ? prices.prices[`${stats.provider}/${stats.model}`] : undefined
         return (
-            <div key={`reply-${turn.key}`} className="flex flex-col gap-8">
+            <div key={`reply-${turn.key}`} data-history-uid={outcome?.uid} className="flex flex-col gap-8">
                 {(text != null || attachments.length > 0) && (
                     <AgentReply
                         stats={stats ? statsLine(stats, price, inParts(turn) ? outcomeDurationMs(outcome) : undefined) : undefined}
@@ -369,7 +375,7 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
                 return (
                     // Said on the way: no footer of its own, but it can be copied, from a button that
                     // shows on hover or focus in a gutter the text leaves free.
-                    <div key={block.id} data-said className="group relative pr-32">
+                    <div key={block.id} data-said data-history-uid={block.id} className="group relative pr-32">
                         <Markdown>{rewriteEntityLinks(agent.id, block.text)}</Markdown>
                         {/* Placed by its wrapper: the button sets its own position, relative, for its badge. */}
                         <span className="absolute top-0 right-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
@@ -672,6 +678,50 @@ export function MessageList({ liveCall, liveSpeaking, state, agent, topicId, gre
     useEffect(() => {
         if (pendingJump.current && scrollToPrompt(pendingJump.current)) pendingJump.current = null
     }, [entries, scrollToPrompt])
+
+    // Opening at one entry, from a search result: load back to it, put it on the reading line and
+    // mark it for a moment.
+    const loadedTo = useRef<string | null>(null)
+    useEffect(() => {
+        if (!target) return
+        const at = entries.findIndex((e) => e.uid === target.uid)
+        if (at < 0) {
+            if (loadingOlder) return
+            // With its time, one request reaches it; without, older pages are walked back.
+            if (target.time && onLoadThrough) {
+                if (loadedTo.current !== target.uid) {
+                    loadedTo.current = target.uid
+                    void onLoadThrough({ uid: target.uid, timestamp: target.time })
+                    return
+                }
+            } else if (hasOlder) {
+                onLoadOlder()
+                return
+            }
+            // It is gone: the chat stays at its end.
+            onJumped?.()
+            return
+        }
+        // Let go of the end first, or the list scrolls straight back to it.
+        if (pinned) {
+            setPinned(false)
+            return
+        }
+        const view = scroller.current
+        if (!view) return
+        // An entry that draws nothing of its own (a reply said twice) is shown by the next one.
+        let node: HTMLElement | null = null
+        for (let i = at; i < entries.length && !node; i += 1) {
+            node = view.querySelector<HTMLElement>(`[data-history-uid="${CSS.escape(entries[i].uid)}"]`)
+        }
+        if (node) {
+            view.scrollTop += node.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientHeight / 3
+            const found = node
+            found.setAttribute('data-found', '')
+            window.setTimeout(() => found.removeAttribute('data-found'), 1600)
+        }
+        onJumped?.()
+    }, [target, entries, pinned, hasOlder, loadingOlder, onLoadOlder, onLoadThrough, onJumped])
 
     // Alt+↑/↓ step to the previous or next prompt from anywhere but a text field.
     useEffect(() => {

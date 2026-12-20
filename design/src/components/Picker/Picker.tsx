@@ -16,7 +16,14 @@ import { Presence, popoverMotion } from "../../lib/Motion";
 import { Floating, inFloating } from "../Floating/Floating";
 import { Skeleton } from "../Skeleton/Skeleton";
 
-export type PickerSection<T> = { label?: ReactNode; items: T[] };
+export type PickerSection<T> = {
+  label?: ReactNode;
+  items: T[];
+  /** This section's results are still coming: placeholder rows stand in for them. */
+  loading?: boolean;
+  /** A line of text under the section's rows. */
+  note?: ReactNode;
+};
 
 export type PickerProps<T> = {
   /** Names the list for assistive tech: "Agents", "Conversations". */
@@ -30,7 +37,17 @@ export type PickerProps<T> = {
     onChange: (value: string) => void;
     /** `client`: the caller filters `sections` from the whole list. `server`: each change fetches a page, so the list may be longer than what is shown. */
     mode?: "client" | "server";
+    /** Between the search icon and the field: a scope chip, or a mode mark. */
+    prefix?: ReactNode;
+    /** At the field's end, after the total: a sheet's Cancel. */
+    suffix?: ReactNode;
+    autoFocus?: boolean;
   };
+  /** Keys in the field, before the picker's own. Call `preventDefault` to keep one from it. */
+  onFieldKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
+  /** Keep the highlighted row when `sections` change under the same words, as when a slower group
+   * of results arrives. */
+  keepSelection?: boolean;
   /** Called once when the list is scrolled to its end, to fetch the next page. */
   onEndReached?: () => void;
   /** A page is being fetched: placeholder rows while the list is empty, a loading row at its end after. */
@@ -49,8 +66,12 @@ export type PickerProps<T> = {
   footer?: ReactNode;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Row height in px, for windowing long lists. */
-  itemHeight?: number;
+  /** Row height in px, for windowing long lists; a function when rows differ. */
+  itemHeight?: number | ((item: T) => number);
+  /** The list's tallest height in px before it scrolls. */
+  maxHeight?: number;
+  /** Fill the container: no border, ground or set width, and the list takes the height left. */
+  fill?: boolean;
   /** Panel width in px. */
   width?: number;
   /** Which edge of the trigger the popup lines up with. */
@@ -58,9 +79,14 @@ export type PickerProps<T> = {
   className?: string;
 };
 
-type Row<T> = { kind: "label"; label: ReactNode; key: string } | { kind: "item"; item: T; index: number; key: string };
+type Row<T> =
+  | { kind: "label"; label: ReactNode; key: string }
+  | { kind: "loading"; key: string }
+  | { kind: "note"; note: ReactNode; key: string }
+  | { kind: "item"; item: T; index: number; key: string };
 
 const LABEL_HEIGHT = 28;
+const LOADING_HEIGHT = 96;
 const MAX_HEIGHT = 360;
 const OVERSCAN = 6;
 
@@ -86,6 +112,10 @@ export function Picker<T>({
   open: openProp,
   onOpenChange,
   itemHeight = 45,
+  maxHeight = MAX_HEIGHT,
+  fill,
+  onFieldKeyDown,
+  keepSelection,
   width = 340,
   align = "start",
   className,
@@ -102,27 +132,60 @@ export function Picker<T>({
   const list = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
 
-  const { rows, items, offsets, height } = useMemo(() => {
+  const { rows, items, keys, offsets, heights, height } = useMemo(() => {
     const rows: Row<T>[] = [];
     const items: T[] = [];
+    const keys: string[] = [];
     sections.forEach((s, si) => {
-      if (!s.items.length) return;
+      if (!s.items.length && !s.loading && !s.note) return;
       if (s.label) rows.push({ kind: "label", label: s.label, key: `label-${si}` });
       s.items.forEach((item) => {
-        rows.push({ kind: "item", item, index: items.length, key: getKey(item) });
+        const key = getKey(item);
+        rows.push({ kind: "item", item, index: items.length, key });
         items.push(item);
+        keys.push(key);
       });
+      if (s.loading) rows.push({ kind: "loading", key: `loading-${si}` });
+      if (s.note) rows.push({ kind: "note", note: s.note, key: `note-${si}` });
     });
     const offsets: number[] = [];
+    const heights: number[] = [];
     let y = 0;
     for (const r of rows) {
+      const h =
+        r.kind === "label" || r.kind === "note"
+          ? LABEL_HEIGHT
+          : r.kind === "loading"
+            ? LOADING_HEIGHT
+            : typeof itemHeight === "function"
+              ? itemHeight(r.item)
+              : itemHeight;
       offsets.push(y);
-      y += r.kind === "label" ? LABEL_HEIGHT : itemHeight;
+      heights.push(h);
+      y += h;
     }
-    return { rows, items, offsets, height: y };
+    return { rows, items, keys, offsets, heights, height: y };
   }, [sections, getKey, itemHeight]);
 
-  useEffect(() => setActive(0), [search.value, sections]);
+  const rowHeight = typeof itemHeight === "number" ? itemHeight : 45;
+
+  // New words or a new list start at the top. With `keepSelection`, a list that only changes
+  // under the same words leaves the highlight on the same row.
+  useEffect(() => setActive(0), [search.value, keepSelection ? null : sections]);
+  const activeKey = useRef<string | undefined>(undefined);
+  const words = useRef(search.value);
+  useEffect(() => {
+    if (!keepSelection) return;
+    const changed = words.current !== search.value;
+    words.current = search.value;
+    const at = changed || activeKey.current === undefined ? -1 : keys.indexOf(activeKey.current);
+    if (at >= 0) setActive(at);
+    else activeKey.current = keys[changed ? 0 : active];
+  }, [keys, keepSelection, search.value]);
+  useEffect(() => {
+    activeKey.current = keys[active];
+    // Only a move of the highlight updates what is remembered, not a change of the list.
+  }, [active]);
 
   // Ask for the next page when the end is in view (once per list length).
   const endedAt = useRef(-1);
@@ -130,12 +193,12 @@ export function Picker<T>({
     if (!onEndReached || loading || !open) return;
     const el = list.current;
     if (!el) return;
-    const atEnd = el.scrollTop + el.clientHeight >= height - 2 * itemHeight;
+    const atEnd = el.scrollTop + el.clientHeight >= height - 2 * rowHeight;
     if (atEnd && endedAt.current !== items.length) {
       endedAt.current = items.length;
       onEndReached();
     }
-  }, [scrollTop, height, items.length, loading, open, onEndReached, itemHeight]);
+  }, [scrollTop, height, items.length, loading, open, onEndReached, rowHeight]);
 
   // Keep the active row in view.
   useEffect(() => {
@@ -144,8 +207,8 @@ export function Picker<T>({
     if (!el || row < 0) return;
     const top = offsets[row];
     if (top < el.scrollTop) el.scrollTop = top;
-    else if (top + itemHeight > el.scrollTop + el.clientHeight) el.scrollTop = top + itemHeight - el.clientHeight;
-  }, [active, rows, offsets, itemHeight]);
+    else if (top + heights[row] > el.scrollTop + el.clientHeight) el.scrollTop = top + heights[row] - el.clientHeight;
+  }, [active, rows, offsets, heights]);
 
   // Close on a click outside.
   useEffect(() => {
@@ -158,6 +221,8 @@ export function Picker<T>({
   });
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    onFieldKeyDown?.(e);
+    if (e.defaultPrevented) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
       setActive((a) => Math.min(items.length - 1, a + 1));
@@ -174,7 +239,8 @@ export function Picker<T>({
     }
   };
 
-  const viewport = Math.min(height, MAX_HEIGHT);
+  // A filling list's height isn't known here, so it draws every row.
+  const viewport = fill ? height : Math.min(height, maxHeight);
   let first = 0;
   while (first < rows.length - 1 && offsets[first + 1] <= scrollTop) first++;
   let last = first;
@@ -189,16 +255,18 @@ export function Picker<T>({
       // The inline panel is page furniture: it does not arrive, so it does not animate.
       {...(trigger ? popoverMotion : {})}
       className={cx(
-        "flex flex-col overflow-hidden rounded-xl border border-border-strong",
-        trigger ? "surface-float shadow-popover" : "bg-surface",
+        "flex flex-col overflow-hidden",
+        fill ? "min-h-0 w-full flex-1" : "rounded-xl border border-border-strong",
+        !fill && (trigger ? "surface-float shadow-popover" : "bg-surface"),
         className,
       )}
-      style={{ width }}
+      style={fill ? undefined : { width }}
     >
       <label className="flex items-center gap-8 border-b border-border px-14 py-12">
         <Icon name="search" size={15} tone="faint" />
+        {search.prefix}
         <input
-          autoFocus={!!trigger}
+          autoFocus={search.autoFocus ?? !!trigger}
           role="combobox"
           aria-expanded
           aria-controls={listId}
@@ -211,16 +279,17 @@ export function Picker<T>({
           className="min-w-0 flex-1 bg-transparent type-body text-fg caret-live outline-none placeholder:text-faint"
         />
         {search.total != null && <span className="type-mono-xs text-faint whitespace-nowrap">{search.total}</span>}
+        {search.suffix}
       </label>
-      {filters && <div className="flex gap-4 px-10 pt-8">{filters}</div>}
+      {filters && <div className="flex shrink-0 gap-4 overflow-x-auto px-10 pt-8 *:shrink-0">{filters}</div>}
       <div
         ref={list}
         id={listId}
         role="listbox"
         aria-label={label}
         onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-        className="relative overflow-y-auto"
-        style={{ height: viewport }}
+        className={cx("relative overflow-y-auto", fill && "min-h-0 flex-1")}
+        style={fill ? undefined : { height: viewport }}
       >
         <div style={{ height, position: "relative" }}>
           {rows.slice(from, to).map((r, i) => {
@@ -237,6 +306,33 @@ export function Picker<T>({
                 </div>
               );
             }
+            if (r.kind === "note") {
+              return (
+                <div
+                  key={r.key}
+                  role="presentation"
+                  className="absolute inset-x-0 flex items-center px-14 type-small text-faint"
+                  style={{ top: at, height: LABEL_HEIGHT }}
+                >
+                  {r.note}
+                </div>
+              );
+            }
+            if (r.kind === "loading") {
+              return (
+                // A listbox may hold only options, so the placeholder is for the eye.
+                <Skeleton
+                  key={r.key}
+                  role="presentation"
+                  aria-hidden
+                  aria-label={undefined}
+                  variant="lines"
+                  lines={3}
+                  className="absolute inset-x-0 px-14 py-14"
+                  style={{ top: at, height: LOADING_HEIGHT }}
+                />
+              );
+            }
             const isActive = r.index === active;
             return (
               <div
@@ -250,7 +346,7 @@ export function Picker<T>({
                   if (trigger) setOpen(false);
                 }}
                 className={cx("absolute inset-x-0 flex cursor-pointer items-center px-14 transition-colors", isActive && "bg-raised")}
-                style={{ top: at, height: itemHeight }}
+                style={{ top: at, height: heights[from + i] }}
               >
                 {renderItem(r.item, { active: isActive, query: search.value })}
               </div>
@@ -265,6 +361,7 @@ export function Picker<T>({
           </div>
         ) : (
           items.length === 0 &&
+          !sections.some((s) => s.loading) &&
           empty && (
             <div role="status" className="flex flex-col items-center gap-4 px-14 py-20 text-center type-small text-muted">
               {empty}
@@ -296,18 +393,34 @@ export function Picker<T>({
   );
 }
 
-/** Bolds the part of `text` that matches the query, as picker rows do. */
-export function HighlightMatch({ text, query }: { text: string; query: string }) {
-  const q = query.trim();
-  const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
-  if (at < 0) return <>{text}</>;
-  return (
-    <>
-      {text.slice(0, at)}
-      <mark className="bg-transparent font-semibold text-fg">{text.slice(at, at + q.length)}</mark>
-      {text.slice(at + q.length)}
-    </>
-  );
+/**
+ * Bolds what matched, as picker rows do: the part of `text` that holds the query, or the given
+ * `ranges`, `[start, end)` in characters.
+ */
+export function HighlightMatch({ text, query = "", ranges }: { text: string; query?: string; ranges?: readonly (readonly [number, number])[] }) {
+  // By code point, so a range counted in characters lands right after an emoji.
+  const chars = Array.from(text);
+  let marks = ranges;
+  if (!marks) {
+    const q = query.trim();
+    const at = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+    if (at < 0) return <>{text}</>;
+    const start = Array.from(text.slice(0, at)).length;
+    marks = [[start, start + Array.from(q).length]];
+  }
+  const parts: ReactNode[] = [];
+  let done = 0;
+  marks.forEach(([start, end], i) => {
+    parts.push(chars.slice(done, start).join(""));
+    parts.push(
+      <mark key={i} className="bg-transparent font-semibold text-fg">
+        {chars.slice(start, end).join("")}
+      </mark>,
+    );
+    done = end;
+  });
+  parts.push(chars.slice(done).join(""));
+  return <>{parts}</>;
 }
 
 /** A footer action: "+ Create agent", "All bundles →". */

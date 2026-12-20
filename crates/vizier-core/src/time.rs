@@ -75,6 +75,11 @@ pub fn stored(at: Timestamp) -> String {
     at.with_timezone(&Utc).to_rfc3339()
 }
 
+/// Reads a moment written by [`stored`].
+pub fn parse_stored(text: &str) -> anyhow::Result<Timestamp> {
+    Ok(DateTime::parse_from_rfc3339(text)?.with_timezone(&Local))
+}
+
 /// [`stored`] for the current moment.
 pub fn stored_now() -> String {
     stored(now())

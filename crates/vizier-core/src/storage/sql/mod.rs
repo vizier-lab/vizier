@@ -495,6 +495,12 @@ pub trait Dialect: Send + Sync {
     /// Empty on SQLite, where `BEGIN IMMEDIATE`
     /// already serialises every writer.
     fn share_lock_suffix(&self) -> &'static str;
+    /// A `WHERE` fragment matching the `session_history` row aliased `alias` against the word
+    /// query bound at `?param`.
+    fn text_match(&self, alias: &str, param: usize) -> String;
+    /// The value to bind for [`Self::text_match`]: every word required, each matched by its
+    /// beginning. Words are quoted, so none of them is read as query syntax.
+    fn text_query(&self, words: &[String]) -> String;
 }
 
 /// Which backend a store runs on, for diagnostics and backend-specific setup only.

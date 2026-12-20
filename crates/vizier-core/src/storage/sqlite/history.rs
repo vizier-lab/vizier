@@ -1,5 +1,5 @@
 use crate::time::Timestamp;
-use crate::storage::sql::{self, OptionalExtension, params};
+use crate::storage::sql::{self, OptionalExtension, SqlValue, params};
 use anyhow::Result;
 use crate::storage::fence::Scope;
 use chrono::NaiveDate;
@@ -8,12 +8,12 @@ use uuid::Uuid;
 
 use crate::{
     schema::{
-        ClientCallOutcome, ReactionEntry, SessionHistory, SessionHistoryContent,
+        ClientCallOutcome, ReactionEntry, SessionHistory, SessionHistoryContent, TextAuthor,
         VizierAttachment, VizierAttachmentContent, VizierResponse, VizierResponseContent,
         VizierSession,
     },
     storage::{
-        history::{HistoryStorage, is_non_user_channel},
+        history::{HistoryStorage, SessionMatches, TextMatch, is_non_user_channel},
         sqlite::SqlStorage,
     },
 };
@@ -28,8 +28,8 @@ use crate::{
 fn insert_history_sql(dialect: &dyn sql::Dialect) -> String {
     format!(
         "INSERT INTO session_history \
-         (uid, agent_id, channel, topic, timestamp, content_type, data, seq) \
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, {})",
+         (uid, agent_id, channel, topic, timestamp, content_type, data, seq, author, text) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, {}, ?8, ?9)",
         dialect.next_sequence_value("session_history", "seq")
     )
 }
@@ -89,7 +89,9 @@ pub(super) fn write_history_entry_at(
             session.2,
             entry.timestamp.timestamp_millis(),
             content_type,
-            data
+            data,
+            entry.content.searchable_text().map(|(author, _)| author.as_str()),
+            entry.content.searchable_text().map(|(_, text)| text),
         ],
     )?;
     for (agent_id, artifact_id) in references {
@@ -140,7 +142,9 @@ pub(super) fn insert_history_entry(
             session.2,
             entry.timestamp.timestamp_millis(),
             content_type_discriminant(&entry.content),
-            serde_json::to_string(entry)?
+            serde_json::to_string(entry)?,
+            entry.content.searchable_text().map(|(author, _)| author.as_str()),
+            entry.content.searchable_text().map(|(_, text)| text),
         ],
     )?;
     Ok(())
@@ -557,6 +561,108 @@ impl SqlStorage {
 
 #[async_trait::async_trait]
 impl HistoryStorage for SqlStorage {
+    async fn history_text_pending(&self) -> Result<bool> {
+        crate::storage::migrations::history_text_fill::pending(&self.conn)
+    }
+
+    async fn count_text_matches(
+        &self,
+        agent_ids: &[String],
+        words: &[String],
+    ) -> Result<Vec<SessionMatches>> {
+        if agent_ids.is_empty() || words.is_empty() {
+            return Ok(Vec::new());
+        }
+        let conn = self.conn.lock()?;
+        let places = (2..agent_ids.len() + 2)
+            .map(|i| format!("?{i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT h.agent_id, h.channel, h.topic, COUNT(*) FROM session_history h \
+             WHERE {} AND h.agent_id IN ({places}) GROUP BY h.agent_id, h.channel, h.topic",
+            conn.dialect().text_match("h", 1)
+        );
+        let mut values = vec![SqlValue::Text(conn.dialect().text_query(words))];
+        values.extend(agent_ids.iter().map(|a| SqlValue::Text(a.clone())));
+        let rows = conn.query_all(&sql, values)?;
+        rows.iter()
+            .map(|row| {
+                Ok(SessionMatches {
+                    agent_id: row.get(0)?,
+                    channel: row.get(1)?,
+                    topic: row.get(2)?,
+                    count: row.get(3)?,
+                })
+            })
+            .collect()
+    }
+
+    async fn text_matches(
+        &self,
+        sessions: &[SessionMatches],
+        words: &[String],
+        limit: usize,
+    ) -> Result<Vec<TextMatch>> {
+        // Conversations per statement, well inside both backends' parameter limits.
+        const CHUNK: usize = 200;
+        if sessions.is_empty() || words.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let conn = self.conn.lock()?;
+        let mut found: Vec<(i64, TextMatch)> = Vec::new();
+        for chunk in sessions.chunks(CHUNK) {
+            let mut values = vec![SqlValue::Text(conn.dialect().text_query(words))];
+            let places: Vec<String> = chunk
+                .iter()
+                .map(|session| {
+                    let n = values.len();
+                    values.push(SqlValue::Text(session.agent_id.clone()));
+                    values.push(SqlValue::Text(session.channel.clone()));
+                    let topic = match &session.topic {
+                        Some(topic) => {
+                            values.push(SqlValue::Text(topic.clone()));
+                            format!("h.topic = ?{}", n + 3)
+                        }
+                        None => "h.topic IS NULL".to_string(),
+                    };
+                    format!("(h.agent_id = ?{} AND h.channel = ?{} AND {topic})", n + 1, n + 2)
+                })
+                .collect();
+            let sql = format!(
+                "SELECT h.uid, h.agent_id, h.channel, h.topic, h.timestamp, h.author, h.text \
+                 FROM session_history h WHERE {} AND ({}) \
+                 ORDER BY h.timestamp DESC, h.seq DESC LIMIT {limit}",
+                conn.dialect().text_match("h", 1),
+                places.join(" OR ")
+            );
+            for row in conn.query_all(&sql, values)? {
+                let millis: i64 = row.get(4)?;
+                let author: String = row.get(5)?;
+                let (Some(at), Some(author)) =
+                    (crate::time::from_millis_opt(millis), TextAuthor::parse(&author))
+                else {
+                    continue;
+                };
+                found.push((
+                    millis,
+                    TextMatch {
+                        uid: row.get(0)?,
+                        agent_id: row.get(1)?,
+                        channel: row.get(2)?,
+                        topic: row.get(3)?,
+                        at,
+                        author,
+                        text: row.get(6)?,
+                    },
+                ));
+            }
+        }
+        found.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+        found.truncate(limit);
+        Ok(found.into_iter().map(|(_, m)| m).collect())
+    }
+
     async fn last_activity_by_agent(
         &self,
     ) -> anyhow::Result<std::collections::HashMap<String, Timestamp>> {
@@ -877,7 +983,9 @@ impl HistoryStorage for SqlStorage {
                 session.2,
                 entry.timestamp.timestamp_millis(),
                 "Checkpoint",
-                data
+                data,
+                None::<&str>,
+                None::<&str>,
             ],
         )?;
         tx.commit()?;
@@ -1206,7 +1314,9 @@ mod tests {
                 "General",
                 2,
                 "Request",
-                "{}"
+                "{}",
+                None::<String>,
+                None::<String>
             ],
         )
         .unwrap();

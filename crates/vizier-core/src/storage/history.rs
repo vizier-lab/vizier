@@ -3,7 +3,7 @@ use anyhow::Result;
 
 
 use crate::{
-    schema::{SessionHistory, SessionHistoryContent, VizierSession},
+    schema::{SessionHistory, SessionHistoryContent, TextAuthor, VizierSession},
     storage::VizierStorage,
 };
 
@@ -20,8 +20,54 @@ pub(crate) fn is_non_user_channel(channel_slug: &str) -> bool {
         || channel_slug.starts_with("inter_agent__")
 }
 
+/// How many entries of one conversation match a word query.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SessionMatches {
+    pub agent_id: String,
+    /// The channel's slug.
+    pub channel: String,
+    pub topic: Option<String>,
+    pub count: u64,
+}
+
+/// One entry whose text matches a word query.
+#[derive(Debug, Clone)]
+pub struct TextMatch {
+    pub uid: String,
+    pub agent_id: String,
+    pub channel: String,
+    pub topic: Option<String>,
+    pub at: Timestamp,
+    pub author: TextAuthor,
+    pub text: String,
+}
+
 #[async_trait::async_trait]
 pub trait HistoryStorage {
+    /// Whether entries saved before they had searchable text are still being filled in.
+    async fn history_text_pending(&self) -> Result<bool> {
+        Ok(false)
+    }
+
+    /// The conversations of these agents with entries holding every word, and how many.
+    async fn count_text_matches(
+        &self,
+        _agent_ids: &[String],
+        _words: &[String],
+    ) -> Result<Vec<SessionMatches>> {
+        Ok(Vec::new())
+    }
+
+    /// The newest `limit` matching entries of these conversations.
+    async fn text_matches(
+        &self,
+        _sessions: &[SessionMatches],
+        _words: &[String],
+        _limit: usize,
+    ) -> Result<Vec<TextMatch>> {
+        Ok(Vec::new())
+    }
+
     /// The newest history entry of each agent that has any: when it was last active.
     async fn last_activity_by_agent(
         &self,
@@ -173,6 +219,27 @@ pub async fn save_with_busy_retry(
 
 #[async_trait::async_trait]
 impl HistoryStorage for VizierStorage {
+    async fn history_text_pending(&self) -> Result<bool> {
+        self.0.history_text_pending().await
+    }
+
+    async fn count_text_matches(
+        &self,
+        agent_ids: &[String],
+        words: &[String],
+    ) -> Result<Vec<SessionMatches>> {
+        self.0.count_text_matches(agent_ids, words).await
+    }
+
+    async fn text_matches(
+        &self,
+        sessions: &[SessionMatches],
+        words: &[String],
+        limit: usize,
+    ) -> Result<Vec<TextMatch>> {
+        self.0.text_matches(sessions, words, limit).await
+    }
+
     async fn get_session_history_entry(
         &self,
         session: &VizierSession,

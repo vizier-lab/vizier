@@ -20,7 +20,7 @@ service Agents {
   rpc GetAgentSharing(GetAgentSharingRequest) returns (GetAgentSharingResponse);
   rpc GetAgentUsage(GetAgentUsageRequest) returns (GetAgentUsageResponse);
   rpc ListAgentChanges(ListAgentChangesRequest) returns (ListAgentChangesResponse);
-  // The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.
+  // The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text.
   rpc ListAgentConversations(ListAgentConversationsRequest) returns (ListAgentConversationsResponse);
   rpc ListAgentUsageCalls(ListAgentUsageCallsRequest) returns (ListAgentUsageCallsResponse);
   rpc ListAgents(ListAgentsRequest) returns (ListAgentsResponse);
@@ -387,7 +387,7 @@ message ListAgentChangesResponseData {
 message ListAgentConversationsRequest {
   // Agent ID
   string agent_id = 1;
-  // Matches titles, and message text within the agent's newest 5,000 messages.
+  // Matches titles and message text.
   optional string q = 2;
   optional ConversationKind.Enum channel = 3;
   // The `next` of the previous page.

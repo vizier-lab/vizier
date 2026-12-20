@@ -184,6 +184,7 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
       addHref="#new"
       settingsHref="#settings"
       settingsActive={view === "settings"}
+      onSearch={() => {}}
       onToggleTheme={() => {}}
       agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}
       user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}

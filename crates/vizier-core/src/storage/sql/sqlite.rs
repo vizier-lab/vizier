@@ -2,9 +2,10 @@
 //! used it before the SQL layer existed. Statements go through `rusqlite`'s prepared-statement
 //! cache.
 
+use std::ops::Deref;
 use std::sync::Arc;
 
-use parking_lot::{Mutex, MutexGuard};
+use parking_lot::Mutex;
 use rusqlite::types::{Value, ValueRef};
 
 use super::{Backend, Dialect, Error, Pool, RawConn, Result, Row, SqlValue};
@@ -34,8 +35,15 @@ impl Pool for SqlitePool {
     }
 }
 
-struct SqliteConn<'p> {
-    conn: MutexGuard<'p, rusqlite::Connection>,
+/// The shared [`super::Connection`] over a `rusqlite` connection the caller holds, for schema
+/// work that runs before a store owns it.
+pub(crate) fn borrowed(conn: &rusqlite::Connection) -> super::Connection<'_> {
+    super::Connection::new(Box::new(SqliteConn { conn }))
+}
+
+/// Either a pooled guard or a borrowed connection.
+struct SqliteConn<C> {
+    conn: C,
 }
 
 fn to_value(v: SqlValue) -> Value {
@@ -73,7 +81,7 @@ pub(crate) fn map_err(e: rusqlite::Error) -> Error {
     }
 }
 
-impl RawConn for SqliteConn<'_> {
+impl<C: Deref<Target = rusqlite::Connection>> RawConn for SqliteConn<C> {
     fn backend(&self) -> Backend {
         Backend::Sqlite
     }
@@ -139,5 +147,20 @@ impl Dialect for SqliteDialect {
 
     fn share_lock_suffix(&self) -> &'static str {
         ""
+    }
+
+    fn text_match(&self, alias: &str, param: usize) -> String {
+        format!(
+            "{alias}.text_id IN (SELECT rowid FROM session_history_fts \
+             WHERE session_history_fts MATCH ?{param})"
+        )
+    }
+
+    fn text_query(&self, words: &[String]) -> String {
+        words
+            .iter()
+            .map(|w| format!("\"{}\"*", w.replace('"', "\"\"")))
+            .collect::<Vec<_>>()
+            .join(" AND ")
     }
 }

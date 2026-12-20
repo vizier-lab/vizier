@@ -307,7 +307,7 @@ fn write_key_id(conn: &Connection, key_id: &str) -> Result<()> {
 
 /// The first key id found in a protected column, used only when `state:secrets.key_id` is
 /// absent. A missing table (unit tests, a fresh workspace) is simply nothing to find.
-fn scan_for_key_id(conn: &Connection) -> Result<Option<String>> {
+pub(crate) fn scan_for_key_id(conn: &Connection) -> Result<Option<String>> {
     if let Some(key_id) = read_key_id(conn)? {
         return Ok(Some(key_id));
     }
@@ -336,6 +336,7 @@ const PROTECTED_SCAN: &[(&str, &str)] = &[
     ("custom_provider", "data"),
     ("integration", "settings"),
     ("agent_config", "data"),
+    ("agent_config", "settings"),
     ("global_config", "data"),
     ("whatsapp_store", "value"),
 ];

@@ -1,5 +1,6 @@
 import { Button, Dialog, EntryList, EntryRow, MenuItem, MoreMenu, Notice, SecretReveal, Select, Skeleton, SortSelect, TextField } from '@vizier/design'
-import { useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useEffect, useState } from 'react'
 import { createApiKey, deleteApiKey, type ApiKey } from '../api/endpoints/auth'
 import { longDate, relativeTime } from '../lib/format'
 import { usePagedList } from '../lib/usePagedList'
@@ -25,6 +26,14 @@ const expired = (key: ApiKey) => !!key.expires_at && new Date(key.expires_at).ge
 export default function SettingsApiKeys() {
     const list = usePagedList<ApiKey>('/auth/api-keys', { sort: 'created' })
     const [creating, setCreating] = useState(false)
+    // `?new=1` is the search's "Create API key".
+    const [params, setParams] = useSearchParams()
+    const asked = params.get('new') === '1'
+    useEffect(() => {
+        if (!asked) return
+        setCreating(true)
+        setParams({}, { replace: true })
+    }, [asked, setParams])
     const [revealed, setRevealed] = useState<{ name: string; key: string }>()
     const [deleting, setDeleting] = useState<ApiKey | null>(null)
 

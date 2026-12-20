@@ -1,11 +1,13 @@
 use crate::time::Timestamp;
 use anyhow::{Context, Result, anyhow};
 
-use crate::storage::sql::{OptionalExtension, params};
+use std::collections::HashMap;
+
+use crate::storage::sql::{OptionalExtension, SqlValue, params};
 use crate::{
     schema::{
         AgentConfig, CoreRevision, CoreRevisionSummary, PaginatedCoreRevisions, RevisionDiff,
-        RevisionOrigin, RevisionTrigger, RollbackResponse,
+        RevisionOrigin, RevisionTrigger, RollbackResponse, Share, ShareGrant,
     },
     storage::{
         agent::AgentStorage,
@@ -13,7 +15,7 @@ use crate::{
         sqlite::{
             SqlStorage,
             core_revision::{self, CoreRevisionRow},
-            memory_revision,
+            memory_revision, opt_text, text,
         },
     },
 };
@@ -44,6 +46,7 @@ pub(crate) fn delete_agent_data(conn: &crate::storage::sql::Connection, agent_id
         "memory_edge",
         "memory_node",
         "memory",
+        "agent_share",
     ] {
         conn.execute(
             &format!("DELETE FROM {table} WHERE agent_id = ?1"),
@@ -139,56 +142,172 @@ fn summary(row: &CoreRevisionRow, latest_seq: i64) -> CoreRevisionSummary {
     }
 }
 
+/// Every column of `agent_config` but `agent_id`. A config's other fields are its `settings`.
+const CONFIG_COLUMNS: [&str; 7] =
+    ["name", "description", "owner_id", "avatar_url", "provider", "model", "settings"];
+
+/// The fields of a config that are stored outside `settings`.
+const OUTSIDE_SETTINGS: [&str; 7] =
+    ["name", "description", "owner_id", "avatar_url", "provider", "model", "shared_to"];
+
+/// The values of [`CONFIG_COLUMNS`], for a config as it is to be stored (secrets already sealed).
+fn config_values(config: &AgentConfig) -> Result<Vec<SqlValue>> {
+    let mut settings = serde_json::to_value(config)?;
+    let fields = settings.as_object_mut().context("an agent config is a JSON object")?;
+    for field in OUTSIDE_SETTINGS {
+        fields.remove(field);
+    }
+    Ok(vec![
+        text(&config.name),
+        opt_text(config.description.as_ref()),
+        opt_text(config.owner_id.as_ref()),
+        opt_text(config.avatar_url.as_ref()),
+        text(config.provider.to_string()),
+        text(&config.model),
+        text(serde_json::to_string(&settings)?),
+    ])
+}
+
+/// `agent_id` first, then [`config_values`], numbered in that order.
+fn config_params(agent_id: &str, config: &AgentConfig) -> Result<Vec<SqlValue>> {
+    let mut values = vec![text(agent_id)];
+    values.extend(config_values(config)?);
+    Ok(values)
+}
+
+pub(crate) fn insert_row(
+    conn: &crate::storage::sql::Connection,
+    table: &str,
+    agent_id: &str,
+    config: &AgentConfig,
+) -> Result<()> {
+    conn.execute(
+        &format!(
+            "INSERT INTO {table} (agent_id, {}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            CONFIG_COLUMNS.join(", ")
+        ),
+        config_params(agent_id, config)?,
+    )?;
+    Ok(())
+}
+
+/// Who an agent is shared with, in order, one row per grant. A share always includes Chat; a
+/// person listed twice counts once, as their first entry decides access.
+pub(crate) fn insert_shares(
+    conn: &crate::storage::sql::Connection,
+    agent_id: &str,
+    shared_to: &[Share],
+) -> Result<()> {
+    let mut seen = std::collections::HashSet::new();
+    for (position, share) in shared_to.iter().enumerate() {
+        if !seen.insert(&share.user_id) {
+            continue;
+        }
+        let mut grants = share.grants.clone();
+        grants.insert(ShareGrant::Chat);
+        for grant in grants.iter().map(|g| g.as_str()) {
+            conn.execute(
+                "INSERT INTO agent_share (agent_id, user_id, grant_name, position) VALUES (?1, ?2, ?3, ?4)",
+                params![agent_id, share.user_id, grant, position as i64],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The shares of the agents `filter` finds, by agent, in the order they were saved.
+fn load_shares(
+    conn: &crate::storage::sql::Connection,
+    filter: &str,
+    args: Vec<SqlValue>,
+) -> Result<HashMap<String, Vec<Share>>> {
+    let sql = format!(
+        "SELECT agent_id, user_id, grant_name FROM agent_share {filter} ORDER BY agent_id, position"
+    );
+    let mut shares: HashMap<String, Vec<Share>> = HashMap::new();
+    for row in conn.query_all(&sql, args)? {
+        let (agent_id, user_id, grant): (String, String, String) = (row.get(0)?, row.get(1)?, row.get(2)?);
+        let of_agent = shares.entry(agent_id).or_default();
+        if of_agent.last().is_none_or(|share| share.user_id != user_id) {
+            of_agent.push(Share { user_id, grants: Default::default() });
+        }
+        if let (Some(share), Ok(grant)) = (of_agent.last_mut(), grant.parse()) {
+            share.grants.insert(grant);
+        }
+    }
+    Ok(shares)
+}
+
+/// The stored configs `filter` finds, secrets still sealed. A row that no longer reads is left
+/// out.
+fn load_configs(
+    conn: &crate::storage::sql::Connection,
+    filter: &str,
+    args: Vec<SqlValue>,
+) -> Result<Vec<(String, AgentConfig)>> {
+    let sql = format!("SELECT agent_id, {} FROM agent_config {filter}", CONFIG_COLUMNS.join(", "));
+    let mut out = Vec::new();
+    for row in conn.query_all(&sql, args)? {
+        let read = || -> Result<(String, AgentConfig)> {
+            let mut settings: serde_json::Value = serde_json::from_str(&row.get::<_, String>(7)?)?;
+            let fields = settings.as_object_mut().context("stored settings are not a JSON object")?;
+            for (column, name) in CONFIG_COLUMNS.iter().take(6).enumerate() {
+                if let Some(value) = row.get::<_, Option<String>>(column + 1)? {
+                    fields.insert(name.to_string(), value.into());
+                }
+            }
+            Ok((row.get(0)?, serde_json::from_value(settings)?))
+        };
+        if let Ok(agent) = read() {
+            out.push(agent);
+        }
+    }
+    Ok(out)
+}
+
+impl SqlStorage {
+    /// The configs of the agents `filter` (on `agent_config`) finds, with their shares and their
+    /// secrets opened.
+    fn agents_where(&self, filter: &str, args: Vec<SqlValue>) -> Result<Vec<(String, AgentConfig)>> {
+        let (configs, mut shares) = {
+            let conn = self.conn.lock()?;
+            let shared = format!("WHERE agent_id IN (SELECT agent_id FROM agent_config {filter})");
+            (load_configs(&conn, filter, args.clone())?, load_shares(&conn, &shared, args)?)
+        };
+        configs
+            .into_iter()
+            .map(|(agent_id, mut config)| {
+                config.shared_to = shares.remove(&agent_id).unwrap_or_default();
+                let config =
+                    crate::encryption::fields::decrypt_agent_config(&self.cipher, &agent_id, &config)
+                        .with_context(|| format!("agent '{agent_id}'"))?;
+                Ok((agent_id, config))
+            })
+            .collect()
+    }
+}
+
 #[async_trait::async_trait]
 impl AgentStorage for SqlStorage {
     async fn list_agents(&self) -> Result<Vec<(String, AgentConfig)>> {
-        let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare("SELECT agent_id, data FROM agent_config")?;
-        let rows = stmt
-            .query_map([], |row| {
-                let agent_id: String = row.get(0)?;
-                let data: String = row.get(1)?;
-                Ok((agent_id, data))
-            })?
-            .collect::<crate::storage::sql::Result<Vec<_>>>()?;
-        drop(stmt);
-        drop(conn);
+        self.agents_where("", vec![])
+    }
 
-        let mut agents = Vec::with_capacity(rows.len());
-        for (agent_id, data) in rows {
-            let Ok(config) = serde_json::from_str::<AgentConfig>(&data) else {
-                continue;
-            };
-            let config =
-                crate::encryption::fields::decrypt_agent_config(&self.cipher, &agent_id, &config)
-                    .with_context(|| format!("agent '{agent_id}'"))?;
-            agents.push((agent_id, config));
+    async fn agents_visible_to(&self, user_id: &str, all: bool) -> Result<Vec<(String, AgentConfig)>> {
+        if all {
+            return self.agents_where("", vec![]);
         }
-        Ok(agents)
+        self.agents_where(
+            "WHERE owner_id = ?1 OR agent_id IN (SELECT agent_id FROM agent_share WHERE user_id = ?1)",
+            vec![text(user_id)],
+        )
     }
 
     async fn get_agent(&self, agent_id: &str) -> Result<Option<AgentConfig>> {
-        let conn = self.conn.lock()?;
-        let mut stmt = conn.prepare("SELECT data FROM agent_config WHERE agent_id = ?1")?;
-        let mut rows = stmt.query_map(params![agent_id], |row| {
-            let data: String = row.get(0)?;
-            Ok(data)
-        })?;
-
-        let data = match rows.next() {
-            Some(Ok(data)) => data,
-            Some(Err(e)) => return Err(e.into()),
-            None => return Ok(None),
-        };
-        drop(rows);
-        drop(stmt);
-        drop(conn);
-
-        let config: AgentConfig = serde_json::from_str(&data)?;
-        let config =
-            crate::encryption::fields::decrypt_agent_config(&self.cipher, agent_id, &config)
-                .with_context(|| format!("agent '{agent_id}'"))?;
-        Ok(Some(config))
+        Ok(self
+            .agents_where("WHERE agent_id = ?1", vec![text(agent_id)])?
+            .pop()
+            .map(|(_, config)| config))
     }
 
     async fn create_agent(&self, agent_id: &str, config: &AgentConfig) -> Result<()> {
@@ -198,12 +317,11 @@ impl AgentStorage for SqlStorage {
             config,
             crate::encryption::ProtectMode::Write,
         )?;
-        let data = serde_json::to_string(&protected)?;
         let conn = self.conn.lock()?;
-        conn.execute(
-            "INSERT INTO agent_config (agent_id, data) VALUES (?1, ?2)",
-            params![agent_id, data],
-        )?;
+        let tx = conn.transaction()?;
+        insert_row(&tx, "agent_config", agent_id, &protected)?;
+        insert_shares(&tx, agent_id, &protected.shared_to)?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -214,15 +332,24 @@ impl AgentStorage for SqlStorage {
             config,
             crate::encryption::ProtectMode::Write,
         )?;
-        let data = serde_json::to_string(&protected)?;
+        let sets = CONFIG_COLUMNS
+            .iter()
+            .enumerate()
+            .map(|(i, column)| format!("{column} = ?{}", i + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
         let conn = self.conn.lock()?;
-        let updated = conn.execute(
-            "UPDATE agent_config SET data = ?1 WHERE agent_id = ?2",
-            params![data, agent_id],
+        let tx = conn.transaction()?;
+        let updated = tx.execute(
+            &format!("UPDATE agent_config SET {sets} WHERE agent_id = ?1"),
+            config_params(agent_id, &protected)?,
         )?;
         if updated == 0 {
             return Err(anyhow::anyhow!("Agent '{}' not found", agent_id));
         }
+        tx.execute("DELETE FROM agent_share WHERE agent_id = ?1", params![agent_id])?;
+        insert_shares(&tx, agent_id, &protected.shared_to)?;
+        tx.commit()?;
         Ok(())
     }
 
@@ -423,12 +550,12 @@ mod encryption_tests {
 
         let raw = raw_value(
             s,
-            "SELECT data FROM agent_config WHERE agent_id = 'dp-env'",
+            "SELECT settings FROM agent_config WHERE agent_id = 'dp-env'",
             &[],
         );
         assert!(raw.contains("enc:v1:"), "{raw}");
         assert!(!raw.contains("shell-secret-abc123"));
-        assert!(raw.contains("\"model\":\"dummyplug\""));
+        assert_eq!(raw_value(s, "SELECT model FROM agent_config WHERE agent_id = 'dp-env'", &[]), "dummyplug");
         assert!(raw.contains("\"system_prompt\":\"be helpful\""));
         assert!(raw.contains("/bin/sh"));
         assert!(raw.contains("\"core\":\"core survives\""));
@@ -440,7 +567,7 @@ mod encryption_tests {
             .lock()
             .unwrap()
             .execute(
-                "UPDATE agent_config SET data = replace(data, 'enc:v1:', 'enc:v1:x')",
+                "UPDATE agent_config SET settings = replace(settings, 'enc:v1:', 'enc:v1:x')",
                 [],
             )
             .unwrap();
@@ -461,7 +588,7 @@ mod encryption_tests {
         let raw = {
             let conn = s.conn.lock().unwrap();
             conn.query_row(
-                "SELECT data FROM agent_config WHERE agent_id = 'dp-env'",
+                "SELECT settings FROM agent_config WHERE agent_id = 'dp-env'",
                 [],
                 |r| r.get::<_, String>(0),
             )
@@ -520,8 +647,8 @@ mod delete_tests {
             format!("INSERT INTO session_history (uid, agent_id, channel, topic, timestamp, content_type, data) VALUES ('{uid}', '{agent}', 'http__u__c', 't', 1, 'request', '{{}}')"),
             format!("INSERT INTO message_reaction (history_uid, reactor_id, emoji, added_at) VALUES ('{uid}', 'p', 'x', 1)"),
             format!("INSERT INTO platform_message_link (agent_id, platform, chat_id, message_id, history_uid) VALUES ('{agent}', 'discord', '1', '2', '{uid}')"),
-            format!("INSERT INTO session_detail (id, agent_id, channel, topic, data) VALUES ('{agent}-d', '{agent}', 'http__u__c', 't', '{{}}')"),
-            format!("INSERT INTO task (id, agent_id, slug, data) VALUES ('{agent}-t', '{agent}', 's', '{{}}')"),
+            format!("INSERT INTO session_detail (id, agent_id, channel, channel_json, topic, title) VALUES ('{agent}-d', '{agent}', 'http__u__c', '{{}}', 't', 'T')"),
+            format!("INSERT INTO task (id, agent_id, slug, is_active, title, instruction, schedule_kind, requester_kind, requester_id, created_at) VALUES ('{agent}-t', '{agent}', 's', 1, 'T', 'do', 'cron', 'user', 'u', '')"),
             format!("INSERT INTO task_run (agent_id, task_slug, ran_at, session_key, state) VALUES ('{agent}', 's', 1, 'k', 'answered')"),
             format!("INSERT INTO dream_journal (id, agent_id, stage, timestamp, data) VALUES ('{agent}-j', '{agent}', 'x', 1, '{{}}')"),
             format!("INSERT INTO memory_node (agent_id, bundle, path, slug, title, tags_json, created_at, updated_at) VALUES ('{agent}', 'b', 'p', 'p', 'P', '[]', '', '')"),

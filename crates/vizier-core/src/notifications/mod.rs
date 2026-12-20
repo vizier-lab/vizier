@@ -567,21 +567,14 @@ mod tests {
         schema::{NotificationFilter, SessionHistoryContent},
         storage::{
             notification::NotificationStorage,
-            sqlite::{SqlStorage, init_history_schema, init_notification_schema},
+            sqlite::SqlStorage,
         },
     };
 
     fn setup() -> (Notifications, SqlStore, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let conn = rusqlite::Connection::open_in_memory().unwrap();
-        init_notification_schema(&conn).unwrap();
-        init_history_schema(&conn).unwrap();
-        conn.execute_batch(
-            "CREATE TABLE agent_config (agent_id TEXT PRIMARY KEY, data TEXT NOT NULL);
-             CREATE TABLE state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-             CREATE TABLE \"user\" (user_id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, data TEXT NOT NULL);",
-        )
-        .unwrap();
+        SqlStorage::init_schema(&conn).unwrap();
         let conn = SqlStore::sqlite(conn);
         let storage = VizierStorage::new(SqlStorage::new(
             conn.clone(),
@@ -623,13 +616,8 @@ mod tests {
             auto_context: Default::default(),
             completion_retry: Default::default(),
         };
-        conn.lock()
-            .unwrap()
-            .execute(
-                "INSERT OR IGNORE INTO agent_config (agent_id, data) VALUES (?1, ?2)",
-                params![id, serde_json::to_string(&config).unwrap()],
-            )
-            .unwrap();
+        // Already there on a second call.
+        let _ = crate::storage::sqlite::agent::insert_row(&conn.lock().unwrap(), "agent_config", id, &config);
     }
 
     #[tokio::test]
@@ -777,6 +765,12 @@ mod tests {
         let (n, conn, _d) = setup();
         agent(&conn, "a");
         user(&conn, "u-ana", "ana");
+        // A build without apps has no table; the link leads to the app there too.
+        let _ = conn.lock().unwrap().execute(
+            "INSERT INTO app (id, owner_user_id, name, driver_agent_id, last_topic, created_at, updated_at) \
+             VALUES ('ap_7Habits', 'u-ana', 'Habits', 'a', 'sched-review', 0, 0)",
+            params![],
+        );
         let session = VizierSession(
             "a".into(),
             VizierChannelId::App("ana".into(), "ap_7Habits".into()),

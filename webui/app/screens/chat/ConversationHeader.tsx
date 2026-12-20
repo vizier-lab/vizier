@@ -20,6 +20,7 @@ import { assetSrc } from '../../lib/fileUrls'
 import { useMobile } from '../../lib/useMobile'
 import { useAgents } from '../../stores/agents'
 import { useNav } from '../../stores/nav'
+import { useOmnisearch } from '../../stores/omnisearch'
 import { useSession } from '../../stores/session'
 import { NotificationsBell } from '../shared/NotificationsBell'
 import { AgentConversations } from '../shell/AgentConversations'
@@ -168,6 +169,7 @@ export function ConversationHeader({
             <>
                 <MobileTopBar
                     onMenu={() => setNavOpen(true)}
+                    onSearch={() => useOmnisearch.getState().setOpen(true)}
                     agent={{
                         agentId,
                         name: agentName ?? agent?.name ?? agentId,

@@ -65,6 +65,8 @@ impl Harness {
         let workspace = tempfile::tempdir()?;
         let config = Arc::new(VizierConfig::with_workspace(workspace.path().to_path_buf()));
         let sql = vizier_core::storage::open_store(&config)?;
+        // A node converts the schema as it starts; tests store rows before the first node does.
+        vizier_core::storage::migrations::apply_all(&sql.lock()?)?;
         let blobs = vizier_core::storage::blob::open(&config).await?;
         let storage = VizierStorage::new(SqlStorage::new(sql.clone()));
         Ok(Self { bus, config, storage, blobs, sql, _workspace: workspace })

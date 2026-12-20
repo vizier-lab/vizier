@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { setToken, getToken, setUnauthorizedHandler, redirectToLogin } from '../api/client'
 import { transport, transportReady, type DesktopState } from '../api/transport'
 import { currentUser, login as apiLogin, type CurrentUser } from '../api/endpoints/auth'
+import { clearRecent } from '../screens/search/recent'
 
 type SessionStore = {
     token: string | null
@@ -56,6 +57,8 @@ export const useSession = create<SessionStore>()((set, get) => ({
 
     signOut: () => {
         if (transport.authMode === 'desktop') return
+        const who = get().user?.user_id
+        if (who) clearRecent(who)
         setToken(null)
         set({ token: null, user: null })
     },

@@ -29,7 +29,7 @@ What counts as text: `Request` with `Chat`, `Prompt`, `SilentRead`, or an `Audio
 
 ## R3. Memory: a portable scan, not the old FTS table
 
-**Decision**: Memory is searched over `memory_node` (`title`, `tags_json`, `content`, rows with non-null `content`) for one agent at a time with `lower(column) LIKE ? ESCAPE '\'` per word, all words required, in Rust-ranked order. Excerpts come from `content`.
+**Decision**: Memory is searched over one agent's documents at a time (`memory_documents`: title, tags and content), matched by words in the service like the other small kinds, all words required, ranked there. Excerpts come from `content`.
 
 **Rationale**: The spec assumed memory's existing full-text index could be reused. It cannot: `memory_fts` indexes the pre-070 `memory` table, has no PostgreSQL counterpart, and current documents live in `memory_node`. An agent holds hundreds to a few thousand documents, so a per-agent scan is well inside the 1-second target and needs no new table. The spec's assumption is corrected to match.
 

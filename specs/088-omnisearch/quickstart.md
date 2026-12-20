@@ -1,13 +1,13 @@
 # Quickstart: omnisearch end to end
 
-Everything runs offline on `dummyplug` agents, which echo what they are sent. Run `just run` with `dev.vizier.yaml` (SQLite), then repeat sections 1–6 on PostgreSQL (`VIZIER_DATABASE_URL` set). Automated versions go in `tests/dummyplug_e2e.rs` (`search_*`) and the service tests. Steps that need a real model are marked **live**; there are none.
+Everything runs offline on `dummyplug` agents, which answer plain text with filler and run the tool a JSON message names. Run `just run` with `dev.vizier.yaml` (SQLite), then repeat sections 1–6 on PostgreSQL (`VIZIER_DATABASE_URL` set). Automated versions go in `tests/dummyplug_e2e.rs` (`search_*`) and the service tests. Steps that need a real model are marked **live**; there are none.
 
 `search` below means `GET /api/v1/search` with the session or an API key of the user named.
 
 ## Setup
 
 1. As the administrator, create agents `pele` and `mara` on `dummyplug`, and a user `sam` with the default role.
-2. In a new `pele` chat titled "Q4 supplier invoices", send `the two invoices from Hartmann still show the old VAT number`. **Expect**: the echo.
+2. In a new `pele` chat titled "Q4 supplier invoices", send `the two invoices from Hartmann still show the old VAT number`. **Expect**: a reply (dummyplug answers plain text with filler, not an echo).
 3. In a new `mara` chat titled "Trip to Lisbon", send `aisle seat, back via Lisbon if cheaper`.
 4. In `pele`, send `tools`, `memory_write`, then:
 
@@ -20,9 +20,9 @@ Everything runs offline on `dummyplug` agents, which echo what they are sent. Ru
 
 ## 1. Messages, chats, memory, artifacts in one agent (story 1)
 
-- `search?q=invoice&agent=pele`. **Expect** groups `chats` (the chat title), `messages` (2: the message and its echo), `memory` (1), `artifacts` (1), each `total` exact; the message excerpt contains `invoices` with a match range on it.
+- `search?q=invoice&agent=pele`. **Expect** groups `chats` (the chat title), `messages` (1: the message), `memory` (1), `artifacts` (1), each `total` exact; the message excerpt contains `invoices` with a match range on it.
 - `search?q=invoi%20vat&agent=pele`. **Expect**: both words required; the message and the memory document match.
-- `search?q=ZEBRA-TOOL-MARKER&agent=pele`. **Expect**: no `messages` group (tool output is not searched).
+- Tool output is not searched. Dummyplug repeats a tool's result in its reply, which is a message, so this is covered by `tool_output_and_scheduled_prompts_are_not_found` rather than here.
 - In the WebUI inside `pele`, press Ctrl K, type `invoice`, select the message row, press Enter. **Expect**: the chat opens scrolled to that message, which is marked and fades; the URL no longer has `at`.
 
 ## 2. Every agent (story 3)
@@ -34,7 +34,7 @@ Everything runs offline on `dummyplug` agents, which echo what they are sent. Ru
 
 - As `sam` (no access to either agent): `search?q=invoice`. **Expect**: `groups` empty. `search?q=invoice&agent=pele`: **403**.
 - Share `pele` with `sam` at Chat. As `sam`: `search?q=invoice&agent=pele`. **Expect**: no `messages` or `chats` (the administrator's chats are not `sam`'s), no `memory` (Chat cannot read memory), and no totals hinting otherwise.
-- As `sam`, chat with `pele`: send `sam's invoice question`. **Expect**: `search?q=invoice&agent=pele` now has `messages` total 2 (the message and its echo), only from `sam`'s chat.
+- As `sam`, chat with `pele`: send `sam's invoice question`. **Expect**: `search?q=invoice&agent=pele` now has `messages` total 1, only from `sam`'s chat.
 
 ## 4. Kept in step (FR-027)
 

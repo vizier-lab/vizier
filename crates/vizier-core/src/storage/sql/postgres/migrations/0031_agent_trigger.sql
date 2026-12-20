@@ -1,0 +1,25 @@
+-- agent_trigger as columns. The rows are moved and the table renamed by the same step's code.
+CREATE TABLE agent_trigger_new (
+    id                TEXT COLLATE "C" PRIMARY KEY,
+    agent_id          TEXT COLLATE "C" NOT NULL,
+    slug              TEXT COLLATE "C" NOT NULL,
+    kind              TEXT COLLATE "C" NOT NULL,
+    title             TEXT COLLATE "C" NOT NULL,
+    instruction       TEXT COLLATE "C" NOT NULL,
+    settings          TEXT COLLATE "C" NOT NULL,
+    requester_kind    TEXT COLLATE "C" NOT NULL CHECK (requester_kind IN ('user', 'agent')),
+    requester_id      TEXT COLLATE "C" NOT NULL,
+    delivers_to       TEXT COLLATE "C",
+    is_active         BIGINT NOT NULL,
+    awaiting_approval BIGINT NOT NULL,
+    needs_attention   TEXT COLLATE "C",
+    secret_held       BIGINT NOT NULL,
+    overlap           TEXT COLLATE "C" NOT NULL,
+    hourly_limit      BIGINT,
+    cooldown_secs     BIGINT NOT NULL,
+    triage            TEXT COLLATE "C",
+    summary_hours     BIGINT,
+    last_summary_at   TEXT COLLATE "C",
+    last_fired_at     TEXT COLLATE "C",
+    created_at        TEXT COLLATE "C" NOT NULL
+);

@@ -125,3 +125,16 @@ fn params_from_iter_and_boxed_params_bind_in_order() {
         .unwrap();
     assert_eq!(name, "five");
 }
+
+#[test]
+fn a_word_query_never_reads_a_word_as_syntax() {
+    let words: Vec<String> = ["or", "a\"b", "it's", "überprüfen"].map(String::from).to_vec();
+    assert_eq!(
+        SqliteDialect.text_query(&words),
+        "\"or\"* AND \"a\"\"b\"* AND \"it's\"* AND \"überprüfen\"*"
+    );
+    assert_eq!(
+        PgDialect.text_query(&words),
+        "'or':* & 'a\"b':* & 'it''s':* & 'überprüfen':*"
+    );
+}

@@ -33,52 +33,56 @@ Lifecycle: written in the same `INSERT` by `save_session_history` and `import_se
 | Column | Type | Notes |
 |---|---|---|
 | `id` | TEXT, primary key | unchanged |
-| `agent_id`, `channel`, `topic` | TEXT | unchanged |
-| `title` | TEXT, not null | from `VizierSessionDetail.title` |
-| `is_thinking` | INTEGER / BOOLEAN, not null, default false | |
+| `agent_id`, `topic` | TEXT | unchanged |
+| `channel` | TEXT | the slug, as history rows carry it |
+| `channel_json` | TEXT, not null | the channel as JSON: a slug cannot be read back |
+| `title` | TEXT, not null | |
+| `is_thinking` | INTEGER / BIGINT, not null, default 0 | |
 
-Index `(agent_id)` kept. Title search is a per-agent `lower(title) LIKE` (small).
+Index `(agent_id)` kept. Chat titles are matched in the service, by words, like memory.
+
+Every time on `task` and `agent_trigger` is TEXT written through `time::stored` (UTC, full precision), so a converted row reads back to the nanosecond it held.
 
 ### `task` (rebuilt, no `data`)
 
 | Column | Type | Notes |
 |---|---|---|
-| `id`, `agent_id`, `slug`, `is_active` | as today | `UNIQUE (agent_id, slug)` added |
-| `title` | TEXT, not null | |
-| `instruction` | TEXT, not null | |
+| `id`, `agent_id`, `slug`, `is_active` | as before | unique index on `(agent_id, slug)` added |
+| `title`, `instruction` | TEXT, not null | |
 | `schedule_kind` | TEXT, not null, `CHECK IN ('cron','once')` | |
 | `schedule_cron` | TEXT, null | set when `cron` |
-| `schedule_at` | INTEGER / BIGINT, null | ms; set when `once` |
+| `schedule_at` | TEXT, null | set when `once` |
 | `requester_kind` | TEXT, not null, `CHECK IN ('user','agent')` | `Requester::User` / `Requester::Agent` |
-| `requester_id` | TEXT, not null | the person as their channel knows them (`@dani (DiscordId: …)`, a web username), or the agent id |
-| `last_executed_at` | INTEGER / BIGINT, null | ms |
-| `created_at` | INTEGER / BIGINT, not null | ms, from `Task.timestamp` |
+| `requester_id` | TEXT, not null | the person as their channel knows them, or the agent id |
+| `last_executed_at` | TEXT, null | |
+| `created_at` | TEXT, not null | from `Task.timestamp` |
 
 ### `agent_trigger` (rebuilt, no `data`)
 
 | Column | Type | Notes |
 |---|---|---|
-| `id`, `agent_id`, `slug`, `kind`, `is_active`, `created_at` | as today | |
-| `title` | TEXT, not null | |
-| `instruction` | TEXT, not null | |
+| `id`, `agent_id`, `slug`, `kind` | as before | |
+| `title`, `instruction` | TEXT, not null | |
+| `settings` | TEXT | unchanged: per-kind settings, sealed |
 | `requester_kind`, `requester_id` | TEXT, not null | as on `task` |
-| `delivers_to` | TEXT, null | |
-| `awaiting_approval` | INTEGER / BOOLEAN, not null | |
-| `settings` | TEXT (JSON) | unchanged: per-kind settings, open by nature |
+| `delivers_to`, `needs_attention` | TEXT, null | |
+| `is_active` | INTEGER / BIGINT, not null | the trigger's own switch. It used to hold "accepts events"; that is now `is_active AND NOT awaiting_approval` |
+| `awaiting_approval`, `secret_held` | INTEGER / BIGINT, not null | |
+| `overlap` | TEXT, not null | `wait` or `drop` |
+| `hourly_limit`, `summary_hours` | INTEGER / BIGINT, null | |
+| `cooldown_secs` | INTEGER / BIGINT, not null | |
+| `triage` | TEXT (JSON), null | read and written whole |
+| `last_summary_at`, `last_fired_at` | TEXT, null | |
+| `created_at` | TEXT, not null | |
 
 ### `agent_config` (rebuilt, `data` → columns + `settings`)
 
 | Column | Type | Notes |
 |---|---|---|
 | `agent_id` | TEXT, primary key | |
-| `name` | TEXT, not null | |
-| `description` | TEXT, null | |
-| `owner_id` | TEXT, null | references `user(user_id)` `ON DELETE SET NULL` |
-| `avatar_url` | TEXT, null | |
-| `provider` | TEXT, not null | |
-| `model` | TEXT, not null | |
-| `created_at`, `updated_at` | INTEGER / BIGINT | ms; `created_at` from the conversion time for existing agents when unknown |
-| `settings` | TEXT (JSON), not null | every other `AgentConfig` field, grouped as today; holds the encrypted `tools.shell.env.*` envelopes unchanged |
+| `name`, `provider`, `model` | TEXT, not null | |
+| `description`, `owner_id`, `avatar_url` | TEXT, null | no foreign key to `user`: deleting a person is handled by the users service, as before |
+| `settings` | TEXT (JSON), not null | every other `AgentConfig` field; holds the sealed `tools.shell.env.*` envelopes unchanged |
 
 Index `(owner_id)`.
 
@@ -87,10 +91,11 @@ Index `(owner_id)`.
 | Column | Type | Notes |
 |---|---|---|
 | `agent_id` | TEXT | references `agent_config` `ON DELETE CASCADE` |
-| `user_id` | TEXT | references `user` `ON DELETE CASCADE` |
-| `grant` | TEXT | one `ShareGrant` value |
+| `user_id` | TEXT | |
+| `grant_name` | TEXT | one `ShareGrant`; every share has `chat` |
+| `position` | BIGINT | where the share stood in `shared_to`, so the list keeps its order |
 
-Primary key `(agent_id, user_id, grant)`; index `(user_id)`. Replaces `AgentConfig.shared_to`; `AgentConfig` is still returned with `shared_to` filled from these rows.
+Primary key `(agent_id, user_id, grant_name)`; index `(user_id)`. `AgentConfig.shared_to` is filled from these rows.
 
 ### `schema_migration` (new, SQLite; PostgreSQL keeps its own migration table)
 

@@ -98,7 +98,7 @@ pub(crate) async fn events_failed(deps: &VizierDependencies, trigger: &Trigger, 
 
 /// Send each trigger's summary when its window has passed. Built without a model.
 pub(super) async fn send_due_summaries(deps: &VizierDependencies) {
-    let triggers = match deps.storage.list_triggers(None).await {
+    let triggers = match deps.storage.summarising_triggers().await {
         Ok(triggers) => triggers,
         Err(e) => {
             tracing::warn!("could not list triggers for their summaries: {e}");

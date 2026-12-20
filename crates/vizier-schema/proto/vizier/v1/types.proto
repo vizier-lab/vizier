@@ -1696,6 +1696,62 @@ message ScheduleSpec {
   }
 }
 
+// The agent a result belongs to.
+message SearchAgent {
+  string id = 1;
+  string name = 2;
+}
+
+message SearchGroup {
+  SearchKind.Enum kind = 1;
+  // Pass as `cursor`, with this one kind, for the next page.
+  optional string next = 2;
+  repeated SearchResult results = 3;
+  // Every match the caller may open, not only the ones returned.
+  uint64 total = 4;
+}
+
+message SearchKind {
+  enum Enum {
+    SEARCH_KIND_UNSPECIFIED = 0;
+    chats = 1;
+    messages = 2;
+    memory = 3;
+    artifacts = 4;
+    skills = 5;
+    functions = 6;
+    schedules = 7;
+    triggers = 8;
+    connections = 9;
+  }
+}
+
+message SearchResult {
+  SearchAgent agent = 1;
+  // When it was last written or changed.
+  optional string at = 2;
+  // About a line of its text around the first match, with `…` where it is cut.
+  optional string excerpt = 3;
+  // What only this kind has: a message's author, an artifact's size, a schedule's next run,
+  // whether a trigger waits for a person, a connection's family.
+  google.protobuf.Struct facts = 4;
+  // Stable within its kind.
+  string id = 5;
+  SearchKind.Enum kind = 6;
+  // Character ranges to show bold: in `excerpt` when there is one, otherwise in `title`.
+  repeated google.protobuf.Value matches = 7;
+  SearchTarget target = 8;
+  string title = 9;
+}
+
+// Where a result opens.
+message SearchTarget {
+  map<string, string> params = 1;
+  // `chat`, `memory`, `artifacts`, `skills`, `functions`, `schedules`, `triggers` or
+  // `connections`.
+  string route = 2;
+}
+
 message SecretAction {
   enum Enum {
     SECRET_ACTION_UNSPECIFIED = 0;

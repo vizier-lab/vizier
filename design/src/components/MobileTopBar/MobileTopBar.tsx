@@ -41,6 +41,8 @@ export type MobileTopBarProps = {
     /** What acts on this conversation (new, delete), at the end of its row, never in the bar above. */
     actions?: ReactNode;
   };
+  /** Opens search, from a button before the right slot. */
+  onSearch?: () => void;
   /** The right slot: the bell, a + or the jobs count. */
   trailing?: ReactNode;
 } & Omit<HTMLAttributes<HTMLElement>, "title">;
@@ -58,6 +60,7 @@ export function MobileTopBar({
   title,
   subtitle,
   topic,
+  onSearch,
   trailing,
   className,
   ...rest
@@ -107,6 +110,7 @@ export function MobileTopBar({
               {subtitle != null && <span className="truncate type-small text-muted">{subtitle}</span>}
             </span>
           )}
+          {onSearch && <IconButton variant="ghost" size="lg" icon="search" aria-label="Search" onClick={onSearch} />}
           {trailing}
         </div>
         {topic && (

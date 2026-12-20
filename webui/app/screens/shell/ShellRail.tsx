@@ -16,6 +16,7 @@ import { apply, arrange, type Entry } from '../../lib/rail/arrangement'
 import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
+import { useOmnisearch } from '../../stores/omnisearch'
 import { pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
@@ -36,6 +37,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const unread = unreadByAgent(chats)
     const appUnread = unreadByApp(chats)
     const appsOn = useCapabilities((s) => s.apps)
+    const searching = useOmnisearch((s) => s.open)
+    const setSearching = useOmnisearch((s) => s.setOpen)
     const apps = useApps((s) => s.apps)
     const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
@@ -186,6 +189,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 addActive={newAgentOpen(new URLSearchParams(search))}
                 settingsHref="/settings/profile"
                 settingsActive={view === 'settings'}
+                onSearch={() => setSearching(true)}
+                searchActive={searching}
                 onToggleTheme={canSwitch ? toggleMode : undefined}
                 agentMenu={{
                     activePage: (() => {

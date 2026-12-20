@@ -7,10 +7,10 @@ import { requestText } from './messages'
 import { zoned } from './timezone'
 
 /** One prompt, as the server lists it. */
-export interface PromptMark {
-    uid: string
-    seq?: number | null
-    timestamp: string
+/** Where an entry sits in a conversation's history, enough to load back to it. */
+export type HistoryPoint = { uid: string; seq?: number | null; timestamp: string }
+
+export interface PromptMark extends HistoryPoint {
     preview: string
 }
 

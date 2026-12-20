@@ -116,6 +116,10 @@ export type RailProps = {
   createLabel?: string;
   settingsHref: string;
   settingsActive?: boolean;
+  /** Opens search; omit it where there is nothing to search. */
+  onSearch?: () => void;
+  /** Search is open. */
+  searchActive?: boolean;
   /** The light and dark switch; omit it when the current look has only one of them. */
   onToggleTheme?: () => void;
   /** Right-clicking an agent's tile opens a menu of its pages; omit it to leave the browser's own menu. */
@@ -219,6 +223,11 @@ function RailLink({ label, href, active, marker, children, className, onClick, o
   );
 }
 
+/** The keys that open search on this machine. */
+function searchShortcut() {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+}
+
 function RailButton({ icon, label, tip, active, href, onSelect }: {
   icon: IconName;
   label: string;
@@ -287,6 +296,8 @@ export function Rail({
   createLabel = "Create",
   settingsHref,
   settingsActive,
+  onSearch,
+  searchActive,
   onToggleTheme,
   agentMenu,
   user,
@@ -799,6 +810,7 @@ export function Rail({
         ) : null}
       </div>
       <div className="flex flex-col items-center">
+        {onSearch && <RailButton icon="search" label="Search" tip={`Search · ${searchShortcut()}`} active={searchActive} onSelect={onSearch} />}
         {onToggleTheme &&<RailButton icon="theme" label="Theme" onSelect={onToggleTheme} />}
         <RailButton icon="settings" label="Settings" href={settingsHref} active={settingsActive} />
       </div>

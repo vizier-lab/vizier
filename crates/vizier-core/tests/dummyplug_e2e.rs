@@ -17,6 +17,9 @@ use std::{
 
 use vizier_core::{
     auth::Principal,
+    schema::{Preset, Requester, Share, VizierSessionDetail},
+    service::{ServiceError, search::{SearchKind, SearchQuery, SearchResponse}},
+    storage::session::SessionStorage as _,
     config::{VizierConfig, provider::ProviderId},
     runtime::{RuntimeEvent, RuntimeExit, RuntimeOptions, SubsystemState, VizierRuntime},
     schema::{
@@ -5729,4 +5732,166 @@ async fn agent_file_an_exported_agent_answers_on_another_install() {
 
     to.shutdown().await.unwrap();
     from.shutdown().await.unwrap();
+}
+
+/// One dummyplug agent with memory per id, running in one workspace, all owned by `owner`.
+async fn owned_agents(dummyplug: &Dummyplug, owner: &str, ids: &[&str]) -> (VizierRuntime, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let runtime = VizierRuntime::start(RuntimeOptions {
+        config: VizierConfig::with_workspace(dir.path().to_path_buf()),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    runtime
+        .deps()
+        .storage
+        .upsert_provider(&ProviderEntry {
+            id: ProviderId::DUMMYPLUG,
+            credentials: ProviderCredentials { base_url: Some(dummyplug.base_url()), ..Default::default() },
+        })
+        .await
+        .unwrap();
+    for id in ids {
+        let mut config = memory_agent(id);
+        config.owner_id = Some(owner.into());
+        let (resp, created) = tokio::sync::oneshot::channel();
+        runtime
+            .transport()
+            .send_agent_command(AgentCommand::Create { agent_id: id.to_string(), config, resp })
+            .await
+            .unwrap();
+        match tokio::time::timeout(TURN_TIMEOUT, created).await.unwrap().unwrap() {
+            AgentCommandResult::Ok(_) => {}
+            AgentCommandResult::Error(e) => panic!("create failed: {e}"),
+        }
+    }
+    (runtime, dir)
+}
+
+/// A WebUI chat of `user`'s with `agent`.
+fn own_chat(agent: &str, user: &str, topic: &str) -> VizierSession {
+    VizierSession(agent.into(), VizierChannelId::HTTP(user.into(), "vizier-webui".into()), Some(topic.into()))
+}
+
+async fn find(
+    services: &Services,
+    who: &Principal,
+    q: &str,
+    agent: Option<&str>,
+) -> Result<SearchResponse, ServiceError> {
+    let query = SearchQuery { q: q.into(), agent: agent.map(String::from), ..Default::default() };
+    vizier_core::service::search::search(services, who, query).await
+}
+
+fn totals(response: &SearchResponse) -> Vec<(SearchKind, usize)> {
+    response.groups.iter().map(|g| (g.kind, g.total)).collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn search_finds_messages_in_one_agent() {
+    let Some(dummyplug) = Dummyplug::start() else {
+        return;
+    };
+    dummyplug.ready().await;
+    let (runtime, _dir) = owned_agents(&dummyplug, "ana", &["pele"]).await;
+    let transport = runtime.transport();
+    let deps = runtime.deps().clone();
+    let session = own_chat("pele", "ana", "invoices");
+
+    chat_as(transport, &session, "the two invoices from Hartmann still show the old VAT number", Some("ana")).await;
+    deps.storage
+        .save_session_detail(VizierSessionDetail {
+            agent_id: "pele".into(),
+            channel: session.1.clone(),
+            topic: session.2.clone(),
+            title: "Q4 supplier invoices".into(),
+            is_thinking: false,
+        })
+        .await
+        .unwrap();
+    let written = serde_json::json!({ "tool": "execute_python", "arguments": {
+        "intent": "note the invoice workflow",
+        "code": "memory_write(bundle=\"notes\", path=\"finance/invoice-workflow\", title=\"Invoice workflow\", \
+                 content=\"Check the VAT number, match the PO.\")",
+    }});
+    // Sent as the owner, who may use the tool, into a chat that is not theirs, so the request
+    // doesn't count among the messages they search.
+    let reply = chat_as(transport, &own_chat("pele", "ben", "tools"), &written.to_string(), Some("ana")).await;
+    assert!(reply.contains("\"ok\":true"), "the document was written: {reply}");
+    deps.artifacts
+        .import(
+            "pele",
+            Requester::User("ana".into()),
+            "invoices-q4.xlsx",
+            "application/octet-stream",
+            b"cells",
+            None,
+            vizier_core::time::now(),
+            vizier_core::time::now(),
+        )
+        .await
+        .unwrap();
+
+    let services = Services::new(deps.clone());
+    let ana = principal("ana", &[]);
+    let found = find(&services, &ana, "invoice", Some("pele")).await.unwrap();
+    assert_eq!(
+        totals(&found),
+        // The reply to plain text is filler from the model, so only what was said matches.
+        [(SearchKind::Chats, 1), (SearchKind::Messages, 1), (SearchKind::Memory, 1), (SearchKind::Artifacts, 1)]
+    );
+    let message = &found.groups[1].results[0];
+    let excerpt = message.excerpt.as_deref().expect("a message has an excerpt");
+    let [from, to] = message.matches[0];
+    assert_eq!(excerpt.chars().skip(from).take(to - from).collect::<String>().to_lowercase(), "invoice");
+    assert_eq!(message.target.params.get("topic").map(String::as_str), Some("invoices"));
+    assert!(message.target.params.contains_key("at"));
+
+    // Every word is required, and the start of one is enough.
+    let both = find(&services, &ana, "invoi vat", Some("pele")).await.unwrap();
+    assert_eq!(totals(&both), [(SearchKind::Messages, 1), (SearchKind::Memory, 1)]);
+    let neither = find(&services, &ana, "invoice zebra", Some("pele")).await.unwrap();
+    assert!(neither.groups.is_empty(), "{:?}", totals(&neither));
+
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn search_across_agents_respects_access() {
+    let Some(dummyplug) = Dummyplug::start() else {
+        return;
+    };
+    dummyplug.ready().await;
+    let (runtime, _dir) = owned_agents(&dummyplug, "ana", &["pele", "mara"]).await;
+    let transport = runtime.transport();
+    chat_as(transport, &own_chat("pele", "ana", "invoices"), "the Hartmann invoice", Some("ana")).await;
+    chat_as(transport, &own_chat("mara", "ana", "trip"), "aisle seat, back via Lisbon if cheaper", Some("ana")).await;
+
+    let services = Services::new(runtime.deps().clone());
+    let ana = principal("ana", &[]);
+    let lisbon = find(&services, &ana, "lisbon", None).await.unwrap();
+    assert_eq!(totals(&lisbon), [(SearchKind::Messages, 1)]);
+    assert!(lisbon.groups[0].results.iter().all(|r| r.agent.name == "Agent mara"));
+
+    // Someone with no access to either learns nothing, not even that there is something.
+    let sam = principal("sam", &[]);
+    assert!(find(&services, &sam, "invoice", None).await.unwrap().groups.is_empty());
+    assert!(matches!(
+        find(&services, &sam, "invoice", Some("pele")).await,
+        Err(ServiceError::Forbidden(_))
+    ));
+
+    // Shared at Chat: the owner's chats are still not theirs, only their own.
+    use vizier_core::storage::agent::AgentStorage as _;
+    let mut config = runtime.deps().storage.get_agent("pele").await.unwrap().unwrap();
+    config.shared_to = vec![Share::new("sam", Preset::Chat)];
+    runtime.deps().storage.update_agent("pele", &config).await.unwrap();
+    assert!(find(&services, &sam, "invoice", Some("pele")).await.unwrap().groups.is_empty());
+    chat_as(transport, &own_chat("pele", "sam", "mine"), "sam's invoice question", Some("sam")).await;
+    let own = find(&services, &sam, "invoice", Some("pele")).await.unwrap();
+    assert_eq!(totals(&own), [(SearchKind::Messages, 1)]);
+    assert!(own.groups[0].results.iter().all(|r| r.target.params.get("topic").map(String::as_str) == Some("mine")));
+
+    runtime.shutdown().await.unwrap();
 }

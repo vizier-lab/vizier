@@ -1,3 +1,4 @@
+use crate::storage::memory::MemoryDocument;
 use crate::time::Timestamp;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::{Read, Write};
@@ -1721,6 +1722,29 @@ impl BundleMemoryStore {
             .filter_map(|r| r.ok())
             .collect();
         Ok(spans)
+    }
+
+    pub fn memory_documents(&self, agent_id: &str) -> Result<Vec<MemoryDocument>> {
+        let conn = self.conn.lock()?;
+        let mut stmt = conn.prepare(
+            "SELECT bundle, path, title, tags_json, content, updated_at
+             FROM memory_node WHERE agent_id = ?1 AND content IS NOT NULL",
+        )?;
+        let documents = stmt
+            .query_map(params![agent_id], |row| {
+                let tags: String = row.get(3)?;
+                let updated_at: String = row.get(5)?;
+                Ok(MemoryDocument {
+                    bundle: row.get(0)?,
+                    path: row.get(1)?,
+                    title: row.get(2)?,
+                    tags: serde_json::from_str(&tags).unwrap_or_default(),
+                    content: row.get(4)?,
+                    updated_at: read_time(&updated_at),
+                })
+            })?
+            .collect::<sql::Result<Vec<_>>>()?;
+        Ok(documents)
     }
 
     pub async fn get_all_agent_memory(

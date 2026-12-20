@@ -30,6 +30,7 @@ pub mod api_keys;
 pub mod profile;
 pub mod platform_links;
 pub mod rail;
+pub mod search;
 pub mod shares;
 pub mod share_guard;
 pub mod setup;

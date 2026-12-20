@@ -117,6 +117,22 @@ pub fn postgres_store() -> Option<crate::storage::sql::SqlStore> {
     Some(store)
 }
 
+/// [`test_store`] for a test of the schema conversions: under [`on_postgres`] the schema is
+/// migrated only through `last`.
+pub fn test_store_through(
+    last: i64,
+    sqlite: impl FnOnce() -> crate::storage::sql::SqlStore,
+) -> crate::storage::sql::SqlStore {
+    if !ON_POSTGRES.get() {
+        return sqlite();
+    }
+    let (url, schema) = fresh_schema().expect("on_postgres ran without a database");
+    let store = connect_schema(&url, &schema);
+    crate::storage::sql::postgres::migrate_through(&store.lock().expect("test connection"), last)
+        .expect("migrate the test schema");
+    store
+}
+
 /// Two PostgreSQL stores (two pools) on **one** fresh, migrated schema: two nodes sharing one
 /// database, for the two-owner tests. `None`
 /// when `VIZIER_TEST_DATABASE_URL` is not set.

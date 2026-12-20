@@ -10,7 +10,7 @@ const meta = {
   component: MobileTopBar,
   tags: ["approved"],
   parameters: { vizier: { id: "X75", replaces: null }, layout: "fullscreen" },
-  args: { onMenu: () => {}, title: "Vizier", trailing: bell },
+  args: { onMenu: () => {}, title: "Vizier", onSearch: () => {}, trailing: bell },
   decorators: [(Story) => <div className="w-402">{Story()}</div>],
 } satisfies Meta<typeof MobileTopBar>;
 

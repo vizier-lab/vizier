@@ -21,6 +21,7 @@ pub mod catalogue;
 pub mod agent_changes;
 pub mod connections;
 pub mod rail;
+pub mod search;
 pub mod embedding;
 pub mod files;
 pub mod hooks;
@@ -326,6 +327,10 @@ pub fn v1(state: HTTPState) -> Router<HTTPState> {
             "/inbox",
             notifications::inbox()
                 .layer(middleware::from_fn_with_state(state.clone(), require_auth)),
+        )
+        .nest(
+            "/search",
+            search::search().layer(middleware::from_fn_with_state(state.clone(), require_auth)),
         )
         .nest(
             "/overview",

@@ -29,7 +29,7 @@ pub fn conversations() -> Router<HTTPState> {
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
 pub struct ConversationQuery {
-    /// Matches titles, and message text within the agent's newest 5,000 messages.
+    /// Matches titles and message text.
     pub q: Option<String>,
     pub channel: Option<ConversationKind>,
     /// The `next` of the previous page.
@@ -46,7 +46,7 @@ pub struct ConversationQuery {
     operation_id = "list_agent_conversations",
     path = "/agents/{agent_id}/conversations",
     params(("agent_id" = String, Path, description = "Agent ID"), ConversationQuery),
-    description = "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and the text of the agent's newest 5,000 messages only, so an older match may not be found.",
+    description = "The agent's conversations on the WebUI (the caller's own), Discord, Telegram and WhatsApp, newest first. `q` searches titles and message text.",
     responses(
         (status = 200, description = "One page of conversations", body = APIResponse<ConversationPage>),
         (status = 400, description = "A cursor that isn't one", body = APIResponse<String>),
