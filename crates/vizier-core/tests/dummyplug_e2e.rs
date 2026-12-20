@@ -4800,11 +4800,13 @@ mod install_integrations {
         let build = r#"
 app_details(name="Probe", icon="list")
 app_write(path="index.html", content="<p>probe</p>")
-app_manifest(**{"functions": {"upsert": [
+staged = app_manifest(**{"functions": {"upsert": [
     {"name": "probe", "description": "Runs a command.", "script": "str(shell_exec(commands='echo switch-probe'))"},
 ]}, "page_callable": {"add": ["probe"]}})
-print(app_save())
+print(app_save() if staged["status"] == "staged" else staged)
 "#;
+        // Until the new shell integration reaches the agent's tools, the function is refused;
+        // saving then would make version 1 without it, so wait for it to stage.
         let saved = run_until(&runtime, &session, build, "saved").await;
         assert!(saved.contains("saved"), "{saved}");
         let call = || AppCall {

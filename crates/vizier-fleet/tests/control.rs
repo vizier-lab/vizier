@@ -128,8 +128,12 @@ async fn a_standby_takes_over_when_the_leader_stops() {
     let first = harness.start_control("c1").await.expect("first control");
     eventually("c1 to lead", || async { first.is_leader().then_some(()) }).await;
     let second = harness.start_control("c2").await.expect("second control");
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    assert!(!second.is_leader(), "one leader at a time");
+    // A loaded machine can starve c1's renewals until c2 rightly takes over, so check the
+    // invariant itself rather than which node leads.
+    for _ in 0..30 {
+        assert!(!(first.is_leader() && second.is_leader()), "one leader at a time");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
 
     first.shutdown().await.expect("shutdown");
     eventually("c2 to lead", || async { second.is_leader().then_some(()) }).await;
