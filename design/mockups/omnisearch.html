@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup · Omnisearch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  .light {
+    --shell:#f1f1f3; --panel:#ffffff; --surface:#f4f4f5; --raised:#e9e9ec; --pressed:#dcdce0; --select:#e9e9ec;
+    --border:#e4e4e7; --border-strong:#d4d4d8; --fg:#111114; --soft:#3f3f46; --muted:#5b5b66; --faint:#6e6e78;
+    --live:#059669; --live-text:#046c4e; --retry:#a86a12; --failed-text:#b4321c; --ink:#111114; --ground:#ffffff;
+    --face:#e8e2d4; --face-fg:#2b2620; --face2:#d9e4dc; --face2-fg:#1f2b22; --face3:#e2dcea; --face3-fg:#2a2433;
+    --float:rgba(244,244,245,.8); --scrim:rgba(255,255,255,.6); --sk:#e9e9ec;
+    --dialog:0 20px 48px -12px rgba(0,0,0,.55);
+  }
+  .dark {
+    --shell:#070708; --panel:#0b0b0c; --surface:#151518; --raised:#1c1c20; --pressed:#26262b; --select:#1c1c20;
+    --border:#242428; --border-strong:#303036; --fg:#ededef; --soft:#d6d6dc; --muted:#a0a0aa; --faint:#8b8b96;
+    --live:#10b981; --live-text:#10b981; --retry:#e2b04a; --failed-text:#f0a394; --ink:#f2f2f5; --ground:#0b0b0c;
+    --face:#3a352c; --face-fg:#efe6d4; --face2:#26352b; --face2-fg:#d8eadc; --face3:#322b3d; --face3-fg:#e6dcf2;
+    --float:rgba(21,21,24,.8); --scrim:rgba(11,11,12,.6); --sk:#1c1c20;
+    --dialog:0 20px 48px -12px rgba(0,0,0,.55);
+  }
+  * { box-sizing:border-box; }
+  ::selection { background:#047857; color:#fff; }
+  body { margin:0; padding:40px 48px 80px; background:#d9d9dd; font-family:"Schibsted Grotesk",ui-sans-serif,system-ui,sans-serif; color:#111114; }
+  h1 { font-size:20px; font-weight:600; margin:0 0 6px; }
+  h2 { font-size:15px; font-weight:600; margin:0 0 10px; }
+  .lede { font-size:14px; color:#3f3f46; margin:0 0 20px; max-width:900px; line-height:22px; }
+  .changes { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:10px; margin:0 0 36px; padding:0; list-style:none; max-width:1500px; }
+  .changes li { background:#fff; border-radius:10px; padding:12px 14px; font-size:13px; line-height:20px; color:#3f3f46; }
+  .changes b { color:#111114; font-weight:600; display:block; }
+  table.scope { border-collapse:collapse; background:#fff; border-radius:10px; overflow:hidden; font-size:13px; max-width:1040px; width:100%; margin-bottom:40px; }
+  table.scope th, table.scope td { text-align:left; padding:8px 12px; border-bottom:1px solid #e4e4e7; vertical-align:top; line-height:19px; color:#3f3f46; }
+  table.scope tr:last-child td { border-bottom:0; }
+  table.scope th { font:500 11px/1 "JetBrains Mono",monospace; letter-spacing:.06em; text-transform:uppercase; color:#5b5b66; padding-top:12px; }
+  table.scope td:first-child { font-weight:600; white-space:nowrap; color:#111114; }
+  .theme-title { font:500 11px/1 "JetBrains Mono",monospace; letter-spacing:.06em; text-transform:uppercase; color:#5b5b66; margin:0 0 12px; }
+  .row { display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start; margin-bottom:44px; }
+  .cap { font-size:13px; font-weight:600; margin:0 0 8px; color:#111114; max-width:900px; line-height:19px; }
+  .cap span { font-weight:400; color:#5b5b66; }
+
+  /* the app behind */
+  .frame { position:relative; display:flex; width:940px; height:640px; background:var(--shell); border-radius:14px; overflow:hidden; color:var(--fg); }
+  .rail { width:66px; flex:none; display:flex; flex-direction:column; align-items:center; padding:12px 0 14px; gap:8px; }
+  .tile.on { background:var(--raised); color:var(--fg); }
+  .tile { width:40px; height:40px; border-radius:10px; display:grid; place-items:center; color:var(--muted); }
+  .face { width:40px; height:40px; border-radius:10px; background:var(--face); color:var(--face-fg); display:grid; place-items:center; font-weight:600; font-size:15px; flex:none; }
+  .face.f2 { background:var(--face2); color:var(--face2-fg); } .face.f3 { background:var(--face3); color:var(--face3-fg); }
+  .face.sm { width:24px; height:24px; border-radius:6px; font-size:11.5px; }
+  .face.xs { width:18px; height:18px; border-radius:5px; font-size:11px; }
+  .rule { width:24px; height:1px; background:var(--border); }
+  .spacer { flex:1; }
+  .side { width:236px; flex:none; display:flex; flex-direction:column; gap:2px; padding:12px 12px 14px 0; }
+  .card { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:12px; background:var(--panel); border:1px solid var(--border); margin-bottom:6px; }
+  .card .name { font-size:14px; font-weight:600; } .card .state { font-size:12.5px; color:var(--live-text); }
+  .sitem { height:31px; display:flex; align-items:center; gap:10px; padding:0 10px; border-radius:8px; font-size:14px; color:var(--muted); white-space:nowrap; overflow:hidden; flex:none; }
+  .sitem svg { flex:none; }
+  .sitem.cur { background:var(--select); color:var(--fg); font-weight:500; }
+  .sitem .k { margin-left:auto; font:400 11.5px/1 "JetBrains Mono",monospace; color:var(--faint); }
+  .lbl { font:500 11px/1 "JetBrains Mono",monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); padding:12px 10px 6px; }
+  .page { flex:1; margin:12px 12px 12px 0; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:22px 24px; overflow:hidden; }
+  .ghost-line { height:10px; border-radius:6px; background:var(--surface); margin:14px 0; }
+  .ghost-msg { margin-left:auto; width:300px; height:44px; border-radius:10px; background:var(--surface); }
+
+  /* omnisearch = the design Picker, centred, with groups */
+  .scrim { position:absolute; inset:0; background:var(--scrim); }
+  .omni { position:absolute; left:50%; top:64px; transform:translateX(-50%); width:600px; background:var(--float); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+          border:1px solid var(--border-strong); border-radius:12px; box-shadow:var(--dialog); display:flex; flex-direction:column; overflow:hidden; }
+  .field { display:flex; align-items:center; gap:8px; padding:12px 14px; border-bottom:1px solid var(--border); min-height:49px; }
+  .field > svg { color:var(--faint); flex:none; }
+  .field .q { flex:1; min-width:0; font-size:14px; color:var(--fg); white-space:nowrap; overflow:hidden; }
+  .field .q.ph { color:var(--faint); }
+  .field .caret { display:inline-block; width:1.5px; height:16px; background:var(--live); vertical-align:-3px; margin-left:1px; }
+  .field .total { font:400 11.5px/1 "JetBrains Mono",monospace; color:var(--faint); white-space:nowrap; }
+  .scope-chip { height:24px; display:flex; align-items:center; gap:6px; padding:0 8px 0 3px; border-radius:6px; background:var(--raised); font-size:13px; font-weight:500; color:var(--fg); flex:none; }
+  .scope-chip .face { width:18px; height:18px; border-radius:4px; font-size:11px; }
+  .scope-chip.cmd { padding:0 8px; font:500 11.5px/1 "JetBrains Mono",monospace; color:var(--muted); }
+  .filters { display:flex; gap:2px; padding:8px 10px 0; }
+  .filters span { height:28px; padding:0 10px; display:flex; align-items:center; gap:6px; border-radius:6px; font-size:13px; font-weight:500; color:var(--muted); }
+  .filters span.on { background:var(--raised); color:var(--fg); }
+  .filters em { font:400 11.5px/1 "JetBrains Mono",monospace; font-style:normal; color:var(--faint); }
+  .filters span.zero { opacity:.45; }
+  .results { max-height:416px; overflow:hidden; padding-bottom:6px; }
+  .glabel { height:28px; display:flex; align-items:flex-end; justify-content:space-between; padding:0 14px 4px; font:500 11px/1 "JetBrains Mono",monospace; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
+  .glabel b { font-weight:400; letter-spacing:0; }
+  .r { display:flex; align-items:center; gap:10px; height:45px; padding:0 14px; }
+  .r.two { height:52px; }
+  .r.sel { background:var(--raised); }
+  .r .ic { width:18px; height:18px; display:grid; place-items:center; color:var(--muted); flex:none; }
+  .r .w { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .r .n { font-size:13px; font-weight:500; color:var(--fg); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .n .d { font-weight:400; color:var(--muted); margin-left:6px; font-size:12.5px; }
+  .r .s { font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .r .s i { font-style:normal; color:var(--faint); }
+  mark { background:none; color:var(--fg); font-weight:600; }
+  .r .f { font:400 11.5px/1 "JetBrains Mono",monospace; color:var(--faint); flex:none; display:flex; align-items:center; gap:6px; }
+  .r .f.wait { color:var(--retry); }
+  .live-dot { width:7px; height:7px; border-radius:9px; background:var(--live); display:inline-block; }
+  .r.more { height:34px; } .r.more .n { font-weight:400; color:var(--muted); font-size:12.5px; }
+  .r.more .ic { color:var(--faint); }
+  .foot { display:flex; gap:16px; align-items:center; padding:10px 14px; border-top:1px solid var(--border); }
+  .action { display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:500; color:var(--fg); }
+  .hints { margin-left:auto; display:flex; gap:14px; font:400 11.5px/1 "JetBrains Mono",monospace; color:var(--faint); }
+  .hints kbd { font:inherit; color:var(--muted); margin-right:5px; }
+  .status { padding:40px 24px 44px; text-align:center; }
+  .status .h { font-size:15px; font-weight:600; margin-bottom:6px; }
+  .status .t { font-size:13px; color:var(--muted); line-height:20px; }
+  .status .t u { text-decoration:none; color:var(--fg); font-weight:500; border-bottom:1px solid var(--border-strong); }
+  .inline-note { display:flex; align-items:center; gap:8px; padding:8px 14px; font-size:12.5px; color:var(--muted); }
+  .inline-note.failed { color:var(--failed-text); }
+  .inline-note u { text-decoration:none; color:var(--fg); font-weight:500; border-bottom:1px solid var(--border-strong); margin-left:2px; }
+  .sk { display:flex; align-items:center; gap:10px; height:52px; padding:0 14px; }
+  .sk .b { height:9px; border-radius:6px; background:var(--sk); }
+  .sk .sq { width:18px; height:18px; border-radius:5px; background:var(--sk); flex:none; }
+  .sk .col { flex:1; display:flex; flex-direction:column; gap:8px; }
+
+  /* phone */
+  .phone { position:relative; width:390px; height:760px; background:var(--panel); border-radius:28px; overflow:hidden; color:var(--fg); display:flex; flex-direction:column; border:1px solid var(--border); }
+  .phone .field { min-height:56px; padding:12px 16px; }
+  .phone .field .q { font-size:16px; }
+  .phone .cancel { font-size:14px; font-weight:500; color:var(--fg); padding-left:6px; }
+  .phone .filters { padding:8px 8px 0; overflow:hidden; }
+  .phone .filters span { height:36px; }
+  .phone .r { padding:0 16px; height:52px; } .phone .r.two { height:60px; } .phone .r.more { height:44px; }
+  .phone .glabel { padding:0 16px 4px; }
+  .phone .results { max-height:none; flex:1; }
+</style>
+</head>
+<body>
+
+<h1>Omnisearch</h1>
+<p class="lede">One box for everything you can open in Vizier. It is the Ctrl K agent switcher grown up and built on the same <code>Picker</code> from the design library: same 12px corners, same full-width 45px rows, the same bold match and the same footer action. Centred on the page because it is no longer about one agent's card.</p>
+
+<ul class="changes">
+  <li><b>One key, two ways in</b>Ctrl K / ⌘K anywhere, or the search button on the rail, under Home. The sidebar gets no search field. While the box is open the rail button shows pressed. On a phone, a search button in the top bar.</li>
+  <li><b>Starts in the agent you're in</b>Opened inside Pele, a Pele chip sits in the field. Backspace on an empty field removes it and searches every agent you can open. From Home or Settings there is no chip.</li>
+  <li><b>Agents first when empty</b>With nothing typed you see recent places, then the agents: today's Ctrl K list, so nobody loses it. The footer keeps “New chat with Pele”, the way the switcher keeps “Create agent”.</li>
+  <li><b>Groups cut short</b>Each group shows up to three rows and a “Show all 12” row. Tab moves through the filters; a filter shows its whole list. A filter with nothing in it is faint and skipped by Tab.</li>
+  <li><b>Messages open at the line</b>A message row shows a few words either side of the match and opens the chat scrolled to it, marked for a moment. A chat title match ranks above its messages.</li>
+  <li><b>Commands after “&gt;”</b>The chip becomes a faint <code>&gt;</code> and the list holds actions. A command that changes something opens its usual dialog; nothing happens in one press.</li>
+  <li><b>Fast parts first</b>Agents, pages and commands are known to the page and show at once. Chats, memory and artifacts come from the server, with a skeleton for the groups still searching. A failure keeps what was found and says what's missing.</li>
+  <li><b>Only what you could open</b>Results go through core's authorization, the same as the pages. Secrets are never searched.</li>
+</ul>
+
+<h2>What v1 searches</h2>
+<table class="scope">
+  <tr><th>Kind</th><th>Matches on</th><th>Opens</th><th>Where it comes from</th></tr>
+  <tr><td>Agents</td><td>name, id, description</td><td>the agent's last chat</td><td>the page (already loaded)</td></tr>
+  <tr><td>Chats</td><td>title, and the text of your messages and the agent's replies, not tool output</td><td>the chat, scrolled to the message</td><td>server · new message index</td></tr>
+  <tr><td>Memory</td><td>title, content, tags</td><td>Memory with the document open</td><td>server · existing FTS5</td></tr>
+  <tr><td>Artifacts</td><td>file name of anything an agent made or was given</td><td>its preview on the Artifacts page</td><td>server</td></tr>
+  <tr><td>Skills, functions</td><td>name, description</td><td>its page</td><td>server</td></tr>
+  <tr><td>Schedules, triggers</td><td>name, prompt</td><td>its page</td><td>server</td></tr>
+  <tr><td>Connections</td><td>channel, addon and MCP server names</td><td>Connections, on the right tab</td><td>server</td></tr>
+  <tr><td>Pages</td><td>page names and a few keywords each (“api key”, “theme”, “password”)</td><td>the page</td><td>the page · a fixed list</td></tr>
+  <tr><td>Commands</td><td>after “&gt;”: new chat, create or import agent, create API key, new schedule, switch theme</td><td>runs it; changes still confirm</td><td>the page · a fixed list</td></tr>
+</table>
+
+<div id="rows"></div>
+
+<script>
+const P = {
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  chat:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  memory:'<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/>',
+  file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  sheet:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h8"/>',
+  calendar:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  radio:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
+  plug:'<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  settings:'<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  plus:'<path d="M5 12h14"/><path d="M12 5v14"/>',
+  key:'<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  page:'<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/>',
+  more:'<path d="m9 18 6-6-6-6"/>',
+  menu:'<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
+  bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+};
+const ic = (k, s=15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[k]}</svg>`;
+const F = { P:'', L:'f2', M:'f3' };
+
+/* --- building blocks --- */
+const res = (o) => `<div class="r${o.s?' two':''}${o.sel?' sel':''}">
+  <span class="ic">${o.face ? `<span class="face xs ${F[o.face]}">${o.face}</span>` : ic(o.icon)}</span>
+  <span class="w"><span class="n">${o.n}${o.d?`<span class="d">${o.d}</span>`:''}</span>${o.s?`<span class="s">${o.s}</span>`:''}</span>
+  ${o.f?`<span class="f${o.wait?' wait':''}">${o.f}</span>`:''}
+</div>`;
+const more = (n, sel) => `<div class="r more${sel?' sel':''}"><span class="ic">${ic('more',14)}</span><span class="w"><span class="n">${n}</span></span></div>`;
+const grp = (label, count, rows, tail) => `<div class="glabel"><span>${label}</span>${count?`<b>${count}</b>`:''}</div>${rows.join('')}${tail||''}`;
+const field = ({q='', chip, cmd, ph, total}) => `<div class="field">${ic('search',16)}
+  ${chip?`<span class="scope-chip"><span class="face ${F[chip[0]]}">${chip[0]}</span>${chip}</span>`:''}
+  ${cmd?`<span class="scope-chip cmd">&gt;</span>`:''}
+  <span class="q${ph?' ph':''}">${ph||q}${ph?'':'<span class="caret"></span>'}</span>
+  ${total?`<span class="total">${total}</span>`:''}</div>`;
+const filters = (on, counts) => `<div class="filters">${['All','Chats','Memory','Artifacts','Pages'].map((f,i)=>{
+  const c = counts?counts[i]:null; return `<span class="${f===on?'on':''}${c===0?' zero':''}">${f}${c!=null?`<em>${c}</em>`:''}</span>`}).join('')}</div>`;
+const foot = (action, hints) => `<div class="foot">${action?`<span class="action">${ic('plus',14)}${action}</span>`:''}
+  <span class="hints">${(hints||[['tab','filter'],['&gt;','commands']]).map(([k,t])=>`<span><kbd>${k}</kbd>${t}</span>`).join('')}</span></div>`;
+const skel = (n) => Array.from({length:n},(_,i)=>`<div class="sk"><span class="sq"></span><span class="col"><span class="b" style="width:${38+i*9}%"></span><span class="b" style="width:${72-i*8}%"></span></span></div>`).join('');
+
+/* --- the app behind --- */
+const app = (theme, inner) => `<div class="frame ${theme}">
+  <div class="rail">
+    <div class="tile">${ic('home',18)}</div><div class="tile on" title="Search · Ctrl K">${ic('search',18)}</div><div class="rule"></div>
+    <div class="face">P</div><div class="face f2">L</div><div class="face f3">M</div>
+    <div class="spacer"></div><div class="tile">${ic('sun',17)}</div><div class="tile">${ic('settings',17)}</div>
+  </div>
+  <div class="side">
+    <div class="card"><div class="face sm" style="width:32px;height:32px;border-radius:8px;font-size:13px">P</div><div style="flex:1"><div class="name">Pele</div><div class="state">Ready</div></div></div>
+    <div class="lbl">Activity</div>
+    <div class="sitem">${ic('file',15)}Artifacts</div><div class="sitem">${ic('calendar',15)}Schedule</div><div class="sitem">${ic('radio',15)}Triggers</div>
+    <div class="lbl">Today</div>
+    <div class="sitem cur">${ic('chat',15)}Q4 supplier invoices</div><div class="sitem">${ic('chat',15)}Trip to Lisbon</div><div class="sitem">${ic('chat',15)}Weekly report draft</div>
+  </div>
+  <div class="page"><div style="font-size:17px;font-weight:600">Q4 supplier invoices</div><div class="ghost-line" style="width:60%;margin-top:28px"></div><div class="ghost-line" style="width:82%"></div><div class="ghost-msg"></div><div class="ghost-line" style="width:70%"></div><div class="ghost-line" style="width:40%"></div></div>
+  <div class="scrim"></div>
+  ${inner}
+</div>`;
+const omni = (inner) => `<div class="omni" role="dialog" aria-label="Search">${inner}</div>`;
+
+/* --- result sets --- */
+const invoiceRows = (sel) => [
+  grp('Chats', '13', [
+    res({icon:'chat', n:'Q4 supplier <mark>invoice</mark>s', f:'today', sel}),
+    res({icon:'chat', n:'Q4 supplier invoices', s:'<i>…</i>the two <mark>invoice</mark>s from Hartmann still show the old VAT number<i>…</i>', f:'14:02'}),
+    res({icon:'chat', n:'Weekly report draft', s:'You: add a line about overdue <mark>invoice</mark>s, three are past 30 days', f:'Mon'}),
+  ], more('Show all 13')),
+  grp('Memory', '4', [
+    res({icon:'memory', n:'<mark>Invoice</mark> workflow', s:'Check the VAT number, match the PO, file under /finance/2026<i>…</i>', f:'2h'}),
+    res({icon:'memory', n:'Suppliers', s:'Hartmann GmbH · net 30 · sends <mark>invoice</mark>s as PDF', f:'Dec 2'}),
+  ], more('Show all 4')),
+  grp('Artifacts', '3', [res({icon:'sheet', n:'<mark>invoice</mark>s-q4.xlsx', d:'Q4 supplier invoices', f:'48 KB'})]),
+].join('');
+
+const S = {};
+S.empty = (t) => app(t, omni(`${field({chip:'Pele', ph:'Search in Pele'})}
+  <div class="results">
+    ${grp('Recent', '', [
+      res({icon:'chat', n:'Q4 supplier invoices', f:'now', sel:true}),
+      res({icon:'memory', n:'Invoice workflow', d:'Memory', f:'2h'}),
+      res({icon:'sheet', n:'invoices-q4.xlsx', d:'Artifacts', f:'yesterday'}),
+    ])}
+    ${grp('Agents', '3', [
+      res({face:'P', n:'Pele', d:'pele', f:'here'}),
+      res({face:'L', n:'Linus', d:'linus', f:'<span class="live-dot"></span>working'}),
+      res({face:'M', n:'Mara', d:'mara', f:'3d'}),
+    ])}
+  </div>${foot('New chat with Pele', [['⌫','all agents'],['&gt;','commands']])}`));
+
+S.typing = (t) => app(t, omni(`${field({q:'invoice', chip:'Pele', total:'20'})}
+  ${filters('All',[null,13,4,3,0])}
+  <div class="results">${invoiceRows(true)}</div>${foot('New chat with Pele')}`));
+
+S.loading = (t) => app(t, omni(`${field({q:'key', chip:'Pele'})}
+  ${filters('All')}
+  <div class="results">
+    ${grp('Pages', '2', [res({icon:'key', n:'API <mark>key</mark>s', d:'Settings', sel:true}), res({icon:'key', n:'Secrets', d:'Pele › Agent'})])}
+    <div class="inline-note">Searching chats, memory and artifacts…</div>
+    ${skel(3)}
+  </div>${foot('New chat with Pele')}`));
+
+S.everywhere = (t) => app(t, omni(`${field({q:'lisbon', total:'6'})}
+  ${filters('All',[null,3,2,0,0])}
+  <div class="results">
+    ${grp('Chats', '3', [
+      res({face:'M', n:'Trip to <mark>Lisbon</mark>', d:'Mara', f:'today', sel:true}),
+      res({face:'P', n:'Travel expenses', d:'Pele', s:'<i>…</i>the hotel in <mark>Lisbon</mark> invoiced €612, I booked it under travel', f:'Dec 11'}),
+      res({face:'M', n:'Flights in January', d:'Mara', s:'You: same as last time, aisle, back via <mark>Lisbon</mark> if cheaper', f:'Dec 4'}),
+    ])}
+    ${grp('Memory', '2', [
+      res({face:'M', n:'Travel preferences', d:'Mara', s:'Aisle seat · no red-eyes · in <mark>Lisbon</mark> stays in Príncipe Real', f:'Dec 3'}),
+      res({face:'M', n:'Places', d:'Mara', s:'<mark>Lisbon</mark>: Príncipe Real, Time Out Market, the tram 28 queue<i>…</i>', f:'Nov 21'}),
+    ])}
+    ${grp('Schedules', '1', [
+      res({face:'M', n:'Check the flight', d:'Mara', s:'Every day at 08:00 until Dec 28', f:'08:00'}),
+    ])}
+  </div>${foot(null, [['tab','filter'],['&gt;','commands']])}`));
+
+S.narrowed = (t) => app(t, omni(`${field({q:'invoice', chip:'Pele', total:'4'})}
+  ${filters('Memory',[null,13,4,3,0])}
+  <div class="results">
+    ${grp('Memory', '4', [
+      res({icon:'memory', n:'<mark>Invoice</mark> workflow', s:'Check the VAT number, match the PO, file under /finance/2026<i>…</i>', f:'2h', sel:true}),
+      res({icon:'memory', n:'Suppliers', s:'Hartmann GmbH · net 30 · sends <mark>invoice</mark>s as PDF', f:'Dec 2'}),
+      res({icon:'memory', n:'Tax calendar 2026', s:'Q4 VAT return due Jan 10, all <mark>invoice</mark>s filed by Jan 5', f:'Nov 30'}),
+      res({icon:'memory', n:'Accounting tools', s:'Lexware for <mark>invoice</mark>s, the bank export as CSV every Friday', f:'Nov 12'}),
+    ])}
+  </div>${foot('New chat with Pele')}`));
+
+S.commands = (t) => app(t, omni(`${field({q:'new', cmd:true})}
+  <div class="results">
+    ${grp('Commands', '', [
+      res({icon:'plus', n:'<mark>New</mark> chat with Pele', sel:true}),
+      res({icon:'plus', n:'<mark>New</mark> chat with…', d:'pick an agent'}),
+      res({icon:'calendar', n:'<mark>New</mark> schedule for Pele'}),
+      res({icon:'plus', n:'Create agent'}),
+      res({icon:'download', n:'Import agent'}),
+    ])}
+  </div>${foot(null, [['⌫','back to search']])}`));
+
+S.pages = (t) => app(t, omni(`${field({q:'api', total:'5'})}
+  ${filters('All',[null,1,0,0,3])}
+  <div class="results">
+    ${grp('Pages', '3', [
+      res({icon:'key', n:'<mark>API</mark> keys', d:'Settings', sel:true}),
+      res({icon:'plug', n:'Providers', d:'Settings'}),
+      res({icon:'plug', n:'MCP', d:'Pele › Connections'}),
+    ])}
+    ${grp('Chats', '1', [res({face:'P', n:'Accounting setup', d:'Pele', s:'<i>…</i>Lexware has a public <mark>API</mark>, but only on the business plan', f:'Nov 28'})])}
+  </div>${foot(null)}`));
+
+S.none = (t) => app(t, omni(`${field({q:'hartman', chip:'Pele', total:'0'})}
+  <div class="status"><div class="h">Nothing in Pele for “hartman”</div>
+  <div class="t">Try <u>hartmann</u>, or <u>search every agent</u>.</div></div>
+  ${foot('New chat with Pele', [['⌫','all agents']])}`));
+
+S.failed = (t) => app(t, omni(`${field({q:'key', chip:'Pele', total:'2'})}
+  <div class="results">
+    ${grp('Pages', '2', [res({icon:'key', n:'API <mark>key</mark>s', d:'Settings', sel:true}), res({icon:'key', n:'Secrets', d:'Pele › Agent'})])}
+    <div class="inline-note failed">Chats, memory and artifacts couldn't be searched: the server didn't answer. <u>Try again</u></div>
+  </div>${foot('New chat with Pele')}`));
+
+const phone = (t) => `<div class="phone ${t}">
+  <div class="field">${ic('search',17)}<span class="scope-chip"><span class="face">P</span>Pele</span><span class="q">invoice<span class="caret"></span></span><span class="cancel">Cancel</span></div>
+  ${filters('All',[null,13,4,3,0])}
+  <div class="results">
+    ${grp('Chats', '13', [
+      res({icon:'chat', n:'Q4 supplier <mark>invoice</mark>s', f:'today'}),
+      res({icon:'chat', n:'Q4 supplier invoices', s:'<i>…</i>the two <mark>invoice</mark>s from Hartmann still<i>…</i>', f:'14:02'}),
+      res({icon:'chat', n:'Weekly report draft', s:'You: add a line about overdue <mark>invoice</mark>s', f:'Mon'}),
+    ], more('Show all 13'))}
+    ${grp('Memory', '4', [res({icon:'memory', n:'<mark>Invoice</mark> workflow', s:'Check the VAT number, match the PO<i>…</i>', f:'2h'})], more('Show all 4'))}
+    ${grp('Artifacts', '3', [res({icon:'sheet', n:'<mark>invoice</mark>s-q4.xlsx', f:'48 KB'})])}
+  </div></div>`;
+
+/* --- layout --- */
+const block = (title, items) => `<p class="theme-title">${title}</p><div class="row">${items.map(([cap, html]) => `<div><p class="cap">${cap}</p>${html}</div>`).join('')}</div>`;
+document.getElementById('rows').innerHTML =
+  block('Light', [
+    ['1 · Just opened inside Pele <span>— recent places, then the agents (today\'s Ctrl K list). The footer keeps one action, like the switcher\'s Create agent.</span>', S.empty('light')],
+    ['2 · Typing “invoice” <span>— groups of three with their true count; the total sits at the field\'s right. Pages has nothing, so its filter is faint.</span>', S.typing('light')],
+    ['3 · Still searching <span>— pages are known to the page and show at once; chats, memory and artifacts hold a skeleton until the server answers.</span>', S.loading('light')],
+    ['4 · Every agent <span>— Pele chip removed with Backspace. Each row now carries the face and name of its agent.</span>', S.everywhere('light')],
+    ['5 · Narrowed to Memory <span>— Tab or a press on the filter. The whole list, in pages of 25.</span>', S.narrowed('light')],
+    ['6 · Commands <span>— after “&gt;”. Backspace on the empty field goes back to search.</span>', S.commands('light')],
+    ['7 · Pages by keyword <span>— “api” finds Settings pages and the one chat that mentions it.</span>', S.pages('light')],
+    ['8 · Nothing found <span>— where it looked, a spelling, and the wider search.</span>', S.none('light')],
+    ['9 · Server failed <span>— keeps what was found and says what\'s missing.</span>', S.failed('light')],
+  ]) +
+  block('Dark', [
+    ['1 · Just opened', S.empty('dark')],
+    ['2 · Typing “invoice”', S.typing('dark')],
+    ['4 · Every agent', S.everywhere('dark')],
+  ]) +
+  block('Phone', [
+    ['Full-screen sheet <span>— from the search button in the top bar. Cancel closes.</span>', phone('light')],
+    ['Dark', phone('dark')],
+  ]);
+</script>
+</body>
+</html>
