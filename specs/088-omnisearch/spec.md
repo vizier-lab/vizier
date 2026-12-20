@@ -267,7 +267,7 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 ## Assumptions
 
 - The approved mockup (`design/mockups/omnisearch.html`) is the reference for layout, wording and states. Built from the design library's existing picker, extended to hold groups, filters and a footer of hints; that extension is designed in `design/` with a story before the WebUI uses it.
-- Memory already has a full-text index, and its existing search is reused. Chat messages have none: this feature adds one, for both storages, kept in step on every write and delete.
+- Chat messages get a new full-text index on both storages, kept in step on every write and delete. Memory is searched directly: its old full-text index covers only the memory format before memory moved into the database, so it is not reused (research R3).
 - Agents, pages and commands are known to the WebUI already and are searched there; every other kind is searched by the server.
 - Recent places are remembered in the browser only (no new server state), up to a small number, and are cleared on sign-out.
 - "Last used" for an agent and "when written" for a result are shown in the person's local time, as elsewhere.
