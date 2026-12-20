@@ -3,6 +3,7 @@ import { nanoid } from 'nanoid'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { renameTopic } from '../../api/endpoints/chat'
+import { pinConversation, type ConversationItem } from '../../api/endpoints/conversations'
 import { toast } from '../../stores/toasts'
 import { DeleteConversation, type DeleteTarget } from '../chat/DeleteConversation'
 import { conversationHref, conversationTitle, sidebarSections, sidebarTime } from '../../lib/conversations'
@@ -37,7 +38,7 @@ export function AgentConversations({ agentId }: { agentId: string }) {
     // a `resync`; that is the cue to look at the list now instead of on the next slow poll.
     const staleTick = useNotifications((s) => s.staleTick)
 
-    const { items, total } = useSessions(agentId, `${pathname}#${listVersion}#${staleTick}`, shown, sessionSearch)
+    const { items, pinned, total } = useSessions(agentId, `${pathname}#${listVersion}#${staleTick}`, shown, sessionSearch)
 
     const isLive = (topic: string) => (turns[topicKey(agentId, topic)]?.phase ?? 'idle') !== 'idle'
     const chats = useNotifications((s) => s.chats)
@@ -48,10 +49,16 @@ export function AgentConversations({ agentId }: { agentId: string }) {
     const isCurrent = (c: (typeof items)[number]) =>
         channel ? c.channel === channel : c.kind === 'webui' && !!topicId && c.latest_topic === decodeURIComponent(topicId)
 
-    const groups = useMemo(
-        () =>
-            sidebarSections(items).map((g) => ({
+    const groups = useMemo(() => {
+        const shownPinned = new Set(pinned.map((c) => `${c.channel}#${c.latest_topic}`))
+        const sections: { label: string; icon?: 'pin'; items: ConversationItem[] }[] = [
+            { label: 'Pinned', icon: 'pin' as const, items: pinned },
+            // A pinned one is listed once, under Pinned. A search lists none there, so it shows them among the rest.
+            ...sidebarSections(items.filter((c) => !shownPinned.has(`${c.channel}#${c.latest_topic}`))),
+        ].filter((g) => g.items.length)
+        return sections.map((g) => ({
                 label: g.label,
+                icon: g.icon,
                 items: g.items.map((c) => ({
                     key: `${c.channel}#${c.latest_topic}`,
                     // A consultation another agent sent: "⇄ Asked by Support".
@@ -64,10 +71,10 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                     // Only the WebUI's own conversations: Discord and Telegram ones belong to those platforms.
                     deletable: c.kind === 'webui',
                     renamable: c.kind === 'webui',
+                    pinned: !!c.pinned,
                 })),
-            })),
-        [items, turns, chats, topicId, channel, agentId]
-    )
+            }))
+    }, [items, pinned, turns, chats, topicId, channel, agentId])
 
     const newConversation = () => navigate(`/${agentId}/chat/${nanoid(10)}`)
 
@@ -80,11 +87,21 @@ export function AgentConversations({ agentId }: { agentId: string }) {
                 groups={groups}
                 onNew={newConversation}
                 onDelete={(key) => {
-                    const c = items.find((i) => `${i.channel}#${i.latest_topic}` === key)
+                    const c = [...pinned, ...items].find((i) => `${i.channel}#${i.latest_topic}` === key)
                     if (c) setDeleting({ topic: c.latest_topic, title: conversationTitle(c.title, c.latest_topic) })
                 }}
+                onPin={async (key, pin) => {
+                    const c = [...pinned, ...items].find((i) => `${i.channel}#${i.latest_topic}` === key)
+                    if (!c) return
+                    try {
+                        await pinConversation(agentId, c, pin)
+                        setListVersion((v) => v + 1)
+                    } catch (e) {
+                        toast.error(pin ? "Couldn't pin the conversation" : "Couldn't unpin the conversation", e instanceof Error ? e.message : undefined)
+                    }
+                }}
                 onRename={async (key, title) => {
-                    const c = items.find((i) => `${i.channel}#${i.latest_topic}` === key)
+                    const c = [...pinned, ...items].find((i) => `${i.channel}#${i.latest_topic}` === key)
                     if (!c) return
                     try {
                         await renameTopic(agentId, c.latest_topic, title)

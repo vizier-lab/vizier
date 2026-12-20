@@ -1,7 +1,7 @@
 // What a question card does with a person's answers, apart from drawing them
 // (specs/042-agent-asking-question FR-011–FR-014). Pure, so it is tested without a browser.
 
-import type { QuestionAnswerPayload, QuestionSetEntry } from '../api/frames'
+import type { Question, QuestionAnswerPayload, QuestionSetEntry } from '../api/frames'
 
 export type DraftValue = string | string[] | boolean | undefined
 export type Draft = Record<string, DraftValue>
@@ -52,13 +52,14 @@ export const declinePayload = (set: QuestionSetEntry): QuestionAnswerPayload => 
     declined: true,
 })
 
-/** What one question's answer reads as on a closed card. */
-export function shownAnswer(set: QuestionSetEntry, id: string): string {
-    const answer = set.answers?.find((a) => a.question_id === id)
-    if (!answer || answer.state === 'skipped') return 'skipped'
+/** What one question's answer reads as on an answered card; `null` when it was left unanswered. */
+export function answerText(set: QuestionSetEntry, question: Question): string | null {
+    const answer = set.answers?.find((a) => a.question_id === question.id)
+    if (!answer || answer.state === 'skipped') return null
     if (answer.label) return answer.label
     const value = answer.value
-    if (Array.isArray(value)) return value.join(', ')
-    if (typeof value === 'boolean') return value ? 'yes' : 'no'
-    return value ?? 'skipped'
+    if (Array.isArray(value)) return value.map((v) => question.options?.find((o) => o.value === v)?.label ?? v).join(', ')
+    if (typeof value === 'boolean') return value ? (question.yes_label ?? 'Yes') : (question.no_label ?? 'No')
+    if (value == null) return null
+    return question.options?.find((o) => o.value === value)?.label ?? value
 }

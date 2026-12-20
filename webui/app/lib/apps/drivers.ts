@@ -59,5 +59,5 @@ export function setUpPath(agentId: string, report: Report): string {
     const gap = report.gaps[0]
     if (!gap || gap.fix.kind === 'model') return `${base}/config`
     if (gap.fix.kind === 'secrets') return `${base}/secrets`
-    return `${base}/integrations/${gap.requirement.startsWith('addon:') ? 'addons' : 'mcp'}`
+    return `${base}/connections/${gap.requirement.startsWith('addon:') ? 'addons' : 'mcp'}`
 }

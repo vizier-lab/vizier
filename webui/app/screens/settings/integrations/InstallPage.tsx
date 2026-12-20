@@ -48,7 +48,7 @@ export function Usage({ agents, on, what, page }: UsageProps) {
             agents={agents.map((a) => ({
                 agentId: a.agent_id,
                 name: a.name,
-                href: a.can_open ? `/${encodeURIComponent(a.agent_id)}/integrations/${page}` : undefined,
+                href: a.can_open ? `/${encodeURIComponent(a.agent_id)}/connections/${page}` : undefined,
             }))}
         />
     )

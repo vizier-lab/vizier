@@ -493,6 +493,8 @@ message ConversationItem {
   optional bool removed = 7;
   string title = 8;
   uint64 topics = 9;
+  // The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it.
+  optional bool pinned = 10;
 }
 
 message ConversationKind {

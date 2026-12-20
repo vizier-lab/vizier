@@ -9,6 +9,8 @@ import { RailFolderRow } from "./RailFolderRow";
 import { Rail, folderKey, railKey, type RailApp, type RailEntry, type RailGesture, type RailItem, type RailSection } from "./Rail";
 import { SessionList, type SessionGroup } from "./SessionList";
 import { ShellFrame } from "./ShellFrame";
+import { SidebarToggle } from "./SidebarToggle";
+import { PageBar } from "../PageBar/PageBar";
 import { SidebarAgent } from "./SidebarAgent";
 
 const meta = {
@@ -147,8 +149,28 @@ const SESSIONS: SessionGroup[] = [
     ],
   },
   { label: "Yesterday", items: [{ key: "c", title: "q4-spend-check", time: "18:40", href: "#c" }, { key: "d", title: "onboarding-flow", time: "11:02", href: "#d" }] },
-  { label: "This week", items: [{ key: "e", title: "memory-cleanup", time: "Tue", href: "#e" }] },
+  { label: "This week", items: [{ key: "e", title: "Request for a full overview of the memory cleanup", time: "Tue", href: "#e" }] },
 ];
+
+/** The sessions with the pinned ones lifted into a Pinned group, as the WebUI does. */
+function PinnableSessions() {
+  const [pinned, setPinned] = useState<string[]>(["c"]);
+  const all = SESSIONS.flatMap((g) => g.items);
+  const groups: SessionGroup[] = [
+    { label: "Pinned", icon: "pin" as const, items: all.filter((i) => pinned.includes(i.key)).map((i) => ({ ...i, pinned: true })) },
+    ...SESSIONS.map((g) => ({ ...g, items: g.items.filter((i) => !pinned.includes(i.key)) })),
+  ].filter((g) => g.items.length);
+  return (
+    <SessionList
+      groups={groups.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, deletable: true, renamable: true })) }))}
+      onNew={() => {}}
+      onPin={(key, pin) => setPinned((keys) => (pin ? [...keys, key] : keys.filter((k) => k !== key)))}
+      onDelete={() => {}}
+      onRename={() => {}}
+      showAll={{ label: "Show all 63", onSelect: () => {} }}
+    />
+  );
+}
 
 function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "settings"; startCollapsed?: boolean }) {
   const [collapsed, setCollapsed] = useState(startCollapsed);
@@ -164,15 +186,15 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
       settingsActive={view === "settings"}
       onToggleTheme={() => {}}
       agentMenu={{ activePage: "memory", onNew: () => {}, onSelect: () => {} }}
-      sidebarToggle={view === "agent" ? { collapsed, onToggle: () => setCollapsed((c) => !c), shortcut: "Ctrl B" } : undefined}
       user={<UserMenu name="admin" onSignOut={() => {}} collapsed />}
     />
   );
   const sidebar =
     view === "agent" ? (
       <ContextSidebar
-        active="memory"
+        active="artifacts"
         counts={{ triggers: { value: 2, label: "2 need you" } }}
+        facts={{ usage: "$0.03 today" }}
         hrefFor={(p) => `#${p}`}
         agent={
           <AgentMenu
@@ -183,13 +205,18 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
           />
         }
       >
-        <SessionList groups={SESSIONS} onNew={() => {}} showAll={{ label: "Show all 63", onSelect: () => {} }} />
+        <PinnableSessions />
       </ContextSidebar>
     ) : view === "settings" ? (
       <SettingsNav active="profile" hrefFor={(p) => `#${p}`} />
     ) : undefined;
   return (
     <ShellFrame rail={rail} sidebar={sidebar} sidebarKey={view} collapsed={view === "agent" && collapsed}>
+      <PageBar
+        lead={view === "agent" ? <SidebarToggle collapsed={collapsed} onToggle={() => setCollapsed((c) => !c)} shortcut="Ctrl B" /> : undefined}
+      >
+        <span className="truncate type-heading text-fg">vector-db-review</span>
+      </PageBar>
       <div className="grid flex-1 place-items-center text-faint type-mono-xs">page</div>
     </ShellFrame>
   );

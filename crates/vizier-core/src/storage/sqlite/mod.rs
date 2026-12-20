@@ -34,6 +34,7 @@ pub(crate) mod memory_revision;
 mod notification;
 mod platform_link;
 mod rail;
+mod conversation_pin;
 mod provider;
 mod question;
 mod reaction;
@@ -489,6 +490,7 @@ impl SqlStorage {
         share::init_share_schema(conn)?;
         platform_link::init_platform_link_schema(conn)?;
         rail::init_rail_schema(conn)?;
+        conversation_pin::init_conversation_pin_schema(conn)?;
         agent_change::init_agent_change_schema(conn)?;
         // Agent apps. The server never runs them; the tables are only made by a
         // build that carries them.

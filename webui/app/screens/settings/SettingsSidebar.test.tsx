@@ -22,11 +22,11 @@ describe('the Settings rail', () => {
         expect(render([])).not.toContain('/settings/shares')
     })
 
-    it('shows Integrations only to someone who decides what agents can use', () => {
+    it('shows Connections only to someone who decides what agents can use', () => {
         const pages = ['/settings/channels', '/settings/addons', '/settings/mcp']
         const shown = render(['settings:integrations'])
         for (const page of pages) expect(shown).toContain(page)
-        // Managing the integrations of one's own agents is another matter.
+        // Managing the connections of one's own agents is another matter.
         const hidden = render(['agents:integrations', 'agents:manage_all'])
         for (const page of pages) expect(hidden).not.toContain(page)
     })

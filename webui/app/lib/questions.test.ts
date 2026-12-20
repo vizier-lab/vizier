@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Question, QuestionSetEntry } from '../api/frames'
-import { declinePayload, initialDraft, isBlank, missingQuestions, shownAnswer, toPayload } from './questions'
+import { answerText, declinePayload, initialDraft, isBlank, missingQuestions, toPayload } from './questions'
 
 const q = (id: string, extra: Partial<Question> = {}): Question => ({ id, prompt: id, type: 'text', ...extra })
 const set = (questions: Question[], extra: Partial<QuestionSetEntry> = {}): QuestionSetEntry => ({
@@ -50,22 +50,25 @@ describe('what a question card submits', () => {
         expect(declinePayload(set([q('a')]))).toEqual({ set_id: 's1', answers: [], declined: true })
     })
 
-    it('reads each answer back on a closed card, skipped ones included', () => {
-        const s = set([q('a'), q('b'), q('c', { type: 'multi_choice' }), q('d', { type: 'confirm' }), q('e')], {
+    it('reads each answer back on a closed card, unanswered ones as null', () => {
+        const qs = [
+            q('a'),
+            q('b'),
+            q('c', { type: 'multi_choice', options: [{ value: 'x', label: 'Ex' }] }),
+            q('d', { type: 'confirm', yes_label: 'Post it' }),
+            q('e'),
+            q('f', { type: 'confirm' }),
+        ]
+        const s = set(qs, {
             state: 'answered',
             answers: [
                 { question_id: 'a', state: 'answered', value: 'pg', label: 'PostgreSQL' },
                 { question_id: 'b', state: 'skipped' },
                 { question_id: 'c', state: 'answered', value: ['x', 'y'] },
                 { question_id: 'd', state: 'answered', value: true },
+                { question_id: 'f', state: 'answered', value: false },
             ],
         })
-        expect(['a', 'b', 'c', 'd', 'e'].map((id) => shownAnswer(s, id))).toEqual([
-            'PostgreSQL',
-            'skipped',
-            'x, y',
-            'yes',
-            'skipped',
-        ])
+        expect(qs.map((question) => answerText(s, question))).toEqual(['PostgreSQL', null, 'Ex, y', 'Post it', null, 'No'])
     })
 })

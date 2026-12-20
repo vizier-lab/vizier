@@ -77,6 +77,7 @@ Each links to the note that explains it.
 ## Conventions
 
 - **Compatibility code is tracked for removal before 1.0.0 in [#82](https://github.com/vizier-lab/vizier/issues/82).** Don't delete a migration, legacy shim or `legacy`/`migrated_from` field as dead code. When you add one (a startup migration in `dependencies.rs`, an `add_column_if_missing`, a `Legacy*` type, a lenient deserializer, an old-name alias, a refusal kept for old clients), add a checklist entry to #82. A temporary migration never blocks startup: it logs and retries on the next start.
+- **Connections vs integrations**: people see *Connections* (channels, addons, MCP servers) in the WebUI, the app and user docs; *integration* is the backend term (types, tables, routes, permission ids, `integrations/`). Never show "integration" to people, and don't rename backend code to match. [PRODUCT.md](PRODUCT.md)
 - **Errors**: `crate::Result<T>` / `VizierError`; convert with `throw_vizier_error(prefix, err)`. No `unwrap()`/`expect()` outside tests and `main`'s bootstrap.
 - **Logging**: `tracing` only, never `println!`.
 - **Extensibility is trait-based**: implement the trait and register it in its module constructor; don't branch on type in dispatch code (`.specify/memory/constitution.md`).

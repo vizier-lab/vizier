@@ -17,11 +17,9 @@ import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
 import { pendingAgents } from '../../lib/pendingAgents'
-import { useMobile } from '../../lib/useMobile'
-import { useNav } from '../../stores/nav'
 import { useRail } from '../../stores/rail'
 import { newAgentOpen, withNewAgent } from '../agents/NewAgent'
-import { PAGE_PATH, pageOf, type ShellView } from './pages'
+import { PAGE_PATH, navPageOf, pageOf, type ShellView } from './pages'
 
 /** The narrow strip: Home, a section of agent tiles, a section of app tiles, and at the foot the
  * theme, settings and the person. */
@@ -42,9 +40,6 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
     const proposed = useApps((s) => (s.naming?.page ? s.naming.title : null))
-    const mobile = useMobile()
-    const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
-    const toggleSidebar = useNav((s) => s.toggleSidebar)
     const saved = useRail((s) => s.arrangement)
     const railLoaded = useRail((s) => s.loaded)
     const openFolders = useRail((s) => s.open)
@@ -193,36 +188,30 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 settingsActive={view === 'settings'}
                 onToggleTheme={canSwitch ? toggleMode : undefined}
                 agentMenu={{
-                    activePage: page && page !== 'chat' ? page : undefined,
+                    activePage: (() => {
+                        const p = navPageOf(page)
+                        return p && p !== 'chat' ? p : undefined
+                    })(),
                     onNew: (id) => navigate(`/${id}/chat/${nanoid(10)}`),
                     onSelect: (id, p: RailAgentPage) => navigate(`/${id}${PAGE_PATH[p]}`),
                 }}
-                // Only an agent's column collapses, and a phone's drawer always shows it in full.
-                sidebarToggle={
-                    !mobile && view === 'agent'
-                        ? {
-                              collapsed: sidebarCollapsed,
-                              onToggle: toggleSidebar,
-                              shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B',
-                          }
-                        : undefined
-                }
                 user={
-                    // The desktop owner is signed in by opening the app: the design's Sign out is hidden.
-                    <div className={transport.authMode === 'desktop' ? 'contents [&_button[aria-label="Sign out"]]:hidden' : 'contents'}>
                     <UserMenu
                         name={user?.username ?? ''}
                         role={user?.role_name}
                         collapsed
-                        onOpenProfile={() => navigate('/settings/profile')}
-                        onSignOut={() => {
-                            signOut()
-                            resetNotifications()
-                            useRail.getState().reset()
-                            navigate('/login')
-                        }}
+                        // The desktop owner is signed in by opening the app: there is nothing to sign out of.
+                        onSignOut={
+                            transport.authMode === 'desktop'
+                                ? undefined
+                                : () => {
+                                      signOut()
+                                      resetNotifications()
+                                      useRail.getState().reset()
+                                      navigate('/login')
+                                  }
+                        }
                     />
-                    </div>
                 }
             />
         </>

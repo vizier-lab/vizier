@@ -12,6 +12,8 @@ export type IconButtonProps = {
   variant?: "secondary" | "ghost";
   /** lg 44 (the phone top bar: a thumb's target), md 34 (toolbars), sm 26 (close × in panels). */
   size?: "sm" | "md" | "lg";
+  /** The icon's size, when the box's own is too small for it (a page title's 18px icons). */
+  iconSize?: number;
   /** A toggle that is on. Sets aria-pressed. */
   selected?: boolean;
   /** A count badge in the corner, e.g. unread notifications. Hidden at zero, capped at 99+. */
@@ -42,6 +44,7 @@ export function IconButton({
   icon,
   variant = "secondary",
   size = "md",
+  iconSize,
   selected,
   count,
   busy,
@@ -66,7 +69,7 @@ export function IconButton({
       )}
       {...(rest as HTMLMotionProps<"button">)}
     >
-      <Icon name={icon} size={SIZES[size].icon} />
+      <Icon name={icon} size={iconSize ?? SIZES[size].icon} />
       {/* Visual only: the caller's aria-label carries the count and busy state in words. */}
       {unread > 0 && (
         <span

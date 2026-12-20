@@ -598,6 +598,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
             />
             <SensitiveAskDialog
                 ask={Object.values(state.asks)[0] ?? null}
+                agentName={agentName}
                 onAnswer={(askId, value) => answerSensitive(agentId, topicId ?? '', askId, value)}
             />
         </div>

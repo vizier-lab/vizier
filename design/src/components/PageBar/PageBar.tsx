@@ -4,6 +4,8 @@ import { cx } from "../../lib/cx";
 export type PageBarProps = {
   /** The title, or what stands in for it: plain, straight on the page. */
   children: ReactNode;
+  /** A button before the title, such as the sidebar's toggle. */
+  lead?: ReactNode;
   /** The page's buttons, in a small box that floats over the page like the message box. One alone has no box.
    * A button with words has a fill or an outline: a ghost one reads as a label there. */
   actions?: ReactNode;
@@ -17,7 +19,7 @@ export type PageBarProps = {
  * It takes 76px; a page that scrolls under it starts its content that far down. On a phone the top
  * bar is the floating one, so this is a plain row under it.
  */
-export function PageBar({ children, actions, wrap, className }: PageBarProps) {
+export function PageBar({ children, lead, actions, wrap, className }: PageBarProps) {
   return (
     <div
       className={cx(
@@ -26,7 +28,10 @@ export function PageBar({ children, actions, wrap, className }: PageBarProps) {
         className,
       )}
     >
-      <div className={cx("flex min-w-0 items-center gap-12 lg:flex-1", wrap ? "max-w-full grow" : "flex-1")}>{children}</div>
+      <div className={cx("flex min-w-0 items-center gap-12 lg:flex-1", wrap ? "max-w-full grow" : "flex-1")}>
+        {lead && <span className="-ml-8 flex shrink-0">{lead}</span>}
+        {children}
+      </div>
       {actions && (
         <div
           className={cx(

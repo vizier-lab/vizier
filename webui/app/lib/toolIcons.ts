@@ -52,7 +52,7 @@ const BUILTIN: Record<BuiltinCategory, Described> = {
     webui: { label: 'Messages', icon: 'chat', phrase: 'sent a message' },
     shell: { label: 'Shell', icon: 'square-terminal', phrase: 'ran commands' },
     coding: { label: 'Code', icon: 'code', phrase: 'worked on the code' },
-    integrations: { label: 'Integrations', icon: 'addons', phrase: 'managed its integrations' },
+    integrations: { label: 'Connections', icon: 'addons', phrase: 'managed its connections' },
     secrets: { label: 'Secrets', icon: 'key', phrase: 'used a secret' },
     questions: { label: 'Questions', icon: 'question', phrase: 'asked a question' },
     time: { label: 'Time', icon: 'clock', phrase: 'checked the time' },

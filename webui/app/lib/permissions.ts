@@ -30,7 +30,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
         description: 'Off means not even on their own agents.',
         items: [
             { permission: 'agents:secrets', label: 'Agent secrets' },
-            { permission: 'agents:integrations', label: 'Integrations', detail: 'Bots, addons, MCP servers' },
+            { permission: 'agents:integrations', label: 'Connections', detail: 'Bots, addons, MCP servers' },
             { permission: 'agents:functions', label: 'Edit functions' },
             { permission: 'agents:public_webhooks', label: 'Open public webhooks' },
             { permission: 'agents:shell', label: 'Give an agent a shell' },

@@ -31,6 +31,7 @@ import { SideInsetContext, useSideInset } from '../lib/sideInset'
 import { setInstanceZone } from '../lib/timezone'
 import { faceProfiles } from '../lib/faces'
 import { ToastRegion } from './ToastRegion'
+import { SidebarToggleContext } from '../screens/shell/sidebarToggle'
 
 /**
  * Every sigil in the app draws the profile its owner chose, whichever screen it is on. They read it
@@ -156,6 +157,10 @@ function Shell() {
         window.addEventListener('keydown', on)
         return () => window.removeEventListener('keydown', on)
     }, [mobile, view, toggleSidebar])
+    const sidebarToggle = useMemo(
+        () => ({ collapsed: sidebarCollapsed, onToggle: toggleSidebar, shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B' }),
+        [sidebarCollapsed, toggleSidebar]
+    )
 
     // Which screen is showing, rather than which URL: a screen keeps its
     // identity while its parameters change, so switching conversation or
@@ -269,7 +274,10 @@ function Shell() {
                         : undefined
                 }
             >
-                <SideInsetContext.Provider value={view === 'app' ? null : inset.slot}>{page}</SideInsetContext.Provider>
+                <SideInsetContext.Provider value={view === 'app' ? null : inset.slot}>
+                    {/* Only an agent's column shuts; a phone never reaches this frame. */}
+                    <SidebarToggleContext.Provider value={view === 'agent' ? sidebarToggle : null}>{page}</SidebarToggleContext.Provider>
+                </SideInsetContext.Provider>
             </ShellFrame>
             <NotificationsPopup />
             <NotificationToasts />

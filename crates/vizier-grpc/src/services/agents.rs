@@ -230,10 +230,10 @@ impl Agents for AgentsRpcs {
         request: Request<proto::ListAgentConversationsRequest>,
     ) -> Result<Response<proto::ListAgentConversationsResponse>, Status> {
         let (user, msg_in) = self.0.caller(request, "list_agent_conversations").await?;
-        let query: ConversationQuery = pick(&msg_in, &["q", "channel", "cursor", "limit"])?;
+        let query: ConversationQuery = pick(&msg_in, &["q", "channel", "cursor", "limit", "pinned"])?;
         let agent_id = msg_in.agent_id;
         serve(async {
-            vizier_core::service::conversations::list(
+            vizier_core::service::conversations::list_where(
                 &self.0.svc,
                 &user,
                 &agent_id,
@@ -241,6 +241,7 @@ impl Agents for AgentsRpcs {
                 query.channel,
                 query.cursor.as_deref(),
                 query.limit,
+                query.pinned.unwrap_or(false),
             )
             .await
         })
@@ -280,6 +281,19 @@ impl Agents for AgentsRpcs {
                 Ok(res) => listed(res, &vizier_core::service::agents::AgentListing, &query),
                 Err(e) => Err(e),
             }
+        })
+        .await
+    }
+
+    async fn pin_agent_conversation(
+        &self,
+        request: Request<proto::PinAgentConversationRequest>,
+    ) -> Result<Response<proto::PinAgentConversationResponse>, Status> {
+        let (user, message) = self.0.caller(request, "pin_agent_conversation").await?;
+        let body: PinRequest = input(&message, &["agent_id"])?;
+        let agent_id = message.agent_id;
+        serve(async {
+            vizier_core::service::conversations::set_pin(&self.0.svc, &user, &agent_id, &body.channel, body.topic.as_deref(), body.pinned).await
         })
         .await
     }

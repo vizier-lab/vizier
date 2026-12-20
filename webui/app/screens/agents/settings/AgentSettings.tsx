@@ -170,14 +170,14 @@ export function AgentSettings({ mode, draft, onDraft, errors, canChangeFace = tr
                             expanded={!!open.self}
                             onExpandedChange={(o) => toggle('self', o)}
                             readOnly={selfManageReadOnly}
-                            note={selfManageReadOnly ? 'Only someone who may manage this agent’s integrations can change this.' : undefined}
+                            note={selfManageReadOnly ? 'Only someone who may manage this agent’s connections can change this.' : undefined}
                         >
                             <AbilitySubChoices value={draft.selfManage} readOnly={selfManageReadOnly} onChange={(family, on) => selfManage(setSelfManage(draft.selfManage, family, on))} />
                         </AbilityRow>
                     )}
                 </AbilityList>
                 {!creating && (
-                    <Link to={`/${f.agentId}/integrations/addons`} className="inline-flex w-max items-center gap-4 rounded-xs type-small text-muted hover:text-fg hover:underline hover:underline-offset-2">
+                    <Link to={`/${f.agentId}/connections/addons`} className="inline-flex w-max items-center gap-4 rounded-xs type-small text-muted hover:text-fg hover:underline hover:underline-offset-2">
                         Web, documents, commands and more are addons
                         <Icon name="chevron-right" size={13} />
                     </Link>

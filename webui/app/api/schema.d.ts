@@ -52,6 +52,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["agent_import"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/import/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["agent_import_inspect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}": {
         parameters: {
             query?: never;
@@ -437,6 +469,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/agents/{agent_id}/conversations/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Pins one of the agent's conversations to the top of the caller's list, or unpins it. A pin is the caller's own: nobody else sees it. */
+        put: operations["pin_agent_conversation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/agents/{agent_id}/core": {
         parameters: {
             query?: never;
@@ -707,6 +756,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["start_dream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["agent_export"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/agents/{agent_id}/export/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["agent_export_summary"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3551,6 +3632,44 @@ export interface components {
             /** Format: int32 */
             status: number;
         };
+        APIResponse_ExportSummary: {
+            /** @description What the Export dialog shows before anything is packed. */
+            data?: {
+                /** @description Whether the caller may include chat history. */
+                history_allowed: boolean;
+                /** @description Why not, when they may not: `role_share_conversations`. */
+                history_reason?: string | null;
+                /**
+                 * Format: int64
+                 * @description How many integrations and secrets the file names as requirements.
+                 */
+                integrations: number;
+                /**
+                 * Format: int64
+                 * @description How many people other than the caller wrote in the agent's chats.
+                 */
+                other_authors: number;
+                /** @description Each part's count and size. */
+                parts: {
+                    [key: string]: components["schemas"]["PartSize"];
+                };
+                /**
+                 * Format: int64
+                 * @description How many schedules the agent has.
+                 */
+                schedules: number;
+                /** Format: int64 */
+                secrets: number;
+                /**
+                 * Format: int64
+                 * @description How many triggers the agent has.
+                 */
+                triggers: number;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
         APIResponse_GlobalServerDeleted: {
             data?: {
                 /** @description How many agents were connected to it. */
@@ -3570,6 +3689,30 @@ export interface components {
                 id: string;
                 name: string;
                 settings: Record<string, never>;
+            };
+            message?: string | null;
+            /** Format: int32 */
+            status: number;
+        };
+        APIResponse_ImportPlan: {
+            /** @description What an import would do with a file: the answer to inspecting it, and the dry run. */
+            data?: {
+                /** @description The new agent's settings, filled in from the file, with a free ID. */
+                agent: components["schemas"]["CreateAgentRequest"];
+                file: components["schemas"]["FileFacts"];
+                integrations: components["schemas"]["PlannedIntegration"][];
+                /** @description What is left out, and why. */
+                left_out: components["schemas"]["LeftOut"][];
+                /** @description The model the file asks for, and whether its provider is connected. */
+                model: components["schemas"]["RequirementState"];
+                notes: components["schemas"]["PlanNote"][];
+                /** @description The parts the file holds. */
+                parts: {
+                    [key: string]: components["schemas"]["PartSize"];
+                };
+                schedules: components["schemas"]["ScheduleDefinition"][];
+                secrets: components["schemas"]["PlannedSecret"][];
+                triggers: components["schemas"]["TriggerDefinition"][];
             };
             message?: string | null;
             /** Format: int32 */
@@ -6163,6 +6306,8 @@ export interface components {
             last_activity: string;
             /** @description The WebUI topic to open, or a Discord or Telegram conversation's newest; empty without topics. */
             latest_topic: string;
+            /** @description The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it. */
+            pinned?: boolean;
             /** @description Under the title: "topic 3 of 5", or the server a Discord channel is in. */
             place: string;
             /** @description An app conversation whose app was removed: it opens as an ordinary chat with its agent. */
@@ -6802,6 +6947,39 @@ export interface components {
          * @enum {string}
          */
         EventStatus: "triage_pending" | "unimportant" | "waiting" | "handled" | "ignored" | "dropped" | "refused" | "failed";
+        /** @description What the Export dialog shows before anything is packed. */
+        ExportSummary: {
+            /** @description Whether the caller may include chat history. */
+            history_allowed: boolean;
+            /** @description Why not, when they may not: `role_share_conversations`. */
+            history_reason?: string | null;
+            /**
+             * Format: int64
+             * @description How many integrations and secrets the file names as requirements.
+             */
+            integrations: number;
+            /**
+             * Format: int64
+             * @description How many people other than the caller wrote in the agent's chats.
+             */
+            other_authors: number;
+            /** @description Each part's count and size. */
+            parts: {
+                [key: string]: components["schemas"]["PartSize"];
+            };
+            /**
+             * Format: int64
+             * @description How many schedules the agent has.
+             */
+            schedules: number;
+            /** Format: int64 */
+            secrets: number;
+            /**
+             * Format: int64
+             * @description How many triggers the agent has.
+             */
+            triggers: number;
+        };
         FailedTotals: {
             /**
              * Format: double
@@ -6815,6 +6993,19 @@ export interface components {
         };
         /** @enum {string} */
         FieldType: "secret" | "string" | "bool" | "string_list" | "secret_map" | "select" | "number" | "code";
+        /** @description What a file holds, shown at the top of the import page. */
+        FileFacts: {
+            /** Format: int64 */
+            bytes: number;
+            /** @description `archive` for a `.vz`, `vizierfile` for a Vizierfile alone, `folder` for an unpacked one. */
+            form: components["schemas"]["FileForm"];
+            /** @description The Vizier version that wrote it. */
+            vizier_version: string;
+            /** @description When it was written, for a `.vz`. */
+            written_at?: string | null;
+        };
+        /** @enum {string} */
+        FileForm: "archive" | "vizierfile" | "folder";
         Fix: {
             agent_id: string;
             kind: components["schemas"]["FixKind"];
@@ -6919,6 +7110,35 @@ export interface components {
             provider: components["schemas"]["ImageGenProvider"];
             /** @default null */
             size: string | null;
+        };
+        /** @description The import form: the file, and for a create the person's choices as JSON. */
+        ImportForm: {
+            /** @description `ImportChoices` as JSON; only for a create. */
+            choices?: string | null;
+            /**
+             * Format: binary
+             * @description The `.vz` or Vizierfile.
+             */
+            file: string;
+        };
+        /** @description What an import would do with a file: the answer to inspecting it, and the dry run. */
+        ImportPlan: {
+            /** @description The new agent's settings, filled in from the file, with a free ID. */
+            agent: components["schemas"]["CreateAgentRequest"];
+            file: components["schemas"]["FileFacts"];
+            integrations: components["schemas"]["PlannedIntegration"][];
+            /** @description What is left out, and why. */
+            left_out: components["schemas"]["LeftOut"][];
+            /** @description The model the file asks for, and whether its provider is connected. */
+            model: components["schemas"]["RequirementState"];
+            notes: components["schemas"]["PlanNote"][];
+            /** @description The parts the file holds. */
+            parts: {
+                [key: string]: components["schemas"]["PartSize"];
+            };
+            schedules: components["schemas"]["ScheduleDefinition"][];
+            secrets: components["schemas"]["PlannedSecret"][];
+            triggers: components["schemas"]["TriggerDefinition"][];
         };
         /** @description The agents a delete would affect, for the WebUI's warning. */
         InUse: {
@@ -7027,6 +7247,28 @@ export interface components {
             affected_agents: components["schemas"]["String"][];
             /** @description `deleted`, or `unlinked` for a legacy integration still linked to other agents. */
             outcome: string;
+        };
+        /**
+         * @description An integration the agent uses. Its keys never travel: `needs` names the settings the
+         *     receiving install must fill in.
+         */
+        IntegrationRequirement: {
+            /** @description Whether it was switched on. */
+            enabled?: boolean;
+            family: components["schemas"]["IntegrationFamily"];
+            /** @description The integration kind, e.g. `brave_search`. */
+            kind: string;
+            /** @description Unique in the file; requirements are referred to by it. */
+            name: string;
+            /** @description Whether the agent can be created without it. */
+            needed?: boolean;
+            /** @description The settings that were taken out, by path (`api_key`, `env.GITHUB_TOKEN`). */
+            needs?: string[];
+            purpose?: string | null;
+            /** @description Its settings with every secret taken out. */
+            settings: Record<string, never>;
+            /** @description Functions or triggers that use it. When all of them are left out, so is it. */
+            used_by?: string[];
         };
         IntegrationSaved: components["schemas"]["IntegrationView"] & {
             affected_agents: components["schemas"]["String"][];
@@ -7183,6 +7425,18 @@ export interface components {
             /** Format: date-time */
             at?: string | null;
             cycle_id: string;
+        };
+        /** @description Something in the file the import leaves out, and why. */
+        LeftOut: {
+            /** @description Its name in the file. */
+            name: string;
+            /**
+             * @description `role_shell`, `role_functions`, `role_secrets`, `role_integrations`,
+             *     `role_public_webhooks`, `kind_unavailable` or `kind_turned_off`.
+             */
+            reason: string;
+            /** @description `shell`, `function`, `secret`, `integration`, `trigger` or `schedule`. */
+            what: string;
         };
         /** @description The other agents a legacy integration is still linked to. */
         LegacyLinked: {
@@ -7589,6 +7843,13 @@ export interface components {
             revisions: components["schemas"]["MemoryRevisionSummary"][];
             total: number;
         };
+        /** @description How many of a part there are, and how many bytes they take. */
+        PartSize: {
+            /** Format: int64 */
+            bytes: number;
+            /** Format: int64 */
+            count: number;
+        };
         PeriodTotals: {
             /** Format: int64 */
             calls: number;
@@ -7605,9 +7866,31 @@ export interface components {
             user_id: string;
             username: string;
         };
+        PinRequest: {
+            /** @description The conversation's channel slug, as the list gives it. */
+            channel: string;
+            /** @description `true` pins it to the top of the caller's list, `false` unpins it. */
+            pinned: boolean;
+            /**
+             * @description The conversation's `latest_topic`, as the list gives it. Required for a WebUI or app
+             *     conversation, which is one topic of its channel; ignored elsewhere.
+             */
+            topic?: string | null;
+        };
         PingResponse: {
             alive: boolean;
         };
+        /** @description A note about the file as a whole. */
+        PlanNote: {
+            /** @enum {string} */
+            kind: "newer_vizier";
+            unknown_keys: string[];
+            version: string;
+        };
+        /** @description An integration the file names, as the import page shows it. */
+        PlannedIntegration: components["schemas"]["IntegrationRequirement"] & components["schemas"]["RequirementState"];
+        /** @description A secret the file names, as the import page shows it. */
+        PlannedSecret: components["schemas"]["SecretRequirement"] & components["schemas"]["RequirementState"];
         PlatformMessageId: {
             /** Format: int64 */
             discord: number;
@@ -8001,6 +8284,21 @@ export interface components {
             /** @description The agent set this task up itself, with no one asking. */
             agent: components["schemas"]["String"];
         };
+        /** @description Whether a requirement is met on this install, and if not, what it is missing. */
+        RequirementState: {
+            /** @enum {string} */
+            state: "met";
+        } | {
+            missing: string[];
+            /** @enum {string} */
+            state: "needs_key";
+        } | {
+            /** @enum {string} */
+            state: "needs_value";
+        } | {
+            /** @enum {string} */
+            state: "provider_not_connected";
+        };
         /** @description One link to settle exactly, keyed by its `kind:name` token in the response. */
         ResolveLink: {
             kind: string;
@@ -8124,6 +8422,13 @@ export interface components {
             before_id?: number | null;
             limit?: number | null;
         };
+        ScheduleDefinition: {
+            active: boolean;
+            instruction: string;
+            schedule: components["schemas"]["ScheduleSpec"];
+            slug: string;
+            title: string;
+        };
         /** @description A streak of failures not yet followed by a success. */
         ScheduleEpisode: {
             failures: number;
@@ -8154,6 +8459,13 @@ export interface components {
             started_at: number;
             /** @description `running`, `ok`, `failed` or `skipped`. */
             state: string;
+        };
+        ScheduleSpec: {
+            /** @description A cron expression, in the install's local time. */
+            cron: string;
+        } | {
+            /** @description Once, at this RFC 3339 time. */
+            at: string;
         };
         ScheduleSummary: {
             /** @description Five-field cron, in local time. */
@@ -8210,6 +8522,13 @@ export interface components {
             items: components["schemas"]["SecretItem"][];
             /** @description With `limit`: matches after `q`, before `offset`/`limit`. */
             total?: number | null;
+        };
+        /** @description A secret the agent uses, by name only. */
+        SecretRequirement: {
+            name: string;
+            needed?: boolean;
+            purpose?: string | null;
+            used_by?: string[];
         };
         SecretWriteResponse: {
             secret: components["schemas"]["SecretItem"];
@@ -8801,6 +9120,24 @@ export interface components {
              * Format: int32
              * @description Hours per summary; `None` is off.
              */
+            summary_hours?: number | null;
+            title: string;
+            triage?: components["schemas"]["TriageConfig"] | null;
+        };
+        TriggerDefinition: {
+            active: boolean;
+            /** Format: int32 */
+            cooldown_secs?: number;
+            /** Format: int32 */
+            hourly_limit?: number | null;
+            instruction: string;
+            /** @description `webhook` or `monitor`. */
+            kind: string;
+            overlap?: components["schemas"]["OverlapPolicy"];
+            /** @description Its settings with every secret taken out. A webhook gets a new address and secret. */
+            settings: Record<string, never>;
+            slug: string;
+            /** Format: int32 */
             summary_hours?: number | null;
             title: string;
             triage?: components["schemas"]["TriageConfig"] | null;
@@ -9640,6 +9977,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_Vec_AgentHealthStatus"];
                 };
+            };
+        };
+    };
+    agent_import: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportForm"];
+            };
+        };
+        responses: {
+            /** @description The new agent, as creating one answers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_AgentSaved"];
+                };
+            };
+            /** @description Needs agents:create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `id_taken`: an agent has the ID, or another import is using it */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `requirement_unmet`, `not_allowed`, `file_unreadable` or a validation error, each with its `field` */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `import_failed`: a step failed after writing began. Nothing of the import remains */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agent_import_inspect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImportForm"];
+            };
+        };
+        responses: {
+            /** @description What importing the file would do. Nothing is written */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_ImportPlan"];
+                };
+            };
+            /** @description Needs agents:create */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `file_unreadable`, with `reason`: not_vizier, damaged, newer_format or unsafe_path */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -10903,6 +11330,8 @@ export interface operations {
                 cursor: string | null;
                 /** @description 1–100; default 25. */
                 limit: number | null;
+                /** @description Only the conversations the caller pinned. */
+                pinned: boolean | null;
             };
             cookie?: never;
         };
@@ -10934,6 +11363,52 @@ export interface operations {
                 content?: never;
             };
             /** @description No such agent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pin_agent_conversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinRequest"];
+            };
+        };
+        responses: {
+            /** @description Pinned or unpinned */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A WebUI or app conversation named without its topic */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller can't see this agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such agent, or a conversation the caller can't list */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11784,6 +12259,94 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["APIResponse_String"];
                 };
+            };
+        };
+    };
+    agent_export: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated: `memories`, `journal`, `artifacts`, `history`. Empty saves a Vizierfile. */
+                parts?: string;
+                /** @description `1` to include schedules with their on or off. */
+                schedules?: string;
+                /** @description `1` to include triggers with their on or off. */
+                triggers?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file: a `.vz` (application/zip) with parts, a Vizierfile (application/yaml) without */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description An unknown part */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not the owner or a manager of every agent, or chat history without the permission to share conversations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such agent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    agent_export_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Agent ID */
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What each part would hold, and whether chat history may go */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIResponse_ExportSummary"];
+                };
+            };
+            /** @description Only the agent's owner, or someone who manages every agent, may export it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such agent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

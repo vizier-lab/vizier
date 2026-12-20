@@ -1,25 +1,28 @@
 import { useEffect, useState } from 'react'
-import { Button, Dialog, IconButton, TextField } from '@vizier/design'
+import { Dialog, Icon, IconButton, TextField } from '@vizier/design'
 import type { SensitiveAsk } from '../../api/frames'
 
 export type { SensitiveAsk } from '../../api/frames'
 
 /**
- * The masked dialog for one sensitive value (FR-035–FR-038, FR-043).
+ * The masked dialog for one sensitive value.
  *
  * The field starts masked, reveals only on an explicit press, never autocompletes and never
- * offers itself to a password manager. Dismissing the dialog — reject, Escape, an outside press or
- * the close control — declines the ask rather than leaving the script waiting, which
- * `Dialog` already gives by closing on all three.
+ * offers itself to a password manager. Every way of closing it (Dismiss, Escape, an outside press,
+ * the close control) arrives as the dialog's cancel and declines the ask, so the script is never
+ * left waiting.
  *
  * The value is not kept after submit: the dialog reports it once and unmounts.
  */
 export function SensitiveAskDialog({
     ask,
+    agentName,
     onAnswer,
     onClosed,
 }: {
     ask: SensitiveAsk | null
+    /** Who is asking, named above the field. */
+    agentName?: string
     onAnswer: (askId: string, value: string | null) => void
     onClosed?: () => void
 }) {
@@ -32,7 +35,6 @@ export function SensitiveAskDialog({
         setValue('')
         setRevealed(false)
         setError(null)
-        // Focus lands in the field so the person's next keypress is the value.
         document.getElementById('sensitive-ask-value')?.focus()
     }, [ask?.ask_id])
 
@@ -44,11 +46,11 @@ export function SensitiveAskDialog({
 
     function submit() {
         if (value.trim().length === 0) {
-            setError('A value is required. Dismiss the dialog to decline.')
+            setError('Type a value to send, or dismiss.')
             return
         }
         if (tooLong) {
-            setError(`The value is ${value.length} bytes; the limit is ${current.max_bytes}.`)
+            setError(`That's ${value.length} characters; the most it takes is ${current.max_bytes}.`)
             return
         }
         // Never trimmed: the value is what the person typed.
@@ -58,29 +60,46 @@ export function SensitiveAskDialog({
         setRevealed(false)
     }
 
+    const decline = () => {
+        onAnswer(current.ask_id, null)
+        onClosed?.()
+    }
+
+    // A value under the floor can't be scrubbed from the run's report; said before it is sent.
+    const short = tooShort
+        ? `That's shorter than ${current.min_bytes} characters, so it can't be hidden from the run's report.`
+        : !current.protected
+          ? `A value shorter than ${current.min_bytes} characters can't be hidden from the run's report.`
+          : null
+
     return (
         <Dialog
             open
             title={current.label ?? 'A value is needed'}
-            onCancel={() => {
-                // Every way of closing declines, so nothing is left waiting.
-                onAnswer(current.ask_id, null)
-                onClosed?.()
-            }}
-            confirmLabel=""
+            onCancel={decline}
+            confirmLabel="Send"
+            cancelLabel="Dismiss"
             onConfirm={submit}
         >
             <div className="flex flex-col gap-12">
-                <p className="type-ui text-soft">{current.purpose}</p>
+                <p className="type-ui-para text-muted">
+                    {agentName ? `${agentName} asks: ` : ''}
+                    {current.purpose}
+                </p>
 
                 <TextField
+                    label="Value"
                     type={revealed ? 'text' : 'password'}
                     id="sensitive-ask-value"
                     value={value}
                     autoComplete="off"
                     data-1p-ignore
                     data-lpignore="true"
-                    onChange={(event) => setValue(event.target.value)}
+                    onChange={(event) => {
+                        setValue(event.target.value)
+                        setError(null)
+                    }}
+                    onKeyDown={(event) => event.key === 'Enter' && submit()}
                     aria-describedby={`${current.ask_id}-help`}
                     // The reveal lives inside the field, as an eye: the value stays masked until it is pressed.
                     suffix={
@@ -94,36 +113,23 @@ export function SensitiveAskDialog({
                     }
                 />
 
-                <span id={`${current.ask_id}-help`} className="type-ui text-faint">
-                    {current.min_bytes}–{current.max_bytes} bytes. The value goes to this run only: it is never
-                    written to the conversation.
-                </span>
-
-                {!current.protected || tooShort ? (
-                    <p className="type-ui text-danger" role="alert">
-                        {`A value shorter than ${current.min_bytes} bytes cannot be scrubbed from the run's report.`}
+                {short && (
+                    <p className="flex items-start gap-8 type-small-para text-retrying" role="alert">
+                        <Icon name="alert" size={13} className="mt-2 shrink-0" />
+                        {short}
                     </p>
-                ) : null}
-                {error ? (
-                    <p className="type-ui text-danger" role="alert">
+                )}
+                {error && (
+                    <p className="flex items-start gap-8 type-small-para text-failed-text" role="alert">
+                        <Icon name="alert" size={13} className="mt-2 shrink-0" />
                         {error}
                     </p>
-                ) : null}
+                )}
 
-                <div className="flex items-center gap-8">
-                    <Button variant="primary" onClick={submit}>
-                        Send
-                    </Button>
-                    <Button
-                        variant="secondary"
-                        onClick={() => {
-                            onAnswer(current.ask_id, null)
-                            onClosed?.()
-                        }}
-                    >
-                        Reject
-                    </Button>
-                </div>
+                <p id={`${current.ask_id}-help`} className="flex items-start gap-8 type-small-para text-faint">
+                    <Icon name="lock" size={13} className="mt-2 shrink-0" />
+                    The value goes to this run only. It is never written to the conversation.
+                </p>
             </div>
         </Dialog>
     )

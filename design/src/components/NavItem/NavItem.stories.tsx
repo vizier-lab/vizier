@@ -20,7 +20,10 @@ export const Active: Story = { args: { active: true } };
 
 export const Live: Story = { args: { icon: "chat", label: "Chat", live: true } };
 
-export const Count: Story = { args: { icon: "zap", label: "Triggers", count: 2, countLabel: "2 need you" } };
+export const Count: Story = { args: { icon: "radio", label: "Triggers", count: 2, countLabel: "2 need you" } };
+
+/** A quiet fact at the end, such as today's spend on Usage. */
+export const Fact: Story = { args: { icon: "usage", label: "Usage", fact: "$0.03 today" } };
 
 export const States: Story = {
   tags: ["!autodocs"],

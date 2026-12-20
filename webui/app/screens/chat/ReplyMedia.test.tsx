@@ -69,3 +69,37 @@ describe('attachments in the desktop app and the browser', () => {
         expect(html).toContain('src="vizier-asset://localhost/api/v1/files/abc"')
     })
 })
+
+describe('what the agent hands over', () => {
+    const file = (filename: string): VizierAttachment => ({ filename, content: { local: `/api/v1/files/${filename}` } })
+    const html = (names: string[]) => renderToString(<ReplyMedia attachments={names.map(file)} delivered />)
+
+    it('shows one document as itself, with Open', () => {
+        const out = html(['summary.pdf'])
+        expect(out).toContain('summary.pdf')
+        expect(out).toContain('>Open<')
+    })
+
+    it('offers only the download for a file nothing here can show', () => {
+        const out = html(['site-export.zip'])
+        expect(out).toContain('Nothing to preview')
+        expect(out).not.toContain('>Open<')
+    })
+
+    it('puts several pictures in one grid, counting past four', () => {
+        expect(html(['a.png', 'b.png'])).toContain('2 pictures')
+        expect(html(['a.png', 'b.png', 'c.png', 'd.png', 'e.png', 'f.png'])).toContain('and 2 more')
+    })
+
+    it('bundles mixed kinds into one card with a row each', () => {
+        const out = html(['summary.pdf', 'chart.png', 'walkthrough.mp4'])
+        expect(out).toContain('3 files')
+        expect(out).toContain('Download all')
+        expect(out).toContain('walkthrough.mp4')
+    })
+
+    it('keeps a person\'s files as small cards', () => {
+        const out = renderToString(<ReplyMedia attachments={[file('summary.pdf')]} onSurface />)
+        expect(out).not.toContain('>Open<')
+    })
+})

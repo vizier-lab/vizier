@@ -292,7 +292,7 @@ Charts, code, the memory map and agent faces have tokens of their own (`chart-*`
 
 ### Hierarchy
 - **Display** (600, 32px): the greeting on sign-in and on Home's first run. One per screen, and most screens have none.
-- **Title** (600, 20px): the question being asked: a step of guided setup, an agent's question. Not a page's title.
+- **Title** (600, 20px): the question being asked in a step of guided setup. Not a page's title, and not an agent's questions in the chat, which use Heading so they sit in the prose.
 - **Bar** (600, 17px): a page's title in its top corner.
 - **Heading** (600, 15px): dialogs, side panels, empty states.
 - **Prose** (400, 15px / 24px): chat messages and long reading.
@@ -344,6 +344,8 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 
 **Floating** (`surface-float` + a strong border + `shadow-popover` or `shadow-dialog`) is for what opens and closes: menus, pickers, dialogs. It is the surface color at 80% over a 16px blur.
 
+**Delivered** (`surface-lifted` + a strong border + `shadow-lift`, 12px corners) is the one card that is lifted: a file the agent hands over in its reply (`Delivery`). It must never read as the small flat file cards of a person's message or of work in progress. One file shows as itself (a document beside its first page, a picture filling the card, a video or a recording playing in place, an unknown type as its extension); two or more pictures share one grid; anything else is one bundle with a row per file. Every delivery ends in the same footer: name, type and size, download.
+
 ### Shadow Vocabulary
 - **Lift** (light `0 1px 3px rgb(0 0 0 / 0.08), 0 8px 24px -6px rgb(0 0 0 / 0.16)`; dark `0 10px 28px -4px rgb(0 0 0 / 0.7)`): lifted controls.
 - **Popover** (`0 12px 32px -8px rgb(0 0 0 / 0.5)`): menus, pickers, toasts.
@@ -352,7 +354,7 @@ Depth is mostly tone: the shell is darkest, the page is a step above it, and a h
 - **Tuck** (`inset 0 -16px 16px -16px rgb(0 0 0 / 0.3)`): the foot of a panel that goes behind the message box.
 
 ### Named Rules
-**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one.
+**The Earned Shadow Rule.** A shadow means "this is above the page". Rows, sections, cards and fields never have one; the one exception is a delivered file.
 
 **The Small Box Rule.** A floating box is as wide as the buttons in it. Full-width bars, and ruled headers or footers across a page, are not used. A single button on its own, such as the bell, gets no box.
 
@@ -398,6 +400,9 @@ A lifted box at the bottom right of the form. It appears when something has chan
 
 ### Navigation
 - **Sidebar:** 31px rows, 14px, muted, an icon before each. The current one has the `select` fill, full text color and weight 500. Groups have a mono label.
+- **The agent's column:** the agent card; **Activity** (Artifacts, Schedule, Triggers); the sessions, which take the rest of the height, the ones the person pinned first under a Pinned label with a small pin; and at the foot Connections and Usage with today's spend. Groups are parted by space alone: the column has no lines. A row's hover buttons take room from its title, never draw over it. Everything else is in the card's menu: Capabilities (Memory, Skills, Functions, Learning) and Agent (Config, Secrets).
+- **The rail's foot:** collapse, theme, Settings, then the person's avatar, a rounded square. It opens a small menu with who is signed in and Sign out; nothing signs out in one press.
+- **Connections** is one page: Channels, Addons and MCP are its tabs, a segmented control under the title, and the box at the top right holds the open tab's buttons.
 - **Back:** a page inside another has a chevron before its title. There are no breadcrumbs on agent or Settings pages.
 - **Filters:** a short choice is a segmented control whose fill slides to the chosen option. Longer ones are a labelled select beside the search field.
 
@@ -417,6 +422,7 @@ A badge is a 16px mono tag for a kind or a role. State is a 7px dot with a word 
 
 ### Chat
 - **The person's message** sits at the right in a surface box up to 480px wide. The **agent's reply** is plain prose on the page, under its face and name.
+- **An agent's questions** are a card: a 15px title, each question's prompt at 14px medium with its help under it, choices as full-width rows that fill when chosen (Yes/No is a pair of them), and Submit, a plain Dismiss and a faint count of what is left. Once answered it becomes a short record, each question muted beside its answer; dismissed or withdrawn, one quiet line. A value that must stay secret is asked in a dialog that says who asks and why, and that it goes to that run only.
 - **Activity** (tools, memory, scripts) is one muted line that opens into its steps, saying what was done in plain words. While it runs, a band of light passes over the words; when it is done it is still.
 - **The message box** is the largest lifted box. Work still running shows as small pills above it.
 

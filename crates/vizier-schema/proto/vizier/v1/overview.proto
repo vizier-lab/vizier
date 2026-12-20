@@ -85,6 +85,8 @@ message ListOverviewRecentResponseData {
   string href = 11;
   // A turn is running in this conversation now.
   bool working = 12;
+  // The caller pinned it to the top of this agent's list. Only theirs: nobody else sees it.
+  optional bool pinned = 13;
 }
 
 message ListOverviewWaitingRequest {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Radio, TextField, Textarea } from '@vizier/design'
-import type { QuestionAnswerPayload, QuestionRefusal, QuestionSetEntry } from '../../api/frames'
-import { type Draft, initialDraft, missingQuestions, shownAnswer, toPayload } from '../../lib/questions'
+import { AnsweredQuestions, ChoiceRow, ChoiceRows, ClosedQuestions, QuestionField, QuestionSetCard, TextField, Textarea } from '@vizier/design'
+import type { Question, QuestionAnswerPayload, QuestionRefusal, QuestionSetEntry } from '../../api/frames'
+import { type Draft, answerText, initialDraft, missingQuestions, toPayload } from '../../lib/questions'
 
 export type {
     Question,
@@ -12,10 +12,11 @@ export type {
 } from '../../api/frames'
 
 /**
- * A question set in the conversation (`specs/042-agent-asking-question` FR-011–FR-014, FR-020).
+ * A question set in the conversation.
  *
- * Pending: every question in the agent's order, one submit and one dismiss. Answered, declined or
- * withdrawn: a read-only record of what was given, so a stale card can never be submitted again.
+ * Pending: every question in the agent's order, one submit and one dismiss. Answered: a short
+ * read-only record of what was given, so a stale card can never be submitted again. Dismissed or
+ * withdrawn: one quiet line.
  * Validation lives here as well as on the server: the server is authoritative, and a refusal comes
  * back naming the question, which is what the inline error shows.
  */
@@ -82,130 +83,101 @@ export function QuestionCard({
         if (missing.length > 0) {
             // Nothing is sent: the person is told which question is missing and their answers stay.
             const next: Record<string, string> = {}
-            for (const id of missing) next[id] = 'This question is required.'
+            for (const id of missing) next[id] = 'Answer this to submit.'
             setErrors(next)
             return
         }
         onSubmit(toPayload(set, draft))
     }
 
-    return (
-        <div
-            ref={root}
-            role="group"
-            aria-label={set.title ?? 'Questions from the agent'}
-            className="flex flex-col gap-14 rounded-lg border border-border bg-raised p-16"
-        >
-            <div className="flex flex-col gap-2">
-                {set.title ? <h3 className="type-title text-strong">{set.title}</h3> : null}
-                {set.description ? <p className="type-ui text-soft">{set.description}</p> : null}
-            </div>
+    if (set.state === 'declined' || set.state === 'withdrawn')
+        return (
+            <ClosedQuestions
+                title={set.title ?? set.questions[0]?.prompt ?? 'Questions'}
+                state={set.state === 'declined' ? 'dismissed' : 'withdrawn'}
+            />
+        )
+    if (closed)
+        return (
+            <AnsweredQuestions
+                title={set.title}
+                byline={set.answerer ? `Answered by ${set.answerer}` : 'Answered'}
+                rows={set.questions.map((q) => ({ key: q.id, prompt: q.prompt, answer: answerText(set, q) }))}
+            />
+        )
 
-            {set.questions.map((question) => (
-                <div key={question.id} data-question={question.id} className="flex flex-col gap-6">
-                    <label className="type-ui text-strong" htmlFor={`q-${set.set_id}-${question.id}`}>
-                        {question.prompt}
-                        {question.optional ? <span className="text-faint"> (optional)</span> : null}
-                    </label>
-                    {question.help ? <p className="type-ui text-faint">{question.help}</p> : null}
-
-                    {closed ? (
-                        <p className="type-code text-soft">{shownAnswer(set, question.id)}</p>
-                    ) : question.type === 'text' ? (
-                        question.multiline ? (
-                            <Textarea
-                                id={`q-${set.set_id}-${question.id}`}
-                                value={typeof draft[question.id] === 'string' ? (draft[question.id] as string) : ''}
-                                placeholder={question.placeholder}
-                                onChange={(event) => put(question.id, event.target.value)}
-                            />
-                        ) : (
-                            <TextField
-                                id={`q-${set.set_id}-${question.id}`}
-                                value={typeof draft[question.id] === 'string' ? (draft[question.id] as string) : ''}
-                                placeholder={question.placeholder}
-                                onChange={(event) => put(question.id, event.target.value)}
-                            />
-                        )
-                    ) : question.type === 'confirm' ? (
-                        <div className="flex gap-8">
-                            <Button
-                                variant={draft[question.id] === true ? 'primary' : 'secondary'}
-                                onClick={() => put(question.id, true)}
-                            >
-                                {question.yes_label ?? 'Yes'}
-                            </Button>
-                            <Button
-                                variant={draft[question.id] === false ? 'primary' : 'secondary'}
-                                onClick={() => put(question.id, false)}
-                            >
-                                {question.no_label ?? 'No'}
-                            </Button>
-                        </div>
-                    ) : (
-                        <div className="flex flex-col gap-4">
-                            {(question.options ?? []).map((option) =>
-                                question.type === 'choice' ? (
-                                    <Radio
-                                        key={option.value}
-                                        name={question.id}
-                                        checked={draft[question.id] === option.value}
-                                        onChange={() => put(question.id, option.value)}
-                                        label={option.label}
-                                    />
-                                ) : (
-                                    <label key={option.value} className="flex items-center gap-8 type-ui">
-                                        <input
-                                            type="checkbox"
-                                            checked={
-                                                Array.isArray(draft[question.id]) &&
-                                                (draft[question.id] as string[]).includes(option.value)
-                                            }
-                                            onChange={() =>
-                                                toggle(question.id, option.value, question.max_selections)
-                                            }
-                                        />
-                                        {option.label}
-                                    </label>
-                                ),
-                            )}
-                        </div>
-                    )}
-
-                    {shownErrors[question.id] ? (
-                        <p role="alert" className="type-ui text-danger">
-                            {shownErrors[question.id]}
-                        </p>
-                    ) : null}
-                </div>
-            ))}
-
-            {cardError ? (
-                <p role="alert" className="type-ui text-danger">
-                    {cardError}
-                </p>
-            ) : null}
-
-            {closed ? (
-                <p className="type-ui text-faint">
-                    {set.state === 'declined'
-                        ? 'Dismissed.'
-                        : set.state === 'withdrawn'
-                          ? 'Withdrawn.'
-                          : set.answerer
-                            ? `Answered by ${set.answerer}.`
-                            : 'Answered.'}
-                </p>
+    const field = (question: Question) => {
+        const id = `q-${set.set_id}-${question.id}`
+        const value = draft[question.id]
+        if (question.type === 'text') {
+            const text = typeof value === 'string' ? value : ''
+            return question.multiline ? (
+                <Textarea id={id} value={text} placeholder={question.placeholder} onChange={(e) => put(question.id, e.target.value)} />
             ) : (
-                <div className="flex items-center gap-8">
-                    <Button variant="primary" onClick={submit}>
-                        {set.submit_label ?? 'Submit'}
-                    </Button>
-                    <Button variant="secondary" onClick={onDecline}>
-                        {set.dismiss_label ?? 'Dismiss'}
-                    </Button>
-                </div>
-            )}
+                <TextField id={id} value={text} placeholder={question.placeholder} onChange={(e) => put(question.id, e.target.value)} />
+            )
+        }
+        if (question.type === 'confirm')
+            return (
+                <ChoiceRows pair>
+                    <ChoiceRow kind="radio" name={id} label={question.yes_label ?? 'Yes'} checked={value === true} onChange={() => put(question.id, true)} />
+                    <ChoiceRow kind="radio" name={id} label={question.no_label ?? 'No'} checked={value === false} onChange={() => put(question.id, false)} />
+                </ChoiceRows>
+            )
+        return (
+            <ChoiceRows>
+                {(question.options ?? []).map((option) =>
+                    question.type === 'choice' ? (
+                        <ChoiceRow
+                            key={option.value}
+                            kind="radio"
+                            name={id}
+                            label={option.label}
+                            description={option.description}
+                            checked={value === option.value}
+                            onChange={() => put(question.id, option.value)}
+                        />
+                    ) : (
+                        <ChoiceRow
+                            key={option.value}
+                            kind="check"
+                            label={option.label}
+                            description={option.description}
+                            checked={Array.isArray(value) && value.includes(option.value)}
+                            onChange={() => toggle(question.id, option.value, question.max_selections)}
+                        />
+                    )
+                )}
+            </ChoiceRows>
+        )
+    }
+
+    return (
+        <div ref={root}>
+            <QuestionSetCard
+                title={set.title}
+                description={set.description}
+                error={cardError}
+                submitLabel={set.submit_label}
+                dismissLabel={set.dismiss_label}
+                onSubmit={submit}
+                onDismiss={onDecline}
+                remaining={missing.length > 0 ? `${missing.length} left` : undefined}
+            >
+                {set.questions.map((question) => (
+                    <QuestionField
+                        key={question.id}
+                        data-question={question.id}
+                        prompt={question.prompt}
+                        htmlFor={question.type === 'text' ? `q-${set.set_id}-${question.id}` : undefined}
+                        optional={question.optional}
+                        help={question.help}
+                        error={shownErrors[question.id]}
+                    >
+                        {field(question)}
+                    </QuestionField>
+                ))}
+            </QuestionSetCard>
         </div>
     )
 }

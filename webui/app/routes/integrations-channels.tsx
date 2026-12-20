@@ -12,7 +12,7 @@ import { TurnedOffNote, useTurnedOffLabel } from '../screens/integrations/Turned
 import { WhatsAppDetails, WhatsAppFields } from '../screens/integrations/WhatsApp'
 import { ConfirmDialog } from '../screens/shared/ConfirmDialog'
 import { PageEmpty } from '../screens/shared/Entries'
-import { PageFrame } from '../screens/shared/PageFrame'
+import { ConnectionsFrame } from '../screens/integrations/ConnectionsFrame'
 import { useAgents } from '../stores/agents'
 import { hasCapability, useCapabilities } from '../stores/capabilities'
 import { toast } from '../stores/toasts'
@@ -139,9 +139,8 @@ export default function IntegrationsChannels() {
 
     const rows = data ? channelRows(platforms, data.items) : []
     return (
-        <PageFrame
-            title="Channels"
-            width="column"
+        <ConnectionsFrame
+            tab="channels"
             actions={
                 rows.length > 0 && (
                     <MoreMenu label="More for Channels">
@@ -191,7 +190,7 @@ export default function IntegrationsChannels() {
                 }}
                 onCancel={() => setDeleting(null)}
             />
-        </PageFrame>
+        </ConnectionsFrame>
     )
 }
 

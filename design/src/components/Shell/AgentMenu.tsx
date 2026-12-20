@@ -61,7 +61,7 @@ export function AgentMenuGroups({ active, hiddenPages, disabledPages, onSelect }
 }
 
 /**
- * The agent's other pages (Core, its connections, usage and settings), opened from the agent card.
+ * The agent's other pages (its capabilities, config and secrets), opened from the agent card.
  * It scales and fades in from the card's corner and leaves faster than it came.
  */
 export function AgentMenu({
