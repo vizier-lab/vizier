@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "i want to add a omnisearch feature, how will it looks, what users should capable of search". Settled in discussion and on the mockup beforehand: list only (no preview pane), the v1 list of kinds, a search button on the rail plus Ctrl K / ⌘K as the only ways in (no search field in the sidebar), and the kind for files is called **Artifacts**, never "Files".
+**Input**: User description: "i want to add a omnisearch feature, how will it looks, what users should capable of search". Settled in discussion and on the mockup beforehand: list only (no preview pane), the v1 list of kinds, a search button on the rail plus Ctrl K / ⌘K as the only ways in (no search field in the sidebar), and the kind for files is called **Artifacts**, never "Files". Later folded in: the part of [#122](https://github.com/vizier-lab/vizier/issues/122) (replace JSON-blob rows with real schema) that covers the tables search reads: chats and their messages, chat details, schedules, triggers and agents.
 
 ## Context
 
@@ -24,6 +24,12 @@ Words used here:
 Per the constitution this was mocked up before this spec: [`design/mockups/omnisearch.html`](../../design/mockups/omnisearch.html) shows every state in light and dark and on a phone. Where this text and the mockup disagree, this text wins.
 
 **Behaves like what exists.** Omnisearch is the design library's existing picker (the one Ctrl K already opens) grown to hold groups: the same field, the same full-width rows, the same bold match, the same single footer action. It closes like every popup does (Escape, a press outside, or its own close on a phone). Opening a result goes to the same page and the same state as getting there by hand.
+
+### Storage groundwork from #122
+
+Search needs to filter and match on things Vizier keeps inside whole-object JSON rows: a message's text, a chat's title, a schedule's or trigger's name and instructions, an agent's name, owner and who it is shared with. Rather than parse every row in code on every search, this feature gives those tables real fields, the way the newer tables already are, and does it for the whole of each table it touches (not only the fields search reads) so no table is left half in each style.
+
+Covered here: chat messages, chat details, schedules, triggers, agents and their sharing. Every other JSON-blob table (people, roles, API keys, profiles, providers, custom providers, global settings, turns and jobs) stays as it is and stays in #122. Nobody sees any of this: every page, API answer and channel behaves as before; it shows only as search being fast and exact.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -153,6 +159,25 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 
 ---
 
+### User Story 8 - Upgrade without losing anything (Priority: P1)
+
+An operator updates a Vizier that has a year of chats, a dozen agents shared with several people, schedules and triggers. It starts, and everything is where it was.
+
+**Why this priority**: The storage change is invisible when it works and costly when it doesn't. Losing or hiding one agent, share, schedule or chat is worse than any search feature is good.
+
+**Independent Test**: Take a copy of a real workspace (and a PostgreSQL database), list every agent, share, chat, schedule and trigger through the API, upgrade, list again and compare. Check that an agent's shell environment values still read back and that every chat's history is unchanged.
+
+**Acceptance Scenarios**:
+
+1. **Given** an install on the previous version, **When** it starts on this one, **Then** every agent, every share and its access level, every chat with its title and history, every schedule and every trigger is listed exactly as before, through the WebUI, the API and the channels.
+2. **Given** an agent whose shell environment holds encrypted values, **When** the upgraded install reads it, **Then** the values decrypt as before, and nothing protected is ever written unencrypted, even for a moment.
+3. **Given** a stored row that the current version cannot read (left broken by an old bug or a hand edit), **When** the upgrade runs, **Then** that row is kept aside unchanged, the log names the table, the row and why, and the upgrade carries on. Nothing is silently dropped.
+4. **Given** the upgrade fails partway (the disk fills, the database goes away), **When** the operator starts again, **Then** nothing was half-converted: the install is either fully on the old layout or fully on the new one for each table, and the upgrade picks up where it can.
+5. **Given** a large install, **When** it starts, **Then** it serves within the usual start-up time plus the time to convert agents, chat details, schedules and triggers (seconds for thousands of rows); filling the search index for old messages happens afterwards in the background.
+6. **Given** the upgrade has run, **Then** the previous version cannot be started on the same data; the release notes say to back up first.
+
+---
+
 ### Edge Cases
 
 - **Nothing found**: the box says where it looked ("Nothing in Pele for “hartman”"), suggests a close spelling when there is one, and offers the search across every agent when a chip is set. With no chip it suggests another word.
@@ -166,6 +191,8 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 - **Side chats (`/btw`)**: they leave no trace, so they are never found.
 - **A chat or memory document deleted, or cleaned up by Cleanup**: it stops being found at once, and its messages with it.
 - **A message edited, a memory document changed**: the new words are found and the old ones are not.
+- **A row kept aside during the upgrade**: whatever it held does not appear anywhere until someone repairs it; the log says how many rows were kept aside per table, and the rows stay in the database for that.
+- **An agent shared with a person who was since deleted**: the share is dropped with the person, as today.
 - **Messages written before this feature**: the install builds the index for them in the background after the update; search works from the first start, and until the old messages are in, the Chats group says that older messages are still being added. Starting never waits for it.
 - **An agent shared at a level that doesn't show its memory or files**: those kinds are not searched for that agent, and nothing hints they exist.
 - **A result opened after it was deleted elsewhere**: the destination page says it is gone, as it does when reached from an old link.
@@ -244,6 +271,16 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 - **FR-029**: Search MUST work the same on every supported storage (the embedded database and PostgreSQL).
 - **FR-030**: Search MUST be reachable by anything that talks to Vizier's API with the person's credentials, so the desktop app and other clients get the same results under the same rules.
 
+**Storage groundwork (#122)**
+
+- **FR-031**: Chat messages, chat details, schedules, triggers and agents MUST be stored as named fields, with sharing as its own list of (agent, person, access) entries, so they can be filtered, sorted, matched and constrained by the database. Only content that is open-ended by nature MAY stay as a structured document: a message's body and parts, tool arguments, a trigger's settings, and an agent's grouped settings that are always read and written whole.
+- **FR-032**: The change MUST be invisible: every page, API answer, export, import and channel MUST behave exactly as before for these items.
+- **FR-033**: Upgrading MUST convert existing data once, each table entirely or not at all. A row that cannot be read MUST be kept aside unchanged and logged by table and key, never dropped, and MUST NOT stop the upgrade.
+- **FR-034**: Encrypted values MUST stay encrypted throughout and MUST decrypt after the upgrade exactly as before.
+- **FR-035**: The upgrade of agents, chat details, schedules and triggers MAY delay start-up by the time it takes; filling the message search index MUST NOT (FR-028).
+- **FR-036**: The rule for when to use named fields and when a structured document, and how future storage changes are numbered and applied, MUST be written down for contributors, so new storage does not go back to whole-object rows.
+- **FR-037**: Every supported storage MUST get the same change with the same result (FR-029).
+
 ### Key Entities
 
 - **Search request**: the words, the scope (one agent or every agent), the kind filter, and the page wanted.
@@ -263,6 +300,8 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 - **SC-005**: Everyone who used Ctrl K to switch agents can still do it with the same keys and no more steps.
 - **SC-006**: Every result opens the same page in the same state as getting there by hand, checked for every kind in the table of FR-009.
 - **SC-007**: An install upgraded with existing chats is usable at once, and every old message becomes findable without anyone doing anything.
+- **SC-008**: On copies of real installs on both storages, an upgrade lists the same agents, shares, chats (titles and full history), schedules and triggers as before, with zero differences, and every encrypted value decrypts.
+- **SC-009**: Converting 10,000 agents, chat details, schedules and triggers together adds less than 10 seconds to the first start.
 
 ## Assumptions
 
@@ -271,6 +310,8 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 - Agents, pages and commands are known to the WebUI already and are searched there; every other kind is searched by the server.
 - Recent places are remembered in the browser only (no new server state), up to a small number, and are cleared on sign-out.
 - "Last used" for an agent and "when written" for a result are shown in the person's local time, as elsewhere.
+- Who can see an agent is decided by the same rules as today; storing sharing as its own list changes only how it is looked up.
 - No new permission is added: omnisearch shows only what existing permissions already let a person open.
 - Building the index for old messages is a start-up task that logs and retries; if it counts as a migration it is added to the compatibility checklist in #82.
+- Only the tables search reads are converted from #122; people, roles, API keys, profiles, providers, custom providers, global settings, turns and jobs stay for #122's later parts. There is no way back to the previous version on the same data; a backup before upgrading is the rollback, as for any pre-1.0 storage change.
 - Out of scope for this version: a preview of the selected result, searching the learning journal, searching inside files' contents, asking an agent from the box, meaning-based (semantic) search, search syntax (quotes, `kind:` filters), and searching from Discord or Telegram.

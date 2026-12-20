@@ -45,9 +45,17 @@ Everything runs offline on `dummyplug` agents, which echo what they are sent. Ru
 
 ## 5. Old messages after an upgrade (FR-028, SC-007)
 
+These steps also check the storage conversion (story 8). Before step 2, record the state through the API on `master`: `GET /api/v1/agents`, each agent's config and shares, each agent's conversations with titles, `GET` of every chat's full history, every schedule and every trigger, saved as JSON files.
+
 1. On `master`, build and run; create `pele` and send `legacy walrus message`. Stop.
 2. On this branch, start the same workspace. **Expect**: startup does not wait (the server answers at once); the log says the message index is being filled; `search?q=walrus` returns it once `indexing` is `false` (on a small workspace, seconds).
 3. Kill the process during the backfill on a large workspace, start again. **Expect**: it resumes; no duplicate results.
+4. Record the same API state on this branch and diff it with the files from `master`. **Expect**: no differences (SC-008).
+5. On `master`, give `pele` a shell environment value `SHELL-MARKER-789`, share it with `sam` at Collaborator, add a schedule `weekly-digest` (`0 9 * * 1`) and a webhook trigger `new-booking`. Upgrade. **Expect**: the shell env value reads back as `SHELL-MARKER-789` in the agent's config, the database file has no plaintext `SHELL-MARKER-789` (`grep -a` on the SQLite file prints nothing), `sam` sees `pele` with the same access, and the schedule and trigger show unchanged.
+6. On `master`, break one row by hand: `UPDATE task SET data = '{not json' WHERE slug = 'weekly-digest'`. Upgrade. **Expect**: startup completes; the log names `task`, the row and the parse error; `storage_quarantine` holds the row; every other schedule is listed.
+7. Make the database read-only part way (SQLite: `chmod a-w` on the file after the first conversion is logged; PostgreSQL: revoke `CREATE`). **Expect**: startup stops with a message naming the table; after restoring write access, the next start converts the rest; no table is half-converted.
+8. Repeat 1–7 on PostgreSQL.
+9. Time the first start of a workspace with 10,000 agents, chat details, schedules and triggers in total. **Expect**: conversion adds under 10 s (SC-009).
 
 ## 6. Paging and filters (story 4)
 
