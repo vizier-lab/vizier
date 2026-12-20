@@ -5,6 +5,7 @@
 - X125 SearchDialog: the box search opens in, a full-screen sheet on a phone.
 - X41 Picker: a `prefix` and `suffix` in the field, `onFieldKeyDown`, `keepSelection`, per-section `loading` and `note`, rows of different heights and `fill`. HighlightMatch takes ranges.
 - Rail and MobileTopBar: `onSearch`, a search button.
+- Rail: `sidebarToggle`, under the search button. Replaces SidebarToggle and PageBar's `lead`.
 
 ## Unreleased (spec 085, learning journal)
 

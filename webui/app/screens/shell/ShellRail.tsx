@@ -16,6 +16,7 @@ import { apply, arrange, type Entry } from '../../lib/rail/arrangement'
 import { unreadByAgent, unreadByApp } from '../../lib/notifications'
 import { useApps } from '../../stores/apps'
 import { useCapabilities } from '../../stores/capabilities'
+import { useNav } from '../../stores/nav'
 import { useOmnisearch } from '../../stores/omnisearch'
 import { pendingAgents } from '../../lib/pendingAgents'
 import { useRail } from '../../stores/rail'
@@ -39,6 +40,8 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
     const appsOn = useCapabilities((s) => s.apps)
     const searching = useOmnisearch((s) => s.open)
     const setSearching = useOmnisearch((s) => s.setOpen)
+    const sidebarCollapsed = useNav((s) => s.sidebarCollapsed)
+    const toggleSidebar = useNav((s) => s.toggleSidebar)
     const apps = useApps((s) => s.apps)
     const nameApp = useApps((s) => s.name)
     // A page being added: the rail shows where it would land.
@@ -191,6 +194,12 @@ export function ShellRail({ pathname, view, routeAgent }: { pathname: string; vi
                 settingsActive={view === 'settings'}
                 onSearch={() => setSearching(true)}
                 searchActive={searching}
+                // Only an agent's column shuts.
+                sidebarToggle={
+                    view === 'agent'
+                        ? { collapsed: sidebarCollapsed, onToggle: toggleSidebar, shortcut: /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B' }
+                        : undefined
+                }
                 onToggleTheme={canSwitch ? toggleMode : undefined}
                 agentMenu={{
                     activePage: (() => {

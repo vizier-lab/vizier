@@ -14,6 +14,7 @@ import { hit, type DragTarget, type Drop } from "./railDrag";
 import { RailTileMenu } from "./RailTileMenu";
 import { RailCreateDialog } from "./RailCreateDialog";
 import { StatusDot } from "./StatusDot";
+import { SHELL_SIDEBAR_ID } from "./ShellFrame";
 
 export type RailAgent = {
   /** Left out for an agent, which is what a tile is unless it says otherwise. */
@@ -120,6 +121,13 @@ export type RailProps = {
   onSearch?: () => void;
   /** Search is open. */
   searchActive?: boolean;
+  /** Shuts or opens the column beside the rail; omit it on pages that have no column to shut. */
+  sidebarToggle?: {
+    collapsed: boolean;
+    onToggle: () => void;
+    /** Shown in the tooltip, e.g. "Ctrl B". */
+    shortcut?: string;
+  };
   /** The light and dark switch; omit it when the current look has only one of them. */
   onToggleTheme?: () => void;
   /** Right-clicking an agent's tile opens a menu of its pages; omit it to leave the browser's own menu. */
@@ -228,7 +236,7 @@ function searchShortcut() {
   return typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
 }
 
-function RailButton({ icon, label, tip, active, href, onSelect }: {
+function RailButton({ icon, label, tip, active, href, onSelect, expanded, controls }: {
   icon: IconName;
   label: string;
   /** The tooltip, when it says more than the name. */
@@ -236,6 +244,8 @@ function RailButton({ icon, label, tip, active, href, onSelect }: {
   active?: boolean;
   href?: string;
   onSelect?: () => void;
+  expanded?: boolean;
+  controls?: string;
 }) {
   // Shaped like Home: a bare icon needs no whole tile's height, and the foot's three stack tight.
   const cls = cx(
@@ -249,7 +259,7 @@ function RailButton({ icon, label, tip, active, href, onSelect }: {
           <Icon name={icon} size={18} />
         </a>
       ) : (
-        <button type="button" aria-label={label} onClick={onSelect} className={cls}>
+        <button type="button" aria-label={label} aria-expanded={expanded} aria-controls={controls} onClick={onSelect} className={cls}>
           <Icon name={icon} size={18} />
         </button>
       )}
@@ -298,6 +308,7 @@ export function Rail({
   settingsActive,
   onSearch,
   searchActive,
+  sidebarToggle,
   onToggleTheme,
   agentMenu,
   user,
@@ -811,6 +822,16 @@ export function Rail({
       </div>
       <div className="flex flex-col items-center">
         {onSearch && <RailButton icon="search" label="Search" tip={`Search · ${searchShortcut()}`} active={searchActive} onSelect={onSearch} />}
+        {sidebarToggle && (
+          <RailButton
+            icon={sidebarToggle.collapsed ? "sidebar-expand" : "sidebar-collapse"}
+            label={sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            tip={`${sidebarToggle.collapsed ? "Expand sidebar" : "Collapse sidebar"}${sidebarToggle.shortcut ? ` · ${sidebarToggle.shortcut}` : ""}`}
+            onSelect={sidebarToggle.onToggle}
+            expanded={!sidebarToggle.collapsed}
+            controls={SHELL_SIDEBAR_ID}
+          />
+        )}
         {onToggleTheme &&<RailButton icon="theme" label="Theme" onSelect={onToggleTheme} />}
         <RailButton icon="settings" label="Settings" href={settingsHref} active={settingsActive} />
       </div>
