@@ -176,12 +176,13 @@ function RailTip({ label, muted, children }: { label: string; /** Something open
 const TILE = "relative grid size-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]";
 
 /** The marker that tells which tile is open. One element shared by all tiles, so it slides. */
-function Marker({ id }: { id: string }) {
+function Marker({ id, small }: { id: string; small?: boolean }) {
   return (
     <motion.span
       layoutId={id}
       aria-hidden
-      className="absolute top-1/2 -left-8 h-22 w-2 -translate-y-1/2 rounded-pill bg-accent"
+      // The same distance from the rail's edge beside a tile of either size.
+      className={cx("absolute top-1/2 h-22 w-2 -translate-y-1/2 rounded-pill bg-accent", small ? "-left-12" : "-left-8")}
       transition={{ duration: motionDurations.base, ease: motionEases.standard }}
     />
   );
@@ -199,7 +200,9 @@ function UnreadBadge({ count }: { count: number }) {
   );
 }
 
-function RailLink({ label, href, active, marker, children, className, onClick, onContextMenu, menuOpen }: {
+function RailLink({ label, href, active, marker, small, children, className, onClick, onContextMenu, menuOpen }: {
+  /** A square the size of the foot's buttons instead of a whole tile. */
+  small?: boolean;
   onClick?: (e: MouseEvent) => void;
   onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
   /** Its right-click menu is open. Left out for a link that has none. */
@@ -222,9 +225,9 @@ function RailLink({ label, href, active, marker, children, className, onClick, o
         draggable={false}
         onClick={onClick}
         onContextMenu={onContextMenu}
-        className={cx(TILE, className)}
+        className={cx(TILE, small && "size-34!", className)}
       >
-        {active && marker && <Marker id={marker} />}
+        {active && marker && <Marker id={marker} small={small} />}
         {children}
       </a>
     </RailTip>
@@ -247,9 +250,9 @@ function RailButton({ icon, label, tip, active, href, onSelect, expanded, contro
   expanded?: boolean;
   controls?: string;
 }) {
-  // Shaped like Home: a bare icon needs no whole tile's height, and the foot's three stack tight.
+  // A square like Home: a bare icon needs no whole tile, and the foot's buttons stack tight.
   const cls = cx(
-    "grid h-34 w-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
+    "grid size-34 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]",
     active ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg",
   );
   return (
@@ -770,7 +773,7 @@ export function Rail({
     <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-28 pb-28", className)} {...rest}>
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
-      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} className={cx("h-34! rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
+      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} small className={cx("rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
         <Icon name="home" size={20} />
       </RailLink>
       <span aria-hidden className="-mt-6 h-px w-22 bg-border-hover" />
