@@ -52,7 +52,7 @@ export function SettingsNav({ active, hrefFor, showAdministration = true, showIn
   const shown = (page: SettingsPage) => (page === "cleanup" ? showCleanup : true);
   const hidden = [!showAdministration && !showCleanup && "Administration", !showIntegrations && "Connections"];
   return (
-    <nav aria-label="Settings" className={cx("flex h-full w-256 shrink-0 flex-col gap-4 bg-shell pr-12 pl-0 pt-28", className)} {...rest}>
+    <nav aria-label="Settings" className={cx("flex h-full w-256 shrink-0 flex-col gap-4 bg-shell pr-12 pl-0 pt-32", className)} {...rest}>
       <h2 className="flex h-52 items-center px-14 type-title text-fg">Settings</h2>
       {GROUPS.filter((g) => !hidden.includes(g.label)).map((g) => (
         <NavSection key={g.label} label={g.label}>

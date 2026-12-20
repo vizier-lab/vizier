@@ -769,7 +769,7 @@ export function Rail({
   const tileMenuItem = tileMenu && !tileMenuFolder ? items.get(tileMenu) : undefined;
 
   return (
-    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-28 pb-28", className)} {...rest}>
+    <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-32 pb-32", className)} {...rest}>
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
       <RailLink label="Home" href={homeHref} active={homeActive} small className={cx("rounded-lg", homeActive ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg")}>
