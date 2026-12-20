@@ -6,6 +6,7 @@
 - X41 Picker: a `prefix` and `suffix` in the field, `onFieldKeyDown`, `keepSelection`, per-section `loading` and `note`, rows of different heights and `fill`. HighlightMatch takes ranges.
 - Rail and MobileTopBar: `onSearch`, a search button.
 - MobileTopBar: a full-width header flush with the screen, no longer a floating card. It keeps the shadow.
+- Rail and ContextSidebar: their feet end level, above where the page's bottom corner curves.
 - Rail: `sidebarToggle`, under the search button. Replaces SidebarToggle and PageBar's `lead`.
 
 ## Unreleased (spec 085, learning journal)

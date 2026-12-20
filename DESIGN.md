@@ -401,7 +401,7 @@ A lifted box at the bottom right of the form. It appears when something has chan
 ### Navigation
 - **Sidebar:** 31px rows, 14px, muted, an icon before each. The current one has the `select` fill, full text color and weight 500. Groups have a mono label.
 - **The agent's column:** the agent card; **Activity** (Artifacts, Schedule, Triggers); the sessions, which take the rest of the height, the ones the person pinned first under a Pinned label with a small pin; and at the foot Connections and Usage with today's spend. Groups are parted by space alone: the column has no lines. A row's hover buttons take room from its title, never draw over it. Everything else is in the card's menu: Capabilities (Memory, Skills, Functions, Learning) and Agent (Config, Secrets).
-- **The rail's foot:** search, collapse (only beside an agent's column), theme, Settings, then the person's avatar, a rounded square. It opens a small menu with who is signed in and Sign out; nothing signs out in one press.
+- **The rail's foot:** search, collapse (only beside an agent's column), theme, Settings, then the person's avatar, a rounded square. It opens a small menu with who is signed in and Sign out; nothing signs out in one press. The rail's foot and the agent column's foot both stop where the page's bottom corner starts to curve, 28px up.
 - **Connections** is one page: Channels, Addons and MCP are its tabs, a segmented control under the title, and the box at the top right holds the open tab's buttons.
 - **Back:** a page inside another has a chevron before its title. There are no breadcrumbs on agent or Settings pages.
 - **Filters:** a short choice is a segmented control whose fill slides to the chosen option. Longer ones are a labelled select beside the search field.

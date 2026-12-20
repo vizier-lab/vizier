@@ -84,7 +84,7 @@ export function ContextSidebar({ agent, active, hiddenPages, hrefFor, counts, fa
   const activity = ESSENTIALS.filter((p) => p.group === "activity" && !hidden.has(p.page));
   const foot = ESSENTIALS.filter((p) => p.group === "foot" && !hidden.has(p.page));
   return (
-    <nav aria-label="Agent" className={cx("flex h-full w-256 shrink-0 flex-col gap-8 bg-shell pr-12 pl-0 pt-12 pb-14", className)} {...rest}>
+    <nav aria-label="Agent" className={cx("flex h-full w-256 shrink-0 flex-col gap-8 bg-shell pr-12 pl-0 pt-12 pb-28", className)} {...rest}>
       <div className="shrink-0">{agent}</div>
       {activity.length > 0 && (
         <div role="group" aria-labelledby={activityId} className="flex shrink-0 flex-col gap-2">
