@@ -16,7 +16,7 @@ type Props = {
 export function TopOverlay({ children, ref, still }: Props) {
     return (
         <div ref={ref as Ref<HTMLDivElement>} className={still ? 'shrink-0' : 'pointer-events-none absolute inset-x-0 top-0 z-20'}>
-            {!still && <div aria-hidden className="absolute inset-x-0 -top-1 bottom-0 bg-gradient-to-b from-panel from-70% to-transparent" />}
+            {!still && <div aria-hidden className="fade-under-bar absolute inset-x-0 -top-1 -bottom-20" />}
             <div className="relative [&>*]:pointer-events-auto">{children}</div>
         </div>
     )
