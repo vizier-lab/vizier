@@ -176,13 +176,12 @@ function RailTip({ label, muted, children }: { label: string; /** Something open
 const TILE = "relative grid size-42 shrink-0 place-items-center rounded-lg transition-colors duration-[var(--vz-duration-base)]";
 
 /** The marker that tells which tile is open. One element shared by all tiles, so it slides. */
-function Marker({ id, small }: { id: string; small?: boolean }) {
+function Marker({ id }: { id: string }) {
   return (
     <motion.span
       layoutId={id}
       aria-hidden
-      // The same distance from the rail's edge beside a tile of either size.
-      className={cx("absolute top-1/2 h-22 w-2 -translate-y-1/2 rounded-pill bg-accent", small ? "-left-12" : "-left-8")}
+      className="absolute top-1/2 -left-8 h-22 w-2 -translate-y-1/2 rounded-pill bg-accent"
       transition={{ duration: motionDurations.base, ease: motionEases.standard }}
     />
   );
@@ -227,7 +226,7 @@ function RailLink({ label, href, active, marker, small, children, className, onC
         onContextMenu={onContextMenu}
         className={cx(TILE, small && "size-34!", className)}
       >
-        {active && marker && <Marker id={marker} small={small} />}
+        {active && marker && <Marker id={marker} />}
         {children}
       </a>
     </RailTip>
@@ -773,7 +772,7 @@ export function Rail({
     <nav ref={nav} aria-label={hasApps ? "Agents and apps" : "Agents"} className={cx("flex h-full w-66 shrink-0 flex-col items-center gap-10 bg-shell pt-28 pb-28", className)} {...rest}>
       {/* Home has no frame, so a whole tile under it reads as a gap: this one is shorter, and the
           rule under it sits as far from the icon as from the first tile. */}
-      <RailLink label="Home" href={homeHref} active={homeActive} marker={marker} small className={cx("rounded-lg", homeActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg")}>
+      <RailLink label="Home" href={homeHref} active={homeActive} small className={cx("rounded-lg", homeActive ? "bg-ink text-ground" : "text-muted hover:bg-surface hover:text-fg")}>
         <Icon name="home" size={20} />
       </RailLink>
       <span aria-hidden className="-mt-6 h-px w-22 bg-border-hover" />
