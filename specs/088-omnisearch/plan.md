@@ -14,7 +14,7 @@ One search box, opened by Ctrl K / ⌘K or a rail button above the theme switch,
 
 **Primary Dependencies**: existing only: `rusqlite` (bundled, FTS5), the PostgreSQL driver behind `SqlConn`, axum + utoipa in `vizier-http`, React Router 7 and Tailwind 4 in the WebUI. No new crate or npm package.
 
-**Storage**: both backends: `session_history` gains `author`/`text` with an in-place full-text index; `session_detail`, `task`, `agent_trigger` and `agent_config` are rebuilt with real columns; new `agent_share`, `storage_quarantine`, and on SQLite `schema_migration`. PostgreSQL: migrations `0027`–`0031`. Background fill position in `state`. Recent places in the browser's `localStorage` only
+**Storage**: both backends: `session_history` gains `author`/`text` with an in-place full-text index; `session_detail`, `task`, `agent_trigger` and `agent_config` are rebuilt with real columns; new `agent_share`, `storage_quarantine`, and on SQLite `schema_migration`. PostgreSQL: migrations `0027`–`0032`. Background fill position in `state`. Recent places in the browser's `localStorage` only
 
 **Testing**: `cargo test -p vizier-core` (storage tests on both backends via `tests_support`, service tests for permissions and counts), `vizier-http` route tests, `tests/dummyplug_e2e.rs` (`search_*`), `just web-check` (design stories and vitest for the screen); end-to-end: dummyplug steps in [quickstart.md](quickstart.md)
 
@@ -83,7 +83,7 @@ crates/vizier-core/src/
 │   ├── sqlite/mod.rs                # baseline init becomes migration 0
 │   ├── sql/mod.rs                   # Dialect::text_match, Dialect::text_query
 │   ├── sql/sqlite.rs, sql/postgres.rs
-│   └── sql/postgres/migrations/0027_history_text.sql … 0031_agent_config.sql
+│   └── sql/postgres/migrations/0027_storage_quarantine.sql … 0032_agent_config.sql
 ├── encryption/key.rs                # plaintext scan reads agent_config.settings
 ├── schema/history.rs                # SessionHistoryContent::searchable_text()
 ├── service/search/

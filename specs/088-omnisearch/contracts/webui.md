@@ -44,11 +44,11 @@ On open the field is focused and empty, and the first row is selected.
 | Agent | `/:agentId/chat` (its last chat) |
 | Chat | `/:agentId/chat/:topic` |
 | Message | `/:agentId/chat/:topic?at=<history uid>` |
-| Memory | `/:agentId/memory?doc=<bundle>/<path>` |
-| Artifact | `/:agentId/artifacts?open=<id>` |
+| Memory | `/:agentId/memory/<bundle>/<path>` |
+| Artifact | `/:agentId/artifacts?artifact=<name>` |
 | Skill / function | `/:agentId/skills/:slug`, `/:agentId/functions/:name` |
-| Schedule / trigger | `/:agentId/tasks/:slug`, `/:agentId/triggers/:id` |
-| Connection | `/:agentId/connections?tab=channels|addons|mcp` |
+| Schedule / trigger | `/:agentId/tasks/:slug`, `/:agentId/triggers/:slug` |
+| Connection | `/:agentId/connections/channels`, `/addons` or `/mcp` |
 | Page | its route from the page registry |
 
 The exact paths follow the routes in `webui/app/routes/`; the server's `target` names a route key and params, and the WebUI maps it, so routes can move without an API change.
