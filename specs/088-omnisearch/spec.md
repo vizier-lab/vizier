@@ -178,7 +178,7 @@ On a phone, a person taps the search button in the top bar and gets omnisearch a
 
 **Opening and closing**
 
-- **FR-001**: Omnisearch MUST open with Ctrl K (⌘K on a Mac) from any page of the WebUI and the desktop app, and from a search button on the rail placed under Home. It MUST replace the existing Ctrl K agent switcher.
+- **FR-001**: Omnisearch MUST open with Ctrl K (⌘K on a Mac) from any page of the WebUI and the desktop app, and from a search button at the foot of the rail, directly above the theme switch and Settings. It MUST replace the existing Ctrl K agent switcher.
 - **FR-002**: The sidebar MUST NOT get a search field for omnisearch.
 - **FR-003**: Below 1024px wide, the top bar MUST have a search button that opens omnisearch as a full-screen sheet with Cancel.
 - **FR-004**: Omnisearch MUST close on Escape, on a press outside it, on Ctrl K / ⌘K, on Cancel (phone) and when a result is opened. While it is open the rail's search button MUST show as pressed.
