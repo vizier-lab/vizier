@@ -64,7 +64,7 @@ export type ContextSidebarProps = {
 
 /**
  * The 256px column beside the rail: the agent, its Activity, what the page puts below them,
- * and Connections and Usage at the foot, under the column's one rule.
+ * and Connections and Usage at the foot, parted by space alone.
  */
 export function ContextSidebar({ agent, active, hiddenPages, hrefFor, counts, facts, children, className, ...rest }: ContextSidebarProps) {
   const hidden = new Set(hiddenPages);
@@ -96,8 +96,7 @@ export function ContextSidebar({ agent, active, hiddenPages, hrefFor, counts, fa
       )}
       {children ?? <div className="flex-1" />}
       {foot.length > 0 && (
-        <div className="flex shrink-0 flex-col gap-2">
-          <div aria-hidden className="mx-10 mb-6 h-1 bg-border" />
+        <div className="flex shrink-0 flex-col gap-2 pt-12">
           {foot.map(item)}
         </div>
       )}

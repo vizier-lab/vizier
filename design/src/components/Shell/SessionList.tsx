@@ -68,6 +68,11 @@ export function SessionList({ groups, onNew, newLabel = "New session", onDelete,
   const [renaming, setRenaming] = useState<string | null>(null);
   // A row with buttons hides its time and unread count while they show.
   const actionsOf = (s: SessionItem) => !!onPin || (!!onDelete && !!s.deletable) || (!!onRename && !!s.renamable);
+  // The buttons are 24px apart by 2, from the row's right edge less its padding.
+  const actionWidth = (s: SessionItem) => {
+    const n = Number(!!onPin) + Number(!!onDelete && !!s.deletable) + Number(!!onRename && !!s.renamable);
+    return n * 24 + (n - 1) * 2 - 4;
+  };
   const [draft, setDraft] = useState("");
   const commit = async (key: string, current: string) => {
     const title = draft.trim();
@@ -187,7 +192,7 @@ export function SessionList({ groups, onNew, newLabel = "New session", onDelete,
                             className={cx(
                               "relative transition-opacity",
                               actionsOf(s) &&
-                                "group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                                "group-hover/row:hidden group-focus-within/row:hidden",
                             )}
                           >
                             {s.unread > 99 ? "99+" : s.unread}
@@ -198,11 +203,19 @@ export function SessionList({ groups, onNew, newLabel = "New session", onDelete,
                             "relative shrink-0 type-mono-xs transition-opacity",
                             s.live ? "text-live-text" : "text-faint",
                             actionsOf(s) &&
-                              "group-hover/row:opacity-0 group-focus-within/row:opacity-0",
+                              "group-hover/row:hidden group-focus-within/row:hidden",
                           )}
                         >
                           {s.time}
                         </span>
+                        {/* Holds the buttons' room while they show, so a long title is cut before them. */}
+                        {actionsOf(s) && (
+                          <span
+                            aria-hidden
+                            className="hidden shrink-0 group-hover/row:block group-focus-within/row:block"
+                            style={{ width: actionWidth(s) }}
+                          />
+                        )}
                       </a>
                       )}
                       {actionsOf(s) && renaming !== s.key && (

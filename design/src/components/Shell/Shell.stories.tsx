@@ -147,7 +147,7 @@ const SESSIONS: SessionGroup[] = [
     ],
   },
   { label: "Yesterday", items: [{ key: "c", title: "q4-spend-check", time: "18:40", href: "#c" }, { key: "d", title: "onboarding-flow", time: "11:02", href: "#d" }] },
-  { label: "This week", items: [{ key: "e", title: "memory-cleanup", time: "Tue", href: "#e" }] },
+  { label: "This week", items: [{ key: "e", title: "Request for a full overview of the memory cleanup", time: "Tue", href: "#e" }] },
 ];
 
 /** The sessions with the pinned ones lifted into a Pinned group, as the WebUI does. */
