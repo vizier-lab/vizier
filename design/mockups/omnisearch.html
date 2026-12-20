@@ -134,7 +134,7 @@
 <p class="lede">One box for everything you can open in Vizier. It is the Ctrl K agent switcher grown up and built on the same <code>Picker</code> from the design library: same 12px corners, same full-width 45px rows, the same bold match and the same footer action. Centred on the page because it is no longer about one agent's card.</p>
 
 <ul class="changes">
-  <li><b>One key, two ways in</b>Ctrl K / ⌘K anywhere, or the search button on the rail, under Home. The sidebar gets no search field. While the box is open the rail button shows pressed. On a phone, a search button in the top bar.</li>
+  <li><b>One key, two ways in</b>Ctrl K / ⌘K anywhere, or the search button at the foot of the rail, just above the theme switch and Settings. The sidebar gets no search field. While the box is open the rail button shows pressed. On a phone, a search button in the top bar.</li>
   <li><b>Starts in the agent you're in</b>Opened inside Pele, a Pele chip sits in the field. Backspace on an empty field removes it and searches every agent you can open. From Home or Settings there is no chip.</li>
   <li><b>Agents first when empty</b>With nothing typed you see recent places, then the agents: today's Ctrl K list, so nobody loses it. The footer keeps “New chat with Pele”, the way the switcher keeps “Create agent”.</li>
   <li><b>Groups cut short</b>Each group shows up to three rows and a “Show all 12” row. Tab moves through the filters; a filter shows its whole list. A filter with nothing in it is faint and skipped by Tab.</li>
@@ -206,9 +206,9 @@ const skel = (n) => Array.from({length:n},(_,i)=>`<div class="sk"><span class="s
 /* --- the app behind --- */
 const app = (theme, inner) => `<div class="frame ${theme}">
   <div class="rail">
-    <div class="tile">${ic('home',18)}</div><div class="tile on" title="Search · Ctrl K">${ic('search',18)}</div><div class="rule"></div>
+    <div class="tile">${ic('home',18)}</div><div class="rule"></div>
     <div class="face">P</div><div class="face f2">L</div><div class="face f3">M</div>
-    <div class="spacer"></div><div class="tile">${ic('sun',17)}</div><div class="tile">${ic('settings',17)}</div>
+    <div class="spacer"></div><div class="tile on" title="Search · Ctrl K">${ic('search',17)}</div><div class="tile">${ic('sun',17)}</div><div class="tile">${ic('settings',17)}</div>
   </div>
   <div class="side">
     <div class="card"><div class="face sm" style="width:32px;height:32px;border-radius:8px;font-size:13px">P</div><div style="flex:1"><div class="name">Pele</div><div class="state">Ready</div></div></div>

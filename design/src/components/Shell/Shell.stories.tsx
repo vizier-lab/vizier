@@ -200,8 +200,6 @@ function Demo({ view, startCollapsed = false }: { view: "home" | "agent" | "sett
           <AgentMenu
             trigger={<SidebarAgent agentId="archivist" name="Archivist" state="running" detail="replying" />}
             onSelect={() => {}}
-            onSwitchAgent={() => {}}
-            switchShortcut="Ctrl K"
           />
         }
       >

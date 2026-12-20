@@ -4,7 +4,7 @@ import { cx } from "../../lib/cx";
 import { Presence } from "../../lib/Motion";
 import { motionDurations, motionEases } from "../../tokens/tokens";
 import { Floating } from "../Floating/Floating";
-import { Menu, MenuDivider } from "../Menu/Menu";
+import { Menu } from "../Menu/Menu";
 import { MenuItem } from "../MenuItem/MenuItem";
 import { MENU_GROUPS, type MenuPage } from "./ContextSidebar";
 
@@ -18,9 +18,6 @@ export type AgentMenuProps = {
   /** Shown but not reachable (Config without the right to edit). */
   disabledPages?: MenuPage[];
   onSelect: (page: MenuPage) => void;
-  /** The last row, with its shortcut. Omit it when there is nothing to switch to. */
-  onSwitchAgent?: () => void;
-  switchShortcut?: string;
   /** Controlled, so a shortcut elsewhere can open it. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -70,8 +67,6 @@ export function AgentMenu({
   hiddenPages,
   disabledPages,
   onSelect,
-  onSwitchAgent,
-  switchShortcut,
   open: openProp,
   onOpenChange,
   className,
@@ -122,19 +117,6 @@ export function AgentMenu({
                     onSelect(page);
                   }}
                 />
-                {onSwitchAgent && (
-                  <>
-                    <MenuDivider />
-                    <MenuItem
-                      label="Switch agent"
-                      meta={switchShortcut}
-                      onClick={() => {
-                        setOpen(false);
-                        onSwitchAgent();
-                      }}
-                    />
-                  </>
-                )}
               </Menu>
             </motion.div>
           </Floating>
