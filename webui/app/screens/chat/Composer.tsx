@@ -75,6 +75,8 @@ type Props = {
     inviting?: boolean
     /** At the right of the line under the box, beside the busy hint: the model picker. */
     footTrailing?: ReactNode
+    /** Omit the line under the box (the keys hint and upload status), e.g. in an app's side chat. */
+    hideHint?: boolean
 }
 
 let pendingId = 1
@@ -111,6 +113,7 @@ export function Composer({
     context,
     inviting,
     footTrailing,
+    hideHint,
 }: Props) {
     const mobile = useMobile()
     const [value, setValue] = useState('')
@@ -504,7 +507,7 @@ export function Composer({
                 busy={busy}
                 uploading={uploading}
                 hint={
-                    uploading ? (
+                    hideHint ? undefined : uploading ? (
                         'Uploading…'
                     ) : !mobile && !voice ? (
                         <KeysHint busy={busy} />

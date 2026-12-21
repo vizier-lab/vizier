@@ -1,5 +1,5 @@
-// The app's versions, from the clock button in its header (spec 072 frame M): newest first, who
-// saved each and whether it was verified. Running another one asks first and never touches data.
+// The app's versions, opened from the app menu's Versions row (spec 072 frame M): newest first,
+// who saved each and whether it was verified. Running another one asks first and never touches data.
 
 import { Button, Dialog, Floating, Skeleton, useDismiss } from '@vizier/design'
 import { useEffect, useRef, useState, type RefObject } from 'react'

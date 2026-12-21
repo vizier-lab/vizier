@@ -19,6 +19,8 @@ export type SplitInsetsProps = {
   minMain?: number;
   /** With no room for both at their least, the panel takes the page's place rather than squeeze it. */
   takesOver?: boolean;
+  /** Whether the side panel is shown. When false it stays mounted but out of the layout. */
+  sideOpen?: boolean;
   /** The handle's accessible name. */
   handleLabel?: string;
 };
@@ -50,6 +52,7 @@ export function SplitInsets({
   minSide = 320,
   minMain = 560,
   takesOver = false,
+  sideOpen = true,
   handleLabel = "Resize the panel",
 }: SplitInsetsProps) {
   const frame = useRef<HTMLDivElement>(null);
@@ -67,7 +70,8 @@ export function SplitInsets({
   const width = fit(sideWidth);
   const most = fit(Number.MAX_SAFE_INTEGER);
   const beside = side != null;
-  const alone = beside && takesOver && total > 0 && total - GAP - minSide < minMain;
+  const open = beside && sideOpen;
+  const alone = open && takesOver && total > 0 && total - GAP - minSide < minMain;
 
   const drag = useRef<{ x: number; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -102,7 +106,7 @@ export function SplitInsets({
       <section data-inset aria-label={mainLabel} className={cx(panel, "min-w-0 flex-1", alone && "hidden!")}>
         {children}
       </section>
-      {beside && !alone && (
+      {open && !alone && (
         <div
           role="separator"
           tabIndex={0}
@@ -129,7 +133,12 @@ export function SplitInsets({
         </div>
       )}
       {beside && (
-        <aside data-inset aria-label={sideLabel} className={cx(panel, alone ? "min-w-0 flex-1" : "shrink-0")} style={alone ? undefined : { width }}>
+        <aside
+          data-inset
+          aria-label={sideLabel}
+          className={cx(panel, !sideOpen ? "hidden!" : alone ? "min-w-0 flex-1" : "shrink-0")}
+          style={!sideOpen || alone ? undefined : { width }}
+        >
           {side}
         </aside>
       )}

@@ -63,6 +63,8 @@ export type ChatChrome = {
     meta?: string
     /** No sharing: a snapshot reads the agent's own channel, and this one is on another. */
     unshareable?: boolean
+    /** Omit the hint under the composer, e.g. in an app's side chat. */
+    hideHint?: boolean
 }
 
 /** What a custom header knows about the conversation on screen. */
@@ -559,6 +561,7 @@ export function ChatView({ agentId, channel: channelProp, topicId, header, onNav
                         sttEnabled={voice?.stt ?? false}
                         ttsEnabled={voice?.tts ?? false}
                         busy={state.phase !== 'idle'}
+                        hideHint={chrome?.hideHint}
                         placeholder={chrome?.placeholder}
                         disabledReason={
                             chrome?.disabledReason

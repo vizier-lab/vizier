@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { Composer } from './Composer'
 
 /** A chat with an agent that can speak, drawn as the chat draws it. */
-const draw = () =>
+const draw = (hideHint?: boolean) =>
     renderToString(
         <Composer
             agentId="oz"
@@ -11,6 +11,7 @@ const draw = () =>
             sttEnabled
             ttsEnabled
             busy={false}
+            hideHint={hideHint}
             onSend={() => {}}
             onSendAudio={() => {}}
             onCommand={() => {}}
@@ -35,5 +36,10 @@ describe("the composer's own controls", () => {
 
     it('leaves the context ring to the deck', () => {
         expect(draw()).not.toContain('aria-label="Context used"')
+    })
+
+    it('omits the hint line when the host asks', () => {
+        expect(draw()).toContain('Enter to send')
+        expect(draw(true)).not.toContain('Enter to send')
     })
 })

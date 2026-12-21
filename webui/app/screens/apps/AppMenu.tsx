@@ -1,27 +1,51 @@
-// The "⋯" at the end of an app's header (spec 072 frame P): what its owner may do with the app
-// itself. A draft has no data to show yet.
+// The "⋯" of an app's chip (spec 072 frame P): the app's identity and what its owner may do
+// with the app itself. A draft has no data or versions to show yet.
 
-import { Floating, IconButton, Menu, MenuDivider, MenuItem, useDismiss } from '@vizier/design'
-import { useEffect, useRef, useState } from 'react'
+import { Floating, Icon, IconButton, Menu, MenuDivider, MenuItem, iconNames, type IconName, useDismiss } from '@vizier/design'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 type Props = {
+    name: string
+    icon?: string | null
+    subline: string
+    version: number
     draft: boolean
+    locked: boolean
+    /** The trigger's wrapper, also used to anchor the versions popover. */
+    anchorRef: RefObject<HTMLSpanElement | null>
+    /** Called as the menu opens, so another popover on the same trigger can close. */
+    onOpen?: () => void
     onRename: () => void
+    onVersions: () => void
     onData: () => void
+    onLock: () => void
     onRemove: () => void
 }
 
-export function AppMenu({ draft, onRename, onData, onRemove }: Props) {
+export function AppMenu({
+    name,
+    icon,
+    subline,
+    version,
+    draft,
+    locked,
+    anchorRef,
+    onOpen,
+    onRename,
+    onVersions,
+    onData,
+    onLock,
+    onRemove,
+}: Props) {
     const [open, setOpen] = useState(false)
-    const anchor = useRef<HTMLSpanElement>(null)
     const panel = useRef<HTMLDivElement>(null)
 
     const close = () => {
         // The keyboard goes back to the button when it was inside the menu.
-        if (panel.current?.contains(document.activeElement)) anchor.current?.querySelector('button')?.focus()
+        if (panel.current?.contains(document.activeElement)) anchorRef.current?.querySelector('button')?.focus()
         setOpen(false)
     }
-    useDismiss(open, close, panel, anchor)
+    useDismiss(open, close, panel, anchorRef)
 
     useEffect(() => {
         if (!open) return
@@ -29,14 +53,22 @@ export function AppMenu({ draft, onRename, onData, onRemove }: Props) {
         return () => cancelAnimationFrame(frame)
     }, [open])
 
+    const toggle = () => {
+        if (!open) onOpen?.()
+        setOpen((o) => !o)
+    }
+
     const choose = (act: () => void) => () => {
         close()
         act()
     }
 
+    const known = iconNames.includes(icon as IconName)
+    const initial = Array.from(name.trim())[0] ?? '?'
+
     return (
         <>
-            <span ref={anchor} className="inline-flex">
+            <span ref={anchorRef} className="inline-flex">
                 <IconButton
                     variant="ghost"
                     icon="more"
@@ -44,15 +76,39 @@ export function AppMenu({ draft, onRename, onData, onRemove }: Props) {
                     aria-haspopup="menu"
                     aria-expanded={open}
                     selected={open}
-                    onClick={() => setOpen((o) => !o)}
+                    onClick={toggle}
                 />
             </span>
             {open && (
-                <Floating anchor={anchor} align="end" width={252}>
+                <Floating anchor={anchorRef} align="end" width={252}>
                     <div ref={panel}>
                         <Menu aria-label="App" onKeyDown={(e) => e.key === 'Tab' && close()}>
+                            <div className="mb-4 flex items-center gap-10 border-b border-border px-8 pt-8 pb-10">
+                                <span
+                                    aria-hidden
+                                    className={`grid size-28 shrink-0 place-items-center rounded-md ${
+                                        draft ? 'border border-dashed border-border-strong text-muted' : 'bg-surface text-fg'
+                                    }`}
+                                >
+                                    {known ? (
+                                        <Icon name={icon as IconName} size={15} />
+                                    ) : (
+                                        <span className="type-ui-medium uppercase">{initial}</span>
+                                    )}
+                                </span>
+                                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                                    <span className="truncate type-ui-medium text-fg">{name}</span>
+                                    <span className="truncate type-mono-xs text-faint">{subline}</span>
+                                </div>
+                            </div>
                             <MenuItem icon="pencil" label="Rename" onClick={choose(onRename)} />
+                            {!draft && (
+                                <MenuItem icon="history" label="Versions" meta={`v${version}`} onClick={choose(onVersions)} />
+                            )}
                             {!draft && <MenuItem icon="database" label="Data" onClick={choose(onData)} />}
+                            {!draft && (
+                                <MenuItem icon="lock" label={locked ? 'Unlock app' : 'Lock app'} onClick={choose(onLock)} />
+                            )}
                             <MenuDivider />
                             <MenuItem icon="trash" label="Remove app" tone="danger" onClick={choose(onRemove)} />
                         </Menu>
