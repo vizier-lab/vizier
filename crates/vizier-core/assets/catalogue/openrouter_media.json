@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "fetched_at": "2026-12-17T12:57:44Z",
+  "fetched_at": "2026-12-21T02:52:45Z",
   "speech": [
     {"id": "stepfun/stepaudio-3-tts", "name": "StepFun: StepAudio 3 TTS", "voices": ["lively-girl", "livelybreezy-female", "elegantgentle-female", "magnetic-voiced-male", "vibrant-youth", "soft-spoken-gentleman", "zixinnansheng"]},
     {"id": "qwen/qwen-audio-3.1-tts-next", "name": "Qwen: Qwen-Audio-3.1-TTS Next", "voices": []},
@@ -63,6 +63,7 @@
     {"id": "microsoft/mai-transcribe-2.5", "name": "Microsoft AI: MAI-Transcribe 2.5"},
     {"id": "microsoft/azure-llm-speech", "name": "Microsoft: Azure LLM Speech"},
     {"id": "fish-audio/transcribe-2-pro:free", "name": "Fish Audio: Transcribe 2 Pro (free)"},
+    {"id": "elevenlabs/scribe-v3", "name": "ElevenLabs: Scribe v3"},
     {"id": "x-ai/grok-stt-2.0", "name": "SpaceXSI: Grok STT 2.0"},
     {"id": "moondream/parakeet-ultra", "name": "Moondream: Parakeet Ultra"},
     {"id": "nvidia/nemotron-3.5-transcribe", "name": "NVIDIA: Nemotron 3.5 Transcribe"},
@@ -97,7 +98,7 @@
     {"id": "openai/gpt-4o-transcribe", "name": "OpenAI: GPT-4o Transcribe"}
   ],
   "image": [
-    {"id": "meta/muse-image-2", "name": "Meta: Muse Image 2", "aspect_ratios": ["1:1", "1:2", "1:3", "1:4", "1:8", "2:1", "2:3", "3:1", "2.35:1", "3:2", "3:4", "4:1", "4:3", "4:5", "5:2", "5:4", "5:7", "7:5", "8:1", "9:16", "16:9", "9:19.5", "19.5:9", "9:20", "20:9", "9:21", "21:9"], "resolutions": []},
+    {"id": "meta/muse-image-2", "name": "Meta: Muse Image 2", "aspect_ratios": ["1:1", "1:2", "1:3", "1:4", "2:1", "2:3", "3:1", "2.35:1", "3:2", "3:4", "4:1", "4:3", "4:5", "5:2", "5:4", "5:7", "7:5", "9:16", "16:9", "9:19.5", "19.5:9", "9:20", "20:9", "9:21", "21:9"], "resolutions": ["512", "768", "1K", "1.5K", "2K", "2.5K", "3.5K", "4K"]},
     {"id": "google/gemini-nano-banana-3", "name": "Google: Nano Banana 3", "aspect_ratios": ["1:1", "1:4", "1:8", "2:3", "3:2", "3:4", "4:1", "4:3", "4:5", "5:4", "8:1", "9:16", "16:9", "21:9"], "resolutions": ["1K", "2K", "4K", "8K"]},
     {"id": "recraft/remove-background", "name": "Recraft: Remove Background", "aspect_ratios": [], "resolutions": []},
     {"id": "recraft/recraft-v2", "name": "Recraft: Recraft V2", "aspect_ratios": ["1:1", "2:1", "1:2", "3:2", "2:3", "4:3", "3:4", "5:4", "4:5", "16:9", "9:16", "auto"], "resolutions": []},

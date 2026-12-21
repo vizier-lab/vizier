@@ -1,8 +1,10 @@
 {
-  "etag": "\"66ff6b1aea346b8be530b99a77447a02\"",
-  "fetched_at": "2026-12-17T12:57:48Z",
-  "models": 10180,
+  "etag": "\"31eaff3cac2aa64a5cd09922eb4058f3\"",
+  "fetched_at": "2026-12-21T02:52:49Z",
+  "models": 10593,
   "no_logo": [
+    "abacusai",
+    "affine",
     "aion-labs",
     "aisingapore",
     "aleph-alpha",
@@ -10,6 +12,7 @@
     "amazon",
     "anthracite-org",
     "arcee-ai",
+    "ath-maas",
     "baai",
     "baichuan",
     "baidu",
@@ -37,7 +40,6 @@
     "mindlab",
     "mixedbread",
     "morph",
-    "motif-technologies",
     "nex-agi",
     "nousresearch",
     "openbmb",
@@ -47,6 +49,7 @@
     "particle-ai",
     "perceptron",
     "pipecat-ai",
+    "prime-intellect",
     "quiverai",
     "radixark",
     "recursive",
@@ -69,7 +72,8 @@
     "trendyol",
     "upstage",
     "voyageai",
-    "writer"
+    "writer",
+    "xiaofengalg"
   ],
   "providers": 330,
   "schema": 1,

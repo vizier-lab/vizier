@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.19.0] - 2026-12-21
+
+### 🚀 Features
+
+- *(agents)* Learn after each chat and keep a learning journal (#259)
+- *(cleanup)* Delete old conversations and files on a schedule (#260)
+- *(agents)* Export and import agents as a .vz archive or a Vizierfile (#261)
+- *(webui)* Regroup the sidebar, pin chats, deliver reply files as cards (#262)
+- Add omnisearch (#264)
+
+### 🐛 Bug Fixes
+
+- *(grpc)* Serve the cleanup operations over gRPC
+- *(learning)* Count silent reads as chat activity for reflections
+- *(release)* Bump every workspace crate's version requirement
+
+### 🧪 Testing
+
+- *(learning)* Expect a silent-read chat to come due and stay unread
+- Make the leader failover and app function tests timing-proof
 ## [0.18.3] - 2026-12-17
 
 ### 🚀 Features
@@ -20,6 +40,10 @@ All notable changes to this project will be documented in this file.
 ### 📚 Documentation
 
 - Describe the WebUI's design system in DESIGN.md
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 0.18.3
 ## [0.18.2] - 2026-12-16
 
 ### 🚀 Features
