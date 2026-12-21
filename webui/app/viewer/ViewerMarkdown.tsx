@@ -11,6 +11,7 @@ import { SafeLink } from '../lib/generativeUi/registry/anchor'
 import { highlightCode } from '../lib/highlight'
 import { remarkBreaks } from '../lib/remarkBreaks'
 import { remarkGuardedMath } from '../lib/remarkGuardedMath'
+import { rewriteTexDelimiters } from '../lib/texDelimiters'
 
 // The guard comes before the breaks: the text it puts back is prose, and prose breaks on a
 // newline like every other prose.
@@ -43,12 +44,13 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
 const keepUrl = (url: string) => url
 
 export function ViewerMarkdown({ children, size = 'reply' }: { children: string; size?: 'reply' | 'document' }) {
+    const text = useMemo(() => rewriteTexDelimiters(children), [children])
     return (
         // A very long unbroken word (a 100 KB line, a hash, a URL) wraps instead of widening the page (TP-14).
         <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
             <Prose size={size}>
                 <ReactMarkdown remarkPlugins={PLUGINS} rehypePlugins={REHYPE} components={components} urlTransform={keepUrl}>
-                    {children}
+                    {text}
                 </ReactMarkdown>
             </Prose>
         </div>

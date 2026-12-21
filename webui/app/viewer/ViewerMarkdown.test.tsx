@@ -14,3 +14,10 @@ describe('entity links in a shared conversation (spec 066)', () => {
         expect(html).toContain('<a')
     })
 })
+
+describe('TeX math in a shared message', () => {
+    it('draws a \\[ … \\] formula with KaTeX', () => {
+        const html = renderToString(<ViewerMarkdown>{'\\[\n\\text{output} = xw + b\n\\]'}</ViewerMarkdown>)
+        expect(html).toContain('katex-display')
+    })
+})

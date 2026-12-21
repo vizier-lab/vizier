@@ -184,6 +184,26 @@ describe('markdown math', () => {
     it('still reads a formula as math', () => {
         expect(draw('Let $x$ and $y$ be integers')).toContain('class="katex"')
     })
+
+    // Models write LaTeX with TeX delimiters, which markdown reads as escaped brackets.
+    it('draws display math written with \\[ … \\]', () => {
+        const html = draw('For a single input number:\n\n\\[\n\\text{output} = xw + b\n\\]')
+        expect(html).toContain('katex-display')
+        expect(html).toContain('<p>For a single input number:</p>')
+    })
+
+    it('draws inline math written with \\( … \\)', () => {
+        const html = draw('the value \\(x_1 + y_1\\) here')
+        expect(html).toContain('class="katex"')
+        // Underscores inside the formula stay math, not markdown emphasis.
+        expect(html).not.toContain('<em>')
+    })
+
+    it('leaves TeX delimiters inside a fence as source', () => {
+        const html = draw('```\n\\[\n\\text{output} = xw + b\n\\]\n```')
+        expect(html).not.toContain('class="katex"')
+        expect(shown(html)).toBe('\\[\\text{output} = xw + b\\]')
+    })
 })
 
 describe('markdown diagrams', () => {

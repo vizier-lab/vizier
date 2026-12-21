@@ -10,6 +10,7 @@ import { highlightCode } from '../../lib/highlight'
 import { remarkBreaks } from '../../lib/remarkBreaks'
 import { remarkGuardedMath } from '../../lib/remarkGuardedMath'
 import { remarkSlashWords } from '../../lib/remarkSlashWords'
+import { rewriteTexDelimiters } from '../../lib/texDelimiters'
 import { Mermaid } from './Mermaid'
 
 type Props = {
@@ -115,7 +116,10 @@ const components: ComponentProps<typeof ReactMarkdown>['components'] = {
  * source, because the highlighter reads it as text and KaTeX never sees it.
  */
 export function Markdown({ children, size = 'reply', tone, slashWords, entities }: Props) {
-    const text = useMemo(() => (entities ? rewriteEntityLinks(entities, children) : children), [entities, children])
+    const text = useMemo(() => {
+        const source = rewriteTexDelimiters(children)
+        return entities ? rewriteEntityLinks(entities, source) : source
+    }, [entities, children])
     return (
         <Prose size={size} tone={tone}>
             <ReactMarkdown remarkPlugins={slashWords ? PERSON_PLUGINS : PLUGINS} rehypePlugins={REHYPE} components={components}>
