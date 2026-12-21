@@ -8,6 +8,8 @@ Vizier is a Rust AI agent framework. `vizier-core` is the engine as a library; t
 
 **Before changing an area, read its note in [`docs/architecture/`](docs/architecture/README.md).** It holds the invariants this file only lists. Feature history is in `specs/NNN-*/`; user docs are `docs/src/`.
 
+**Use and maintain the [feature map](docs/feature-map.md).** Check it first to jump straight to a feature's entry-point files across `vizier-core`, `vizier-http`, `webui/`, `cli/`, and `app/` without broad searching. When a change adds, removes, renames, or moves a feature's entry points, update `docs/feature-map.md` in the same commit.
+
 ## Workspace
 
 A virtual Cargo workspace (`default-members = ["crates/vizier"]`); every version lives in the root `Cargo.toml`. Dependencies point one way:

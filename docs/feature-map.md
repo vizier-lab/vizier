@@ -1,0 +1,89 @@
+# Feature map
+
+Quick-lookup map from product features to their entry-point files across the workspace. Read this before searching the repo so you can jump straight to the right modules.
+
+Keep it current: when a change adds, removes, renames, or moves a feature's entry points, update the matching row here in the same commit.
+
+Path prefixes used below:
+- `core/` = `crates/vizier-core/src/`
+- `http/` = `crates/vizier-http/src/`
+- `cli/` = `crates/vizier/src/`
+- `ui/` = `webui/app/routes/`
+- `app/` = `app/src-tauri/src/`
+- `arch/` = `docs/architecture/`
+
+## Agents & Identity
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| Agent lifecycle & runtime | `core/agents/`, `core/agents_client.rs`, `core/runtime.rs`, `core/service/agents.rs`, `core/service/agent_patch.rs` | `http/api/v1/agents/mod.rs`, `http/api/v1/agent_changes.rs` | `ui/agent-new.tsx`, `ui/agent-config.tsx`, `ui/agent-details.tsx`, `ui/settings-agent-changes.tsx` | `cli/agent.rs`, `arch/agents.md`, `arch/runtime.md` |
+| Core identity (`core/soul`) & revisions | `core/storage/sqlite/core_revision.rs`, `core/schema/revision.rs` | `http/api/v1/agents/core.rs` | `ui/agent-details.tsx` | `arch/agents.md` |
+| Agent export / import (`.vizier`) | `core/agent_file/`, `core/service/agent_file.rs` | `http/api/v1/agents/agent_file.rs` | `ui/agent-config.tsx` | `cli/agent_file.rs` |
+| Subagents & detached scripts | `core/agents/subagents.rs`, `core/agents/detached/` | `http/api/v1/agents/subagents.rs`, `http/api/v1/agents/detached.rs` | `ui/chat.tsx` | `arch/tools.md` |
+| Consultations (agent-to-agent) | `core/consultations/` | — | — | `arch/consultations.md` |
+| Questions & sensitive input | `core/questions/` | `http/topic.rs` | `ui/chat.tsx` | `arch/tools.md` |
+
+## Memory, Search & Learning
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| Memory bundles, revisions & embeddings | `core/service/memory.rs`, `core/storage/memory.rs`, `core/storage/memory_bundle.rs`, `core/storage/sqlite/memory.rs`, `core/storage/sqlite/memory_revision.rs`, `core/embedding/`, `core/indexer/` | `http/api/v1/agents/memory.rs`, `http/api/v1/agents/link_targets.rs`, `http/api/v1/embedding.rs` | `ui/memory.tsx` | `arch/storage.md` |
+| Dream cycle & learning journal | `core/learning/`, `core/scheduler/dream/`, `core/service/learning.rs`, `core/service/dream.rs`, `core/storage/learning.rs`, `core/storage/dream_journal.rs` | `http/api/v1/agents/learning.rs`, `http/api/v1/agents/dream.rs` | `ui/agent-learning.tsx` | `arch/scheduler.md` |
+| Omnisearch | `core/service/search/` | `http/api/v1/search.rs` | `ui/home.tsx` | `specs/088-omnisearch/` |
+
+## Tools, Sandbox & Extensibility
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| Built-in tools & code mode sandbox | `core/agents/tools/`, `core/sandbox/` | — | — | `arch/tools.md` |
+| Skills | `core/skill/`, `core/agents/tools/skill/` | `http/api/v1/skills.rs`, `http/api/v1/skill_support.rs`, `http/api/v1/agents/skills.rs` | `ui/skills.tsx`, `ui/skill.tsx`, `ui/skill-edit.tsx` | `cli/skill.rs`, `arch/agents.md` |
+| Custom tools (Functions) | `core/custom_tools/`, `core/service/custom_tools.rs`, `core/storage/custom_tool.rs` | `http/api/v1/agents/custom_tools.rs` | `ui/functions.tsx`, `ui/function.tsx`, `ui/function-edit.tsx` | `arch/tools.md` |
+| Generative UI & client tools | `core/ui_pages/`, `core/agents/tools/webui/` | `http/api/v1/agents/ui_pages.rs`, `http/ui_frame.rs` | `ui/chat.tsx` | `arch/tools.md` |
+| Artifacts & session files | `core/artifacts/`, `core/session_files/`, `core/file_manager/` | `http/api/v1/agents/artifacts.rs`, `http/api/v1/files.rs` | `ui/artifacts.tsx` | `arch/agents.md` |
+| Agent secrets | `core/secrets/` | `http/api/v1/agents/secrets.rs` | `ui/secrets.tsx` | `arch/tools.md` |
+| Addons (Office, SearXNG, Docker, Metavizier) | `core/metavizier/`, `core/agents/tools/metavizier/`, `core/integrations/` | `http/api/v1/agents/documents.rs`, `http/api/v1/integrations.rs` | `ui/integrations-addons.tsx`, `ui/settings-addons.tsx` | `arch/integrations.md`, `arch/tools.md` |
+
+## Channels, WebUI & Voice
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| Chat, topics & conversations | `core/service/topics.rs`, `core/service/conversations.rs`, `core/storage/history.rs`, `core/storage/turn.rs`, `core/storage/conversation_pin.rs` | `http/topic.rs`, `http/api/v1/agents/conversations.rs`, `http/api/v1/rail.rs` | `ui/chat.tsx`, `ui/chat-read.tsx`, `ui/home.tsx` | `arch/webui.md`, `arch/sessions.md` |
+| Connections (Channels, MCP, Addons) | `core/integrations/`, `core/channels/`, `core/platform_links/` | `http/api/v1/integrations.rs`, `http/api/v1/install_integrations.rs`, `http/api/v1/connections.rs`, `http/api/v1/agents/integrations.rs`, `http/api/v1/agents/channel.rs`, `http/api/v1/agents/global_servers.rs` | `ui/integrations-channels.tsx`, `ui/integrations-mcp.tsx`, `ui/integrations-addons.tsx`, `ui/settings-channels.tsx`, `ui/settings-mcp.tsx`, `ui/connect.tsx` | `arch/integrations.md` |
+| Live voice, TTS & STT | `core/live_voice/`, `core/tts/`, `core/stt/` | `http/topic.rs` | `ui/chat.tsx` | `arch/live-voice.md` |
+| Shared conversations | `core/service/conversations.rs` | `http/api/v1/shares.rs` | `ui/share.tsx`, `ui/settings-shares.tsx` | `arch/tools.md` |
+| Notifications & inbox | `core/notifications/`, `core/storage/sqlite/notification.rs` | `http/inbox.rs`, `http/api/v1/notifications.rs` | `ui/home.tsx` | `arch/notifications.md` |
+| Themes & appearance | — | — | `ui/settings-appearance.tsx`, `ui/settings-appearance-edit.tsx` | `arch/webui.md` |
+
+## Autonomy & Automation
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| Scheduled tasks | `core/scheduler/`, `core/storage/sqlite/task.rs`, `core/agents/tools/scheduler/` | `http/api/v1/agents/task.rs` | `ui/tasks.tsx`, `ui/task.tsx`, `ui/task-edit.tsx` | `arch/scheduler.md` |
+| Triggers (webhooks & monitors) | `core/triggers/`, `core/storage/trigger.rs`, `core/agents/tools/triggers/` | `http/api/v1/agents/triggers.rs`, `http/api/v1/hooks.rs` | `ui/triggers.tsx`, `ui/trigger.tsx`, `ui/trigger-edit.tsx` | `arch/triggers.md` |
+| Session cleanup | `core/cleanup/`, `core/service/cleanup.rs`, `core/storage/cleanup.rs` | `http/api/v1/cleanup.rs` | `ui/settings-cleanup.tsx` | `cli/cleanup.rs` |
+
+## Providers & Media
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| LLM providers & catalogue | `core/llm/`, `core/catalogue/`, `core/provider_keys.rs`, `core/provider_migration.rs` | `http/api/v1/providers/`, `http/api/v1/catalogue.rs` | `ui/settings-providers.tsx`, `ui/settings-providers-add.tsx` | `arch/providers.md` |
+| Image generation | `core/image_generation/` | — | — | `arch/providers.md` |
+| Offline `dummyplug` provider | `core/agents/agent/model/dummyplug.rs` | — | — | `dummyplug/` |
+
+## Users, Security & Observability
+
+| Feature | Core | HTTP | WebUI | CLI / Arch |
+|---|---|---|---|---|
+| Auth, users, roles & permissions | `core/auth/`, `core/access.rs`, `core/storage/user.rs` | `http/auth/`, `http/api/v1/auth.rs` | `ui/login.tsx`, `ui/onboarding.tsx`, `ui/settings-users.tsx`, `ui/settings-roles.tsx`, `ui/settings-role.tsx`, `ui/settings-api-keys.tsx`, `ui/settings-profile.tsx` | `arch/desktop.md` |
+| Encryption at rest | `core/encryption/` | — | — | `arch/storage.md` |
+| Usage, spend & overview | `core/usage/`, `core/service/overview.rs`, `core/storage/sqlite/usage.rs` | `http/api/v1/overview/` | `ui/usage.tsx` | `arch/observability.md` |
+| Telemetry & tracing | `core/telemetry.rs`, `core/time.rs` | `http/health.rs` | — | `cli/telemetry_init.rs`, `arch/observability.md`, `arch/time.md` |
+
+## Editions, Storage & Fleet
+
+| Feature | Core | HTTP | WebUI | CLI / Desktop / Arch |
+|---|---|---|---|---|
+| SQLite / PostgreSQL & migrations | `core/storage/sql/`, `core/storage/sqlite/`, `core/storage/migrations/`, `core/recovery.rs` | — | — | `cli/storage.rs`, `arch/storage.md`, `arch/runtime.md` |
+| Config & CLI server bootstrap | `core/config/`, `core/setup.rs`, `core/dependencies.rs` | `http/lib.rs`, `http/state.rs`, `http/embedded.rs` | — | `cli/run.rs`, `cli/server.rs`, `cli/onboard.rs`, `cli/shutdown.rs`, `cli/config_resolve.rs`, `arch/config.md` |
+| Desktop app (Tauri), browser & subapps | `core/apps/`, `core/storage/sqlite/app.rs` | `http/api/v1/apps.rs` | `ui/app.tsx`, `ui/settings-desktop.tsx` | `app/desktop.rs`, `app/engine.rs`, `app/ipc.rs`, `app/web_access.rs`, `app/browser/`, `arch/desktop.md`, `arch/apps.md` |
+| Fleet cluster & bus | `core/transport/`, `core/server_role.rs` | — | — | `crates/vizier-fleet/`, `crates/vizier-schema/`, `crates/vizier-bus-nats/`, `crates/vizier-bus-vizier/`, `cli/fleet.rs`, `cli/roles.rs`, `cli/bus.rs`, `arch/runtime.md` |
