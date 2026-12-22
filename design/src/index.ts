@@ -200,6 +200,8 @@ export * from "./components/FacePanel";
 export * from "./components/AbilityRow";
 export * from "./components/SaveBar";
 export * from "./components/SetupChoice";
+export * from "./components/ServerIdentity";
+export * from "./components/CertificateDetails";
 export * from "./components/HomeRow";
 export * from "./components/SettingsSection";
 export * from "./components/SettingsFold";
