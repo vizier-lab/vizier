@@ -12,6 +12,7 @@ import { watchForUpdate } from './lib/pwa/update'
 import { PRE_PAINT_SCRIPT, THEME_COLORS } from './lib/themes/apply'
 import { Bootstrap } from './screens/desktop/Bootstrap'
 import { FirstRun } from './screens/desktop/FirstRun'
+import { AccountDialogs } from './screens/accounts/AccountDialogs'
 import { RuntimeBanner } from './screens/desktop/RuntimeBanner'
 import { UpdateBanner } from './screens/desktop/UpdateBanner'
 import { activeAccount, useAccounts } from './stores/accounts'
@@ -124,6 +125,7 @@ export default function App() {
     if (desktop && !onServer && bootstrapView(state) !== 'app') return <Bootstrap state={state} />
     return (
         <>
+            {desktop && <AccountDialogs />}
             {desktop && !onServer && <RuntimeBanner />}
             {desktop && <UpdateBanner />}
             <Outlet />

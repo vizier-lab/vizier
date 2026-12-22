@@ -25,12 +25,17 @@ export type ServerStepsProps = {
     onAnswer?: (answer: ServerAnswer | null, refusal: Refusal | null, host: string) => void
     /** After the account is added and active. The window reloads by default. */
     onDone?: () => void
+    /** Inside a dialog with its own title: smaller step headings. */
+    compact?: boolean
+    /** The account the person stays on until sign-in succeeds, named under the address. */
+    stayOn?: string
 }
 
-function Header({ title, children }: { title: string; children?: ReactNode }) {
+function Header({ title, compact, children }: { title: string; compact?: boolean; children?: ReactNode }) {
+    const Heading = compact ? 'h3' : 'h1'
     return (
         <div className="flex flex-col gap-6">
-            <h1 className="type-display text-fg">{title}</h1>
+            <Heading className={compact ? 'type-heading text-fg' : 'type-display text-fg'}>{title}</Heading>
             {children && <p className="type-ui-para text-muted">{children}</p>}
         </div>
     )
@@ -47,7 +52,7 @@ function BackLink({ onClick }: { onClick: () => void }) {
 }
 
 /** Adds a server account: its address, a plain-HTTP or certificate question when there is one, then sign-in. */
-export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace('/') }: ServerStepsProps) {
+export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace('/'), compact, stayOn }: ServerStepsProps) {
     const accounts = transport.desktop!.accounts
     const [step, setStep] = useState<Step>({ at: 'address' })
     const [address, setAddress] = useState('')
@@ -124,7 +129,7 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
             return (
                 <form onSubmit={check} className="flex flex-col gap-16">
                     <BackLink onClick={onBack} />
-                    <Header title="Which server?">The address you open Vizier at in a browser.</Header>
+                    <Header compact={compact} title="Which server?">The address you open Vizier at in a browser.</Header>
                     {refusal && !underField && (
                         <Notice tone="failed" title={refusal.code === 'incompatible_server' ? 'This server can’t be used with this app' : 'That server can’t be used'}>
                             {refusal.message}
@@ -146,6 +151,11 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
                         invalid={!!underField}
                         helper={underField ?? 'For example vizier.example.com or home.lan:9999.'}
                     />
+                    {stayOn && (
+                        <p className="type-small text-muted">
+                            You stay on <b className="type-ui-medium text-fg">{stayOn}</b> until you’re signed in.
+                        </p>
+                    )}
                     <Button type="submit" variant="primary" size="lg" block loading={busy} disabled={!address.trim()}>
                         Continue
                     </Button>
@@ -155,7 +165,7 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
         case 'http':
             return (
                 <div className="flex flex-col gap-16">
-                    <Header title="This server doesn’t use HTTPS">
+                    <Header compact={compact} title="This server doesn’t use HTTPS">
                         <span className="type-mono-sm">{host}</span> answered over plain HTTP.
                     </Header>
                     <Notice tone="retrying" icon="alert" title="Your password would cross the network unencrypted">
@@ -175,7 +185,7 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
             const changed = !!step.previous
             return (
                 <div className="flex flex-col gap-16">
-                    <Header title={changed ? 'This server’s certificate changed' : 'Trust this certificate?'}>
+                    <Header compact={compact} title={changed ? 'This server’s certificate changed' : 'Trust this certificate?'}>
                         <span className="type-mono-sm">{host}</span>{' '}
                         {changed ? 'showed a different certificate from the one you trusted.' : 'showed a certificate this computer doesn’t trust.'}
                     </Header>
@@ -226,7 +236,7 @@ export function ServerSteps({ onBack, onAnswer, onDone = () => location.replace(
             return (
                 <form onSubmit={signIn} className="flex flex-col gap-16">
                     <BackLink onClick={toAddress} />
-                    <Header title="Sign in">With the account you use on this server.</Header>
+                    <Header compact={compact} title="Sign in">With the account you use on this server.</Header>
                     <ServerIdentity
                         host={hostOf(step.answer.base_url) || host}
                         detail={step.answer.version ? runsLine(step.answer) : undefined}

@@ -9,7 +9,7 @@ import { API_BASE, relativeToApi, transport } from '../api/transport'
  * `vizier-asset` scheme instead. Remote URLs (`https://cdn…`) are not paths and are left alone.
  */
 export function assetPath(path: string): string {
-    return transport.authMode === 'desktop' ? transport.assetUrl(path) : `${API_BASE}${relativeToApi(path)}`
+    return transport.authMode !== 'http' ? transport.assetUrl(path) : `${API_BASE}${relativeToApi(path)}`
 }
 
 /** `assetPath`, passing a missing path through as `undefined`. */

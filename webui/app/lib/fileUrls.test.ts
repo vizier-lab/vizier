@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const mode = vi.hoisted(() => ({ desktop: false }))
+const mode = vi.hoisted(() => ({ desktop: false, remote: false }))
 
 // The two real transports differ only in how they address a server path, so the mock tells them
 // apart the same way: the asset scheme in the desktop window, the API's own origin in a browser.
@@ -14,7 +14,7 @@ vi.mock('../api/transport', async (importOriginal) => {
         ...actual,
         transport: {
             get authMode() {
-                return mode.desktop ? 'desktop' : 'http'
+                return mode.desktop ? (mode.remote ? 'desktop-remote' : 'desktop') : 'http'
             },
             assetUrl: at,
         },
@@ -24,6 +24,14 @@ vi.mock('../api/transport', async (importOriginal) => {
 import { assetPath, assetSrc } from './fileUrls'
 
 describe('a server file as an element can load it', () => {
+    it('uses the asset scheme in the app on a server too', () => {
+        mode.desktop = true
+        mode.remote = true
+        expect(assetPath('/files/abc')).toBe('vizier-asset://localhost/api/v1/files/abc')
+        mode.remote = false
+        mode.desktop = false
+    })
+
     it('uses the asset scheme in the desktop app', () => {
         mode.desktop = true
         expect(assetPath('/api/v1/files/abc')).toBe('vizier-asset://localhost/api/v1/files/abc')

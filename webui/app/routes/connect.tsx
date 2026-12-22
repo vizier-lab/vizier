@@ -26,7 +26,8 @@ export default function Connect() {
     const built = builtChatPlatforms(useCapabilities((s) => s.features)).map(platformName)
     // The desktop app signs its owner in itself: there is no token and no signing out.
     const desktop = transport.authMode === 'desktop'
-    const signedIn = desktop || !!token
+    // The app on a server is signed in by its shell: no token in the window there either.
+    const signedIn = transport.authMode !== 'http' || !!token
     // Taken before anything can navigate away, so signing in doesn't lose it.
     const [code, setCode] = useState(() => takeCode(location.hash))
 

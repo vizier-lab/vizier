@@ -22,6 +22,9 @@ export const transport: Transport = {
     get authMode() {
         return current.authMode
     },
+    get origin() {
+        return current.origin
+    },
     get desktop() {
         return current.desktop
     },

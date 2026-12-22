@@ -4,7 +4,8 @@ import { useSession } from '../../stores/session'
 
 /** The Settings rail, plus Sharing and Desktop groups when applicable. */
 export function SettingsSidebar({ active, admin }: { active: string; admin: boolean }) {
-    const desktop = transport.authMode === 'desktop'
+    // The app's own settings and its accounts, in either mode.
+    const desktop = transport.authMode !== 'http'
     const can = useSession((s) => s.can)
     const canShare = can('agents:share_conversations')
     const nav = <SettingsNav active={active as SettingsPage} hrefFor={(p) => `/settings/${p}`} showAdministration={admin} showIntegrations={can('settings:integrations')} showCleanup={can('settings:cleanup')} />

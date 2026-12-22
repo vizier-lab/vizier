@@ -1,6 +1,7 @@
 import { EntryRow, FilterTabs, MenuDivider, MenuItem, MoreMenu, Skeleton } from '@vizier/design'
 import { useCallback, useEffect, useState } from 'react'
 import { getShare, listShares, revokeShare, sharePath, type ShareListItem } from '../../api/shares'
+import { transport } from '../../api/transport'
 import { longDate } from '../../lib/format'
 import { exportOfflineSnapshot } from '../../lib/share/export'
 import { parseSnapshot } from '../../lib/share/schema'
@@ -110,7 +111,7 @@ export function MySharesPage() {
     }
 
     const handleCopy = (shareId: string) => {
-        const url = `${window.location.origin}/share/${shareId}`
+        const url = `${transport.origin}/share/${shareId}`
         navigator.clipboard.writeText(url)
         toast.success('Link copied to clipboard')
     }

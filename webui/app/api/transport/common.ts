@@ -59,6 +59,8 @@ export type Account = {
     label: string
     /** `team.example.com`, `home.lan:9999`; null for This computer. */
     host: string | null
+    /** `https://team.example.com`; null for This computer. */
+    base_url: string | null
     username: string | null
     role: string | null
     status: AccountStatus
@@ -217,6 +219,11 @@ export interface RequestInit2 {
 
 export interface Transport {
     readonly authMode: AuthMode
+    /**
+     * The origin a link meant for a browser starts with: this page's in a browser, the server's
+     * for a server account in the app, and empty for the app's own engine (it has no public one).
+     */
+    readonly origin: string
     request<T>(method: string, path: string, body?: unknown, init?: RequestInit2): Promise<T>
     upload<T>(path: string, form: FormData): Promise<T>
     fetchFile(path: string, init?: { range?: [number, number]; signal?: AbortSignal }): Promise<Response>

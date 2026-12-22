@@ -94,6 +94,8 @@ export async function loadAccounts(): Promise<void> {
     void listen<AccountsView>('desktop://accounts', (e) => {
         accounts = e.payload
     })
+    // The shell switched accounts on its own (a local notification answered from a server).
+    void listen<{ route: string | null }>('desktop://reload', (e) => location.replace(e.payload.route || '/'))
 }
 
 export const activeAccounts = (): AccountsView => accounts
@@ -248,6 +250,9 @@ export const tauriShell: DesktopShell = {
 export const tauri: Transport = {
     get authMode() {
         return modeOf(accounts)
+    },
+    get origin() {
+        return accounts.accounts.find((a) => a.id === accounts.active)?.base_url ?? ''
     },
     request: (method, path, body, init) =>
         call(method, path, body === undefined ? undefined : encoder.encode(JSON.stringify(body)), body === undefined ? undefined : 'application/json', init?.raw),
