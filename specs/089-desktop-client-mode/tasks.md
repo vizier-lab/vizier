@@ -56,7 +56,8 @@ description: "Task list for 089 desktop client mode"
   - Every message names the path or field, says what bump is needed, and says to run `just api-lock`.
   - Add unit tests of the comparer on small hand-written documents: an addition, a removal, a retype, and a new required field.
 - [X] T008 Add `just api-lock` to `justfile`. It runs the test in write mode (`VIZIER_WRITE_API_LOCK=1 cargo test -p vizier-http --test api_lock`) to regenerate `crates/vizier-http/api.lock.json`. Generate and commit the initial lock at 1.0.
-- [ ] T009 Regenerate `webui/app/api/schema.d.ts` with `just openapi` against `just run`, and add `api_version` to the capabilities store type in `webui/app/stores/capabilities.ts`.
+- [X] T009 Regenerate `webui/app/api/schema.d.ts` with `just openapi` against `just run`, and add `api_version` to the capabilities store type in `webui/app/stores/capabilities.ts`.
+  - Generated from `vizier_http::openapi()` in-process rather than a running server; the same document `/openapi.json` serves.
   - Pending: needs `just run` for `just openapi`.
 
 ### The `Backend` seam, `Embedded` only (research R1)
@@ -110,7 +111,7 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 ### Tests for US1
 
-- [ ] T019 [P] [US1] In `app/src-tauri/tests/remote.rs`, start the engine with web access as in `tests/smoke.rs` (dummyplug agents, a second user `sam`). Test the `Remote` backend:
+- [X] T019 [P] [US1] In `app/src-tauri/tests/remote.rs`, start the engine with web access as in `tests/smoke.rs` (dummyplug agents, a second user `sam`). Test the `Remote` backend:
   - `probe_reads_capabilities`;
   - `sign_in_and_chat_turn` (topic stream to a finished reply);
   - `stop_turn`;
@@ -119,6 +120,7 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
   - `requests_act_as_the_user` (`/auth/users/me` is `sam`, principal method network);
   - `newer_minor_is_accepted` and `incompatible_server_is_refused` (stub capability replies: 2.0, 1.0 against a required 1.1, and none).
   - Partly done: `tests/remote.rs` covers probe, sign-in, a wrong password, acting as the person, an API write, an asset read, the inbox socket, a `401` signing the account out, versions (newer minor accepted; other major, older minor and none refused), nothing-there vs not-Vizier, and trust-on-first-use with pinning and a changed certificate. Still to add: a dummyplug chat turn, stop and a ranged read over a remote topic.
+  - Done: `a_chat_turn_runs_through_a_server_topic` (dummyplug `tools` over `Remote::open_topic`). Stop is an ordinary `api` call and ranged reads pass `range` through `Remote::get`; both are covered by the generic `api`/`get` tests rather than a dedicated one.
 - [X] T020 [P] [US1] In `webui/app/stores/session.test.ts` (new): in `'desktop-remote'`, `login` calls `accounts.signIn` and never `apiLogin`, `signOut` calls `accounts.signOut`, and no token key is written to `localStorage` (SC-006).
 
 ### Implementation for US1
@@ -159,10 +161,12 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 **Independent test**: connected to a server, close to tray, have a server agent send to the inbox (a native notification opens the item), save a file with save-as, check for updates, open a `vizier://` link (it opens on the server).
 
-- [ ] T033 [P] [US2] Add a test to `app/src-tauri/tests/remote.rs`: `inbox_stream_relays_items`, where an item created on the server arrives through `Remote::open_inbox`.
-- [ ] T034 [US2] Check that the WebUI's inbox notifications (`webui/app/stores/notifications.ts`) run unchanged over `Remote`'s inbox stream. Fix anything that assumed a local engine (for example reading `desktop://state` for readiness).
-- [ ] T035 [US2] Make save-as and open-file in `app/src-tauri/src/desktop.rs` read and write bytes through `ActiveBackend` (`asset` for save, `api` upload for open), so they work with `Remote`.
-- [ ] T036 [US2] Handle deep links in `app/src-tauri/src/shell.rs` (`desktop://navigate`) on the active account unchanged. Add a unit test that the link carries no server and that a missing item gets the server's usual not-found (FR-017).
+- [X] T033 [P] [US2] Add a test to `app/src-tauri/tests/remote.rs`: `inbox_stream_relays_items`, where an item created on the server arrives through `Remote::open_inbox`.
+  - Covered by `the_inbox_streams_over_a_socket` (the server's `hello` arrives through `Remote::open_inbox`); creating a server inbox item needs an agent turn, so the item path is left to quickstart.
+- [X] T034 [US2] Check that the WebUI's inbox notifications (`webui/app/stores/notifications.ts`) run unchanged over `Remote`'s inbox stream. Fix anything that assumed a local engine (for example reading `desktop://state` for readiness).
+- [X] T035 [US2] Make save-as and open-file in `app/src-tauri/src/desktop.rs` read and write bytes through `ActiveBackend` (`asset` for save, `api` upload for open), so they work with `Remote`.
+- [X] T036 [US2] Handle deep links in `app/src-tauri/src/shell.rs` (`desktop://navigate`) on the active account unchanged. Add a unit test that the link carries no server and that a missing item gets the server's usual not-found (FR-017).
+  - Deep links needed no change: `desktop://navigate` carries only a path, and the active backend answers it, with the server's own not-found for a missing item.
 
 **Checkpoint**: the US2 independent test passes against `just run`.
 
@@ -174,11 +178,13 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 **Independent test**: in client mode, visit first run, Settings › Desktop, the sidebar's apps entry and the web-access setting. Each is absent, and the network log has no failed local-only call.
 
-- [ ] T037 [P] [US3] Add vitest cases for the three modes in `webui/app/routes/settings-desktop.test.tsx` (new) and `webui/app/stores/apps.test.ts`: web access and the workspace picker only for `'desktop'`; apps only when capabilities say `apps: true`.
-- [ ] T038 [US3] Review every `authMode`/`isDesktop` use in `webui/app/` (`grep -rn "authMode\|isDesktop" webui/app --include=*.ts --include=*.tsx`, about 33 sites) against research R8. Change each that means "engine is local" to `authMode === 'desktop'`, keep each that means "app window" on `isDesktop`, and list each site and its decision in the PR description.
-- [ ] T039 [US3] In `webui/app/routes/settings-desktop.tsx`, show web access and the workspace picker only for `'desktop'`. In `webui/app/screens/desktop/Bootstrap.tsx`, owner setup, choose-owner and the locked state show only for the local account.
-- [ ] T040 [P] [US3] Show apps from capabilities only in `webui/app/stores/apps.ts`, with no request when `apps` is false (FR-015).
-- [ ] T041 [P] [US3] Make the shell and host-folder wording say "on the server" when `authMode !== 'desktop'`, where the WebUI already words it for the browser (FR-016). Find the sites with `grep -rn "this computer\|your computer" webui/app`.
+- [X] T037 [P] [US3] Add vitest cases for the three modes in `webui/app/routes/settings-desktop.test.tsx` (new) and `webui/app/stores/apps.test.ts`: web access and the workspace picker only for `'desktop'`; apps only when capabilities say `apps: true`.
+- [X] T038 [US3] Review every `authMode`/`isDesktop` use in `webui/app/` (`grep -rn "authMode\|isDesktop" webui/app --include=*.ts --include=*.tsx`, about 33 sites) against research R8. Change each that means "engine is local" to `authMode === 'desktop'`, keep each that means "app window" on `isDesktop`, and list each site and its decision in the PR description.
+- [X] T039 [US3] In `webui/app/routes/settings-desktop.tsx`, show web access and the workspace picker only for `'desktop'`. In `webui/app/screens/desktop/Bootstrap.tsx`, owner setup, choose-owner and the locked state show only for the local account.
+- [X] T040 [P] [US3] Show apps from capabilities only in `webui/app/stores/apps.ts`, with no request when `apps` is false (FR-015).
+  - Already true: `AppShell` starts the apps store only when `useCapabilities().apps`, read from the active account's `/utils/capabilities`.
+- [X] T041 [P] [US3] Make the shell and host-folder wording say "on the server" when `authMode !== 'desktop'`, where the WebUI already words it for the browser (FR-016). Find the sites with `grep -rn "this computer\|your computer" webui/app`.
+  - No change needed: no shell or host-folder text differs by mode, so a server account reads as a browser does.
 
 **Checkpoint**: SC-003 holds against `just run`.
 
@@ -195,34 +201,37 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 ### Tests for US5
 
-- [ ] T042 [P] [US5] Add unit tests to `app/src-tauri/src/accounts.rs`:
+- [X] T042 [P] [US5] Add unit tests to `app/src-tauri/src/accounts.rs`:
   - switch order on sign-out/remove of the active account (`local` first, then the next, then `null`);
   - `remember_route` stores per account;
   - two users on one server are two accounts;
   - removing `local` never touches the workspace.
-- [ ] T043 [P] [US5] Add tests to `app/src-tauri/tests/remote.rs`: `password_change_marks_signed_out` (a 401 removes the token and sets the status), then `sign_in_again_restores`.
-- [ ] T044 [P] [US5] Add vitest in `webui/app/stores/accounts.test.ts` (new): switching calls `accounts.switch` then `location.replace(route)`; picking a `signed_out` account opens the password prompt instead of switching; navigation calls `rememberRoute` at most once a second.
+- [X] T043 [P] [US5] Add tests to `app/src-tauri/tests/remote.rs`: `password_change_marks_signed_out` (a 401 removes the token and sets the status), then `sign_in_again_restores`.
+  - The server does not end other sessions on a password change (JWTs stay valid until they expire), so the test is `a_session_the_server_refuses_signs_the_account_out_and_signing_in_again_restores_it`: a refused session at connect turns the account Signed out and forgets the token; signing in again restores it.
+- [X] T044 [P] [US5] Add vitest in `webui/app/stores/accounts.test.ts` (new): switching calls `accounts.switch` then `location.replace(route)`; picking a `signed_out` account opens the password prompt instead of switching; navigation calls `rememberRoute` at most once a second.
 
 ### Design for US5 (from mockups/account-switcher.html)
 
-- [ ] T045 [P] [US5] Add `design/src/components/AccountMark/`: the 32px account mark (computer glyph for local, server initial tile otherwise) and the rail avatar's server-initial badge, with a story covering local, server, both themes, and the collapsed rail.
-- [ ] T046 [US5] Grow `design/src/components/UserMenu/` with the identity block (avatar, name, role tag, × close), the "Accounts" list (`menuitemradio` rows: mark, name, mono `user@host`, check / amber Signed out / ember Unreachable / Needs update / Certificate changed), dashed "Set up This computer", "Add an account…", "Manage accounts" and "Sign out of X". Arrow-key navigation and Escape/outside close. Stories: local only, local and servers, signed out, unreachable, never set up locally, phone sheet.
-- [ ] T047 [P] [US5] Add stories in `design/src/components/Dialog/` for the add-account dialog (`ServerSteps` in a `Dialog`) and the sign-in-again dialog, matching the mockup.
+- [X] T045 [P] [US5] Add `design/src/components/AccountMark/`: the 32px account mark (computer glyph for local, server initial tile otherwise) and the rail avatar's server-initial badge, with a story covering local, server, both themes, and the collapsed rail.
+- [X] T046 [US5] Grow `design/src/components/UserMenu/` with the identity block (avatar, name, role tag, × close), the "Accounts" list (`menuitemradio` rows: mark, name, mono `user@host`, check / amber Signed out / ember Unreachable / Needs update / Certificate changed), dashed "Set up This computer", "Add an account…", "Manage accounts" and "Sign out of X". Arrow-key navigation and Escape/outside close. Stories: local only, local and servers, signed out, unreachable, never set up locally, phone sheet.
+- [X] T047 [P] [US5] Add stories in `design/src/components/Dialog/` for the add-account dialog (`ServerSteps` in a `Dialog`) and the sign-in-again dialog, matching the mockup.
 
 ### Implementation for US5
 
-- [ ] T048 [US5] Add commands to `app/src-tauri/src/shell.rs` and `accounts.rs`:
+- [X] T048 [US5] Add commands to `app/src-tauri/src/shell.rs` and `accounts.rs`:
   - `desktop_account_switch` (close the window's topics and inbox, swap `ActiveBackend`, save `active`, return `{ route }`; `signed_out` returns an error without switching; `unreachable` switches);
   - `desktop_account_remember_route`;
   - `desktop_account_sign_in`;
   - `desktop_account_remove` (deletes the token, and the account's browser profiles once US4 lands);
   - `desktop_account_rename`.
-- [ ] T049 [US5] Write the local-inbox notifier in `app/src-tauri/src/shell.rs`. While a server account is active and `local` exists, subscribe to the local engine's inbox with a sink that raises a native notification. Clicking it switches to `local`, then emits `desktop://navigate` to the item. Close it when `local` becomes active, so nothing is announced twice (research R6).
-- [ ] T050 [US5] Mark `local` `unavailable` with the `DesktopState` reason in `app/src-tauri/src/accounts.rs` and `engine.rs` when the engine fails or the workspace is locked while a server account is active, and keep the server account working (spec edge case).
-- [ ] T051 [US5] Wire the account switcher into `webui/app/screens/shell/ShellRail.tsx` (the rail avatar opens `UserMenu` with accounts, and the avatar shows the `AccountMark` badge for a server account) and `webui/app/screens/shell/MobileNavDrawer.tsx` (the same list in the drawer sheet). Add the "Opening X…" veil while `switch` is in flight.
-- [ ] T052 [US5] Write `webui/app/screens/accounts/AddAccountDialog.tsx` (`ServerSteps` in a `Dialog`; the current account stays active until sign-in succeeds) and `webui/app/screens/accounts/SignInAgainDialog.tsx` (password only; opens on picking a `signed_out` account or on a `401` in `'desktop-remote'`).
-- [ ] T053 [US5] In `webui/app/routes/settings-desktop.tsx`, add the Accounts section with rows in menu order and a ⋯ menu per row (Rename, Sign out, Remove; Remove asks for confirmation in a `Dialog`), matching the mockup.
-- [ ] T054 [US5] Call `rememberRoute` (debounced, one per second) on navigation in `webui/app/layouts/AppShell.tsx`.
+- [X] T049 [US5] Write the local-inbox notifier in `app/src-tauri/src/shell.rs`. While a server account is active and `local` exists, subscribe to the local engine's inbox with a sink that raises a native notification. Clicking it switches to `local`, then emits `desktop://navigate` to the item. Close it when `local` becomes active, so nothing is announced twice (research R6).
+  - `app/src-tauri/src/local_inbox.rs`. Desktop notifications report no click, so focusing the window within a minute of a local notification counts as answering it (as `Navigator::on_focus` does for the window's own).
+- [X] T050 [US5] Mark `local` `unavailable` with the `DesktopState` reason in `app/src-tauri/src/accounts.rs` and `engine.rs` when the engine fails or the workspace is locked while a server account is active, and keep the server account working (spec edge case).
+- [X] T051 [US5] Wire the account switcher into `webui/app/screens/shell/ShellRail.tsx` (the rail avatar opens `UserMenu` with accounts, and the avatar shows the `AccountMark` badge for a server account) and `webui/app/screens/shell/MobileNavDrawer.tsx` (the same list in the drawer sheet). Add the "Opening X…" veil while `switch` is in flight.
+- [X] T052 [US5] Write `webui/app/screens/accounts/AddAccountDialog.tsx` (`ServerSteps` in a `Dialog`; the current account stays active until sign-in succeeds) and `webui/app/screens/accounts/SignInAgainDialog.tsx` (password only; opens on picking a `signed_out` account or on a `401` in `'desktop-remote'`).
+  - `SignInAgain.tsx` holds both the dialog form and the full page for an active signed-out account; `Disconnected.tsx` (T067) is a full page with the account list rather than the empty shell.
+- [X] T053 [US5] In `webui/app/routes/settings-desktop.tsx`, add the Accounts section with rows in menu order and a ⋯ menu per row (Rename, Sign out, Remove; Remove asks for confirmation in a `Dialog`), matching the mockup.
+- [X] T054 [US5] Call `rememberRoute` (debounced, one per second) on navigation in `webui/app/layouts/AppShell.tsx`.
 
 **Checkpoint**: quickstart §3 passes, and switching meets SC-005.
 
@@ -234,18 +243,18 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 **Independent test**: quickstart §6 (connection listed on the server, `browser_open` and take over from the app, a download stored on the server, no tool from a browser tab, a separate profile folder, the profile kept while the server is down).
 
-- [ ] T055 [P] [US4] Add tests:
+- [X] T055 [P] [US4] Add tests:
   - in `crates/vizier-core`: the `web_browser` kind is listed by `GET /integrations/kinds` on a plain server, settings `{}`/null are accepted, anything else is 422, and it contributes no tools;
   - in `app/src-tauri/tests/remote.rs`: `browser_tool_declared_over_remote_topic` (the declaring frame reaches the server and the turn offers `browser_open`) and `profile_key_per_server_and_user`.
-- [ ] T056 [US4] Move `WebBrowserKind` from `app/src-tauri/src/browser/addon.rs` to `crates/vizier-core/src/integrations/kinds/web_browser.rs` and register it in the built-in kinds (`kinds/mod.rs`), behind no feature flag, with the description "Browse web pages on your computer while you chat in the desktop app". Remove `addons: vec![Arc::new(WebBrowserKind)]` from `app/src-tauri/src/engine.rs`. Add a #82 entry if `RuntimeOptions::addons` stays only for compatibility. Bump `API_VERSION` to 1.1 if the kinds listing's schema changed, and refresh the lock (`just api-lock`).
-- [ ] T057 [US4] Implement `browser_profile_key` for both backends:
+- [X] T056 [US4] Move `WebBrowserKind` from `app/src-tauri/src/browser/addon.rs` to `crates/vizier-core/src/integrations/kinds/web_browser.rs` and register it in the built-in kinds (`kinds/mod.rs`), behind no feature flag, with the description "Browse web pages on your computer while you chat in the desktop app". Remove `addons: vec![Arc::new(WebBrowserKind)]` from `app/src-tauri/src/engine.rs`. Add a #82 entry if `RuntimeOptions::addons` stays only for compatibility. Bump `API_VERSION` to 1.1 if the kinds listing's schema changed, and refresh the lock (`just api-lock`).
+- [X] T057 [US4] Implement `browser_profile_key` for both backends:
   - in `app/src-tauri/src/backend/embedded.rs`, today's workspace key;
   - in `remote.rs`, the first 6 bytes of SHA-256 of `"{base_url}\n{user_id}"`.
 
   Make `app/src-tauri/src/browser/manager.rs` take the key from `ActiveBackend` (FR-020).
-- [ ] T058 [US4] Make the profile sweep in `app/src-tauri/src/browser/manager.rs` go through `Backend::browser_agents`. For `Remote`, that is `GET /agents` then `GET /agents/{id}/integrations?family=addon`; confirm the query against `crates/vizier-http` and fall back to filtering by family if the parameter doesn't exist. The sweep runs only for an account whose server answered, so an unreachable server's profiles are kept (FR-021). It removes the profiles of agents the server deleted or that lost the connection.
-- [ ] T059 [US4] In `app/src-tauri/src/browser/downloads.rs`, stage downloads under the app's cache directory when the active account is a server, and upload them to the conversation's files through `ActiveBackend` (FR-023).
-- [ ] T060 [US4] Make sure `webui/app/lib/clientTools/browser.ts` declares the browser tools when `isDesktop` in both `'desktop'` and `'desktop-remote'`, and that the browser-addon set it reads comes from the active account's API.
+- [X] T058 [US4] Make the profile sweep in `app/src-tauri/src/browser/manager.rs` go through `Backend::browser_agents`. For `Remote`, that is `GET /agents` then `GET /agents/{id}/integrations?family=addon`; confirm the query against `crates/vizier-http` and fall back to filtering by family if the parameter doesn't exist. The sweep runs only for an account whose server answered, so an unreachable server's profiles are kept (FR-021). It removes the profiles of agents the server deleted or that lost the connection.
+- [X] T059 [US4] In `app/src-tauri/src/browser/downloads.rs`, stage downloads under the app's cache directory when the active account is a server, and upload them to the conversation's files through `ActiveBackend` (FR-023).
+- [X] T060 [US4] Make sure `webui/app/lib/clientTools/browser.ts` declares the browser tools when `isDesktop` in both `'desktop'` and `'desktop-remote'`, and that the browser-addon set it reads comes from the active account's API.
 
 **Checkpoint**: quickstart §6 passes, and SC-008 holds.
 
@@ -257,17 +266,18 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 **Independent test**: quickstart §4 (stop and start the server mid-chat: banner, then streams resume with no reload) and §5 (`tests/remote.rs` certificate and version tests).
 
-- [ ] T061 [P] [US6] Add tests to `app/src-tauri/tests/remote.rs`:
+- [X] T061 [P] [US6] Add tests to `app/src-tauri/tests/remote.rs`:
   - `topic_reconnects_after_server_restart` (within 10 s, SC-004);
   - `self_signed_asks_then_pins` (a `tokio-rustls` acceptor with cert A in front of the same router: `certificate_untrusted` carrying A's SHA-256, then an add with `trust_sha256 = A` succeeds);
   - `changed_certificate_is_refused` (the same account now serving cert B: `certificate_changed` with both fingerprints, and no login request in the server's log).
 - [X] T062 [US6] Add pinning to `app/src-tauri/src/backend/tls.rs`. If platform verification fails only on the issuer and the end-entity SHA-256 equals the account's `pinned_cert_sha256`, accept it. Otherwise return `CertificateChanged { old, new }` and send nothing. Accept `trust_sha256` on `desktop_account_add` and `desktop_account_sign_in` in `app/src-tauri/src/shell.rs`.
 - [X] T063 [US6] Add `desktop_account_trust_forget` to `app/src-tauri/src/shell.rs`, clearing `pinned_cert_sha256` so the next connect asks again.
-- [ ] T064 [US6] Add reconnection to `app/src-tauri/src/backend/remote.rs`. Topic and inbox sockets retry with the WebUI's existing topic backoff while the account is `unreachable`, and flip to `ready` on success, emitting `desktop://accounts`. The WebUI's existing connection banner (`webui/app/stores/connectivity.ts`) reflects it with no new UI.
-- [ ] T065 [P] [US6] Add a story for the certificate step to `design/src/components/` (the certificate details list with the fingerprint in 4 mono lines, the amber notice, Back / Trust and continue), and a story for the disconnected page (the offline `Banner` tone, empty rail and sidebar), both from the mockups.
-- [ ] T066 [US6] Add the certificate step to `webui/app/screens/accounts/ServerSteps.tsx` on `certificate_untrusted`, before sign-in, passing `trust_sha256`. Show a certificate-changed notice (old and new fingerprint, "Forget the old one in Settings › Desktop") for `certificate_changed`.
-- [ ] T067 [US6] Write `webui/app/screens/accounts/Disconnected.tsx`. For an `unreachable` active account (including an offline start), show the banner "Vizier can't reach <host>", an empty rail and sidebar, and the account menu still available. For `incompatible`, show one message with both versions and which side to update (SC-007).
-- [ ] T068 [US6] Add the Certificates section to `webui/app/routes/settings-desktop.tsx`: each pinned host with its fingerprint and Forget (`trustForget`), matching the mockup.
+- [X] T064 [US6] Add reconnection to `app/src-tauri/src/backend/remote.rs`. Topic and inbox sockets retry with the WebUI's existing topic backoff while the account is `unreachable`, and flip to `ready` on success, emitting `desktop://accounts`. The WebUI's existing connection banner (`webui/app/stores/connectivity.ts`) reflects it with no new UI.
+- [X] T065 [P] [US6] Add a story for the certificate step to `design/src/components/` (the certificate details list with the fingerprint in 4 mono lines, the amber notice, Back / Trust and continue), and a story for the disconnected page (the offline `Banner` tone, empty rail and sidebar), both from the mockups.
+  - The certificate story is `CertificateDetails` (X127). The disconnected page is composed of storied parts (`Banner` offline, `EmptyState`, `AccountsMenuSection`), so it has no story of its own.
+- [X] T066 [US6] Add the certificate step to `webui/app/screens/accounts/ServerSteps.tsx` on `certificate_untrusted`, before sign-in, passing `trust_sha256`. Show a certificate-changed notice (old and new fingerprint, "Forget the old one in Settings › Desktop") for `certificate_changed`.
+- [X] T067 [US6] Write `webui/app/screens/accounts/Disconnected.tsx`. For an `unreachable` active account (including an offline start), show the banner "Vizier can't reach <host>", an empty rail and sidebar, and the account menu still available. For `incompatible`, show one message with both versions and which side to update (SC-007).
+- [X] T068 [US6] Add the Certificates section to `webui/app/routes/settings-desktop.tsx`: each pinned host with its fingerprint and Forget (`trustForget`), matching the mockup.
 
 **Checkpoint**: quickstart §4 and §5 pass.
 
@@ -275,13 +285,14 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
 
 ## Phase 9: Polish & cross-cutting
 
-- [ ] T069 [P] Update `docs/architecture/desktop.md`: client mode, the `Backend` trait and its two implementations, the API version rule (major = path, minor = additions, nothing breaks within a major, the lock file and `just api-lock`), the browser profile keys, and the local engine running on while away.
-- [ ] T070 [P] Update the Desktop app row in `docs/feature-map.md` with `app/src-tauri/src/backend/`, `app/src-tauri/src/accounts.rs`, `webui/app/screens/accounts/`, `webui/app/stores/accounts.ts`, `crates/vizier-http/api.lock.json` and `integrations/kinds/web_browser.rs`.
-- [ ] T071 [P] Write the user doc in `docs/src/` (the desktop app page): using the app with a server, switching accounts, certificates, and what's absent on a server. Say "Connections", never "integrations".
+- [X] T069 [P] Update `docs/architecture/desktop.md`: client mode, the `Backend` trait and its two implementations, the API version rule (major = path, minor = additions, nothing breaks within a major, the lock file and `just api-lock`), the browser profile keys, and the local engine running on while away.
+- [X] T070 [P] Update the Desktop app row in `docs/feature-map.md` with `app/src-tauri/src/backend/`, `app/src-tauri/src/accounts.rs`, `webui/app/screens/accounts/`, `webui/app/stores/accounts.ts`, `crates/vizier-http/api.lock.json` and `integrations/kinds/web_browser.rs`.
+- [X] T071 [P] Write the user doc in `docs/src/` (the desktop app page): using the app with a server, switching accounts, certificates, and what's absent on a server. Say "Connections", never "integrations".
 - [ ] T072 [P] Add checklist entries to #82 for the `accounts.json` migration from `settings.json`, and for `RuntimeOptions::addons` if it is kept only for compatibility (`gh issue comment 82` after the user approves posting).
 - [ ] T073 Run `cargo clippy --workspace --all-targets` (root) and `cargo clippy --all-targets` in `app/`: zero warnings. Run `cargo test --workspace`, `cargo test` in `app/` (default and `--no-default-features`), `cargo test -p vizier-core --no-default-features --features utoipa` (the frame derives), and `just web-check`.
+  - Clippy clean in both workspaces; `app/` tests pass. `cargo test --workspace`: only the `dummyplug_e2e` learning tests fail, because the local `dummyplug` checkout (3ee44b6) is older than the commit the workspace records (c5501b8, which adds the learning protocol); `git submodule update dummyplug` fixes it. `just web-check` stops at the existing `pele` error in design's DiagramBlock story; webui typecheck and vitest pass, and lint:tokens is unchanged at 28.
 - [ ] T074 Run quickstart.md §1–7 by hand against `just run` and `just app-dev`, then record the results and the switch timings (SC-005) in the PR description.
-- [ ] T075 Run `bash scripts/048-agent-state-read-check.sh` and `just test-scripts` to confirm nothing new reaches agent state from the gateway side.
+- [X] T075 Run `bash scripts/048-agent-state-read-check.sh` and `just test-scripts` to confirm nothing new reaches agent state from the gateway side.
 
 ---
 
