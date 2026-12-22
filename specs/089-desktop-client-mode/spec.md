@@ -23,7 +23,7 @@ Words used here:
 - **Server edition**: a Vizier instance run with the `vizier` binary, reached over the network, the same one the browser WebUI talks to.
 - **App-only features**: things that exist because the app window exists (tray, notifications, save-as, updater, the agent's web browser…), as opposed to things that exist because a local workspace exists (workspace picker, owner setup, the workspace lock, web access, apps).
 
-**Design first.** The new screens (choosing where Vizier runs on first run, signing in to a server inside the app, the account switcher in the account menu and adding an account from it, the accounts list in Settings › Desktop, trusting a certificate, and how a lost or refused server looks) must be mocked up and approved before any UI code is written, per `DESIGN.md`. The account switcher, adding an account, trusting a certificate, the disconnected page and the accounts list are mocked up in [`mockups/account-switcher.html`](mockups/account-switcher.html) (awaiting approval); first run is not yet.
+**Design first.** The new screens (choosing where Vizier runs on first run, signing in to a server inside the app, the account switcher in the account menu and adding an account from it, the accounts list in Settings › Desktop, trusting a certificate, and how a lost or refused server looks) must be mocked up and approved before any UI code is written, per `DESIGN.md`. The account switcher, adding an account, trusting a certificate, the disconnected page and the accounts list are mocked up in [`mockups/account-switcher.html`](mockups/account-switcher.html), approved 2026-12-22; the first-run screen is still to be mocked up.
 
 ## Clarifications
 
