@@ -9,6 +9,8 @@ type CapabilitiesStore = {
      * server did not say, as one from before the field: everything counts as there.
      */
     features: string[] | null
+    /** The API contract the server speaks; `null` from a server before the field. */
+    apiVersion: { major: number; minor: number } | null
     loaded: boolean
     load: () => Promise<void>
     /** Whether the build has this capability. */
@@ -21,15 +23,16 @@ export const hasCapability = (features: string[] | null, name: string) => featur
 export const useCapabilities = create<CapabilitiesStore>()((set, get) => ({
     apps: false,
     features: null,
+    apiVersion: null,
     loaded: false,
     load: async () => {
         try {
             const capabilities = await getCapabilities()
             const features = Array.isArray(capabilities?.features) ? capabilities.features : null
-            set({ apps: !!capabilities?.apps, features, loaded: true })
+            set({ apps: !!capabilities?.apps, features, apiVersion: capabilities?.api_version ?? null, loaded: true })
         } catch {
             // A server from before this route has no apps, and every build feature it ever had.
-            set({ apps: false, features: null, loaded: true })
+            set({ apps: false, features: null, apiVersion: null, loaded: true })
         }
     },
     has: (name) => hasCapability(get().features, name),
