@@ -45,12 +45,19 @@ pub struct Remote {
     trust: Trust,
     on_unauthorized: OnUnauthorized,
     on_health: OnHealth,
+    /// The signed-in person's id, which names their browser profiles with the server's address.
+    user_id: String,
 }
 
 impl Remote {
     pub fn new(base_url: String, token: String, trust: Trust, on_unauthorized: OnUnauthorized) -> Result<Self, String> {
         let http = client(&trust)?;
-        Ok(Self { base_url, token, http, trust, on_unauthorized, on_health: Arc::new(|_| {}) })
+        Ok(Self { base_url, token, http, trust, on_unauthorized, on_health: Arc::new(|_| {}), user_id: String::new() })
+    }
+
+    pub fn with_user(mut self, user_id: String) -> Self {
+        self.user_id = user_id;
+        self
     }
 
     pub fn with_health(mut self, on_health: OnHealth) -> Self {
@@ -195,6 +202,19 @@ impl Backend for Remote {
     async fn open_inbox(&self, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
         self.open_socket("/api/v1/inbox/stream", sink).await
     }
+
+    fn browser_profile_key(&self) -> String {
+        profile_key(&self.base_url, &self.user_id)
+    }
+
+    async fn browser_agents(&self) -> Option<super::BrowserAgents> {
+        super::browser_agents_over_api(self).await
+    }
+}
+
+/// A server person's profile key: the server and who is signed in on it, never only the agent.
+pub fn profile_key(base_url: &str, user_id: &str) -> String {
+    super::short_key(&format!("{base_url}\n{user_id}"))
 }
 
 fn unreachable(e: &reqwest::Error) -> IpcError {

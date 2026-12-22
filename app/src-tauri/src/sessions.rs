@@ -314,7 +314,7 @@ impl Sessions {
                         }
                     })
                 };
-                match Remote::new(base_url, token, trust, on_401).map(|r| r.with_health(on_health)) {
+                match Remote::new(base_url, token, trust, on_401).map(|r| r.with_health(on_health).with_user(me.user_id.clone())) {
                     Ok(remote) => {
                         self.set_live(&id, AccountStatus::Ready, None, Some(capabilities));
                         Arc::new(remote)
@@ -669,6 +669,19 @@ pub mod tests {
         let reason = s.keep_token("a", "t");
         assert!(reason.unwrap().contains("next time"));
         assert_eq!(s.token("a").as_deref(), Some("t"));
+    }
+
+    #[tokio::test]
+    async fn removing_this_computer_leaves_its_workspace_on_disk() {
+        let (s, _dir) = sessions(Box::<MemoryTokens>::default());
+        let workspace = s.engine.settings().workspace;
+        std::fs::create_dir_all(workspace.join("agents")).unwrap();
+        std::fs::write(workspace.join("agents/keep.md"), "memory").unwrap();
+        s.setup_local().await;
+        s.remove(LOCAL).await.unwrap();
+        assert_eq!(s.active_id(), None);
+        assert!(!s.has_local());
+        assert_eq!(std::fs::read_to_string(workspace.join("agents/keep.md")).unwrap(), "memory");
     }
 
     #[tokio::test]

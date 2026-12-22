@@ -44,6 +44,51 @@ pub trait Backend: Send + Sync {
 
     /// Opens the inbox stream: the `hello`, then every frame.
     async fn open_inbox(&self, sink: Sink) -> Result<Arc<dyn Stream>, TopicRefused>;
+
+    /// Names this account's browser profiles apart from every other account's, so an agent on
+    /// one server never shares sign-ins with an agent of the same id elsewhere (FR-020).
+    fn browser_profile_key(&self) -> String;
+
+    /// Every agent, and those with the Web browser connection; `None` when the account can't be
+    /// asked right now, so nothing is removed on a guess (FR-021).
+    async fn browser_agents(&self) -> Option<BrowserAgents>;
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BrowserAgents {
+    pub all: Vec<String>,
+    pub with_browser: Vec<String>,
+}
+
+/// The first 6 bytes of a SHA-256, in hex: short enough for a folder name, and stable.
+pub fn short_key(text: &str) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(text.as_bytes())[..6].iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// [`Backend::browser_agents`] through the API, as the signed-in person sees it.
+pub async fn browser_agents_over_api(backend: &dyn Backend) -> Option<BrowserAgents> {
+    use vizier_core::integrations::kinds::web_browser::ID;
+    let listed = backend.api("GET", "/agents", None, vec![]).await.ok()?;
+    if listed.status != 200 {
+        return None;
+    }
+    let data = &listed.body["data"];
+    let rows = data.as_array().or_else(|| data["items"].as_array())?;
+    let all: Vec<String> = rows.iter().filter_map(|a| a["agent_id"].as_str().map(str::to_owned)).collect();
+    let mut with_browser = vec![];
+    for agent in &all {
+        let seg: String = url::form_urlencoded::byte_serialize(agent.as_bytes()).collect();
+        let reply = backend.api("GET", &format!("/agents/{seg}/integrations?family=addon"), None, vec![]).await.ok()?;
+        if reply.status != 200 {
+            return None;
+        }
+        let items = reply.body["data"]["items"].as_array().cloned().unwrap_or_default();
+        if items.iter().any(|i| i["kind"] == ID) {
+            with_browser.push(agent.clone());
+        }
+    }
+    Some(BrowserAgents { all, with_browser })
 }
 
 /// The backend of the active account, swapped when the person switches accounts. Each request
@@ -87,5 +132,11 @@ impl Backend for Unavailable {
     }
     async fn open_inbox(&self, _: Sink) -> Result<Arc<dyn Stream>, TopicRefused> {
         Err(TopicRefused { status: 503 })
+    }
+    fn browser_profile_key(&self) -> String {
+        "unavailable".into()
+    }
+    async fn browser_agents(&self) -> Option<BrowserAgents> {
+        None
     }
 }

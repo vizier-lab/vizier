@@ -16,6 +16,7 @@ pub mod shell;
 pub mod telegram;
 #[cfg(feature = "channel-whatsapp")]
 pub mod whatsapp;
+pub mod web_browser;
 
 use serde_json::Value;
 

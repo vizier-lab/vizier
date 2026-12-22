@@ -806,7 +806,7 @@ pub fn run() {
                     let _ = h.emit("desktop://web-access", &status);
                 }
             });
-            let browsers = BrowserManager::new(handle.clone(), engine.clone());
+            let browsers = BrowserManager::new(handle.clone(), engine.clone(), sessions.clone());
             browsers.start_housekeeping();
             app.manage(browsers);
             // The engine runs only once This computer is set up (FR-004a); it keeps running while

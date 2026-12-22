@@ -53,6 +53,7 @@ impl IntegrationKinds {
                 #[cfg(feature = "addon-documents")]
                 Arc::new(kinds::office::OfficeKind),
                 Arc::new(kinds::mcp::McpKind),
+                Arc::new(kinds::web_browser::WebBrowserKind),
             ],
             absent: vec![
                 #[cfg(not(feature = "channel-discord"))]

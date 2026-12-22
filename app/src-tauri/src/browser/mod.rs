@@ -7,7 +7,6 @@
 //! are plain Rust, tested without a webview. The rest is behind the
 //! `shell` feature.
 
-pub mod addon;
 pub mod cdp;
 pub mod guard;
 pub mod outline;

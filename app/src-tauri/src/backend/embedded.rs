@@ -87,6 +87,17 @@ impl Backend for Engine {
         let tasks = vec![tokio::spawn(connection.run()), relay(out_rx, sink)];
         Ok(Arc::new(LocalStream { connection: None, tasks: Mutex::new(tasks) }))
     }
+
+    /// The workspace's own key, as before client mode, so existing sign-ins are kept.
+    fn browser_profile_key(&self) -> String {
+        let workspace = &self.settings().workspace;
+        let canonical = std::fs::canonicalize(workspace).unwrap_or_else(|_| workspace.clone());
+        super::short_key(&canonical.to_string_lossy())
+    }
+
+    async fn browser_agents(&self) -> Option<super::BrowserAgents> {
+        Some(super::BrowserAgents { all: self.agent_ids().await?, with_browser: self.browser_agent_ids().await? })
+    }
 }
 
 fn relay(frames: flume::Receiver<Value>, sink: Sink) -> JoinHandle<()> {
