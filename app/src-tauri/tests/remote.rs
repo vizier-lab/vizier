@@ -317,6 +317,26 @@ async fn a_session_the_server_refuses_signs_the_account_out_and_signing_in_again
     assert_eq!(me.status, 200);
 }
 
+/// Quickstart §7: an install that only ever used a server never makes a workspace for This
+/// computer, and nothing would start its engine.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_only_install_never_sets_up_this_computer() {
+    let server = server().await;
+    let (sessions, dir) = app();
+    assert_eq!(sessions.active_id(), None, "a fresh install starts at the first-run choice");
+
+    let account = sessions.add(&server.base, "olive", "owner-pass-1", None, false).await.expect("added");
+    sessions.activate().await;
+    let agents = sessions.backend().api("GET", "/agents", None, vec![]).await.unwrap();
+    assert_eq!(agents.status, 200);
+
+    assert_eq!(sessions.active_id().as_deref(), Some(account.id.as_str()));
+    assert!(!sessions.has_local(), "only an explicit setup adds This computer");
+    let workspace = dir.path().join("never-created");
+    assert!(!workspace.exists(), "no workspace folder");
+    assert!(!workspace.join("vizier.lock").exists(), "no workspace lock");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_server_that_goes_away_is_reconnected_when_it_comes_back() {
     let server = server().await;
