@@ -201,6 +201,7 @@ export * from "./components/AbilityRow";
 export * from "./components/SaveBar";
 export * from "./components/SetupChoice";
 export * from "./components/ServerIdentity";
+export * from "./components/AccountMark";
 export * from "./components/CertificateDetails";
 export * from "./components/HomeRow";
 export * from "./components/SettingsSection";

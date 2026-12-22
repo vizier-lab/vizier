@@ -1,1 +1,1 @@
-export { UserMenu, type UserMenuProps } from "./UserMenu";
+export { UserMenu, AccountsMenuSection, type UserMenuProps, type UserMenuAccount, type UserMenuAccounts } from "./UserMenu";

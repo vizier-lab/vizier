@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Button } from "../Button/Button";
+import { ServerIdentity } from "../ServerIdentity/ServerIdentity";
+import { TextField } from "../TextField/TextField";
 import { Dialog, DialogPanel } from "./Dialog";
 
 const meta = {
@@ -78,5 +80,46 @@ export const Open: Story = {
     if (!panel || panel.width < 100 || panel.height < 40) {
       throw new Error("the dialog panel is not showing");
     }
+  },
+};
+
+/** The desktop app's Add an account: the address first; the current account stays until sign-in succeeds. */
+export const AddAccount: Story = {
+  args: {
+    title: "Add an account",
+    message: undefined,
+    confirmLabel: "",
+    size: "form",
+    children: (
+      <div className="flex flex-col gap-16">
+        <TextField label="Server address" mono placeholder="vizier.example.com" helper="The address you open Vizier at in a browser." />
+        <p className="type-small text-muted">You stay on <b className="text-fg">This computer</b> until you’re signed in.</p>
+        <div className="flex justify-end gap-8">
+          <Button>Cancel</Button>
+          <Button variant="primary">Continue</Button>
+        </div>
+      </div>
+    ),
+  },
+};
+
+/** Picking a signed-out account: only the password, for the person the account already is. */
+export const SignInAgain: Story = {
+  args: {
+    title: "Sign in to team",
+    message: undefined,
+    confirmLabel: "",
+    size: "form",
+    children: (
+      <div className="flex flex-col gap-16">
+        <ServerIdentity host="team" detail="sam@team.example.com" />
+        <p className="type-ui-para text-muted">Your session on this server ended. Sign in again to open it.</p>
+        <TextField label="Password" type="password" placeholder="Enter your password" />
+        <div className="flex justify-end gap-8">
+          <Button>Cancel</Button>
+          <Button variant="primary">Sign in</Button>
+        </div>
+      </div>
+    ),
   },
 };

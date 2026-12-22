@@ -5,11 +5,33 @@ import { cx } from "../../lib/cx";
 import { useDismiss } from "../../lib/dismiss";
 import { Presence } from "../../lib/Motion";
 import { motionDurations, motionEases } from "../../tokens/tokens";
+import { AccountBadge, AccountRow, type AccountKind, type AccountProblem } from "../AccountMark/AccountMark";
 import { Avatar } from "../Avatar/Avatar";
 import { Badge } from "../Badge/Badge";
 import { Floating } from "../Floating/Floating";
 import { Menu, MenuDivider } from "../Menu/Menu";
 import { MenuItem } from "../MenuItem/MenuItem";
+
+/** One account the menu can switch to. */
+export type UserMenuAccount = {
+  id: string;
+  kind: AccountKind;
+  label: string;
+  /** `user@host` for a server; This computer says where it runs. */
+  sub?: string;
+  problem?: AccountProblem;
+};
+
+/** The accounts part of the menu, in the desktop app. */
+export type UserMenuAccounts = {
+  list: UserMenuAccount[];
+  active: string;
+  onSwitch: (id: string) => void;
+  /** Shown as a dashed row when This computer was never set up. */
+  onSetUpLocal?: () => void;
+  onAdd: () => void;
+  onManage: () => void;
+};
 
 export type UserMenuProps = {
   name: string;
@@ -22,11 +44,50 @@ export type UserMenuProps = {
   onOpenProfile?: () => void;
   /** Omit it where nobody signs out, such as the desktop app. */
   onSignOut?: () => void;
+  /** "Sign out of team"; plain "Sign out" by default. */
+  signOutLabel?: string;
+  /** The desktop app's accounts: listed in the menu, and the active server badged on the avatar. */
+  accounts?: UserMenuAccounts;
 } & HTMLAttributes<HTMLDivElement>;
 
+/** The account rows and actions, shared by the rail's menu and the phone drawer. */
+export function AccountsMenuSection({ accounts, roomy, onDone }: { accounts: UserMenuAccounts; roomy?: boolean; onDone?: () => void }) {
+  const done = (f: () => void) => () => {
+    onDone?.();
+    f();
+  };
+  return (
+    <>
+      <div className="px-8 pt-6 pb-2 type-mono-xs-medium tracking-wide text-faint uppercase">Accounts</div>
+      {accounts.list.map((a) => (
+        <AccountRow
+          key={a.id}
+          kind={a.kind}
+          label={a.label}
+          sub={a.kind === "local" ? (a.sub ?? "Runs on this machine") : a.sub}
+          monoSub={a.kind === "server"}
+          active={a.id === accounts.active}
+          problem={a.problem}
+          roomy={roomy}
+          onClick={done(() => accounts.onSwitch(a.id))}
+        />
+      ))}
+      {accounts.onSetUpLocal && (
+        <AccountRow kind="local" label="Set up This computer" sub="Run Vizier on this machine too" dashed roomy={roomy} onClick={done(accounts.onSetUpLocal)} />
+      )}
+      <MenuDivider />
+      <MenuItem icon="plus" label="Add an account…" selected={false} className={roomy ? "h-44" : undefined} onClick={done(accounts.onAdd)} />
+      <MenuItem icon="sliders" label="Manage accounts" selected={false} className={roomy ? "h-44" : undefined} onClick={done(accounts.onManage)} />
+    </>
+  );
+}
+
 /** The signed-in person at the foot of the sidebar or rail, with sign out. */
-export function UserMenu({ name, role, avatarSrc, collapsed, onOpenProfile, onSignOut, className, ...rest }: UserMenuProps) {
-  if (collapsed) return <RailUser name={name} role={role} avatarSrc={avatarSrc} onSignOut={onSignOut} className={className} {...rest} />;
+export function UserMenu({ name, role, avatarSrc, collapsed, onOpenProfile, onSignOut, signOutLabel, accounts, className, ...rest }: UserMenuProps) {
+  if (collapsed)
+    return (
+      <RailUser name={name} role={role} avatarSrc={avatarSrc} onSignOut={onSignOut} signOutLabel={signOutLabel} accounts={accounts} className={className} {...rest} />
+    );
   return (
     <div className={cx("flex items-center gap-10 border-t border-border py-10 pr-6 pl-10", className)} {...rest}>
       <button
@@ -34,7 +95,10 @@ export function UserMenu({ name, role, avatarSrc, collapsed, onOpenProfile, onSi
         onClick={onOpenProfile}
         className="flex min-w-0 flex-1 items-center gap-10 rounded-md text-left transition-opacity hover:opacity-80"
       >
-        <Avatar name={name} src={avatarSrc} size="sm" square />
+        <span className="relative flex">
+          <Avatar name={name} src={avatarSrc} size="sm" square />
+          {activeServer(accounts) && <AccountBadge label={activeServer(accounts)!.label} />}
+        </span>
         <span className="flex min-w-0 flex-col items-start gap-2">
           <span className="truncate type-ui-medium text-fg">{name}</span>
           {role && <Badge tone="rank">{role}</Badge>}
@@ -43,7 +107,7 @@ export function UserMenu({ name, role, avatarSrc, collapsed, onOpenProfile, onSi
       {onSignOut && (
         <button
           type="button"
-          aria-label="Sign out"
+          aria-label={signOutLabel ?? "Sign out"}
           onClick={onSignOut}
           className="flex size-28 shrink-0 items-center justify-center rounded-sm text-faint transition-colors hover:bg-raised hover:text-fg"
         >
@@ -54,8 +118,13 @@ export function UserMenu({ name, role, avatarSrc, collapsed, onOpenProfile, onSi
   );
 }
 
+const activeServer = (accounts?: UserMenuAccounts) => {
+  const a = accounts?.list.find((x) => x.id === accounts.active);
+  return a?.kind === "server" ? a : undefined;
+};
+
 /** The rail's avatar: it opens a small menu to its right, so Sign out is never one stray click away. */
-function RailUser({ name, role, avatarSrc, onSignOut, className, ...rest }: Omit<UserMenuProps, "collapsed" | "onOpenProfile">) {
+function RailUser({ name, role, avatarSrc, onSignOut, signOutLabel, accounts, className, ...rest }: Omit<UserMenuProps, "collapsed" | "onOpenProfile">) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -66,13 +135,14 @@ function RailUser({ name, role, avatarSrc, onSignOut, className, ...rest }: Omit
       <span className="flex h-31 items-center">
         <button
           type="button"
-          aria-label={name}
+          aria-label={activeServer(accounts) ? `${name}, ${activeServer(accounts)!.label}` : name}
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={cx("flex rounded-md transition-opacity hover:opacity-80", open && "ring-2 ring-border-hover ring-offset-2 ring-offset-shell")}
+          className={cx("relative flex rounded-md transition-opacity hover:opacity-80", open && "ring-2 ring-border-hover ring-offset-2 ring-offset-shell")}
         >
           <Avatar name={name} src={avatarSrc} size="sm" square />
+          {activeServer(accounts) && <AccountBadge label={activeServer(accounts)!.label} />}
         </button>
       </span>
       <Presence>
@@ -84,20 +154,36 @@ function RailUser({ name, role, avatarSrc, onSignOut, className, ...rest }: Omit
               animate={{ opacity: 1, scale: 1, x: 0, transition: { duration: motionDurations.base, ease: motionEases.arrive } }}
               exit={{ opacity: 0, scale: 0.98, transition: { duration: motionDurations.fast, ease: motionEases.standard } }}
             >
-              <Menu aria-label="Account" className="w-220">
-                <div className="flex items-center gap-10 px-8 pt-4 pb-6">
+              <Menu aria-label={accounts ? "Accounts" : "Account"} className={accounts ? "w-280" : "w-220"}>
+                <div className="flex items-center gap-10 pt-4 pr-4 pb-6 pl-8">
                   <Avatar name={name} src={avatarSrc} size="sm" square />
-                  <span className="flex min-w-0 flex-col items-start gap-2">
-                    <span className="truncate type-ui-strong text-fg">{name}</span>
+                  <span className="flex min-w-0 flex-1 flex-col items-start gap-2">
+                    <span className="max-w-full truncate type-ui-strong text-fg">{name}</span>
                     {role && <Badge tone="rank">{role}</Badge>}
                   </span>
+                  {accounts && (
+                    <button
+                      type="button"
+                      aria-label="Close"
+                      onClick={() => setOpen(false)}
+                      className="flex size-24 shrink-0 items-center justify-center rounded-sm text-faint transition-colors hover:bg-raised hover:text-fg"
+                    >
+                      <Icon name="close" size={14} />
+                    </button>
+                  )}
                 </div>
+                {accounts && (
+                  <>
+                    <MenuDivider />
+                    <AccountsMenuSection accounts={accounts} onDone={() => setOpen(false)} />
+                  </>
+                )}
                 {onSignOut && (
                   <>
                     <MenuDivider />
                     <MenuItem
                       icon="logout"
-                      label="Sign out"
+                      label={signOutLabel ?? "Sign out"}
                       selected={false}
                       onClick={() => {
                         setOpen(false);
