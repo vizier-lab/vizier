@@ -1,5 +1,6 @@
 // The desktop transport: every call goes through Tauri commands to the active account's backend,
 // the engine on this computer or a server the app is signed in to. The window never holds a token.
+import { getVersion } from '@tauri-apps/api/app'
 import { Channel, convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { sendNotification } from '@tauri-apps/plugin-notification'
@@ -216,6 +217,7 @@ function openStream(
 export const tauriShell: DesktopShell = {
     browser: tauriBrowser,
     accounts: tauriAccounts,
+    appVersion: () => getVersion(),
     state: () => invoke<DesktopState>('desktop_state'),
     onState: (fn) => listen<DesktopState>('desktop://state', (e) => fn(e.payload)),
     onNavigate: (fn) => listen<{ href: string }>('desktop://navigate', (e) => fn(e.payload.href)),

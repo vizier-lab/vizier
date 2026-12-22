@@ -186,6 +186,8 @@ export interface DesktopBrowser {
 export interface DesktopShell {
     browser: DesktopBrowser
     accounts: DesktopAccounts
+    /** This app's own version, for the first run's status line. */
+    appVersion(): Promise<string>
     state(): Promise<DesktopState>
     onState(fn: (s: DesktopState) => void): Promise<() => void>
     onNavigate(fn: (href: string) => void): Promise<() => void>
