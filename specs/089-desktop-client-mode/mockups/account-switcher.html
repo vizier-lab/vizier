@@ -284,7 +284,7 @@ function renderDialog() {
   if (!d) { host.innerHTML = ''; return; }
   let h = '', body = '', foot = '';
   if (d.step === 'address') {
-    const err = d.err === 'old' ? 'lab.example.com runs Vizier 0.21 (API 3). This app needs API 6 to 8: ask whoever runs that server to update it.' : d.err === 'none' ? 'Nothing that looks like Vizier answered at that address.' : '';
+    const err = d.err === 'old' ? 'lab.example.com runs Vizier 0.21; this app needs 0.35 or later. Ask whoever runs that server to update it.' : d.err === 'none' ? 'Nothing that looks like Vizier answered at that address.' : '';
     h = 'Add an account';
     body = `<label class="fld ${err ? 'err' : ''}">Server address<input class="mono" id="addr" value="${esc(d.addr || '')}" placeholder="vizier.example.com" autofocus><small>${err || 'The address you open Vizier at in a browser.'}</small></label>
       <p>You stay on <b>${esc(acc(S.active).label)}</b> until you're signed in.</p>`;

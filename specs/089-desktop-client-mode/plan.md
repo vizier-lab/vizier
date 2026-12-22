@@ -17,7 +17,7 @@ Sessions are the server's ordinary JWT, held in the OS credential store and neve
 
 The server changes in two small ways:
 
-- an `api_version` number in `/utils/capabilities`;
+- an `api_version` (`MAJOR.MINOR`, major = the `/api/vN` path) in `/utils/capabilities`, kept honest by a CI lock file;
 - the Web browser addon kind moves into core, so a server can switch it on for an agent.
 
 The WebUI splits "in the app window" (`isDesktop`) from "where Vizier runs" (`authMode`: `http` / `desktop` / `desktop-remote`) and adds the account switcher, the add-account flow and the accounts section of Settings › Desktop.
@@ -103,8 +103,10 @@ specs/089-desktop-client-mode/
 
 ```text
 crates/vizier-http/src/
-├── lib.rs                          # pub const API_VERSION
-└── api/v1/utils.rs                 # Capabilities.api_version
+├── lib.rs                          # pub const API_VERSION: ApiVersion { major, minor }
+├── api/v1/utils.rs                 # Capabilities.api_version
+├── api/v1/…                        # ToSchema on the socket frames
+└── ../api.lock.json + tests/api_lock.rs   # pinned description; fails on unaccounted changes
 
 crates/vizier-core/src/integrations/
 └── kinds/web_browser.rs            # moved from app/src-tauri/src/browser/addon.rs, registered as built-in
@@ -157,7 +159,7 @@ The `Remote` backend lives in `app/src-tauri/src/backend/` and depends on no Tau
 
 ## Phases for tasks
 
-1. **Server**: `API_VERSION` + `api_version`; move `WebBrowserKind` into core; schema regen. Testable alone.
+1. **Server**: `API_VERSION` + `api_version`; frame schemas; `api.lock.json` and its test, with `just openapi` writing the lock; move `WebBrowserKind` into core; schema regen. Testable alone.
 2. **Backend seam**: introduce `Backend` with `Embedded` only and route `ipc.rs`, `desktop.rs` and `shell.rs` through it. No behaviour change; the existing smoke tests must stay green.
 3. **Accounts and Remote**: `accounts.rs`, the credential store, `remote.rs`, `tls.rs`, the commands and events; `tests/remote.rs`.
 4. **Local engine lifecycle**: start only when set up; the local-inbox notifier while away; the settings migration.

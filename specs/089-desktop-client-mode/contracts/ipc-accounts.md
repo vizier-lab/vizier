@@ -32,11 +32,12 @@ Normalizes the address, connects, reads `/utils/capabilities`. Sends no credenti
 
 ```ts
 type Probe =
-  | { ok: true; base_url: string; version: string; api_version: number; insecure_http: boolean }
+  | { ok: true; base_url: string; version: string; api_version: ApiVersion; insecure_http: boolean }
   | { ok: false; code: 'unreachable' | 'not_vizier' | 'incompatible_server'; message: string;
-      server_version?: string; api_version?: number; supported?: [number, number] }
+      server_version?: string; api_version?: ApiVersion; required?: ApiVersion }
   | { ok: false; code: 'certificate_untrusted'; certificate: Certificate }
 
+type ApiVersion = { major: number; minor: number }   // shown as "1.4"
 type Certificate = { sha256: string; subject: string; issuer: string; self_signed: boolean; not_after: string }
 ```
 

@@ -48,7 +48,7 @@ What the shell knows about each account right now. Never persisted; sent to the 
 | `starting` | Local engine starting, or first connect in flight | no mark |
 | `signed_out` | Server answered `401`, or no token is stored | amber "Signed out" |
 | `unreachable` | Network error, DNS failure, timeout | ember "Unreachable" |
-| `incompatible` | API version outside the supported range | ember "Needs update" |
+| `incompatible` | API major differs, or minor below the app's | ember "Needs update" |
 | `certificate_changed` | Pinned account, different untrusted certificate | ember "Certificate changed" |
 | `unavailable` | Local only: the engine failed or the workspace is locked | ember, with the `DesktopState` reason |
 
@@ -61,7 +61,7 @@ starting ───────────────▶ ready ─────�
    │ network error          │  │ reconnect ok                  │ sign in ok
    ▼                        ▼  │                               ▼
 unreachable ◀──────────── (any) ─────────────────────────▶ ready
-   │ api_version out of range ⇒ incompatible (until the app or server updates)
+   │ api_version not accepted ⇒ incompatible (until the app or server updates)
    │ pinned and different untrusted certificate ⇒ certificate_changed (until the person re-trusts)
 ```
 

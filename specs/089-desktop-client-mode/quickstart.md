@@ -5,7 +5,7 @@ Everything runs offline. The "server" is a second Vizier: `just run` with `dev.v
 ## 1. First run against a server (US1)
 
 1. Quit the app and move its config folder aside (macOS: `~/Library/Application Support/rs.vizier.app`), then start it. **Expect**: the first-run choice, "On this computer" / "On a server" (mockups/first-run.html).
-2. Choose "On a server", enter `localhost:9999`. **Expect**: no certificate step and no HTTP warning (loopback), then the sign-in form whose server card shows `Vizier <version> · API 1`, and the status line "Server online" with the board's dot live.
+2. Choose "On a server", enter `localhost:9999`. **Expect**: no certificate step and no HTTP warning (loopback), then the sign-in form whose server card shows `Vizier <version> · API 1.0`, and the status line "Server online" with the board's dot live.
    Then Back, and enter `localhost:1`. **Expect**: "Nothing answered" under the field, still on the address step.
 3. Sign in as `sam` with a wrong password. **Expect**: the server's refusal text. Then the right password. **Expect**: Home on the server with `atlas` and `hearth` on the rail. The avatar has an "L" tile (label "localhost").
 4. Check the server's audit or usage for that request. **Expect**: recorded as `sam`, method network, not desktop.
@@ -30,7 +30,8 @@ Stop the server while a chat is open. **Expect**: the offline banner "Vizier can
 
 Covered by `tests/remote.rs` rather than by hand:
 
-- `incompatible_server_is_refused`: the server is built with `API_VERSION` outside the range. **Expect**: `incompatible_server` with both versions.
+- `incompatible_server_is_refused`: a stub server reporting `api_version` 2.0, then 1.0 to an app requiring 1.1, then no `api_version`. **Expect**: `incompatible_server` each time, with both versions.
+- `newer_minor_is_accepted`: a stub reporting 1.5 to an app requiring 1.0. **Expect**: accepted.
 - `self_signed_asks_then_pins`: the TLS listener with test cert A. **Expect**: `certificate_untrusted` with A's SHA-256. Then add with `trust_sha256 = A`. **Expect**: success.
 - `changed_certificate_is_refused`: the same account, now serving cert B. **Expect**: `certificate_changed` and no login request in the server's log.
 

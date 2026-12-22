@@ -31,7 +31,7 @@
 
 ## Notes
 
-- The three open questions from #263 were resolved 2026-12-22 (see the spec's Clarifications): API version range, trust on first use, deep links on the connected server.
+- The three open questions from #263 were resolved 2026-12-22 (see the spec's Clarifications): API version (`MAJOR.MINOR`, major = path, revised the same day), trust on first use, deep links on the connected server.
 - Later the same day: switching became an account switcher in the account menu (several saved accounts, one shown at a time), and local Vizier keeps running while a server account is active. User Story 5 is now P1.
 - #263's proposed technical shape (forwarding through the app's native side, keychain, `reqwest`/`tungstenite`) is deliberately left for `plan.md`.
 - Design first: the mockup in `design/mockups/` must be made and approved before UI tasks start.

@@ -29,7 +29,7 @@ Words used here:
 
 ### Session 2026-12-22
 
-- Q: What counts as a compatible server version? → A: The server reports an API version number; the app accepts a range of them (not same-release matching).
+- Q: What counts as a compatible server version? → A: The server reports an API version `MAJOR.MINOR` (not same-release matching). The major is the `/api/vN` path and changes only with a deliberate overhaul of the API, the WebUI and the app together; nothing breaks within a major. The minor rises with every addition. The app needs the same major and at least the minor it was built against.
 - Q: How are self-signed or private-CA certificates handled? → A: Trust on first use: show the fingerprint, the person accepts it once, a changed certificate is refused.
 - Q: Which server does a deep link open on in client mode? → A: Always the connected server; links name no server.
 - Q: How does a person move between this computer and servers? → A: An account switcher in the account menu (rail avatar), listing This computer and every saved server account; one click switches, with no password and no restart. Replaces the single "Where Vizier runs" choice in Settings as the everyday way to switch.
@@ -146,7 +146,7 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 
 1. **Given** client mode, **When** the server stops answering, **Then** the app shows the same connection banner it uses today and keeps retrying.
 2. **Given** the server answers again, **When** it is reachable, **Then** live streams (chat, inbox) reconnect without the person reloading.
-3. **Given** a server whose version the app cannot work with, **When** the app connects (first time or on a later start), **Then** it refuses with a message that names the server's and the app's versions and says which one to update. Compatible means the server reports an API version number and that number falls inside the range this app release supports; the release version itself is shown to the person but is not what decides.
+3. **Given** a server whose version the app cannot work with, **When** the app connects (first time or on a later start), **Then** it refuses with a message that names the server's and the app's versions and says which one to update. Compatible means the server reports an API version with the same major as this app release and a minor at least as high as the one the app was built against; the release version itself is shown to the person but is not what decides.
 4. **Given** a server reached over HTTPS whose certificate is not trusted by the system (self-signed, private CA), **When** the person connects for the first time, **Then** the app shows the certificate's fingerprint and who it names, and connects only if the person chooses to trust it; that certificate is then remembered for that server address.
 5. **Given** a server whose certificate the person trusted earlier, **When** it later presents a different untrusted certificate, **Then** the app refuses to connect and says the certificate changed, showing old and new fingerprints, and sends no credentials until the person removes the old trust and accepts the new one.
 6. **Given** the session is revoked or expires on the server, **When** the app next makes a request, **Then** the sign-in screen for that server shows, rather than a run of errors.
@@ -214,7 +214,8 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 
 **Compatibility and connection security**
 
-- **FR-024**: The server edition MUST report an API version number with its capabilities, raised whenever the API changes in a way an older app cannot use. On every connect the app MUST check that number against the range its release supports, and refuse a server outside it with a message naming both release versions and which side to update.
+- **FR-024**: The server edition MUST report an API version `MAJOR.MINOR` with its capabilities. The major matches the `/api/vN` path and changes only with an overhaul of the API, the WebUI and the app together. Within a major nothing is removed, renamed or retyped; every addition (route, field, socket frame) raises the minor. On every connect the app MUST check for the same major and at least the minor it was built against, and refuse any other server with a message naming both release versions and which side to update.
+- **FR-024a**: A change to the server's API description or socket frames MUST fail CI unless the API version is raised to match: an addition needs a minor bump, and a removal, rename or type change is refused within a major.
 - **FR-025**: Connections to a server over HTTPS MUST verify the certificate against the system's trust. A certificate the system does not trust MUST be accepted only by the person trusting its fingerprint on first use; the trusted fingerprint is remembered per server address, and a later different untrusted certificate MUST be refused until the person explicitly trusts the new one. The person MUST be able to see and remove a remembered certificate in Settings › Desktop.
 - **FR-026**: Before sending credentials to a server over plain HTTP that is not on this machine, the app MUST warn and require confirmation.
 
@@ -246,7 +247,7 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 
 ## Assumptions
 
-- The server edition's existing username-and-password sign-in, capability report and HTTP/WebSocket interface are enough for everything the WebUI does; the server needs no new endpoints; its only additions are offering the Web browser connection kind and an API version number in its capability report.
+- The server edition's existing username-and-password sign-in, capability report and HTTP/WebSocket interface are enough for everything the WebUI does; the server needs no new endpoints; its only additions are offering the Web browser connection kind, an API version in its capability report, and the CI check that keeps that version honest.
 - The app and the server may be different releases from now on; the app is built against the API of its own release.
 - Keeping local Vizier running while a server account is active costs what it costs today when the app sits in the tray; people who never set up This computer pay nothing.
 - Mobile ([#214](https://github.com/vizier-lab/vizier/issues/214)) is not built here, but the piece of the app that talks to a server should not depend on desktop-only things, so a phone build could reuse it.

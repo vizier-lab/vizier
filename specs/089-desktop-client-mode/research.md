@@ -31,13 +31,21 @@ Decisions behind the plan. Each names what was chosen, why, and what was weighed
 
 **New dependency**: `keyring` (app workspace only). Nothing already in the tree talks to the OS credential stores; Tauri's stronghold plugin is a password-encrypted file, not the OS store. Platform features: `apple-native`, `windows-native`, `sync-secret-service` (+ `crypto-rust`, so no OpenSSL). The app is not in `Cross.toml`'s targets, so no musl build is affected.
 
-## R3. API version: a number on `/utils/capabilities`, checked against a range
+## R3. API version: `MAJOR.MINOR` on `/utils/capabilities`, with the major as the path
 
-**Decision**: `vizier-http` gains `pub const API_VERSION: u32`, starting at `1`, reported as `api_version` in `GET /api/v1/utils/capabilities` (public, no auth). The app has `SUPPORTED_API: RangeInclusive<u32>` (starting `1..=1`). A server without the field, or outside the range, is refused with both release versions and which side to update (FR-024). The number is raised when a route, a frame or a field changes in a way an older app cannot use. Additive changes do not raise it. The rule goes in `docs/architecture/desktop.md`.
+**Decision**: `vizier-http` gains `pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 0 }`, reported as `"api_version": { "major": 1, "minor": 0 }` in `GET /api/v1/utils/capabilities` (public, no auth). Two integers, never a string, so `1.10` can never sort below `1.9`.
 
-**Rationale**: Release versions change for reasons the API does not, and the server and the app release on separate schedules once client mode exists. A small integer is cheap to check and to reason about in review. Adding a field to an existing response does not change the API's shape for a feature flag, so constitution's flag rule is untouched.
+- **Major** = the path. Every `1.x` is served under `/api/v1`. A `2.0` is a deliberate overhaul of the API, the WebUI and the app together, served under `/api/v2`; whether the server keeps `/api/v1` alongside for a while is decided then, not now.
+- **Minor** rises with every addition: a route, a response field, an optional request field, a socket frame type or a frame field.
+- **Within a major nothing breaks.** No removal, rename or type change, and no new required request field. A change that would break is done additively instead (add the new field, keep the old one) and the old shape goes at the next major.
+- **The app** is built against one version, `REQUIRED_API` (the server's `API_VERSION` at the app's build). It accepts a server with the same major and a minor ≥ its own. A newer server works with an older app (it only adds); an older server is refused, since the app's WebUI may call what it lacks. A server without the field is refused.
+- **The rule is enforced in CI** (FR-024a): `crates/vizier-http/api.lock.json` holds the OpenAPI description and the socket frame schemas for the current `API_VERSION`. A test regenerates them and compares: any addition without a minor bump fails, any removal, rename or retype fails outright within the major, and a bump comes with a refreshed lock (`just openapi` writes it). The socket frames get `ToSchema` derives so they are part of the description instead of living only in `webui/app/api/frames.ts`.
 
-**Alternatives considered**: same major.minor release (rejected in clarification: forces lockstep upgrades); OpenAPI diffing at connect time (heavy and slow).
+The rule goes in `docs/architecture/desktop.md`.
+
+**Rationale**: Release versions change for reasons the API does not, and the server and the app release on separate schedules once client mode exists. `/api/v1` alone locks nothing: the API under it has changed in 55 commits of `schema.d.ts`, safely only because the WebUI shipped inside the server. A bare integer bumped only on breaks would let a newer app call a route an older server lacks; the minor closes that. Forbidding breaks within a major keeps the app's check to one comparison and the WebUI to one shape. A version nobody is forced to bump is worthless, hence the lock file.
+
+**Alternatives considered**: same release version (rejected in clarification: forces lockstep upgrades); a single integer with a supported range in the app (misses additions, and a range means the WebUI speaking several shapes); OpenAPI diffing at connect time (heavy and slow); `oasdiff` in CI (a Go tool, and it doesn't see socket frames).
 
 ## R4. Switching accounts: swap the backend, then reload the page
 
