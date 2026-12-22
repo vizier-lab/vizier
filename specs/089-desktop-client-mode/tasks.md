@@ -30,9 +30,9 @@ description: "Task list for 089 desktop client mode"
 
 **Purpose**: dependencies and fixtures. No behaviour change.
 
-- [ ] T001 Add `keyring` (features `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust`) to `app/src-tauri/Cargo.toml`. Enable `tokio-tungstenite`'s rustls connector feature (`rustls-tls-native-roots` or `__rustls-tls` as its version names it). Add `tokio-rustls` as a dev-dependency. Run `cargo check` in `app/` and commit `app/Cargo.lock`.
-- [ ] T002 [P] Check in two fixed self-signed test certificates (cert A and cert B, each with its key, both for `localhost`/`127.0.0.1`, valid 20 years) under `app/src-tauri/tests/certs/`, with a `README.md` saying how they were made (one `openssl req -x509` line each) and that the keys are test-only.
-- [ ] T003 [P] Create empty module files and declare them: `app/src-tauri/src/backend/{mod,embedded,remote,tls}.rs` and `app/src-tauri/src/accounts.rs`, both declared in `app/src-tauri/src/lib.rs`.
+- [X] T001 Add `keyring` (features `apple-native`, `windows-native`, `sync-secret-service`, `crypto-rust`) to `app/src-tauri/Cargo.toml`. Enable `tokio-tungstenite`'s rustls connector feature (`rustls-tls-native-roots` or `__rustls-tls` as its version names it). Add `tokio-rustls` as a dev-dependency. Run `cargo check` in `app/` and commit `app/Cargo.lock`.
+- [X] T002 [P] Check in two fixed self-signed test certificates (cert A and cert B, each with its key, both for `localhost`/`127.0.0.1`, valid 20 years) under `app/src-tauri/tests/certs/`, with a `README.md` saying how they were made (one `openssl req -x509` line each) and that the keys are test-only.
+- [X] T003 [P] Create empty module files and declare them: `app/src-tauri/src/backend/{mod,embedded,remote,tls}.rs` and `app/src-tauri/src/accounts.rs`, both declared in `app/src-tauri/src/lib.rs`.
 
 ---
 
@@ -44,22 +44,24 @@ description: "Task list for 089 desktop client mode"
 
 ### API version and lock (contracts/http.md §1, research R3)
 
-- [ ] T004 Add `pub struct ApiVersion { pub major: u32, pub minor: u32 }` (Serialize, Deserialize, `ToSchema`, `Display` as `"1.0"`, `Ord` by major then minor) and `pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 0 }` to `crates/vizier-http/src/lib.rs`. The `///` comment states the rule: major = the `/api/vN` path; minor rises with every addition; within a major nothing is removed, renamed or retyped.
-- [ ] T005 Add `api_version: ApiVersion` to `Capabilities` in `crates/vizier-http/src/api/v1/utils.rs`, filled from `API_VERSION`. Its `///` doc is user-facing OpenAPI text. Add a handler test that the field is present and equals `API_VERSION`.
+- [X] T004 Add `pub struct ApiVersion { pub major: u32, pub minor: u32 }` (Serialize, Deserialize, `ToSchema`, `Display` as `"1.0"`, `Ord` by major then minor) and `pub const API_VERSION: ApiVersion = ApiVersion { major: 1, minor: 0 }` to `crates/vizier-http/src/lib.rs`. The `///` comment states the rule: major = the `/api/vN` path; minor rises with every addition; within a major nothing is removed, renamed or retyped.
+- [X] T005 Add `api_version: ApiVersion` to `Capabilities` in `crates/vizier-http/src/api/v1/utils.rs`, filled from `API_VERSION`. Its `///` doc is user-facing OpenAPI text. Add a handler test that the field is present and equals `API_VERSION`.
 - [ ] T006 [P] Derive `utoipa::ToSchema` (behind core's `utoipa` feature, as other core types do) on the socket frame types in `crates/vizier-core/src/transport/mod.rs` (`SessionFrame`, `SessionEvent`, `InboxEvent` and the types they contain), and register them as components in the `#[derive(OpenApi)]` in `crates/vizier-http/src/lib.rs`, so `openapi()` describes the frames.
-- [ ] T007 Write `crates/vizier-http/tests/api_lock.rs`:
+  - **Deferred**: the socket frames aren't typed on the wire (`vizier-http/src/topic.rs` builds them as `serde_json::json!` values), so `ToSchema` on `SessionFrame` would not describe what clients receive. Locking them needs a typed outbound frame enum first; until then `api.lock.json` covers the REST API only.
+- [X] T007 Write `crates/vizier-http/tests/api_lock.rs`:
   - It builds `vizier_http::openapi()` in-process and compares paths, operations, parameters and component schemas with `crates/vizier-http/api.lock.json`, which holds `{ "api_version": {…}, "openapi": {…} }`.
   - It fails when anything was removed, renamed, retyped, or a request field became required while the major is unchanged.
   - It fails when anything was added without `minor` being above the lock's.
   - It fails when the lock's version is not `API_VERSION`.
   - Every message names the path or field, says what bump is needed, and says to run `just api-lock`.
   - Add unit tests of the comparer on small hand-written documents: an addition, a removal, a retype, and a new required field.
-- [ ] T008 Add `just api-lock` to `justfile`. It runs the test in write mode (`VIZIER_WRITE_API_LOCK=1 cargo test -p vizier-http --test api_lock`) to regenerate `crates/vizier-http/api.lock.json`. Generate and commit the initial lock at 1.0.
+- [X] T008 Add `just api-lock` to `justfile`. It runs the test in write mode (`VIZIER_WRITE_API_LOCK=1 cargo test -p vizier-http --test api_lock`) to regenerate `crates/vizier-http/api.lock.json`. Generate and commit the initial lock at 1.0.
 - [ ] T009 Regenerate `webui/app/api/schema.d.ts` with `just openapi` against `just run`, and add `api_version` to the capabilities store type in `webui/app/stores/capabilities.ts`.
+  - Pending: needs `just run` for `just openapi`.
 
 ### The `Backend` seam, `Embedded` only (research R1)
 
-- [ ] T010 Define the `Backend` trait in `app/src-tauri/src/backend/mod.rs`, with no Tauri types in its signatures:
+- [X] T010 Define the `Backend` trait in `app/src-tauri/src/backend/mod.rs`, with no Tauri types in its signatures:
   - `api(method, path, query, body) -> ApiReply`
   - `asset(path, range) -> AssetReply`
   - `app_frame(path) -> AssetReply`
@@ -69,25 +71,26 @@ description: "Task list for 089 desktop client mode"
   - `browser_profile_key() -> [u8; 6]`
 
   Also hold an `ActiveBackend` (`ArcSwap<dyn Backend>` or `RwLock<Arc<dyn Backend>>`) that callers read once per request.
-- [ ] T011 Move today's bodies from `app/src-tauri/src/ipc.rs` (the `Dispatcher` calls, `TopicConnection`, the inbox) into `app/src-tauri/src/backend/embedded.rs` as `Embedded { engine }` implementing `Backend`. Leave `ipc.rs`'s `Topics`/`Inboxes` public API unchanged but make them take `&dyn Backend`.
-- [ ] T012 Route `app/src-tauri/src/shell.rs` (the `api` command and the `vizier-asset`/`vizier-app` scheme handlers) and `app/src-tauri/src/desktop.rs` (save/open file) through `ActiveBackend`. Keep the agent-window refusal (`browser-<n>` windows get 403) in `shell.rs` before any backend is asked (FR-022).
-- [ ] T013 Run `cargo test` in `app/` (`tests/smoke.rs` and unit tests) and `cargo clippy --all-targets` in `app/`: everything green, with no behaviour change.
+- [X] T011 Move today's bodies from `app/src-tauri/src/ipc.rs` (the `Dispatcher` calls, `TopicConnection`, the inbox) into `app/src-tauri/src/backend/embedded.rs` as `Embedded { engine }` implementing `Backend`. Leave `ipc.rs`'s `Topics`/`Inboxes` public API unchanged but make them take `&dyn Backend`.
+  - Done as `impl Backend for Engine` in `backend/embedded.rs` rather than a wrapper struct, so `smoke.rs` and every `ipc::*(&engine, …)` call kept compiling unchanged.
+- [X] T012 Route `app/src-tauri/src/shell.rs` (the `api` command and the `vizier-asset`/`vizier-app` scheme handlers) and `app/src-tauri/src/desktop.rs` (save/open file) through `ActiveBackend`. Keep the agent-window refusal (`browser-<n>` windows get 403) in `shell.rs` before any backend is asked (FR-022).
+- [X] T013 Run `cargo test` in `app/` (`tests/smoke.rs` and unit tests) and `cargo clippy --all-targets` in `app/`: everything green, with no behaviour change.
 
 ### Accounts file (data-model.md)
 
-- [ ] T014 Implement `app/src-tauri/src/accounts.rs` storage:
+- [X] T014 Implement `app/src-tauri/src/accounts.rs` storage:
   - The `Account` and `AccountsFile` types from data-model.md: `version`, `active`, `order`, `accounts`, and `added_at` as `Timestamp` written through `time::stored`.
   - Load and save of `{app_config_dir}/accounts.json`, written atomically (temp file + rename).
   - Base-URL normalization (scheme default `https`; strip path, trailing slash and `/api/v1`), with unit tests for each edge case in the spec.
   - Uniqueness on (`base_url`, `username`) and at most one `local`.
   - Label trimmed to 1–64 characters.
-- [ ] T015 Add the startup migration in `app/src-tauri/src/accounts.rs`. With no `accounts.json` and a workspace in `settings.json`, write `{ active: "local", order: ["local"], accounts: { local } }`. It never blocks start: it logs and retries next start (#82 rule). Unit-test a fresh install (no `active`) and an upgrade.
-- [ ] T016 Add the in-memory `AccountStatus` (`ready | starting | signed_out | unreachable | incompatible | certificate_changed | unavailable`, plus `reason`) and `AccountsView`/`AccountView` serialization exactly as in `contracts/ipc-accounts.md`, to `app/src-tauri/src/accounts.rs`.
+- [X] T015 Add the startup migration in `app/src-tauri/src/accounts.rs`. With no `accounts.json` and a workspace in `settings.json`, write `{ active: "local", order: ["local"], accounts: { local } }`. It never blocks start: it logs and retries next start (#82 rule). Unit-test a fresh install (no `active`) and an upgrade.
+- [X] T016 Add the in-memory `AccountStatus` (`ready | starting | signed_out | unreachable | incompatible | certificate_changed | unavailable`, plus `reason`) and `AccountsView`/`AccountView` serialization exactly as in `contracts/ipc-accounts.md`, to `app/src-tauri/src/accounts.rs`.
 
 ### WebUI transport mode (research R8)
 
-- [ ] T017 Make `Transport.authMode` a getter returning `'http' | 'desktop' | 'desktop-remote'` in `webui/app/api/transport/common.ts`, `index.ts` and `tauri.ts`. Desktop reads the active account kind from the shell, and the value stays `'desktop'` until accounts exist, so nothing changes yet. Keep `isDesktop` meaning "in the app window".
-- [ ] T018 [P] In `webui/app/api/transport/transport.test.ts`, pin all three cases (browser tab, app on local, app on a server) for `isDesktop` and `authMode` (FR-028). `boundary.test.ts` stays green.
+- [X] T017 Make `Transport.authMode` a getter returning `'http' | 'desktop' | 'desktop-remote'` in `webui/app/api/transport/common.ts`, `index.ts` and `tauri.ts`. Desktop reads the active account kind from the shell, and the value stays `'desktop'` until accounts exist, so nothing changes yet. Keep `isDesktop` meaning "in the app window".
+- [X] T018 [P] In `webui/app/api/transport/transport.test.ts`, pin all three cases (browser tab, app on local, app on a server) for `isDesktop` and `authMode` (FR-028). `boundary.test.ts` stays green.
 
 **Checkpoint**: the server reports 1.0 and CI guards it; the app runs exactly as before through `Backend`; accounts persist.
 
@@ -115,12 +118,13 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
   - `wrong_password_keeps_server_message`;
   - `requests_act_as_the_user` (`/auth/users/me` is `sam`, principal method network);
   - `newer_minor_is_accepted` and `incompatible_server_is_refused` (stub capability replies: 2.0, 1.0 against a required 1.1, and none).
-- [ ] T020 [P] [US1] In `webui/app/stores/session.test.ts` (new): in `'desktop-remote'`, `login` calls `accounts.signIn` and never `apiLogin`, `signOut` calls `accounts.signOut`, and no token key is written to `localStorage` (SC-006).
+  - Partly done: `tests/remote.rs` covers probe, sign-in, a wrong password, acting as the person, an API write, an asset read, the inbox socket, a `401` signing the account out, versions (newer minor accepted; other major, older minor and none refused), nothing-there vs not-Vizier, and trust-on-first-use with pinning and a changed certificate. Still to add: a dummyplug chat turn, stop and a ranged read over a remote topic.
+- [X] T020 [P] [US1] In `webui/app/stores/session.test.ts` (new): in `'desktop-remote'`, `login` calls `accounts.signIn` and never `apiLogin`, `signOut` calls `accounts.signOut`, and no token key is written to `localStorage` (SC-006).
 
 ### Implementation for US1
 
-- [ ] T021 [P] [US1] Write `app/src-tauri/src/backend/tls.rs`: one `rustls::ClientConfig` per account whose verifier runs `rustls-platform-verifier`. An unknown-issuer failure becomes `CertificateUntrusted { sha256, subject, issuer, self_signed, not_after }`, with no pinning yet (US6 adds it). Hostname and expiry are still checked. Unit-test the error carries the SHA-256 of cert A from `tests/certs/`.
-- [ ] T022 [US1] Write `app/src-tauri/src/backend/remote.rs`: `Remote { base_url, token, tls }` implementing `Backend`:
+- [X] T021 [P] [US1] Write `app/src-tauri/src/backend/tls.rs`: one `rustls::ClientConfig` per account whose verifier runs `rustls-platform-verifier`. An unknown-issuer failure becomes `CertificateUntrusted { sha256, subject, issuer, self_signed, not_after }`, with no pinning yet (US6 adds it). Hostname and expiry are still checked. Unit-test the error carries the SHA-256 of cert A from `tests/certs/`.
+- [X] T022 [US1] Write `app/src-tauri/src/backend/remote.rs`: `Remote { base_url, token, tls }` implementing `Backend`:
   - `api` through `reqwest` (`use_preconfigured_tls`) with `Authorization: Bearer`, status and body passed through as is;
   - `asset` with `Range` passed through and 206 kept;
   - `app_frame` passed through;
@@ -128,18 +132,19 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
   - a `401` anywhere becomes the `signed_out` signal.
 
   No Tauri imports, so it builds under `--no-default-features`.
-- [ ] T023 [US1] Implement the API check in `app/src-tauri/src/backend/remote.rs`: `REQUIRED_API: ApiVersion` taken from `vizier_http::API_VERSION` at build time, or a constant kept equal by a unit test. The probe accepts only the same major with minor ≥, and refuses with `incompatible_server` carrying both release versions and `required` otherwise (FR-024).
-- [ ] T024 [US1] Add a credential-store wrapper to `app/src-tauri/src/accounts.rs`: `keyring` service `rs.vizier.app`, entry = account id, with get/set/delete. When the store fails, keep the token in memory for this run and return `credential_store` with a plain message (spec edge case).
-- [ ] T025 [US1] Add commands to `app/src-tauri/src/shell.rs`, wired to `accounts.rs`, all refused for `browser-<n>` windows, with no command returning a token:
+- [X] T023 [US1] Implement the API check in `app/src-tauri/src/backend/remote.rs`: `REQUIRED_API: ApiVersion` taken from `vizier_http::API_VERSION` at build time, or a constant kept equal by a unit test. The probe accepts only the same major with minor ≥, and refuses with `incompatible_server` carrying both release versions and `required` otherwise (FR-024).
+- [X] T024 [US1] Add a credential-store wrapper to `app/src-tauri/src/accounts.rs`: `keyring` service `rs.vizier.app`, entry = account id, with get/set/delete. When the store fails, keep the token in memory for this run and return `credential_store` with a plain message (spec edge case).
+- [X] T025 [US1] Add commands to `app/src-tauri/src/shell.rs`, wired to `accounts.rs`, all refused for `browser-<n>` windows, with no command returning a token:
   - `desktop_accounts`;
   - `desktop_account_probe` (normalize, read capabilities with no credentials; `insecure_http` for `http://` to a non-loopback host);
   - `desktop_account_add` (login, `GET /auth/users/me`, store the token, save, make active; refusals `invalid_credentials`, `insecure_http_refused`, `account_exists`, `credential_store`);
   - `desktop_account_sign_out`;
   - the `desktop://accounts` event on every change.
-- [ ] T026 [US1] At start in `app/src-tauri/src/shell.rs` and `app/src-tauri/src/engine.rs`, pick the backend from `accounts.active`. `Engine::start` runs only when `local` exists (FR-004a, quickstart §7). A server account connects with the stored token and sets its status from the result (`ready`, `signed_out`, `unreachable`, `incompatible`).
+  - The commands live in `app/src-tauri/src/sessions.rs` (Tauri-free, unit-tested) with thin wrappers in `shell.rs`; switch, remember-route, sign-in, remove, rename, trust-forget and the certificate list (T048, T063) landed with them.
+- [X] T026 [US1] At start in `app/src-tauri/src/shell.rs` and `app/src-tauri/src/engine.rs`, pick the backend from `accounts.active`. `Engine::start` runs only when `local` exists (FR-004a, quickstart §7). A server account connects with the stored token and sets its status from the result (`ready`, `signed_out`, `unreachable`, `incompatible`).
 - [ ] T027 [P] [US1] Add design stories for the first-run steps from `mockups/first-run.html`, using `AuthLayout`'s frame, `SetupChoice`, `TextField` and `Button`. New `design/src/components/ServerIdentity/` (the server card: initial tile, host, mono "Vizier 0.35 · API 1.0", Change) with a story. Stories in `design/src/components/SetupChoice/` for the two-row "On this computer / On a server" choice with marks. Both themes.
-- [ ] T028 [US1] Add `accounts: { list, probe, add, signIn, signOut, onChange, … }` to `DesktopShell` in `webui/app/api/transport/tauri.ts` and `common.ts` (the types from contracts/ipc-accounts.md, `ApiVersion` shown as `"1.0"`), and make `authMode` read the active account's kind.
-- [ ] T029 [US1] Add `webui/app/stores/accounts.ts` (the account list, the active account, `onChange` subscription) and change `webui/app/stores/session.ts`. In `'desktop-remote'`, `load` waits for the active account's status instead of `desktop://state`, `login` calls `accounts.signIn`, and `signOut` calls `accounts.signOut`.
+- [X] T028 [US1] Add `accounts: { list, probe, add, signIn, signOut, onChange, … }` to `DesktopShell` in `webui/app/api/transport/tauri.ts` and `common.ts` (the types from contracts/ipc-accounts.md, `ApiVersion` shown as `"1.0"`), and make `authMode` read the active account's kind.
+- [X] T029 [US1] Add `webui/app/stores/accounts.ts` (the account list, the active account, `onChange` subscription) and change `webui/app/stores/session.ts`. In `'desktop-remote'`, `load` waits for the active account's status instead of `desktop://state`, `login` calls `accounts.signIn`, and `signOut` calls `accounts.signOut`.
 - [ ] T030 [US1] Write `webui/app/screens/accounts/ServerSteps.tsx`: the address step (help text and example, "Nothing answered" / "isn't Vizier" under the field, the too-old notice above it) → the plain-HTTP warning when `insecure_http` (FR-026) → sign in (`ServerIdentity`, Username, Password, the server's refusal text kept). Every step has Back. It is reusable by first run and the add-account dialog.
 - [ ] T031 [US1] Change the first run in `webui/app/screens/desktop/Bootstrap.tsx`. With `active === null`, show the `AuthLayout` frame with "Welcome to Vizier", the `SetupChoice` "On this computer" / "On a server", and the faint "You can add the other later…" line. "On this computer" goes to today's owner setup with a Back. "On a server" goes to `ServerSteps`. The LED board's signal dot and the wordmark's i-dot turn live once a probe succeeds. The status line reads "Vizier app X" before an answer and "Server online · host · vX · API M.m" after one.
 - [ ] T032 [US1] Add `desktop_local_setup` to `app/src-tauri/src/shell.rs` (create the workspace and start the engine, as today's first run does, then make `local` active) and call it from the first run's "On this computer".
@@ -256,8 +261,8 @@ Each behaves as in the browser WebUI. The server's audit records `sam`, over the
   - `topic_reconnects_after_server_restart` (within 10 s, SC-004);
   - `self_signed_asks_then_pins` (a `tokio-rustls` acceptor with cert A in front of the same router: `certificate_untrusted` carrying A's SHA-256, then an add with `trust_sha256 = A` succeeds);
   - `changed_certificate_is_refused` (the same account now serving cert B: `certificate_changed` with both fingerprints, and no login request in the server's log).
-- [ ] T062 [US6] Add pinning to `app/src-tauri/src/backend/tls.rs`. If platform verification fails only on the issuer and the end-entity SHA-256 equals the account's `pinned_cert_sha256`, accept it. Otherwise return `CertificateChanged { old, new }` and send nothing. Accept `trust_sha256` on `desktop_account_add` and `desktop_account_sign_in` in `app/src-tauri/src/shell.rs`.
-- [ ] T063 [US6] Add `desktop_account_trust_forget` to `app/src-tauri/src/shell.rs`, clearing `pinned_cert_sha256` so the next connect asks again.
+- [X] T062 [US6] Add pinning to `app/src-tauri/src/backend/tls.rs`. If platform verification fails only on the issuer and the end-entity SHA-256 equals the account's `pinned_cert_sha256`, accept it. Otherwise return `CertificateChanged { old, new }` and send nothing. Accept `trust_sha256` on `desktop_account_add` and `desktop_account_sign_in` in `app/src-tauri/src/shell.rs`.
+- [X] T063 [US6] Add `desktop_account_trust_forget` to `app/src-tauri/src/shell.rs`, clearing `pinned_cert_sha256` so the next connect asks again.
 - [ ] T064 [US6] Add reconnection to `app/src-tauri/src/backend/remote.rs`. Topic and inbox sockets retry with the WebUI's existing topic backoff while the account is `unreachable`, and flip to `ready` on success, emitting `desktop://accounts`. The WebUI's existing connection banner (`webui/app/stores/connectivity.ts`) reflects it with no new UI.
 - [ ] T065 [P] [US6] Add a story for the certificate step to `design/src/components/` (the certificate details list with the fingerprint in 4 mono lines, the amber notice, Back / Trust and continue), and a story for the disconnected page (the offline `Banner` tone, empty rail and sidebar), both from the mockups.
 - [ ] T066 [US6] Add the certificate step to `webui/app/screens/accounts/ServerSteps.tsx` on `certificate_untrusted`, before sign-in, passing `trust_sha256`. Show a certificate-changed notice (old and new fingerprint, "Forget the old one in Settings › Desktop") for `certificate_changed`.
