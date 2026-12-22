@@ -12,16 +12,18 @@
 
 Today the desktop app is always its own server: it runs Vizier on a workspace on this machine. Someone whose team, household or company runs a shared Vizier (the **server edition**, possibly a Fleet cluster) has to use it through a browser tab and gives up what the app offers: its own window, the tray, native notifications, save-as, the updater, and the agent's web browser.
 
-This feature adds **client mode**: the app keeps everything that belongs to the app window but runs no Vizier of its own, and every screen works against a server the person signs in to.
+This feature adds **client mode**: the app keeps everything that belongs to the app window, and every screen works against a server the person signs in to instead of the Vizier on this computer. A person can keep several such accounts, plus this computer, and move between them from the account menu as easily as switching agents.
 
 Words used here:
 
 - **This computer** (local mode): what the app does today; Vizier runs inside the app on a local workspace.
 - **A server** (client mode): the app is connected to one server edition instance at an address the person gave, and signed in there as an ordinary user of that server.
+- **Account**: one place the app can show: **This computer**, or one person signed in on one server (server address + username). The app remembers several accounts and shows one at a time, the **active account**.
+- **Account switcher**: the list of accounts in the account menu (the signed-in person's avatar at the foot of the rail or sidebar), where one click makes another account active.
 - **Server edition**: a Vizier instance run with the `vizier` binary, reached over the network, the same one the browser WebUI talks to.
 - **App-only features**: things that exist because the app window exists (tray, notifications, save-as, updater, the agent's web browser…), as opposed to things that exist because a local workspace exists (workspace picker, owner setup, the workspace lock, web access, apps).
 
-**Design first.** The new screens (choosing where Vizier runs on first run, signing in to a server inside the app, the switch in Settings › Desktop, and how a lost or refused server looks) must be mocked up in `design/mockups/` and approved before any UI code is written, per `DESIGN.md`. No mockup exists yet.
+**Design first.** The new screens (choosing where Vizier runs on first run, signing in to a server inside the app, the account switcher in the account menu and adding an account from it, the accounts list in Settings › Desktop, trusting a certificate, and how a lost or refused server looks) must be mocked up in `design/mockups/` and approved before any UI code is written, per `DESIGN.md`. No mockup exists yet.
 
 ## Clarifications
 
@@ -30,6 +32,8 @@ Words used here:
 - Q: What counts as a compatible server version? → A: The server reports an API version number; the app accepts a range of them (not same-release matching).
 - Q: How are self-signed or private-CA certificates handled? → A: Trust on first use: show the fingerprint, the person accepts it once, a changed certificate is refused.
 - Q: Which server does a deep link open on in client mode? → A: Always the connected server; links name no server.
+- Q: How does a person move between this computer and servers? → A: An account switcher in the account menu (rail avatar), listing This computer and every saved server account; one click switches, with no password and no restart. Replaces the single "Where Vizier runs" choice in Settings as the everyday way to switch.
+- Q: What happens to the local Vizier while a server account is active? → A: It keeps running in the background, as it does when the window is closed to the tray, so switching back is instant and local schedules and channels keep working.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -48,7 +52,7 @@ A person whose team runs Vizier on a shared server installs the app, chooses "A 
 3. **Given** a reachable, compatible server, **When** the person signs in with valid credentials, **Then** they land on the same first screen the browser WebUI shows that person after sign-in, with the agents that person may open on that server.
 4. **Given** invalid credentials, **When** they sign in, **Then** they see the same refusal the browser WebUI gives, and can retry.
 5. **Given** the person is signed in, **When** they quit and reopen the app, **Then** it reconnects to the same server and is still signed in, without asking again, unless the server has revoked the session.
-6. **Given** the person is signed in, **When** they choose Sign out, **Then** the stored session is removed from this machine and the sign-in screen for that server shows.
+6. **Given** the person is signed in, **When** they choose Sign out of this account, **Then** that account's stored session is removed from this machine, and the app switches to another saved account (This computer first, if set up) or, with none left, to the first-run choice.
 7. **Given** a chat open in the app, **When** a turn streams, is stopped, asks a question, or downloads a file by range (seeking in a video, for example), **Then** each works as in the browser WebUI against the same server.
 8. **Given** the person is signed in, **When** actions are recorded on the server (audit, usage), **Then** they are recorded as that person acting over the network, never as a local desktop owner.
 
@@ -80,7 +84,7 @@ In client mode the app shows nothing that only makes sense for a local workspace
 
 **Acceptance Scenarios**:
 
-1. **Given** client mode, **When** the person opens Settings › Desktop, **Then** web access and the workspace picker are absent, and "Where Vizier runs" shows the server's address.
+1. **Given** client mode, **When** the person opens Settings › Desktop, **Then** web access and the workspace picker are absent, and the accounts list shows the active server account.
 2. **Given** client mode against a server that does not offer apps, **When** the person looks for apps, **Then** there is no apps entry, because the server says it has none, not because a request failed.
 3. **Given** client mode, **When** a screen describes the agent's shell or host folders, **Then** the wording says they run on the server.
 
@@ -107,19 +111,26 @@ An agent on the server has the Web browser connection switched on. When the pers
 
 ---
 
-### User Story 5 - Switch between this computer and a server (Priority: P2)
+### User Story 5 - Switch accounts from the account menu (Priority: P1)
 
-A person who used the app locally switches it to a server in Settings › Desktop, works there, and later switches back. The local workspace is exactly as they left it.
+A person uses Vizier on this computer for personal agents, on their team's server for work, and on a home server. They open the account menu from their avatar on the rail, see all three listed with who they are signed in as on each, and click one. Within a moment the app shows that account, where they left it, with no password and no restart. Their local agents keep running while they are away.
 
-**Why this priority**: People who already have a local workspace need a safe way in and out; losing or locking a local workspace would be serious. Fresh installs (Story 1) do not need it.
+**Why this priority**: Switching is something people will do many times a day. If it means visiting Settings, waiting for a restart or typing a password, client mode becomes a separate app in practice, and people fall back to a browser tab.
 
-**Independent Test**: With a local workspace that has agents and chats, switch to a server, use it, switch back. The local agents and chats are unchanged, and while on the server no local Vizier was running and no workspace lock was held.
+**Independent Test**: With This computer and two server accounts saved, open the account menu and switch between all three several times. Each switch takes no password, lands where that account was last left, and while a server account is active a local scheduled task still runs and its notification still arrives.
 
 **Acceptance Scenarios**:
 
-1. **Given** local mode, **When** the person chooses "A server" in Settings › Desktop and connects, **Then** the window reloads against the server, the local Vizier stops, and the local workspace is released.
-2. **Given** client mode, **When** the person chooses "This computer", **Then** the window reloads, the local Vizier starts on the workspace last used, and everything there is unchanged.
-3. **Given** a switch to a server that turns out unreachable or incompatible, **When** the check fails, **Then** the app stays in (or returns to) the mode it was in, and says why.
+1. **Given** the app, **When** the person opens the account menu, **Then** it lists This computer (if set up) and every saved server account, each with its server address, the username and role there, and whether it is reachable or signed out; the active account is marked.
+2. **Given** the account menu, **When** the person picks another account, **Then** the app shows that account without restarting and without asking for a password, opening on the page that account was last showing.
+3. **Given** a server account is active, **When** the person switches back to This computer, **Then** local Vizier is already running and the local workspace shows at once, unchanged.
+4. **Given** a server account is active, **When** something happens on this computer (a scheduled task finishes, a channel message arrives, the local inbox gets an item), **Then** local Vizier handles it as usual and a native notification shows; clicking it switches to This computer and opens the item.
+5. **Given** the account menu, **When** the person chooses Add an account, **Then** they enter a server address and sign in (as in User Story 1) without leaving the account they are on until sign-in succeeds; the new account is then saved and made active.
+6. **Given** the same server, **When** the person signs in as two different users, **Then** each is its own account in the list.
+7. **Given** an account whose session the server has revoked, **When** the list shows, **Then** it is marked signed out, and picking it asks for that account's password only.
+8. **Given** an account whose server cannot be reached, **When** the person picks it, **Then** the app switches to it and shows the disconnected state (User Story 6), with the account menu still one click away to switch back.
+9. **Given** a fresh install where the person chose only "A server", **When** they use the app, **Then** no local workspace is created and no local Vizier runs, until they choose to set up This computer from the account menu.
+10. **Given** Settings › Desktop, **When** the person opens it, **Then** it lists the saved accounts, where each can be renamed for display, signed out or removed, and remembered certificates (FR-025) seen and removed.
 
 ---
 
@@ -149,8 +160,11 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 - The server has no password sign-in for this person (only API keys, or the person's account is disabled): sign-in fails with the server's own reason.
 - The server is a Fleet cluster's gateway: it behaves as any server edition.
 - The local workspace is locked by another process when switching back to "This computer": the existing locked state shows, as today.
-- The person is mid-turn when switching modes: the switch warns that live work on screen will be left (the turn keeps running on whichever side runs it).
-- The app is offline at start in client mode: it opens to the disconnected state with the server's address and a way to switch to "This computer", not a blank window.
+- The person is mid-turn when switching accounts: the switch goes ahead without a warning; the turn keeps running where it runs, and its chat shows the finished reply on switching back.
+- The person removes the active account: the app first switches to another account, as on Sign out.
+- The account menu on a phone-width window or in the collapsed rail: the switcher lists the same accounts in the menu the avatar opens.
+- Local Vizier fails to start or is locked by another process while a server account is active: This computer is marked as unavailable in the list with the reason, and the server account keeps working.
+- The app is offline at start with a server account active: it opens to the disconnected state with the server's address and the account menu, not a blank window.
 - The server removes the Web browser connection from an agent while its browser window is open: the window closes at the next turn or sweep, and the profile is removed by the sweep.
 - The OS keychain is unavailable or refuses access (locked keyring on Linux): the app says the session cannot be remembered and asks for the password on each start, rather than storing the session elsewhere.
 
@@ -160,17 +174,19 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 
 **Choosing where Vizier runs**
 
-- **FR-001**: The app MUST offer two modes, "This computer" and "A server", on first run and in Settings › Desktop.
-- **FR-002**: In "A server" mode the app MUST NOT start a local Vizier, take the local workspace lock, or modify the local workspace.
-- **FR-003**: Switching mode MUST reload the window into the new mode; switching back to "This computer" MUST resume the workspace last used, unchanged.
-- **FR-004**: The app MUST be connected to at most one server at a time, and never to a server and a local workspace at once.
+- **FR-001**: On first run the app MUST offer "This computer" and "A server"; afterwards, accounts are added, switched and removed from the account menu, and listed in Settings › Desktop.
+- **FR-002**: The app MUST remember several accounts (This computer and any number of server accounts, one per server address and username) and show one at a time.
+- **FR-003**: Picking an account in the account switcher MUST show it without restarting the app and without asking for a password while its session is valid, opening where that account was last left.
+- **FR-004**: Once This computer is set up, local Vizier MUST keep running while a server account is active, as when the window is closed to the tray: its schedules, channels and inbox keep working and its native notifications still show, and opening one switches to This computer. A server account MUST never read or change the local workspace.
+- **FR-004a**: If the person never set up This computer, the app MUST NOT create a local workspace or run a local Vizier.
+- **FR-004b**: At most one server account MUST be connected at a time; switching from one server account to another disconnects the first.
 - **FR-005**: Before asking for credentials, the app MUST confirm the address answers as a Vizier server edition and is compatible (FR-024), and report the specific reason when not.
 
 **Signing in**
 
 - **FR-006**: Sign-in MUST use the server's existing sign-in (username and password); the app MUST NOT require anything to be configured on the server for it to accept the app (no origin allow-list, no special key).
 - **FR-007**: The session MUST be kept in the operating system's credential store and nowhere readable by the page content; nothing new is kept in the window's browser storage.
-- **FR-008**: The app MUST offer Sign out in client mode, which removes the stored session from this machine.
+- **FR-008**: The app MUST offer Sign out of the active server account, and removal of any saved account, each removing that account's stored session from this machine and switching away first if it is active.
 - **FR-009**: Every request the app makes to a server MUST act as the signed-in person, with that person's role and permissions on the server; the app MUST never obtain the local desktop owner's identity on a server.
 - **FR-010**: A revoked or expired session MUST bring the person back to the sign-in screen for that server.
 
@@ -209,8 +225,8 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 
 ### Key Entities
 
-- **Connection mode**: which of "This computer" or "A server" the app is in; persisted on this machine across restarts.
-- **Server connection**: the server's base address, the API and release versions it reported, the signed-in person's username, and, for a server whose certificate the system does not trust, the fingerprint the person chose to trust. The session itself lives only in the OS credential store.
+- **Account**: This computer, or a server account. The saved list, its order, an optional display name per account, which one is active, and the page each was last showing are kept on this machine across restarts.
+- **Server account**: the server's base address, the API and release versions it reported, the signed-in person's username, and, for a server whose certificate the system does not trust, the fingerprint the person chose to trust. The session itself lives only in the OS credential store.
 - **Server capabilities**: what the server reports about itself on connect (API version, release version, feature set, whether it offers apps), used to decide compatibility and what to show.
 - **Browser profile key**: what keeps an agent's browser profile apart: in local mode the workspace, in client mode the server address plus signed-in person, always with the agent.
 
@@ -222,7 +238,8 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 - **SC-002**: 100% of the browser WebUI's screens and actions available to a person on a server also work for them in the app in client mode (checked screen by screen against the same server).
 - **SC-003**: In client mode no screen shows a local-only control (workspace picker, owner setup, web access, apps on a server without them), and no screen makes a request that fails because a feature is local-only.
 - **SC-004**: After the server is unreachable for up to 5 minutes and comes back, live chat and inbox updates resume within 10 seconds without the person reloading.
-- **SC-005**: Switching to a server and back leaves the local workspace byte-for-byte unchanged in its agents, chats and memory, and no local Vizier runs while in client mode.
+- **SC-005**: Switching between saved accounts takes two clicks from any screen (open the account menu, pick the account), needs no password, and shows the other account within 3 seconds when its server is reachable; switching to This computer is under 1 second.
+- **SC-009**: While a server account is active, local scheduled tasks run on time and their notifications arrive, and switching back shows the local workspace with its agents, chats and memory exactly as local Vizier left them.
 - **SC-006**: The signed-in session is found only in the OS credential store: inspecting the app window's browser storage shows no session or token.
 - **SC-007**: An incompatible server is refused at connect with one message naming both versions, in 100% of attempts; no individual screen fails for version reasons first.
 - **SC-008**: An agent on a server with the Web browser connection on completes a browsing turn from the app (page shown, take over, download stored on the server), and the same agent from a browser tab or in a scheduled run has no browser tools.
@@ -231,12 +248,13 @@ The server goes away (network drop, restart, laptop asleep). The app shows that 
 
 - The server edition's existing username-and-password sign-in, capability report and HTTP/WebSocket interface are enough for everything the WebUI does; the server needs no new endpoints; its only additions are offering the Web browser connection kind and an API version number in its capability report.
 - The app and the server may be different releases from now on; the app is built against the API of its own release.
-- The local workspace is kept on disk while in client mode, and the app remembers which one was last used.
+- Keeping local Vizier running while a server account is active costs what it costs today when the app sits in the tray; people who never set up This computer pay nothing.
 - Mobile ([#214](https://github.com/vizier-lab/vizier/issues/214)) is not built here, but the piece of the app that talks to a server should not depend on desktop-only things, so a phone build could reuse it.
 
 ### Out of scope (first version)
 
-- Several servers at once, or a local workspace and a server side by side.
+- More than one server connected at the same time, or two accounts shown side by side in separate windows (accounts are saved, one is shown at a time).
+- Notifications from server accounts that are not active.
 - Apps running on a server edition.
 - Offline use or caching of a server's data.
 - SSO / OAuth sign-in; only what the server's sign-in offers today.
