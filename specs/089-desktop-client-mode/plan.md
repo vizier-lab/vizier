@@ -72,7 +72,7 @@ The WebUI splits "in the app window" (`isDesktop`) from "where Vizier runs" (`au
 | Agent seam / authorization in core | ✅ | No new server authorization. A remote principal is an ordinary `Network` one. |
 | Time | ✅ | `added_at` is a `Timestamp` written through `time::stored`. |
 | Compatibility tracking (#82) | ✅ | The `accounts.json` migration from `settings.json` and the removal of `addon` from `RuntimeOptions::addons` get #82 entries. |
-| Design first | ✅ (partly pending) | Switcher, add account, trust, disconnected page and Settings list are approved in `mockups/account-switcher.html`. The first-run choice is mocked up in `mockups/first-run.html`, awaiting approval; its UI task waits for that. |
+| Design first | ✅ | Switcher, add account, trust, disconnected page and Settings list are approved in `mockups/account-switcher.html`. The first-run choice is approved in `mockups/first-run.html`. |
 | e2e via dummyplug | ✅ | quickstart.md, automated in `app/src-tauri/tests/remote.rs`. |
 | Lint hygiene / CI | ✅ | Both workspaces at zero clippy warnings. `just web-check`. The app job already runs on every OS. |
 | Feature map | ✅ | Update the "Desktop app" row in `docs/feature-map.md` (new `app/backend/`, `app/accounts.rs`, `ui/accounts/`). |
@@ -95,7 +95,7 @@ specs/089-desktop-client-mode/
 │   └── ipc-accounts.md     # new commands, events, transport changes
 ├── mockups/
 │   ├── account-switcher.html   # approved 2026-12-22
-│   └── first-run.html          # awaiting approval
+│   └── first-run.html          # approved 2026-12-22
 └── checklists/requirements.md
 ```
 
