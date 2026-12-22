@@ -7,6 +7,7 @@ pub mod browser;
 pub mod desktop;
 pub mod engine;
 pub mod ipc;
+pub mod local_inbox;
 pub mod old_signins;
 pub mod sessions;
 pub mod settings;

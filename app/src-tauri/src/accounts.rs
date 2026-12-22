@@ -334,6 +334,8 @@ pub struct AccountView {
     pub kind: AccountKind,
     pub label: String,
     pub host: Option<String>,
+    /// Where people open this server in a browser, for links meant to leave the app.
+    pub base_url: Option<String>,
     pub username: Option<String>,
     pub role: Option<String>,
     pub status: AccountStatus,
@@ -374,6 +376,7 @@ impl AccountsFile {
                     kind: a.kind,
                     label: a.label.clone(),
                     host: (a.kind == AccountKind::Server).then(|| a.host().to_owned()),
+                    base_url: a.base_url.clone(),
                     username: a.username.clone(),
                     role: a.role.clone(),
                     status,

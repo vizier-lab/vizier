@@ -84,6 +84,13 @@ impl Navigator {
         s.pending.take()
     }
 
+    /// The window is about to reload: hold `href` until the reloaded page is listening again.
+    pub fn reload(&self, href: String) {
+        let mut s = self.inner.lock().unwrap();
+        s.listening = false;
+        s.pending = Some(href);
+    }
+
     pub fn note_notification(&self) {
         self.inner.lock().unwrap().notified_at = Some(Instant::now());
     }

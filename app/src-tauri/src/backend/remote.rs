@@ -33,6 +33,10 @@ const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 /// changed), and the account is now signed out.
 pub type OnUnauthorized = Arc<dyn Fn() + Send + Sync>;
 
+/// Told after every request whether the server answered at all, so the account can show
+/// Unreachable while it is down and Ready again once it is back.
+pub type OnHealth = Arc<dyn Fn(bool) + Send + Sync>;
+
 /// One signed-in server account.
 pub struct Remote {
     base_url: String,
@@ -40,12 +44,23 @@ pub struct Remote {
     http: reqwest::Client,
     trust: Trust,
     on_unauthorized: OnUnauthorized,
+    on_health: OnHealth,
 }
 
 impl Remote {
     pub fn new(base_url: String, token: String, trust: Trust, on_unauthorized: OnUnauthorized) -> Result<Self, String> {
         let http = client(&trust)?;
-        Ok(Self { base_url, token, http, trust, on_unauthorized })
+        Ok(Self { base_url, token, http, trust, on_unauthorized, on_health: Arc::new(|_| {}) })
+    }
+
+    pub fn with_health(mut self, on_health: OnHealth) -> Self {
+        self.on_health = on_health;
+        self
+    }
+
+    fn answered<T, E>(&self, result: Result<T, E>) -> Result<T, E> {
+        (self.on_health)(result.is_ok());
+        result
     }
 
     fn unauthorized(&self, status: u16) {
@@ -69,14 +84,21 @@ impl Remote {
         let connector = tokio_tungstenite::Connector::Rustls(self.trust.config.clone());
         let connect = tokio_tungstenite::connect_async_tls_with_config(request, None, false, Some(connector));
         let (socket, _) = match tokio::time::timeout(CONNECT_TIMEOUT, connect).await {
-            Ok(Ok(ok)) => ok,
+            Ok(Ok(ok)) => {
+                (self.on_health)(true);
+                ok
+            }
             Ok(Err(tungstenite::Error::Http(response))) => {
+                (self.on_health)(true);
                 let status = response.status().as_u16();
                 self.unauthorized(status);
                 return Err(TopicRefused { status });
             }
             // The WebUI treats 503 as "not now" and retries, as while a local engine starts.
-            Ok(Err(_)) | Err(_) => return Err(TopicRefused { status: 503 }),
+            Ok(Err(_)) | Err(_) => {
+                (self.on_health)(false);
+                return Err(TopicRefused { status: 503 });
+            }
         };
         let (mut write, mut read) = socket.split();
         let (out_tx, out_rx) = flume::unbounded::<Value>();
@@ -131,7 +153,7 @@ impl Backend for Remote {
         if let Some(ct) = content_type {
             request = request.header("content-type", ct);
         }
-        let response = request.send().await.map_err(|e| unreachable(&e))?;
+        let response = self.answered(request.send().await).map_err(|e| unreachable(&e))?;
         let status = response.status().as_u16();
         self.unauthorized(status);
         let content_type = response.headers().get("content-type").and_then(|v| v.to_str().ok()).map(str::to_owned);
@@ -148,7 +170,7 @@ impl Backend for Remote {
         for (name, value) in extra {
             request = request.header(*name, *value);
         }
-        let response = request.send().await.map_err(|e| unreachable(&e))?;
+        let response = self.answered(request.send().await).map_err(|e| unreachable(&e))?;
         let status = response.status().as_u16();
         self.unauthorized(status);
         let headers = ipc::kept_headers(keep, |name| {

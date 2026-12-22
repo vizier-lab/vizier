@@ -19,6 +19,8 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::{
+    accounts::{AccountKind, LOCAL},
+    local_inbox::{Announce, LocalInbox},
     sessions::{AccountError, Keychain, Sessions},
     browser::{self, manager::BrowserManager},
     desktop::{self, Navigator},
@@ -34,6 +36,8 @@ struct Shell {
     topics: Arc<Topics>,
     inboxes: Arc<Inboxes>,
     nav: Arc<Navigator>,
+    /// This computer's inbox, announced while a server account is active.
+    local_inbox: Arc<LocalInbox>,
     /// A file opened with the app, kept until the WebUI asks for it.
     import: std::sync::Mutex<Option<std::path::PathBuf>>,
     quitting: std::sync::atomic::AtomicBool,
@@ -45,6 +49,37 @@ fn focus_main(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+/// Announces This computer's inbox exactly while a server account is active (research R6).
+fn sync_local_inbox(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Some(shell) = app.try_state::<Shell>() else { return };
+        let wanted = shell.sessions.has_local() && shell.sessions.active_kind() == Some(AccountKind::Server);
+        let h = app.clone();
+        let announce: Announce = Arc::new(move |title, body| {
+            let _ = h.notification().builder().title(title).body(body).show();
+        });
+        shell.local_inbox.sync(wanted, &shell.engine, announce).await;
+    });
+}
+
+/// A local notification was answered from a server account: back to This computer, then its
+/// notifications, held until the reloaded window listens.
+fn answer_local_notification(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let shell = app.state::<Shell>();
+        leave_account(&app, &shell);
+        match shell.sessions.switch(LOCAL).await {
+            Ok(route) => {
+                shell.nav.reload("/notifications".into());
+                let _ = app.emit("desktop://reload", json!({ "route": route }));
+            }
+            Err(e) => tracing::warn!("could not switch to This computer: {}", e.message),
+        }
+    });
 }
 
 /// Shows the window and sends the WebUI to `href` (held until it is listening).
@@ -265,6 +300,8 @@ async fn desktop_account_sign_in(
 #[tauri::command]
 async fn desktop_account_switch(id: String, app: AppHandle, shell: State<'_, Shell>) -> Result<Value, AccountError> {
     if shell.sessions.active_id().as_deref() == Some(id.as_str()) {
+        // Already open: an account that can't serve right now is connected again ("Try now").
+        shell.sessions.reconnect_active().await;
         return Ok(json!({ "route": null }));
     }
     leave_account(&app, &shell);
@@ -742,6 +779,7 @@ pub fn run() {
             let h = handle.clone();
             sessions.on_change(Box::new(move |view| {
                 let _ = h.emit("desktop://accounts", view);
+                sync_local_inbox(&h);
             }));
             app.manage(Shell {
                 engine: engine.clone(),
@@ -749,6 +787,7 @@ pub fn run() {
                 topics: Arc::new(Topics::default()),
                 inboxes: Arc::new(Inboxes::default()),
                 nav: Arc::new(Navigator::default()),
+                local_inbox: Arc::new(LocalInbox::default()),
                 import: Default::default(),
                 quitting: Default::default(),
             });
@@ -758,6 +797,7 @@ pub fn run() {
             tauri::async_runtime::spawn(async move {
                 while let Ok(state) = states.recv().await {
                     let _ = h.emit("desktop://state", state.to_json());
+                    sync_local_inbox(&h);
                 }
             });
             let (h, mut web) = (handle.clone(), engine.subscribe_web_access());
@@ -878,7 +918,9 @@ pub fn run() {
                     }
                 }
                 WindowEvent::Focused(true) => {
-                    if let Some(href) = shell.nav.on_focus() {
+                    if shell.local_inbox.answered() && shell.sessions.active_kind() == Some(AccountKind::Server) {
+                        answer_local_notification(app);
+                    } else if let Some(href) = shell.nav.on_focus() {
                         let _ = app.emit("desktop://navigate", json!({ "href": href }));
                     }
                 }

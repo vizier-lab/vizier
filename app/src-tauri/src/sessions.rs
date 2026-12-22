@@ -3,9 +3,10 @@
 //! no Tauri types, so it is tested on its own.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::{Arc, Mutex, Weak},
+    time::Duration,
 };
 
 use serde::Serialize;
@@ -87,7 +88,13 @@ pub struct Sessions {
     tokens: Box<dyn TokenStore>,
     active: ActiveBackend,
     on_change: Mutex<Option<OnChange>>,
+    /// Accounts with a reconnect loop running, so a burst of failures starts only one.
+    watching: Mutex<HashSet<String>>,
 }
+
+/// How long the reconnect loop waits between tries: quick at first, then every 30 s, close to the
+/// WebUI's own socket backoff so the account and its streams come back together.
+const RECONNECT: [u64; 6] = [1, 2, 3, 5, 10, 30];
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
@@ -106,6 +113,7 @@ impl Sessions {
             tokens,
             active: ActiveBackend::new(Arc::new(Unavailable)),
             on_change: Mutex::new(None),
+            watching: Mutex::new(HashSet::new()),
         })
     }
 
@@ -142,9 +150,15 @@ impl Sessions {
                     Some("failed" | "locked") => AccountStatus::Unavailable,
                     _ => AccountStatus::Starting,
                 };
-                let reason = (status == AccountStatus::Unavailable)
-                    .then(|| json["detail"]["message"].as_str().or(json["state"].as_str()).map(str::to_owned))
-                    .flatten();
+                let reason = match json["state"].as_str() {
+                    Some("failed") => Some(
+                        json["detail"]["error"].as_str().map_or("Vizier on this computer stopped".into(), |e| {
+                            format!("Vizier on this computer stopped: {e}")
+                        }),
+                    ),
+                    Some("locked") => Some("This computer's workspace is open in another Vizier".into()),
+                    _ => None,
+                };
                 return Live { status, reason, capabilities: None };
             }
             live.get(id).cloned().unwrap_or_default()
@@ -233,6 +247,9 @@ impl Sessions {
                 // Only if it is still the active one: a switch may have happened meanwhile.
                 if self.active_id().as_deref() == Some(account.id.as_str()) {
                     self.active.set(backend);
+                    if self.status(&account.id) == AccountStatus::Unreachable {
+                        self.watch(&account.id);
+                    }
                 }
             }
         }
@@ -289,7 +306,15 @@ impl Sessions {
                         }
                     })
                 };
-                match Remote::new(base_url, token, trust, on_401) {
+                let on_health = {
+                    let (weak, id) = (self.me.clone(), id.clone());
+                    Arc::new(move |answered: bool| {
+                        if let Some(sessions) = weak.upgrade() {
+                            sessions.health(&id, answered);
+                        }
+                    })
+                };
+                match Remote::new(base_url, token, trust, on_401).map(|r| r.with_health(on_health)) {
                     Ok(remote) => {
                         self.set_live(&id, AccountStatus::Ready, None, Some(capabilities));
                         Arc::new(remote)
@@ -310,6 +335,62 @@ impl Sessions {
                 Arc::new(Unavailable)
             }
         }
+    }
+
+    fn status(&self, id: &str) -> AccountStatus {
+        lock(&self.live).get(id).map_or(AccountStatus::Starting, |l| l.status)
+    }
+
+    /// A request to a signed-in server answered, or didn't: flips the account between Ready and
+    /// Unreachable, and starts reconnecting while it is down.
+    fn health(&self, id: &str, answered: bool) {
+        match (self.status(id), answered) {
+            (AccountStatus::Ready, false) => {
+                let host = lock(&self.file).get(id).map(|a| a.host().to_owned()).unwrap_or_default();
+                self.set_live(id, AccountStatus::Unreachable, Some(format!("Vizier can't reach {host}")), None);
+                self.watch(id);
+            }
+            (AccountStatus::Unreachable, true) => self.set_live(id, AccountStatus::Ready, None, None),
+            _ => {}
+        }
+    }
+
+    /// Tries the active account's server again with a growing pause until it answers, then
+    /// connects it afresh. Stops when the account is no longer active or no longer unreachable.
+    fn watch(&self, id: &str) {
+        if !lock(&self.watching).insert(id.to_owned()) {
+            return;
+        }
+        let (weak, id) = (self.me.clone(), id.to_owned());
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            lock(&self.watching).remove(&id);
+            return;
+        };
+        runtime.spawn(async move {
+            let mut attempt = 0;
+            loop {
+                tokio::time::sleep(Duration::from_secs(RECONNECT[attempt.min(RECONNECT.len() - 1)])).await;
+                attempt += 1;
+                let Some(sessions) = weak.upgrade() else { return };
+                let account = lock(&sessions.file).get(&id).cloned();
+                let still = sessions.active_id().as_deref() == Some(id.as_str())
+                    && sessions.status(&id) == AccountStatus::Unreachable;
+                let (Some(account), true) = (account, still) else { break };
+                let Some(base_url) = account.base_url.clone() else { break };
+                if remote::probe(&base_url, account.pinned_cert_sha256.clone()).await.is_ok() {
+                    let backend = sessions.connect(&account).await;
+                    if sessions.active_id().as_deref() == Some(id.as_str()) {
+                        sessions.active.set(backend);
+                    }
+                    if sessions.status(&id) != AccountStatus::Unreachable {
+                        break;
+                    }
+                }
+            }
+            if let Some(sessions) = weak.upgrade() {
+                lock(&sessions.watching).remove(&id);
+            }
+        });
     }
 
     /// Checks an address before credentials are asked for.
@@ -404,6 +485,14 @@ impl Sessions {
         self.activate().await;
         self.changed();
         Ok(account.last_route)
+    }
+
+    /// Connects the active account again unless it is already working.
+    pub async fn reconnect_active(&self) {
+        let Some(id) = self.active_id() else { return };
+        if self.active_kind() == Some(AccountKind::Server) && self.status(&id) != AccountStatus::Ready {
+            self.activate().await;
+        }
     }
 
     pub fn remember_route(&self, route: &str) {
