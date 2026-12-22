@@ -19,6 +19,7 @@ use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::{
+    sessions::{AccountError, Keychain, Sessions},
     browser::{self, manager::BrowserManager},
     desktop::{self, Navigator},
     engine::{CommandError, Engine, SettingsPatch},
@@ -28,6 +29,8 @@ use crate::{
 
 struct Shell {
     engine: Engine,
+    /// The saved accounts and the active one's backend; every request reads it once.
+    sessions: Arc<Sessions>,
     topics: Arc<Topics>,
     inboxes: Arc<Inboxes>,
     nav: Arc<Navigator>,
@@ -142,7 +145,7 @@ async fn api(request: Request<'_>, shell: State<'_, Shell>) -> Result<Value, Ipc
     // `invoke` labels a raw body `application/octet-stream` and the browser merges that with a
     // `content-type` we set, so the WebUI sends the real type in its own header.
     let content_type = header("x-content-type").or_else(|| header("content-type"));
-    let reply = ipc::api(&shell.engine, &method, &path, content_type.as_deref(), body).await?;
+    let reply = ipc::api(&*shell.sessions.backend(), &method, &path, content_type.as_deref(), body).await?;
     Ok(json!({ "status": reply.status, "body": reply.body }))
 }
 
@@ -156,7 +159,7 @@ async fn topic_open(
 ) -> Result<Value, Value> {
     match shell
         .topics
-        .open(&shell.engine, &agent_id, &channel_id, &topic_id, move |frame| {
+        .open(&*shell.sessions.backend(), &agent_id, &channel_id, &topic_id, move |frame| {
             let _ = frames.send(frame);
         })
         .await
@@ -183,7 +186,7 @@ fn topic_close(id: u64, shell: State<'_, Shell>) {
 async fn inbox_open(frames: Channel<Value>, shell: State<'_, Shell>) -> Result<Value, Value> {
     match shell
         .inboxes
-        .open(&shell.engine, move |frame| {
+        .open(&*shell.sessions.backend(), move |frame| {
             let _ = frames.send(frame);
         })
         .await
@@ -199,6 +202,130 @@ fn inbox_close(id: u64, shell: State<'_, Shell>) {
 }
 
 // ---------------------------------------------------------------- commands: desktop shell
+
+// ---------------------------------------------------------------- commands: accounts
+
+#[tauri::command]
+fn desktop_accounts(shell: State<'_, Shell>) -> Value {
+    json!(shell.sessions.view())
+}
+
+#[tauri::command]
+async fn desktop_account_probe(address: String, shell: State<'_, Shell>) -> Result<Value, AccountError> {
+    Ok(json!(shell.sessions.probe(&address).await))
+}
+
+/// Closes what the window has open on the account it leaves, so nothing streams across.
+fn leave_account(app: &AppHandle, shell: &Shell) {
+    shell.topics.close_all();
+    shell.inboxes.close_all();
+    close_browsers(app);
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn desktop_account_add(
+    base_url: String,
+    username: String,
+    password: String,
+    trust_sha256: Option<String>,
+    allow_insecure_http: Option<bool>,
+    app: AppHandle,
+    shell: State<'_, Shell>,
+) -> Result<Value, AccountError> {
+    // Checked before anything is closed: the current account stays until sign-in succeeds.
+    let probe = shell.sessions.probe(&base_url).await;
+    if !probe.is_ok() && probe.code() != Some("certificate_untrusted") {
+        let detail = serde_json::to_value(&probe).ok();
+        let message = detail.as_ref().and_then(|d| d["message"].as_str()).unwrap_or_default().to_owned();
+        return Err(AccountError { detail, ..AccountError::new(probe.code().unwrap_or("unreachable"), message) });
+    }
+    leave_account(&app, &shell);
+    let view = shell
+        .sessions
+        .add(&base_url, &username, &password, trust_sha256, allow_insecure_http.unwrap_or(false))
+        .await;
+    if view.is_err() {
+        // Nothing changed: the window reopens what it had.
+        shell.sessions.activate().await;
+    }
+    Ok(json!(view?))
+}
+
+#[tauri::command]
+async fn desktop_account_sign_in(
+    id: String,
+    password: String,
+    trust_sha256: Option<String>,
+    shell: State<'_, Shell>,
+) -> Result<Value, AccountError> {
+    Ok(json!(shell.sessions.sign_in(&id, &password, trust_sha256).await?))
+}
+
+#[tauri::command]
+async fn desktop_account_switch(id: String, app: AppHandle, shell: State<'_, Shell>) -> Result<Value, AccountError> {
+    if shell.sessions.active_id().as_deref() == Some(id.as_str()) {
+        return Ok(json!({ "route": null }));
+    }
+    leave_account(&app, &shell);
+    let route = shell.sessions.switch(&id).await?;
+    Ok(json!({ "route": route }))
+}
+
+#[tauri::command]
+fn desktop_account_remember_route(route: String, shell: State<'_, Shell>) {
+    shell.sessions.remember_route(&route);
+}
+
+#[tauri::command]
+async fn desktop_account_sign_out(id: String, app: AppHandle, shell: State<'_, Shell>) -> Result<(), AccountError> {
+    if shell.sessions.active_id().as_deref() == Some(id.as_str()) {
+        leave_account(&app, &shell);
+    }
+    shell.sessions.sign_out(&id).await
+}
+
+#[tauri::command]
+async fn desktop_account_remove(id: String, app: AppHandle, shell: State<'_, Shell>) -> Result<(), AccountError> {
+    if shell.sessions.active_id().as_deref() == Some(id.as_str()) {
+        leave_account(&app, &shell);
+    }
+    shell.sessions.remove(&id).await.map(|_| ())
+}
+
+#[tauri::command]
+fn desktop_account_rename(id: String, label: String, shell: State<'_, Shell>) -> Result<(), AccountError> {
+    shell.sessions.rename(&id, &label)
+}
+
+#[tauri::command]
+fn desktop_account_trust_forget(id: String, shell: State<'_, Shell>) -> Result<(), AccountError> {
+    shell.sessions.trust_forget(&id)
+}
+
+/// The certificates trusted for server accounts, for Settings › Desktop.
+#[tauri::command]
+fn desktop_account_certificates(shell: State<'_, Shell>) -> Value {
+    let pins: Vec<Value> = shell
+        .sessions
+        .pinned()
+        .into_iter()
+        .map(|(id, host, sha256)| json!({ "id": id, "host": host, "sha256": sha256 }))
+        .collect();
+    json!(pins)
+}
+
+/// Sets up This computer on a server-only install (or the first run's "On this computer"):
+/// starts the engine on its workspace and makes it the active account.
+#[tauri::command]
+async fn desktop_local_setup(app: AppHandle, shell: State<'_, Shell>) -> Result<(), AccountError> {
+    leave_account(&app, &shell);
+    if !shell.engine.state().is_serving() {
+        shell.engine.start().await;
+    }
+    shell.sessions.setup_local().await;
+    Ok(())
+}
 
 #[tauri::command]
 fn desktop_state(shell: State<'_, Shell>) -> Value {
@@ -367,7 +494,7 @@ async fn save_file(path: String, filename: String, app: AppHandle, shell: State<
     .await
     .map_err(|e| e.to_string())?;
     match dest {
-        Some(dest) => desktop::save_file(&shell.engine, &path, &dest).await,
+        Some(dest) => desktop::save_file(&*shell.sessions.backend(), &path, &dest).await,
         None => Ok(()),
     }
 }
@@ -388,7 +515,7 @@ async fn save_text(text: String, filename: String, app: AppHandle) -> Result<(),
 
 #[tauri::command]
 async fn open_file(path: String, filename: String, app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
-    let file = desktop::open_file_path(&shell.engine, &path, &filename).await?;
+    let file = desktop::open_file_path(&*shell.sessions.backend(), &path, &filename).await?;
     app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
@@ -538,7 +665,7 @@ pub fn run() {
                 .map(|p| p.as_str().to_string())
                 .unwrap_or_default();
             let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
-            let response = match ipc::asset(&shell.engine, request.method().as_str(), &path, range.as_deref()).await {
+            let response = match ipc::asset(&*shell.sessions.backend(), request.method().as_str(), &path, range.as_deref()).await {
                 Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
                 Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
             };
@@ -557,7 +684,7 @@ pub fn run() {
             let path = request.uri().path().to_string();
             let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
             let response =
-                match ipc::app_frame(&shell.engine, request.method().as_str(), &path, range.as_deref()).await {
+                match ipc::app_frame(&*shell.sessions.backend(), request.method().as_str(), &path, range.as_deref()).await {
                     Ok(reply) => asset_response(reply.status, reply.headers, reply.body),
                     Err(_) => asset_response(503, vec![], b"engine_not_ready".to_vec()),
                 };
@@ -567,7 +694,10 @@ pub fn run() {
 
     #[cfg(debug_assertions)]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
+        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
+        desktop_account_remove, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
+        desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
@@ -579,7 +709,10 @@ pub fn run() {
     ]);
     #[cfg(not(debug_assertions))]
     let handler: Box<dyn Fn(tauri::ipc::Invoke<tauri::DynRuntime>) -> bool + Send + Sync> = Box::new(tauri::generate_handler![
-        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_setup_owner,
+        api, topic_open, topic_send, topic_close, inbox_open, inbox_close, desktop_state, desktop_accounts, desktop_account_probe, desktop_account_add,
+        desktop_account_sign_in, desktop_account_switch, desktop_account_remember_route, desktop_account_sign_out,
+        desktop_account_remove, desktop_account_rename, desktop_account_trust_forget, desktop_account_certificates,
+        desktop_local_setup, desktop_setup_owner,
         desktop_choose_owner, desktop_open_workspace, runtime_restart,
         desktop_theme, desktop_settings_get,
         desktop_settings_set, desktop_ready, desktop_take_import, save_file, save_text, open_file, notify, update_check,
@@ -604,9 +737,15 @@ pub fn run() {
             let config_dir = app.path().app_config_dir()?;
             let data_dir = app.path().app_data_dir()?;
             let settings = DesktopSettings::load(&config_dir, &data_dir);
-            let engine = Engine::new(config_dir, settings.clone());
+            let engine = Engine::new(config_dir.clone(), settings.clone());
+            let sessions = Sessions::new(config_dir, engine.clone(), Box::new(Keychain));
+            let h = handle.clone();
+            sessions.on_change(Box::new(move |view| {
+                let _ = h.emit("desktop://accounts", view);
+            }));
             app.manage(Shell {
                 engine: engine.clone(),
+                sessions: sessions.clone(),
                 topics: Arc::new(Topics::default()),
                 inboxes: Arc::new(Inboxes::default()),
                 nav: Arc::new(Navigator::default()),
@@ -630,7 +769,14 @@ pub fn run() {
             let browsers = BrowserManager::new(handle.clone(), engine.clone());
             browsers.start_housekeeping();
             app.manage(browsers);
-            tauri::async_runtime::spawn(async move { engine.start().await });
+            // The engine runs only once This computer is set up (FR-004a); it keeps running while
+            // a server account is active (FR-004).
+            tauri::async_runtime::spawn(async move {
+                if sessions.has_local() {
+                    engine.start().await;
+                }
+                sessions.activate().await;
+            });
 
             // Deep links: `vizier://…` focuses the window and navigates.
             #[cfg(any(target_os = "linux", all(debug_assertions, windows)))]
