@@ -395,7 +395,7 @@ app-test:
 # no file watcher, so nothing restarts under you. Start it with `just app-run`.
 app-debug:
   npm --prefix webui run build
-  cd app; cargo tauri build --debug {{ if os() == "macos" { "--bundles app" } else { "--no-bundle" } }}
+  cd app; cargo tauri build --debug --config '{"bundle":{"createUpdaterArtifacts":false}}' {{ if os() == "macos" { "--bundles app" } else { "--no-bundle" } }}
 
 # Run the binary `just app-debug` produced. Run `just app-debug` again to see new code.
 # On macOS Chromium loads only from inside the .app bundle.
