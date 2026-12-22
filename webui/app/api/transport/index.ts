@@ -11,7 +11,8 @@ let current: Transport = http
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
 export const transportReady: Promise<void> = isDesktop
-    ? import('./tauri').then((m) => {
+    ? import('./tauri').then(async (m) => {
+          await m.loadAccounts()
           current = m.tauri
       })
     : Promise.resolve()
